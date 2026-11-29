@@ -150,6 +150,17 @@ describe('splitLineByBuyerType', () => {
     expect(plain[0]).toMatchObject({ subtotal: 1000, fees: 100, taxes: 160, total: 1260 });
   });
 
+  it('se suma a la preventa o al código: descuenta sobre el precio ya rebajado (Adam, 29-11)', () => {
+    // $1,000 con 20 % de preventa = $800 por boleto; el Niño (50 %) paga $400, no $500 ni $300.
+    const rebajada = { quantity: 2, subtotal: 1600, fees: 160, taxes: 256, total: 2016 };
+    const [general, child] = splitLineByBuyerType(rebajada, [
+      { buyerType: null, quantity: 1 },
+      { buyerType: nino, quantity: 1 },
+    ]);
+    expect(general).toMatchObject({ subtotal: 800, total: 1008 });
+    expect(child).toMatchObject({ subtotal: 400, fees: 40, taxes: 64, total: 504, discount: 400 });
+  });
+
   it('el 100 % deja el boleto en cero', () => {
     const [free] = splitLineByBuyerType(
       { quantity: 1, subtotal: 800, fees: 80, taxes: 128, total: 1008 },

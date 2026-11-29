@@ -30,7 +30,9 @@ Spec: `.ai/TIPOS-COMPRADOR-Y-ARTISTAS-SPEC.md`. Migración `20261129100000_buyer
   «Estudiante» desde el formulario (201) y borrado de artista con eventos rechazado (409 con mensaje).
 - **Pendiente:** reporte de ventas por tipo; artistas en el buscador; Android no deja elegir tipos en el pago de
   lista de espera (cobra general); la web pide `/orders/:id/wallet` sin la credencial del invitado (403, ya pasaba
-  antes); iOS no existe. Decisión de Adam: si el descuento por tipo se suma a preventa/código (hoy sí se suma).
+  antes); iOS no existe.
+- **Decisión de Adam (29-11):** el descuento por tipo SÍ se suma a la preventa y al código (sobre el precio ya
+  rebajado); fijado con una prueba en `common/buyer-types.spec.ts`.
 - **Para la demo:** `api-demo.ps1` del turno pinta las variables con env-pin y borra las llaves de Banorte para que la
   pasarela quede en modo demo (con llaves de Banorte queda «real sin configurar» y el pago no confirma).
 

@@ -50,9 +50,13 @@ públicos próximos); la ficha del evento trae `artists`.
 JSON-LD; sitemap. Admin: página Artistas y sección Artistas en la edición del evento. Android: artistas en la ficha y
 pantalla de artista con sus fechas.
 
-## Decisiones tomadas por omisión (Adam puede cambiarlas)
+## Decisiones
 
-- El descuento por tipo se suma a la preventa o al código de promoción (se aplica sobre el precio ya rebajado).
+- **Confirmada por Adam (29-11):** el descuento por tipo se suma a la preventa o al código de promoción (se aplica
+  sobre el precio ya rebajado). La fija la prueba «se suma a la preventa o al código» de `common/buyer-types.spec.ts`.
+
+Tomadas por omisión (Adam puede cambiarlas):
+
 - Los tipos son por evento, no globales de la organización: cada promotor decide sus descuentos.
 - El artista es de la organización, no un catálogo global.
 
