@@ -26,6 +26,10 @@ data class CatalogEvent(
     val supportWhatsapp: String? = null,
     /** Horario de taquilla del recinto; null = solo venta en línea. */
     val boxOfficeHours: String? = null,
+    /** Quién se presenta, en el orden del cartel. */
+    val artists: List<ArtistRef> = emptyList(),
+    /** Tipos de comprador activos (Niño, INAPAM…). Vacío = solo boleto general. */
+    val buyerTypes: List<BuyerType> = emptyList(),
 )
 
 data class OfferCard(
@@ -38,6 +42,8 @@ data class OfferCard(
     val isAvailable: Boolean,
     /** Edad mínima de la zona; se avisa si es más estricta que la del evento. */
     val minAge: Int? = null,
+    /** Precio final por tipo de comprador en esta zona («Niño $630»). */
+    val buyerTypePrices: List<BuyerTypePrice> = emptyList(),
 ) {
     val agotada: Boolean
         get() = !isAvailable || (remainingQuantity != null && remainingQuantity <= 0)
@@ -147,6 +153,27 @@ class BuyerApi(
         val raw = api.get("discovery/events/${slug.trim()}", auth = false)
         return parseCatalogEvent(JSONObject(raw))
     }
+
+    /** Página del artista con sus fechas públicas próximas. */
+    suspend fun artistBySlug(slug: String): ArtistProfile =
+        parseArtistProfile(api.get(artistPath(slug), auth = false))
+
+    /**
+     * Total que cobrará el servidor para una zona, con los boletos de cada tipo de comprador.
+     * Con una combinación que no vale responde 400 con el motivo en español (ApiException).
+     */
+    suspend fun calculateCart(
+        eventId: String,
+        offerId: String,
+        quantity: Int,
+        seleccion: Map<String, Int> = emptyMap(),
+    ): CartQuote = parseCartQuote(
+        api.post(
+            "pricing/calculate-cart",
+            cartQuoteBody(eventId, offerId, quantity, seleccion),
+            auth = false,
+        ),
+    )
 
     suspend fun createBestAvailableHold(
         eventId: String,
@@ -277,6 +304,7 @@ class BuyerApi(
         buyerPhone: String?,
         paymentMethod: String,
         installments: Int?,
+        buyerTypes: List<BuyerTypeLine> = emptyList(),
     ): CreatedOrder {
         val body = JSONObject()
             .put("eventId", eventId)
@@ -285,6 +313,8 @@ class BuyerApi(
             .put("paymentMethod", paymentMethod)
             .put("holdIds", JSONArray(holdIds))
         if (!offerId.isNullOrBlank()) body.put("offerId", offerId)
+        // Lo que no se indica es boleto general; el servidor valida zona, máximo y «con un general».
+        if (buyerTypes.isNotEmpty()) body.put("buyerTypes", buyerTypesJson(buyerTypes))
         if (!buyerPhone.isNullOrBlank()) body.put("buyerPhone", buyerPhone.trim())
         if (paymentMethod == "CARD" && installments != null && installments > 1) {
             body.put("installments", installments)
@@ -515,44 +545,6 @@ class BuyerApi(
             holdIds = holdIds,
             expiresAt = o.optStringOrNull("expiresAt"),
             seatLabels = labels,
-        )
-    }
-
-    private fun parseCatalogEvent(o: JSONObject): CatalogEvent {
-        val venue = o.optJSONObject("venue")
-        val offersArr = o.optJSONArray("offers")
-        val offers = if (offersArr == null) emptyList()
-        else (0 until offersArr.length()).map { i ->
-            val of = offersArr.getJSONObject(i)
-            OfferCard(
-                id = of.getString("id"),
-                name = of.optString("name").ifBlank { of.optString("zone") },
-                zone = of.optStringOrNull("zone"),
-                basePrice = of.optDouble("basePrice", 0.0),
-                allInPrice = of.optDouble("allInPrice", of.optDouble("basePrice", 0.0)),
-                remainingQuantity = if (of.has("remainingQuantity") && !of.isNull("remainingQuantity"))
-                    of.optInt("remainingQuantity") else null,
-                isAvailable = of.optBoolean("isAvailable", true),
-                minAge = of.optIntOrNull("minAge"),
-            )
-        }
-        val policies = o.optJSONObject("policies")
-        return CatalogEvent(
-            id = o.getString("id"),
-            slug = o.optString("slug", o.getString("id")),
-            title = o.getString("title"),
-            startsAt = o.optStringOrNull("startsAt"),
-            venueName = venue?.optStringOrNull("name"),
-            city = venue?.optStringOrNull("city"),
-            image = o.optStringOrNull("image") ?: o.optStringOrNull("bannerImage"),
-            minPriceAllIn = o.optDouble("minPriceAllIn", 0.0),
-            currency = o.optString("currency", "MXN"),
-            offers = offers,
-            venueAddress = venue?.optStringOrNull("address"),
-            ageSummary = policies?.optStringOrNull("ageSummary"),
-            eventMinAge = policies?.optIntOrNull("minAge"),
-            supportWhatsapp = o.optStringOrNull("supportWhatsapp"),
-            boxOfficeHours = venue?.optStringOrNull("boxOfficeHours"),
         )
     }
 

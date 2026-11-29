@@ -26,7 +26,11 @@ type Offer = {
   sortOrder?: number | null;
   /** Edad mínima de la zona; se avisa solo si es más estricta que la del evento. */
   minAge?: number | null;
+  /** Precio final por tipo de comprador en esta zona (lo calcula el API). */
+  buyerTypePrices?: { buyerTypeId: string; name: string; allInPrice: number }[];
 };
+
+type StageArtist = { name: string; slug: string; role: 'HEADLINER' | 'SUPPORT' };
 
 function zonePrice(offer: Offer): number {
   const value = Number(offer.allInPrice ?? offer.basePrice);
@@ -69,6 +73,7 @@ export function EventStage({
   eventMinAge,
   supportWhatsapp,
   boxOfficeHours,
+  artists = [],
 }: {
   eventId: string;
   slug: string;
@@ -103,6 +108,7 @@ export function EventStage({
   /** Dígitos para wa.me; sin número no hay botón. */
   supportWhatsapp?: string | null;
   boxOfficeHours?: string | null;
+  artists?: StageArtist[];
 }) {
   const orderedOffers = sortOffersForDisplay(offers);
   const tones = offerTones(orderedOffers);
@@ -209,6 +215,19 @@ export function EventStage({
             {[longWhen(startsAt), place].filter(Boolean).join(' · ')}
             {doors ? ` · Puertas ${doors}` : ''}
           </p>
+          {artists.length ? (
+            <p className={styles.heroArtists}>
+              Con{' '}
+              {artists.map((a, i) => (
+                <span key={a.slug}>
+                  {i > 0 ? (i === artists.length - 1 ? ' y ' : ', ') : ''}
+                  <Link href={`/artistas/${a.slug}`} className={styles.textLink}>
+                    {a.name}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          ) : null}
           {canBuy ? (
             <div className={styles.heroActions}>
               <button type="button" className={styles.primary} onClick={() => setStage('zona')}>
@@ -343,6 +362,13 @@ export function EventStage({
                         <span className={ficha.zoneCardCopy}>
                           <strong className={ficha.zoneName}>{offer.name || offer.zone}</strong>
                           {status ? <span className={ficha.zoneLeft}>{status}</span> : null}
+                          {!out && offer.buyerTypePrices?.length ? (
+                            <span className={ficha.zoneLeft}>
+                              {offer.buyerTypePrices
+                                .map((p) => `${p.name} ${priceLabel(p.allInPrice)}`)
+                                .join(' · ')}
+                            </span>
+                          ) : null}
                         </span>
                         <span className={ficha.zonePrice}>{priceLabel(price)}</span>
                       </button>

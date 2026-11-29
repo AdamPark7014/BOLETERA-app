@@ -24,6 +24,7 @@ export function SiteFooter() {
         <nav className={styles.nav} aria-label="Explorar">
           <p className={styles.navTitle}>Explorar</p>
           <Link href="/ciudades">Ciudades</Link>
+          <Link href="/artistas">Artistas</Link>
           <Link href="/venues">Recintos</Link>
           <Link href="/membresias">Membresías</Link>
         </nav>

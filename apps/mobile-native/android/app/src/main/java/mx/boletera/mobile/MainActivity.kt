@@ -27,6 +27,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -213,6 +215,7 @@ private fun BoleteraApp(initialIntent: Intent?) {
                                 }
                             },
                             onPuntosVenta = { nav.navigate("puntos") },
+                            onArtista = { nav.navigate("artista/$it") },
                         )
                     }
                 } else {
@@ -220,6 +223,22 @@ private fun BoleteraApp(initialIntent: Intent?) {
                         Text(det.error ?: "No encontramos el evento", color = Marca.Peligro)
                     }
                 }
+            }
+            composable(
+                "artista/{slug}",
+                arguments = listOf(navArgument("slug") { type = NavType.StringType }),
+            ) { entry ->
+                val slug = entry.arguments?.getString("slug").orEmpty()
+                val art by vm.artista.collectAsState()
+                LaunchedEffect(slug) { vm.cargarArtista(slug) }
+                ArtistScreen(
+                    artista = art.profile,
+                    cargando = art.cargando,
+                    error = art.error,
+                    onReintentar = { vm.cargarArtista(slug) },
+                    onVolver = { nav.popBackStack() },
+                    onAbrirEvento = { nav.navigate("evento/${it.slug}") },
+                )
             }
             composable("checkout") {
                 val chk by vm.checkout.collectAsState()
@@ -240,6 +259,14 @@ private fun BoleteraApp(initialIntent: Intent?) {
                         vm.cargarCartera()
                         nav.navigate(Tab.Boletos.route) { launchSingleTop = true }
                     },
+                    cantidad = chk.quantity,
+                    tipos = chk.buyerTypes,
+                    seleccion = chk.typeSelection,
+                    cotizacion = chk.quote,
+                    cotizando = chk.quoting,
+                    errorCotizacion = chk.quoteError,
+                    onElegirTipo = vm::elegirTipo,
+                    onRecotizar = vm::recotizar,
                 )
             }
             composable(Tab.Reventa.route) {
@@ -364,6 +391,22 @@ data class CheckoutState(
     val busy: Boolean = false,
     val error: String? = null,
     val lastOrder: CreatedOrder? = null,
+    /** Boletos apartados (uno por apartado): lo que se reparte entre general y tipos. */
+    val quantity: Int = 0,
+    /** Tipos de comprador que aplican a la zona apartada. */
+    val buyerTypes: List<BuyerTypeChoice> = emptyList(),
+    /** id del tipo -> cuántos boletos; lo no indicado es general. */
+    val typeSelection: Map<String, Int> = emptyMap(),
+    /** Última cotización del servidor (`pricing/calculate-cart`). */
+    val quote: CartQuote? = null,
+    val quoting: Boolean = false,
+    val quoteError: String? = null,
+)
+
+data class ArtistState(
+    val profile: ArtistProfile? = null,
+    val cargando: Boolean = false,
+    val error: String? = null,
 )
 
 data class ResaleState(
@@ -417,6 +460,91 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     val ticketUi: StateFlow<TicketUiState> = _ticketUi
     private val _puntos = MutableStateFlow(PuntosState())
     val puntos: StateFlow<PuntosState> = _puntos
+    private val _artista = MutableStateFlow(ArtistState())
+    val artista: StateFlow<ArtistState> = _artista
+    private var artistaJob: Job? = null
+    private var quoteJob: Job? = null
+
+    fun cargarArtista(slug: String) {
+        artistaJob?.cancel()
+        // Si ya se ve este artista (al volver de una fecha), se queda a la vista mientras se actualiza.
+        val previo = _artista.value.profile?.takeIf { it.slug == slug }
+        _artista.value = ArtistState(profile = previo, cargando = true)
+        artistaJob = viewModelScope.launch {
+            _artista.value = try {
+                ArtistState(profile = buyer.artistBySlug(slug))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val api = e as? ApiException
+                ArtistState(
+                    profile = previo,
+                    error = if (api?.code == 404) "No encontramos a este artista." else
+                        api?.message ?: "Sin señal. Intenta de nuevo.",
+                )
+            }
+        }
+    }
+
+    /** Cambia cuántos boletos van con un tipo de comprador y pide al servidor el total nuevo. */
+    fun elegirTipo(typeId: String, cantidad: Int) {
+        val c = _checkout.value
+        val tipo = c.buyerTypes.firstOrNull { it.type.id == typeId }?.type ?: return
+        val nueva = cantidad.coerceIn(0, maximoParaTipo(c.quantity, tipo, c.typeSelection))
+        val seleccion = c.typeSelection.toMutableMap().apply {
+            if (nueva == 0) remove(typeId) else put(typeId, nueva)
+        }
+        if (seleccion == c.typeSelection) return
+        _checkout.value = c.copy(typeSelection = seleccion, quoteError = null, error = null)
+        cotizar(espera = 250)
+    }
+
+    fun recotizar() = cotizar()
+
+    /**
+     * El total sale del servidor (`pricing/calculate-cart`) con los tipos elegidos. Una combinación
+     * que no vale vuelve como 400 con el motivo en español y se muestra tal cual.
+     */
+    private fun cotizar(espera: Long = 0) {
+        quoteJob?.cancel()
+        val c = _checkout.value
+        val offerId = c.offerId
+        if (offerId.isNullOrBlank() || c.eventId.isBlank() || c.quantity <= 0) {
+            _checkout.value = c.copy(quoting = false)
+            return
+        }
+        // Lo que ya sabemos que no vale se avisa en pantalla sin gastar una llamada.
+        if (validarTipos(c.quantity, c.buyerTypes.map { it.type }, c.typeSelection) != null) {
+            _checkout.value = c.copy(quoting = false)
+            return
+        }
+        val seleccion = c.typeSelection
+        val holds = c.holdIds
+        quoteJob = viewModelScope.launch {
+            _checkout.value = _checkout.value.copy(quoting = true, quoteError = null)
+            try {
+                if (espera > 0) kotlinx.coroutines.delay(espera)
+                val q = buyer.calculateCart(c.eventId, offerId, c.quantity, seleccion)
+                if (_checkout.value.holdIds != holds) return@launch
+                _checkout.value = _checkout.value.copy(
+                    quote = q,
+                    estimatedTotal = q.total,
+                    quoting = false,
+                    quoteError = null,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (_checkout.value.holdIds != holds) return@launch
+                _checkout.value = _checkout.value.copy(
+                    quoting = false,
+                    // Sin tipos elegidos se conserva el total estimado y se puede pagar igual.
+                    quoteError = if (seleccion.isEmpty()) null
+                    else (e as? ApiException)?.message ?: "Sin señal para calcular el total. Intenta de nuevo.",
+                )
+            }
+        }
+    }
 
     fun cargarPuntos() {
         if (_puntos.value.cargando) return
@@ -631,6 +759,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     )
                 }
                 val config = buyer.paymentConfig(event.id)
+                quoteJob?.cancel()
                 _checkout.value = CheckoutState(
                     eventId = event.id,
                     eventTitle = event.title,
@@ -640,7 +769,11 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     estimatedTotal = offer.allInPrice * hold.holdIds.size.coerceAtLeast(qty),
                     expiresAt = hold.expiresAt,
                     config = config,
+                    quantity = hold.holdIds.size.takeIf { it > 0 } ?: qty,
+                    buyerTypes = tiposParaZona(event, offer),
                 )
+                // El estimado de arriba se reemplaza en cuanto responde el servidor.
+                cotizar()
                 _detalle.value = _detalle.value.copy(cargando = false, challengeOpen = false)
                 onOk()
             } catch (e: Exception) {
@@ -715,6 +848,12 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             _checkout.value = c.copy(error = "El apartado venció. Vuelve a la ficha.")
             return
         }
+        if (c.quoting) return
+        // Mismo aviso que ve la pantalla: nada se envía si el servidor lo rechazaría.
+        validarTipos(c.quantity, c.buyerTypes.map { it.type }, c.typeSelection)?.let {
+            _checkout.value = c.copy(error = it)
+            return
+        }
         viewModelScope.launch {
             _checkout.value = c.copy(busy = true, error = null)
             try {
@@ -727,6 +866,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     buyerPhone = phone.ifBlank { null },
                     paymentMethod = method,
                     installments = installments,
+                    buyerTypes = buyerTypeLines(c.offerId, c.typeSelection),
                 )
                 order.accessToken?.let { /* guest access token kept client-side if needed */ }
                 // Si pagó de contado sin redirect, refrescar cartera.
@@ -941,7 +1081,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 estimatedTotal = 0.0,
                 expiresAt = claim.expiresAt,
                 config = config,
+                quantity = claim.holdIds.size,
             )
+            cotizar()
         }
     }
 

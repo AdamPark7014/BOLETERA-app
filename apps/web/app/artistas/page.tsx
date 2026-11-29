@@ -1,0 +1,108 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { SiteHeader } from '@/components/SiteHeader';
+import { api } from '@/lib/api';
+import { shortWhen } from '@/lib/event-display';
+import { buildHubMetadata } from '@/lib/seo';
+import { fetchTenantCurrent } from '@/lib/tenant';
+import { StageArt, TicketState } from '@boletera/ui';
+import hub from '../hub.module.scss';
+
+/** Alineado con Cache-Control de discovery (s-maxage=30). */
+export const revalidate = 30;
+
+type ArtistHit = {
+  name: string;
+  slug: string;
+  image?: string | null;
+  genre?: string | null;
+  upcomingCount: number;
+  nextDate?: string | null;
+  cities: string[];
+};
+
+export async function generateMetadata(): Promise<Metadata> {
+  const tenant = await fetchTenantCurrent();
+  return buildHubMetadata({
+    title: 'Artistas',
+    description: `Artistas con fechas a la venta en ${tenant.name}.`,
+    path: '/artistas',
+  });
+}
+
+export default async function ArtistsPage() {
+  let artists: ArtistHit[] = [];
+  let failed = false;
+  try {
+    artists = await api<ArtistHit[]>('/discovery/artists?limit=120');
+  } catch {
+    failed = true;
+  }
+
+  return (
+    <>
+      <SiteHeader />
+      <main id="contenido" tabIndex={-1} className={hub.page}>
+        <nav className={hub.crumb} aria-label="Ruta de navegación">
+          <Link href="/">Cartelera</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Artistas</span>
+        </nav>
+        <header className={hub.hero}>
+          <h1>Artistas</h1>
+          <p>Todas sus fechas con boletos oficiales.</p>
+        </header>
+
+        {failed ? (
+          <TicketState
+            kind="error"
+            title="No pudimos cargar los artistas"
+            body="Es un problema temporal de nuestro lado. Vuelve a intentarlo en unos minutos."
+            action={
+              <Link href="/" className="bt-action">
+                Ver la cartelera
+              </Link>
+            }
+          />
+        ) : artists.length === 0 ? (
+          <TicketState
+            kind="empty"
+            title="Aún no hay artistas con fechas"
+            body="Cuando un evento anuncie a sus artistas, aparecerán aquí."
+            action={
+              <Link href="/" className="bt-action">
+                Ver la cartelera
+              </Link>
+            }
+          />
+        ) : (
+          <ul className={hub.venueGrid}>
+            {artists.map((a) => (
+              <li key={a.slug}>
+                <Link href={`/artistas/${a.slug}`} className={hub.venueTile}>
+                  <div className={hub.art}>
+                    {a.image ? (
+                      /* Decorativa: el nombre va en texto debajo. */
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={a.image} alt="" loading="lazy" decoding="async" />
+                    ) : (
+                      <StageArt seed={a.slug} fade={false} />
+                    )}
+                  </div>
+                  <div className={hub.body}>
+                    <strong>{a.name}</strong>
+                    <span>
+                      {a.upcomingCount} {a.upcomingCount === 1 ? 'fecha' : 'fechas'}
+                      {a.nextDate ? ` · próxima ${shortWhen(a.nextDate)}` : ''}
+                      {a.cities.length ? ` · ${a.cities.join(', ')}` : ''}
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+    </>
+  );
+}

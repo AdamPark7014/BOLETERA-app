@@ -1,5 +1,6 @@
 import { InjectQueue, OnQueueFailed, Process, Processor } from '@nestjs/bull';
 import { Logger } from '@nestjs/common';
+import { ticketTypeLabel } from '../../common/buyer-types';
 import { ConfigService } from '@nestjs/config';
 import type { Job, Queue } from 'bull';
 import { createHash, randomBytes } from 'crypto';
@@ -292,7 +293,8 @@ export class NotificationProcessor {
         section: t.section,
         row: t.row,
         seatNumber: t.seatNumber,
-        offerName: item.offer?.name ?? null,
+        // «Platea · Niño»: el tipo de comprador va impreso para que la puerta lo vea.
+        offerName: ticketTypeLabel(item.offer?.name, item.buyerTypeName),
       }))
     );
     return {
@@ -379,7 +381,8 @@ export class NotificationProcessor {
         section: t.section,
         row: t.row,
         seatNumber: t.seatNumber,
-        offerName: item.offer?.name ?? null,
+        // «Platea · Niño»: el tipo de comprador va impreso para que la puerta lo vea.
+        offerName: ticketTypeLabel(item.offer?.name, item.buyerTypeName),
       }))
     );
 

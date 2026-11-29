@@ -76,6 +76,8 @@ type OrderDetail = {
     quantity?: number;
     unitPrice?: string;
     offer?: { name?: string | null; zone?: string } | null;
+    /** Tipo de comprador de la partida («Niño»); null = general. */
+    buyerTypeName?: string | null;
     tickets: OrderTicket[];
   }[];
   pendingPayment?: {
@@ -276,7 +278,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
 
   const order = state.order;
   const tickets = order.items
-    .flatMap((i) => i.tickets)
+    .flatMap((i) => i.tickets.map((t) => ({ ...t, buyerTypeName: i.buyerTypeName ?? null })))
     .map((t) => ({
       ...t,
       holderName: walletByCode[t.code]?.holderName ?? null,
@@ -403,7 +405,10 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                   {tickets.map((t) => (
                     <li key={t.code}>
                       <code>{t.code}</code>
-                      <span>{seatLabel(t) || 'Entrada general'}</span>
+                      <span>
+                        {seatLabel(t) || 'Entrada general'}
+                        {t.buyerTypeName ? ` · ${t.buyerTypeName}` : ''}
+                      </span>
                     </li>
                   ))}
                   {!tickets.length && (

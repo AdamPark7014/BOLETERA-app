@@ -139,6 +139,20 @@ export class TaquillaPosService {
             isAvailable: true,
           },
         },
+        // Tipos de comprador activos: el cajero los ofrece en ventanilla (INAPAM, Niño…).
+        buyerTypes: {
+          where: { isActive: true },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+          select: {
+            id: true,
+            name: true,
+            discountPercent: true,
+            offerIds: true,
+            maxPerOrder: true,
+            requiresGeneral: true,
+            doorNote: true,
+          },
+        },
       },
     });
     return events;
@@ -190,6 +204,8 @@ export class TaquillaPosService {
       paymentParts?: Array<{ method: 'CASH' | 'CARD' | 'COMP'; amount: number }>;
       cashReceived?: number;
       changeGiven?: number;
+      /** Tipos de comprador de la venta; la zona es la de la venta (`offerId`). */
+      buyerTypes?: Array<{ buyerTypeId: string; quantity: number }>;
     },
     organizationId?: string
   ) {
@@ -267,6 +283,16 @@ export class TaquillaPosService {
       eventId: data.eventId,
       offerId: data.offerId,
       holdIds: holds.holds.map((h) => h.id),
+      // Mismas reglas que la web (common/buyer-types.ts): zona, máximo y «con un general».
+      buyerTypes: Array.isArray(data.buyerTypes)
+        ? data.buyerTypes
+            .filter((b) => b && typeof b.buyerTypeId === 'string')
+            .map((b) => ({
+              buyerTypeId: b.buyerTypeId,
+              offerId: data.offerId,
+              quantity: Number(b.quantity) || 0,
+            }))
+        : undefined,
       buyerName,
       buyerEmail,
       buyerPhone: data.buyerPhone,
@@ -450,7 +476,10 @@ export class TaquillaPosService {
       ticketCodes: order.items.flatMap((item) =>
         item.tickets.map((t) => ({
           barcode: t.code,
-          seatInfo: [t.section, t.row, t.seatNumber].filter(Boolean).join('-') || 'GA',
+          // El tipo de comprador va impreso: el portero lo revisa contra la credencial.
+          seatInfo:
+            ([t.section, t.row, t.seatNumber].filter(Boolean).join('-') || 'GA') +
+            (item.buyerTypeName ? ` · ${item.buyerTypeName}` : ''),
         }))
       ),
     };

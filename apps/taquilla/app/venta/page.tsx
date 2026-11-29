@@ -53,6 +53,18 @@ type PayMethod = 'CASH' | 'CARD' | 'COMP' | 'MIXED';
 
 type Offer = OrderableOffer;
 
+/** Tipo de comprador del evento (INAPAM, Niño…): descuento sobre el precio de la zona. */
+type PosBuyerType = {
+  id: string;
+  name: string;
+  discountPercent: number;
+  /** Vacío = todas las zonas. */
+  offerIds: string[];
+  maxPerOrder: number | null;
+  requiresGeneral: boolean;
+  doorNote: string | null;
+};
+
 type EventRow = {
   id: string;
   title: string;
@@ -60,6 +72,7 @@ type EventRow = {
   category?: string | null;
   venue?: { name: string };
   offers?: Offer[];
+  buyerTypes?: PosBuyerType[];
 };
 
 /**
@@ -87,6 +100,9 @@ function VentaFlow() {
   const [offerId, setOfferId] = useState(urlOfferId);
   const [stage, setStage] = useState<Stage>(urlEventId ? 'TICKETS' : 'EVENT');
   const [qty, setQty] = useState(1);
+  /** Boletos de esta venta por tipo de comprador (id → cantidad); el resto es general. */
+  const [typeQty, setTypeQty] = useState<Record<string, number>>({});
+  const [typeError, setTypeError] = useState<string | null>(null);
   const [method, setMethod] = useState<PayMethod>(compMode ? 'COMP' : 'CASH');
   const [cashReceived, setCashReceived] = useState('');
   /** Parte del total cobrada en efectivo cuando method === MIXED. */
@@ -273,6 +289,32 @@ function VentaFlow() {
   const ticketCount = seatMode ? selectedSeats.length : qty;
   const estimate = round2(method === 'COMP' ? 0 : ticketCount * unitPrice);
   const inSale = stage === 'TICKETS' || stage === 'TENDER';
+
+  // Tipos de comprador de la zona elegida (INAPAM, Niño…). Decide el servidor; aquí solo se elige.
+  const zoneTypes = useMemo(
+    () =>
+      (event?.buyerTypes ?? []).filter(
+        (t) => !offer || t.offerIds.length === 0 || t.offerIds.includes(offer.id)
+      ),
+    [event, offer]
+  );
+  const typedCount = Object.values(typeQty).reduce((a, n) => a + n, 0);
+  const buyerTypeLines = useMemo(
+    () =>
+      Object.entries(typeQty)
+        .filter(([id, n]) => n > 0 && zoneTypes.some((t) => t.id === id))
+        .map(([buyerTypeId, quantity]) => ({ buyerTypeId, quantity })),
+    [typeQty, zoneTypes]
+  );
+  // Si baja la cantidad o cambia la zona, los tipos elegidos dejan de cuadrar: se limpian.
+  useEffect(() => {
+    if (typedCount > ticketCount) setTypeQty({});
+  }, [typedCount, ticketCount]);
+  useEffect(() => {
+    setTypeQty({});
+    setTypeError(null);
+  }, [offer?.id]);
+
   const due = !inSale || method === 'COMP' ? 0 : round2(quote?.total ?? estimate);
   const cash = computeCash(due, cashReceived);
   const mixed = useMemo(() => splitMixedPayment(due, cashPart), [due, cashPart]);
@@ -289,27 +331,46 @@ function VentaFlow() {
     }
     let cancelled = false;
     const handle = setTimeout(() => {
-      apiJson<Record<string, unknown>>(
-        '/pricing/calculate',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            eventId,
-            offerId: offer.id,
-            quantity: ticketCount,
-            ...(discountUnlocked && promoCode ? { promotionCode: promoCode } : {}),
-          }),
-        },
-        { reauth: false }
-      )
+      // Con tipos de comprador se cotiza el carrito: el servidor reparte el descuento por boleto
+      // y rechaza combinaciones inválidas con un mensaje para el cajero.
+      const request = buyerTypeLines.length
+        ? apiJson<Record<string, unknown>>(
+            '/pricing/calculate-cart',
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                eventId,
+                items: [{ offerId: offer.id, quantity: ticketCount }],
+                buyerTypes: buyerTypeLines.map((l) => ({ ...l, offerId: offer.id })),
+                ...(discountUnlocked && promoCode ? { promotionCode: promoCode } : {}),
+              }),
+            },
+            { reauth: false }
+          )
+        : apiJson<Record<string, unknown>>(
+            '/pricing/calculate',
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                eventId,
+                offerId: offer.id,
+                quantity: ticketCount,
+                ...(discountUnlocked && promoCode ? { promotionCode: promoCode } : {}),
+              }),
+            },
+            { reauth: false }
+          );
+      request
         .then((raw) => {
           if (cancelled) return;
+          setTypeError(null);
           const num = (key: string) => {
             const value = Number(raw[key]);
             return Number.isFinite(value) ? value : 0;
           };
           const total = num('total');
-          if (total <= 0 && num('subtotal') <= 0) {
+          // Un tipo al 100 % deja la venta en cero de verdad; sin tipos, cero es «sin cotización».
+          if (total <= 0 && num('subtotal') <= 0 && !buyerTypeLines.length) {
             setQuote(null);
             return;
           }
@@ -321,15 +382,21 @@ function VentaFlow() {
             total,
           });
         })
-        .catch(() => {
-          if (!cancelled) setQuote(null);
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setQuote(null);
+          // 400 del servidor = la combinación de tipos no vale; se le explica al cajero.
+          const status = (err as { status?: number } | null)?.status;
+          if (buyerTypeLines.length && status === 400 && err instanceof Error) {
+            setTypeError(err.message);
+          }
         });
     }, 180);
     return () => {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [inSale, eventId, offer, ticketCount, method, discountUnlocked, promoCode]);
+  }, [inSale, eventId, offer, ticketCount, method, discountUnlocked, promoCode, buyerTypeLines]);
 
   // --- borrador -----------------------------------------------------------
   useEffect(() => {
@@ -448,6 +515,8 @@ function VentaFlow() {
       clearSaleDraft();
       setStage('EVENT');
       setQty(1);
+      setTypeQty({});
+      setTypeError(null);
       setSelectedSeats([]);
       setCashReceived('');
       setCashPart('');
@@ -473,6 +542,10 @@ function VentaFlow() {
     }
     if (ticketCount < 1) {
       showToast('Indica la cantidad');
+      return;
+    }
+    if (typeError) {
+      showToast(typeError);
       return;
     }
     if (method === 'CASH' && !cash.sufficient) {
@@ -554,6 +627,7 @@ function VentaFlow() {
         paymentParts: mixedParts,
         cashReceived: cashForChange?.received,
         changeGiven: cashForChange?.change,
+        buyerTypes: buyerTypeLines,
       });
 
       setHoldIds([]);
@@ -585,6 +659,7 @@ function VentaFlow() {
       setCashReceived('');
       setCashPart('');
       setQty(1);
+      setTypeQty({});
       setSelectedSeats([]);
       setQuote(null);
       window.dispatchEvent(new Event('bt-shift-refresh'));
@@ -626,6 +701,7 @@ function VentaFlow() {
                     changeGiven: mixedCash.change,
                   }
                 : {}),
+              ...(buyerTypeLines.length ? { buyerTypes: buyerTypeLines } : {}),
             },
           };
           await enqueueSale(payload);
@@ -668,6 +744,8 @@ function VentaFlow() {
     due,
     showToast,
     reset,
+    buyerTypeLines,
+    typeError,
   ]);
 
   // --- teclado ------------------------------------------------------------
@@ -1268,6 +1346,58 @@ function VentaFlow() {
                           : null}
                     </small>
                   </div>
+                </div>
+              ) : null}
+
+              {inSale && zoneTypes.length && ticketCount > 0 && method !== 'COMP' ? (
+                <div className={styles.typesPanel} role="group" aria-label="Tipos de boleto">
+                  <span className={styles.label}>
+                    Tipos de boleto · {ticketCount - typedCount} general
+                    {ticketCount - typedCount === 1 ? '' : 'es'}
+                  </span>
+                  {zoneTypes.map((t) => {
+                    const n = typeQty[t.id] ?? 0;
+                    const maxType = t.maxPerOrder ?? Infinity;
+                    const canAdd = typedCount < ticketCount && n < maxType;
+                    return (
+                      <div key={t.id} className={styles.typeRow}>
+                        <span className={styles.typeCopy}>
+                          <strong>
+                            {t.name} −{t.discountPercent}%
+                          </strong>
+                          {t.doorNote ? <small>{t.doorNote}</small> : null}
+                        </span>
+                        <div className={styles.qtyRow}>
+                          <button
+                            type="button"
+                            className={styles.minus}
+                            disabled={n <= 0}
+                            onClick={() =>
+                              setTypeQty((prev) => ({ ...prev, [t.id]: Math.max(0, n - 1) }))
+                            }
+                            aria-label={`Quitar un boleto ${t.name}`}
+                          >
+                            −
+                          </button>
+                          <strong aria-live="polite">{n}</strong>
+                          <button
+                            type="button"
+                            className={styles.plus}
+                            disabled={!canAdd}
+                            onClick={() => setTypeQty((prev) => ({ ...prev, [t.id]: n + 1 }))}
+                            aria-label={`Agregar un boleto ${t.name}`}
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {typeError ? (
+                    <p className={styles.typeError} role="alert">
+                      {typeError}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
 

@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CATALOG_TTL_SECONDS, ReadCacheService } from '../../common/read-cache.service';
 import { createHash } from 'node:crypto';
 import { publicEventPolicies, publicVenue } from './public-event';
+import { buyerTypeAllInPrice, buyerTypeAppliesTo } from '../../common/buyer-types';
 
 const CATEGORIES = new Set(Object.values(EventCategory));
 
@@ -20,6 +21,8 @@ type ListParams = {
   to?: string;
   /** Si true, incluye eventos con startsAt en el pasado. Por omisión no. */
   includePast?: boolean;
+  /** Solo estos eventos (página de artista). */
+  eventIds?: string[];
   limit?: number;
   cursor?: string;
 };
@@ -80,6 +83,7 @@ export class DiscoveryService {
         },
       ],
       ...(params.orgId ? { organizationId: params.orgId } : {}),
+      ...(params.eventIds ? { id: { in: params.eventIds } } : {}),
       ...(params.city ? { venue: { city: { equals: params.city, mode: 'insensitive' } } } : {}),
       ...(params.venueSlug ? { venue: { slug: params.venueSlug } } : {}),
       ...(params.category && CATEGORIES.has(params.category as EventCategory)
@@ -203,6 +207,16 @@ export class DiscoveryService {
         },
         offers: { where: { isAvailable: true } },
         seatMap: { select: { id: true, snapshotData: true } },
+        buyerTypes: {
+          where: { isActive: true },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        },
+        artists: {
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            artist: { select: { name: true, slug: true, image: true, genre: true } },
+          },
+        },
       },
     });
     if (!event) throw new NotFoundException('Event not found');
@@ -268,6 +282,18 @@ export class DiscoveryService {
       seatMap: event.seatMap,
       minPriceAllIn: allInPrice(cheapest, rates),
       minPriceBreakdown: priceBreakdown(cheapest, rates),
+      /** Quién se presenta, en el orden del cartel. */
+      artists: event.artists.map((a) => ({ ...a.artist, role: a.role })),
+      /** Tipos de comprador activos (Niño, INAPAM…). `offerIds` vacío = todas las zonas. */
+      buyerTypes: event.buyerTypes.map((t) => ({
+        id: t.id,
+        name: t.name,
+        discountPercent: t.discountPercent,
+        offerIds: t.offerIds,
+        maxPerOrder: t.maxPerOrder,
+        requiresGeneral: t.requiresGeneral,
+        doorNote: t.doorNote,
+      })),
       offers: event.offers.map((o) => ({
         id: o.id,
         name: o.name,
@@ -287,7 +313,89 @@ export class DiscoveryService {
         isAvailable: o.isAvailable,
         allInPrice: allInPrice(Number(o.basePrice), rates),
         priceBreakdown: priceBreakdown(Number(o.basePrice), rates),
+        /** Precio final por tipo de comprador en esta zona (mismo redondeo que la orden). */
+        buyerTypePrices: event.buyerTypes
+          .filter((t) => buyerTypeAppliesTo(t, o.id))
+          .map((t) => ({
+            buyerTypeId: t.id,
+            name: t.name,
+            discountPercent: t.discountPercent,
+            allInPrice: buyerTypeAllInPrice(Number(o.basePrice), rates, t.discountPercent),
+          })),
       })),
+    };
+  }
+
+  /** Artistas con fechas públicas próximas, para la lista `/artistas`. */
+  async listArtists(orgId: string, limit = 60) {
+    const take = Math.min(Math.max(limit, 1), 200);
+    const upcoming: Prisma.EventWhereInput = {
+      AND: [
+        publicCatalogEventWhere(),
+        { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] } },
+        { startsAt: { gte: new Date() } },
+      ],
+    };
+    const artists = await this.prisma.artist.findMany({
+      where: { organizationId: orgId, events: { some: { event: upcoming } } },
+      orderBy: { name: 'asc' },
+      take,
+      select: {
+        name: true,
+        slug: true,
+        image: true,
+        genre: true,
+        events: {
+          where: { event: upcoming },
+          select: { event: { select: { startsAt: true, venue: { select: { city: true } } } } },
+        },
+      },
+    });
+    return artists.map(({ events, ...a }) => {
+      const dates = events.map((e) => e.event.startsAt).sort((x, y) => x.getTime() - y.getTime());
+      return {
+        ...a,
+        upcomingCount: events.length,
+        nextDate: dates[0] ?? null,
+        cities: Array.from(new Set(events.map((e) => e.event.venue.city))).slice(0, 4),
+      };
+    });
+  }
+
+  /** Página del artista: datos y todas sus fechas públicas próximas (como la cartelera). */
+  async getArtistBySlug(slug: string, orgId: string) {
+    const artist = await this.prisma.artist.findFirst({
+      where: { slug, organizationId: orgId },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        bio: true,
+        image: true,
+        genre: true,
+        website: true,
+        instagram: true,
+        spotify: true,
+      },
+    });
+    if (!artist) throw new NotFoundException('Artist not found');
+    const links = await this.prisma.eventArtist.findMany({
+      where: { artistId: artist.id },
+      select: { eventId: true, role: true },
+    });
+    const roleBy = new Map(links.map((l) => [l.eventId, l.role]));
+    const eventIds = Array.from(roleBy.keys());
+    // Mismo filtro y forma que la cartelera, solo con sus eventos; tope de 100 con aviso.
+    const events = eventIds.length
+      ? await this.listEventsUncached({ orgId, eventIds, limit: 100 })
+      : [];
+    const { id: _id, ...rest } = artist;
+    void _id;
+    return {
+      ...rest,
+      events: events.map((e) => ({ ...e, artistRole: roleBy.get(e.id) })),
+      /** true si hay más fechas de las que caben en la página (100). */
+      truncated: events.length >= 100,
     };
   }
 

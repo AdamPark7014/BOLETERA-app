@@ -32,6 +32,7 @@ import {
 import { generateTicketCode } from '@boletera/crypto';
 import { AuditService } from '../../common/audit.service';
 import { paymentDeadline } from '../../common/payment-window';
+import { makeOrderItemPicker } from '../../common/order-item-picker';
 import {
   deadlinesFromSettings,
   mergeDeadlineSettings,
@@ -890,7 +891,9 @@ export class PaymentService {
           include: { items: true },
         });
 
-        const itemByOffer = new Map(updatedOrder.items.map((i) => [i.offerId, i]));
+        // Una zona puede tener varias partidas (general y tipos de comprador): cada boleto entra a
+        // la primera que aún no llega a su cantidad.
+        const pickItem = makeOrderItemPicker(updatedOrder.items);
 
         for (const hold of holds) {
           await tx.seatHold.update({
@@ -913,7 +916,7 @@ export class PaymentService {
               { orderPublicId: order.publicId, holdId: hold.id, seatId: hold.seatId ?? null }
             );
           }
-          const orderItem = itemByOffer.get(offerId) ?? updatedOrder.items[0];
+          const orderItem = pickItem(offerId) ?? updatedOrder.items[0];
 
           if (hold.seatId) {
             /*

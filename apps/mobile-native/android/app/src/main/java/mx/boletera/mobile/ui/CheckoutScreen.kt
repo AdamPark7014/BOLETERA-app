@@ -17,12 +17,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import mx.boletera.mobile.data.BuyerTypeChoice
+import mx.boletera.mobile.data.CartQuote
 import mx.boletera.mobile.data.CreatedOrder
 import mx.boletera.mobile.data.PaymentConfig
+import mx.boletera.mobile.data.maximoParaTipo
+import mx.boletera.mobile.data.validarTipos
 import java.text.NumberFormat
 import java.time.Instant
 import java.util.Locale
@@ -44,6 +50,18 @@ fun CheckoutScreen(
     onPagar: (name: String, email: String, phone: String, method: String, installments: Int?) -> Unit,
     onVolver: () -> Unit,
     onIrBoletos: () -> Unit,
+    /** Boletos apartados; con esto se reparten entre general y los tipos con descuento. */
+    cantidad: Int = 0,
+    /** Tipos de comprador que aplican a la zona apartada (vacío = solo general). */
+    tipos: List<BuyerTypeChoice> = emptyList(),
+    /** Cuántos boletos van con cada tipo (id del tipo a cantidad); el resto es general. */
+    seleccion: Map<String, Int> = emptyMap(),
+    /** Cotización del servidor: de aquí sale el total y el desglose por tipo. */
+    cotizacion: CartQuote? = null,
+    cotizando: Boolean = false,
+    errorCotizacion: String? = null,
+    onElegirTipo: (typeId: String, cantidad: Int) -> Unit = { _, _ -> },
+    onRecotizar: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(defaultName) }
@@ -58,6 +76,9 @@ fun CheckoutScreen(
     val msiMin = config?.msiMinTotal ?: 1500.0
     val msiPlans = config?.plans?.ifEmpty { listOf(1, 3, 6, 9, 12) } ?: listOf(1, 3, 6, 9, 12)
     val showMsi = method == "CARD" && estimatedTotal >= msiMin
+    // Avisa lo que el servidor rechazaría (p. ej. "Niño" sin ningún boleto general) antes de enviar.
+    val avisoTipos = validarTipos(cantidad, tipos.map { it.type }, seleccion)
+    val cotizacionFallida = errorCotizacion != null && seleccion.isNotEmpty()
 
     var remain by remember { mutableIntStateOf(secondsUntil(expiresAt)) }
     LaunchedEffect(expiresAt) {
@@ -93,7 +114,21 @@ fun CheckoutScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Total", color = Marca.TintaSuave, fontSize = 12.sp)
                     Text(mxn.format(estimatedTotal), fontWeight = FontWeight.Bold, color = Marca.Tinta, fontSize = 20.sp)
-                    Text("Incluye cargos e IVA", color = Marca.TintaSuave, fontSize = 11.sp)
+                    Text(
+                        if (cotizando) "Calculando el total…" else "Incluye cargos e IVA",
+                        color = Marca.TintaSuave,
+                        fontSize = 11.sp,
+                    )
+                    cotizacion?.partidasConTipo?.takeIf { !cotizando }?.let { partidas ->
+                        Spacer(Modifier.height(4.dp))
+                        partidas.forEach { p ->
+                            Text(
+                                "${p.quantity} × ${p.buyerTypeName ?: "Con descuento"} · ${mxn.format(p.unitTotal)} c/u",
+                                color = Marca.DoradoSuave,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
                 }
                 if (!expiresAt.isNullOrBlank()) {
                     Text(
@@ -102,6 +137,87 @@ fun CheckoutScreen(
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                     )
+                }
+            }
+        }
+
+        if (tipos.isNotEmpty() && cantidad > 0) {
+            Spacer(Modifier.height(16.dp))
+            Text("Tipo de boleto", fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
+            Text(
+                if (cantidad == 1) "Tienes 1 boleto. Si no marcas descuento, es general."
+                else "Tienes $cantidad boletos. Los que no marques son generales.",
+                fontSize = 12.sp,
+                color = Marca.TintaSuave,
+            )
+            Spacer(Modifier.height(8.dp))
+            tipos.forEach { opcion ->
+                val tipo = opcion.type
+                val elegidos = seleccion[tipo.id] ?: 0
+                val tope = maximoParaTipo(cantidad, tipo, seleccion)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (elegidos > 0) Marca.Dorado.copy(alpha = 0.15f) else Marca.Carbon,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                ) {
+                    Row(
+                        Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "${tipo.name} · −${tipo.discountPercent} %",
+                                fontWeight = FontWeight.SemiBold,
+                                color = Marca.Tinta,
+                            )
+                            opcion.allInPrice?.let {
+                                Text("${mxn.format(it)} c/u", fontSize = 12.sp, color = Marca.DoradoSuave)
+                            }
+                            tipo.maxPerOrder?.let {
+                                Text("Máximo $it por compra", fontSize = 11.sp, color = Marca.TintaSuave)
+                            }
+                            if (tipo.requiresGeneral) {
+                                Text(
+                                    "Va con al menos un boleto general",
+                                    fontSize = 11.sp,
+                                    color = Marca.TintaSuave,
+                                )
+                            }
+                            tipo.doorNote?.let {
+                                Text("En la puerta: $it", fontSize = 11.sp, color = Marca.TintaSuave)
+                            }
+                        }
+                        IconButton(
+                            onClick = { onElegirTipo(tipo.id, elegidos - 1) },
+                            enabled = elegidos > 0 && !busy,
+                            modifier = Modifier.semantics { contentDescription = "Quitar un boleto ${tipo.name}" },
+                        ) { Text("−", color = if (elegidos > 0) Marca.Tinta else Marca.Borde, fontSize = 22.sp) }
+                        Text(
+                            "$elegidos",
+                            color = Marca.Tinta,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            modifier = Modifier.widthIn(min = 22.dp),
+                        )
+                        IconButton(
+                            onClick = { onElegirTipo(tipo.id, elegidos + 1) },
+                            enabled = elegidos < tope && !busy,
+                            modifier = Modifier.semantics { contentDescription = "Agregar un boleto ${tipo.name}" },
+                        ) { Text("+", color = if (elegidos < tope) Marca.Tinta else Marca.Borde, fontSize = 22.sp) }
+                    }
+                }
+            }
+            avisoTipos?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(it, color = Marca.Aviso, fontSize = 13.sp)
+            }
+            if (avisoTipos == null) {
+                errorCotizacion?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, color = Marca.Peligro, fontSize = 13.sp)
+                    TextButton(onClick = onRecotizar, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Volver a calcular", color = Marca.Dorado)
+                    }
                 }
             }
         }
@@ -197,7 +313,7 @@ fun CheckoutScreen(
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = {
-                if (locked || busy || expired) return@Button
+                if (locked || busy || expired || cotizando || avisoTipos != null || cotizacionFallida) return@Button
                 locked = true
                 onPagar(
                     name,
@@ -208,13 +324,15 @@ fun CheckoutScreen(
                 )
                 locked = false
             },
-            enabled = !busy && !expired && name.isNotBlank() && email.contains("@"),
+            enabled = !busy && !expired && !cotizando && avisoTipos == null && !cotizacionFallida &&
+                name.isNotBlank() && email.contains("@"),
             modifier = Modifier.fillMaxWidth().height(52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Marca.Dorado, contentColor = Marca.Negro),
         ) {
             Text(
                 when {
                     busy -> "Procesando…"
+                    cotizando -> "Calculando el total…"
                     expired -> "El apartado venció"
                     method == "CARD" -> "Pagar ${mxn.format(estimatedTotal)}"
                     else -> "Generar referencia"

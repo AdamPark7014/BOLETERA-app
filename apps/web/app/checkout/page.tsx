@@ -26,7 +26,14 @@ import { releaseHolds } from '@/lib/release-holds';
 import { shortWhen } from '@/lib/event-display';
 import styles from './checkout.module.scss';
 import methodStyles from './checkout-methods.module.scss';
-import { fetchCartPricing, pricingTotal, sameTotal, type CartPricing } from '@/lib/pricing';
+import {
+  fetchCartPricingResult,
+  pricingTotal,
+  sameTotal,
+  type BuyerTypeLine,
+  type CartPricing,
+} from '@/lib/pricing';
+import { BuyerTypePicker, type PickerLine, type PublicBuyerType } from './BuyerTypePicker';
 import { clearAffiliateRef, getAffiliateRefForEvent } from '@/lib/affiliate-ref';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -252,16 +259,51 @@ function CheckoutForm() {
     return () => controller.abort();
   }, [eventId]);
 
-  // Miniatura del evento: el carrito no la guarda, la ficha pública sí.
+  // Miniatura del evento y tipos de comprador: el carrito no los guarda, la ficha pública sí.
   const cartSlug = rawCart?.slug;
+  const [buyerTypes, setBuyerTypes] = useState<PublicBuyerType[]>([]);
+  const [zoneInfo, setZoneInfo] = useState<
+    Record<string, { name: string; prices: Record<string, number> }>
+  >({});
+  const [buyerTypeLines, setBuyerTypeLines] = useState<BuyerTypeLine[]>([]);
+  const [typeError, setTypeError] = useState<string | null>(null);
   useEffect(() => {
     if (!cartSlug) return;
     const controller = new AbortController();
     fetch(`${API}/discovery/events/${encodeURIComponent(cartSlug)}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { image?: string | null; bannerImage?: string | null } | null) => {
-        if (data) setEventImage(data.image || data.bannerImage || null);
-      })
+      .then(
+        (
+          data: {
+            image?: string | null;
+            bannerImage?: string | null;
+            buyerTypes?: PublicBuyerType[];
+            offers?: {
+              id: string;
+              name?: string;
+              zone: string;
+              buyerTypePrices?: { buyerTypeId: string; allInPrice: number }[];
+            }[];
+          } | null
+        ) => {
+          if (!data) return;
+          setEventImage(data.image || data.bannerImage || null);
+          setBuyerTypes(data.buyerTypes ?? []);
+          setZoneInfo(
+            Object.fromEntries(
+              (data.offers ?? []).map((o) => [
+                o.id,
+                {
+                  name: o.name || o.zone,
+                  prices: Object.fromEntries(
+                    (o.buyerTypePrices ?? []).map((p) => [p.buyerTypeId, p.allInPrice])
+                  ),
+                },
+              ])
+            )
+          );
+        }
+      )
       .catch(() => undefined);
     return () => controller.abort();
   }, [cartSlug]);
@@ -285,19 +327,38 @@ function CheckoutForm() {
     [linesKey] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  const pickerLines: PickerLine[] = useMemo(
+    () =>
+      pricingItems.map((i) => ({
+        offerId: i.offerId,
+        quantity: i.quantity,
+        zoneName: zoneInfo[i.offerId]?.name ?? 'Tu zona',
+        prices: zoneInfo[i.offerId]?.prices ?? {},
+      })),
+    [pricingItems, zoneInfo]
+  );
+
   // Precio completo desde el primer render de esta pantalla: sin él, el
   // comprador solo vería el subtotal hasta después de teclear sus datos.
+  // Con tipos de comprador el servidor decide (y explica) si la combinación vale.
   useEffect(() => {
     if (!eventId || !pricingItems.length) return;
     const controller = new AbortController();
     setPricingLoading(true);
-    fetchCartPricing(
+    fetchCartPricingResult(
       API,
-      { eventId, items: pricingItems, promotionCode: promoValid ? promo : undefined },
+      {
+        eventId,
+        items: pricingItems,
+        promotionCode: promoValid ? promo : undefined,
+        ...(buyerTypeLines.length ? { buyerTypes: buyerTypeLines } : {}),
+      },
       controller.signal
     )
-      .then((data) => {
-        if (controller.signal.aborted || !data) return;
+      .then(({ pricing: data, error }) => {
+        if (controller.signal.aborted) return;
+        setTypeError(error);
+        if (!data) return;
         setPricing(data);
         setQuotedTotal(pricingTotal(data));
       })
@@ -305,7 +366,7 @@ function CheckoutForm() {
         if (!controller.signal.aborted) setPricingLoading(false);
       });
     return () => controller.abort();
-  }, [eventId, pricingItems, promo, promoValid]);
+  }, [eventId, pricingItems, promo, promoValid, buyerTypeLines]);
 
   async function validatePromo() {
     if (!promo.trim() || !eventId) return;
@@ -373,11 +434,18 @@ function CheckoutForm() {
       // este clic pudo cambiar el precio dinámico o caducar la promoción.
       // Cobrar un importe distinto del mostrado sin decirlo es lo que no se
       // puede hacer, así que se muestra el cambio y se exige un segundo clic.
-      const fresh = await fetchCartPricing(API, {
+      const { pricing: fresh, error: freshTypeError } = await fetchCartPricingResult(API, {
         eventId,
         items: pricingItems,
         promotionCode: promoValid ? promo : undefined,
+        ...(buyerTypeLines.length ? { buyerTypes: buyerTypeLines } : {}),
       });
+      if (freshTypeError) {
+        // Mismo 400 que daría la orden: se corrige antes de cobrar.
+        setTypeError(freshTypeError);
+        setLoading(false);
+        return;
+      }
       if (fresh) {
         const freshTotal = pricingTotal(fresh);
         // Con una confirmación pendiente, el importe aprobado es el de la
@@ -399,6 +467,7 @@ function CheckoutForm() {
         holdIds,
         paymentMethod: method,
         promotionCode: promoValid ? promo : undefined,
+        buyerTypes: buyerTypeLines,
       });
 
       // Cuerpo estricto: el ValidationPipe rechaza con 400 cualquier campo no
@@ -421,6 +490,7 @@ function CheckoutForm() {
         const singleOffer = orderLines[0]?.offerId || offerId;
         if (singleOffer) body.offerId = singleOffer;
       }
+      if (buyerTypeLines.length) body.buyerTypes = buyerTypeLines;
       const cleanPhone = phone.replace(/[\s()-]/g, '');
       if (cleanPhone) body.buyerPhone = cleanPhone;
       if (promoValid && promo.trim()) body.promotionCode = promo.trim();
@@ -507,7 +577,7 @@ function CheckoutForm() {
     <button
       type="button"
       className={styles.payButton}
-      disabled={!canPay || !pricing || pricingLoading}
+      disabled={!canPay || !pricing || pricingLoading || !!typeError}
       onClick={() => void pay()}
     >
       {loading ? 'Procesando…' : payLabel}
@@ -609,6 +679,20 @@ function CheckoutForm() {
                 </span>
               </span>
             </section>
+
+            {buyerTypes.length && !expired ? (
+              <BuyerTypePicker
+                lines={pickerLines}
+                types={buyerTypes}
+                value={buyerTypeLines}
+                onChange={(next) => {
+                  setTypeError(null);
+                  setBuyerTypeLines(next);
+                }}
+                error={typeError}
+                disabled={loading}
+              />
+            ) : null}
 
             {expired ? (
               <div className={styles.alert} role="alert">

@@ -51,7 +51,11 @@ type EventDetail = {
     remainingQuantity?: number;
     isAvailable?: boolean;
     minAge?: number | null;
+    /** Precio final por tipo de comprador en esta zona. */
+    buyerTypePrices?: { buyerTypeId: string; name: string; allInPrice: number }[];
   }[];
+  /** Quién se presenta, en el orden del cartel. */
+  artists?: { name: string; slug: string; role: 'HEADLINER' | 'SUPPORT' }[];
   venue?: {
     name: string;
     slug?: string | null;
@@ -161,6 +165,10 @@ export default async function EventPage({
     tenantName: brandName,
     offers: event.offers,
     imageFallbackPath: localPosterFallback(event.category, event.slug),
+    performers: (event.artists ?? []).map((a) => ({
+      name: a.name,
+      url: `${origin}/artistas/${a.slug}`,
+    })),
   });
 
   return (
@@ -204,6 +212,7 @@ export default async function EventPage({
           eventMinAge={event.policies?.minAge ?? null}
           supportWhatsapp={event.supportWhatsapp ?? null}
           boxOfficeHours={event.venue?.boxOfficeHours ?? null}
+          artists={event.artists ?? []}
         />
       </main>
     </>

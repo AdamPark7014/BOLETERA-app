@@ -34,6 +34,22 @@ export class OrderLineDto {
   holdIds!: string[];
 }
 
+/** Cuántos boletos de una zona van con un tipo de comprador (Niño, INAPAM…). */
+export class BuyerTypeLineDto {
+  @IsString()
+  @IsNotEmpty()
+  buyerTypeId!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  offerId!: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(50)
+  quantity!: number;
+}
+
 /**
  * Cuerpo aceptado por `POST /orders`. Con el ValidationPipe global
  * (`whitelist` + `forbidNonWhitelisted`) todo lo que no esté aquí se rechaza:
@@ -61,6 +77,13 @@ export class CreateOrderDto {
   @ValidateNested({ each: true })
   @Type(() => OrderLineDto)
   items?: OrderLineDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => BuyerTypeLineDto)
+  buyerTypes?: BuyerTypeLineDto[];
 
   @IsString()
   @MaxLength(120)

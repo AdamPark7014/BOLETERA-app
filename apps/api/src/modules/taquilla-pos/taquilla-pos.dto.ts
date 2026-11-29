@@ -36,7 +36,11 @@ export type CheckoutDataDto = {
   paymentParts?: PosPaymentPart[];
   cashReceived?: number;
   changeGiven?: number;
+  /** Boletos de la venta con tipo de comprador (Niño, INAPAM…); el resto es general. */
+  buyerTypes?: PosBuyerTypeLine[];
 };
+
+export type PosBuyerTypeLine = { buyerTypeId: string; quantity: number };
 
 export type QuickCheckoutDto = {
   terminalId: string;

@@ -22,6 +22,7 @@ function isTicketSurface(pathname: string): boolean {
   if (pathname.startsWith('/dinero/')) return true;
   if (pathname === '/access-control' || pathname === '/scanner') return true;
   if (pathname === '/staff') return true;
+  if (pathname === '/artistas') return true;
   if (pathname === '/payouts' || pathname === '/fraud' || pathname === '/reports') return true;
   if (pathname === '/billing/cfdi') return true;
   if (pathname === '/campaigns' || pathname === '/venues' || pathname === '/maps') return true;

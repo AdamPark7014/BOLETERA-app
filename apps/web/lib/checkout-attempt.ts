@@ -37,12 +37,20 @@ export function checkoutFingerprint(input: {
   holdIds: string[];
   paymentMethod: string;
   promotionCode?: string;
+  /** Tipos de comprador: si cambian, es otra compra (otro total) y otra llave. */
+  buyerTypes?: { buyerTypeId: string; offerId: string; quantity: number }[];
 }): string {
+  const types = (input.buyerTypes ?? [])
+    .filter((t) => t.quantity > 0)
+    .map((t) => `${t.offerId}:${t.buyerTypeId}:${t.quantity}`)
+    .sort()
+    .join(',');
   return [
     input.eventId,
     [...input.holdIds].sort().join(','),
     input.paymentMethod,
     input.promotionCode?.trim().toUpperCase() ?? '',
+    ...(types ? [types] : []),
   ].join('|');
 }
 

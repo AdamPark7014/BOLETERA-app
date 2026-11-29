@@ -57,6 +57,7 @@ export const SECTIONS: IndexSection[] = [
         href: '/events/series',
         caps: ['events.view'],
       },
+      { id: 'artistas', label: 'Artistas', href: '/artistas', caps: ['artists.view'] },
       { id: 'inventario', label: 'Inventario', href: '/inventory', caps: ['inventory.monitor'] },
       {
         id: 'reservaciones',
@@ -255,6 +256,12 @@ export function eventItems(eventId: string): { main: IndexItem[]; more: IndexIte
         caps: ['events.manage'],
       },
       { id: 'cumplimiento', label: 'Publicación', href: `${base}?seccion=cumplimiento` },
+      {
+        id: 'edicion',
+        label: 'Edición y artistas',
+        href: `${base}/edit`,
+        caps: ['events.manage', 'artists.view'],
+      },
       {
         id: 'cancelar',
         label: 'Cancelación',

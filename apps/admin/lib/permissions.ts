@@ -65,7 +65,11 @@ export type Capability =
   /** Reportes de egress / seguridad. */
   | 'safety.view'
   /** Fraude y riesgo. */
-  | 'risk.view';
+  | 'risk.view'
+  /** Ver el catálogo de artistas y quién se presenta en cada evento. */
+  | 'artists.view'
+  /** Dar de alta, editar y borrar artistas; armar el cartel del evento. */
+  | 'artists.manage';
 
 /**
  * Capacidades por rol.
@@ -120,6 +124,7 @@ const MATRIX: Record<Role, Capability[]> = {
     'safety.view',
     'access.scan',
     'reports.view',
+    'artists.view',
   ],
 
   /** Promotor: dueño comercial del evento. */
@@ -136,6 +141,8 @@ const MATRIX: Record<Role, Capability[]> = {
     'finance.view',
     'marketing.manage',
     'audit.view',
+    'artists.view',
+    'artists.manage',
   ],
 
   /** Administrador de la organización. */
@@ -161,6 +168,8 @@ const MATRIX: Record<Role, Capability[]> = {
     'settings.branding',
     'safety.view',
     'risk.view',
+    'artists.view',
+    'artists.manage',
   ],
 };
 
@@ -218,6 +227,8 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   'settings.branding': 'Marca',
   'safety.view': 'Seguridad y egress',
   'risk.view': 'Riesgo y fraude',
+  'artists.view': 'Ver artistas',
+  'artists.manage': 'Crear y editar artistas',
 };
 
 /**

@@ -14,6 +14,7 @@ import {
 } from '@boletera/crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
+import { ticketTypeLabel } from '../../common/buyer-types';
 import { requireTicketQrSecret } from '../auth/jwt-secret';
 import {
   SCAN_REASON_ENTRY,
@@ -169,6 +170,7 @@ export class AccessService {
       include: {
         event: { select: { title: true, metadata: true } },
         offer: { select: { name: true, zone: true } },
+        orderItem: { select: { buyerTypeName: true, buyerTypeDoorNote: true } },
       },
     });
 
@@ -311,7 +313,10 @@ export class AccessService {
       },
       take: 20,
       orderBy: { buyerName: 'asc' },
-      include: { offer: { select: { name: true, zone: true } } },
+      include: {
+        offer: { select: { name: true, zone: true } },
+        orderItem: { select: { buyerTypeName: true, buyerTypeDoorNote: true } },
+      },
     });
     return {
       tickets: rows.map((t) => ({
@@ -324,7 +329,11 @@ export class AccessService {
         seatNumber: t.seatNumber,
         status: t.status,
         holderName: t.buyerName?.trim() || null,
-        ticketType: t.offer?.name || t.offer?.zone || null,
+        ticketType: ticketTypeLabel(
+          t.offer?.name || t.offer?.zone || null,
+          t.orderItem?.buyerTypeName
+        ),
+        doorNote: t.orderItem?.buyerTypeName ? t.orderItem.buyerTypeDoorNote?.trim() || null : null,
       })),
     };
   }

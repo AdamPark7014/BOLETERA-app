@@ -123,7 +123,19 @@ fun TicketScreen(
             Text(it, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
             Spacer(Modifier.height(8.dp))
         }
-        Text(boleto.ubicacion, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Text(
+                boleto.ubicacion,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Marca.Tinta,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            boleto.buyerType?.let {
+                Spacer(Modifier.width(8.dp))
+                EtiquetaTipo(it)
+            }
+        }
         boleto.gate?.let {
             Text("Puerta $it", fontSize = 14.sp, color = Marca.DoradoSuave)
         } ?: Text(

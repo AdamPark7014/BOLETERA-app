@@ -75,6 +75,7 @@ model Organization {
   cfdiInvoices    CfdiInvoice[]
   seasonPasses    SeasonPass[]
   membershipPlans MembershipPlan[]
+  artists         Artist[]
 
   // Audit
   createdAt DateTime @default(now())
@@ -110,10 +111,10 @@ model Venue {
   generalSeats       Int @default(0)
 
   // Contact
-  phone   String?
-  email   String?
-  website String?
-  image   String?
+  phone          String?
+  email          String?
+  website        String?
+  image          String?
   /// Horario de la taquilla del recinto («Lun a sáb 10:00–19:00»). Con valor, el recinto aparece
   /// en «Puntos de venta» de la web y de la app; vacío = sin venta en taquilla.
   boxOfficeHours String?
@@ -137,27 +138,27 @@ model Venue {
 }
 
 model VenueLayout {
-  id        String              @id @default(cuid())
-  venueId   String
-  venue     Venue               @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  name      String
-  version   Int                 @default(1)
-  mapData   Json // sections, seats geometry
-  metadata  Json? // venue-level stage/furniture config
-  isActive  Boolean             @default(true)
+  id                String                @id @default(cuid())
+  venueId           String
+  venue             Venue                 @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name              String
+  version           Int                   @default(1)
+  mapData           Json // sections, seats geometry
+  metadata          Json? // venue-level stage/furniture config
+  isActive          Boolean               @default(true)
   /// Draft → Review → Published → Archived workflow for the seat map editor.
-  publishStatus      LayoutPublishStatus @default(DRAFT)
-  publishedAt        DateTime?
-  publishedBy        String?
-  reviewSubmittedAt  DateTime?
-  reviewSubmittedBy  String?
-  archivedAt         DateTime?
-  archivedBy         String?
-  sections  Section[]
-  eventMaps EventSeatMap[]
-  snapshots VenueLayoutSnapshot[]
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
+  publishStatus     LayoutPublishStatus   @default(DRAFT)
+  publishedAt       DateTime?
+  publishedBy       String?
+  reviewSubmittedAt DateTime?
+  reviewSubmittedBy String?
+  archivedAt        DateTime?
+  archivedBy        String?
+  sections          Section[]
+  eventMaps         EventSeatMap[]
+  snapshots         VenueLayoutSnapshot[]
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
 
   @@index([venueId])
   @@index([venueId, publishStatus])
@@ -250,26 +251,26 @@ model EventSeatMap {
 }
 
 model SeatHold {
-  id         String       @id @default(cuid())
-  eventId    String
-  event      Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  seatId     String?
-  seat       Seat?        @relation(fields: [seatId], references: [id], onDelete: Cascade)
-  offerId    String?
-  userId     String?
-  sessionId  String?
-  channel    SalesChannel @default(WEB)
-  cashierId  String?
-  quantity   Int          @default(1)
-  expiresAt  DateTime
-  releasedAt DateTime?
-  status     HoldStatus   @default(ACTIVE)
+  id             String       @id @default(cuid())
+  eventId        String
+  event          Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  seatId         String?
+  seat           Seat?        @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  offerId        String?
+  userId         String?
+  sessionId      String?
+  channel        SalesChannel @default(WEB)
+  cashierId      String?
+  quantity       Int          @default(1)
+  expiresAt      DateTime
+  releasedAt     DateTime?
+  status         HoldStatus   @default(ACTIVE)
   /// Precio unitario cotizado al apartar (PROFECO: el total no sube en la compra).
-  quotedSubtotal Decimal? @db.Decimal(12, 2)
-  quotedFees     Decimal? @db.Decimal(12, 2)
-  quotedTaxes    Decimal? @db.Decimal(12, 2)
-  quotedTotal    Decimal? @db.Decimal(12, 2)
-  createdAt  DateTime     @default(now())
+  quotedSubtotal Decimal?     @db.Decimal(12, 2)
+  quotedFees     Decimal?     @db.Decimal(12, 2)
+  quotedTaxes    Decimal?     @db.Decimal(12, 2)
+  quotedTotal    Decimal?     @db.Decimal(12, 2)
+  createdAt      DateTime     @default(now())
 
   @@index([eventId])
   @@index([seatId])
@@ -516,20 +517,22 @@ model Event {
   metadata Json?
 
   // Relations
-  offers           Offer[]
-  tickets          Ticket[]
-  orders           Order[]
-  dynamicPrices    DynamicPrice[]
+  offers                 Offer[]
+  tickets                Ticket[]
+  orders                 Order[]
+  dynamicPrices          DynamicPrice[]
   pricingRecommendations PricingRecommendation[]
-  reviews          Review[]
-  fraudFlags       FraudFlag[]
-  seatMap          EventSeatMap?
-  disclosures      EventDisclosure[]
-  holds            SeatHold[]
-  waitlistEntries  WaitlistEntry[]
-  seasonPassEvents SeasonPassEvent[]
-  salePhases       SalePhase[]
-  inventoryBlocks  InventoryBlock[]
+  reviews                Review[]
+  fraudFlags             FraudFlag[]
+  seatMap                EventSeatMap?
+  disclosures            EventDisclosure[]
+  holds                  SeatHold[]
+  waitlistEntries        WaitlistEntry[]
+  seasonPassEvents       SeasonPassEvent[]
+  salePhases             SalePhase[]
+  inventoryBlocks        InventoryBlock[]
+  buyerTypes             EventBuyerType[]
+  artists                EventArtist[]
 
   // Audit
   createdAt DateTime @default(now())
@@ -674,9 +677,9 @@ model Offer {
   isAvailable Boolean  @default(true)
 
   // Relations
-  tickets       Ticket[]
-  orderItems    OrderItem[]
-  dynamicPrices DynamicPrice[]
+  tickets                Ticket[]
+  orderItems             OrderItem[]
+  dynamicPrices          DynamicPrice[]
   pricingRecommendations PricingRecommendation[]
 
   // Audit
@@ -691,7 +694,7 @@ model Offer {
 }
 
 model Ticket {
-  id      String @id @default(cuid())
+  id       String @id @default(cuid())
   /// Version de la clave de firma del QR.
   ///
   /// La clave sale de `HMAC(maestro, ticketId:eventId)` y NINGUNO de los dos
@@ -703,11 +706,11 @@ model Ticket {
   /// servir. El 0 produce exactamente la misma clave que antes, para que las
   /// carteras ya descargadas sigan funcionando.
   keyEpoch Int    @default(0)
-  code    String @unique
-  eventId String
-  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  offerId String
-  offer   Offer  @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  code     String @unique
+  eventId  String
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  offerId  String
+  offer    Offer  @relation(fields: [offerId], references: [id], onDelete: Cascade)
 
   // Status
   status TicketStatus @default(AVAILABLE) // AVAILABLE, HELD, SOLD, USED, REFUNDED, TRANSFERRED
@@ -769,19 +772,19 @@ model Ticket {
 model Order {
   /// SHA-256 del token de acceso de invitado enviado por correo. Permite ver la
   /// orden sin cuenta sin que el publicId sea, por sí solo, la credencial.
-  accessTokenHash String?
-  accessTokenAt   DateTime?
+  accessTokenHash     String?
+  accessTokenAt       DateTime?
   /// Hash del token anterior: sigue valiendo 24 h tras rotar al enviar el correo,
   /// para no dejar fuera a quien tiene la orden abierta al pagar.
   accessTokenPrevHash String?
-  id              String       @id @default(cuid())
-  publicId        String       @unique // Public-facing order ID
-  organizationId  String
-  organization    Organization @relation("OrgOrders", fields: [organizationId], references: [id])
-  eventId         String
-  event           Event        @relation(fields: [eventId], references: [id])
-  userId          String
-  user            User         @relation(fields: [userId], references: [id])
+  id                  String       @id @default(cuid())
+  publicId            String       @unique // Public-facing order ID
+  organizationId      String
+  organization        Organization @relation("OrgOrders", fields: [organizationId], references: [id])
+  eventId             String
+  event               Event        @relation(fields: [eventId], references: [id])
+  userId              String
+  user                User         @relation(fields: [userId], references: [id])
 
   // Status
   status OrderStatus @default(PENDING) // PENDING, COMPLETED, FAILED, REFUNDED, CANCELLED
@@ -872,6 +875,13 @@ model OrderItem {
   unitFees  Decimal @db.Decimal(10, 2)
   subtotal  Decimal @db.Decimal(12, 2)
 
+  /// Tipo de comprador de esta partida (null = general). Nombre y nota se copian al vender: si el
+  /// promotor renombra o borra el tipo, el boleto conserva lo que se vendió y lo que la puerta revisa.
+  buyerTypeId       String?
+  buyerType         EventBuyerType? @relation(fields: [buyerTypeId], references: [id], onDelete: SetNull)
+  buyerTypeName     String?
+  buyerTypeDoorNote String?
+
   // Relations
   tickets Ticket[]
 
@@ -881,6 +891,76 @@ model OrderItem {
 
   @@index([orderId])
   @@index([offerId])
+  @@index([buyerTypeId])
+}
+
+/// Tipo de comprador de un evento: un descuento sobre el precio de la zona para cierto público (Niño,
+/// INAPAM, Estudiante). El tipo «general» no es fila: es el precio de la zona.
+model EventBuyerType {
+  id              String   @id @default(cuid())
+  eventId         String
+  event           Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name            String
+  /// 1–100: porcentaje que se descuenta del precio general de la zona.
+  discountPercent Int
+  /// Zonas (`Offer.id`) donde aplica; vacío = todas.
+  offerIds        String[]
+  maxPerOrder     Int?
+  /// Solo se vende con al menos un boleto general en la misma compra (niños con un adulto).
+  requiresGeneral Boolean  @default(false)
+  /// Lo que la puerta debe revisar («Credencial INAPAM vigente»).
+  doorNote        String?
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+/// Artista o agrupación de la organización, con página pública y todas sus fechas.
+model Artist {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  slug           String       @unique
+  bio            String?
+  image          String?
+  genre          String?
+  website        String?
+  instagram      String?
+  spotify        String?
+
+  events EventArtist[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+/// Quién se presenta en un evento: estelar o abridor, en orden.
+model EventArtist {
+  eventId   String
+  event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  artistId  String
+  artist    Artist          @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  role      EventArtistRole @default(HEADLINER)
+  sortOrder Int             @default(0)
+
+  @@id([eventId, artistId])
+  @@index([artistId])
+}
+
+enum EventArtistRole {
+  HEADLINER
+  SUPPORT
 }
 
 model Payment {
@@ -996,14 +1076,14 @@ model User {
   resalePayoutClabeAt DateTime?
 
   // Relations
-  orders          Order[]
-  reviews         Review[]
-  fraudFlags      FraudFlag[]      @relation("UserFraudFlags")
-  cart            Cart?
-  wishlist        Wishlist[]
-  sessions        Session[]
-  userPermissions UserPermission[]
-  memberships     Membership[]
+  orders              Order[]
+  reviews             Review[]
+  fraudFlags          FraudFlag[]          @relation("UserFraudFlags")
+  cart                Cart?
+  wishlist            Wishlist[]
+  sessions            Session[]
+  userPermissions     UserPermission[]
+  memberships         Membership[]
   membershipCheckouts MembershipCheckout[]
 
   // Audit
@@ -2142,35 +2222,35 @@ model MembershipCheckout {
 /// órdenes (cobro externo del PaymentService); al confirmarse, el boleto pasa al
 /// comprador con un código nuevo y queda registrado lo que se le debe al vendedor.
 model ResaleCheckout {
-  id             String        @id @default(cuid())
-  publicId       String        @unique
-  organizationId String
-  listingId      String
-  listing        ResaleListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  buyerId        String
-  buyerEmail     String        @db.VarChar(255)
-  buyerName      String
-  status         OrderStatus   @default(PENDING)
+  id              String        @id @default(cuid())
+  publicId        String        @unique
+  organizationId  String
+  listingId       String
+  listing         ResaleListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyerId         String
+  buyerEmail      String        @db.VarChar(255)
+  buyerName       String
+  status          OrderStatus   @default(PENDING)
   /// Lo que paga el comprador: precio del anuncio + cargo por servicio.
-  amount         Decimal       @db.Decimal(12, 2)
-  fee            Decimal       @db.Decimal(12, 2)
-  currency       Currency      @default(MXN)
-  paymentMethod  PaymentMethod @default(CARD)
+  amount          Decimal       @db.Decimal(12, 2)
+  fee             Decimal       @db.Decimal(12, 2)
+  currency        Currency      @default(MXN)
+  paymentMethod   PaymentMethod @default(CARD)
   /// Lo que recibe el vendedor (el precio que pidió).
-  sellerPayout   Decimal       @db.Decimal(12, 2)
+  sellerPayout    Decimal       @db.Decimal(12, 2)
   /// PENDING hasta que finanzas lo deposita; PAID después.
-  payoutStatus   String        @default("PENDING")
+  payoutStatus    String        @default("PENDING")
   /// CLABE capturada del vendedor al vender o al actualizar «Mis ventas».
-  sellerClabe      String?   @db.VarChar(18)
-  payoutReference  String?
-  payoutPaidAt     DateTime?
-  payoutPaidById   String?
-  paymentId      String?
-  orderId        String?
-  expiresAt      DateTime
-  completedAt    DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  sellerClabe     String?       @db.VarChar(18)
+  payoutReference String?
+  payoutPaidAt    DateTime?
+  payoutPaidById  String?
+  paymentId       String?
+  orderId         String?
+  expiresAt       DateTime
+  completedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   @@index([listingId, status])
   @@index([buyerId, status])

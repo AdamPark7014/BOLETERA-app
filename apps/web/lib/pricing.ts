@@ -13,20 +13,70 @@ import { formatPrice, formatTicketAmount } from '@boletera/ui';
  * antes de cobrar en vez de cobrar otra cosa.
  */
 
+/** Partida de una zona por tipo de comprador (`buyerTypeId` null = general). */
+export type CartPricingSlot = {
+  buyerTypeId: string | null;
+  buyerTypeName: string | null;
+  discountPercent: number;
+  quantity: number;
+  unitTotal: number;
+  total: number;
+};
+
 export type CartPricing = {
   subtotal: string;
   fees: string;
   taxes: string;
   total: string;
   discount: string;
-  lines?: { offerId: string; quantity: number; total?: string }[];
+  lines?: {
+    offerId: string;
+    quantity: number;
+    total?: string | number;
+    slots?: CartPricingSlot[];
+  }[];
 };
+
+/** Cuántos boletos de una zona van con un tipo de comprador (Niño, INAPAM…). */
+export type BuyerTypeLine = { buyerTypeId: string; offerId: string; quantity: number };
 
 export type CartPricingRequest = {
   eventId: string;
   items: { offerId: string; quantity: number }[];
   promotionCode?: string;
+  buyerTypes?: BuyerTypeLine[];
 };
+
+/**
+ * Como `fetchCartPricing`, pero devuelve el mensaje del servidor cuando rechaza la combinación
+ * (p. ej. «Niño necesita al menos un boleto general en la misma compra»): es el mismo 400 que
+ * daría al pagar, así que se enseña antes.
+ */
+export async function fetchCartPricingResult(
+  apiBase: string,
+  body: CartPricingRequest,
+  signal?: AbortSignal
+): Promise<{ pricing: CartPricing | null; error: string | null }> {
+  if (!body.eventId || !body.items.length) return { pricing: null, error: null };
+  try {
+    const res = await fetch(`${apiBase}/pricing/calculate-cart`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+      cache: 'no-store',
+    });
+    if (res.status === 400) {
+      const data = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
+      const message = Array.isArray(data?.message) ? data?.message[0] : data?.message;
+      return { pricing: null, error: message || 'Revisa los tipos de boleto elegidos.' };
+    }
+    if (!res.ok) return { pricing: null, error: null };
+    return { pricing: (await res.json()) as CartPricing, error: null };
+  } catch {
+    return { pricing: null, error: null };
+  }
+}
 
 export function formatMoney(value: number | string, currency = 'MXN'): string {
   const n = typeof value === 'string' ? Number(value) : value;

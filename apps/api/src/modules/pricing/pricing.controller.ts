@@ -18,6 +18,12 @@ import { OrgAccessGuard, type OrgScopedRequest } from '../auth/org-access.guard'
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { type RatePatch } from '../../common/pricing-rates';
+import {
+  allocateBuyerTypes,
+  roundMoney,
+  splitLineByBuyerType,
+  type BuyerTypeRequest,
+} from '../../common/buyer-types';
 import { PricingRecommendationsService, type Actor } from './pricing-recommendations.service';
 import { PricingService } from './pricing.service';
 
@@ -106,6 +112,8 @@ export class PricingController {
     dto: {
       eventId: string;
       items: { offerId: string; quantity: number }[];
+      /** Boletos con descuento por tipo de comprador; el resto de cada zona es general. */
+      buyerTypes?: BuyerTypeRequest[];
       promotionCode?: string;
       customerSegment?: 'EARLY_BUYER' | 'REGULAR' | 'VVIP';
     }
@@ -113,14 +121,24 @@ export class PricingController {
     if (!dto.items?.length) {
       return { subtotal: '0', fees: '0', taxes: '0', total: '0', discount: '0', lines: [] };
     }
+    const requestedTypes = (dto.buyerTypes ?? []).filter((r) => r && r.quantity > 0);
+    const rules = requestedTypes.length
+      ? await this.pricingService.buyerTypeRules(dto.eventId)
+      : [];
+    const valid = dto.items.filter((item) => item.offerId && item.quantity);
+    // Mismas reglas que la orden (common/buyer-types.ts): un 400 aquí es el que verá al pagar.
+    const slotsByOffer = allocateBuyerTypes(
+      valid.map((i) => ({ offerId: i.offerId, quantity: i.quantity })),
+      requestedTypes,
+      rules
+    );
     const lines = [];
     let subtotal = 0;
     let fees = 0;
     let taxes = 0;
     let total = 0;
     let discount = 0;
-    for (const item of dto.items) {
-      if (!item.offerId || !item.quantity) continue;
+    for (const item of valid) {
       const line = await this.pricingService.calculatePrice({
         eventId: dto.eventId,
         offerId: item.offerId,
@@ -129,12 +147,45 @@ export class PricingController {
         customerSegment: dto.customerSegment,
         timestamp: new Date(),
       });
-      lines.push({ offerId: item.offerId, quantity: item.quantity, ...line });
-      subtotal += Number(line.subtotal);
-      fees += Number(line.fees);
-      taxes += Number(line.taxes);
-      total += Number(line.total);
-      discount += Number(line.discount);
+      const slots = splitLineByBuyerType(
+        {
+          quantity: item.quantity,
+          subtotal: Number(line.subtotal),
+          fees: Number(line.fees),
+          taxes: Number(line.taxes),
+          total: Number(line.total),
+        },
+        slotsByOffer.get(item.offerId) ?? [{ buyerType: null, quantity: item.quantity }]
+      );
+      const sum = (k: 'subtotal' | 'fees' | 'taxes' | 'total' | 'discount') =>
+        roundMoney(slots.reduce((acc, s) => acc + s[k], 0));
+      const lineDiscount = roundMoney(Number(line.discount) + sum('discount'));
+      lines.push({
+        offerId: item.offerId,
+        quantity: item.quantity,
+        ...line,
+        subtotal: sum('subtotal'),
+        fees: sum('fees'),
+        taxes: sum('taxes'),
+        total: sum('total'),
+        discount: lineDiscount,
+        slots: slots.map((s) => ({
+          buyerTypeId: s.buyerType?.id ?? null,
+          buyerTypeName: s.buyerType?.name ?? null,
+          discountPercent: s.buyerType?.discountPercent ?? 0,
+          quantity: s.quantity,
+          unitTotal: roundMoney(s.total / s.quantity),
+          subtotal: s.subtotal,
+          fees: s.fees,
+          taxes: s.taxes,
+          total: s.total,
+        })),
+      });
+      subtotal += sum('subtotal');
+      fees += sum('fees');
+      taxes += sum('taxes');
+      total += sum('total');
+      discount += lineDiscount;
     }
     return {
       subtotal: subtotal.toFixed(2),

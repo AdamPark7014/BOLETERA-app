@@ -12,6 +12,9 @@ import { AdminFrame } from '../../_ticket/AdminFrame';
 import { NotFound } from '../../_ticket/NotFound';
 import { Param, SheetSelect, Switch } from '../../_ticket/controls';
 import styles from '../../_ticket/frame.module.scss';
+import { ArtistsSection } from './ArtistsSection';
+import { BuyerTypesSection } from './BuyerTypesSection';
+import own from './edit-sections.module.scss';
 
 type VenueOption = { id: string; name: string; capacity?: number };
 
@@ -31,7 +34,29 @@ type PublishValidation = {
   checks: PublishCheck[];
 };
 
-type SectionKey = 'basics' | 'schedule' | 'policies' | 'publish';
+type SectionKey = 'basics' | 'schedule' | 'policies' | 'artists' | 'buyers' | 'publish';
+
+/** Secciones que se guardan con el botón de la página (las de artistas y tipos se guardan solas). */
+type SaveTarget = Exclude<SectionKey, 'artists' | 'buyers'>;
+
+/**
+ * Pestañas de la edición. Quien puede editar el evento ve todas; quien solo puede mirar (gestor
+ * de recinto) ve únicamente artistas y tipos de comprador, en solo lectura.
+ */
+function sectionTabs(canManage: boolean): { id: SectionKey; label: string }[] {
+  const cast: { id: SectionKey; label: string }[] = [
+    { id: 'artists', label: 'Artistas' },
+    { id: 'buyers', label: 'Tipos de comprador' },
+  ];
+  if (!canManage) return cast;
+  return [
+    { id: 'basics', label: 'Datos' },
+    { id: 'schedule', label: 'Horarios' },
+    { id: 'policies', label: 'Políticas' },
+    ...cast,
+    { id: 'publish', label: 'Publicar' },
+  ];
+}
 
 type FormState = {
   title: string;
@@ -147,11 +172,19 @@ function EditBody() {
   const session = useSession();
   const token = session.token;
   const canManage = hasCapability(session.role, 'events.manage');
+  // Artistas y tipos de comprador también los ve (solo lectura) quien no edita el evento.
+  const canSeeCast = hasCapability(session.role, 'artists.view');
+  const canEditCast = hasCapability(session.role, 'artists.manage');
 
   const [hub, setHub] = useState<EventHub | null>(null);
   const [venues, setVenues] = useState<VenueOption[]>([]);
   const [form, setForm] = useState<FormState | null>(null);
   const [section, setSection] = useState<SectionKey>('basics');
+  const tabs = sectionTabs(canManage);
+  // Quien no edita el evento solo tiene las pestañas de artistas y tipos; empieza en la primera.
+  const activeTab: SectionKey = tabs.some((tab) => tab.id === section)
+    ? section
+    : (tabs[0]?.id ?? 'basics');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
@@ -165,6 +198,9 @@ function EditBody() {
   const [duplicateDate, setDuplicateDate] = useState('');
   const [duplicateTitle, setDuplicateTitle] = useState('');
   const [duplicating, setDuplicating] = useState(false);
+  // Una vez abiertas, las secciones de artistas y tipos siguen montadas (ocultas) para no perder lo
+  // que se estaba escribiendo al cambiar de pestaña.
+  const [opened, setOpened] = useState({ artists: false, buyers: false });
 
   const reload = useCallback(async () => {
     if (!token || !id) return;
@@ -211,6 +247,11 @@ function EditBody() {
   useEffect(() => {
     if (section === 'publish') void loadValidation();
   }, [section, loadValidation]);
+
+  useEffect(() => {
+    if (activeTab !== 'artists' && activeTab !== 'buyers') return;
+    setOpened((seen) => (seen[activeTab] ? seen : { ...seen, [activeTab]: true }));
+  }, [activeTab]);
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => (current ? { ...current, [key]: value } : current));
@@ -269,7 +310,7 @@ function EditBody() {
     return errors;
   }
 
-  async function saveSection(target: SectionKey) {
+  async function saveSection(target: SaveTarget) {
     if (!token || !id || !form || !canManage || saving) return;
     const errors = validateSection(target);
     setFieldErrors(errors);
@@ -415,7 +456,7 @@ function EditBody() {
     );
   }
 
-  if (!canManage) {
+  if (!canManage && !canSeeCast) {
     return (
       <TicketState
         title="Sin permiso"
@@ -424,13 +465,6 @@ function EditBody() {
       />
     );
   }
-
-  const tabs: { id: SectionKey; label: string }[] = [
-    { id: 'basics', label: 'Datos' },
-    { id: 'schedule', label: 'Horarios' },
-    { id: 'policies', label: 'Políticas' },
-    { id: 'publish', label: 'Publicar' },
-  ];
 
   return (
     <section>
@@ -441,12 +475,14 @@ function EditBody() {
           </p>
           <h1 className={styles.sectionTitle}>Editar evento</h1>
         </div>
-        <TicketButton variant="secondary" onClick={() => setDuplicateOpen((v) => !v)}>
-          Duplicar evento
-        </TicketButton>
+        {canManage ? (
+          <TicketButton variant="secondary" onClick={() => setDuplicateOpen((v) => !v)}>
+            Duplicar evento
+          </TicketButton>
+        ) : null}
       </header>
 
-      {duplicateOpen ? (
+      {canManage && duplicateOpen ? (
         <div className={styles.stack} style={{ marginBottom: 24 }}>
           <ParameterCard name="Nueva fecha de inicio" value="" effect="">
             <Field
@@ -472,15 +508,12 @@ function EditBody() {
         </div>
       ) : null}
 
-      <nav
-        className={styles.row}
-        aria-label="Secciones de edición"
-        style={{ gap: 8, flexWrap: 'wrap' }}
-      >
+      <nav className={own.tabs} aria-label="Secciones de edición">
         {tabs.map((tab) => (
           <TicketButton
             key={tab.id}
-            variant={section === tab.id ? 'primary' : 'ghost'}
+            variant={activeTab === tab.id ? 'primary' : 'ghost'}
+            aria-current={activeTab === tab.id ? 'true' : undefined}
             onClick={() => setSection(tab.id)}
           >
             {tab.label}
@@ -490,7 +523,7 @@ function EditBody() {
 
       {saveMsg ? <p className={styles.quiet}>{saveMsg}</p> : null}
 
-      {section === 'basics' ? (
+      {activeTab === 'basics' ? (
         <div className={styles.stack}>
           <ParameterCard name="Título" value="" effect="">
             <Field
@@ -593,7 +626,7 @@ function EditBody() {
         </div>
       ) : null}
 
-      {section === 'schedule' ? (
+      {activeTab === 'schedule' ? (
         <div className={styles.stack}>
           <ParameterCard name="Inicio del evento" value="" effect="">
             <Field
@@ -639,7 +672,7 @@ function EditBody() {
         </div>
       ) : null}
 
-      {section === 'policies' ? (
+      {activeTab === 'policies' ? (
         <div className={styles.stack}>
           <Param name="Reembolso">
             <Switch
@@ -743,7 +776,24 @@ function EditBody() {
         </div>
       ) : null}
 
-      {section === 'publish' ? (
+      {token && (opened.artists || activeTab === 'artists') ? (
+        <div hidden={activeTab !== 'artists'}>
+          <ArtistsSection eventId={id} token={token} canWrite={canEditCast} />
+        </div>
+      ) : null}
+
+      {token && (opened.buyers || activeTab === 'buyers') ? (
+        <div hidden={activeTab !== 'buyers'}>
+          <BuyerTypesSection
+            eventId={id}
+            token={token}
+            zones={hub.event.offers ?? []}
+            canWrite={canEditCast}
+          />
+        </div>
+      ) : null}
+
+      {activeTab === 'publish' ? (
         <PublishPanel
           validation={validation}
           state={validationState}

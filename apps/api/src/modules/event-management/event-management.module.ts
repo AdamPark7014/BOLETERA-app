@@ -12,6 +12,9 @@ import {
   ProfecoDisclosureAdminController,
   ProfecoDisclosurePublicController,
 } from './profeco-disclosure.controller';
+import { BuyerTypesService } from './buyer-types.service';
+import { ArtistsService } from './artists.service';
+import { ArtistsController } from './artists.controller';
 
 @Module({
   // `RedisService` llega por `CommonModule`, que es @Global.
@@ -23,6 +26,7 @@ import {
     // El publico va SIN guardas: una transparencia que exige credenciales no lo es.
     ProfecoDisclosurePublicController,
     ProfecoDisclosureAdminController,
+    ArtistsController,
   ],
   providers: [
     EventManagementService,
@@ -30,6 +34,8 @@ import {
     SaleWindowService,
     SalePhaseQuotaService,
     ProfecoDisclosureService,
+    BuyerTypesService,
+    ArtistsService,
   ],
   // `SaleWindowService` se exporta a propósito: inventory y orders deben
   // importar este módulo y preguntar antes de vender. El cupo de fase se aparta

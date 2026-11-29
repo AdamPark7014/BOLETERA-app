@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ticketTypeLabel } from '../../common/buyer-types';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
@@ -177,7 +178,8 @@ export class TicketPdfService {
         currency = opts.currency ?? String(order.currency ?? 'MXN');
         for (const item of order.items ?? []) {
           for (const ticket of item.tickets ?? []) {
-            if (item.offer?.name) offerByTicketCode.set(ticket.code, item.offer.name);
+            const label = ticketTypeLabel(item.offer?.name, item.buyerTypeName);
+            if (label) offerByTicketCode.set(ticket.code, label);
           }
         }
       }

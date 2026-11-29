@@ -82,6 +82,22 @@ export class DiscoveryController {
     });
   }
 
+  @Get('artists')
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
+  async artists(@Headers() headers: Record<string, string>, @Query('limit') limit?: string) {
+    const org = await this.tenant.resolveByHost(pickTenantHost(headers));
+    if (!org) return [];
+    return this.discovery.listArtists(org.id, limit ? parseInt(limit, 10) || 60 : 60);
+  }
+
+  @Get('artists/:slug')
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
+  async artistBySlug(@Headers() headers: Record<string, string>, @Param('slug') slug: string) {
+    const org = await this.tenant.resolveByHost(pickTenantHost(headers));
+    if (!org?.id) throw new NotFoundException('Artist not found');
+    return this.discovery.getArtistBySlug(slug, org.id);
+  }
+
   @Get('points-of-sale')
   @Header('Cache-Control', PUBLIC_READ_CACHE)
   async pointsOfSale(@Headers() headers: Record<string, string>) {

@@ -214,6 +214,19 @@
   overflow-wrap: anywhere;
 }
 
+/* Boleto con descuento (INAPAM, Niño…): el portero lo ve antes de dejar pasar. */
+.doorNote {
+  margin: 4px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(230, 192, 123, 0.16);
+  color: #e6c07b;
+  font-size: clamp(18px, 4vw, 24px);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
 .holder {
   margin: 0;
   font-size: 20px;

@@ -28,6 +28,8 @@ export type TicketSeat = {
   seatNumber?: string | null;
   gate?: string | null;
   holderName?: string | null;
+  /** Tipo de comprador («Niño», «INAPAM»); la puerta lo revisa. null = general. */
+  buyerTypeName?: string | null;
 };
 
 export type TicketEvent = {
@@ -269,6 +271,7 @@ function Stub({
   const general = !seat?.section && !seat?.row && !seat?.seatNumber;
   const facts = [
     ...(holderName ? [{ k: 'Titular', v: holderName }] : []),
+    ...(seat?.buyerTypeName ? [{ k: 'Tipo', v: seat.buyerTypeName }] : []),
     ...(seat?.gate ? [{ k: 'Puerta', v: seat.gate }] : []),
     ...(general
       ? [{ k: 'Acceso', v: 'General' }]

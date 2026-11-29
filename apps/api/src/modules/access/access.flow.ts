@@ -7,6 +7,7 @@ import {
   type AccessEventConfig,
   type TicketGateFields,
 } from './access.ops';
+import { ticketTypeLabel } from '../../common/buyer-types';
 
 export type TicketLike = TicketGateFields & {
   id: string;
@@ -17,6 +18,8 @@ export type TicketLike = TicketGateFields & {
   buyerName?: string | null;
   eventId: string;
   event: { title: string; metadata?: unknown };
+  /** Partida vendida: trae el tipo de comprador y lo que la puerta debe revisar. */
+  orderItem?: { buyerTypeName: string | null; buyerTypeDoorNote: string | null } | null;
 };
 
 type ScanLookup = {
@@ -86,7 +89,17 @@ export function buildTicketPayload(ticket: TicketLike) {
     seatNumber: ticket.seatNumber ?? null,
     eventTitle: ticket.event.title,
     holderName: ticket.buyerName?.trim() || null,
-    ticketType: ticket.offer?.name || ticket.offer?.zone || null,
+    ticketType: ticketTypeLabel(
+      ticket.offer?.name || ticket.offer?.zone || null,
+      ticket.orderItem?.buyerTypeName
+    ),
+    /** Tipo de comprador («Niño»); null = general. */
+    buyerType: ticket.orderItem?.buyerTypeName ?? null,
+    /** Lo que el portero debe revisar antes de dejar pasar («Credencial INAPAM vigente»). */
+    doorNote: ticket.orderItem?.buyerTypeName
+      ? ticket.orderItem.buyerTypeDoorNote?.trim() ||
+        `Boleto ${ticket.orderItem.buyerTypeName}: verifica que corresponda.`
+      : null,
   };
 }
 

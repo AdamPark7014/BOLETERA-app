@@ -360,6 +360,8 @@ export async function posCheckout(params: {
   paymentParts?: PaymentPart[];
   cashReceived?: number;
   changeGiven?: number;
+  /** Boletos con tipo de comprador (INAPAM, Niño…); el resto es general. */
+  buyerTypes?: { buyerTypeId: string; quantity: number }[];
 }) {
   const clientSaleId = params.clientSaleId || crypto.randomUUID();
   return apiJson<CheckoutResult>('/taquilla/checkout', {
@@ -386,6 +388,7 @@ export async function posCheckout(params: {
         paymentParts: params.paymentParts,
         cashReceived: params.cashReceived,
         changeGiven: params.changeGiven,
+        ...(params.buyerTypes?.length ? { buyerTypes: params.buyerTypes } : {}),
       },
     }),
   });

@@ -46,6 +46,8 @@ type ScanOutcomeView = {
   seat?: string | null;
   holderName?: string | null;
   ticketType?: string | null;
+  /** Boleto con tipo de comprador: qué revisar antes de dejar pasar («Credencial INAPAM»). */
+  doorNote?: string | null;
 };
 
 type LiveStats = {
@@ -407,6 +409,7 @@ export default function AccesoPage() {
               eventTitle?: string;
               holderName?: string | null;
               ticketType?: string | null;
+              doorNote?: string | null;
             };
           }>('/access/scan', {
             method: 'POST',
@@ -436,6 +439,7 @@ export default function AccesoPage() {
             seat: t?.seatNumber,
             holderName: t?.holderName,
             ticketType: t?.ticketType,
+            doorNote: t?.doorNote,
             at: Date.now(),
           });
         } catch (err) {
@@ -585,6 +589,7 @@ export default function AccesoPage() {
             eventTitle?: string;
             holderName?: string | null;
             ticketType?: string | null;
+            doorNote?: string | null;
           };
         }>(`/access/events/${encodeURIComponent(eventId)}/manual-admit`, {
           method: 'POST',
@@ -608,6 +613,7 @@ export default function AccesoPage() {
           seat: t?.seatNumber ?? ticket.seatNumber,
           holderName: t?.holderName ?? ticket.holderName,
           ticketType: t?.ticketType ?? ticket.ticketType,
+          doorNote: t?.doorNote ?? null,
           at: Date.now(),
         });
         setConfirmId(null);
@@ -815,6 +821,11 @@ export default function AccesoPage() {
                         .join(' · ')}
                       {outcome.verdict === 'OFFLINE_OK' ? ' · validado sin red' : ''}
                     </p>
+                    {outcome.doorNote ? (
+                      <p className={styles.doorNote} role="status">
+                        Revisa: {outcome.doorNote}
+                      </p>
+                    ) : null}
                     {outcome.section || outcome.row || outcome.seat ? (
                       <div className={styles.seatRow}>
                         {outcome.section ? (

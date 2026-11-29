@@ -106,6 +106,14 @@ export class PricingService {
     return ratesView(settings);
   }
 
+  /** Tipos de comprador del evento (Niño, INAPAM…), en el orden del evento. */
+  async buyerTypeRules(eventId: string) {
+    return this.prisma.eventBuyerType.findMany({
+      where: { eventId },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+  }
+
   // ==================== CALCULATE PRICING ====================
 
   async calculatePrice(ctx: PricingContext): Promise<PricingResult> {

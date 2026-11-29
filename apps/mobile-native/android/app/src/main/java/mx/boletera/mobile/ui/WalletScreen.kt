@@ -162,7 +162,18 @@ private fun TarjetaEvento(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(boleto.ubicacion, fontSize = 15.sp, color = Marca.Tinta)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                boleto.ubicacion,
+                                fontSize = 15.sp,
+                                color = Marca.Tinta,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            boleto.buyerType?.let {
+                                Spacer(Modifier.width(8.dp))
+                                EtiquetaTipo(it)
+                            }
+                        }
                         boleto.holderName?.let { Text(it, fontSize = 12.sp, color = Marca.TintaSuave) }
                         boleto.gate?.let { Text("Puerta $it", fontSize = 12.sp, color = Marca.TintaSuave) }
                         Text(boleto.code, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = Marca.TintaSuave)
@@ -191,6 +202,20 @@ private fun TarjetaEvento(
                 }
             }
         }
+    }
+}
+
+/** Tipo de comprador del boleto («Niño», «INAPAM») junto a la zona y el asiento. */
+@Composable
+internal fun EtiquetaTipo(tipo: String) {
+    Surface(shape = RoundedCornerShape(6.dp), color = Marca.Dorado.copy(alpha = 0.18f)) {
+        Text(
+            tipo,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Marca.DoradoSuave,
+        )
     }
 }
 

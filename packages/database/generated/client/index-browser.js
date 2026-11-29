@@ -560,8 +560,48 @@ exports.Prisma.OrderItemScalarFieldEnum = {
   unitPrice: 'unitPrice',
   unitFees: 'unitFees',
   subtotal: 'subtotal',
+  buyerTypeId: 'buyerTypeId',
+  buyerTypeName: 'buyerTypeName',
+  buyerTypeDoorNote: 'buyerTypeDoorNote',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
+};
+
+exports.Prisma.EventBuyerTypeScalarFieldEnum = {
+  id: 'id',
+  eventId: 'eventId',
+  name: 'name',
+  discountPercent: 'discountPercent',
+  offerIds: 'offerIds',
+  maxPerOrder: 'maxPerOrder',
+  requiresGeneral: 'requiresGeneral',
+  doorNote: 'doorNote',
+  isActive: 'isActive',
+  sortOrder: 'sortOrder',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ArtistScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  name: 'name',
+  slug: 'slug',
+  bio: 'bio',
+  image: 'image',
+  genre: 'genre',
+  website: 'website',
+  instagram: 'instagram',
+  spotify: 'spotify',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.EventArtistScalarFieldEnum = {
+  eventId: 'eventId',
+  artistId: 'artistId',
+  role: 'role',
+  sortOrder: 'sortOrder'
 };
 
 exports.Prisma.PaymentScalarFieldEnum = {
@@ -1317,6 +1357,11 @@ exports.PaymentMethod = exports.$Enums.PaymentMethod = {
   CLIP: 'CLIP'
 };
 
+exports.EventArtistRole = exports.$Enums.EventArtistRole = {
+  HEADLINER: 'HEADLINER',
+  SUPPORT: 'SUPPORT'
+};
+
 exports.RefundReason = exports.$Enums.RefundReason = {
   CUSTOMER_REQUEST: 'CUSTOMER_REQUEST',
   PAYMENT_ERROR: 'PAYMENT_ERROR',
@@ -1499,6 +1544,9 @@ exports.Prisma.ModelName = {
   Ticket: 'Ticket',
   Order: 'Order',
   OrderItem: 'OrderItem',
+  EventBuyerType: 'EventBuyerType',
+  Artist: 'Artist',
+  EventArtist: 'EventArtist',
   Payment: 'Payment',
   Refund: 'Refund',
   User: 'User',

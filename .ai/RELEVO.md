@@ -1,9 +1,38 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-11-28
+- **Fecha:** 2026-11-29
 - **Rama:** main
-- **Tarea:** Lote de rápidos tras comparar con Eticket (Craft Anything, modo Clean room) + fuga de datos en la ficha pública
+- **Tarea:** Lote 2 frente a Eticket: tipos de comprador (descuento por zona) y página por artista
+
+## 29-11-2026 (claude-code): tipos de comprador y artistas
+
+Spec: `.ai/TIPOS-COMPRADOR-Y-ARTISTAS-SPEC.md`. Migración `20261129100000_buyer_types_and_artists`.
+
+- **Tipos de comprador** (`EventBuyerType`: nombre, % 1–100, zonas, máximo por compra, «solo con un general», nota
+  para la puerta). Toda la regla en `apps/api/src/common/buyer-types.ts` (reparto, validación con 400 en español,
+  división del importe por tipo con cargo e IVA proporcionales, nunca por encima de lo cotizado al apartar) y
+  `common/order-item-picker.ts` (cada boleto emitido va a la partida de su zona que no esté llena; antes era un mapa
+  de una partida por zona). Lo usan la orden, `POST /pricing/calculate-cart` y el cobro (`payment.service`).
+  `OrderItem` copia nombre y nota del tipo. Salidas: ficha pública (`buyerTypes`, `offers[].buyerTypePrices`),
+  cartera (`buyerType`), PDF y correo («Platea · Niño»), recibo de taquilla y puerta (`ticketType` con el tipo y
+  `doorNote` a revisar). Admin: CRUD en `/events/manage/:id/buyer-types`.
+- **Artistas** (`Artist` por organización, `EventArtist` estelar/abridor con orden). Admin: `/artists` y
+  `PUT /events/manage/:id/artists`. Público: `/discovery/artists`, `/discovery/artists/:slug`, `artists` en la ficha.
+  Web: `/artistas`, `/artistas/[slug]`, «Con …» en la ficha, `performer` en JSON-LD, sitemap y pie.
+- **Pantallas:** web (checkout «¿Quiénes van?», ficha, artistas, detalle de orden y tarjetas QR con «Tipo»), admin
+  (página Artistas; pestañas Artistas y Tipos de comprador en la edición del evento, hecho por un subagente),
+  taquilla (selector de tipos en la venta, cotiza con `calculate-cart`; nota en ámbar en el escáner) y Android
+  (subagente: precios por tipo en la ficha, selector en `CheckoutScreen`, pantalla de artista, tipo en boletos).
+- **Verificado:** API 380 pruebas; Android 41 pruebas + build; en la demo (API y web desde el código): compra real con
+  3 boletos, combinación inválida rechazada con mensaje y botón de pagar bloqueado, orden con partidas general/Niño/
+  INAPAM correctas, pago demo emitiendo A1–A2 a la general y A3 al Niño, tarjeta QR con «Tipo: Niño»; admin: alta de
+  «Estudiante» desde el formulario (201) y borrado de artista con eventos rechazado (409 con mensaje).
+- **Pendiente:** reporte de ventas por tipo; artistas en el buscador; Android no deja elegir tipos en el pago de
+  lista de espera (cobra general); la web pide `/orders/:id/wallet` sin la credencial del invitado (403, ya pasaba
+  antes); iOS no existe. Decisión de Adam: si el descuento por tipo se suma a preventa/código (hoy sí se suma).
+- **Para la demo:** `api-demo.ps1` del turno pinta las variables con env-pin y borra las llaves de Banorte para que la
+  pasarela quede en modo demo (con llaves de Banorte queda «real sin configurar» y el pago no confirma).
 
 ## 28-11-2026 (claude-code): lote frente a Eticket
 
@@ -82,6 +111,17 @@ Estudio que lo originó: `C:\dev\datos\proyectos-claude\black-ticket\estudio-eti
 
 ## Paridad al cierre
 
+Lote del 29-11 (tipos de comprador y artistas):
+
+| Plataforma | Estado |
+|---|---|
+| API | Hecho: modelos, reglas, cotización, orden, emisión por partida, puerta, recibo, artistas; 380 pruebas |
+| Web | Hecho: checkout con tipos, precios por tipo en la ficha, `/artistas`, tipo en boletos; verificado en la demo |
+| Admin | Hecho: página Artistas, pestañas Artistas y Tipos de comprador; alta y error 409 verificados en la demo |
+| Taquilla | Hecho: tipos en la venta y nota en el escáner (tipos en verde; sin prueba en pantalla) |
+| Android | Hecho: ficha, selector en el pago, pantalla de artista, tipo en boletos; 41 pruebas (sin prueba en pantalla) |
+| iOS | No aplica — no hay proyecto nativo |
+
 Lote del 28-11:
 
 | Plataforma | Estado |
@@ -92,4 +132,4 @@ Lote del 28-11:
 | iOS | No aplica — no hay proyecto nativo |
 | Admin | Hecho: edades del evento, horario de taquilla, WhatsApp en Marca (sin captura visual; tipos en verde) |
 
-- **Cierre relevo:** 2026-11-28 claude-code.
+- **Cierre relevo:** 2026-11-29 claude-code.

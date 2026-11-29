@@ -5,7 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +22,7 @@ import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.HoldResult
 import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.data.eventShareUrl
+import mx.boletera.mobile.data.resumenPreciosPorTipo
 import mx.boletera.mobile.data.whatsappUrl
 import java.text.NumberFormat
 import java.util.Locale
@@ -97,6 +100,7 @@ fun CatalogScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EventDetailScreen(
     event: CatalogEvent,
@@ -106,6 +110,8 @@ fun EventDetailScreen(
     onApartar: (offer: OfferCard, qty: Int, accessCode: String, best: Boolean) -> Unit,
     onEspera: (OfferCard) -> Unit,
     onPuntosVenta: () -> Unit = {},
+    /** Abre la página del artista (slug). */
+    onArtista: (slug: String) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var selected by remember { mutableStateOf<OfferCard?>(event.offers.firstOrNull { !it.agotada }) }
@@ -117,10 +123,39 @@ fun EventDetailScreen(
     val offer = selected
     val agotado = event.offers.isEmpty() || event.offers.all { it.agotada }
 
-    Column(Modifier.fillMaxSize().background(Marca.Fondo).padding(20.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Marca.Fondo)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+    ) {
         TextButton(onClick = onVolver) { Text("‹ Cartelera", color = Marca.TintaSuave) }
         Spacer(Modifier.height(8.dp))
         Text(event.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta)
+        // «Con: Artista A, Artista B»: cada nombre abre su página.
+        if (event.artists.isNotEmpty()) {
+            FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Con:",
+                    color = Marca.TintaSuave,
+                    fontSize = 14.sp,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+                event.artists.forEachIndexed { i, a ->
+                    TextButton(
+                        onClick = { onArtista(a.slug) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            if (i < event.artists.lastIndex) "${a.name}," else a.name,
+                            color = Marca.Dorado,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
         listOfNotNull(event.venueName, event.city).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
             Text(it, color = Marca.TintaSuave, fontSize = 14.sp)
         }
@@ -170,30 +205,45 @@ fun EventDetailScreen(
         } else {
             Text("Zonas", fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
             Spacer(Modifier.height(8.dp))
-            LazyColumn(
-                modifier = Modifier.weight(1f, fill = false).heightIn(max = 280.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(event.offers, key = { it.id }) { o ->
-                    val active = selected?.id == o.id
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (active) Marca.Dorado.copy(alpha = 0.15f) else Marca.Carbon,
-                        modifier = Modifier.fillMaxWidth().clickable(enabled = !o.agotada) { selected = o },
-                    ) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(o.name, fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
-                                o.zone?.let { Text(it, fontSize = 12.sp, color = Marca.TintaSuave) }
-                                if (o.agotada) Text("Agotada", fontSize = 12.sp, color = Marca.Peligro)
-                                else if (o.minAge != null && o.minAge > (event.eventMinAge ?: 0)) {
-                                    Text("Mayores de ${o.minAge} años", fontSize = 12.sp, color = Marca.Aviso)
+            // Sin lista con scroll propio: la pantalla entera se desliza con una mano.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                event.offers.forEach { o ->
+                    key(o.id) {
+                        val active = selected?.id == o.id
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (active) Marca.Dorado.copy(alpha = 0.15f) else Marca.Carbon,
+                            modifier = Modifier.fillMaxWidth().clickable(enabled = !o.agotada) { selected = o },
+                        ) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(o.name, fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
+                                    o.zone?.let { Text(it, fontSize = 12.sp, color = Marca.TintaSuave) }
+                                    if (o.agotada) Text("Agotada", fontSize = 12.sp, color = Marca.Peligro)
+                                    else if (o.minAge != null && o.minAge > (event.eventMinAge ?: 0)) {
+                                        Text("Mayores de ${o.minAge} años", fontSize = 12.sp, color = Marca.Aviso)
+                                    }
+                                    if (!o.agotada && o.buyerTypePrices.isNotEmpty()) {
+                                        Text(
+                                            resumenPreciosPorTipo(o.buyerTypePrices) { mxn.format(it) },
+                                            fontSize = 12.sp,
+                                            color = Marca.DoradoSuave,
+                                        )
+                                    }
                                 }
+                                Text(mxn.format(o.allInPrice), color = Marca.Dorado, fontWeight = FontWeight.Bold)
                             }
-                            Text(mxn.format(o.allInPrice), color = Marca.Dorado, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
+            }
+            if (event.offers.any { !it.agotada && it.buyerTypePrices.isNotEmpty() }) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Hay precio con descuento para algunos boletos. Eliges cuántos al pagar.",
+                    fontSize = 12.sp,
+                    color = Marca.TintaSuave,
+                )
             }
 
             Spacer(Modifier.height(12.dp))

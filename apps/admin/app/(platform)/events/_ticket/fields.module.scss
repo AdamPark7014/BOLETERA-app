@@ -1,0 +1,132 @@
+// Controles de formulario que el lenguaje visual no trae todavía (texto largo y casillas).
+// Misma pozo, filete y foco que `Field`; todo a 44 px como mínimo.
+
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  font: var(--caption);
+  letter-spacing: var(--caption-tracking);
+  color: var(--text);
+}
+
+.textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 112px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-m);
+  background: var(--ink-sunken);
+  color: var(--text);
+  font: var(--body-sm);
+  resize: vertical;
+
+  &::placeholder {
+    color: var(--text-tertiary);
+  }
+
+  &:focus-visible {
+    border-color: transparent;
+    outline: 2px solid var(--focus, var(--gold));
+    outline-offset: 2px;
+  }
+}
+
+.invalid {
+  border-color: var(--danger);
+}
+
+.hint,
+.error {
+  margin: 0;
+  font: var(--caption);
+}
+
+.hint {
+  color: var(--text-tertiary);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-m);
+  background: var(--ink-sunken);
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--text-secondary);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--focus, var(--gold));
+    outline-offset: 2px;
+  }
+
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 2px 0 0;
+    accent-color: #ffffff;
+    cursor: pointer;
+  }
+}
+
+.checkText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.checkLabel {
+  font: var(--body-sm);
+  overflow-wrap: anywhere;
+}
+
+.checkHint {
+  color: var(--text-secondary);
+  font: var(--caption);
+}
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+}
+
+.toggleText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.toggleLabel {
+  margin: 0;
+  font: var(--body-sm);
+  color: var(--text);
+}
+
+.toggleHint {
+  margin: 0;
+  font: var(--caption);
+  color: var(--text-secondary);
+}

@@ -458,6 +458,68 @@
   background: var(--line, #26262a);
 }
 
+/* Tipos de boleto (INAPAM, Niño…): mismos botones que la cantidad, un poco más chicos. */
+.typesPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--card, #1a1a1a);
+  border: 1px solid var(--line, #26262a);
+
+  .qtyRow strong {
+    font-size: 32px;
+    min-width: 48px;
+  }
+
+  .minus,
+  .plus {
+    width: 52px;
+    height: 52px;
+    font-size: 24px;
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.typeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+
+  & + & {
+    padding-top: 10px;
+    border-top: 1px solid var(--line, #26262a);
+  }
+}
+
+.typeCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font-size: 17px;
+  }
+
+  small {
+    font-size: 13px;
+    color: var(--text-secondary, #b8b0a4);
+  }
+}
+
+.typeError {
+  margin: 0;
+  font-size: 14px;
+  color: var(--danger, #e57373);
+}
+
 .qtyInfo {
   flex: 1;
   min-width: 0;

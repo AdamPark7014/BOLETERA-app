@@ -112,6 +112,42 @@ function eventRow() {
       },
     ],
     seatMap: { id: 'map-1', snapshotData: { seats: [] } },
+    // La consulta ya filtra los inactivos (`where: { isActive: true }`).
+    buyerTypes: [
+      {
+        id: 't-nino',
+        eventId: 'evt-1',
+        name: 'Niño',
+        discountPercent: 50,
+        offerIds: [],
+        maxPerOrder: 4,
+        requiresGeneral: true,
+        doorNote: 'Verificar edad',
+        isActive: true,
+        sortOrder: 0,
+      },
+      {
+        id: 't-vip',
+        eventId: 'evt-1',
+        name: 'Prensa',
+        discountPercent: 100,
+        offerIds: ['otra-zona'],
+        maxPerOrder: null,
+        requiresGeneral: false,
+        doorNote: null,
+        isActive: true,
+        sortOrder: 1,
+      },
+    ],
+    artists: [
+      {
+        eventId: 'evt-1',
+        artistId: 'a1',
+        role: 'HEADLINER',
+        sortOrder: 0,
+        artist: { name: 'Banda Uno', slug: 'banda-uno', image: null, genre: 'Banda' },
+      },
+    ],
   };
 }
 
@@ -162,6 +198,62 @@ describe('DiscoveryService.getBySlug · ficha pública', () => {
 
   it('un evento de otra organización no existe', async () => {
     await expect(service.getBySlug('concierto', 'org-2')).rejects.toThrow('Event not found');
+  });
+
+  it('publica tipos de comprador con su precio final por zona y quién se presenta', async () => {
+    const body = await service.getBySlug('concierto', 'org-1');
+    expect(body.buyerTypes.map((t) => t.name)).toEqual(['Niño', 'Prensa']);
+    expect(body.artists).toEqual([
+      { name: 'Banda Uno', slug: 'banda-uno', image: null, genre: 'Banda', role: 'HEADLINER' },
+    ]);
+    const [platea] = body.offers;
+    // Precio general 1000 + cargo 10 % + IVA 16 % = 1260; Niño −50 % = 630.
+    expect(platea.allInPrice).toBe(1260);
+    // «Prensa» solo aplica a otra zona: no aparece en Platea.
+    expect(platea.buyerTypePrices).toEqual([
+      { buyerTypeId: 't-nino', name: 'Niño', discountPercent: 50, allInPrice: 630 },
+    ]);
+  });
+});
+
+describe('DiscoveryService.getArtistBySlug', () => {
+  it('trae solo los eventos públicos del artista y su papel en cada uno', async () => {
+    const artist = {
+      id: 'a1',
+      name: 'Banda Uno',
+      slug: 'banda-uno',
+      bio: 'Desde Mazatlán',
+      image: null,
+      genre: 'Banda',
+      website: null,
+      instagram: null,
+      spotify: null,
+    };
+    const eventFindMany = jest.fn().mockResolvedValue([]);
+    const service = new DiscoveryService(
+      {
+        artist: { findFirst: jest.fn().mockResolvedValue(artist) },
+        eventArtist: {
+          findMany: jest.fn().mockResolvedValue([{ eventId: 'evt-1', role: 'SUPPORT' }]),
+        },
+        event: { findMany: eventFindMany },
+      } as never,
+      cache
+    );
+    const body = await service.getArtistBySlug('banda-uno', 'org-1');
+    expect(body).not.toHaveProperty('id');
+    expect(body).toMatchObject({ name: 'Banda Uno', bio: 'Desde Mazatlán', truncated: false });
+    const where = eventFindMany.mock.calls[0][0].where;
+    expect(where.id).toEqual({ in: ['evt-1'] });
+    expect(where.organizationId).toBe('org-1');
+  });
+
+  it('un artista de otra organización no existe', async () => {
+    const service = new DiscoveryService(
+      { artist: { findFirst: jest.fn().mockResolvedValue(null) } } as never,
+      cache
+    );
+    await expect(service.getArtistBySlug('x', 'org-2')).rejects.toThrow('Artist not found');
   });
 });
 

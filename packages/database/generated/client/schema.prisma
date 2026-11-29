@@ -75,6 +75,7 @@ model Organization {
   cfdiInvoices    CfdiInvoice[]
   seasonPasses    SeasonPass[]
   membershipPlans MembershipPlan[]
+  artists         Artist[]
 
   // Audit
   createdAt DateTime @default(now())
@@ -530,6 +531,8 @@ model Event {
   seasonPassEvents       SeasonPassEvent[]
   salePhases             SalePhase[]
   inventoryBlocks        InventoryBlock[]
+  buyerTypes             EventBuyerType[]
+  artists                EventArtist[]
 
   // Audit
   createdAt DateTime @default(now())
@@ -872,6 +875,13 @@ model OrderItem {
   unitFees  Decimal @db.Decimal(10, 2)
   subtotal  Decimal @db.Decimal(12, 2)
 
+  /// Tipo de comprador de esta partida (null = general). Nombre y nota se copian al vender: si el
+  /// promotor renombra o borra el tipo, el boleto conserva lo que se vendió y lo que la puerta revisa.
+  buyerTypeId       String?
+  buyerType         EventBuyerType? @relation(fields: [buyerTypeId], references: [id], onDelete: SetNull)
+  buyerTypeName     String?
+  buyerTypeDoorNote String?
+
   // Relations
   tickets Ticket[]
 
@@ -881,6 +891,76 @@ model OrderItem {
 
   @@index([orderId])
   @@index([offerId])
+  @@index([buyerTypeId])
+}
+
+/// Tipo de comprador de un evento: un descuento sobre el precio de la zona para cierto público (Niño,
+/// INAPAM, Estudiante). El tipo «general» no es fila: es el precio de la zona.
+model EventBuyerType {
+  id              String   @id @default(cuid())
+  eventId         String
+  event           Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name            String
+  /// 1–100: porcentaje que se descuenta del precio general de la zona.
+  discountPercent Int
+  /// Zonas (`Offer.id`) donde aplica; vacío = todas.
+  offerIds        String[]
+  maxPerOrder     Int?
+  /// Solo se vende con al menos un boleto general en la misma compra (niños con un adulto).
+  requiresGeneral Boolean  @default(false)
+  /// Lo que la puerta debe revisar («Credencial INAPAM vigente»).
+  doorNote        String?
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+/// Artista o agrupación de la organización, con página pública y todas sus fechas.
+model Artist {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  slug           String       @unique
+  bio            String?
+  image          String?
+  genre          String?
+  website        String?
+  instagram      String?
+  spotify        String?
+
+  events EventArtist[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+/// Quién se presenta en un evento: estelar o abridor, en orden.
+model EventArtist {
+  eventId   String
+  event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  artistId  String
+  artist    Artist          @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  role      EventArtistRole @default(HEADLINER)
+  sortOrder Int             @default(0)
+
+  @@id([eventId, artistId])
+  @@index([artistId])
+}
+
+enum EventArtistRole {
+  HEADLINER
+  SUPPORT
 }
 
 model Payment {

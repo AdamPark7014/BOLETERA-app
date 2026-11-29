@@ -41,9 +41,16 @@ import { isKnownAffiliateRef, normalizeAffiliateRef } from '../../common/affilia
 import { isDeferredMethod, paymentDeadline } from '../../common/payment-window';
 import { resolveInstallments } from '../../common/msi';
 
-function roundMoney(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
-}
+import {
+  allocateBuyerTypes,
+  roundMoney,
+  splitLineByBuyerType,
+  ticketTypeLabel,
+  type BuyerTypeRequest,
+  type BuyerTypeRule,
+  type PricedSlot,
+} from '../../common/buyer-types';
+import { makeOrderItemPicker } from '../../common/order-item-picker';
 import { checkoutMethodOffered } from '../payment/payment-methods';
 import { PrismaService } from '../prisma/prisma.service';
 import { requireTicketQrSecret } from '../auth/jwt-secret';
@@ -134,6 +141,8 @@ export class OrdersService {
     offerId?: string;
     holdIds?: string[];
     items?: { offerId: string; holdIds: string[] }[];
+    /** Cuántos boletos de cada zona van con descuento por tipo (Niño, INAPAM…); el resto es general. */
+    buyerTypes?: BuyerTypeRequest[];
     buyerName: string;
     buyerEmail: string;
     buyerPhone?: string;
@@ -275,6 +284,21 @@ export class OrdersService {
       userId = user.id;
     }
 
+    // Tipos de comprador: solo se consultan si la compra los pide. Las reglas (zona, máximo, «con un
+    // general») se validan antes de tocar dinero; ver common/buyer-types.ts.
+    const requestedTypes = (dto.buyerTypes ?? []).filter((r) => r.quantity > 0);
+    const buyerTypeRules: BuyerTypeRule[] = requestedTypes.length
+      ? await this.prisma.eventBuyerType.findMany({
+          where: { eventId: event.id },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        })
+      : [];
+    const slotsByOffer = allocateBuyerTypes(
+      lineGroups.map((g) => ({ offerId: g.offerId, quantity: g.holds.length })),
+      requestedTypes,
+      buyerTypeRules
+    );
+
     const pricedLines: {
       offerId: string;
       holdIds: string[];
@@ -288,6 +312,8 @@ export class OrdersService {
       total: number;
       discount: number;
       appliedRules: unknown;
+      /** Partidas de la zona: general y una por tipo de comprador. */
+      slots: PricedSlot[];
     }[] = [];
 
     let subtotal = 0;
@@ -348,6 +374,24 @@ export class OrdersService {
         lineTaxes = Math.min(lineTaxes, roundMoney(quotedParts.taxes));
       }
       const qty = group.holds.length;
+      // La línea ya respeta el tope cotizado; el tipo solo descuenta sobre ella.
+      const slots = splitLineByBuyerType(
+        {
+          quantity: qty,
+          subtotal: lineSubtotal,
+          fees: lineFees,
+          taxes: lineTaxes,
+          total: lineTotal,
+        },
+        slotsByOffer.get(offer.id) ?? [{ buyerType: null, quantity: qty }]
+      );
+      const slotSum = (k: 'subtotal' | 'fees' | 'taxes' | 'total' | 'discount') =>
+        roundMoney(slots.reduce((acc, s) => acc + s[k], 0));
+      lineSubtotal = slotSum('subtotal');
+      lineFees = slotSum('fees');
+      lineTaxes = slotSum('taxes');
+      lineTotal = slotSum('total');
+      const typeDiscount = slotSum('discount');
       pricedLines.push({
         offerId: offer.id,
         holdIds: group.holdIds,
@@ -359,15 +403,23 @@ export class OrdersService {
         fees: lineFees,
         taxes: lineTaxes,
         total: lineTotal,
-        discount: lineDiscount,
+        discount: lineDiscount + typeDiscount,
         appliedRules: pricingResult.breakdown.appliedRules,
+        slots,
       });
       subtotal += lineSubtotal;
       fees += lineFees;
       taxAmount += lineTaxes;
       totalAmount += lineTotal;
-      discountAmount += lineDiscount;
+      discountAmount += lineDiscount + typeDiscount;
       appliedRules.push(...(pricingResult.breakdown.appliedRules ?? []));
+      for (const s of slots) {
+        if (s.buyerType) {
+          appliedRules.push(
+            `Tipo ${s.buyerType.name} (-${s.buyerType.discountPercent}%) x${s.quantity}`
+          );
+        }
+      }
     }
 
     let promotionId: string | undefined;
@@ -527,14 +579,25 @@ export class OrdersService {
               accessTokenAt: new Date(),
               ...(clientSaleId ? { clientSaleId } : {}),
               ...(Object.keys(posOps).length ? ({ posOps } as Record<string, unknown>) : {}),
+              // Una partida por zona y tipo de comprador. El nombre y la nota del tipo se copian:
+              // el boleto vendido conserva lo que se vendió aunque el tipo cambie después.
               items: {
-                create: pricedLines.map((line) => ({
-                  offerId: line.offerId,
-                  quantity: line.quantity,
-                  unitPrice: line.unitPrice,
-                  unitFees: line.unitFees,
-                  subtotal: line.subtotal,
-                })),
+                create: pricedLines.flatMap((line) =>
+                  line.slots.map((slot) => ({
+                    offerId: line.offerId,
+                    quantity: slot.quantity,
+                    unitPrice: slot.unitPrice,
+                    unitFees: slot.unitFees,
+                    subtotal: slot.subtotal,
+                    ...(slot.buyerType
+                      ? {
+                          buyerTypeId: slot.buyerType.id,
+                          buyerTypeName: slot.buyerType.name,
+                          buyerTypeDoorNote: slot.buyerType.doorNote,
+                        }
+                      : {}),
+                  }))
+                ),
               },
             } as Parameters<typeof tx.order.create>[0]['data'],
             include: { items: true },
@@ -762,11 +825,12 @@ export class OrdersService {
             data: { status: PaymentStatus.COMPLETED, externalId: capture.externalId },
           });
 
-          const itemByOffer = new Map(order.items.map((i) => [i.offerId, i]));
+          // Varias partidas por zona (general y tipos): cada boleto va a la que aún no está llena.
+          const pickItem = makeOrderItemPicker(order.items);
           for (const line of pricedLines) {
-            const orderItem = itemByOffer.get(line.offerId);
-            if (!orderItem) continue;
             for (const hold of line.holds) {
+              const orderItem = pickItem(line.offerId);
+              if (!orderItem) continue;
               // El hold pudo caducar mientras el proveedor cobraba; el estado
               // del boleto es el guard real, así que aquí no se aborta.
               await tx.seatHold.updateMany({
@@ -1460,6 +1524,9 @@ export class OrdersService {
         item.tickets.map((t) => [t.id, item.offer?.zone ?? null] as const)
       )
     );
+    const typeByTicket = new Map(
+      order.items.flatMap((item) => item.tickets.map((t) => [t.id, item.buyerTypeName] as const))
+    );
 
     return {
       publicId: order.publicId,
@@ -1482,6 +1549,8 @@ export class OrdersService {
           status: t.status,
           holderName: fields.holderName,
           gate: fields.gate,
+          /** Tipo de comprador («Niño», «INAPAM»); null = general. */
+          buyerType: typeByTicket.get(t.id) ?? null,
           /** Clave por boleto en hexadecimal. Guardala cifrada en el dispositivo. */
           signingKey: deriveTicketKeyHex(t.id, order.eventId, secret, t.keyEpoch ?? 0),
         };
@@ -1520,6 +1589,7 @@ export class OrdersService {
           },
         },
         offer: { select: { zone: true } },
+        orderItem: { select: { buyerTypeName: true } },
       },
       orderBy: { event: { startsAt: 'asc' } },
       take: 200,
@@ -1577,6 +1647,7 @@ export class OrdersService {
             status: t.status,
             holderName: fields.holderName,
             gate: fields.gate,
+            buyerType: t.orderItem?.buyerTypeName ?? null,
             signingKey: deriveTicketKeyHex(t.id, t.event.id, secret, t.keyEpoch ?? 0),
           };
         }),
@@ -1597,6 +1668,10 @@ export class OrdersService {
         section: t.section,
         row: t.row,
         seatNumber: t.seatNumber,
+        offerName: ticketTypeLabel(
+          (i as { offer?: { name?: string | null } }).offer?.name,
+          i.buyerTypeName
+        ),
       }))
     );
     return this.ticketPdf.buildPdfBuffer({

@@ -1,0 +1,118 @@
+// «¿Quiénes van?»: mismo lenguaje que los bloques del checkout y el stepper de la ficha.
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.help {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.zone {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card, var(--ink-raised));
+}
+
+.zoneName {
+  margin: 0;
+  padding: 12px 14px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  min-height: 56px;
+
+  & + & {
+    border-top: 1px solid var(--line);
+  }
+}
+
+.rowCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font-weight: 600;
+    color: var(--text);
+  }
+}
+
+.meta {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.door {
+  font-size: 12px;
+  color: var(--text-tertiary, var(--text-secondary));
+}
+
+.count {
+  min-width: 132px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+
+  button {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 20px;
+    cursor: pointer;
+
+    &:disabled {
+      color: var(--text-disabled, #5a5a60);
+      cursor: not-allowed;
+    }
+  }
+
+  span {
+    min-width: 44px;
+    text-align: center;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--danger);
+}

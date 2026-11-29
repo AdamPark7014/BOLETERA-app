@@ -32,6 +32,8 @@ export type EventJsonLdInput = {
   offers: EventJsonLdOffer[];
   /** Local hero fallback when DB has no banner/image. */
   imageFallbackPath: string;
+  /** Quién se presenta (Google lo pide en los resultados enriquecidos de eventos). */
+  performers?: { name: string; url: string }[];
 };
 
 function offerAvailability(o: EventJsonLdOffer): string {
@@ -120,6 +122,9 @@ export function buildEventJsonLd(input: EventJsonLdInput) {
       organizer: input.organization?.name
         ? { '@type': 'Organization', name: input.organization.name }
         : { '@type': 'Organization', name: input.tenantName },
+      performer: input.performers?.length
+        ? input.performers.map((p) => ({ '@type': 'PerformingGroup', name: p.name, url: p.url }))
+        : undefined,
     },
     {
       '@context': 'https://schema.org',

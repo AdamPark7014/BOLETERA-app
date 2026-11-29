@@ -26,6 +26,8 @@ data class WalletTicket(
     val gate: String? = null,
     val ticketType: String? = null,
     val orderPublicId: String? = null,
+    /** Tipo de comprador («Niño», «INAPAM»); null = boleto general. */
+    val buyerType: String? = null,
 ) {
     /** "Platea · Fila B · Asiento 12", saltando lo que no aplique. */
     val ubicacion: String
@@ -75,6 +77,7 @@ data class Wallet(
                     put("gate", t.gate ?: JSONObject.NULL)
                     put("ticketType", t.ticketType ?: JSONObject.NULL)
                     put("orderPublicId", t.orderPublicId ?: JSONObject.NULL)
+                    put("buyerType", t.buyerType ?: JSONObject.NULL)
                 })
             }
         })
@@ -112,6 +115,7 @@ data class Wallet(
                     ?: t.optStringOrNull("door"),
                 ticketType = t.optStringOrNull("ticketType") ?: t.optStringOrNull("offerName"),
                 orderPublicId = orderPublicId ?: t.optStringOrNull("orderPublicId"),
+                buyerType = t.optStringOrNull("buyerType"),
             )
     }
 }

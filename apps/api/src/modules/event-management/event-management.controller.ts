@@ -23,6 +23,8 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
+import { BuyerTypesService } from './buyer-types.service';
+import { ArtistsService } from './artists.service';
 
 @ApiTags('Event Management')
 @Controller('events/manage')
@@ -32,7 +34,9 @@ export class EventManagementController {
   constructor(
     private eventService: EventManagementService,
     private saleWindow: SaleWindowService,
-    private publishValidation: EventPublishValidationService
+    private publishValidation: EventPublishValidationService,
+    private buyerTypes: BuyerTypesService,
+    private artists: ArtistsService
   ) {}
 
   // ==================== EVENT CREATION ====================
@@ -230,6 +234,79 @@ export class EventManagementController {
     @Param('phaseId') phaseId: string
   ) {
     return await this.eventService.removeSalePhase(eventId, phaseId, orgId);
+  }
+
+  // ==================== TIPOS DE COMPRADOR ====================
+
+  @Get(':eventId/buyer-types')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
+  @ApiOperation({ summary: 'Tipos de comprador del evento (Niño, INAPAM…) con lo vendido' })
+  async listBuyerTypes(
+    @CurrentUser('organizationId') orgId: string,
+    @Param('eventId') eventId: string
+  ) {
+    return await this.buyerTypes.list(eventId, orgId);
+  }
+
+  @Post(':eventId/buyer-types')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Crear tipo de comprador con descuento por zona' })
+  async createBuyerType(
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('sub') actorId: string,
+    @Param('eventId') eventId: string,
+    @Body() body: Record<string, unknown>
+  ) {
+    return await this.buyerTypes.create(eventId, orgId, body, actorId);
+  }
+
+  @Patch(':eventId/buyer-types/:typeId')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Editar tipo de comprador' })
+  async updateBuyerType(
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('sub') actorId: string,
+    @Param('eventId') eventId: string,
+    @Param('typeId') typeId: string,
+    @Body() body: Record<string, unknown>
+  ) {
+    return await this.buyerTypes.update(eventId, typeId, orgId, body, actorId);
+  }
+
+  @Delete(':eventId/buyer-types/:typeId')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Borrar tipo de comprador (lo vendido conserva nombre y precio)' })
+  async removeBuyerType(
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('sub') actorId: string,
+    @Param('eventId') eventId: string,
+    @Param('typeId') typeId: string
+  ) {
+    return await this.buyerTypes.remove(eventId, typeId, orgId, actorId);
+  }
+
+  // ==================== ARTISTAS DEL EVENTO ====================
+
+  @Put(':eventId/artists')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Fijar quién se presenta en el evento (estelar y abridores, en orden)' })
+  async setEventArtists(
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('sub') actorId: string,
+    @Param('eventId') eventId: string,
+    @Body() body: { artists?: { artistId: string; role?: string }[] }
+  ) {
+    return await this.artists.setEventArtists(eventId, orgId, body?.artists ?? [], actorId);
+  }
+
+  @Get(':eventId/artists')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
+  @ApiOperation({ summary: 'Artistas del evento' })
+  async listEventArtists(
+    @CurrentUser('organizationId') orgId: string,
+    @Param('eventId') eventId: string
+  ) {
+    return await this.artists.eventArtists(eventId, orgId);
   }
 
   /**

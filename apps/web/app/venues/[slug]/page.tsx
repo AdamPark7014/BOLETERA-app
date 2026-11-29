@@ -26,6 +26,8 @@ type VenueDetail = {
   phone?: string | null;
   website?: string | null;
   image?: string | null;
+  /** Horario de taquilla; vacío = solo venta en línea. */
+  boxOfficeHours?: string | null;
   totalCapacity?: number;
   events: EventHit[];
 };
@@ -108,6 +110,12 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
               <strong>Teléfono:</strong> {venue.phone}
             </p>
           )}
+          {venue.boxOfficeHours ? (
+            <p>
+              <strong>Taquilla:</strong> {venue.boxOfficeHours} ·{' '}
+              <Link href="/puntos-de-venta">Puntos de venta</Link>
+            </p>
+          ) : null}
           <p>
             <a href={mapsUrl} target="_blank" rel="noreferrer">
               Cómo llegar
