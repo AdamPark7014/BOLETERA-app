@@ -10,13 +10,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ApiException
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.HoldResult
 import mx.boletera.mobile.data.OfferCard
+import mx.boletera.mobile.data.eventShareUrl
+import mx.boletera.mobile.data.whatsappUrl
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -101,7 +105,9 @@ fun EventDetailScreen(
     onVolver: () -> Unit,
     onApartar: (offer: OfferCard, qty: Int, accessCode: String, best: Boolean) -> Unit,
     onEspera: (OfferCard) -> Unit,
+    onPuntosVenta: () -> Unit = {},
 ) {
+    val ctx = LocalContext.current
     var selected by remember { mutableStateOf<OfferCard?>(event.offers.firstOrNull { !it.agotada }) }
     var qty by remember { mutableIntStateOf(1) }
     var code by remember { mutableStateOf("") }
@@ -118,7 +124,34 @@ fun EventDetailScreen(
         listOfNotNull(event.venueName, event.city).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
             Text(it, color = Marca.TintaSuave, fontSize = 14.sp)
         }
-        Spacer(Modifier.height(16.dp))
+        event.ageSummary?.let { Text(it, color = Marca.Tinta, fontSize = 13.sp) }
+        event.boxOfficeHours?.let { horas ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Taquilla: $horas",
+                    color = Marca.Tinta,
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                TextButton(onClick = onPuntosVenta) { Text("Puntos de venta", color = Marca.Dorado) }
+            }
+        }
+        // Acciones a un toque: compartir y dudas por WhatsApp (caben en 320 dp).
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = {
+                val cuando = event.startsAt?.take(16)?.replace('T', ' ')
+                val texto = listOfNotNull(event.title, cuando, event.venueName).joinToString(" · ") +
+                    "\n" + eventShareUrl(BuildConfig.WEB_BASE_URL, event.slug)
+                compartirTexto(ctx, event.title, texto)
+            }) { Text("Compartir", color = Marca.Dorado) }
+            event.supportWhatsapp?.let { wa ->
+                TextButton(onClick = {
+                    val cuando = event.startsAt?.take(16)?.replace('T', ' ')
+                    abrirEnlace(ctx, whatsappUrl(wa, event.title, cuando))
+                }) { Text("Dudas por WhatsApp", color = Marca.Dorado) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
 
         if (agotado) {
             Surface(shape = RoundedCornerShape(14.dp), color = Marca.Carbon, modifier = Modifier.fillMaxWidth()) {
@@ -153,6 +186,9 @@ fun EventDetailScreen(
                                 Text(o.name, fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
                                 o.zone?.let { Text(it, fontSize = 12.sp, color = Marca.TintaSuave) }
                                 if (o.agotada) Text("Agotada", fontSize = 12.sp, color = Marca.Peligro)
+                                else if (o.minAge != null && o.minAge > (event.eventMinAge ?: 0)) {
+                                    Text("Mayores de ${o.minAge} años", fontSize = 12.sp, color = Marca.Aviso)
+                                }
                             }
                             Text(mxn.format(o.allInPrice), color = Marca.Dorado, fontWeight = FontWeight.Bold)
                         }

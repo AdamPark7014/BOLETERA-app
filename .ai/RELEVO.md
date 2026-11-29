@@ -1,9 +1,45 @@
 # RELEVO
 
-- **Último turno:** cursor
-- **Fecha:** 2026-11-22
+- **Último turno:** claude-code
+- **Fecha:** 2026-11-28
 - **Rama:** main
-- **Tarea:** Noche 22-11 — pulido Black-Ticket/BOLETERA: inventario huecos + 1–3 módulos con tests (sin push)
+- **Tarea:** Lote de rápidos tras comparar con Eticket (Craft Anything, modo Clean room) + fuga de datos en la ficha pública
+
+## 28-11-2026 (claude-code): lote frente a Eticket
+
+Estudio que lo originó: `C:\dev\datos\proyectos-claude\black-ticket\estudio-eticket-2026-11-28\ESTUDIO.md`.
+
+- **Seguridad (grave, sin producción):** `GET /discovery/events/:slug` devolvía `...event` con la organización
+  completa (cuenta, CLABE, RFC, `settings` con el hash del PIN del gerente), toda la `metadata` (campañas, reglas de
+  precio) y en las zonas `soldQuantity`/`restrictedCards`. Ahora es una respuesta campo por campo
+  (`discovery/public-event.ts` + `discovery.public-event.spec.ts`). Web y Android solo usaban campos que siguen.
+- **Edad:** `policies.minAge` y `policies.ticketFromAge` en `metadata.eventPolicies` (sin migración), validadas 0–99 en
+  `updateEvent`; el API manda `policies.ageSummary` armado con `agePolicySummary` de `@boletera/shared`. La edad por
+  zona (`Offer.minAge`, ya existía) se avisa si es más estricta. Admin: dos campos en Políticas del evento.
+- **Taquilla y puntos de venta:** columna `Venue.boxOfficeHours` (migración `20261128190000_venue_box_office_hours`),
+  campo en el admin de recintos, `GET /discovery/points-of-sale` (recintos con horario y eventos próximos, por
+  ciudad), página `/puntos-de-venta`, enlace en el pie y en la ficha.
+- **WhatsApp de atención:** `siteContent.supportWhatsapp` (Marca en el admin; el API rechaza números inválidos y
+  normaliza con `normalizeWhatsapp`). La ficha recibe `supportWhatsapp` y muestra «Dudas por WhatsApp». Sin número, no
+  hay botón: hoy ningún tenant lo tiene; Adam debe poner el número real en Ajustes → Marca.
+- **Compartir:** `ShareEventButton` (hoja del sistema en celular, copia el enlace en escritorio).
+- **Mapa:** «Elegir por lista» ya no se corta en la esquina redondeada; el marco toma el alto del mapa (antes, en
+  teléfono, el mapa medía más que el marco y la lista quedaba oculta).
+- **Android:** mismos datos en la ficha (edad, taquilla, edad por zona), Compartir y WhatsApp con intents, pantalla
+  `PointsOfSaleScreen` (desde la ficha y desde Cuenta). Nueva propiedad de compilación `WEB_BASE_URL` (README).
+- **Verificado:** API 41 pruebas de discovery/event-management, shared 25, Android `EventExtrasTest` + build;
+  web en la demo (API y web desde el código, base de la demo) a 1440 y 375/390: ficha, puntos de venta, pie, sin
+  errores de consola. Capturas en `C:\dev\temporal\estudio-boletia-2026-11-28\verificacion-lote`.
+- **Para levantar el API contra la demo:** el API carga sus `.env` con `override: true` (`src/load-env.ts`); hay que
+  usar `NODE_OPTIONS=-r C:/dev/temporal/boletera-audit/env-pin.cjs` con `PIN_KEYS`, o lee la base del 5432. Tras
+  cambiar `schema.prisma`, `pnpm --filter @boletera/database run prisma:generate` con el API apagado (si no, falla el
+  sync por el motor bloqueado).
+- **Verificaciones del repo, arreglos ajenos al lote (venían del rescate del 22-11):** formato de 6 archivos (3D y
+  docs), `for (;;)` en `BuyerAssistant.tsx` (lint) y `venue-engine/tsconfig.json` excluye `*.test.ts` (TS5097 rompía
+  tipos y el build, y con él las pruebas). **Ojo:** `view-quality.test.ts` no lo corre ningún script y falla «butaca de
+  frente al escenario puntúa alto» con `node --test`; queda para quien lleve el 3D.
+- **Pendiente:** número real de WhatsApp; horarios reales de taquilla por recinto; imágenes Docker de la demo son del
+  21-11 (no traen este lote). Sin desplegar (no hay producción).
 
 ## 25-11-2026 (claude-code): sembradores con cuentas fuera del repo público
 
@@ -38,18 +74,22 @@
 
 ## No tocar
 
-- Push a `origin` esta noche (pedido de Adam).
+- (22-11) Push a `origin` esa noche: ya se subió el 25-11; no aplica a turnos nuevos.
 - `apps/mobile-native/android/.kotlin/` (artefacto local).
+- `apps/api/.env.local` y `.env`: son de otra configuración local; no editarlos para apuntar a la demo (usar env-pin).
 - Carpetas protegidas / secretos / deploy.
 - No matar la flota Ollama de otros productos.
 
 ## Paridad al cierre
 
+Lote del 28-11:
+
 | Plataforma | Estado |
 |---|---|
-| Web | Hecho (PoW + clearance en compra; buscar/asistente ya en disco del WIP) |
-| API | Hecho (HumanChallengeService + specs smart-search; typecheck verde) |
-| Android | Hecho (mismo contrato hold/fila/reto) |
+| Web | Hecho: ficha con Compartir, WhatsApp, edad y taquilla; `/puntos-de-venta`; mapa corregido |
+| API | Hecho: ficha pública filtrada, políticas de edad, `points-of-sale`, `boxOfficeHours`, WhatsApp |
+| Android | Hecho: mismas piezas + `PointsOfSaleScreen`; build y pruebas en verde |
 | iOS | No aplica — no hay proyecto nativo |
+| Admin | Hecho: edades del evento, horario de taquilla, WhatsApp en Marca (sin captura visual; tipos en verde) |
 
-- **Cierre relevo:** 2026-11-22 cursor (commit local 1ff625d; sin push).
+- **Cierre relevo:** 2026-11-28 claude-code.

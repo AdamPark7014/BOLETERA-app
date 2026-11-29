@@ -82,6 +82,14 @@ export class DiscoveryController {
     });
   }
 
+  @Get('points-of-sale')
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
+  async pointsOfSale(@Headers() headers: Record<string, string>) {
+    const org = await this.tenant.resolveByHost(pickTenantHost(headers));
+    if (!org) return { cities: [] };
+    return this.discovery.listPointsOfSale(org.id);
+  }
+
   @Get('venues/:slug')
   @Header('Cache-Control', PUBLIC_READ_CACHE)
   async venueBySlug(@Headers() headers: Record<string, string>, @Param('slug') slug: string) {

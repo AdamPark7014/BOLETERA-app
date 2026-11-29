@@ -22,6 +22,12 @@ android {
             "API_BASE_URL",
             "\"${project.findProperty("API_BASE_URL") ?: "http://10.0.2.2:4001/api/v1"}\"",
         )
+        // Origen de la web pública: el botón «Compartir» manda la ficha del evento.
+        buildConfigField(
+            "String",
+            "WEB_BASE_URL",
+            "\"${project.findProperty("WEB_BASE_URL") ?: "http://10.0.2.2:3000"}\"",
+        )
     }
 
     buildTypes {
@@ -90,4 +96,6 @@ dependencies {
     implementation("androidx.browser:browser:1.8.0")
 
     testImplementation("junit:junit:4.13.2")
+    // org.json real en pruebas locales: el de Android es un stub que devuelve vacío.
+    testImplementation("org.json:json:20240303")
 }

@@ -185,6 +185,13 @@ export class AdminService {
     if (body.email !== undefined) data.email = optionalEmail(body.email);
     if (body.website !== undefined) data.website = optionalText(body.website, 'Sitio del recinto');
     if (body.image !== undefined) data.image = optionalText(body.image, 'Imagen del recinto');
+    if (body.boxOfficeHours !== undefined) {
+      const hours = optionalText(body.boxOfficeHours, 'Horario de taquilla');
+      if (hours && hours.length > 160) {
+        throw new BadRequestException('El horario de taquilla cabe en 160 caracteres');
+      }
+      data.boxOfficeHours = hours;
+    }
 
     const blackouts = body.blackouts === undefined ? undefined : readBlackouts(body.blackouts);
 
@@ -260,7 +267,21 @@ export class AdminService {
   }
 
   async updateSiteContent(orgId: string, siteContent: unknown) {
-    const { parseSiteContent } = await import('@boletera/shared');
+    const { normalizeWhatsapp, parseSiteContent } = await import('@boletera/shared');
+    const rawWhatsapp =
+      siteContent && typeof siteContent === 'object'
+        ? (siteContent as { supportWhatsapp?: unknown }).supportWhatsapp
+        : undefined;
+    // Sin esto, un número mal escrito se descartaba en silencio y el admin creía haberlo guardado.
+    if (
+      typeof rawWhatsapp === 'string' &&
+      rawWhatsapp.trim() !== '' &&
+      !normalizeWhatsapp(rawWhatsapp)
+    ) {
+      throw new BadRequestException(
+        'El WhatsApp de atención no parece un teléfono: escribe 10 dígitos o el número con lada de país'
+      );
+    }
     const parsed = parseSiteContent(siteContent);
     if (!parsed) {
       throw new BadRequestException(
@@ -717,6 +738,8 @@ export type VenueWrite = {
   email?: string | null;
   website?: string | null;
   image?: string | null;
+  /** Horario de taquilla; vacío = el recinto no vende en taquilla. */
+  boxOfficeHours?: string | null;
   blackouts?: VenueBlackoutWrite[];
 };
 

@@ -5,6 +5,7 @@ import { isPublicCatalogEvent, publicCatalogEventWhere } from '../../common/even
 import { PrismaService } from '../prisma/prisma.service';
 import { CATALOG_TTL_SECONDS, ReadCacheService } from '../../common/read-cache.service';
 import { createHash } from 'node:crypto';
+import { publicEventPolicies, publicVenue } from './public-event';
 
 const CATEGORIES = new Set(Object.values(EventCategory));
 
@@ -191,9 +192,17 @@ export class DiscoveryService {
       where: { slug },
       include: {
         venue: true,
-        organization: { include: { tenantTheme: true } },
+        // `settings` solo para calcular cargos aquí; nunca sale en la respuesta.
+        organization: {
+          select: {
+            name: true,
+            slug: true,
+            settings: true,
+            tenantTheme: { select: { siteContent: true } },
+          },
+        },
         offers: { where: { isAvailable: true } },
-        seatMap: true,
+        seatMap: { select: { id: true, snapshotData: true } },
       },
     });
     if (!event) throw new NotFoundException('Event not found');
@@ -213,17 +222,144 @@ export class DiscoveryService {
       .filter((n) => Number.isFinite(n) && n > 0);
     const cheapest = offerPrices.length ? Math.min(...offerPrices) : 0;
     const rates = ratesFromSettings(event.organization.settings);
+    const { normalizeWhatsapp } = await import('@boletera/shared');
+    const siteContent = event.organization.tenantTheme?.siteContent as
+      | { supportWhatsapp?: unknown }
+      | null
+      | undefined;
 
+    // Campo por campo: ver `public-event.ts` sobre lo que se filtraba antes.
     return {
-      ...event,
+      id: event.id,
+      slug: event.slug,
+      title: event.title,
+      description: event.description,
+      image: event.image,
+      bannerImage: event.bannerImage,
+      category: event.category,
+      genre: event.genre,
+      rating: event.rating,
+      startsAt: event.startsAt,
+      endsAt: event.endsAt,
+      timezone: event.timezone,
+      doorsAt: event.doorsAt,
+      durationMinutes: event.durationMinutes,
+      status: event.status,
+      cancelledAt: event.cancelledAt,
+      cancellationReason: event.cancellationReason,
+      rescheduledFrom: event.rescheduledFrom,
+      salesStartAt: event.salesStartAt,
+      salesEndAt: event.salesEndAt,
+      currency: event.currency,
+      minPrice: event.minPrice,
+      maxPrice: event.maxPrice,
+      allowResale: event.allowResale,
+      transferAllowed: event.transferAllowed,
+      refundable: event.refundable,
+      nonTransferable: event.nonTransferable,
+      holdExpiration: event.holdExpiration,
       posterAspect,
+      metadata: posterAspect ? { posterAspect } : null,
+      policies: publicEventPolicies(event.metadata),
+      venue: publicVenue(event.venue),
+      organization: { name: event.organization.name, slug: event.organization.slug },
+      /** Dígitos para `https://wa.me/…`; `null` = no mostrar el botón. */
+      supportWhatsapp: normalizeWhatsapp(siteContent?.supportWhatsapp) ?? null,
+      seatMap: event.seatMap,
       minPriceAllIn: allInPrice(cheapest, rates),
       minPriceBreakdown: priceBreakdown(cheapest, rates),
       offers: event.offers.map((o) => ({
-        ...o,
+        id: o.id,
+        name: o.name,
+        zone: o.zone,
+        description: o.description,
+        basePrice: o.basePrice,
+        fees: o.fees,
+        currency: o.currency,
+        totalQuantity: o.totalQuantity,
+        remainingQuantity: o.remainingQuantity,
+        minPerOrder: o.minPerOrder,
+        maxPerOrder: o.maxPerOrder,
+        /** Edad mínima de esta zona; `null` = la del evento. */
+        minAge: o.minAge,
+        startDate: o.startDate,
+        endDate: o.endDate,
+        isAvailable: o.isAvailable,
         allInPrice: allInPrice(Number(o.basePrice), rates),
         priceBreakdown: priceBreakdown(Number(o.basePrice), rates),
       })),
+    };
+  }
+
+  /**
+   * Puntos de venta: recintos con taquilla (horario capturado en el admin) que tienen eventos
+   * públicos próximos, agrupados por ciudad. Es lo que necesita quien paga en efectivo.
+   */
+  async listPointsOfSale(orgId: string) {
+    const key = this.readCache.catalogListKey(orgId, 'points-of-sale');
+    return this.readCache.getOrSet(key, CATALOG_TTL_SECONDS, () =>
+      this.listPointsOfSaleUncached(orgId)
+    );
+  }
+
+  private async listPointsOfSaleUncached(orgId: string) {
+    const upcoming: Prisma.EventWhereInput = {
+      AND: [
+        publicCatalogEventWhere(),
+        { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] } },
+        { startsAt: { gte: new Date() } },
+      ],
+    };
+    const venues = await this.prisma.venue.findMany({
+      where: {
+        organizationId: orgId,
+        boxOfficeHours: { not: null },
+        events: { some: upcoming },
+      },
+      orderBy: [{ city: 'asc' }, { name: 'asc' }],
+      take: 200,
+      select: {
+        name: true,
+        slug: true,
+        address: true,
+        city: true,
+        state: true,
+        country: true,
+        postalCode: true,
+        latitude: true,
+        longitude: true,
+        timezone: true,
+        phone: true,
+        website: true,
+        image: true,
+        boxOfficeHours: true,
+        events: {
+          where: upcoming,
+          orderBy: { startsAt: 'asc' },
+          take: 3,
+          select: { slug: true, title: true, startsAt: true },
+        },
+        _count: { select: { events: { where: upcoming } } },
+      },
+    });
+
+    const cities = new Map<string, ReturnType<typeof toPoint>[]>();
+    function toPoint(v: (typeof venues)[number]) {
+      return {
+        ...publicVenue(v),
+        upcomingCount: v._count.events,
+        nextEvents: v.events,
+      };
+    }
+    for (const v of venues) {
+      if (!v.boxOfficeHours?.trim()) continue;
+      const city = v.city.trim() || 'Otras ciudades';
+      const list = cities.get(city) ?? [];
+      list.push(toPoint(v));
+      cities.set(city, list);
+    }
+    return {
+      cities: Array.from(cities.entries()).map(([city, points]) => ({ city, points })),
     };
   }
 
@@ -393,6 +529,7 @@ export class DiscoveryService {
       phone: venue.phone,
       website: venue.website,
       image: venue.image,
+      boxOfficeHours: venue.boxOfficeHours,
       totalCapacity: venue.totalCapacity,
       eventCount: events.length,
       events,

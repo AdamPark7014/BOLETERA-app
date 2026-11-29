@@ -324,6 +324,10 @@ export class EventManagementController {
         resaleDeadline?: string | null;
         refundDeadline?: string | null;
         transferDeadline?: string | null;
+        /** Edad mínima para entrar (0–99); vacío = todas las edades. */
+        minAge?: number | string | null;
+        /** Edad desde la que se paga boleto (0–99); vacío = no publicar. */
+        ticketFromAge?: number | string | null;
       };
       capacityExplanation?: string | null;
     }

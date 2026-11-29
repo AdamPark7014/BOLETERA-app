@@ -52,8 +52,19 @@ type FormState = {
   resaleDeadline: string;
   refundDeadline: string;
   transferDeadline: string;
+  /** Edad mínima para entrar; vacío = todas las edades. */
+  minAge: string;
+  /** Edad desde la que se paga boleto; vacío = no se publica. */
+  ticketFromAge: string;
   capacityExplanation: string;
 };
+
+/** Entero de 0 a 99 o vacío; igual que valida el API. */
+function ageError(value: string): string | undefined {
+  if (value.trim() === '') return undefined;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 99 ? undefined : 'Escribe una edad de 0 a 99.';
+}
 
 const CATEGORIES = [
   { value: 'MUSIC', label: 'Música' },
@@ -114,6 +125,8 @@ function hubToForm(hub: EventHub): FormState {
     transferDeadline: policies.transferDeadline
       ? toLocalInput(String(policies.transferDeadline))
       : '',
+    minAge: typeof policies.minAge === 'number' ? String(policies.minAge) : '',
+    ticketFromAge: typeof policies.ticketFromAge === 'number' ? String(policies.ticketFromAge) : '',
     capacityExplanation: explanation,
   };
 }
@@ -245,6 +258,10 @@ function EditBody() {
           errors.resaleMaxPercent = 'El tope de reventa va de 0.01 a 5 (p. ej. 1.2 = 120%).';
         }
       }
+      const minAgeError = ageError(form.minAge);
+      if (minAgeError) errors.minAge = minAgeError;
+      const fromAgeError = ageError(form.ticketFromAge);
+      if (fromAgeError) errors.ticketFromAge = fromAgeError;
       if (form.capacityExplanation.trim() && form.capacityExplanation.trim().length < 20) {
         errors.capacityExplanation = 'La explicación necesita al menos 20 caracteres.';
       }
@@ -299,6 +316,8 @@ function EditBody() {
             transferDeadline: form.transferDeadline
               ? new Date(form.transferDeadline).toISOString()
               : null,
+            minAge: form.minAge.trim() === '' ? null : Number(form.minAge),
+            ticketFromAge: form.ticketFromAge.trim() === '' ? null : Number(form.ticketFromAge),
           },
         };
       }
@@ -680,6 +699,42 @@ function EditBody() {
               type="datetime-local"
               value={form.transferDeadline}
               onChange={(e) => setField('transferDeadline', e.target.value)}
+            />
+          </ParameterCard>
+          <ParameterCard
+            name="Edad mínima para entrar (vacío = todas las edades)"
+            value=""
+            effect=""
+          >
+            <Field
+              id="edit-minAge"
+              label="Edad mínima"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={99}
+              step={1}
+              value={form.minAge}
+              onChange={(e) => setField('minAge', e.target.value)}
+              error={fieldErrors.minAge}
+            />
+          </ParameterCard>
+          <ParameterCard
+            name="Desde qué edad pagan boleto (0 = todos; vacío = no publicar)"
+            value=""
+            effect=""
+          >
+            <Field
+              id="edit-ticketFromAge"
+              label="Pagan boleto desde"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={99}
+              step={1}
+              value={form.ticketFromAge}
+              onChange={(e) => setField('ticketFromAge', e.target.value)}
+              error={fieldErrors.ticketFromAge}
             />
           </ParameterCard>
           <TicketButton onClick={() => void saveSection('policies')} disabled={saving}>

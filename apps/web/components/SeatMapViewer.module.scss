@@ -636,6 +636,19 @@
     font-weight: 400;
     color: var(--text-secondary, #a8a29a);
   }
+
+  // Dentro del marco redondeado de la ficha: sin este margen, la esquina recortaba la «E».
+  .listPicker {
+    padding: 0 16px 8px;
+  }
+
+  // En el teléfono la caja alta y angosta dejaba el plano diminuto con aire arriba y abajo.
+  @media (max-width: 720px) {
+    .viewport {
+      height: min(46vh, 300px);
+      min-height: 240px;
+    }
+  }
 }
 
 .toolsWrap {

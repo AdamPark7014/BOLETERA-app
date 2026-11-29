@@ -110,10 +110,13 @@ model Venue {
   generalSeats       Int @default(0)
 
   // Contact
-  phone   String?
-  email   String?
-  website String?
-  image   String?
+  phone          String?
+  email          String?
+  website        String?
+  image          String?
+  /// Horario de la taquilla del recinto («Lun a sáb 10:00–19:00»). Con valor, el recinto aparece
+  /// en «Puntos de venta» de la web y de la app; vacío = sin venta en taquilla.
+  boxOfficeHours String?
 
   // Relations
   events       Event[]

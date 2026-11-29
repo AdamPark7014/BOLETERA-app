@@ -1,0 +1,143 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { SiteHeader } from '@/components/SiteHeader';
+import { api } from '@/lib/api';
+import { longWhen } from '@/lib/event-display';
+import { buildHubMetadata } from '@/lib/seo';
+import { fetchTenantCurrent } from '@/lib/tenant';
+import { TicketState } from '@boletera/ui';
+import hub from '../hub.module.scss';
+import styles from './puntos.module.scss';
+
+/** Alineado con Cache-Control de discovery (s-maxage=30). */
+export const revalidate = 30;
+
+type Point = {
+  name: string;
+  slug: string;
+  address: string;
+  city: string;
+  state?: string | null;
+  postalCode?: string | null;
+  phone?: string | null;
+  boxOfficeHours: string;
+  upcomingCount: number;
+  nextEvents: { slug: string; title: string; startsAt: string }[];
+};
+
+type PointsOfSale = { cities: { city: string; points: Point[] }[] };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const tenant = await fetchTenantCurrent();
+  return buildHubMetadata({
+    title: 'Puntos de venta',
+    description: `Taquillas donde puedes comprar boletos de ${tenant.name} en efectivo o con tarjeta.`,
+    path: '/puntos-de-venta',
+  });
+}
+
+function mapsHref(p: Point): string {
+  const query = [p.address, p.name, p.city, p.state].filter(Boolean).join(', ');
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+export default async function PointsOfSalePage() {
+  let data: PointsOfSale = { cities: [] };
+  let failed = false;
+  try {
+    data = await api<PointsOfSale>('/discovery/points-of-sale');
+  } catch {
+    failed = true;
+  }
+  const total = data.cities.reduce((sum, c) => sum + c.points.length, 0);
+
+  return (
+    <>
+      <SiteHeader />
+      <main id="contenido" tabIndex={-1} className={hub.page}>
+        <nav className={hub.crumb} aria-label="Ruta de navegación">
+          <Link href="/">Cartelera</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Puntos de venta</span>
+        </nav>
+        <header className={hub.hero}>
+          <h1>Puntos de venta</h1>
+          <p>Taquillas donde puedes comprar en persona, en efectivo o con tarjeta.</p>
+        </header>
+
+        {failed ? (
+          <TicketState
+            kind="error"
+            title="No pudimos cargar los puntos de venta"
+            body="Es un problema temporal de nuestro lado. Vuelve a intentarlo en unos minutos."
+            action={
+              <Link href="/" className="bt-action">
+                Ver la cartelera
+              </Link>
+            }
+          />
+        ) : total === 0 ? (
+          <TicketState
+            kind="empty"
+            title="Por ahora la venta es solo en línea"
+            body="Cuando un recinto abra su taquilla para los próximos eventos, aparecerá aquí con su horario."
+            action={
+              <Link href="/" className="bt-action">
+                Ver la cartelera
+              </Link>
+            }
+          />
+        ) : (
+          data.cities.map((group) => (
+            <section key={group.city} aria-labelledby={`ciudad-${group.city}`}>
+              <h2 className={hub.sectionTitle} id={`ciudad-${group.city}`}>
+                {group.city}
+              </h2>
+              <ul className={styles.list}>
+                {group.points.map((p) => (
+                  <li key={p.slug} className={styles.point}>
+                    <div className={styles.head}>
+                      <strong>{p.name}</strong>
+                      <span>
+                        {[p.address, p.postalCode ? `C.P. ${p.postalCode}` : null]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </div>
+                    <p className={styles.hours}>
+                      <span className={styles.label}>Taquilla</span>
+                      {p.boxOfficeHours}
+                    </p>
+                    {p.nextEvents.length ? (
+                      <p className={styles.next}>
+                        <span className={styles.label}>
+                          {p.upcomingCount === 1
+                            ? 'Próximo evento'
+                            : `${p.upcomingCount} eventos próximos`}
+                        </span>
+                        {p.nextEvents.map((e, i) => (
+                          <span key={e.slug}>
+                            {i > 0 ? ' · ' : ''}
+                            <Link href={`/events/${e.slug}`}>{e.title}</Link>{' '}
+                            <span className={styles.when}>{longWhen(e.startsAt)}</span>
+                          </span>
+                        ))}
+                      </p>
+                    ) : null}
+                    <div className={styles.links}>
+                      <a href={mapsHref(p)} target="_blank" rel="noreferrer">
+                        Cómo llegar
+                      </a>
+                      {p.phone ? <a href={`tel:${p.phone.replace(/\s/g, '')}`}>Llamar</a> : null}
+                      <Link href={`/venues/${p.slug}`}>Ver recinto</Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
+      </main>
+    </>
+  );
+}

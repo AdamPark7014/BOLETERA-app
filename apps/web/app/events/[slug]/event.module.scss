@@ -1174,6 +1174,21 @@
   }
 }
 
+/* «Compartir» es botón pero se ve como los demás enlaces de la ficha. */
+button.textLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.boxOffice {
+  font-size: 14px;
+  color: var(--text);
+}
+
 /* --- compra --- */
 
 .topInner {

@@ -55,8 +55,12 @@ La URL del API se inyecta en compilación; por omisión apunta al emulador
 (`10.0.2.2` es el `localhost` del anfitrión visto desde el AVD):
 
 ```bash
-./gradlew :app:assembleDebug -PAPI_BASE_URL=https://api.tudominio.mx/api/v1
+./gradlew :app:assembleDebug -PAPI_BASE_URL=https://api.tudominio.mx/api/v1 -PWEB_BASE_URL=https://tudominio.mx
 ```
+
+`WEB_BASE_URL` es el origen de la web pública: el botón «Compartir» del evento manda
+`<WEB_BASE_URL>/events/<slug>`. En un build de tienda hay que pasar las dos; si falta,
+se comparte la dirección del emulador.
 
 ## La prueba que no se puede saltar
 

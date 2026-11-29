@@ -19,6 +19,7 @@ export function SiteFooter() {
           <Link href="/ayuda">Centro de ayuda</Link>
           <Link href="/cuenta">Mis boletos</Link>
           <Link href="/resale">Reventa oficial</Link>
+          <Link href="/puntos-de-venta">Puntos de venta</Link>
         </nav>
         <nav className={styles.nav} aria-label="Explorar">
           <p className={styles.navTitle}>Explorar</p>

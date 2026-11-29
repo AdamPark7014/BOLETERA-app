@@ -24,6 +24,7 @@ fun AccountScreen(
     aviso: String?,
     onLogin: (email: String, password: String) -> Unit,
     onLogout: () -> Unit,
+    onPuntosVenta: () -> Unit = {},
 ) {
     var mail by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
@@ -108,6 +109,9 @@ fun AccountScreen(
             Spacer(Modifier.height(12.dp))
             Text(it, color = Marca.Aviso, fontSize = 13.sp)
         }
+        Spacer(Modifier.height(12.dp))
+        // Igual que el pie de la web: dónde comprar en persona.
+        TextButton(onClick = onPuntosVenta) { Text("Puntos de venta", color = Marca.Dorado) }
     }
 }
 

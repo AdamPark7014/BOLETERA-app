@@ -15,6 +15,7 @@ import { SaleWindowService } from './sale-window.service';
 import { SalePhaseQuotaService, type PhaseQuotaUsage } from './sale-phase-quota.service';
 import { resolvePhaseStatus, withResolvedStatus } from './sale-phase-status';
 import { storedRule, storedTemplate } from './event-series.service';
+import { readAgeInput } from '../discovery/public-event';
 
 type EventMetadata = Record<string, unknown>;
 
@@ -1017,6 +1018,8 @@ export class EventManagementService {
         resaleDeadline?: string | null;
         refundDeadline?: string | null;
         transferDeadline?: string | null;
+        minAge?: number | string | null;
+        ticketFromAge?: number | string | null;
       };
       capacityExplanation?: string | null;
     }
@@ -1107,7 +1110,14 @@ export class EventManagementService {
         meta.eventPolicies && typeof meta.eventPolicies === 'object'
           ? (meta.eventPolicies as Record<string, unknown>)
           : {};
-      meta.eventPolicies = { ...prev, ...patch.policies };
+      const { minAge: rawMinAge, ticketFromAge: rawFromAge, ...rest } = patch.policies;
+      const next: Record<string, unknown> = { ...prev, ...rest };
+      // Las edades se muestran tal cual al comprador: solo enteros de 0 a 99.
+      const minAge = readAgeInput(rawMinAge, 'La edad mínima');
+      const ticketFromAge = readAgeInput(rawFromAge, 'La edad desde la que se paga boleto');
+      if (minAge !== undefined) next.minAge = minAge;
+      if (ticketFromAge !== undefined) next.ticketFromAge = ticketFromAge;
+      meta.eventPolicies = next;
     }
     if (patch.capacityExplanation !== undefined) {
       const text =

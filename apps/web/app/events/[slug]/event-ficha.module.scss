@@ -86,19 +86,14 @@
   color: var(--text-secondary);
 }
 
+// El alto lo pone el mapa (su caja y «Elegir por lista»). Con alto fijo, en el teléfono el
+// mapa medía más que el marco: se encogía y el enlace a la lista quedaba fuera de vista.
 .mapPreviewFrame {
   position: relative;
-  height: min(70vh, 640px);
-  min-height: 520px;
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--line);
   background: #0b0907;
-
-  @include bt.phone {
-    height: min(55vh, 420px);
-    min-height: 280px;
-  }
 }
 
 .fichaBuyGrid {

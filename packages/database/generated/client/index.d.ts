@@ -10074,6 +10074,7 @@ export namespace Prisma {
     email: string | null
     website: string | null
     image: string | null
+    boxOfficeHours: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -10101,6 +10102,7 @@ export namespace Prisma {
     email: string | null
     website: string | null
     image: string | null
+    boxOfficeHours: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -10128,6 +10130,7 @@ export namespace Prisma {
     email: number
     website: number
     image: number
+    boxOfficeHours: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -10175,6 +10178,7 @@ export namespace Prisma {
     email?: true
     website?: true
     image?: true
+    boxOfficeHours?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -10202,6 +10206,7 @@ export namespace Prisma {
     email?: true
     website?: true
     image?: true
+    boxOfficeHours?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -10229,6 +10234,7 @@ export namespace Prisma {
     email?: true
     website?: true
     image?: true
+    boxOfficeHours?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -10343,6 +10349,7 @@ export namespace Prisma {
     email: string | null
     website: string | null
     image: string | null
+    boxOfficeHours: string | null
     createdAt: Date
     updatedAt: Date
     _count: VenueCountAggregateOutputType | null
@@ -10389,6 +10396,7 @@ export namespace Prisma {
     email?: boolean
     website?: boolean
     image?: boolean
+    boxOfficeHours?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
@@ -10424,6 +10432,7 @@ export namespace Prisma {
     email?: boolean
     website?: boolean
     image?: boolean
+    boxOfficeHours?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
@@ -10452,6 +10461,7 @@ export namespace Prisma {
     email?: boolean
     website?: boolean
     image?: boolean
+    boxOfficeHours?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
@@ -10480,11 +10490,12 @@ export namespace Prisma {
     email?: boolean
     website?: boolean
     image?: boolean
+    boxOfficeHours?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type VenueOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "externalId" | "organizationId" | "name" | "slug" | "description" | "address" | "city" | "state" | "country" | "postalCode" | "latitude" | "longitude" | "timezone" | "totalCapacity" | "accessibilitySeats" | "premiumSeats" | "generalSeats" | "phone" | "email" | "website" | "image" | "createdAt" | "updatedAt", ExtArgs["result"]["venue"]>
+  export type VenueOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "externalId" | "organizationId" | "name" | "slug" | "description" | "address" | "city" | "state" | "country" | "postalCode" | "latitude" | "longitude" | "timezone" | "totalCapacity" | "accessibilitySeats" | "premiumSeats" | "generalSeats" | "phone" | "email" | "website" | "image" | "boxOfficeHours" | "createdAt" | "updatedAt", ExtArgs["result"]["venue"]>
   export type VenueInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
     events?: boolean | Venue$eventsArgs<ExtArgs>
@@ -10536,6 +10547,11 @@ export namespace Prisma {
       email: string | null
       website: string | null
       image: string | null
+      /**
+       * Horario de la taquilla del recinto («Lun a sáb 10:00–19:00»). Con valor, el recinto aparece
+       * en «Puntos de venta» de la web y de la app; vacío = sin venta en taquilla.
+       */
+      boxOfficeHours: string | null
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["venue"]>
@@ -10990,6 +11006,7 @@ export namespace Prisma {
     readonly email: FieldRef<"Venue", 'String'>
     readonly website: FieldRef<"Venue", 'String'>
     readonly image: FieldRef<"Venue", 'String'>
+    readonly boxOfficeHours: FieldRef<"Venue", 'String'>
     readonly createdAt: FieldRef<"Venue", 'DateTime'>
     readonly updatedAt: FieldRef<"Venue", 'DateTime'>
   }
@@ -83546,6 +83563,7 @@ export namespace Prisma {
     email: 'email',
     website: 'website',
     image: 'image',
+    boxOfficeHours: 'boxOfficeHours',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -85600,6 +85618,7 @@ export namespace Prisma {
     email?: StringNullableFilter<"Venue"> | string | null
     website?: StringNullableFilter<"Venue"> | string | null
     image?: StringNullableFilter<"Venue"> | string | null
+    boxOfficeHours?: StringNullableFilter<"Venue"> | string | null
     createdAt?: DateTimeFilter<"Venue"> | Date | string
     updatedAt?: DateTimeFilter<"Venue"> | Date | string
     organization?: XOR<OrganizationScalarRelationFilter, OrganizationWhereInput>
@@ -85634,6 +85653,7 @@ export namespace Prisma {
     email?: SortOrderInput | SortOrder
     website?: SortOrderInput | SortOrder
     image?: SortOrderInput | SortOrder
+    boxOfficeHours?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     organization?: OrganizationOrderByWithRelationInput
@@ -85671,6 +85691,7 @@ export namespace Prisma {
     email?: StringNullableFilter<"Venue"> | string | null
     website?: StringNullableFilter<"Venue"> | string | null
     image?: StringNullableFilter<"Venue"> | string | null
+    boxOfficeHours?: StringNullableFilter<"Venue"> | string | null
     createdAt?: DateTimeFilter<"Venue"> | Date | string
     updatedAt?: DateTimeFilter<"Venue"> | Date | string
     organization?: XOR<OrganizationScalarRelationFilter, OrganizationWhereInput>
@@ -85705,6 +85726,7 @@ export namespace Prisma {
     email?: SortOrderInput | SortOrder
     website?: SortOrderInput | SortOrder
     image?: SortOrderInput | SortOrder
+    boxOfficeHours?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: VenueCountOrderByAggregateInput
@@ -85740,6 +85762,7 @@ export namespace Prisma {
     email?: StringNullableWithAggregatesFilter<"Venue"> | string | null
     website?: StringNullableWithAggregatesFilter<"Venue"> | string | null
     image?: StringNullableWithAggregatesFilter<"Venue"> | string | null
+    boxOfficeHours?: StringNullableWithAggregatesFilter<"Venue"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"Venue"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Venue"> | Date | string
   }
@@ -91923,6 +91946,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     organization: OrganizationCreateNestedOneWithoutVenuesInput
@@ -91957,6 +91981,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: EventUncheckedCreateNestedManyWithoutVenueInput
@@ -91989,6 +92014,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     organization?: OrganizationUpdateOneRequiredWithoutVenuesNestedInput
@@ -92023,6 +92049,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: EventUncheckedUpdateManyWithoutVenueNestedInput
@@ -92056,6 +92083,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -92082,6 +92110,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -92109,6 +92138,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -99326,6 +99356,7 @@ export namespace Prisma {
     email?: SortOrder
     website?: SortOrder
     image?: SortOrder
+    boxOfficeHours?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -99362,6 +99393,7 @@ export namespace Prisma {
     email?: SortOrder
     website?: SortOrder
     image?: SortOrder
+    boxOfficeHours?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -99389,6 +99421,7 @@ export namespace Prisma {
     email?: SortOrder
     website?: SortOrder
     image?: SortOrder
+    boxOfficeHours?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -109806,6 +109839,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: EventCreateNestedManyWithoutVenueInput
@@ -109838,6 +109872,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: EventUncheckedCreateNestedManyWithoutVenueInput
@@ -110617,6 +110652,7 @@ export namespace Prisma {
     email?: StringNullableFilter<"Venue"> | string | null
     website?: StringNullableFilter<"Venue"> | string | null
     image?: StringNullableFilter<"Venue"> | string | null
+    boxOfficeHours?: StringNullableFilter<"Venue"> | string | null
     createdAt?: DateTimeFilter<"Venue"> | Date | string
     updatedAt?: DateTimeFilter<"Venue"> | Date | string
   }
@@ -111853,6 +111889,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     organization: OrganizationCreateNestedOneWithoutVenuesInput
@@ -111886,6 +111923,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: EventUncheckedCreateNestedManyWithoutVenueInput
@@ -112027,6 +112065,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     organization?: OrganizationUpdateOneRequiredWithoutVenuesNestedInput
@@ -112060,6 +112099,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: EventUncheckedUpdateManyWithoutVenueNestedInput
@@ -114429,6 +114469,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     organization: OrganizationCreateNestedOneWithoutVenuesInput
@@ -114462,6 +114503,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: EventUncheckedCreateNestedManyWithoutVenueInput
@@ -114539,6 +114581,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     organization?: OrganizationUpdateOneRequiredWithoutVenuesNestedInput
@@ -114572,6 +114615,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: EventUncheckedUpdateManyWithoutVenueNestedInput
@@ -114916,6 +114960,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     organization: OrganizationCreateNestedOneWithoutVenuesInput
@@ -114949,6 +114994,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     layouts?: VenueLayoutUncheckedCreateNestedManyWithoutVenueInput
@@ -115783,6 +115829,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     organization?: OrganizationUpdateOneRequiredWithoutVenuesNestedInput
@@ -115816,6 +115863,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     layouts?: VenueLayoutUncheckedUpdateManyWithoutVenueNestedInput
@@ -116409,6 +116457,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     organization: OrganizationCreateNestedOneWithoutVenuesInput
@@ -116442,6 +116491,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: EventUncheckedCreateNestedManyWithoutVenueInput
@@ -116734,6 +116784,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     organization?: OrganizationUpdateOneRequiredWithoutVenuesNestedInput
@@ -116767,6 +116818,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: EventUncheckedUpdateManyWithoutVenueNestedInput
@@ -117074,6 +117126,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     organization: OrganizationCreateNestedOneWithoutVenuesInput
@@ -117107,6 +117160,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: EventUncheckedCreateNestedManyWithoutVenueInput
@@ -117154,6 +117208,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     organization?: OrganizationUpdateOneRequiredWithoutVenuesNestedInput
@@ -117187,6 +117242,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: EventUncheckedUpdateManyWithoutVenueNestedInput
@@ -125798,6 +125854,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     organization: OrganizationCreateNestedOneWithoutVenuesInput
@@ -125831,6 +125888,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: EventUncheckedCreateNestedManyWithoutVenueInput
@@ -126045,6 +126103,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     organization?: OrganizationUpdateOneRequiredWithoutVenuesNestedInput
@@ -126078,6 +126137,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: EventUncheckedUpdateManyWithoutVenueNestedInput
@@ -128938,6 +128998,7 @@ export namespace Prisma {
     email?: string | null
     website?: string | null
     image?: string | null
+    boxOfficeHours?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -129222,6 +129283,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: EventUpdateManyWithoutVenueNestedInput
@@ -129254,6 +129316,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: EventUncheckedUpdateManyWithoutVenueNestedInput
@@ -129286,6 +129349,7 @@ export namespace Prisma {
     email?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }

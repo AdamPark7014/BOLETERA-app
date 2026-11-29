@@ -182,6 +182,7 @@ exports.Prisma.VenueScalarFieldEnum = {
   email: 'email',
   website: 'website',
   image: 'image',
+  boxOfficeHours: 'boxOfficeHours',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };

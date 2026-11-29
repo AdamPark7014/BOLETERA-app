@@ -212,6 +212,7 @@ private fun BoleteraApp(initialIntent: Intent?) {
                                     nav.navigate(Tab.Cuenta.route)
                                 }
                             },
+                            onPuntosVenta = { nav.navigate("puntos") },
                         )
                     }
                 } else {
@@ -274,6 +275,18 @@ private fun BoleteraApp(initialIntent: Intent?) {
                     aviso = acc.aviso,
                     onLogin = { e, p -> vm.login(e, p) },
                     onLogout = vm::logout,
+                    onPuntosVenta = { nav.navigate("puntos") },
+                )
+            }
+            composable("puntos") {
+                val pts by vm.puntos.collectAsState()
+                LaunchedEffect(Unit) { vm.cargarPuntos() }
+                PointsOfSaleScreen(
+                    ciudades = pts.ciudades,
+                    cargando = pts.cargando,
+                    error = pts.error,
+                    onReintentar = vm::cargarPuntos,
+                    onVolver = { nav.popBackStack() },
                 )
             }
             composable(
@@ -372,6 +385,11 @@ data class TicketUiState(
 )
 
 data class AccountState(val busy: Boolean = false, val error: String? = null, val aviso: String? = null)
+data class PuntosState(
+    val ciudades: List<CiudadPuntos> = emptyList(),
+    val cargando: Boolean = false,
+    val error: String? = null,
+)
 data class WaitlistState(val claim: WaitlistClaim? = null, val cargando: Boolean = false, val error: String? = null)
 
 class AppViewModel(context: android.content.Context) : ViewModel() {
@@ -397,6 +415,23 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     val waitlist: StateFlow<WaitlistState> = _waitlist
     private val _ticketUi = MutableStateFlow(TicketUiState())
     val ticketUi: StateFlow<TicketUiState> = _ticketUi
+    private val _puntos = MutableStateFlow(PuntosState())
+    val puntos: StateFlow<PuntosState> = _puntos
+
+    fun cargarPuntos() {
+        if (_puntos.value.cargando) return
+        viewModelScope.launch {
+            _puntos.value = _puntos.value.copy(cargando = true, error = null)
+            _puntos.value = try {
+                PuntosState(ciudades = buyer.pointsOfSale())
+            } catch (e: Exception) {
+                _puntos.value.copy(
+                    cargando = false,
+                    error = (e as? ApiException)?.message ?: "Sin señal. Intenta de nuevo.",
+                )
+            }
+        }
+    }
 
     fun bootstrap() {
         cargarCartera()

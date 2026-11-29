@@ -143,6 +143,28 @@ describe('EventManagementService.updateEvent / duplicateEvent', () => {
     expect(data.metadata.eventPolicies.resaleMaxPercent).toBe(1.2);
   });
 
+  it('updateEvent guarda las edades validadas y permite quitarlas', async () => {
+    const { prisma } = makePrisma();
+    const service = new EventManagementService(prisma as never, {} as never, {} as never);
+    await service.updateEvent('org1', 'ev1', { policies: { minAge: '18', ticketFromAge: 3 } });
+    const saved = prisma.event.update.mock.calls[0][0].data as {
+      metadata: { eventPolicies: { minAge: number | null; ticketFromAge: number | null } };
+    };
+    expect(saved.metadata.eventPolicies.minAge).toBe(18);
+    expect(saved.metadata.eventPolicies.ticketFromAge).toBe(3);
+
+    prisma.event.update.mockClear();
+    await service.updateEvent('org1', 'ev1', { policies: { minAge: '' } });
+    const cleared = prisma.event.update.mock.calls[0][0].data as {
+      metadata: { eventPolicies: { minAge: number | null } };
+    };
+    expect(cleared.metadata.eventPolicies.minAge).toBeNull();
+
+    await expect(
+      service.updateEvent('org1', 'ev1', { policies: { ticketFromAge: 120 } })
+    ).rejects.toThrow('0 a 99');
+  });
+
   it('duplicateEvent crea borrador con fecha nueva', async () => {
     const { prisma } = makePrisma();
     prisma.event.findFirst

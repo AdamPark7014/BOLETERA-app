@@ -16,7 +16,26 @@ export type SiteContent = {
   heroHeadline?: string;
   /** Subcopy del hero; si falta, la web usa el copy por defecto. */
   heroSubcopy?: string;
+  /**
+   * WhatsApp de atención al comprador, solo dígitos con lada de país (México: 52 + 10 dígitos).
+   * Sin número, la web y la app no muestran el botón.
+   */
+  supportWhatsapp?: string;
 };
+
+/**
+ * Deja un número de WhatsApp listo para `https://wa.me/<número>`: solo dígitos y con lada de país.
+ * Acepta «222 123 4567», «+52 1 222 123 4567» o «52 222 123 4567». Un número de 10 dígitos se toma
+ * como mexicano. Devuelve `undefined` si no parece un teléfono.
+ */
+export function normalizeWhatsapp(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  let digits = raw.replace(/\D/g, '');
+  if (digits.length === 10) digits = `52${digits}`;
+  // El «1» de celular que se marcaba antes en México ya no se usa y wa.me lo rechaza.
+  if (digits.length === 13 && digits.startsWith('521')) digits = `52${digits.slice(3)}`;
+  return digits.length >= 11 && digits.length <= 15 ? digits : undefined;
+}
 
 function isCuratedCard(value: unknown): value is CuratedMarketingCard {
   if (!value || typeof value !== 'object') return false;
@@ -104,6 +123,7 @@ export function parseSiteContent(raw: unknown): SiteContent | null {
 
   const heroHeadline = parseOptionalCopy(o.heroHeadline);
   const heroSubcopy = parseOptionalCopy(o.heroSubcopy);
+  const supportWhatsapp = normalizeWhatsapp(o.supportWhatsapp);
 
   return {
     heroSlides,
@@ -111,6 +131,7 @@ export function parseSiteContent(raw: unknown): SiteContent | null {
     cityImages,
     ...(heroHeadline ? { heroHeadline } : {}),
     ...(heroSubcopy ? { heroSubcopy } : {}),
+    ...(supportWhatsapp ? { supportWhatsapp } : {}),
   };
 }
 

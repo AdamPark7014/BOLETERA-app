@@ -9,6 +9,7 @@ import { SeatMapViewer } from '@/components/SeatMapViewer';
 import { Countdown } from '@/components/home/Countdown';
 import { availability, longWhen, priceLabel } from '@/lib/event-display';
 import { EventPurchaseClient } from './EventPurchaseClient';
+import { ShareEventButton } from './ShareEventButton';
 import { sortOffersForDisplay } from '@/lib/offer-order';
 import { offerTones } from '@/lib/zone-tones';
 import styles from './event.module.scss';
@@ -23,11 +24,19 @@ type Offer = {
   remainingQuantity?: number;
   isAvailable?: boolean;
   sortOrder?: number | null;
+  /** Edad mínima de la zona; se avisa solo si es más estricta que la del evento. */
+  minAge?: number | null;
 };
 
 function zonePrice(offer: Offer): number {
   const value = Number(offer.allInPrice ?? offer.basePrice);
   return Number.isFinite(value) ? value : 0;
+}
+
+/** Abre WhatsApp con la duda ya encabezada por el evento. */
+function whatsappHref(digits: string, title: string, startsAt: string): string {
+  const text = `Hola, tengo una duda sobre «${title}» (${longWhen(startsAt)}).`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
 export function EventStage({
@@ -56,6 +65,10 @@ export function EventStage({
   currency,
   focusZone,
   mapData,
+  ageSummary,
+  eventMinAge,
+  supportWhatsapp,
+  boxOfficeHours,
 }: {
   eventId: string;
   slug: string;
@@ -84,6 +97,12 @@ export function EventStage({
   currency: string;
   focusZone: string | null;
   mapData: unknown;
+  /** Frase de edad que arma el API («Solo mayores de 18 años.»). */
+  ageSummary?: string | null;
+  eventMinAge?: number | null;
+  /** Dígitos para wa.me; sin número no hay botón. */
+  supportWhatsapp?: string | null;
+  boxOfficeHours?: string | null;
 }) {
   const orderedOffers = sortOffersForDisplay(offers);
   const tones = offerTones(orderedOffers);
@@ -230,6 +249,21 @@ export function EventStage({
                 Cómo llegar
               </a>
             ) : null}
+            <ShareEventButton
+              title={title}
+              text={[title, longWhen(startsAt), place].filter(Boolean).join(' · ')}
+              className={styles.textLink}
+            />
+            {supportWhatsapp ? (
+              <a
+                className={styles.textLink}
+                href={whatsappHref(supportWhatsapp, title, startsAt)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Dudas por WhatsApp
+              </a>
+            ) : null}
           </div>
         </div>
         {salesSoon ? (
@@ -284,7 +318,15 @@ export function EventStage({
                   const out = offer.isAvailable === false || offer.remainingQuantity === 0;
                   const few =
                     !out && offer.remainingQuantity != null && offer.remainingQuantity <= 20;
-                  const status = out ? 'Agotada: lista de espera' : few ? 'Últimos lugares' : null;
+                  const stricterAge =
+                    offer.minAge != null && offer.minAge > (eventMinAge ?? 0)
+                      ? `Mayores de ${offer.minAge} años`
+                      : null;
+                  const status = out
+                    ? 'Agotada: lista de espera'
+                    : few
+                      ? 'Últimos lugares'
+                      : stricterAge;
                   return (
                     <li key={offer.id}>
                       <button
@@ -350,6 +392,12 @@ export function EventStage({
                     <dd>{genre}</dd>
                   </div>
                 ) : null}
+                {ageSummary ? (
+                  <div>
+                    <dt>Edad</dt>
+                    <dd>{ageSummary}</dd>
+                  </div>
+                ) : null}
                 <div>
                   <dt>Accesibilidad</dt>
                   <dd>Consulta lugares accesibles al elegir asiento en el mapa.</dd>
@@ -364,6 +412,9 @@ export function EventStage({
               <span className={styles.muted}>
                 {[venueAddress, venueCity].filter(Boolean).join(', ')}
               </span>
+            ) : null}
+            {boxOfficeHours ? (
+              <span className={styles.boxOffice}>Taquilla: {boxOfficeHours}</span>
             ) : null}
             <div className={styles.heroLinks}>
               {venueAddress || venueCity ? (
@@ -381,10 +432,16 @@ export function EventStage({
                   Ver recinto
                 </Link>
               ) : null}
+              {boxOfficeHours ? (
+                <Link href="/puntos-de-venta" className={styles.textLink}>
+                  Puntos de venta
+                </Link>
+              ) : null}
             </div>
             <details className={styles.policyAccord}>
               <summary>Políticas del evento</summary>
               <ul>
+                {ageSummary ? <li>{ageSummary}</li> : null}
                 <li>
                   {refundable === false
                     ? 'No reembolsable salvo cancelación del organizador.'

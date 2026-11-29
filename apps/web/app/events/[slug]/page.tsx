@@ -37,6 +37,10 @@ type EventDetail = {
   refundable?: boolean;
   nonTransferable?: boolean;
   holdExpiration?: number;
+  /** Políticas públicas; `ageSummary` llega redactado por el API. */
+  policies?: { minAge?: number | null; ageSummary?: string | null } | null;
+  /** Dígitos para wa.me; `null` = sin botón de WhatsApp. */
+  supportWhatsapp?: string | null;
   seatMap: { snapshotData: unknown } | null;
   offers: {
     id: string;
@@ -46,6 +50,7 @@ type EventDetail = {
     allInPrice?: number;
     remainingQuantity?: number;
     isAvailable?: boolean;
+    minAge?: number | null;
   }[];
   venue?: {
     name: string;
@@ -56,6 +61,8 @@ type EventDetail = {
     postalCode?: string | null;
     phone?: string | null;
     website?: string | null;
+    /** Horario de taquilla; vacío = solo venta en línea. */
+    boxOfficeHours?: string | null;
   };
   organization?: { name: string };
 };
@@ -193,6 +200,10 @@ export default async function EventPage({
           currency={event.currency || 'MXN'}
           focusZone={zone ?? null}
           mapData={event.seatMap?.snapshotData}
+          ageSummary={event.policies?.ageSummary ?? null}
+          eventMinAge={event.policies?.minAge ?? null}
+          supportWhatsapp={event.supportWhatsapp ?? null}
+          boxOfficeHours={event.venue?.boxOfficeHours ?? null}
         />
       </main>
     </>

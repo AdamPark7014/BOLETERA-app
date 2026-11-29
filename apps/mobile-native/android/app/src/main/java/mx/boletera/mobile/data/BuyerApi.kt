@@ -18,6 +18,14 @@ data class CatalogEvent(
     val minPriceAllIn: Double,
     val currency: String,
     val offers: List<OfferCard>,
+    val venueAddress: String? = null,
+    /** Frase de edad que arma el API, igual que en la web. */
+    val ageSummary: String? = null,
+    val eventMinAge: Int? = null,
+    /** Dígitos para wa.me; null = sin botón de WhatsApp. */
+    val supportWhatsapp: String? = null,
+    /** Horario de taquilla del recinto; null = solo venta en línea. */
+    val boxOfficeHours: String? = null,
 )
 
 data class OfferCard(
@@ -28,6 +36,8 @@ data class OfferCard(
     val allInPrice: Double,
     val remainingQuantity: Int?,
     val isAvailable: Boolean,
+    /** Edad mínima de la zona; se avisa si es más estricta que la del evento. */
+    val minAge: Int? = null,
 ) {
     val agotada: Boolean
         get() = !isAvailable || (remainingQuantity != null && remainingQuantity <= 0)
@@ -523,8 +533,10 @@ class BuyerApi(
                 remainingQuantity = if (of.has("remainingQuantity") && !of.isNull("remainingQuantity"))
                     of.optInt("remainingQuantity") else null,
                 isAvailable = of.optBoolean("isAvailable", true),
+                minAge = of.optIntOrNull("minAge"),
             )
         }
+        val policies = o.optJSONObject("policies")
         return CatalogEvent(
             id = o.getString("id"),
             slug = o.optString("slug", o.getString("id")),
@@ -536,6 +548,15 @@ class BuyerApi(
             minPriceAllIn = o.optDouble("minPriceAllIn", 0.0),
             currency = o.optString("currency", "MXN"),
             offers = offers,
+            venueAddress = venue?.optStringOrNull("address"),
+            ageSummary = policies?.optStringOrNull("ageSummary"),
+            eventMinAge = policies?.optIntOrNull("minAge"),
+            supportWhatsapp = o.optStringOrNull("supportWhatsapp"),
+            boxOfficeHours = venue?.optStringOrNull("boxOfficeHours"),
         )
     }
+
+    /** Taquillas con horario y eventos próximos, agrupadas por ciudad. */
+    suspend fun pointsOfSale(): List<CiudadPuntos> =
+        parsePuntosVenta(api.get("discovery/points-of-sale", auth = false))
 }

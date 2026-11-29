@@ -79,6 +79,7 @@ type Venue = {
   email: string | null;
   website: string | null;
   image: string | null;
+  boxOfficeHours: string | null;
   blackouts: Blackout[];
 };
 
@@ -110,6 +111,7 @@ type VenueDraft = {
   email: string;
   website: string;
   image: string;
+  boxOfficeHours: string;
   blackouts: BlackoutDraft[];
 };
 
@@ -155,6 +157,7 @@ function readVenue(raw: unknown): Venue | null {
     email: readString(row.email),
     website: readString(row.website),
     image: readString(row.image),
+    boxOfficeHours: readString(row.boxOfficeHours),
     blackouts,
   };
 }
@@ -244,6 +247,7 @@ function venueDraft(venue: Venue): VenueDraft {
     email: venue.email ?? '',
     website: venue.website ?? '',
     image: venue.image ?? '',
+    boxOfficeHours: venue.boxOfficeHours ?? '',
     blackouts,
   };
 }
@@ -274,6 +278,7 @@ function comparable(draft: VenueDraft): string {
     email: draft.email,
     website: draft.website,
     image: draft.image,
+    boxOfficeHours: draft.boxOfficeHours,
     blackouts: keptBlackouts(draft).map((item) => ({
       id: item.id,
       reason: item.reason,
@@ -326,6 +331,7 @@ function describe(before: VenueDraft, after: VenueDraft): string {
   pair('Correo del recinto', before.email, after.email);
   pair('Sitio del recinto', before.website, after.website);
   pair('Imagen del recinto', before.image, after.image);
+  pair('Horario de taquilla', before.boxOfficeHours, after.boxOfficeHours);
   const afterById = new Map(after.blackouts.filter(savedBlackout).map((item) => [item.id, item]));
   for (const row of before.blackouts.filter(savedBlackout)) {
     const next = afterById.get(row.id);
@@ -518,6 +524,7 @@ function RecintoBody() {
           email: draft.email.trim() || null,
           website: draft.website.trim() || null,
           image: draft.image.trim() || null,
+          boxOfficeHours: draft.boxOfficeHours.trim() || null,
           blackouts,
         }),
       });
@@ -886,6 +893,7 @@ function VenueCards({
           {input('Teléfono', 'phone')}
           {input('Correo', 'email')}
           {input('Sitio web', 'website')}
+          {input('Horario de taquilla (vacío = sin venta en taquilla)', 'boxOfficeHours')}
           <Item
             label="Imagen (dirección de la foto)"
             value={draft.image.trim() ? draft.image.trim() : 'Sin imagen'}

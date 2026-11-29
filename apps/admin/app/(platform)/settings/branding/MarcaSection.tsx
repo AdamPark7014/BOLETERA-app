@@ -20,6 +20,8 @@ type Content = {
   cityImages: City[];
   heroHeadline: string;
   heroSubcopy: string;
+  /** WhatsApp de atención; el API lo deja en dígitos con lada (52…). */
+  supportWhatsapp: string;
 };
 
 type Theme = {
@@ -93,7 +95,17 @@ function readContent(payload: unknown): Content {
     }),
     heroHeadline: readString(row.heroHeadline) ?? '',
     heroSubcopy: readString(row.heroSubcopy) ?? '',
+    supportWhatsapp: readString(row.supportWhatsapp) ?? '',
   };
+}
+
+/** Lo que el comprador verá: «+52 222 123 4567». */
+function whatsappLabel(digits: string): string {
+  const clean = digits.replace(/\D/g, '');
+  if (clean.length === 12 && clean.startsWith('52')) {
+    return `+52 ${clean.slice(2, 5)} ${clean.slice(5, 8)} ${clean.slice(8)}`;
+  }
+  return clean ? `+${clean}` : '—';
 }
 
 function contentBody(content: Content): Record<string, unknown> {
@@ -103,6 +115,7 @@ function contentBody(content: Content): Record<string, unknown> {
     cityImages: Object.fromEntries(content.cityImages.map((item) => [item.city, item.url])),
     ...(content.heroHeadline.trim() ? { heroHeadline: content.heroHeadline.trim() } : {}),
     ...(content.heroSubcopy.trim() ? { heroSubcopy: content.heroSubcopy.trim() } : {}),
+    ...(content.supportWhatsapp.trim() ? { supportWhatsapp: content.supportWhatsapp.trim() } : {}),
   };
 }
 
@@ -325,6 +338,26 @@ export function MarcaBody({ title = 'Marca' }: { title?: string }) {
               value={content.heroSubcopy}
               onChange={(event) =>
                 setContent((current) => current && { ...current, heroSubcopy: event.target.value })
+              }
+            />
+          </ParameterCard>
+        </Param>
+        <Param name="WhatsApp de atención">
+          <ParameterCard
+            name="WhatsApp de atención"
+            value={whatsappLabel(content.supportWhatsapp)}
+            effect="Botón «Dudas por WhatsApp» en cada evento, en la web y en la app. Vacío = sin botón."
+          >
+            <Field
+              label="WhatsApp de atención"
+              type="tel"
+              inputMode="tel"
+              placeholder="222 123 4567"
+              value={content.supportWhatsapp}
+              onChange={(event) =>
+                setContent(
+                  (current) => current && { ...current, supportWhatsapp: event.target.value }
+                )
               }
             />
           </ParameterCard>
