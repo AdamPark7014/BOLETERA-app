@@ -136,7 +136,11 @@ function BuscarInner() {
             <ul>
               {chips.map((chip) => (
                 <li key={chip}>
-                  <button type="button" onClick={() => dismissChip(chip)} aria-label={`Quitar ${chip}`}>
+                  <button
+                    type="button"
+                    onClick={() => dismissChip(chip)}
+                    aria-label={`Quitar ${chip}`}
+                  >
                     {chip} ×
                   </button>
                 </li>
@@ -151,7 +155,9 @@ function BuscarInner() {
             No se pudo buscar. Intenta de nuevo.
           </p>
         ) : null}
-        {state === 'empty' ? <p className={styles.meta}>No hay resultados para esa búsqueda.</p> : null}
+        {state === 'empty' ? (
+          <p className={styles.meta}>No hay resultados para esa búsqueda.</p>
+        ) : null}
 
         {results.length > 0 ? (
           <section className={styles.section} aria-label="Resultados">

@@ -2,14 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import styles from './SearchBox.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -110,7 +103,11 @@ export function SearchBox({
   const buildStatic = useCallback((query: string): SuggestItem[] => {
     const recent = loadRecent()
       .filter((r) => !query || r.toLowerCase().includes(query.toLowerCase()))
-      .map((r) => ({ type: 'recent' as const, title: r, href: `/buscar?q=${encodeURIComponent(r)}` }));
+      .map((r) => ({
+        type: 'recent' as const,
+        title: r,
+        href: `/buscar?q=${encodeURIComponent(r)}`,
+      }));
     const examples = SEARCH_EXAMPLES.filter(
       (e) => !query || e.toLowerCase().includes(query.toLowerCase())
     ).map((e) => ({
@@ -301,7 +298,10 @@ export function SearchBox({
                 data-active={i === active || undefined}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
-                  if (it.href && (it.type === 'event' || it.type === 'venue' || it.type === 'artist')) {
+                  if (
+                    it.href &&
+                    (it.type === 'event' || it.type === 'venue' || it.type === 'artist')
+                  ) {
                     saveRecent(it.title);
                     router.push(it.href);
                   } else {
@@ -338,7 +338,15 @@ export function SearchBox({
           onClick={startVoice}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="9" y="2" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.6" />
+            <rect
+              x="9"
+              y="2"
+              width="6"
+              height="11"
+              rx="3"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            />
             <path d="M5 11a7 7 0 0014 0M12 18v4" stroke="currentColor" strokeWidth="1.6" />
           </svg>
         </button>

@@ -5,10 +5,7 @@ const NOW = new Date('2026-11-26T21:00:00.000Z');
 
 describe('interpretQuery', () => {
   it('rock sábado CDMX menos de 800', () => {
-    const r = interpretQuery(
-      'algo de rock este sábado en CDMX por menos de 800',
-      NOW
-    );
+    const r = interpretQuery('algo de rock este sábado en CDMX por menos de 800', NOW);
     expect(r.filters.category).toBe('MUSIC');
     expect(r.filters.genre).toBe('rock');
     expect(r.filters.city).toBe('CDMX');

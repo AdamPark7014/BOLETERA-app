@@ -6,6 +6,10 @@ pnpm-lock.yaml
 # Next lo reescribe en cada `next dev`/`next build` con su propio estilo.
 next-env.d.ts
 test-results/
+# Salida de Gradle (reportes HTML de pruebas): su .gitignore es el de android/, que Prettier no lee.
+apps/mobile-native/android/**/build/
+apps/mobile-native/android/.gradle/
+apps/mobile-native/android/.kotlin/
 # Notas y reglas de agentes: su formato lo cuidan sus scripts.
 .ai/
 .claude/

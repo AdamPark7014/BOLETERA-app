@@ -95,13 +95,10 @@ export class ClaudeClient {
           },
         ],
       };
-      const r = await client.messages.create(
-        params as Anthropic.MessageCreateParamsNonStreaming,
-        {
-          headers: { 'x-proceso': 'boletera-buscar' },
-          signal: controller.signal,
-        }
-      );
+      const r = await client.messages.create(params as Anthropic.MessageCreateParamsNonStreaming, {
+        headers: { 'x-proceso': 'boletera-buscar' },
+        signal: controller.signal,
+      });
 
       if (r.stop_reason === 'refusal') {
         this.logger.warn('Claude search refused');

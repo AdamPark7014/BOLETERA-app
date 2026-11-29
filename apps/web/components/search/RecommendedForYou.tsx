@@ -37,18 +37,20 @@ export function RecommendedForYou() {
     })
       .then((r) => (r.ok ? r.json() : null))
       .then(
-        (data: {
-          items?: Array<{
-            id: string;
-            slug: string;
-            title: string;
-            startsAt: string;
-            category?: string;
-            image?: string | null;
-            minPrice: number | string;
-            venue?: { name: string; city: string };
-          }>;
-        } | null) => {
+        (
+          data: {
+            items?: Array<{
+              id: string;
+              slug: string;
+              title: string;
+              startsAt: string;
+              category?: string;
+              image?: string | null;
+              minPrice: number | string;
+              venue?: { name: string; city: string };
+            }>;
+          } | null
+        ) => {
           if (!alive) return;
           const list = (data?.items || []).map((e) => ({
             ...e,

@@ -74,12 +74,9 @@ export class HumanChallengeService implements OnModuleInit {
   }
 
   provider(): 'pow' | 'turnstile' {
-    const wantTurnstile = (process.env.HUMAN_CHALLENGE_PROVIDER || 'pow').toLowerCase() === 'turnstile';
-    if (
-      wantTurnstile &&
-      process.env.TURNSTILE_SECRET_KEY &&
-      process.env.TURNSTILE_SITE_KEY
-    ) {
+    const wantTurnstile =
+      (process.env.HUMAN_CHALLENGE_PROVIDER || 'pow').toLowerCase() === 'turnstile';
+    if (wantTurnstile && process.env.TURNSTILE_SECRET_KEY && process.env.TURNSTILE_SITE_KEY) {
       return 'turnstile';
     }
     return 'pow';
@@ -150,9 +147,7 @@ export class HumanChallengeService implements OnModuleInit {
     if (record.subject !== subject) {
       throw new BadRequestException('El reto no corresponde a esta sesión.');
     }
-    const digest = createHash('sha256')
-      .update(`${record.salt}:${challengeId}:${counter}`)
-      .digest();
+    const digest = createHash('sha256').update(`${record.salt}:${challengeId}:${counter}`).digest();
     if (this.leadingZeroBits(digest) < record.bits) {
       throw new BadRequestException('La prueba de trabajo no alcanza la dificultad pedida.');
     }

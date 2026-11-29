@@ -69,7 +69,7 @@ export function BuyerAssistant({ eventId, eventTitle }: Props) {
       const decoder = new TextDecoder();
       let buffer = '';
       let text = '';
-      while (true) {
+      for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
@@ -117,7 +117,8 @@ export function BuyerAssistant({ eventId, eventTitle }: Props) {
             </button>
           </header>
           <p className={styles.hint}>
-            Sobre {eventTitle || 'este evento'}: horarios, zonas, accesibilidad, reembolso y reventa.
+            Sobre {eventTitle || 'este evento'}: horarios, zonas, accesibilidad, reembolso y
+            reventa.
           </p>
           <label className={styles.label} htmlFor={`ask-${eventId}`}>
             Tu pregunta
@@ -140,8 +141,7 @@ export function BuyerAssistant({ eventId, eventTitle }: Props) {
           </button>
           {error ? (
             <p className={styles.error} role="alert">
-              {error}{' '}
-              <Link href="/ayuda">Ir a Ayuda</Link>
+              {error} <Link href="/ayuda">Ir a Ayuda</Link>
             </p>
           ) : null}
           {answer ? (

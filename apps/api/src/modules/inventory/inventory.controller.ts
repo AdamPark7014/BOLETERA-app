@@ -163,7 +163,6 @@ export class InventoryController {
     );
   }
 
-
   @Get(':eventId/map')
   getMap(@Param('eventId') eventId: string) {
     return this.inventory.getMap(eventId);

@@ -8,7 +8,11 @@ import {
   describeNetworkError,
   type InventoryError,
 } from '@/components/seatmap/errors';
-import { ensureGuestSession, renewGuestSession, peekGuestSessionId } from '@/components/seatmap/session';
+import {
+  ensureGuestSession,
+  renewGuestSession,
+  peekGuestSessionId,
+} from '@/components/seatmap/session';
 import { HoldErrorNotice } from '@/components/seatmap/HoldErrorNotice';
 import { flatSeats, normalizeSeatMap, resolveOfferForSection } from '@boletera/venue-engine';
 import type { Venue3DViewerProps } from '@boletera/venue-3d';

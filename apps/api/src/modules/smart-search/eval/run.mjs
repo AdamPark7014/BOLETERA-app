@@ -22,7 +22,9 @@ try {
   interpretQuery = mod.interpretQuery;
 } catch {
   // Fallback: usar jest programáticamente no; salir con pista
-  console.error('Necesitas ts-node o corre: pnpm --filter @boletera/api exec jest query-interpreter.spec');
+  console.error(
+    'Necesitas ts-node o corre: pnpm --filter @boletera/api exec jest query-interpreter.spec'
+  );
   process.exit(2);
 }
 

@@ -5,11 +5,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { EventStatus, Prisma, SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
-import {
-  mergePosOrgSettings,
-  posOrgSettingsFrom,
-  roundMoney2,
-} from './pos-org-settings';
+import { mergePosOrgSettings, posOrgSettingsFrom, roundMoney2 } from './pos-org-settings';
 
 @Injectable()
 export class TaquillaPosService {
@@ -1242,10 +1238,7 @@ export class TaquillaPosService {
     if (!org) throw new BadRequestException('Organization not found');
     let next: Record<string, unknown>;
     try {
-      next = mergePosOrgSettings(
-        (org as { settings?: unknown }).settings,
-        patch
-      );
+      next = mergePosOrgSettings((org as { settings?: unknown }).settings, patch);
     } catch (e) {
       throw new BadRequestException((e as Error).message || 'Ajustes de taquilla inválidos');
     }

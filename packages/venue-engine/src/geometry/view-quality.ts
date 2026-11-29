@@ -123,9 +123,7 @@ export function seatCameraPose(
 }
 
 /** Mejor butaca por puntaje; empate → seatId con localeCompare. */
-export function bestSeatIdByView(
-  scores: Array<{ seatId: string; score: number }>
-): string | null {
+export function bestSeatIdByView(scores: Array<{ seatId: string; score: number }>): string | null {
   if (!scores.length) return null;
   let best = scores[0]!;
   for (let i = 1; i < scores.length; i++) {

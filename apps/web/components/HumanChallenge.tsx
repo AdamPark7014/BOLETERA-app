@@ -89,11 +89,7 @@ export function leadingZeroBits(bytes: Uint8Array): number {
 }
 
 /** Contador decimal tal que SHA-256(`${salt}:${challengeId}:${counter}`) tenga ≥ bits ceros iniciales. */
-export async function solvePow(
-  salt: string,
-  challengeId: string,
-  bits: number
-): Promise<string> {
+export async function solvePow(salt: string, challengeId: string, bits: number): Promise<string> {
   const enc = new TextEncoder();
   for (let counter = 0; counter < 5_000_000; counter++) {
     const counterStr = String(counter);

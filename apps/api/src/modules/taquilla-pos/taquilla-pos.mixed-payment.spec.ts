@@ -170,16 +170,19 @@ describe('TaquillaPosService · pago mixto', () => {
       },
       ticket: { update: jest.fn() },
       offer: { update: jest.fn() },
-      $transaction: jest.fn(async (fn: (tx: {
-        order: { update: jest.Mock };
-        ticket: { update: jest.Mock };
-        offer: { update: jest.Mock };
-      }) => Promise<unknown>) =>
-        fn({
-          order: { update: jest.fn() },
-          ticket: { update: jest.fn() },
-          offer: { update: jest.fn() },
-        })
+      $transaction: jest.fn(
+        async (
+          fn: (tx: {
+            order: { update: jest.Mock };
+            ticket: { update: jest.Mock };
+            offer: { update: jest.Mock };
+          }) => Promise<unknown>
+        ) =>
+          fn({
+            order: { update: jest.fn() },
+            ticket: { update: jest.fn() },
+            offer: { update: jest.fn() },
+          })
       ),
     };
     const inventory = {

@@ -2,10 +2,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { SmartSearchService } from './smart-search.service';
 
 describe('SmartSearchService', () => {
-  function build(overrides?: {
-    incrementWithTtl?: jest.Mock;
-    isConfigured?: boolean;
-  }) {
+  function build(overrides?: { incrementWithTtl?: jest.Mock; isConfigured?: boolean }) {
     const prisma = {};
     const redis = {
       incrementWithTtl: overrides?.incrementWithTtl ?? jest.fn().mockResolvedValue(1),
@@ -43,9 +40,9 @@ describe('SmartSearchService', () => {
     const { svc } = build({
       incrementWithTtl: jest.fn().mockResolvedValue(999),
     });
-    await expect(svc.search({ q: 'rock cdmx', orgId: 'org-1', ip: '1.2.3.4' })).rejects.toBeInstanceOf(
-      HttpException
-    );
+    await expect(
+      svc.search({ q: 'rock cdmx', orgId: 'org-1', ip: '1.2.3.4' })
+    ).rejects.toBeInstanceOf(HttpException);
     try {
       await svc.search({ q: 'rock cdmx', orgId: 'org-1', ip: '1.2.3.4' });
     } catch (err) {

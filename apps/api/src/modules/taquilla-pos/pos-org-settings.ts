@@ -21,9 +21,15 @@ function nonNegNumber(value: unknown, fallback: number): number {
 export function posOrgSettingsFrom(settings: unknown): PosOrgSettings {
   const s = settingsRecord(settings);
   const hoursRaw = nonNegNumber(s.posEventsLookbackHours, DEFAULT_POS_EVENTS_LOOKBACK_HOURS);
-  const hours = Math.min(168, Math.max(1, Math.round(hoursRaw) || DEFAULT_POS_EVENTS_LOOKBACK_HOURS));
+  const hours = Math.min(
+    168,
+    Math.max(1, Math.round(hoursRaw) || DEFAULT_POS_EVENTS_LOOKBACK_HOURS)
+  );
   return {
-    cashVariancePinThreshold: nonNegNumber(s.posCashVariancePinThreshold, DEFAULT_POS_CASH_VARIANCE_PIN_THRESHOLD),
+    cashVariancePinThreshold: nonNegNumber(
+      s.posCashVariancePinThreshold,
+      DEFAULT_POS_CASH_VARIANCE_PIN_THRESHOLD
+    ),
     eventsLookbackHours: hours,
   };
 }

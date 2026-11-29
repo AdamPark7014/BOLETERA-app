@@ -26,9 +26,10 @@ function mexicoParts(now: Date): Ymd {
     day: '2-digit',
     weekday: 'short',
   });
-  const parts = Object.fromEntries(
-    fmt.formatToParts(now).map((p) => [p.type, p.value])
-  ) as Record<string, string>;
+  const parts = Object.fromEntries(fmt.formatToParts(now).map((p) => [p.type, p.value])) as Record<
+    string,
+    string
+  >;
   const map: Record<string, number> = {
     Sun: 0,
     Mon: 1,

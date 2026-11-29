@@ -349,9 +349,7 @@ export class SmartSearchService {
           {
             OR: [
               categories.length ? { category: { in: categories as never[] } } : undefined,
-              cities.length
-                ? { venue: { city: { in: cities } } }
-                : undefined,
+              cities.length ? { venue: { city: { in: cities } } } : undefined,
               venueIds.length ? { venueId: { in: venueIds } } : undefined,
             ].filter(Boolean) as Prisma.EventWhereInput[],
           },

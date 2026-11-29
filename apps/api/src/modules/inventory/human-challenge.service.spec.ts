@@ -176,7 +176,9 @@ describe('HumanChallengeService', () => {
       delete process.env.GUEST_SESSION_SECRET;
       delete process.env.JWT_SECRET;
       process.env.NODE_ENV = 'production';
-      expect(() => new HumanChallengeService(makeRedis() as never)).toThrow(/RISK_CHALLENGE_SECRET/);
+      expect(() => new HumanChallengeService(makeRedis() as never)).toThrow(
+        /RISK_CHALLENGE_SECRET/
+      );
     } finally {
       process.env = prev;
     }

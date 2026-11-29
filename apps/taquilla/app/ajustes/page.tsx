@@ -152,8 +152,8 @@ export default function AjustesPage() {
         <section className={styles.section}>
           <h2>Caja y cartelera</h2>
           <p>
-            Descuadre a partir del cual el corte pide PIN, y cuántas horas atrás se listan
-            funciones en venta.
+            Descuadre a partir del cual el corte pide PIN, y cuántas horas atrás se listan funciones
+            en venta.
           </p>
           <div className={styles.pinFields}>
             <Input
