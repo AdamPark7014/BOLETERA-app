@@ -62,13 +62,13 @@
 
   small {
     font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace);
-    font-size: 13px;
+    font-size: 16px;
     color: var(--text-secondary, #a39e94);
   }
 }
 
 .done {
-  font-size: 12px;
+  font-size: 16px;
   letter-spacing: 0.02em;
   color: var(--text-secondary, #a39e94);
 }
@@ -106,7 +106,7 @@
     align-items: center;
     border-top: 1px solid var(--line, #2c2c2f);
     font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace);
-    font-size: 13px;
+    font-size: 16px;
   }
 }
 
@@ -156,7 +156,7 @@
   padding: 0 10px;
   border-radius: var(--r-pill, 999px);
   border: 1px solid var(--line-strong, #34343a);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text-secondary, #a8a29a);
   white-space: nowrap;

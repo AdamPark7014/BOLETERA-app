@@ -303,6 +303,18 @@
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    transform 0.12s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  &:active {
+    background: rgba(255, 255, 255, 0.14);
+    transform: scale(0.94);
+  }
 
   &:focus-visible {
     outline: 2px solid var(--text);

@@ -10,8 +10,19 @@
   --surface-2: var(--elevated, #242424);
   --border: var(--line, #26262a);
   --border-strong: var(--line-strong, #34343a);
-  --muted: var(--text-secondary, #a8a29a);
-  --muted-2: var(--text-tertiary, #8a857c);
+  /* Quiosco: se lee de pie y con luz de pasillo, todo texto a 7:1 o más sobre las tarjetas. */
+  --text-secondary: #bab4ab;
+  --text-tertiary: #a8a29a;
+  --bl-text-tertiary: #a8a29a;
+  /* Quiosco: nada por debajo de 16 px (se lee de pie, a un brazo y con prisa). */
+  --bl-text-2xs: 16px;
+  --bl-text-xs: 16px;
+  --bl-text-sm: 16px;
+  --bl-text-md: 18px;
+  --body-sm: 400 16px/22px var(--font-ui);
+  --caption: 400 16px/22px var(--font-ui);
+  --muted: var(--text-secondary);
+  --muted-2: var(--text-tertiary);
   --accent: var(--gold, #a68a6b);
   --accent-hover: var(--gold-soft, #d9c2a3);
   --accent-fg: #000;

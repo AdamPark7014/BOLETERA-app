@@ -22,6 +22,19 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   WhatsApp de atención y horarios de taquilla por recinto (se capturan en el admin); llave nueva de Anthropic para la
   puerta de IA; permiso nuevo para cualquier despliegue o publicación (no se heredan). Nada está en producción.
 
+## 11-12-2026, 05:10 · claude-code · capataz por rol (comprador, admin, taquilla)
+
+- Config del capataz con cinco grupos y sesión guardada de admin y taquilla (`capataz.config.json`).
+- Arreglos (commit 694122f): borde de campos a 3:1, controles de admin 40 px con mouse y 48 al tacto, taquilla con
+  letra mínima de 18 px y dorado del botón a 7:1, zoom permitido en taquilla, menú lateral del admin que ya no queda
+  tapado por la tarjeta del usuario, tablas anchas marcadas como desplazables, `/settings` lleva a organización, eje del
+  tablero sin cortar, portada con tope de alto, pie con objetivos de 44 px, imágenes con fuente suficiente para el
+  recorte, íconos de marca en las tres apps.
+- Capataz (herramienta, en C:\dev\scripts\capataz): rótulos con fondo propio sobre una foto ya no cuentan como
+  encimados; el margen lateral mide el texto visible (con puntos suspensivos). `node prueba\prueba.mjs` OK.
+- Notas: entradas de admin 4.7 → 9.9 y de taquilla 5.6 → 9.4; comprador, admin y taquilla siguen en ronda.
+- Pendiente de Adam: la tipografía Roboto sale marcada como «genérica» (tope 8.9); cambiarla es decisión visual suya.
+
 ## 11-12-2026, 03:55 · claude-code · festival que crece con el aforo
 
 - `generateFestivalTemplate` ya respeta el aforo pedido (antes siempre 156): VIP 10 %, pista 70 %, laterales 10 %

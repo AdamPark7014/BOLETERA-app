@@ -138,6 +138,7 @@
 }
 
 // Taquilla: las etiquetas se leen de pie y de lejos (16 px como mínimo).
+.wrapper:has(.taquilla) .hint,
 .wrapper:has(.taquilla) .label {
   font-size: 18px;
   line-height: 24px;

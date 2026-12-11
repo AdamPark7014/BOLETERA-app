@@ -50,7 +50,7 @@
 }
 
 .whoSub {
-  font-size: 12px;
+  font-size: 16px;
   color: var(--text-secondary, #a8a29a);
   white-space: nowrap;
   overflow: hidden;
@@ -93,7 +93,7 @@
   border: 1px solid var(--line-strong, #34343a);
   background: transparent;
   color: var(--text, #fff);
-  font-size: 14px;
+  font-size: 16px;
   text-decoration: none;
   white-space: nowrap;
 
@@ -128,7 +128,7 @@
   }
   .topbar {
     gap: 12px;
-    padding: 8px 14px;
+    padding: 8px 16px;
   }
   .topRight {
     gap: 10px;
@@ -210,7 +210,7 @@
 
 .eyebrow {
   margin: 0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -294,7 +294,7 @@
 
   kbd {
     font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace);
-    font-size: 13px;
+    font-size: 16px;
     color: var(--text-secondary, #a39e94);
   }
 }

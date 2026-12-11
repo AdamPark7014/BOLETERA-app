@@ -38,7 +38,7 @@
   border: 0;
   background: transparent;
   color: var(--text);
-  font-size: 15px;
+  font-size: 16px;
   outline: none;
 
   &::placeholder {
@@ -128,13 +128,19 @@
   color: var(--text-secondary);
 
   select {
-    max-width: 110px;
-    border: 0;
+    max-width: 150px;
+    padding: 0 12px;
+    border: 1px solid #75716a;
+    border-radius: 999px;
     background: transparent;
     color: var(--text);
-    font-size: 13px;
-    min-height: 44px;
+    font-size: 14px;
+    min-height: 36px;
     cursor: pointer;
+
+    &:hover {
+      border-color: var(--text-secondary);
+    }
 
     &:focus-visible {
       outline: 2px solid #fff;

@@ -15,7 +15,8 @@
 
 .title {
   margin: 0;
-  font-size: clamp(28px, 4vw, 40px);
+  @include bt.headline(56px);
+  line-height: 0.92;
 }
 
 .sub {

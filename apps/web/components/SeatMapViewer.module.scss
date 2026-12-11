@@ -550,7 +550,7 @@
   top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 
   // Teléfono: fila arriba a la derecha, para no taparle butacas al plano.
   @media (max-width: 519px) {

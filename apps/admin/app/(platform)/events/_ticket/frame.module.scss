@@ -62,6 +62,8 @@
 .brand,
 .topBrand {
   display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--gold);
   text-decoration: none;
   border-radius: 8px;
@@ -1349,8 +1351,8 @@ button.row:hover {
 .table th {
   padding: 14px 20px;
   border-bottom: 0;
-  color: #77777d;
-  font-size: 11px;
+  color: #9a9aa1;
+  font-size: 12px;
   letter-spacing: 0.06em;
 }
 
@@ -1718,5 +1720,79 @@ button.tabOn {
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+}
+
+/* Teléfono: cada fila de tabla se vuelve un renglón de app (título arriba, datos abajo, 56 px como mínimo) en vez
+   de una tabla que se desplaza de lado. Mismo patrón que Stripe y Linear en su app móvil. */
+@media (max-width: 640px) {
+  .tableWrap {
+    overflow-x: visible;
+  }
+
+  .table,
+  .table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: 56px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table td {
+    display: block;
+    padding: 0;
+    border: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+
+  .table td:first-child {
+    flex: 1 0 100%;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .table td:last-child:not(:first-child) {
+    margin-left: auto;
+  }
+}
+
+/* Al tacto, los enlaces de texto ganan 44 px de alto sin mover el diseño. */
+@media (pointer: coarse), (max-width: 640px) {
+  .panelLink,
+  .cellLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .table .cellLink {
+    margin-block: 0;
   }
 }

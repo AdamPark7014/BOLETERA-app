@@ -1,7 +1,7 @@
 .shiftLine {
   margin: 0 0 12px;
   font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace);
-  font-size: 13px;
+  font-size: 16px;
   line-height: 16px;
   color: var(--text-secondary, #a39e94);
 }
@@ -91,6 +91,13 @@
 
 .segmented {
   margin: var(--bl-space-4) var(--bl-space-0) var(--bl-space-3);
+
+  // Quiosco: cada opción se toca de pie y con prisa (48 px, letra de 16).
+  :global(button),
+  :global([role='radio']) {
+    min-height: 48px;
+    font-size: 16px;
+  }
 }
 
 .denoms {
@@ -351,7 +358,7 @@
   border: 1px solid var(--line);
 
   span {
-    font-size: 12px;
+    font-size: 16px;
     font-weight: 600;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -371,7 +378,7 @@
   }
 
   small {
-    font-size: 13px;
+    font-size: 16px;
     color: var(--text-secondary);
   }
 }
@@ -455,7 +462,7 @@
 .heroBad > span:first-child {
   text-transform: none;
   letter-spacing: 0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
 }
 
