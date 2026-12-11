@@ -5,6 +5,16 @@
 - **Rama:** main
 - **Tarea:** Mapa 2D, vista 3D con vistas y editor de recintos con IA. Bitácora en `BITACORA.md`.
 
+## 11-12-2026 (claude-code): capataz por rol
+
+- `capataz.config.json` con grupos comprador, admin, admin-entrada, taquilla, taquilla-entrada (sesiones en
+  `%LOCALAPPDATA%/capataz/sesiones/black-ticket-{admin,taquilla}.json`). Ronda 7: sin bloqueos en ningún rol.
+- Commits 694122f y ea0c779: borde de campo `$bt-control-border` (3:1), controles admin 40/48 px, taquilla con
+  tokens de letra ≥16 px y grises a 7:1 en `apps/taquilla/app/globals.scss`, tablas del admin apiladas en teléfono
+  (`frame.module.scss`), `/settings` redirige en `next.config.ts`, menú lateral del admin con zona de scroll propia.
+- Esperan a Adam: tipografía (Roboto = «genérica», tope 8.9) y barra inferior del admin en teléfono (maqueta antes).
+- Fotos demo de Unsplash a 1200 px: el capataz las ve estiradas en portada a 1536.
+
 ## 11-12-2026 (claude-code): vista 3D y editor con IA
 
 - 3D (`33617b3`): `reactStrictMode: false` en web (r3f perdía WebGL al remontar en desarrollo), luces locales,
