@@ -22,6 +22,14 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   WhatsApp de atención y horarios de taquilla por recinto (se capturan en el admin); llave nueva de Anthropic para la
   puerta de IA; permiso nuevo para cualquier despliegue o publicación (no se heredan). Nada está en producción.
 
+## 11-12-2026, 03:55 · claude-code · festival que crece con el aforo
+
+- `generateFestivalTemplate` ya respeta el aforo pedido (antes siempre 156): VIP 10 %, pista 70 %, laterales 10 %
+  cada uno, filas incompletas centradas y escenario proporcional. Sin aforo da el plano de siempre (la siembra no
+  cambia). Prueba de choques con un festival de 3,000: cero encimadas. Verificaciones en verde.
+- **Notado, no tocado:** la Pista GA sigue vendiéndose como butacas numeradas con fila «GA». Hacerla área de pie con
+  cupo toca inventario, cobro, visor 2D y 3D; va en su propio bloque con revisión.
+
 ## 11-12-2026, 03:30 · claude-code · editor de recintos: «Describe la sala» con IA de verdad
 
 - **Antes:** el botón «Generar con IA» del editor (admin → Recintos → Plano de butacas) no usaba IA: buscaba palabras

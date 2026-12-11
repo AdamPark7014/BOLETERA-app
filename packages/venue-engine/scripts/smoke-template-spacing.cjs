@@ -24,6 +24,7 @@ const CASES = [
   ],
   ['estadio', generateStadiumTemplate],
   ['festival', generateFestivalTemplate],
+  ['festival 3,000', (o) => generateFestivalTemplate({ ...o, capacity: 3000 })],
 ];
 
 let failed = 0;

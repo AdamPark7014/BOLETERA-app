@@ -637,30 +637,44 @@ export function generateFestivalTemplate(opts: TemplateOptions = {}): SeatMapDat
   const prefix = opts.idPrefix ?? 'fest';
   const sections: SeatMapSection[] = [];
   const cx = 450;
-  const gaCols = 10;
+  // Reparto del aforo: VIP 10 %, pista 70 %, laterales 10 % cada uno. Sin aforo, el plano de siempre (156).
+  const capacity = Math.max(60, opts.capacity ?? 156);
+  const vipCount = opts.capacity ? Math.max(8, Math.round(capacity * 0.1)) : 16;
+  const latEach = opts.capacity ? Math.max(20, Math.round(capacity * 0.1)) : 40;
+  const gaCount = opts.capacity ? Math.max(30, capacity - vipCount - latEach * 2) : 60;
+  const gaGrid = opts.capacity
+    ? gridForCapacity(gaCount, { aspect: 1.6, minCols: 10 })
+    : { rows: 6, cols: 10 };
+  const gaCols = gaGrid.cols;
+  const gaRows = Math.ceil(gaCount / gaCols);
   const gaPitch = 28;
   const gaHalf = ((gaCols - 1) * gaPitch) / 2;
-  const latCols = 5;
+  const latCols = Math.max(5, Math.min(12, Math.round(Math.sqrt(latEach / 1.6))));
+  const latRows = Math.ceil(latEach / latCols);
   const latPitch = 26;
   const latSpan = (latCols - 1) * latPitch;
   const aisle = 90;
   const rake = 10;
 
   {
-    const seats = withIds(
-      generateStraightRow({
-        origin: { x: cx, y: 110 },
-        count: 16,
-        seatPitch: 26,
-        yaw: 0,
-        elevation: 0,
-        rowLabel: 'V',
-        idPrefix: `${prefix}-vip`,
-        tier: 'premium',
-      }),
-      prefix,
-      'vip'
-    );
+    const perRow = Math.max(16, Math.min(gaCols + 6, 40));
+    const vipRows = Math.ceil(vipCount / perRow);
+    const raw: SeatMapSeat[] = [];
+    for (let r = 0; r < vipRows; r++) {
+      raw.push(
+        ...generateStraightRow({
+          origin: { x: cx, y: 110 - (vipRows - 1 - r) * 28 },
+          count: Math.min(perRow, vipCount - r * perRow),
+          seatPitch: 26,
+          yaw: 0,
+          elevation: 0,
+          rowLabel: vipRows > 1 ? `V${r + 1}` : 'V',
+          idPrefix: `${prefix}-vip`,
+          tier: 'premium',
+        })
+      );
+    }
+    const seats = withIds(raw, prefix, 'vip');
     sections.push({
       id: `${prefix}-sec-vip`,
       name: 'VIP Front',
@@ -678,7 +692,7 @@ export function generateFestivalTemplate(opts: TemplateOptions = {}): SeatMapDat
       id: `${prefix}-ga`,
       label: 'Pista GA',
       origin: { x: cx, y: 160 },
-      rows: 6,
+      rows: gaRows,
       seatsPerRow: gaCols,
       seatPitch: gaPitch,
       rowPitch: 28,
@@ -687,12 +701,14 @@ export function generateFestivalTemplate(opts: TemplateOptions = {}): SeatMapDat
       startRowLabel: 'A',
       tier: 'standard',
     };
-    const seats = withIds(generateBlock(gaBlock), prefix, 'ga').map((s, i) => ({
-      ...s,
-      row: 'GA',
-      label: `GA-${i + 1}`,
-      id: seatId(prefix, 'ga', 'P', i + 1),
-    }));
+    const seats = withIds(takeCentered(generateBlock(gaBlock), gaCount), prefix, 'ga').map(
+      (s, i) => ({
+        ...s,
+        row: 'GA',
+        label: `GA-${i + 1}`,
+        id: seatId(prefix, 'ga', 'P', i + 1),
+      })
+    );
     sections.push({
       id: `${prefix}-sec-ga`,
       name: 'Pista GA',
@@ -716,7 +732,7 @@ export function generateFestivalTemplate(opts: TemplateOptions = {}): SeatMapDat
       id: `${prefix}-${side.slug}`,
       label: side.name,
       origin: { x: side.x0 + latSpan / 2, y: 140 },
-      rows: 8,
+      rows: latRows,
       seatsPerRow: latCols,
       seatPitch: latPitch,
       rowPitch: 28,
@@ -724,7 +740,7 @@ export function generateFestivalTemplate(opts: TemplateOptions = {}): SeatMapDat
       elevation: 20,
       tier: 'economy',
     };
-    const seats = withIds(generateBlock(latBlock), prefix, side.slug);
+    const seats = withIds(takeCentered(generateBlock(latBlock), latEach), prefix, side.slug);
     sections.push({
       id: `${prefix}-sec-${side.slug}`,
       name: side.name,
@@ -738,7 +754,17 @@ export function generateFestivalTemplate(opts: TemplateOptions = {}): SeatMapDat
     });
   }
 
-  return pack(sections, cx);
+  if (!opts.capacity) return pack(sections, cx);
+  // Escenario proporcional a la pista: con miles de personas el de 320 se veía diminuto.
+  const topY = Math.min(...sections.flatMap((sec) => sec.seats.map((seat) => seat.y)));
+  const stageWidth = Math.max(220, Math.min(gaHalf * 2 * 0.7, 900));
+  const stageDepth = Math.round(Math.max(36, Math.min(90, stageWidth * 0.12)));
+  return pack(sections, {
+    x: cx - stageWidth / 2,
+    y: topY - 34 - stageDepth,
+    width: stageWidth,
+    depth: stageDepth,
+  });
 }
 
 export function generateLayoutTemplate(
