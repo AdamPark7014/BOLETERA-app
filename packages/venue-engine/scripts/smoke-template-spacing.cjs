@@ -14,6 +14,14 @@ const CASES = [
   ['arena', generateArenaTemplate],
   ['arena 18,000', (o) => generateArenaTemplate({ ...o, capacity: 18000 })],
   ['teatro', generateTheaterTemplate],
+  [
+    'teatro 900 en 6 zonas',
+    (o) => generateTheaterTemplate({ ...o, capacity: 900, sectionCount: 6 }),
+  ],
+  [
+    'teatro 2,500 en 5 zonas',
+    (o) => generateTheaterTemplate({ ...o, capacity: 2500, sectionCount: 5 }),
+  ],
   ['estadio', generateStadiumTemplate],
   ['festival', generateFestivalTemplate],
 ];

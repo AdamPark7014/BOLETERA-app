@@ -22,6 +22,24 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   WhatsApp de atención y horarios de taquilla por recinto (se capturan en el admin); llave nueva de Anthropic para la
   puerta de IA; permiso nuevo para cualquier despliegue o publicación (no se heredan). Nada está en producción.
 
+## 11-12-2026, 03:30 · claude-code · editor de recintos: «Describe la sala» con IA de verdad
+
+- **Antes:** el botón «Generar con IA» del editor (admin → Recintos → Plano de butacas) no usaba IA: buscaba palabras
+  sueltas, ignoraba «6 zonas» y topaba el aforo en 2,000. El teatro salía siempre con 208 butacas.
+- **Ahora:** `apps/api/src/modules/venue-layout/venue-ai.ts` pregunta a Claude (Haiku, esfuerzo bajo, salida JSON)
+  por la puerta de IA de Zynora qué recinto es, cuántas butacas, cuántas zonas y cómo se llaman. La IA solo entiende;
+  el motor dibuja, y todo se acota antes (`sanitizeBrief`). Sin llave o si la puerta falla, el intérprete local hace
+  lo mismo con palabras clave (ya lee «18,000 asientos», «aforo de 850» y «6 zonas»).
+- **Teatro que crece:** `generateTheaterTemplate` reparte el aforo (luneta 55 %, palcos 8 % cada uno, balcón y
+  galería), separa Preferente con 6 zonas y Galería con 5, centra las filas incompletas y hace el escenario
+  proporcional. Prueba de choques con teatros de 900 y 2,500: cero butacas encimadas.
+- **Verificado:** las cuatro verificaciones en verde; 5 pruebas nuevas en `venue-ai.spec.ts`; en el editor local,
+  «Teatro de 900 butacas con 6 zonas» dio 900 asientos en 6 zonas. Dibujo en
+  `capturas-mapa-2026-12-11/teatros-por-aforo.png`.
+- **Falta:** la puerta responde 401 porque la llave de Anthropic está revocada desde el 21-11 (eso es de Adam); mientras,
+  trabaja el intérprete local. El token del proyecto va en `ANTHROPIC_API_KEY`/`ANTHROPIC_BASE_URL` de la API. El
+  festival sigue con aforo fijo (156) y su Pista GA como butacas.
+
 ## 11-12-2026, 02:45 · claude-code · vista 3D: arreglada y con vistas Arriba, De lado y Sentarme
 
 - **La vista 3D salía en blanco.** Dos causas: (1) en desarrollo, el modo estricto de React montaba, desmontaba y

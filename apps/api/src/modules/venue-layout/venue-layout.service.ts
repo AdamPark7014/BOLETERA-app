@@ -29,6 +29,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ChannelManagementService } from '../channel-management/channel-management.service';
 import { AuditService } from '../../common/audit.service';
 import { buildEgressPdfBuffer, egressPdfFilename } from './egress-pdf';
+import { VenueAiInterpreter, type VenueBrief } from './venue-ai';
 
 @Injectable()
 export class VenueLayoutService {
@@ -37,7 +38,8 @@ export class VenueLayoutService {
   constructor(
     private prisma: PrismaService,
     private channels: ChannelManagementService,
-    private audit: AuditService
+    private audit: AuditService,
+    private venueAi: VenueAiInterpreter
   ) {}
 
   async getActiveLayout(venueId: string, organizationId: string) {
@@ -853,9 +855,25 @@ export class VenueLayoutService {
     return this.saveMap(venueId, organizationId, mapData);
   }
 
+  /**
+   * «Describe la sala»: la IA (por la puerta de Zynora) entiende el tipo de recinto, aforo, zonas y nombres;
+   * el motor dibuja. Sin IA o si falla, el intérprete local hace lo mismo con palabras clave.
+   */
   async suggestFromPrompt(venueId: string, organizationId: string, prompt: string) {
-    const { template, capacity } = suggestTemplateFromPrompt(prompt);
-    return this.applyTemplate(venueId, organizationId, template, { capacity });
+    const brief: VenueBrief =
+      (await this.venueAi.interpret(prompt)) ?? suggestTemplateFromPrompt(prompt);
+    const mapData = generateLayoutTemplate(brief.template, {
+      capacity: brief.capacity,
+      sectionCount: brief.sectionCount,
+      idPrefix: `${venueId.slice(-6)}-${brief.template}`,
+    });
+    const names = brief.sectionNames ?? [];
+    if (names.length) {
+      mapData.sections = mapData.sections.map((sec, i) =>
+        names[i] ? { ...sec, name: names[i] } : sec
+      );
+    }
+    return this.saveMap(venueId, organizationId, mapData);
   }
 
   async importAiSections(venueId: string, organizationId: string, sections: SeatMapSection[]) {

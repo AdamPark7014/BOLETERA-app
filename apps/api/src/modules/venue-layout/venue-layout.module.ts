@@ -4,6 +4,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { ChannelManagementModule } from '../channel-management/channel-management.module';
 import { EventPublishValidationModule } from '../event-management/event-publish-validation.module';
 import { VenueLayoutService } from './venue-layout.service';
+import { VenueAiInterpreter } from './venue-ai';
 import { VenueLayoutController, EventPublishController } from './venue-layout.controller';
 
 @Module({
@@ -18,7 +19,7 @@ import { VenueLayoutController, EventPublishController } from './venue-layout.co
     forwardRef(() => EventPublishValidationModule),
   ],
   controllers: [VenueLayoutController, EventPublishController],
-  providers: [VenueLayoutService],
+  providers: [VenueLayoutService, VenueAiInterpreter],
   exports: [VenueLayoutService],
 })
 export class VenueLayoutModule {}

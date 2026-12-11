@@ -293,116 +293,213 @@ export function generateArenaTemplate(opts: TemplateOptions = {}): SeatMapData {
 }
 
 /** Horseshoe theater — stage top, curved orchestra + balcony */
+/**
+ * Toma `n` butacas por filas completas; en la última fila incompleta se quedan las del centro,
+ * para que no quede un hueco de un solo lado.
+ */
+function takeCentered(seats: SeatMapSeat[], n: number): SeatMapSeat[] {
+  if (seats.length <= n) return seats;
+  const rows = new Map<string, SeatMapSeat[]>();
+  for (const seat of seats) {
+    const key = seat.row ?? '';
+    if (!rows.has(key)) rows.set(key, []);
+    rows.get(key)!.push(seat);
+  }
+  const out: SeatMapSeat[] = [];
+  for (const row of rows.values()) {
+    const left = n - out.length;
+    if (left <= 0) break;
+    if (row.length <= left) {
+      out.push(...row);
+      continue;
+    }
+    const xs = row.map((seat) => seat.x);
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const keep = new Set(
+      [...row].sort((a, b) => Math.abs(a.x - mid) - Math.abs(b.x - mid)).slice(0, left)
+    );
+    out.push(...row.filter((seat) => keep.has(seat)));
+  }
+  return out;
+}
+
 export function generateTheaterTemplate(opts: TemplateOptions = {}): SeatMapData {
   const prefix = opts.idPrefix ?? 'theater';
-  const capacity = opts.capacity ?? 180;
-  const colors = { orch: '#e11d48', left: '#38bdf8', right: '#f59e0b', balc: '#22c55e' };
+  const capacity = Math.max(40, opts.capacity ?? 180);
+  // 4 zonas de base; con 5 se separa la Galería del Balcón y con 6 la Preferente de la Luneta.
+  const zones = Math.min(6, Math.max(4, opts.sectionCount ?? 4));
+  const colors = {
+    pref: '#c026d3',
+    orch: '#e11d48',
+    left: '#38bdf8',
+    right: '#f59e0b',
+    balc: '#22c55e',
+    gal: '#14b8a6',
+  };
   const sections: SeatMapSection[] = [];
-  const rake = 12;
   const seatPitch = 28;
   const rowPitch = 26;
+  const cx = 362;
+  const frontY = 120;
+
+  // Reparto del aforo: luneta 55 %, palcos 8 % cada uno, el resto arriba (balcón y galería).
+  const boxEach = Math.max(12, Math.round(capacity * 0.08));
+  const orchCap = Math.max(24, Math.round(capacity * 0.55));
+  const upperCap = Math.max(24, capacity - orchCap - boxEach * 2);
+
+  const orchGrid = gridForCapacity(orchCap, { aspect: 1.75, minCols: 10 });
+  const orchCols = orchGrid.cols + 2; // dos columnas del pasillo central
+  const aisle = [Math.floor(orchCols / 2) - 1, Math.floor(orchCols / 2)];
+  const orchRows = Math.ceil(orchCap / orchGrid.cols);
+  const orchWidth = (orchCols - 1) * seatPitch;
+
+  const addSection = (
+    slug: string,
+    name: string,
+    color: string,
+    block: SeatMapBlock,
+    seats: SeatMapSeat[]
+  ) => {
+    sections.push({
+      id: `${prefix}-sec-${slug}`,
+      name,
+      slug,
+      color,
+      rake: block.rake,
+      seatPitch: block.seatPitch,
+      rowPitch: block.rowPitch,
+      curvature: block.curvature,
+      blocks: [block],
+      seats,
+    });
+  };
 
   {
-    const max = Math.floor(capacity * 0.45);
-    const rows = 8;
-    const cols = 14;
-    const orchBlock: SeatMapBlock = {
+    const block: SeatMapBlock = {
       id: `${prefix}-orch`,
       label: 'Luneta',
-      origin: { x: 180 + ((cols - 1) * seatPitch) / 2, y: 120 },
-      rows,
-      seatsPerRow: cols,
+      origin: { x: cx, y: frontY },
+      rows: orchRows,
+      seatsPerRow: orchCols,
       seatPitch,
       rowPitch,
-      rake,
+      rake: 12,
       curvature: 8,
       yaw: 0,
       elevation: 0,
       startRowLabel: 'A',
-      skipColumns: [6, 7],
+      skipColumns: aisle,
     };
-    const blockSeats = generateBlock(orchBlock);
-    const seats = withIds(blockSeats.slice(0, max), prefix, 'orch').map((s, i) => ({
-      ...s,
-      tier: (s.row?.charCodeAt(0) ?? 65) < 68 ? 'premium' : 'standard',
-      id: seatId(prefix, 'orch', s.row ?? 'A', i + 1),
-    }));
-    sections.push({
-      id: `${prefix}-sec-orch`,
-      name: 'Luneta',
-      slug: 'luneta',
-      color: colors.orch,
-      rake,
-      seatPitch,
-      rowPitch,
-      curvature: 8,
-      blocks: [orchBlock],
-      seats,
+    const all = withIds(takeCentered(generateBlock(block), orchCap), prefix, 'orch');
+    const prefRows = zones >= 6 ? Math.max(2, Math.round(orchRows * 0.3)) : 0;
+    const rowIndex = (seat: SeatMapSeat) => (seat.row?.charCodeAt(0) ?? 65) - 65;
+    const premiumRows = Math.max(2, Math.round(orchRows * 0.3));
+    const tag = (seat: SeatMapSeat): SeatMapSeat => ({
+      ...seat,
+      tier: rowIndex(seat) < premiumRows ? 'premium' : 'standard',
     });
+    if (prefRows) {
+      addSection(
+        'pref',
+        'Preferente',
+        colors.pref,
+        { ...block, id: `${prefix}-pref`, label: 'Preferente' },
+        all.filter((seat) => rowIndex(seat) < prefRows).map(tag)
+      );
+    }
+    addSection(
+      'orch',
+      'Luneta',
+      colors.orch,
+      block,
+      all.filter((seat) => rowIndex(seat) >= prefRows).map(tag)
+    );
   }
 
+  // Palcos a los lados de la luneta, de frente hacia el escenario.
+  const boxCols = Math.max(3, Math.min(9, Math.round(Math.sqrt(boxEach / 2.5))));
+  const boxRows = Math.ceil(boxEach / boxCols);
+  const boxPitch = 26;
+  const boxWidth = (boxCols - 1) * boxPitch;
   for (const side of [
-    { slug: 'izq', name: 'Palco Izq', color: colors.left, x0: 70, yaw: 12 },
-    { slug: 'der', name: 'Palco Der', color: colors.right, x0: 680, yaw: -12 },
+    { slug: 'izq', name: 'Palco Izq', color: colors.left, sign: -1, yaw: 12 },
+    { slug: 'der', name: 'Palco Der', color: colors.right, sign: 1, yaw: -12 },
   ] as const) {
-    const sideBlock: SeatMapBlock = {
+    const block: SeatMapBlock = {
       id: `${prefix}-${side.slug}`,
       label: side.name,
-      origin: { x: side.x0 + 1.5 * 26, y: 140 },
-      rows: 6,
-      seatsPerRow: 4,
-      seatPitch: 26,
+      origin: { x: cx + side.sign * (orchWidth / 2 + 70 + boxWidth / 2), y: frontY + 20 },
+      rows: boxRows,
+      seatsPerRow: boxCols,
+      seatPitch: boxPitch,
       rowPitch: 30,
       rake: 10,
       yaw: side.yaw,
       elevation: 80,
       tier: 'premium',
     };
-    const seats = withIds(generateBlock(sideBlock), prefix, side.slug);
-    sections.push({
-      id: `${prefix}-sec-${side.slug}`,
-      name: side.name,
-      slug: side.slug,
-      color: side.color,
-      rake: 10,
-      seatPitch: 26,
-      rowPitch: 30,
-      blocks: [sideBlock],
-      seats,
-    });
+    addSection(
+      side.slug,
+      side.name,
+      side.color,
+      block,
+      withIds(generateBlock(block).slice(0, boxEach), prefix, side.slug)
+    );
   }
 
-  {
-    const balcBlock: SeatMapBlock = {
-      id: `${prefix}-balc`,
-      label: 'Balcón',
-      origin: { x: 140 + (17 * 28) / 2, y: 360 },
-      rows: 4,
-      seatsPerRow: 18,
+  // Balcón (y galería) al fondo, más ancho que la luneta.
+  const orchDepth = (orchRows - 1) * rowPitch;
+  let upperY = frontY + orchDepth + 90;
+  const upperParts =
+    zones >= 5
+      ? [
+          { slug: 'balcon', name: 'Balcón', color: colors.balc, cap: Math.round(upperCap * 0.55) },
+          {
+            slug: 'galeria',
+            name: 'Galería',
+            color: colors.gal,
+            cap: upperCap - Math.round(upperCap * 0.55),
+          },
+        ]
+      : [{ slug: 'balcon', name: 'Balcón', color: colors.balc, cap: upperCap }];
+  for (const part of upperParts) {
+    const grid = gridForCapacity(part.cap, { aspect: 4.5, minCols: 12 });
+    const cols = grid.cols + 2;
+    const rows = Math.ceil(part.cap / grid.cols);
+    const block: SeatMapBlock = {
+      id: `${prefix}-${part.slug}`,
+      label: part.name,
+      origin: { x: cx, y: upperY },
+      rows,
+      seatsPerRow: cols,
       seatPitch: 28,
       rowPitch: 28,
       rake: 16,
-      elevation: 160,
+      elevation: part.slug === 'galeria' ? 240 : 160,
       curvature: 4,
       tier: 'economy',
-      skipColumns: [8, 9],
+      skipColumns: [Math.floor(cols / 2) - 1, Math.floor(cols / 2)],
     };
-    const seats = withIds(generateBlock(balcBlock), prefix, 'balc');
-    sections.push({
-      id: `${prefix}-sec-balc`,
-      name: 'Balcón',
-      slug: 'balcon',
-      color: colors.balc,
-      rake: 16,
-      seatPitch: 28,
-      rowPitch: 28,
-      curvature: 4,
-      blocks: [balcBlock],
-      seats,
-    });
+    addSection(
+      part.slug,
+      part.name,
+      part.color,
+      block,
+      withIds(takeCentered(generateBlock(block), part.cap), prefix, part.slug)
+    );
+    upperY += (rows - 1) * 28 + 70;
   }
 
-  return pack(sections);
+  // Escenario proporcional a la sala: con 2,500 butacas el de 320 de ancho se veía diminuto.
+  const topY = Math.min(...sections.flatMap((sec) => sec.seats.map((seat) => seat.y)));
+  const stageWidth = Math.max(220, Math.min(orchWidth * 0.72, 900));
+  const stageDepth = Math.round(Math.max(36, Math.min(90, stageWidth * 0.12)));
+  return pack(sections, {
+    x: cx - stageWidth / 2,
+    y: topY - 34 - stageDepth,
+    width: stageWidth,
+    depth: stageDepth,
+  });
 }
 
 /** Sports stadium — north/south/east/west tribunes */
@@ -665,6 +762,7 @@ export function generateLayoutTemplate(
 export function suggestTemplateFromPrompt(prompt: string): {
   template: LayoutTemplateId;
   capacity: number;
+  sectionCount?: number;
 } {
   const p = prompt.toLowerCase();
   let template: LayoutTemplateId = 'arena';
@@ -673,13 +771,20 @@ export function suggestTemplateFromPrompt(prompt: string): {
   else if (/festival|open.?air|ga|pista|outdoor/.test(p)) template = 'festival';
   else if (/arena|concierto|música|musica|show/.test(p)) template = 'arena';
 
-  const num = prompt.match(/(\d{2,5})\s*(asientos|personas|cap)/i);
-  const capacity = num ? Math.min(2000, Math.max(40, parseInt(num[1], 10))) : undefined;
+  // «18,000 asientos», «18 000 personas», «aforo de 1200»
+  const num =
+    prompt.match(/(\d{1,3}(?:[.,\s]\d{3})+|\d{2,6})\s*(asientos|butacas|personas|lugares|cap)/i) ??
+    prompt.match(/(?:aforo|capacidad)\D{0,12}(\d{1,3}(?:[.,\s]\d{3})+|\d{2,6})/i);
+  const capacity = num
+    ? Math.min(60000, Math.max(40, parseInt(num[1].replace(/[.,\s]/g, ''), 10)))
+    : undefined;
+  const sec = prompt.match(/(\d{1,2})\s*(secciones|zonas|sectores)/i);
+  const sectionCount = sec ? Math.min(24, Math.max(2, parseInt(sec[1], 10))) : undefined;
   const defaults: Record<LayoutTemplateId, number> = {
     arena: 240,
     theater: 180,
     stadium: 320,
     festival: 200,
   };
-  return { template, capacity: capacity ?? defaults[template] };
+  return { template, capacity: capacity ?? defaults[template], sectionCount };
 }
