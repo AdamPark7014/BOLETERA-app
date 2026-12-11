@@ -62,27 +62,62 @@ function viewportFromSections(
   return { minX, minY, width: Math.max(maxX - minX, 200), height: Math.max(maxY - minY, 200) };
 }
 
-function pack(sections: SeatMapSection[], stageCx?: number): SeatMapData {
-  const viewport = viewportFromSections(sections);
+type StageSpec = { x: number; y: number; width: number; depth: number; kind?: 'stage' | 'field' };
+
+/**
+ * Empaqueta secciones y escenario. Con `stage` explícito (arena, estadio) se respeta su
+ * posición; sin él, el escenario va arriba del todo, centrado sobre las butacas, y el
+ * encuadre lo incluye siempre (antes podía quedar fuera del viewport).
+ */
+/** Escalón de precio por nombre de zona, para las plantillas que no lo fijan (1 = la más cara). */
+const RANK_BY_NAME: [RegExp, number][] = [
+  [/^(vip|palco)/i, 1],
+  [/^(luneta|preferente)/i, 2],
+  [/^(platea|pista)/i, 3],
+  [/^(lateral|tribuna|balc)/i, 4],
+];
+
+function pack(sections: SeatMapSection[], stage?: StageSpec | number): SeatMapData {
+  for (const section of sections) {
+    if (section.priceRank) continue;
+    const hit = RANK_BY_NAME.find(([re]) => re.test(section.name));
+    if (hit) section.priceRank = hit[1];
+  }
+  const seatViewport = viewportFromSections(sections);
   const xs = sections.flatMap((s) => s.seats.map((seat) => seat.x));
-  const cx =
-    stageCx ??
-    (xs.length
-      ? (Math.min(...xs) + Math.max(...xs)) / 2
-      : (viewport.minX ?? 0) + viewport.width / 2);
-  const stageWidth = Math.min(320, Math.max(220, viewport.width * 0.36));
-  const stageY = (viewport.minY ?? 0) + 10;
+  let spec: StageSpec;
+  if (typeof stage === 'object') {
+    spec = stage;
+  } else {
+    const cx =
+      stage ??
+      (xs.length
+        ? (Math.min(...xs) + Math.max(...xs)) / 2
+        : (seatViewport.minX ?? 0) + seatViewport.width / 2);
+    const width = Math.min(320, Math.max(220, seatViewport.width * 0.36));
+    const seatTop = sections.flatMap((s) => s.seats.map((seat) => seat.y));
+    const top = seatTop.length ? Math.min(...seatTop) : 0;
+    // Siempre por encima de la primera fila, con aire: antes se encimaba con ella.
+    spec = { x: cx - width / 2, y: top - 36 - 34, width, depth: 36 };
+  }
+  const pad = 48;
+  const minX = Math.min(seatViewport.minX ?? 0, spec.x - pad);
+  const minY = Math.min(seatViewport.minY ?? 0, spec.y - pad);
+  const maxX = Math.max((seatViewport.minX ?? 0) + seatViewport.width, spec.x + spec.width + pad);
+  const maxY = Math.max((seatViewport.minY ?? 0) + seatViewport.height, spec.y + spec.depth + pad);
   return {
     version: 3,
     sections,
-    viewport,
+    viewport: { minX, minY, width: maxX - minX, height: maxY - minY },
     venue: {
       units: 'map',
       scale: 1,
       stage: {
-        x: Math.round(cx - stageWidth / 2),
-        y: stageY,
-        width: Math.round(stageWidth),
+        x: Math.round(spec.x),
+        y: Math.round(spec.y),
+        width: Math.round(spec.width),
+        depth: Math.round(spec.depth),
+        kind: spec.kind ?? 'stage',
         elevation: 40,
       },
     },
@@ -101,18 +136,21 @@ function withIds(seats: SeatMapSeat[], prefix: string, slug: string): SeatMapSea
 }
 
 /**
- * Curved bowl facing stage at top (low Y).
- * Sections are angular wedges with clear aisle gaps so labels/colors read as zones.
+ * Arena de concierto: escenario arriba y gradas en abanico frente a él.
+ *
+ * Las filas son arcos concéntricos alrededor del centro del escenario, abiertos hacia abajo,
+ * así que cada butaca mira al escenario (antes el abanico se abría hacia arriba y daba la
+ * espalda al escenario). Sin aplastar en Y: con `yScale` el paso real entre butacas bajaba en
+ * los costados y se encimaban. Cada fila de atrás es más larga (más butacas), y la última
+ * fila incompleta se centra en su cuña en vez de estirarse.
  */
 export function generateArenaTemplate(opts: TemplateOptions = {}): SeatMapData {
   const prefix = opts.idPrefix ?? 'arena';
   const capacity = opts.capacity ?? 240;
   const numbering = opts.numbering;
-  // Con aforos grandes se abren más cuñas en vez de estirar las existentes:
-  // un anillo de 6 secciones no sostiene 45.000 butacas de forma creíble.
+  // Con aforos grandes se abren más cuñas en vez de estirar las existentes.
   const autoSections = Math.max(4, Math.min(24, Math.round(capacity / 2000)));
   const sectionCount = Math.max(2, opts.sectionCount ?? (capacity > 2000 ? autoSections : 4));
-  const perSection = Math.floor(capacity / sectionCount);
   const palette = [
     { name: 'Lateral Izq', slug: 'lateral-izq', color: '#5b9fd4' },
     { name: 'Preferente', slug: 'preferente', color: '#c45c6a' },
@@ -121,16 +159,61 @@ export function generateArenaTemplate(opts: TemplateOptions = {}): SeatMapData {
     { name: 'General', slug: 'general', color: '#7a8fd4' },
     { name: 'Mezzanine', slug: 'mezzanine', color: '#b87a9a' },
   ];
-  const cx = 450;
-  const cy = 400;
-  const span = Math.PI * 1.05;
-  const start = Math.PI + (Math.PI - span) / 2;
-  const aisleGap = 0.07;
   const seatPitch = 22;
-  const rowPitch = 30;
+  const rowPitch = 26;
   const rake = 14;
+  const cx = 450;
+  const cy = 120; // borde frontal del escenario
+  // La pista (butacas de piso frente al escenario) llena el hueco de la herradura:
+  // sin ella el centro quedaba vacío y las gradas del fondo lejos de todo.
+  const floorCapacity = Math.round(capacity * 0.2);
+  const floor = gridForCapacity(floorCapacity, { aspect: 2.6, minCols: 6 });
+  const floorGap = 44; // del escenario a la primera fila de pista
+  const floorWidth = (floor.cols - 1) * seatPitch;
+  const floorDepth = (floor.rows - 1) * rowPitch;
+  const innerRadius = Math.max(
+    150 + Math.min(260, sectionCount * 10),
+    Math.hypot(floorWidth / 2 + seatPitch, floorGap + floorDepth) + 56
+  );
+  // Abanico de 170°: las laterales llegan casi a la altura del escenario, como una herradura.
+  const span = (Math.PI * 170) / 180;
+  const aisle = seatPitch * 1.6; // pasillo entre cuñas, en unidades del mapa (no en ángulo)
+  const bowlCapacity = capacity - floor.rows * floor.cols;
+  const perSection = Math.floor(bowlCapacity / sectionCount);
+  // Escalón de precio por cuña: las centrales valen más que las laterales.
+  const rankFor = (s: number) => {
+    const fromCenter = Math.abs(s - (sectionCount - 1) / 2) / Math.max(1, (sectionCount - 1) / 2);
+    return 2 + Math.round(fromCenter * 2);
+  };
 
-  const sections: SeatMapSection[] = [];
+  const floorSeats: SeatMapSeat[] = [];
+  for (let r = 0; r < floor.rows; r++) {
+    floorSeats.push(
+      ...generateStraightRow({
+        origin: { x: cx, y: cy + floorGap + r * rowPitch },
+        count: floor.cols,
+        seatPitch,
+        rowLabel: rowLabelAt(r, numbering, floor.rows),
+        idPrefix: `${prefix}-pista`,
+        tier: 'premium',
+        numbering,
+      })
+    );
+  }
+  const sections: SeatMapSection[] = [
+    {
+      id: `${prefix}-sec-pista`,
+      name: 'Pista',
+      slug: 'pista',
+      color: '#d4a35a',
+      rake: 0,
+      seatPitch,
+      rowPitch,
+      priceRank: 1,
+      seats: floorSeats,
+    },
+  ];
+  let maxRadius = innerRadius;
   for (let s = 0; s < sectionCount; s++) {
     const base = palette[s % palette.length];
     // Con más cuñas que colores en la paleta, el slug se numera: si no, dos
@@ -144,46 +227,46 @@ export function generateArenaTemplate(opts: TemplateOptions = {}): SeatMapData {
           }
         : base;
 
-    const seats: SeatMapSeat[] = [];
+    // Ángulos de pantalla: 0 = derecha, π/2 = abajo. La cuña 0 va a la izquierda.
     const secSpan = span / sectionCount;
-    const a0 = start + s * secSpan + aisleGap;
-    const a1 = start + (s + 1) * secSpan - aisleGap;
+    const left = Math.PI / 2 + span / 2 - s * secSpan;
+    const right = left - secSpan;
+    const mid = (left + right) / 2;
 
-    // Las filas se derivan del aforo de la cuña y del arco disponible, en vez
-    // de estar topadas a 8: con 8 filas un anillo nunca pasa de unos cientos.
-    const arcAtMid = Math.max(0.01, (a1 - a0) * (155 + 8 * rowPitch));
-    const colsAtMid = Math.max(3, Math.floor(arcAtMid / seatPitch));
-    const rows = Math.max(4, Math.ceil(perSection / colsAtMid));
-
-    let n = 0;
-    for (let r = 0; r < rows && n < perSection; r++) {
-      const radius = 155 + r * rowPitch;
-      const arcLen = Math.max(0.01, (a1 - a0) * radius);
-      const cols = Math.max(3, Math.min(Math.floor(arcLen / seatPitch), perSection - n));
-      // El generador ya aplica la convención (letras sin I/O, pares e impares):
-      // renumerar aquí con un contador global rompía la etiqueta de fila.
-      const rowLabel = rowLabelAt(r, numbering, rows);
-      const rowSeats = generateCurvedRow({
-        center: { x: cx, y: cy },
-        radius,
-        count: cols,
-        span: a1 - a0,
-        startAngle: a0,
-        seatPitch,
-        elevation: r * rake,
-        rake: 0,
-        rowLabel,
-        idPrefix: `${prefix}-${meta.slug}`,
-        tier: r < 2 ? 'premium' : r >= rows - 2 ? 'economy' : 'standard',
-        yScale: 0.78,
-        numbering,
-      });
-      for (const seat of rowSeats) {
-        if (n >= perSection) break;
-        seats.push(seat);
-        n += 1;
-      }
+    // Primero cuántas butacas caben por fila (para conocer el total de filas: la
+    // convención de numeración inversa lo necesita), luego se generan.
+    const counts: number[] = [];
+    for (let n = 0, r = 0; n < perSection; r++) {
+      const radius = innerRadius + r * rowPitch;
+      const usable = Math.max(0.01, secSpan - aisle / radius);
+      const fit = Math.max(2, Math.floor((usable * radius) / seatPitch) + 1);
+      const count = Math.min(fit, perSection - n);
+      counts.push(count);
+      n += count;
     }
+
+    const seats: SeatMapSeat[] = [];
+    counts.forEach((count, r) => {
+      const radius = innerRadius + r * rowPitch;
+      const rowSpan = count > 1 ? ((count - 1) * seatPitch) / radius : 0;
+      seats.push(
+        ...generateCurvedRow({
+          center: { x: cx, y: cy },
+          radius,
+          count,
+          span: rowSpan,
+          startAngle: mid - rowSpan / 2,
+          seatPitch,
+          elevation: r * rake,
+          rake: 0,
+          rowLabel: rowLabelAt(r, numbering, counts.length),
+          idPrefix: `${prefix}-${meta.slug}`,
+          tier: r < 2 ? 'premium' : 'standard',
+          numbering,
+        })
+      );
+      maxRadius = Math.max(maxRadius, radius);
+    });
 
     sections.push({
       id: `${prefix}-sec-${meta.slug}`,
@@ -194,11 +277,19 @@ export function generateArenaTemplate(opts: TemplateOptions = {}): SeatMapData {
       seatPitch,
       rowPitch,
       curvature: 1,
+      priceRank: rankFor(s),
       seats,
     });
   }
 
-  return pack(sections);
+  const stageWidth = Math.max(220, Math.min(floorWidth * 0.72 + seatPitch * 4, 900));
+  const stageDepth = Math.max(56, Math.min(stageWidth * 0.32, 140));
+  return pack(sections, {
+    x: cx - stageWidth / 2,
+    y: cy - stageDepth,
+    width: stageWidth,
+    depth: stageDepth,
+  });
 }
 
 /** Horseshoe theater — stage top, curved orchestra + balcony */
@@ -429,7 +520,15 @@ export function generateStadiumTemplate(opts: TemplateOptions = {}): SeatMapData
     };
   });
 
-  return pack(sections);
+  // La cancha va al centro, entre las cuatro tribunas (antes se dibujaba un escenario encima
+  // de la tribuna norte).
+  return pack(sections, {
+    x: cx - fieldWidth / 2,
+    y: fieldTop,
+    width: fieldWidth,
+    depth: fieldHeight,
+    kind: 'field',
+  });
 }
 
 /**

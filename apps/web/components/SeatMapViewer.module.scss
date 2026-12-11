@@ -331,6 +331,12 @@
   position: relative;
   height: min(58vh, 480px);
   min-height: 320px;
+
+  @media (max-width: 519px) {
+    // Ancho del plano × su proporción + la franja de controles y el pie.
+    height: clamp(300px, calc((100vw - 72px) * var(--map-ratio, 0.6) + 128px), 58vh);
+    min-height: 0;
+  }
   overflow: hidden;
   // Superficie de manipulación directa: el navegador no puede quedarse el
   // gesto (ni el doble toque, que aquí significa «acercar»). La caja mide
@@ -364,28 +370,6 @@
 
 .dragging {
   cursor: grabbing;
-}
-
-.stageBanner {
-  position: absolute;
-  top: 0.7rem;
-  left: 0;
-  right: 0;
-  z-index: 2;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-
-  span {
-    font-size: var(--bl-text-2xs);
-    font-weight: 700;
-    letter-spacing: 0.28em;
-    text-transform: uppercase;
-    color: rgba(250, 250, 250, 0.5);
-    padding: var(--bl-space-1) var(--bl-space-3);
-    background: rgba(9, 9, 11, 0.75);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-  }
 }
 
 .svg {
@@ -566,6 +550,11 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+
+  // Teléfono: fila arriba a la derecha, para no taparle butacas al plano.
+  @media (max-width: 519px) {
+    flex-direction: row;
+  }
 
   button {
     width: 44px;

@@ -1,6 +1,19 @@
-// Color por zona: tonos neutros y fríos que se distinguen entre sí (el dorado
-// queda solo para «Tu selección», que es la acción). Por precio de menor a
-// mayor; si todas cuestan lo mismo, uno por zona.
+// Color por zona: un tono por escalón de precio, como Ticketmaster o SeatGeek (el
+// dorado queda solo para «Tu selección», que es la acción). Antes era una rampa de
+// grises: todas las zonas se veían iguales sobre el negro. Mismo precio, mismo color;
+// si todas cuestan lo mismo, uno por zona.
+
+/** Del escalón más caro al más barato: tonos vivos pero sobrios, distinguibles en negro. */
+const PRICE_TIERS = [
+  '#E58A9A',
+  '#B79BE8',
+  '#73ABE3',
+  '#5CC3AE',
+  '#A6CB78',
+  '#E0B07A',
+  '#9FB0C2',
+  '#D08FC6',
+];
 
 const RAMP = ['#6F7F8F', '#8C9DB0', '#A9B9C9', '#C7D2DC', '#E3E8EC'];
 /** Paleta categórica cuando el precio no ordena: contrastes claros entre vecinas. */
@@ -45,6 +58,12 @@ export function offerTones(offers: readonly PricedOffer[]): Map<string, string> 
   const tones = new Map<string, string>();
   if (!priced.length) return tones;
   if (max > min) {
+    const tiers = [...new Set(prices)].sort((a, b) => b - a);
+    if (tiers.length <= PRICE_TIERS.length) {
+      for (const o of priced) tones.set(o.id, PRICE_TIERS[tiers.indexOf(o.price)]);
+      return tones;
+    }
+    // Demasiados precios para colores distintos: rampa continua.
     for (const o of priced) tones.set(o.id, rampAt((o.price - min) / (max - min)));
     return tones;
   }

@@ -299,7 +299,83 @@ export type SeatLayerInput = {
   /** Filtro «solo lugares accesibles»: el resto se apaga. */
   accessibleOnly: boolean;
   showLabels: boolean;
+  /** Letra de cada fila, en sus dos extremos (nunca un número sobre cada butaca). */
+  rowEnds?: readonly RowEnd[];
 };
+
+/** Punto, fuera de la fila, donde va su letra. */
+export type RowEnd = { x: number; y: number; label: string };
+
+/**
+ * Extremos de cada fila (por sección y fila), un paso de butaca hacia afuera, para rotular la
+ * fila como lo hacen Ticketmaster o SeatGeek: la letra a los lados y el número en el detalle.
+ */
+export function computeRowEnds(seats: readonly RenderSeat[], seatPitch: number): RowEnd[] {
+  const rows = new Map<string, number[]>();
+  seats.forEach((seat, i) => {
+    if (!seat.row) return;
+    const key = `${seat.sectionId}|${seat.row}`;
+    let list = rows.get(key);
+    if (!list) rows.set(key, (list = []));
+    list.push(i);
+  });
+  // Rejilla simple para no rotular encima de otra sección (pasillos angostos) ni de otra letra.
+  const cell = Math.max(1, seatPitch);
+  const keyOf = (x: number, y: number) => `${Math.floor(x / cell)}:${Math.floor(y / cell)}`;
+  const occupied = new Map<string, number[]>();
+  seats.forEach((seat, i) => {
+    const k = keyOf(seat.x, seat.y);
+    const list = occupied.get(k);
+    if (list) list.push(i);
+    else occupied.set(k, [i]);
+  });
+  const crowded = (x: number, y: number, sectionId: string) => {
+    const cx = Math.floor(x / cell);
+    const cy = Math.floor(y / cell);
+    for (let gx = cx - 2; gx <= cx + 2; gx++) {
+      for (let gy = cy - 2; gy <= cy + 2; gy++) {
+        for (const i of occupied.get(`${gx}:${gy}`) ?? []) {
+          const other = seats[i];
+          // Junto a un pasillo entre zonas la letra estorba: solo en las orillas libres.
+          const near = Math.hypot(other.x - x, other.y - y) < seatPitch * 1.8;
+          if (near && other.sectionId !== sectionId) return true;
+        }
+      }
+    }
+    return false;
+  };
+  const ends: RowEnd[] = [];
+  const placed = new Map<string, RowEnd[]>();
+  for (const list of rows.values()) {
+    if (list.length < 2) continue;
+    const first = seats[list[0]];
+    const label = first.row ?? '';
+    for (const [endIdx, nextIdx] of [
+      [list[0], list[1]],
+      [list[list.length - 1], list[list.length - 2]],
+    ]) {
+      const end = seats[endIdx];
+      const next = seats[nextIdx];
+      const dx = end.x - next.x;
+      const dy = end.y - next.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const x = end.x + (dx / len) * seatPitch * 0.95;
+      const y = end.y + (dy / len) * seatPitch * 0.95;
+      if (crowded(x, y, first.sectionId)) continue;
+      const k = keyOf(x, y);
+      const nearLabel = (placed.get(k) ?? []).some(
+        (p) => Math.hypot(p.x - x, p.y - y) < seatPitch * 0.8
+      );
+      if (nearLabel) continue;
+      const point = { x, y, label };
+      ends.push(point);
+      const bucket = placed.get(k);
+      if (bucket) bucket.push(point);
+      else placed.set(k, [point]);
+    }
+  }
+  return ends;
+}
 
 /**
  * Pinta las butacas visibles. Devuelve cuántas dibujó (para telemetría/tests).
@@ -317,8 +393,10 @@ export function drawSeatLayer(
   const { scale, tx, ty } = view;
   const { seats, grid, seatPx } = input;
 
-  const w = seatPx;
-  const h = seatPx * 0.82;
+  // Punto redondo con aire entre butacas (≈ 70 % del paso), como los líderes: el cuadro
+  // girado del tamaño del paso se encimaba con el vecino.
+  const w = seatPx * 0.8;
+  const h = w;
   const hw = w / 2;
   const hh = h / 2;
   // Margen de un asiento para que no aparezcan/desaparezcan en el borde.
@@ -329,7 +407,6 @@ export function drawSeatLayer(
   const worldMaxY = (size.height - ty) / scale + pad;
 
   // Un path por color; se rellenan todos al final.
-  const rectPaths = new Map<string, Path2D>();
   const circlePaths = new Map<string, Path2D>();
   const heldMarks = new Path2D();
   const soldMarks = new Path2D();
@@ -340,7 +417,6 @@ export function drawSeatLayer(
   // Las marcas de forma (aspa, diagonal, anillo) sólo son legibles a partir de
   // ~7 px; por debajo sólo añadirían ruido y coste.
   const showMarks = seatPx >= 7;
-  const useRotation = seatPx >= 9;
   let drawn = 0;
 
   forEachSeatInRect(grid, worldMinX, worldMinY, worldMaxX, worldMaxY, (i) => {
@@ -354,33 +430,14 @@ export function drawSeatLayer(
     const fill = input.fillAt(i, status, dimmed);
     drawn += 1;
 
-    if (seat.accessible) {
-      // Silueta distinta (círculo) además del color: el estado y la condición
-      // de lugar accesible no pueden depender sólo del color (WCAG 1.4.1).
-      let path = circlePaths.get(fill);
-      if (!path) circlePaths.set(fill, (path = new Path2D()));
-      path.moveTo(sx + hw, sy);
-      path.arc(sx, sy, hw, 0, Math.PI * 2);
-      if (showMarks && !dimmed) {
-        accessibleRings.moveTo(sx + hw + 1.2, sy);
-        accessibleRings.arc(sx, sy, hw + 1.2, 0, Math.PI * 2);
-      }
-    } else {
-      let path = rectPaths.get(fill);
-      if (!path) rectPaths.set(fill, (path = new Path2D()));
-      const rot = seat.rotation ?? 0;
-      if (useRotation && Math.abs(rot) > 0.5) {
-        const rad = (rot * Math.PI) / 180;
-        const c = Math.cos(rad);
-        const s = Math.sin(rad);
-        path.moveTo(sx + c * -hw - s * -hh, sy + s * -hw + c * -hh);
-        path.lineTo(sx + c * hw - s * -hh, sy + s * hw + c * -hh);
-        path.lineTo(sx + c * hw - s * hh, sy + s * hw + c * hh);
-        path.lineTo(sx + c * -hw - s * hh, sy + s * -hw + c * hh);
-        path.closePath();
-      } else {
-        path.rect(sx - hw, sy - hh, w, h);
-      }
+    let path = circlePaths.get(fill);
+    if (!path) circlePaths.set(fill, (path = new Path2D()));
+    path.moveTo(sx + hw, sy);
+    path.arc(sx, sy, hw, 0, Math.PI * 2);
+    // Lugar accesible: anillo blanco además del color (WCAG 1.4.1, no solo color).
+    if (seat.accessible && showMarks && !dimmed) {
+      accessibleRings.moveTo(sx + hw + 1.5, sy);
+      accessibleRings.arc(sx, sy, hw + 1.5, 0, Math.PI * 2);
     }
 
     if (!showMarks || dimmed) return;
@@ -396,7 +453,8 @@ export function drawSeatLayer(
       soldMarks.moveTo(sx + hw * 0.55, sy - hh * 0.55);
       soldMarks.lineTo(sx - hw * 0.55, sy + hh * 0.55);
     } else if (status === 'selected') {
-      selectedRings.rect(sx - hw - 2, sy - hh - 2, w + 4, h + 4);
+      selectedRings.moveTo(sx + hw + 2.5, sy);
+      selectedRings.arc(sx, sy, hw + 2.5, 0, Math.PI * 2);
     }
     if (seat.restricted && status !== 'sold') {
       restrictedMarks.moveTo(sx - hw * 0.5, sy + hh * 0.75);
@@ -404,10 +462,6 @@ export function drawSeatLayer(
     }
   });
 
-  for (const [color, path] of rectPaths) {
-    ctx.fillStyle = color;
-    ctx.fill(path);
-  }
   for (const [color, path] of circlePaths) {
     ctx.fillStyle = color;
     ctx.fill(path);
@@ -431,21 +485,17 @@ export function drawSeatLayer(
     ctx.stroke(accessibleRings);
   }
 
-  if (input.showLabels) {
-    ctx.fillStyle = 'rgba(250,250,250,0.62)';
-    ctx.font = `600 ${Math.min(11, seatPx * 0.42)}px system-ui, -apple-system, sans-serif`;
+  if (input.showLabels && input.rowEnds?.length) {
+    ctx.fillStyle = 'rgba(250,250,250,0.55)';
+    ctx.font = `500 ${Math.max(9, Math.min(12, seatPx * 0.55))}px Roboto, system-ui, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    forEachSeatInRect(grid, worldMinX, worldMinY, worldMaxX, worldMaxY, (i) => {
-      if (input.dimmedAt(i)) return;
-      const seat = seats[i];
-      const sx = seat.x * scale + tx;
-      const sy = seat.y * scale + ty;
-      if (sx < 0 || sy < 0 || sx > size.width || sy > size.height) return;
-      // Sin encimar: si la etiqueta es más ancha que el paso de butaca, no va.
-      if (ctx.measureText(seat.label).width > seatPx * 1.1) return;
-      ctx.fillText(seat.label, sx, sy + hh + 2);
-    });
+    ctx.textBaseline = 'middle';
+    for (const end of input.rowEnds) {
+      const ex = end.x * scale + tx;
+      const ey = end.y * scale + ty;
+      if (ex < 0 || ey < 0 || ex > size.width || ey > size.height) continue;
+      ctx.fillText(end.label, ex, ey);
+    }
   }
 
   // Foco: anillo doble (oscuro + claro) para que se vea sobre cualquier relleno

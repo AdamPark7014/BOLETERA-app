@@ -3,7 +3,21 @@
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-11
 - **Rama:** main
-- **Tarea:** Relevo al proyecto nuevo, demo sin Docker y cierre del hueco de abonos. Bitácora en `BITACORA.md`.
+- **Tarea:** Mapa 2D rehecho (abanico, precios por escalón, butacas redondas, prueba de choques). Bitácora en `BITACORA.md`.
+
+## 11-12-2026 (claude-code): mapa 2D rehecho
+
+- `venue-engine/layout-templates.ts`: `pack()` asigna `priceRank` por nombre y deja escenario con `depth`/`kind`;
+  `generateArenaTemplate` en abanico de 170° alrededor del escenario con Pista al frente; estadio con cancha
+  (`kind: 'field'`). `shared/types.ts`: `SeatMapStage.depth/kind`, `SeatMapSection.priceRank`.
+- Web: `seat-renderer.ts` (círculos sin giro, `computeRowEnds` para letras de fila en las orillas),
+  `SeatMapViewer.tsx` (escenario con profundidad, cancha, `--map-ratio` para el alto en teléfono, `fitPadding`),
+  `useMapGestures.ts` (`FitPadding`), `zone-tones.ts` (`PRICE_TIERS`: mismo precio, mismo color).
+- Prueba: `venue-engine` ahora tiene `test` = `tsc && node scripts/smoke-template-spacing.cjs` (choques < 14 y
+  butacas dentro del escenario). `view-quality.test.ts` sigue sin correr nadie.
+- `seed.ts` (fuera de Git) fija el precio por escalón y copia `priceRank` y `venue` al snapshot.
+- **Pendiente:** teatro/estadio/festival en navegador, vista 3D, editor sin código con IA, rondas del capataz
+  (`capataz.config.json` en la raíz).
 
 ## 11-12-2026 (claude-code): abonos sin compra pública y demo sin Docker
 

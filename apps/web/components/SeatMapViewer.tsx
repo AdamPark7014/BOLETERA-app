@@ -1,7 +1,15 @@
 'use client';
 
 import { formatNumber, formatPrice } from '@boletera/ui';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { offerTones } from '@/lib/zone-tones';
 import {
   flatSeats,
@@ -18,6 +26,7 @@ import { useMapGestures } from '@/hooks/useMapGestures';
 import { AccessibleSeatPicker } from './seatmap/AccessibleSeatPicker';
 import { buildSectionShapes, pointInPolygon } from './seatmap/section-shapes';
 import {
+  computeRowEnds,
   drawSeatLayer,
   drawSectionLayer,
   mixColor,
@@ -59,10 +68,8 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 /** Por debajo de esto una butaca es un píxel de ruido: se pinta la sección. */
 const MIN_SEAT_PX = 3.5;
-/** A partir de aquí caben los números de butaca. */
-// Las etiquetas «E-4» solo caben sin encimarse con la butaca de la fila de al lado
-// a partir de ~28 px; antes se veían montadas sobre el plano al encuadrarlo.
-const LABEL_SEAT_PX = 28;
+/** La letra de fila (a los lados de cada fila) se lee desde butacas de ~11 px. */
+const ROW_LABEL_SEAT_PX = 11;
 /**
  * Selección por toque sólo cuando la butaca mide ≥24 px: es el mínimo de
  * objetivo táctil de WCAG 2.2 (2.5.8). Más alejado, tocar NAVEGA (acerca la
@@ -257,6 +264,9 @@ export function SeatMapViewer({
     const width = bounds.width * 0.42;
     return { x: bounds.minX + (bounds.width - width) / 2, y: bounds.minY - 34, width };
   }, [projected.stage, bounds]);
+  /** Fondo y tipo del escenario (cancha en estadios). Mapas viejos: barra de 20. */
+  const stageDepth = (stage as { depth?: number }).depth ?? 20;
+  const stageIsField = (stage as { kind?: string }).kind === 'field';
 
   /**
    * Encuadre: lo que de verdad se dibuja (butacas, zonas y escenario), no el
@@ -278,7 +288,7 @@ export function SeatMapViewer({
     for (const seat of seats) add(seat.x, seat.y);
     for (const shape of sectionShapes) for (const [x, y] of shape.points) add(x, y);
     add(stage.x, stage.y);
-    add(stage.x + stage.width, stage.y + 20);
+    add(stage.x + stage.width, stage.y + stageDepth);
     if (!Number.isFinite(minX)) return bounds;
     const pad = Math.max(seatPitch, 4);
     return {
@@ -287,12 +297,13 @@ export function SeatMapViewer({
       width: maxX - minX + pad * 2,
       height: maxY - minY + pad * 2,
     };
-  }, [seats, sectionShapes, stage, bounds, seatPitch]);
+  }, [seats, sectionShapes, stage, stageDepth, bounds, seatPitch]);
 
   /** Margen del encuadre según el ancho disponible. */
   const fitPadding = () => {
     const w = gestures.containerRef.current?.clientWidth ?? 800;
-    return w < 520 ? 16 : 32;
+    // En el teléfono los controles van en fila arriba: el plano se encuadra debajo de ellos.
+    return w < 520 ? { x: 16, top: 68, bottom: 44 } : { x: 32, top: 32, bottom: 32 };
   };
   /** Mientras el usuario no mueva el mapa, se reencuadra al cambiar el tamaño. */
   const autoFitRef = useRef(true);
@@ -527,8 +538,11 @@ export function SeatMapViewer({
   /** Firma del último pintado de la capa de secciones (para no repetirlo). */
   const sectionSigRef = useRef('');
 
+  const rowEnds = useMemo(() => computeRowEnds(seats, seatPitch), [seats, seatPitch]);
+
   /** Todo lo que necesita el frame, en un ref: el rAF no debe cerrar sobre el render. */
   const drawRef = useRef({
+    rowEnds,
     seats,
     grid,
     sectionPaints,
@@ -541,6 +555,7 @@ export function SeatMapViewer({
     accessibleOnly,
   });
   drawRef.current = {
+    rowEnds,
     seats,
     grid,
     sectionPaints,
@@ -585,7 +600,8 @@ export function SeatMapViewer({
       sectionSigRef.current = sig;
       lastPaintsRef.current = st.sectionPaints;
       drawSectionLayer(sectionCtx, size, view, st.sectionPaints, {
-        showLabels: !showSeats || seatPx < LABEL_SEAT_PX,
+        // Con butacas a la vista, el nombre de la zona estorba encima de ellas: va en la lista.
+        showLabels: !showSeats,
         faded: showSeats,
       });
     }
@@ -610,7 +626,8 @@ export function SeatMapViewer({
       conflictIndexes: conflictActive ? st.conflictIndexes : [],
       conflictPhase: (now % 1200) / 1200,
       accessibleOnly: st.accessibleOnly,
-      showLabels: seatPx >= LABEL_SEAT_PX,
+      showLabels: seatPx >= ROW_LABEL_SEAT_PX,
+      rowEnds: st.rowEnds,
     });
     // El latido del conflicto necesita frames continuos mientras dura.
     if (conflictActive) gesturesRef.current?.requestFrame();
@@ -1267,7 +1284,13 @@ export function SeatMapViewer({
         // El mapa es una superficie de manipulación directa: el navegador no
         // debe robar el gesto. La caja mide ≤58vh a propósito, para que quede
         // página alrededor por la que hacer scroll con el dedo.
-        style={{ touchAction: 'none' }}
+        style={
+          {
+            touchAction: 'none',
+            // Proporción del plano: en el teléfono la caja toma su alto y no deja medio marco vacío.
+            '--map-ratio': (fitBounds.height / Math.max(1, fitBounds.width)).toFixed(3),
+          } as CSSProperties
+        }
         tabIndex={0}
         // `application` porque las flechas aquí significan «desplazar el
         // mapa», no «leer la siguiente línea». La compra completa está
@@ -1276,12 +1299,6 @@ export function SeatMapViewer({
         aria-label="Mapa gráfico del recinto. Flechas para desplazar, más y menos para acercar, 0 para ver todo. Para elegir butaca con teclado o lector de pantalla, usa «Elegir butaca por lista», más abajo."
         onKeyDown={onMapKeyDown}
       >
-        {!compact ? (
-          <div className={styles.stageBanner}>
-            <span>Escenario</span>
-          </div>
-        ) : null}
-
         {/* Capa estructural inferior — pocos nodos, se queda en SVG. */}
         <svg
           className={styles.svg}
@@ -1291,31 +1308,80 @@ export function SeatMapViewer({
         >
           <defs>
             <linearGradient id="stageGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="100%" stopColor="#D9D4CC" />
+              <stop offset="0%" stopColor="#141414" />
+              <stop offset="100%" stopColor="#2A2622" />
+            </linearGradient>
+            <linearGradient id="fieldGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#14261B" />
+              <stop offset="100%" stopColor="#0F1D15" />
             </linearGradient>
           </defs>
           <g ref={svgBaseGroupRef}>
-            <rect
-              x={stage.x}
-              y={stage.y}
-              width={stage.width}
-              height={20}
-              rx={2}
-              fill="url(#stageGrad)"
-            />
-            {/* Un solo rótulo, dentro de la forma del escenario. */}
+            {stageIsField ? (
+              <g>
+                <rect
+                  x={stage.x}
+                  y={stage.y}
+                  width={stage.width}
+                  height={stageDepth}
+                  rx={10}
+                  fill="url(#fieldGrad)"
+                  stroke="rgba(255,255,255,0.18)"
+                  strokeWidth={2}
+                />
+                <line
+                  x1={stage.x + stage.width / 2}
+                  y1={stage.y + 6}
+                  x2={stage.x + stage.width / 2}
+                  y2={stage.y + stageDepth - 6}
+                  stroke="rgba(255,255,255,0.14)"
+                  strokeWidth={2}
+                />
+                <circle
+                  cx={stage.x + stage.width / 2}
+                  cy={stage.y + stageDepth / 2}
+                  r={Math.min(stage.width, stageDepth) * 0.14}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.14)"
+                  strokeWidth={2}
+                />
+              </g>
+            ) : (
+              <g>
+                <rect
+                  x={stage.x}
+                  y={stage.y}
+                  width={stage.width}
+                  height={stageDepth}
+                  rx={6}
+                  fill="url(#stageGrad)"
+                  stroke="rgba(166,138,107,0.55)"
+                  strokeWidth={1.5}
+                />
+                {/* Borde frontal del escenario: la línea dorada mira al público. */}
+                <rect
+                  x={stage.x + 4}
+                  y={stage.y + stageDepth - 4}
+                  width={stage.width - 8}
+                  height={3}
+                  rx={1.5}
+                  fill="#A68A6B"
+                />
+              </g>
+            )}
+            {/* Un solo rótulo, dentro de la forma. */}
             <text
               x={stage.x + stage.width / 2}
-              y={stage.y + 14}
+              y={stage.y + stageDepth / 2}
               textAnchor="middle"
+              dominantBaseline="central"
               fontFamily="Roboto, system-ui, sans-serif"
               fontWeight={600}
-              fontSize={11}
-              letterSpacing={2}
-              fill="#111113"
+              fontSize={Math.max(11, Math.min(22, stageDepth * 0.2))}
+              letterSpacing={3}
+              fill={stageIsField ? 'rgba(255,255,255,0.55)' : '#C9B59A'}
             >
-              ESCENARIO
+              {stageIsField ? 'CANCHA' : 'ESCENARIO'}
             </text>
             {projected.aisles.map((aisle) =>
               levelFilter !== 'ALL' && aisle.levelId && aisle.levelId !== levelFilter ? null : (

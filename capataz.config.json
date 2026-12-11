@@ -1,0 +1,35 @@
+{
+  "proyecto": "black-ticket",
+  "tipo": "tienda",
+  "url": "http://localhost:3040",
+  "rutas": [
+    "/",
+    "/events/noche-indie-cdmx",
+    "/events/concierto-demo-2026",
+    "/events/obra-clasica-gdl",
+    "/events/clasico-regio",
+    "/buscar",
+    "/artistas",
+    "/puntos-de-venta"
+  ],
+  "anchos": "todos",
+  "esperar": "main",
+  "idiomas": { "lista": ["es"] },
+  "excepciones": [],
+  "grupos": [
+    {
+      "nombre": "admin",
+      "tipo": "saas",
+      "url": "http://localhost:3001",
+      "rutas": ["/dashboard", "/events", "/season", "/artists", "/venues"],
+      "esperar": "body"
+    },
+    {
+      "nombre": "taquilla",
+      "tipo": "quiosco",
+      "url": "http://localhost:3002",
+      "rutas": ["/"],
+      "esperar": "body"
+    }
+  ]
+}

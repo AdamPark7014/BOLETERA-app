@@ -44,7 +44,7 @@ export type GestureController = {
   /** Encaja un rectángulo de mundo en el viewport. */
   fitRect: (
     rect: { minX: number; minY: number; width: number; height: number },
-    padding?: number,
+    padding?: number | FitPadding,
     animate?: boolean
   ) => boolean;
   /** Centra un punto de mundo, opcionalmente con una escala destino. */
@@ -52,6 +52,9 @@ export type GestureController = {
   /** Convierte coordenadas de cliente a mundo. */
   toWorld: (clientX: number, clientY: number) => { x: number; y: number } | null;
 };
+
+/** Margen del encuadre; `top` deja libre la franja de controles en el teléfono. */
+export type FitPadding = { x: number; top: number; bottom: number };
 
 const TAP_SLOP_PX = 9;
 const TAP_MAX_MS = 320;
@@ -184,13 +187,15 @@ export function useMapGestures(options: GestureOptions): GestureController {
   const fitRect = useCallback(
     (
       rect: { minX: number; minY: number; width: number; height: number },
-      padding = 28,
+      padding: number | FitPadding = 28,
       animate = false
     ) => {
       const el = containerRef.current;
       if (!el) return false;
-      const vw = el.clientWidth - padding * 2;
-      const vh = el.clientHeight - padding * 2;
+      const pad =
+        typeof padding === 'number' ? { x: padding, top: padding, bottom: padding } : padding;
+      const vw = el.clientWidth - pad.x * 2;
+      const vh = el.clientHeight - pad.top - pad.bottom;
       if (vw <= 0 || vh <= 0 || rect.width <= 0 || rect.height <= 0) return false;
       const scale = clampScale(Math.min(vw / rect.width, vh / rect.height));
       const cx = rect.minX + rect.width / 2;
@@ -199,7 +204,7 @@ export function useMapGestures(options: GestureOptions): GestureController {
         {
           scale,
           tx: el.clientWidth / 2 - cx * scale,
-          ty: el.clientHeight / 2 - cy * scale,
+          ty: pad.top + vh / 2 - cy * scale,
         },
         animate
       );

@@ -3,12 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
-## Estado actual (11-12-2026, 00:20)
+## Estado actual (11-12-2026, 01:20)
 
-- **En qué se va:** abonos de temporada. El hueco grave ya está cerrado (ver abajo); falta la compra en línea con
-  cobro real para el comprador.
-- **Qué sigue, en orden:** (1) abonos en línea con cobro, siguiendo el modelo de las membresías
-  (`MembershipCheckoutService`), (2) mapas 3D profesionales (hoy solo hay piezas a medias en
+- **En qué se va:** mapa del recinto. El 2D quedó rehecho (ver la entrada de las 01:20); sigue la vista 3D (desde
+  tu asiento, desde arriba y de lado), el editor de recintos sin código y las rondas del capataz por rol. Estudio de
+  líderes en `C:\dev\datos\proyectos-claude\black-ticket\estudio-lideres-2026-12-11\ESTUDIO.md` (20 mejoras).
+- **Qué sigue, en orden:** (1) vista 3D y rondas del capataz, (2) abonos en línea con cobro, siguiendo el modelo de
+  las membresías (`MembershipCheckoutService`), (3) mapas 3D profesionales (hoy solo hay piezas a medias en
   `packages/venue-engine/src/render`, del rescate del 22-11), (3) buscador con IA (funciona sin IA; el token de la
   puerta responde 401 porque la llave de Anthropic de la puerta está revocada desde el 21-11), (4) encargos
   Cumplimiento 2 y Puerta 2, (5) rondas por módulo y medición de carga de 5,000 y 20,000.
@@ -20,6 +21,24 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Espera a Adam:** decisión de taquilla (sin cargo por servicio o mismo precio final que la web); número real de
   WhatsApp de atención y horarios de taquilla por recinto (se capturan en el admin); llave nueva de Anthropic para la
   puerta de IA; permiso nuevo para cualquier despliegue o publicación (no se heredan). Nada está en producción.
+
+## 11-12-2026, 01:20 · claude-code · mapa 2D rehecho («estos mapas están de la patada»)
+
+- **Qué pidió Adam:** su captura de `/events/noche-indie-cdmx` mostraba butacas cuadradas, giradas y encimadas,
+  etiquetas encimadas, las 4 zonas a $793.80, medio mapa vacío y el escenario como una barra plana.
+- **Qué cambió:** plantilla de arena con abanico de 170° frente al escenario y una Pista al frente; escalón de precio
+  por zona (`priceRank`) que la siembra convierte en precios distintos; butacas redondas sin giro; letra de fila en
+  las orillas en vez de etiqueta por butaca; color por escalón de precio (mismo precio, mismo color); escenario con
+  profundidad y cancha verde en el estadio; en el teléfono el plano toma el alto de su contenido (sin hueco vacío).
+- **Prueba nueva:** `packages/venue-engine/scripts/smoke-template-spacing.cjs`, ahora en `pnpm test`: falla si dos
+  butacas de cualquier plantilla quedan a menos de 14 unidades o si una cae dentro del escenario (arena, arena de
+  18,000, teatro, estadio y festival: 0 encimadas).
+- **Verificado:** lint, formato, tipos y pruebas en verde; en el navegador a 1440 y 390 px contra la base demo
+  (Pista $1,020.60, Preferente y Platea $567.00, Laterales $425.88).
+- **Fuera de Git a propósito:** `packages/database/scripts/seed.ts` (precio por escalón y copia de `priceRank` y del
+  escenario al plano guardado). `capataz.config.json` en la raíz para las rondas.
+- **Pendiente:** revisar teatro, estadio y festival en el navegador; vista 3D; editor sin código con IA (la puerta da
+  401 hasta que haya llave nueva de Anthropic); rondas del capataz por rol. Nada desplegado.
 
 ## 11-12-2026, 00:20 · claude-code · proyecto «Black-Ticket» (cuenta nueva), relevo del otro proyecto
 
