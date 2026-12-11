@@ -383,7 +383,7 @@ function AuditoriaBody() {
           ) : null}
         </div>
       ) : (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} data-scroll-x>
           <table className={styles.table}>
             <thead>
               <tr>

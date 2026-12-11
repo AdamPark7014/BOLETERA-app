@@ -58,7 +58,7 @@
   overflow: hidden;
 
   @include bt.phone {
-    min-height: 72vh;
+    min-height: min(72vh, 640px);
   }
 }
 
@@ -424,7 +424,7 @@
 
 .cardMonth {
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -440,7 +440,7 @@
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(8px);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;

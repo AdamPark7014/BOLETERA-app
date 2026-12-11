@@ -166,6 +166,13 @@
   }
 }
 
+// El pie del sitio va fuera de la ficha: sin este aire, el último renglón quedaba bajo la barra de compra.
+:global(.app-shell):has(.fichaDock) {
+  @include bt.phone {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .fichaDock {
   display: none;
 

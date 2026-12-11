@@ -455,7 +455,7 @@ export function ScheduleTab({ eventId, onChanged, canWrite = true }: Props) {
             size="sm"
           />
         ) : (
-          <div className={styles.tableWrap} role="region" aria-label="Fases de venta">
+          <div className={styles.tableWrap} data-scroll-x role="region" aria-label="Fases de venta">
             <table className={styles.table}>
               <thead>
                 <tr>

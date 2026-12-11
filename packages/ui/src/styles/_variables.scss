@@ -511,6 +511,8 @@ $bt-ink-raised: string.unquote('#1A1A1A');
 $bt-ink-overlay: string.unquote('#242424');
 $bt-line: string.unquote('#26262A');
 $bt-line-strong: string.unquote('#34343A');
+// Borde de campos: 3:1 contra el fondo hundido (WCAG 1.4.11) para ver dónde se escribe.
+$bt-control-border: string.unquote('#75716A');
 $bt-text: string.unquote('#FFFFFF');
 $bt-text-secondary: string.unquote('#A8A29A');
 $bt-text-tertiary: string.unquote('#8C867E');
@@ -572,7 +574,9 @@ $bt-radius-xl: 24px;
 
 $bt-control-compra: 48px;
 $bt-control-taquilla: 56px;
-$bt-control-admin: 44px;
+// Escritorio con mouse: 40 px (Linear, Stripe y Odoo van de 32 a 40). Al tacto sube a $bt-control-touch.
+$bt-control-admin: 40px;
+$bt-control-touch: 48px;
 $bt-seat-target: 28px;
 $bt-status-height: 24px;
 $bt-dot: 6px;

@@ -245,7 +245,7 @@ function EsperaBody() {
                 </TicketButton>
               ) : null}
             </div>
-            <div className={styles.tableWrap} style={{ border: 0, maxHeight: 360 }}>
+            <div className={styles.tableWrap} data-scroll-x style={{ border: 0, maxHeight: 360 }}>
               <table className={styles.table}>
                 <thead>
                   <tr>

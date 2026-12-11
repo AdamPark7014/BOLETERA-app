@@ -93,7 +93,12 @@ export function PricingPanel({
             size="sm"
           />
         ) : (
-          <div className={styles.tableWrap} role="region" aria-label="Ofertas del evento">
+          <div
+            className={styles.tableWrap}
+            data-scroll-x
+            role="region"
+            aria-label="Ofertas del evento"
+          >
             <table className={styles.table}>
               <thead>
                 <tr>

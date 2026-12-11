@@ -109,7 +109,7 @@ function EventsBody() {
         </div>
       ) : null}
       {!loading && filtered.length > 0 ? (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} data-scroll-x>
           <table className={styles.table}>
             <thead>
               <tr>

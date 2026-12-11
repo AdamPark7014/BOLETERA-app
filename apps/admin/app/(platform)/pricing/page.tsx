@@ -571,7 +571,7 @@ function PreciosBody() {
                     </div>
                   ) : (
                     <>
-                      <div className={styles.tableWrap} style={{ maxHeight: 'none' }}>
+                      <div className={styles.tableWrap} data-scroll-x style={{ maxHeight: 'none' }}>
                         <table className={styles.table}>
                           <thead>
                             <tr>
@@ -703,7 +703,11 @@ function PreciosBody() {
                       {formatNumber(filteredPending.length)} en cola
                     </span>
                   </div>
-                  <div className={styles.tableWrap} style={{ border: 0, maxHeight: 'none' }}>
+                  <div
+                    className={styles.tableWrap}
+                    data-scroll-x
+                    style={{ border: 0, maxHeight: 'none' }}
+                  >
                     <table className={styles.table}>
                       <thead>
                         <tr>

@@ -24,7 +24,7 @@
   box-sizing: border-box;
   padding-inline: $space-3;
   background: $bt-ink-sunken;
-  border: 1px solid $bt-line-strong;
+  border: 1px solid $bt-control-border;
   border-radius: $bt-radius-m;
   transition:
     border-color var(--move-state, #{$bt-move-state}) $bt-ease,
@@ -51,8 +51,13 @@
 
 .admin {
   height: $bt-control-admin;
+
   font-size: $bt-body-sm-size;
   line-height: $bt-body-sm-line;
+
+  @media (pointer: coarse), (max-width: 640px) {
+    height: $bt-control-touch;
+  }
 }
 
 .money .input {
@@ -90,6 +95,7 @@
 
 .input {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
   margin: $space-0;
   padding: $space-0;
@@ -101,6 +107,11 @@
 
   &::placeholder {
     color: $bt-text-tertiary;
+  }
+
+  // En teléfono, 16 px: con menos, iPhone acerca la pantalla al tocar el campo.
+  @media (max-width: 640px), (pointer: coarse) {
+    font-size: 16px;
   }
 
   &:disabled {
@@ -124,4 +135,10 @@
 
 .error {
   color: $bt-danger;
+}
+
+// Taquilla: las etiquetas se leen de pie y de lejos (16 px como mínimo).
+.wrapper:has(.taquilla) .label {
+  font-size: 18px;
+  line-height: 24px;
 }

@@ -376,7 +376,7 @@ function CanalesBody() {
             Activos suman {total}%
           </span>
         </div>
-        <div className={styles.tableWrap} style={{ border: 0, maxHeight: 'none' }}>
+        <div className={styles.tableWrap} data-scroll-x style={{ border: 0, maxHeight: 'none' }}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -515,7 +515,11 @@ function CanalesBody() {
           {healthCards.length === 0 ? (
             <p className={styles.quiet}>Todavía no hay datos de salud para este evento.</p>
           ) : (
-            <div className={styles.tableWrap} style={{ border: 0, maxHeight: 'none' }}>
+            <div
+              className={styles.tableWrap}
+              data-scroll-x
+              style={{ border: 0, maxHeight: 'none' }}
+            >
               <table className={styles.table}>
                 <thead>
                   <tr>

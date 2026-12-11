@@ -220,7 +220,7 @@ export function CompliancePanel({ eventId, canWrite }: { eventId: string; canWri
           title="Lo que se publica"
           description="Precio TOTAL por sección, con cargos e IVA incluidos. Es lo que verá el comprador."
         />
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} data-scroll-x>
           <table className={styles.table}>
             <thead>
               <tr>

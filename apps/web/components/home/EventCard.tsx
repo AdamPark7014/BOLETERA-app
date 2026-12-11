@@ -40,7 +40,7 @@ export function EventCard({ event }: { event: CardEvent }) {
             src={img}
             alt=""
             fill
-            sizes="(max-width: 720px) 70vw, 280px"
+            sizes="(max-width: 720px) 90vw, 360px"
             className={styles.cardImg}
           />
         ) : (

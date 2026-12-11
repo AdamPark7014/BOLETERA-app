@@ -52,7 +52,7 @@ function Rail({ id, title, events }: { id: string; title: string; events: CardEv
           Ver todos
         </Link>
       </div>
-      <ul className={styles.rail}>
+      <ul className={styles.rail} data-scroll-x aria-label={title}>
         {events.map((event) => (
           <li key={event.id} className={styles.railItem}>
             <EventCard event={event} />

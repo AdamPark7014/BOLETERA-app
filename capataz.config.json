@@ -14,21 +14,68 @@
   ],
   "anchos": "todos",
   "esperar": "main",
-  "idiomas": { "lista": ["es"] },
+  "idiomas": {
+    "lista": ["es"]
+  },
   "excepciones": [],
   "grupos": [
+    {
+      "nombre": "comprador",
+      "tipo": "tienda",
+      "url": "http://localhost:3040",
+      "rutas": [
+        "/",
+        "/events/noche-indie-cdmx",
+        "/events/concierto-demo-2026",
+        "/events/obra-clasica-gdl",
+        "/events/clasico-regio",
+        "/buscar",
+        "/artistas",
+        "/puntos-de-venta"
+      ],
+      "esperar": "main",
+      "sesion": "no"
+    },
     {
       "nombre": "admin",
       "tipo": "saas",
       "url": "http://localhost:3001",
-      "rutas": ["/dashboard", "/events", "/season", "/artists", "/venues"],
+      "sesion": "C:/Users/adpoz/AppData/Local/capataz/sesiones/black-ticket-admin.json",
+      "rutas": [
+        "/dashboard",
+        "/events",
+        "/orders",
+        "/venues",
+        "/season",
+        "/artistas",
+        "/reports",
+        "/staff",
+        "/settings"
+      ],
+      "esperar": "body"
+    },
+    {
+      "nombre": "admin-entrada",
+      "tipo": "saas",
+      "url": "http://localhost:3001",
+      "sesion": "no",
+      "rutas": ["/login"],
       "esperar": "body"
     },
     {
       "nombre": "taquilla",
       "tipo": "quiosco",
       "url": "http://localhost:3002",
-      "rutas": ["/"],
+      "sesion": "C:/Users/adpoz/AppData/Local/capataz/sesiones/black-ticket-taquilla.json",
+      "rutas": ["/", "/venta", "/eventos", "/corte", "/willcall"],
+      "esperar": "body"
+    },
+    {
+      "nombre": "taquilla-entrada",
+      "tipo": "quiosco",
+      "url": "http://localhost:3002",
+      "sesion": "no",
+      "rutas": ["/login"],
       "esperar": "body"
     }
   ]

@@ -49,7 +49,7 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
             fill
             priority
             fetchPriority="high"
-            sizes="100vw"
+            sizes="(max-width: 720px) 240vw, 100vw"
             className={styles.heroImg}
           />
         ) : (

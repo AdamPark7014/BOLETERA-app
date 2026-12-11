@@ -312,7 +312,7 @@ function PagosBody() {
         </div>
       </div>
 
-      <div className={styles.tableWrap} style={{ maxHeight: 'none' }}>
+      <div className={styles.tableWrap} data-scroll-x style={{ maxHeight: 'none' }}>
         <table className={styles.table}>
           <thead>
             <tr>

@@ -236,7 +236,7 @@ function EquipoBody() {
               <TicketState kind="empty" align="start" title="Aún no hay nadie más en tu equipo" />
             ) : null}
             {people && people.length > 0 ? (
-              <div className={frame.tableWrap}>
+              <div className={frame.tableWrap} data-scroll-x>
                 <table className={frame.table}>
                   <thead>
                     <tr>
@@ -301,7 +301,7 @@ function EquipoBody() {
         <h2 className={frame.panelTitle} style={{ marginTop: 12 }}>
           Qué puede hacer cada rol
         </h2>
-        <div className={frame.tableWrap}>
+        <div className={frame.tableWrap} data-scroll-x>
           <table className={frame.table}>
             <thead>
               <tr>

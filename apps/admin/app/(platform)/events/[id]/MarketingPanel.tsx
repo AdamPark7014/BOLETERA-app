@@ -64,7 +64,7 @@ export function MarketingPanel({
             size="sm"
           />
         ) : (
-          <div className={styles.tableWrap} role="region" aria-label="Campañas">
+          <div className={styles.tableWrap} data-scroll-x role="region" aria-label="Campañas">
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -148,7 +148,7 @@ export function MarketingPanel({
               size="sm"
             />
           ) : (
-            <div className={styles.tableWrap} role="region" aria-label="Promociones">
+            <div className={styles.tableWrap} data-scroll-x role="region" aria-label="Promociones">
               <table className={styles.table}>
                 <thead>
                   <tr>

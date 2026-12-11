@@ -170,7 +170,12 @@ export function OverviewPanel({
             size="sm"
           />
         ) : (
-          <div className={styles.tableWrap} role="region" aria-label="Ventas por canal">
+          <div
+            className={styles.tableWrap}
+            data-scroll-x
+            role="region"
+            aria-label="Ventas por canal"
+          >
             <table className={styles.table}>
               <thead>
                 <tr>

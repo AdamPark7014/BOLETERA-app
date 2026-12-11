@@ -478,7 +478,11 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
                   : 'Ningún cliente coincide. Quita algún filtro.'}
               </p>
             ) : (
-              <div className={styles.tableWrap} style={{ border: 0, maxHeight: 'none' }}>
+              <div
+                className={styles.tableWrap}
+                data-scroll-x
+                style={{ border: 0, maxHeight: 'none' }}
+              >
                 <table className={styles.table}>
                   <thead>
                     <tr>

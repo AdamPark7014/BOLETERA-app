@@ -117,7 +117,12 @@ export function AccessPanel({ access, loading, error }: Props) {
                   size="sm"
                 />
               ) : (
-                <div className={styles.tableWrap} role="region" aria-label="Puntos de acceso">
+                <div
+                  className={styles.tableWrap}
+                  data-scroll-x
+                  role="region"
+                  aria-label="Puntos de acceso"
+                >
                   <table className={styles.table}>
                     <thead>
                       <tr>

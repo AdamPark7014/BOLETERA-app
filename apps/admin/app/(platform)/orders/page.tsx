@@ -351,7 +351,7 @@ function OrdersList({
           ) : null}
         </div>
       ) : (
-        <div className={`${styles.tableWrap} ${bt.block}`}>
+        <div className={`${styles.tableWrap} ${bt.block}`} data-scroll-x>
           <table className={styles.table} aria-label="Órdenes recientes">
             <thead>
               <tr>

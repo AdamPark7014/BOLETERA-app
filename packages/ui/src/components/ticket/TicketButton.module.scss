@@ -57,9 +57,14 @@
 
 .admin {
   height: $bt-control-admin;
+
   padding-inline: $space-3;
   font-size: $bt-body-sm-size;
   line-height: $bt-body-sm-line;
+
+  @media (pointer: coarse), (max-width: 640px) {
+    height: $bt-control-touch;
+  }
 }
 
 .fullWidth {
@@ -76,6 +81,15 @@
 
   &:active:not(:disabled) {
     background: $bt-gold-deep;
+  }
+}
+
+// Taquilla se lee de pie, de lejos y con luz de pasillo: dorado un tono más claro para 7:1 con el texto negro.
+.primary.taquilla {
+  background: #b39675;
+
+  &:hover:not(:disabled) {
+    background: #c0a584;
   }
 }
 

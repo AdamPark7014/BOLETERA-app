@@ -32,10 +32,24 @@
   height: 100vh;
   box-sizing: border-box;
   padding: 22px 14px;
-  overflow-y: auto;
+  overflow: hidden;
   background: var(--panel);
   border-right: 1px solid var(--line);
+}
+
+/* Solo el menú se desplaza; la tarjeta del usuario queda abajo, fuera del scroll (antes tapaba los últimos enlaces). */
+.indexScroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 0 6px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
+  scrollbar-color: var(--line-strong, #34343a) transparent;
 }
 
 .brandRow {
@@ -1557,10 +1571,9 @@ button.tabOn {
   border-color: var(--text-secondary);
 }
 
-/* La tarjeta del usuario queda fija abajo aunque el menú tenga scroll. */
+/* La tarjeta del usuario queda abajo, fuera de la zona que se desplaza. */
 .userCard {
-  position: sticky;
-  bottom: -22px;
+  flex: none;
   margin-bottom: -22px;
   padding: 16px 12px 22px;
   border: 0;

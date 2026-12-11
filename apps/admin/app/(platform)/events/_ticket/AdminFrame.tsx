@@ -210,50 +210,55 @@ export function AdminFrame({ children }: { children: ReactNode }) {
               </button>
             </div>
 
-            {sections.length > 0 ? (
-              <>
-                <p className={styles.groupLabel}>ORGANIZACIÓN</p>
-                <ul className={styles.navList}>
-                  {sections.map((group) => {
-                    const open = group.id === activeSection;
-                    const first = group.items[0]!;
-                    return (
-                      <li key={group.id}>
-                        <Link
-                          href={first.href}
-                          className={open ? styles.navCurrent : styles.navLink}
-                          aria-current={open && !eventId ? 'true' : undefined}
-                        >
-                          <span className={styles.navIcon} aria-hidden="true">
-                            <ShellIcon name={group.icon} size={17} />
-                          </span>
-                          {group.label}
-                        </Link>
-                        {open && group.items.length > 1 && !eventId ? (
-                          <ul className={styles.subList} aria-label={`Pantallas de ${group.label}`}>
-                            {group.items.map((item) => itemLink(item, true))}
-                          </ul>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            ) : (
-              <p className={styles.quiet}>
-                Tu rol no incluye pantallas del panel. Pide acceso a quien administra tu
-                organización.
-              </p>
-            )}
+            <div className={styles.indexScroll} data-scroll-y>
+              {sections.length > 0 ? (
+                <>
+                  <p className={styles.groupLabel}>ORGANIZACIÓN</p>
+                  <ul className={styles.navList}>
+                    {sections.map((group) => {
+                      const open = group.id === activeSection;
+                      const first = group.items[0]!;
+                      return (
+                        <li key={group.id}>
+                          <Link
+                            href={first.href}
+                            className={open ? styles.navCurrent : styles.navLink}
+                            aria-current={open && !eventId ? 'true' : undefined}
+                          >
+                            <span className={styles.navIcon} aria-hidden="true">
+                              <ShellIcon name={group.icon} size={17} />
+                            </span>
+                            {group.label}
+                          </Link>
+                          {open && group.items.length > 1 && !eventId ? (
+                            <ul
+                              className={styles.subList}
+                              aria-label={`Pantallas de ${group.label}`}
+                            >
+                              {group.items.map((item) => itemLink(item, true))}
+                            </ul>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              ) : (
+                <p className={styles.quiet}>
+                  Tu rol no incluye pantallas del panel. Pide acceso a quien administra tu
+                  organización.
+                </p>
+              )}
 
-            {ev ? (
-              <>
-                <p className={styles.groupLabel}>ESTE EVENTO</p>
-                <ul className={styles.navList}>
-                  {[...ev.main, ...ev.more].map((item) => itemLink(item))}
-                </ul>
-              </>
-            ) : null}
+              {ev ? (
+                <>
+                  <p className={styles.groupLabel}>ESTE EVENTO</p>
+                  <ul className={styles.navList}>
+                    {[...ev.main, ...ev.more].map((item) => itemLink(item))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
 
             <div className={styles.userCard}>
               <span className={styles.avatar} aria-hidden="true">

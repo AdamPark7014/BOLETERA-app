@@ -224,7 +224,7 @@ export function HomeHero({ slides, initialEventCount, headline, subcopy }: HomeH
                 fill
                 priority={i === 0}
                 fetchPriority={i === index ? 'high' : 'low'}
-                sizes="100vw"
+                sizes="(max-width: 720px) 240vw, 100vw"
                 quality={75}
                 unoptimized={!slide.src.startsWith('/')}
                 placeholder="blur"

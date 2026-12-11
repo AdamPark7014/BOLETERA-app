@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="7" fill="#000"/>
+  <path d="M7 10.5a1.5 1.5 0 0 1 1.5-1.5h15a1.5 1.5 0 0 1 1.5 1.5v2.6a2.9 2.9 0 0 0 0 5.8v2.6a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 21.5v-2.6a2.9 2.9 0 0 0 0-5.8z" fill="#A68A6B"/>
+  <path d="M19 10.5v11" stroke="#000" stroke-width="1.2" stroke-dasharray="1.6 1.4"/>
+  <text x="13" y="19.6" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="9" fill="#000">B</text>
+</svg>

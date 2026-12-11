@@ -174,7 +174,12 @@ export function InventoryPanel({
             size="sm"
           />
         ) : (
-          <div className={styles.tableWrap} role="region" aria-label="Zonas de inventario">
+          <div
+            className={styles.tableWrap}
+            data-scroll-x
+            role="region"
+            aria-label="Zonas de inventario"
+          >
             <table className={styles.table}>
               <thead>
                 <tr>

@@ -140,11 +140,13 @@
 }
 
 .barLabel {
-  height: 22px;
+  box-sizing: border-box;
+  height: 24px;
   padding-top: 6px;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 18px;
   text-align: center;
   white-space: nowrap;
 }

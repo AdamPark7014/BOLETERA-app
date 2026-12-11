@@ -227,7 +227,11 @@ function ReportesBody() {
           <p className={styles.quiet}>No hubo órdenes cobradas en los últimos 30 días.</p>
         ) : null}
         {rows.length > 0 ? (
-          <div className={styles.tableWrap} style={{ border: 0, background: 'transparent' }}>
+          <div
+            className={styles.tableWrap}
+            data-scroll-x
+            style={{ border: 0, background: 'transparent' }}
+          >
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -285,7 +289,11 @@ function ReportesBody() {
           <p className={styles.quiet}>Ningún recinto tiene plano con rutas de salida todavía.</p>
         ) : null}
         {venues && venues.length > 0 ? (
-          <div className={styles.tableWrap} style={{ border: 0, background: 'transparent' }}>
+          <div
+            className={styles.tableWrap}
+            data-scroll-x
+            style={{ border: 0, background: 'transparent' }}
+          >
             <table className={styles.table}>
               <thead>
                 <tr>

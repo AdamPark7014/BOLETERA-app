@@ -129,7 +129,7 @@ function RefundsBody() {
         {refunds.length === 0 ? (
           <p className={styles.quiet}>No hay devoluciones registradas.</p>
         ) : (
-          <div className={styles.tableWrap} style={{ border: 0, maxHeight: 'none' }}>
+          <div className={styles.tableWrap} data-scroll-x style={{ border: 0, maxHeight: 'none' }}>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -169,7 +169,7 @@ function RefundsBody() {
           <p className={styles.quiet}>No hay transferencias.</p>
         ) : null}
         {transfers.length > 0 ? (
-          <div className={styles.tableWrap} style={{ border: 0, maxHeight: 'none' }}>
+          <div className={styles.tableWrap} data-scroll-x style={{ border: 0, maxHeight: 'none' }}>
             <table className={styles.table}>
               <thead>
                 <tr>
