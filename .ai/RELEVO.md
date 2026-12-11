@@ -3,7 +3,15 @@
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-11
 - **Rama:** main
-- **Tarea:** Mapa 2D rehecho (abanico, precios por escalón, butacas redondas, prueba de choques). Bitácora en `BITACORA.md`.
+- **Tarea:** Mapa 2D, vista 3D con vistas y editor de recintos con IA. Bitácora en `BITACORA.md`.
+
+## 11-12-2026 (claude-code): vista 3D y editor con IA
+
+- 3D (`33617b3`): `reactStrictMode: false` en web (r3f perdía WebGL al remontar en desarrollo), luces locales,
+  vistas Libre/Arriba/De lado/Sentarme en `Venue3DViewer.tsx`, mismos tonos que el 2D.
+- Editor (`aa92593`): `venue-layout/venue-ai.ts` (Claude por la puerta, JSON acotado) con respaldo en
+  `suggestTemplateFromPrompt`; teatro escalable por aforo y zonas. La puerta da 401 hasta que Adam ponga la llave.
+- **Pendiente:** festival con aforo fijo y Pista GA como butacas; rondas del capataz por rol; abonos con cobro.
 
 ## 11-12-2026 (claude-code): mapa 2D rehecho
 
