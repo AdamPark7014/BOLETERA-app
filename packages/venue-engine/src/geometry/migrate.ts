@@ -144,6 +144,11 @@ function hydrateSection(
     name: String(raw.name || `Sección ${index + 1}`),
     slug: String(raw.slug || `sec-${index}`),
     color: String(raw.color || '#486581'),
+    // Escalón de precio de la plantilla (1 = la más cara); se perdía al normalizar.
+    priceRank:
+      Number.isInteger(Number(raw.priceRank)) && Number(raw.priceRank) > 0
+        ? Number(raw.priceRank)
+        : undefined,
     shape:
       raw.shape && typeof raw.shape === 'object'
         ? (raw.shape as SeatMapSection['shape'])
@@ -182,6 +187,9 @@ function hydrateVenue(raw: unknown): SeatMapVenueMeta | undefined {
       width: Number(st.width) || 200,
       rotation: st.rotation != null ? Number(st.rotation) : undefined,
       elevation: st.elevation != null ? Number(st.elevation) : undefined,
+      // Fondo y tipo (escenario o cancha): sin esto el visor pintaba una barra de 20.
+      depth: Number(st.depth) > 0 ? Number(st.depth) : undefined,
+      kind: st.kind === 'field' || st.kind === 'stage' ? st.kind : undefined,
     };
   }
   if (Array.isArray(o.obstacles)) {

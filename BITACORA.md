@@ -22,6 +22,19 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   WhatsApp de atención y horarios de taquilla por recinto (se capturan en el admin); llave nueva de Anthropic para la
   puerta de IA; permiso nuevo para cualquier despliegue o publicación (no se heredan). Nada está en producción.
 
+## 11-12-2026, 01:45 · claude-code · estadio, teatro y festival revisados en el navegador
+
+- **Estadio:** la cancha no se veía (el visor la convertía en una barra de «ESCENARIO») porque `migrate.ts` tiraba
+  el fondo y el tipo del escenario al normalizar; ya los conserva, y también el escalón de precio de cada zona.
+  Las tribunas ahora rodean la cancha con la fila A junto a ella; lados largos = Preferente (más caros), detrás de
+  las porterías = Cabecera (más baratos).
+- **Festival:** todas las butacas salían apagadas porque la siembra no guardaba ese plano y los boletos quedaban sin
+  butaca. Ahora la siembra guarda «Layout Festival» como plano inactivo en Arena CDMX y Arena Monterrey (solo la
+  siembra local, fuera de Git).
+- **Teatro:** bien (palcos a los lados, luneta y balcón).
+- **Prueba de choques:** ahora también falla si una butaca cae dentro de la cancha.
+- **Verificado:** lint, formato, tipos y pruebas en verde; capturas de los tres recintos a 800 px.
+
 ## 11-12-2026, 01:20 · claude-code · mapa 2D rehecho («estos mapas están de la patada»)
 
 - **Qué pidió Adam:** su captura de `/events/noche-indie-cdmx` mostraba butacas cuadradas, giradas y encimadas,

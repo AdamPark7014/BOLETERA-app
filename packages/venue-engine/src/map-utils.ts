@@ -55,7 +55,7 @@ export function computeMapBounds(map: SeatMapData, padding = 24): SeatMapBounds 
     minX = Math.min(minX, st.x);
     minY = Math.min(minY, st.y);
     maxX = Math.max(maxX, st.x + st.width);
-    maxY = Math.max(maxY, st.y + 40);
+    maxY = Math.max(maxY, st.y + (st.depth ?? 40));
   }
   minX -= padding;
   minY -= padding;

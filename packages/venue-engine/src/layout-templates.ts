@@ -74,7 +74,7 @@ const RANK_BY_NAME: [RegExp, number][] = [
   [/^(vip|palco)/i, 1],
   [/^(luneta|preferente)/i, 2],
   [/^(platea|pista)/i, 3],
-  [/^(lateral|tribuna|balc)/i, 4],
+  [/^(lateral|tribuna|balc|cabecera)/i, 4],
 ];
 
 function pack(sections: SeatMapSection[], stage?: StageSpec | number): SeatMapData {
@@ -419,65 +419,64 @@ export function generateStadiumTemplate(opts: TemplateOptions = {}): SeatMapData
   const shares = [0.3, 0.3, 0.2, 0.2] as const;
   const grids = shares.map((share, i) =>
     gridForCapacity(Math.round(capacity * share), {
-      // Norte/Sur son anchas y poco profundas; Este/Oeste al revés.
-      aspect: i < 2 ? 4.5 : 1.4,
+      // Las cuatro tribunas corren a lo largo de su lado de la cancha: anchas y poco profundas.
+      aspect: i < 2 ? 4.5 : 2.4,
     })
   );
 
-  const northWidth = grids[0].cols * seatPitch;
-  const northDepth = grids[0].rows * rowPitch;
-  const sideDepth = grids[2].rows * rowPitch;
-  const sideWidth = grids[2].cols * seatPitch;
-
-  // El campo se dimensiona a partir de la tribuna más ancha para que las
-  // laterales no se solapen con las de fondo.
-  const fieldWidth = Math.max(northWidth, 600);
-  const fieldHeight = Math.max(sideDepth, 400);
+  const longWidth = (Math.max(grids[0].cols, grids[1].cols) - 1) * seatPitch;
+  const endWidth = (Math.max(grids[2].cols, grids[3].cols) - 1) * seatPitch;
+  // La cancha es más larga que la tribuna lateral más ancha, y más alta que la de cabecera.
+  const fieldWidth = Math.max(longWidth + seatPitch * 2, 600);
+  const fieldHeight = Math.max(endWidth + seatPitch * 2, 400);
+  const gap = 56; // del borde de la cancha a la primera fila
   const cx = 200 + fieldWidth / 2;
-  const northY = 120;
-  const fieldTop = northY + northDepth + 60;
+  const fieldTop = 120 + Math.max(grids[0].rows, 1) * rowPitch + gap;
   const fieldBottom = fieldTop + fieldHeight;
+  const cy = fieldTop + fieldHeight / 2;
 
+  // La fila A siempre queda junto a la cancha y las demás se alejan (yaw gira el bloque).
+  // Lados largos = preferente; detrás de las porterías = cabecera, más barata.
   const defs = [
     {
       slug: 'norte',
-      name: 'Tribuna Norte',
+      name: 'Preferente Norte',
       color: '#22c55e',
-      origin: { x: cx, y: northY },
+      origin: { x: cx, y: fieldTop - gap },
       rows: grids[0].rows,
       cols: grids[0].cols,
-      facing: 0,
+      yaw: 180,
       elev: 0,
     },
     {
       slug: 'sur',
-      name: 'Tribuna Sur',
+      name: 'Preferente Sur',
       color: '#e11d48',
-      origin: { x: cx, y: fieldBottom + 60 },
+      origin: { x: cx, y: fieldBottom + gap },
       rows: grids[1].rows,
       cols: grids[1].cols,
-      facing: 180,
+      yaw: 0,
       elev: 0,
     },
     {
       slug: 'este',
-      name: 'Preferente Este',
+      name: 'Cabecera Este',
       color: '#38bdf8',
-      origin: { x: cx + fieldWidth / 2 + 80 + sideWidth / 2, y: fieldTop },
+      origin: { x: cx + fieldWidth / 2 + gap, y: cy },
       rows: grids[2].rows,
       cols: grids[2].cols,
-      facing: -90,
-      elev: 40,
+      yaw: -90,
+      elev: 0,
     },
     {
       slug: 'oeste',
-      name: 'Preferente Oeste',
+      name: 'Cabecera Oeste',
       color: '#f59e0b',
-      origin: { x: cx - fieldWidth / 2 - 80 - sideWidth / 2, y: fieldTop },
+      origin: { x: cx - fieldWidth / 2 - gap, y: cy },
       rows: grids[3].rows,
       cols: grids[3].cols,
-      facing: 90,
-      elev: 40,
+      yaw: 90,
+      elev: 0,
     },
   ] as const;
 
@@ -493,19 +492,18 @@ export function generateStadiumTemplate(opts: TemplateOptions = {}): SeatMapData
       seatPitch,
       rowPitch,
       rake,
-      yaw: 0,
+      yaw: d.yaw,
       elevation: d.elev,
-      tier: di < 2 ? 'standard' : 'premium',
+      tier: di < 2 ? 'premium' : 'standard',
       skipColumns: skip,
     };
     const seats = generateBlock({
       ...block,
-      facing: d.facing,
       idPrefix: `${prefix}-${d.slug}`,
       numbering,
     }).map((s) => ({
       ...s,
-      tier: di < 2 ? ((s.row?.charCodeAt(0) ?? 65) < 67 ? 'premium' : 'standard') : 'premium',
+      tier: di < 2 ? 'premium' : 'standard',
     }));
     return {
       id: `${prefix}-sec-${d.slug}`,

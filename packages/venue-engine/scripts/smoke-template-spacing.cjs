@@ -35,8 +35,7 @@ for (const [name, gen] of CASES) {
           const d = Math.hypot(o.x - s.x, o.y - s.y);
           if (d < MIN_GAP) {
             close++;
-            if (!example)
-              example = `${o.sec}/${o.label} y ${s.sec}/${s.label} a ${d.toFixed(1)}`;
+            if (!example) example = `${o.sec}/${o.label} y ${s.sec}/${s.label} a ${d.toFixed(1)}`;
           }
         }
       }
@@ -47,7 +46,7 @@ for (const [name, gen] of CASES) {
   }
   const st = map.venue?.stage;
   let inStage = 0;
-  if (st && st.kind !== 'field') {
+  if (st) {
     const depth = st.depth ?? st.height ?? 0;
     for (const s of seats) {
       if (s.x > st.x && s.x < st.x + st.width && s.y > st.y && s.y < st.y + depth) inStage++;
@@ -55,7 +54,7 @@ for (const [name, gen] of CASES) {
   }
   const ok = close === 0 && inStage === 0 && seats.length > 0;
   console.log(
-    `${ok ? 'OK  ' : 'FAIL'} ${name}: ${seats.length} butacas, ${close} encimadas, ${inStage} en el escenario${example ? ` (p. ej. ${example})` : ''}`,
+    `${ok ? 'OK  ' : 'FAIL'} ${name}: ${seats.length} butacas, ${close} encimadas, ${inStage} en el escenario o la cancha${example ? ` (p. ej. ${example})` : ''}`
   );
   if (!ok) failed++;
 }
