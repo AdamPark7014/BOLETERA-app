@@ -1,6 +1,8 @@
 .wrap {
   display: flex;
   flex-direction: column;
+  // El alto del plano se calcula con el ancho de esta caja (cqw).
+  container-type: inline-size;
   gap: var(--bl-space-2);
   color: var(--bl-text-inverse);
   // Nada por debajo de 12 px en la compra (legibilidad).
@@ -329,13 +331,12 @@
 
 .viewport {
   position: relative;
-  height: min(58vh, 480px);
-  min-height: 320px;
+  // Alto = ancho × proporción del plano + el margen de los controles: sin medio marco vacío.
+  height: clamp(320px, calc(100cqw * var(--map-ratio, 0.6) + 80px), min(62vh, 560px));
 
   @media (max-width: 519px) {
-    // Ancho del plano × su proporción + la franja de controles y el pie.
-    height: clamp(300px, calc((100vw - 72px) * var(--map-ratio, 0.6) + 128px), 58vh);
-    min-height: 0;
+    // En el teléfono los controles van arriba en fila: más margen.
+    height: clamp(300px, calc((100cqw - 32px) * var(--map-ratio, 0.6) + 124px), 58vh);
   }
   overflow: hidden;
   // Superficie de manipulación directa: el navegador no puede quedarse el
@@ -617,7 +618,8 @@
   .viewport {
     border: 0;
     background: transparent;
-    height: min(62vh, 560px);
+    // Mismo cálculo que el visor completo: el alto sigue la forma del plano.
+    height: clamp(260px, calc(100cqw * var(--map-ratio, 0.6) + 72px), min(62vh, 560px));
   }
 
   .focus {
@@ -631,11 +633,10 @@
     padding: 0 16px 8px;
   }
 
-  // En el teléfono la caja alta y angosta dejaba el plano diminuto con aire arriba y abajo.
-  @media (max-width: 720px) {
+  // En el teléfono los controles van en fila arriba: más margen, y nunca más de medio teléfono.
+  @media (max-width: 519px) {
     .viewport {
-      height: min(46vh, 300px);
-      min-height: 240px;
+      height: clamp(240px, calc((100cqw - 32px) * var(--map-ratio, 0.6) + 112px), 52vh);
     }
   }
 }

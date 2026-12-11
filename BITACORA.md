@@ -22,6 +22,16 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   WhatsApp de atención y horarios de taquilla por recinto (se capturan en el admin); llave nueva de Anthropic para la
   puerta de IA; permiso nuevo para cualquier despliegue o publicación (no se heredan). Nada está en producción.
 
+## 11-12-2026, 02:10 · claude-code · pulido del mapa: tamaño de butacas, alto del plano, pasillos
+
+- El tamaño de butaca se calculaba por área y en el estadio salía tan grande que se tocaban; ahora se mide el paso
+  real entre vecinas (`measureSeatPitch`). Letras de fila: ya no se saltan una sí y una no.
+- El alto del plano sigue su forma (ancho × proporción) en escritorio y teléfono, también en la ficha del evento.
+- Pasillos del estadio repartidos parejo (bloques simétricos).
+- Capturas de los cuatro recintos: `C:\dev\datos\proyectos-claude\black-ticket\capturas-mapa-2026-12-11`.
+- Notado, no tocado: la Pista GA del festival se dibuja como butacas numeradas con fila «GA»; lo correcto es un
+  área de pie con cupo. La «N» que tapa la orilla del precio en el teléfono es el indicador de Next en desarrollo.
+
 ## 11-12-2026, 01:45 · claude-code · estadio, teatro y festival revisados en el navegador
 
 - **Estadio:** la cancha no se veía (el visor la convertía en una barra de «ESCENARIO») porque `migrate.ts` tiraba

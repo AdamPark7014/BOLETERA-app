@@ -482,7 +482,11 @@ export function generateStadiumTemplate(opts: TemplateOptions = {}): SeatMapData
 
   const sections: SeatMapSection[] = defs.map((d, di) => {
     // Pasillo cada 14 butacas: recorrido máximo razonable hasta salir de la fila.
-    const skip = Array.from({ length: d.cols }, (_, c) => c).filter((c) => c > 0 && c % 15 === 0);
+    // Pasillos repartidos parejo (uno cada ~15 butacas), para que los bloques salgan simétricos.
+    const aisles = Math.floor((d.cols - 1) / 15);
+    const skip = Array.from({ length: aisles }, (_, k) =>
+      Math.round(((k + 1) * (d.cols - 1)) / (aisles + 1))
+    );
     const block: SeatMapBlock = {
       id: `${prefix}-${d.slug}`,
       label: d.name,

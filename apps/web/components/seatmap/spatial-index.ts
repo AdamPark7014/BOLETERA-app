@@ -41,6 +41,49 @@ export function estimateSeatPitch(seatCount: number, bounds: Bounds): number {
   return Math.min(Math.max(pitch, 4), 120);
 }
 
+/**
+ * Paso real entre butacas vecinas: mediana de la distancia al vecino más cercano en una muestra.
+ * La estimación por área se pasa de largo en recintos con mucho hueco (cancha, pista), y con ella
+ * las butacas se pintaban tan grandes que se tocaban.
+ */
+export function measureSeatPitch(
+  seats: readonly PointLike[],
+  fallback: number,
+  sample = 400
+): number {
+  if (seats.length < 2) return fallback;
+  const cell = Math.max(fallback, 1);
+  const grid = new Map<string, number[]>();
+  for (let i = 0; i < seats.length; i++) {
+    const k = `${Math.floor(seats[i].x / cell)}:${Math.floor(seats[i].y / cell)}`;
+    const list = grid.get(k);
+    if (list) list.push(i);
+    else grid.set(k, [i]);
+  }
+  const step = Math.max(1, Math.floor(seats.length / sample));
+  const dists: number[] = [];
+  for (let i = 0; i < seats.length; i += step) {
+    const a = seats[i];
+    const cx = Math.floor(a.x / cell);
+    const cy = Math.floor(a.y / cell);
+    let best = Infinity;
+    for (let gx = cx - 1; gx <= cx + 1; gx++) {
+      for (let gy = cy - 1; gy <= cy + 1; gy++) {
+        for (const j of grid.get(`${gx}:${gy}`) ?? []) {
+          if (j === i) continue;
+          const d = Math.hypot(seats[j].x - a.x, seats[j].y - a.y);
+          if (d > 0 && d < best) best = d;
+        }
+      }
+    }
+    if (Number.isFinite(best)) dists.push(best);
+  }
+  if (!dists.length) return fallback;
+  dists.sort((x, y) => x - y);
+  const median = dists[Math.floor(dists.length / 2)];
+  return Math.min(Math.max(median, 4), 120);
+}
+
 export function buildSeatGrid(seats: readonly PointLike[], bounds: Bounds): SeatGrid {
   // ~64 butacas por celda: suficiente para que el hit-test mire poco y para que
   // el culling no tenga que recorrer miles de celdas vacías.

@@ -38,6 +38,7 @@ import {
 import {
   buildSeatGrid,
   estimateSeatPitch,
+  measureSeatPitch,
   findNearestSeat,
   type SeatGrid,
 } from './seatmap/spatial-index';
@@ -252,7 +253,10 @@ export function SeatMapViewer({
     return m;
   }, [seats]);
 
-  const seatPitch = useMemo(() => estimateSeatPitch(seats.length, bounds), [seats.length, bounds]);
+  const seatPitch = useMemo(
+    () => measureSeatPitch(seats, estimateSeatPitch(seats.length, bounds)),
+    [seats, bounds]
+  );
   const grid: SeatGrid = useMemo(() => buildSeatGrid(seats, bounds), [seats, bounds]);
   const sectionShapes = useMemo(
     () => buildSectionShapes(map.sections, seats, seatPitch),

@@ -364,7 +364,7 @@ export function computeRowEnds(seats: readonly RenderSeat[], seatPitch: number):
       if (crowded(x, y, first.sectionId)) continue;
       const k = keyOf(x, y);
       const nearLabel = (placed.get(k) ?? []).some(
-        (p) => Math.hypot(p.x - x, p.y - y) < seatPitch * 0.8
+        (p) => Math.hypot(p.x - x, p.y - y) < seatPitch * 0.6
       );
       if (nearLabel) continue;
       const point = { x, y, label };
