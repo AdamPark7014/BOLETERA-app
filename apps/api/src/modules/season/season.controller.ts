@@ -4,22 +4,12 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { OrgAccessGuard } from '../auth/org-access.guard';
-import { SeasonService, type SeasonPassWrite } from './season.service';
+import { SeasonService, type SeasonPassSale, type SeasonPassWrite } from './season.service';
 
 @ApiTags('Season / Abonos')
 @Controller('season')
 export class SeasonController {
   constructor(private season: SeasonService) {}
-
-  @Post('purchase/:seasonPassId')
-  @ApiOperation({ summary: 'Purchase season pass (demo completes immediately)' })
-  purchase(
-    @Param('seasonPassId') seasonPassId: string,
-    @Body()
-    body: { buyerEmail: string; buyerName: string; quantity?: number; seatSection?: string }
-  ) {
-    return this.season.purchase(seasonPassId, body);
-  }
 
   @Post('org/:orgId')
   @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
@@ -65,5 +55,20 @@ export class SeasonController {
     @Request() req: { user?: { sub?: string } }
   ) {
     return this.season.update(orgId, passId, body, req.user?.sub);
+  }
+
+  /** Venta en mostrador: la registra el personal que cobró; no hay compra pública sin cobro. */
+  @Post('org/:orgId/:passId/sell')
+  @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
+  @Roles('ADMIN', 'SUPER_ADMIN', 'TAQUILLA', 'TAQUILLA_SUPERVISOR', 'TAQUILLA_ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Sell season pass at the counter (paid at the box office)' })
+  sell(
+    @Param('orgId') orgId: string,
+    @Param('passId') passId: string,
+    @Body() body: SeasonPassSale,
+    @Request() req: { user?: { sub?: string } }
+  ) {
+    return this.season.sellAtCounter(orgId, passId, body ?? {}, req.user?.sub);
   }
 }

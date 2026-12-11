@@ -1,9 +1,21 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-11-29
+- **Fecha:** 2026-12-11
 - **Rama:** main
-- **Tarea:** Lote 2 frente a Eticket: tipos de comprador (descuento por zona) y página por artista
+- **Tarea:** Relevo al proyecto nuevo, demo sin Docker y cierre del hueco de abonos. Bitácora en `BITACORA.md`.
+
+## 11-12-2026 (claude-code): abonos sin compra pública y demo sin Docker
+
+- `POST /season/purchase/:id` (público, COMPLETED sin cobro, cupo leído fuera de la transacción) se quitó. Ahora
+  `POST /season/org/:orgId/:passId/sell` con `JwtAuthGuard + RolesGuard + OrgAccessGuard`, roles ADMIN, SUPER_ADMIN,
+  TAQUILLA, TAQUILLA_SUPERVISOR, TAQUILLA_ADMIN; `SeasonService.sellAtCounter` valida con `validateSale` (1–20),
+  verifica que el abono sea de la organización, toma cupo con `updateMany` condicionado (`soldQuantity <= max - qty`,
+  409 si no) y audita `SEASON_PASS_SOLD_AT_COUNTER`. Pruebas en `season.service.spec.ts`. Ningún cliente usaba la ruta.
+- **Pendiente:** compra en línea del comprador con cobro (PENDING → cobro externo como `MembershipCheckoutService`,
+  handler `season` en `registerExternalCharge`, vencimiento que libere cupo); botón de venta en taquilla/admin.
+- **Demo sin Docker:** base `blackticket_demo` en el Postgres 17 nativo (5432), `prender.ps1` en
+  `C:\dev\temporal\boletera-demo\sin-docker`. Sin Redis (Bull no procesa; el reto antibots no se puede emitir).
 
 ## 29-11-2026 (claude-code): tipos de comprador y artistas
 

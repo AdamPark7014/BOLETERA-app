@@ -160,37 +160,100 @@ export class SeasonService {
     });
   }
 
-  async purchase(
+  /**
+   * Venta de abono en mostrador: la registra personal de la organización que cobró en caja.
+   * Antes era una ruta pública que marcaba el abono como pagado sin sesión ni cobro, y el cupo
+   * se revisaba fuera de la transacción (dos ventas a la vez podían pasarse del máximo).
+   */
+  async sellAtCounter(
+    orgId: string,
     seasonPassId: string,
-    data: { buyerEmail: string; buyerName: string; quantity?: number; seatSection?: string }
+    data: SeasonPassSale,
+    sellerId?: string
   ) {
+    const sale = validateSale(data);
     const pass = await this.prisma.seasonPass.findUnique({ where: { id: seasonPassId } });
-    if (!pass?.active) throw new NotFoundException('Season pass not found');
-    const qty = data.quantity ?? 1;
-    if (pass.soldQuantity + qty > pass.maxQuantity) {
-      throw new BadRequestException('Season pass sold out');
+    if (!pass || pass.organizationId !== orgId || !pass.active) {
+      throw new NotFoundException('Abono no encontrado');
     }
 
     const purchase = await this.prisma.$transaction(async (tx) => {
-      await tx.seasonPass.update({
-        where: { id: seasonPassId },
-        data: { soldQuantity: { increment: qty } },
+      // Incremento condicionado: solo una venta gana el último lugar.
+      const taken = await tx.seasonPass.updateMany({
+        where: {
+          id: seasonPassId,
+          active: true,
+          soldQuantity: { lte: pass.maxQuantity - sale.quantity },
+        },
+        data: { soldQuantity: { increment: sale.quantity } },
+      });
+      if (taken.count !== 1) throw new ConflictException('Ya no quedan abonos suficientes');
+      const buyer = await tx.user.findUnique({
+        where: { email: sale.buyerEmail },
+        select: { id: true },
       });
       return tx.seasonPassPurchase.create({
         data: {
           seasonPassId,
-          buyerEmail: data.buyerEmail.toLowerCase(),
-          buyerName: data.buyerName,
-          quantity: qty,
-          totalAmount: Number(pass.price) * qty,
+          userId: buyer?.id ?? null,
+          buyerEmail: sale.buyerEmail,
+          buyerName: sale.buyerName,
+          quantity: sale.quantity,
+          totalAmount: new Prisma.Decimal(pass.price).mul(sale.quantity),
           status: 'COMPLETED',
-          seatSection: data.seatSection,
+          seatSection: sale.seatSection,
         },
       });
     });
 
+    await this.audit
+      .log({
+        userId: sellerId,
+        action: 'SEASON_PASS_SOLD_AT_COUNTER',
+        entityType: 'SeasonPass',
+        entityId: seasonPassId,
+        organizationId: orgId,
+        metadata: { purchaseId: purchase.id, quantity: sale.quantity },
+      })
+      .catch(() => undefined);
     return purchase;
   }
+}
+
+export type SeasonPassSale = {
+  buyerEmail?: unknown;
+  buyerName?: unknown;
+  quantity?: unknown;
+  seatSection?: unknown;
+};
+
+/** Tope por venta en mostrador; un grupo mayor se registra en varias ventas. */
+export const MAX_SEASON_PASSES_PER_SALE = 20;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function validateSale(data: SeasonPassSale) {
+  const buyerEmail =
+    typeof data.buyerEmail === 'string' ? data.buyerEmail.trim().toLowerCase() : '';
+  if (!EMAIL_RE.test(buyerEmail))
+    throw new BadRequestException('El correo del comprador no es válido');
+  const buyerName = typeof data.buyerName === 'string' ? data.buyerName.trim() : '';
+  if (!buyerName) throw new BadRequestException('Falta el nombre del comprador');
+  const quantity = data.quantity === undefined ? 1 : data.quantity;
+  if (
+    typeof quantity !== 'number' ||
+    !Number.isInteger(quantity) ||
+    quantity < 1 ||
+    quantity > MAX_SEASON_PASSES_PER_SALE
+  ) {
+    throw new BadRequestException(
+      `La cantidad debe ser un número entero de 1 a ${MAX_SEASON_PASSES_PER_SALE}`
+    );
+  }
+  const seatSection =
+    typeof data.seatSection === 'string' && data.seatSection.trim()
+      ? data.seatSection.trim()
+      : null;
+  return { buyerEmail, buyerName, quantity, seatSection };
 }
 
 export type SeasonPassWrite = {

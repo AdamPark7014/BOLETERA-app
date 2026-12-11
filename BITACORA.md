@@ -1,0 +1,49 @@
+# Bitácora de Black Ticket (BOLETERA-app)
+
+Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
+empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+
+## Estado actual (11-12-2026, 00:20)
+
+- **En qué se va:** abonos de temporada. El hueco grave ya está cerrado (ver abajo); falta la compra en línea con
+  cobro real para el comprador.
+- **Qué sigue, en orden:** (1) abonos en línea con cobro, siguiendo el modelo de las membresías
+  (`MembershipCheckoutService`), (2) mapas 3D profesionales (hoy solo hay piezas a medias en
+  `packages/venue-engine/src/render`, del rescate del 22-11), (3) buscador con IA (funciona sin IA; el token de la
+  puerta responde 401 porque la llave de Anthropic de la puerta está revocada desde el 21-11), (4) encargos
+  Cumplimiento 2 y Puerta 2, (5) rondas por módulo y medición de carga de 5,000 y 20,000.
+- **Demo local sin Docker (pedido de Adam, 11-12):** Postgres 17 nativo de Windows (5432), base `blackticket_demo`
+  (nueva, migrada al 29-11 y sembrada; no toca la base `boletera` ni la demo de Docker). Sin Redis: el API degrada,
+  pero los trabajos de fondo no corren y un comprador marcado como sospechoso no puede completar el reto.
+  Prender: `pwsh -File C:\dev\temporal\boletera-demo\sin-docker\prender.ps1`. Web 3040, admin 3001, taquilla 3002,
+  API 4000. Cuentas `*@demo.boletera.com` con la contraseña de la siembra local.
+- **Espera a Adam:** decisión de taquilla (sin cargo por servicio o mismo precio final que la web); número real de
+  WhatsApp de atención y horarios de taquilla por recinto (se capturan en el admin); llave nueva de Anthropic para la
+  puerta de IA; permiso nuevo para cualquier despliegue o publicación (no se heredan). Nada está en producción.
+
+## 11-12-2026, 00:20 · claude-code · proyecto «Black-Ticket» (cuenta nueva), relevo del otro proyecto
+
+- **Relevo revisado contra Git.** `main` limpio y al día con `origin/main` (último `5ab7600`, 29-11). Lo que el
+  mensaje de relevo daba por pendiente ya estaba subido: bloque 2 del admin y pulido de taquilla (`20e4bed`), y los
+  lotes del 28 y 29-11. No había cambios sin commitear ni push pendiente.
+- **Encargos de Cursor del 22-11, qué quedó:**
+  - E (antibots real): hecho y en main (`f11d1fd`, `1ff625d`): prueba de trabajo de un solo uso en Redis
+    (GET+DEL atómico), pase `clearanceToken`, web y Android alineados. Pendiente menor: en la web, reintentar el
+    apartado solo tras resolver el reto.
+  - F (mapas 3D): a medias; piezas del motor en `packages/venue-engine/src/render` y stubs reparados. Sin vista desde
+    el asiento ni vuelo de cámara. `view-quality.test.ts` falla y ningún script lo corre.
+  - G (buscador con IA): en main el módulo `smart-search` con pruebas; funciona sin IA. IA bloqueada por la llave.
+  - J (abonos): **no estaba hecho.** `POST /season/purchase/:id` era público, marcaba el abono como pagado sin
+    cobro y revisaba el cupo fuera de la transacción. Cerrado en este turno (abajo).
+- **Arreglo de abonos (este commit):** se quita la compra pública. Nueva ruta `POST /season/org/:orgId/:passId/sell`,
+  solo ADMIN, SUPER_ADMIN y taquilla de la misma organización (venta cobrada en caja); cupo con incremento
+  condicionado (una sola venta gana el último lugar, 409 a la otra); correo, nombre y cantidad (1 a 20) validados;
+  liga la compra a la cuenta del comprador si existe; queda en auditoría. Archivos: `apps/api/src/modules/season/`
+  (`season.controller.ts`, `season.service.ts`, nuevo `season.service.spec.ts`).
+- **Pruebas:** lint, format:check, check-types y test en verde (API 391 pruebas, 10 nuevas). En vivo contra la demo
+  sin Docker: ruta vieja 404, nueva sin sesión 401, como comprador 403, taquilla vende 2 de 2 (201, $6,998) y la
+  tercera responde 409 «Ya no quedan abonos suficientes».
+- **Decisiones:** Adam pidió la demo sin Docker y las credenciales (11-12); se eligió una base nueva para no tocar
+  datos existentes. La venta de abonos en mostrador solo por personal la decidió Claude por seguridad; la compra en
+  línea con cobro es el siguiente paso.
+- **Encargos a Cursor/Codex:** ninguno en este turno (se hizo directo por ser urgente y pequeño).
