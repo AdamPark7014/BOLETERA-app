@@ -219,9 +219,28 @@
     color var(--move-state, 120ms) var(--move-ease, ease);
 }
 
-.levelBtn:hover {
+.levelBtn:hover:not(:disabled) {
   border-color: var(--line-strong, #3a3a3e);
   color: var(--text, #f3f0e8);
+}
+
+.levelBtn:disabled {
+  cursor: default;
+  color: var(--text-disabled, #5c5954);
+}
+
+.levelBtn:active:not(:disabled),
+.levelActive:active {
+  transform: scale(0.97);
+}
+
+/* Dedo: objetivos de 44 px. */
+@media (pointer: coarse) {
+  .levelBtn,
+  .levelActive {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
 }
 
 .levelActive {

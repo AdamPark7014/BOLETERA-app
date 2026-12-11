@@ -22,6 +22,20 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   WhatsApp de atención y horarios de taquilla por recinto (se capturan en el admin); llave nueva de Anthropic para la
   puerta de IA; permiso nuevo para cualquier despliegue o publicación (no se heredan). Nada está en producción.
 
+## 11-12-2026, 02:45 · claude-code · vista 3D: arreglada y con vistas Arriba, De lado y Sentarme
+
+- **La vista 3D salía en blanco.** Dos causas: (1) en desarrollo, el modo estricto de React montaba, desmontaba y
+  volvía a montar el lienzo, y react-three-fiber perdía el contexto WebGL («Context Lost»); se apagó
+  `reactStrictMode` en `apps/web/next.config.ts` con la razón escrita (en producción no aplica). (2) El preset
+  «city» de iluminación bajaba un HDR de GitHub en cada visita; ahora son luces de estudio locales (`Lightformer`).
+- **Vistas nuevas** en el visor 3D: Libre (órbita), Arriba, De lado y Sentarme/Levantarme (vuela la cámara a tu
+  último asiento elegido, mirando al escenario). Sin asiento elegido el botón dice «Elige un asiento» y está apagado.
+  Botones de 44 px con el dedo. El rótulo «Escenario» no se pinta desde el asiento.
+- **Colores:** el 3D usa el mismo tono por precio que el plano 2D y la lista de zonas.
+- **Verificado:** lint, formato, tipos y pruebas en verde; capturas de Libre, Arriba y De lado con Chrome sin ventana
+  y de Sentarme en el panel del navegador (`capturas-mapa-2026-12-11/3d-*.png`).
+- **Apps:** Android/iOS no tienen vista 3D; pendiente decidir si se lleva (paridad móvil).
+
 ## 11-12-2026, 02:10 · claude-code · pulido del mapa: tamaño de butacas, alto del plano, pasillos
 
 - El tamaño de butaca se calculaba por área y en el estadio salía tan grande que se tocaban; ahora se mide el paso

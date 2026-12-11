@@ -225,6 +225,8 @@ export function EventPurchaseClient({
   }, [eventId]);
 
   const seatsFor3d = useMemo(() => {
+    // Mismo color que el plano 2D y la lista de zonas: el tono del escalón de precio.
+    const zoneTone = offerTones(orderedOffers);
     return seats2d.map((seat) => {
       const sec = normalized.sections.find((s) => s.id === seat.sectionId);
       const offer = resolveOfferForSection(offers, sec?.slug ?? '', seat.sectionName);
@@ -242,8 +244,7 @@ export function EventPurchaseClient({
         coord3d: seat.coord3d,
         visibility: seat.visibility,
         section: seat.sectionName,
-        // Color de la zona, como en el plano 2D; el visor lo baja a tono sobrio.
-        color: seat.sectionColor || '#17171A',
+        color: (offer && zoneTone.get(offer.id)) || seat.sectionColor || '#17171A',
         price: offer ? Number(offer.basePrice) : undefined,
         levelId: seat.levelId,
         status: seat.visibility?.blocked
@@ -251,7 +252,7 @@ export function EventPurchaseClient({
           : (seats3dStatus[seat.id] as 'available' | 'held' | 'sold' | 'blocked') || 'available',
       };
     });
-  }, [seats2d, normalized.sections, offers, seats3dStatus]);
+  }, [seats2d, normalized.sections, offers, orderedOffers, seats3dStatus]);
 
   const selectedInfo: SelectedSeatInfo[] = useMemo(() => {
     return selected

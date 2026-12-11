@@ -1,13 +1,14 @@
 /// <reference path="./react-three-fiber.d.ts" />
 'use client';
 
-import { Suspense, useMemo, useState, useCallback, useRef, type CSSProperties } from 'react';
+import { useMemo, useState, useCallback, useRef, type CSSProperties } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import {
   OrbitControls,
   PerspectiveCamera,
   ContactShadows,
   Environment,
+  Lightformer,
   Billboard,
   Text,
   Line,
@@ -179,8 +180,11 @@ function VenueShell() {
 function StageBlock({
   z = -6.6,
   pose,
+  showLabel = true,
 }: {
   z?: number;
+  /** Desde el asiento el rótulo quedaba gigante frente a la cara: ahí no se pinta. */
+  showLabel?: boolean;
   pose?: {
     x: number;
     y: number;
@@ -207,10 +211,15 @@ function StageBlock({
         <boxGeometry args={[Math.max(width * 0.9, 3.5), 0.08, Math.max(depth * 0.75, 1.6)]} />
         <meshStandardMaterial color={BT.inkOverlay} roughness={0.7} metalness={0.1} />
       </mesh>
-      {/* LED wall */}
+      {/* Pantalla del fondo: encendida tenue, para que desde el asiento se lea como escenario. */}
       <mesh position={[0, 2.4, -Math.max(depth * 0.45, 1.2)]}>
         <boxGeometry args={[Math.max(width * 1.08, 6), 3.6, 0.2]} />
-        <meshStandardMaterial color={BT.inkOverlay} roughness={0.55} />
+        <meshStandardMaterial
+          color={BT.inkOverlay}
+          emissive={BT.goldDeep}
+          emissiveIntensity={0.08}
+          roughness={0.55}
+        />
       </mesh>
       {/* Speakers */}
       {[-width * 0.55, width * 0.55].map((x) => (
@@ -236,18 +245,20 @@ function StageBlock({
         castShadow
       />
       <pointLight position={[0, 2.8, -4.5]} intensity={10} color={BT.gold} distance={16} />
-      <Billboard position={[0, 1.55, 0.7]} follow lockX={false} lockY={false} lockZ={false}>
-        <Text
-          fontSize={0.34}
-          color={BT.textSecondary}
-          anchorX="center"
-          anchorY="middle"
-          outlineWidth={0.018}
-          outlineColor={BT.ink}
-        >
-          Escenario
-        </Text>
-      </Billboard>
+      {showLabel && (
+        <Billboard position={[0, 1.55, 0.7]} follow lockX={false} lockY={false} lockZ={false}>
+          <Text
+            fontSize={0.34}
+            color={BT.textSecondary}
+            anchorX="center"
+            anchorY="middle"
+            outlineWidth={0.018}
+            outlineColor={BT.ink}
+          >
+            Escenario
+          </Text>
+        </Billboard>
+      )}
     </group>
   );
 }
@@ -798,6 +809,45 @@ function SeatingBowl({
   );
 }
 
+/** Vistas de cámara que el comprador puede pedir. «libre» = órbita con el dedo o el mouse. */
+export type Venue3DView = 'libre' | 'arriba' | 'lado' | 'asiento';
+
+type Point3 = { x: number; y: number; z: number };
+type CameraShot = { key: string; eye: Point3; lookAt: Point3; fov: number };
+
+/** `eye` va 1.2 abajo porque SeatViewCamera sube el ojo esa altura sobre la base del asiento. */
+function shotFor(view: Venue3DView, stageZ: number, seat?: Point3): CameraShot | null {
+  const focusZ = stageZ * 0.28;
+  if (view === 'arriba') {
+    return {
+      key: 'arriba',
+      // Dentro de la niebla (16–38): más alto se apagaba todo.
+      eye: { x: 0, y: 18 - 1.2, z: focusZ + 0.6 },
+      lookAt: { x: 0, y: 0, z: focusZ },
+      fov: 56,
+    };
+  }
+  if (view === 'lado') {
+    return {
+      key: 'lado',
+      // Dentro del recinto (los muros laterales están en x = ±12.5), a la altura de la grada.
+      eye: { x: 10.5, y: 3.4 - 1.2, z: focusZ + 2.5 },
+      lookAt: { x: -1.5, y: 1, z: focusZ - 0.5 },
+      fov: 50,
+    };
+  }
+  if (view === 'asiento' && seat) {
+    return {
+      key: `asiento-${seat.x}-${seat.z}`,
+      eye: seat,
+      // A la altura de quien está en el escenario, no al piso.
+      lookAt: { x: 0, y: 1.5, z: stageZ },
+      fov: 55,
+    };
+  }
+  return null;
+}
+
 function Scene({
   seats,
   plates,
@@ -820,6 +870,7 @@ function Scene({
   seatLookAt,
   autoOrbit,
   onUserInteract,
+  cameraShot,
 }: {
   seats: LaidOutSeat[];
   plates: SectionPlate[];
@@ -871,6 +922,8 @@ function Scene({
   seatLookAt?: { x: number; y: number; z: number };
   autoOrbit: boolean;
   onUserInteract: () => void;
+  /** Cámara fija desde arriba, de lado o desde el asiento; sin ella, órbita libre. */
+  cameraShot?: CameraShot | null;
 }) {
   return (
     <>
@@ -887,7 +940,11 @@ function Scene({
       <hemisphereLight intensity={0.4} color={BT.text} groundColor={BT.ink} />
 
       <VenueShell />
-      <StageBlock z={stageZ} pose={stagePose} />
+      <StageBlock
+        z={stageZ}
+        pose={stagePose}
+        showLabel={mode !== 'seat' && !cameraShot?.key.startsWith('asiento')}
+      />
       <GeometryOverlays
         aisles={aisles}
         obstacles={obstacles}
@@ -907,12 +964,42 @@ function Scene({
       />
       <ContactShadows position={[0, 0, 0]} opacity={0.55} scale={30} blur={2.6} far={14} />
 
-      <Suspense fallback={null}>
-        <Environment preset="city" />
-      </Suspense>
+      {/* Reflejos sin descargar nada: antes el preset «city» bajaba un HDR de GitHub en cada visita
+          (y si no llegaba, la escena se quedaba en blanco). Luces de estudio hechas aquí. */}
+      <Environment resolution={64} frames={1}>
+        <Lightformer
+          form="rect"
+          intensity={1.6}
+          color={BT.text}
+          position={[0, 6, -8]}
+          scale={[12, 3, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.6}
+          color={BT.gold}
+          position={[-8, 3, 4]}
+          scale={[6, 2, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.5}
+          color={BT.textSecondary}
+          position={[8, 3, 4]}
+          scale={[6, 2, 1]}
+        />
+      </Environment>
 
       {mode === 'seat' && selectedSeat ? (
         <SeatViewCamera target={selectedSeat} lookAt={seatLookAt} />
+      ) : cameraShot ? (
+        <SeatViewCamera
+          key={cameraShot.key}
+          target={cameraShot.eye}
+          lookAt={cameraShot.lookAt}
+          fov={cameraShot.fov}
+          durationMs={900}
+        />
       ) : (
         <>
           <PerspectiveCamera makeDefault position={[0, 11, 13.5]} fov={40} />
@@ -948,6 +1035,7 @@ export function Venue3DViewer({
 }: Venue3DViewerProps) {
   const [hover, setHover] = useState<LaidOutSeat | null>(null);
   const [autoOrbit, setAutoOrbit] = useState(true);
+  const [view, setView] = useState<Venue3DView>('libre');
   const [levelFilter, setLevelFilter] = useState<string | 'ALL'>('ALL');
   const [showEgress, setShowEgress] = useState(false);
   const [heatModeInternal, setHeatModeInternal] = useState<Venue3DHeatMode>(() =>
@@ -1136,6 +1224,15 @@ export function Venue3DViewer({
     return seat ? { x: seat.px, y: seat.py, z: seat.pz } : undefined;
   }, [selectedSeat, mode, selectedIds, laidOutAll]);
   const seatLookAt = useMemo(() => ({ x: 0, y: 0.8, z: stageZ }), [stageZ]);
+  // «Sentarte»: el último asiento elegido; sin asiento elegido no hay a dónde sentarse.
+  const mySeat = useMemo(() => {
+    if (selectedIds.length === 0) return undefined;
+    const lastId = selectedIds[selectedIds.length - 1];
+    const seat = laidOutAll.find((s) => s.id === lastId);
+    return seat ? { x: seat.px, y: seat.py, z: seat.pz } : undefined;
+  }, [selectedIds, laidOutAll]);
+  const activeView: Venue3DView = view === 'asiento' && !mySeat ? 'libre' : view;
+  const cameraShot = mode === 'orbit' ? shotFor(activeView, stageZ, mySeat) : null;
 
   return (
     <div
@@ -1167,11 +1264,38 @@ export function Venue3DViewer({
             seatLookAt={selectedSeat ? undefined : seatLookAt}
             autoOrbit={autoOrbit && selectedIds.length === 0}
             onUserInteract={() => setAutoOrbit(false)}
+            cameraShot={cameraShot}
           />
         </Canvas>
 
         <div className={styles.overlayTop}>
           <div className={styles.topLeft}>
+            {mode === 'orbit' && (
+              <div className={styles.levelBar} role="toolbar" aria-label="Vista">
+                {(
+                  [
+                    ['libre', 'Libre'],
+                    ['arriba', 'Arriba'],
+                    ['lado', 'De lado'],
+                    ['asiento', mySeat ? 'Sentarme' : 'Elige un asiento'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={activeView === id ? styles.levelActive : styles.levelBtn}
+                    aria-pressed={activeView === id}
+                    disabled={id === 'asiento' && !mySeat}
+                    onClick={() => {
+                      setAutoOrbit(false);
+                      setView(activeView === id && id !== 'libre' ? 'libre' : id);
+                    }}
+                  >
+                    {activeView === 'asiento' && id === 'asiento' ? 'Levantarme' : label}
+                  </button>
+                ))}
+              </div>
+            )}
             <span className={styles.meta}>
               {interactiveCount} asientos
               {levelFilter !== 'ALL'
