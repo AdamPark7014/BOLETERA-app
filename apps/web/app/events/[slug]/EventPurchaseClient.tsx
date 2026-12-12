@@ -23,7 +23,7 @@ import { fetchCartPricing, pricingTotal } from '@/lib/pricing';
 import { useWaitingRoom } from '@/components/waiting-room/useWaitingRoom';
 import { offerTones } from '@/lib/zone-tones';
 import { sortOffersForDisplay } from '@/lib/offer-order';
-import { groupByFamily, zoneFamily } from '@/lib/zone-family';
+import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { WaitingRoomGate } from '@/components/waiting-room/WaitingRoomGate';
 import { isQueueRejection } from '@/components/waiting-room/queue-client';
 import { HumanChallenge, type IssuedPowChallenge } from '@/components/HumanChallenge';
@@ -1153,7 +1153,9 @@ export function EventPurchaseClient({
                 const out = offer.isAvailable === false || offer.remainingQuantity === 0;
                 const few =
                   !out && offer.remainingQuantity != null && offer.remainingQuantity <= 20;
-                const code = zoneFamily(offer.name || offer.zone).code;
+                const parts = zoneFamily(offer.name || offer.zone);
+                const code = parts.code;
+                const plain = withoutNote(offer.name || offer.zone);
                 return (
                   <li key={offer.id}>
                     <button
@@ -1169,10 +1171,14 @@ export function EventPurchaseClient({
                         aria-hidden="true"
                       />
                       <span className={styles.optionCopy}>
-                        <strong>
-                          {nested && code ? `Sección ${code}` : offer.name || offer.zone}
-                        </strong>
-                        {out || few ? <span>{out ? 'Agotada' : 'Últimos lugares'}</span> : null}
+                        <strong>{nested && code ? `Sección ${code}` : plain}</strong>
+                        {out || few || parts.note ? (
+                          <span>
+                            {[out ? 'Agotada' : few ? 'Últimos lugares' : null, parts.note]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        ) : null}
                       </span>
                       <span className={styles.optionPrice}>
                         {formatTicketAmount(offerPrice(offer))}

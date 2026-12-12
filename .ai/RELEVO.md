@@ -5,6 +5,14 @@
 - **Rama:** main
 - **Tarea:** pulido de mapas (butacas al derecho, deformar en el editor, portadas en Blender). Bitácora en `BITACORA.md`.
 
+## 12-12-2026 (claude-code): colores de zona y lista corta
+
+- Regla de Adam: libre en gris, ocupado (y su público) con el color de la zona. `venue-3d`: `seatInstanceColor`,
+  `FREE_GRAY`, `personColors(zone, hash, body, head)` usado también por `StandingCrowd`. Web `SeatMapViewer#fillAt`.
+- `zone-family.ts`: `zoneFamily` devuelve `note` (visibilidad) y separa el número final («Platea 103»); `withoutNote`.
+- Página de butacas: API `SEAT_PAGE_MAX` 5,000 y web `SEAT_PAGE_LIMIT` 5,000 (la API vieja recorta a 2,000, compatible).
+- `recinto.py`: teatro con palcos altos → cámara sobre la luneta en el eje del escenario.
+
 ## 12-12-2026 (claude-code): pulido de mapas, deformar en el editor y portadas de Blender
 
 - `project.ts`: giro autorado → `π − yaw` con volteo hacia el escenario; prueba de 0 de espaldas en `smoke-template-spacing.cjs`.

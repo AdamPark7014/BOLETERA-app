@@ -180,16 +180,25 @@ export function SeatMapViewer({
   const bounds = useMemo(() => projected.bounds, [projected.bounds]);
 
   const sectionMeta = useMemo(() => {
-    const m = new Map<string, { slug: string; name: string; accessible: boolean }>();
+    const m = new Map<
+      string,
+      { slug: string; name: string; accessible: boolean; color?: string }
+    >();
     for (const sec of map.sections) {
       m.set(sec.id, {
         slug: sec.slug,
         name: sec.name,
+        color: sec.color,
         accessible: ACCESSIBLE_NAME.test(`${sec.slug} ${sec.name}`),
       });
     }
     return m;
   }, [map.sections]);
+
+  const zoneLegendColors = useMemo(
+    () => Array.from(new Set(map.sections.map((sec) => sec.color).filter(Boolean))) as string[],
+    [map.sections]
+  );
 
   const priceOf = useCallback(
     (sectionId: string) => {
@@ -438,20 +447,23 @@ export function SeatMapViewer({
   const fillAt = useCallback(
     (index: number, status: SeatStatus, dimmed: boolean): string => {
       const seat = seats[index];
-      // Libre: tono neutro de zona o blanco 85 %. Dorado solo en «Tu selección».
+      // Regla de Adam (12-12-2026): libre en gris, ocupado con el color de su zona en el plano.
+      // Dorado solo en «Tu selección».
       if (status === 'selected') return '#A68A6B';
       if (dimmed) return '#141416';
       if (status === 'unknown') return '#1C1C1F';
-      if (status === 'blocked' || status === 'sold' || status === 'held') return '#2A2A2E';
+      if (status === 'blocked') return '#2A2A2E';
+      if (status === 'sold' || status === 'held')
+        return sectionMeta.get(seat.sectionId)?.color || '#3A342C';
       // «Vista»: calidad de visión del asiento sobre rampa neutra.
       const score = heatMode === 'view' ? sightlineBySeat?.get(seat.id) : undefined;
       if (typeof score === 'number') {
         const t = score > 1 ? score / 100 : score;
         return mixColor('#2A323C', '#E3E8EC', Math.max(0, Math.min(1, t)));
       }
-      return tones.get(seat.offerId) || 'rgba(255,255,255,0.85)';
+      return FREE_GRAY;
     },
-    [seats, tones, heatMode, sightlineBySeat]
+    [seats, sectionMeta, heatMode, sightlineBySeat]
   );
 
   /**
@@ -507,7 +519,8 @@ export function SeatMapViewer({
       const tier = (zoneOffer && tones.get(zoneOffer.id)) || 'rgba(255,255,255,0.85)';
       return {
         shape,
-        fill: mixColor(tier, '#2A2A2E', occupancy >= 1 ? 1 : occupancy * 0.35),
+        // Alejado: gris si está libre y se va pintando del color de la zona conforme se llena.
+        fill: mixColor(FREE_GRAY_ZONE, meta?.color || tier, Math.min(1, occupancy)),
         outline: sectionFilter === shape.id ? '#FFFFFF' : '#000000',
         dimmed,
         // «Gradería 2do nivel · 204» se rotula «204»: decenas de secciones no caben con nombre.
@@ -1005,12 +1018,8 @@ export function SeatMapViewer({
               Libre <em>{derived.counts.available}</em>
             </li>
             <li>
-              <LegendMark kind="held" />
-              Apartada <em>{derived.counts.held}</em>
-            </li>
-            <li>
-              <LegendMark kind="sold" />
-              No disponible <em>{derived.counts.sold}</em>
+              <LegendMark kind="sold" zoneColors={zoneLegendColors} />
+              Ocupada (color de su zona) <em>{derived.counts.sold + derived.counts.held}</em>
             </li>
             <li>
               <LegendMark kind="selected" />
@@ -1721,7 +1730,17 @@ export function SeatMapViewer({
  * color (WCAG 1.4.1), así que la leyenda enseña exactamente la silueta que
  * dibuja el canvas.
  */
-function LegendMark({ kind }: { kind: 'available' | 'held' | 'sold' | 'selected' | 'accessible' }) {
+/** Butaca libre (regla de Adam: lo libre en gris, lo ocupado con el color de su zona). */
+const FREE_GRAY = '#8A8A92';
+const FREE_GRAY_ZONE = '#4A4A50';
+
+function LegendMark({
+  kind,
+  zoneColors,
+}: {
+  kind: 'available' | 'held' | 'sold' | 'selected' | 'accessible';
+  zoneColors?: string[];
+}) {
   const common = { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': true } as const;
   if (kind === 'accessible') {
     return (
@@ -1732,12 +1751,10 @@ function LegendMark({ kind }: { kind: 'available' | 'held' | 'sold' | 'selected'
   }
   const fill =
     kind === 'available'
-      ? 'rgba(255,255,255,0.85)'
-      : kind === 'held'
-        ? '#17171A'
-        : kind === 'sold'
-          ? '#3A342C'
-          : '#A68A6B';
+      ? FREE_GRAY
+      : kind === 'held' || kind === 'sold'
+        ? (zoneColors?.[0] ?? '#3A342C')
+        : '#A68A6B';
   return (
     <svg {...common} className={styles.legendMark}>
       <rect x={1.5} y={2.5} width={11} height={9} rx={1.5} fill={fill} />
@@ -1749,14 +1766,7 @@ function LegendMark({ kind }: { kind: 'available' | 'held' | 'sold' | 'selected'
           strokeLinecap="round"
         />
       )}
-      {kind === 'sold' && (
-        <path
-          d="M3.5 4 L10.5 10 M10.5 4 L3.5 10"
-          stroke="rgba(250,250,250,0.7)"
-          strokeWidth={1.4}
-          strokeLinecap="round"
-        />
-      )}
+
       {kind === 'selected' && (
         <rect
           x={0.5}

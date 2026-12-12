@@ -28,8 +28,8 @@ import { ticketStatusToSeatStatus, type SeatStatus } from '@/components/seatmap/
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
-/** Máximo que acepta el endpoint. 45.000 butacas ≈ 23 páginas. */
-const SEAT_PAGE_LIMIT = 2000;
+/** Máximo que acepta el endpoint. 45,000 butacas ≈ 9 páginas. */
+const SEAT_PAGE_LIMIT = 5000;
 const POLL_MS = 12_000;
 /** Pausa entre páginas de butacas: 8 por segundo como máximo, bajo el límite de ráfaga. */
 const SEAT_PAGE_GAP_MS = 125;

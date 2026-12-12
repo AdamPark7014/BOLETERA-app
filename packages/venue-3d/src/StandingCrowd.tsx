@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PhoneLights, pickPhones } from './PhoneLights';
+import { personColors } from './InstancedSeats';
 
 /**
  * Público de pie en una zona de admisión general (pista, «GA»): no hay butacas que pintar, así
@@ -24,18 +25,6 @@ export type GaZone3D = {
 
 /** Paso del plano al mundo 3D (el mismo que usa la proyección de las butacas). */
 export type MapToWorld = { scale: number; cx: number; cy: number };
-
-const CLOTHES = [
-  '#1b1d22',
-  '#2b2f38',
-  '#3a2a2a',
-  '#20303a',
-  '#2f2a3d',
-  '#4a4a4f',
-  '#5b3b2e',
-  '#1f3a2c',
-];
-const HAIR = ['#120d0b', '#2a1b12', '#3b2a1c', '#0d0d0f', '#5a4632'];
 
 let standingBody: THREE.BufferGeometry | null = null;
 let standingHead: THREE.BufferGeometry | null = null;
@@ -87,6 +76,7 @@ function rng(seed: string) {
 
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
+const _head = new THREE.Color();
 const _floor = new THREE.Color();
 
 export function StandingCrowd({
@@ -121,7 +111,14 @@ export function StandingCrowd({
   const people = useMemo(() => {
     const totalSold = zones.reduce((n, z) => n + Math.max(0, z.sold), 0);
     const factor = totalSold > maxPeople ? maxPeople / totalSold : 1;
-    const out: { x: number; z: number; rot: number; tall: number; c: number; h: number }[] = [];
+    const out: {
+      x: number;
+      z: number;
+      rot: number;
+      tall: number;
+      r: number;
+      zone?: string;
+    }[] = [];
     for (const zone of zones) {
       const want = Math.round(Math.max(0, Math.min(zone.sold, zone.capacity)) * factor);
       if (!want || zone.points.length < 3) continue;
@@ -152,8 +149,8 @@ export function StandingCrowd({
           z: wz,
           rot: Math.atan2(stage.x - wx, stage.z - wz) + (rand() - 0.5) * 0.7,
           tall: 0.9 + rand() * 0.2,
-          c: Math.floor(rand() * CLOTHES.length),
-          h: Math.floor(rand() * HAIR.length),
+          r: Math.floor(rand() * 0xffffffff),
+          zone: zone.color,
         });
       }
     }
@@ -174,8 +171,9 @@ export function StandingCrowd({
       _dummy.updateMatrix();
       b.setMatrixAt(i, _dummy.matrix);
       h.setMatrixAt(i, _dummy.matrix);
-      b.setColorAt(i, _color.set(CLOTHES[p.c]!));
-      h.setColorAt(i, _color.set(HAIR[p.h]!));
+      personColors(p.zone, p.r, _color, _head);
+      b.setColorAt(i, _color);
+      h.setColorAt(i, _head);
     }
     b.instanceMatrix.needsUpdate = true;
     h.instanceMatrix.needsUpdate = true;
@@ -189,7 +187,7 @@ export function StandingCrowd({
         ? pickPhones(
             people,
             0.13,
-            (p, i) => (Math.imul(i + 1, 2654435761) >>> 0) ^ (p.c * 97 + p.h),
+            (p, i) => (Math.imul(i + 1, 2654435761) >>> 0) ^ (p.r & 0xffff),
             (p, seed) => ({ x: p.x, y: 0.86 * unit * p.tall, z: p.z, seed: seed >>> 10 })
           )
         : [],

@@ -63,7 +63,8 @@ const STREAM_SAFETY_LAG_MS = Number(process.env.INVENTORY_STREAM_LAG_MS ?? 1_000
 const AVAILABILITY_CACHE_MS = 5_000;
 const AVAILABILITY_CACHE_MAX_ENTRIES = 512;
 const SEAT_PAGE_DEFAULT = 500;
-const SEAT_PAGE_MAX = 2_000;
+// 5,000 por página: un recinto de 22,000 butacas carga en 5 vueltas en lugar de 11 (cada fila es id + estado).
+const SEAT_PAGE_MAX = 5_000;
 
 type HoldMeta = {
   /** Candado Redis del asiento numerado, con su token de propiedad. */

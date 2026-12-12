@@ -16,32 +16,7 @@ import { PhoneLights, pickPhones } from './PhoneLights';
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
 const _riserColor = new THREE.Color();
-/** Tela de butaca: el color de la zona se mezcla con terciopelo oscuro para que se vea real. */
-const _fabric = new THREE.Color('#1d1517');
 const _concrete = new THREE.Color('#47443f');
-const CLOTHES = [
-  '#1b1d24',
-  '#2a2a2e',
-  '#3b2f2a',
-  '#1f2a36',
-  '#4a3a28',
-  '#5b1f24',
-  '#24352b',
-  '#3d3d44',
-  '#6e6658',
-  '#14151a',
-];
-// Casi todo el público se ve de espaldas: cabello, no cara.
-const HAIR = [
-  '#14100d',
-  '#22180f',
-  '#2f2216',
-  '#0c0b0a',
-  '#4a3826',
-  '#6b5a48',
-  '#1b1512',
-  '#8a7a68',
-];
 
 /** Número estable por butaca para variar ropa y tono sin parpadeos entre renders. */
 function hash(id: string) {
@@ -70,15 +45,37 @@ export function seatInstanceColor(
 ): THREE.Color {
   const blocked = seat.visibility?.blocked || seat.status === 'blocked';
   if (blocked) return _color.set(BT.inkOverlay);
-  if (seat.status === 'sold') return _color.set(BT.seatSold);
-  if (seat.status === 'held') return _color.set(BT.seatSoldLine);
   if (selected) return _color.set(BT.gold);
   if (heat) return _color.set(heat);
+  // Regla de Adam (12-12-2026): lo ocupado toma el color de su zona y lo libre queda en gris.
+  if (seat.status === 'sold' || seat.status === 'held') return zoneColor(seat);
   if (isResale(seat)) return _color.set(BT.moneyOut);
   if (isAccessibleSeat(seat)) return _color.set(BT.seatAccess);
-  if (seat.visibility?.restrictedView) return _color.set(BT.textTertiary);
-  if (seat.visibility?.premiumView) return _color.set(BT.bonePressed);
-  return _color.set(seat.color || BT.seatFree);
+  if (seat.visibility?.restrictedView) return _color.set(FREE_GRAY_DIM);
+  if (seat.visibility?.premiumView) return _color.set(FREE_GRAY_LIGHT);
+  return _color.set(FREE_GRAY);
+}
+
+/** Gris de butaca libre (y sus variantes de vista restringida y preferente). */
+export const FREE_GRAY = '#6b6b72';
+const FREE_GRAY_DIM = '#4e4e54';
+const FREE_GRAY_LIGHT = '#8a8a92';
+
+function zoneColor(seat: LaidOutSeat): THREE.Color {
+  return _color.set(seat.color || BT.seatSoldLine);
+}
+
+/** Ropa y cabeza del público con el color de su zona, con leve variación para que se vea gente. */
+export function personColors(
+  zone: string | undefined,
+  r: number,
+  body: THREE.Color,
+  head: THREE.Color
+) {
+  const base = zone || BT.seatSoldLine;
+  const l = (((r >>> 3) % 21) - 10) / 100;
+  body.set(base).offsetHSL(0, -0.08, -0.12 + l);
+  head.set(base).offsetHSL(0, 0, 0.04 + l * 0.5);
 }
 
 function disabledSeat(seat: LaidOutSeat) {
@@ -164,9 +161,6 @@ export function InstancedSeats({
       back.setMatrixAt(i, _dummy.matrix);
       const heat = heatBySeat?.get(seat.id);
       seatInstanceColor(seat, selected, heat);
-      if (!selected && !heat && seat.status !== 'sold' && seat.status !== 'held') {
-        _color.lerp(_fabric, 0.5);
-      }
       mesh.setColorAt(i, _color);
     }
     mesh.instanceMatrix.needsUpdate = true;
@@ -228,8 +222,9 @@ export function InstancedSeats({
       _dummy.updateMatrix();
       b.setMatrixAt(i, _dummy.matrix);
       h.setMatrixAt(i, _dummy.matrix);
-      b.setColorAt(i, _color.set(CLOTHES[r % CLOTHES.length]!));
-      h.setColorAt(i, _color.set(HAIR[(r >>> 12) % HAIR.length]!));
+      personColors(seat.color, r, _color, _riserColor);
+      b.setColorAt(i, _color);
+      h.setColorAt(i, _riserColor);
     }
     b.instanceMatrix.needsUpdate = true;
     h.instanceMatrix.needsUpdate = true;

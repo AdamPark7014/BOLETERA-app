@@ -686,7 +686,15 @@ else:
     vn = math.hypot(vx, vy)
     # Escenario al centro (360°): se mira desde el lado sur.
     vx, vy = (vx / vn, vy / vn) if vn > 3 else (0.0, -1.0)
-    proj = sorted(seat_pts, key=lambda p: (p[0] - st_x) * vx + (p[1] - st_y) * vy)
+    pool = seat_pts
+    if STYLE == "teatro":
+        # Teatro de herradura (palcos en pisos): con todas las butacas el «fondo» son los palcos altos
+        # y la toma queda en picada. Se toma la luneta (piso bajo) y se mira al escenario de frente.
+        z0 = min(p[2] for p in seat_pts)
+        low = [p for p in seat_pts if p[2] < z0 + 2.5]
+        if len(low) > 40 and max(p[2] for p in seat_pts) - z0 > 8:
+            pool = low
+    proj = sorted(pool, key=lambda p: (p[0] - st_x) * vx + (p[1] - st_y) * vy)
     far = proj[int(len(proj) * 0.9) :]
     fx = sum(p[0] for p in far) / len(far)
     fy = sum(p[1] for p in far) / len(far)
@@ -701,6 +709,15 @@ else:
     cam.location = (px_, py_, cz)
     cam_data.lens = 32
     target = Vector((st_x, st_y - 10, 6))
+    if pool is not seat_pts:
+        # Luneta: un poco por encima de la última fila, a la boca del escenario y con lente abierta
+        # para que entren los palcos a los lados.
+        # Sobre el eje del escenario, detrás de la última fila de luneta y alto (bajo el primer palco).
+        reach = (proj[-1][0] - st_x) * vx + (proj[-1][1] - st_y) * vy
+        bx, by = st_x + vx * (reach - 1.0), st_y + vy * (reach - 1.0)
+        cam.location = (bx, by, fz + 5.5)
+        cam_data.lens = 20
+        target = Vector((st_x, st_y, 1.2))
 if SHOT == "portada" and CENTER:
     target = Vector((st_x, st_y, 7))
 cam.rotation_euler = (target - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()

@@ -3,6 +3,22 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 12-12-2026, 17:40 · claude-code · colores de zona, carga más rápida y lista de zonas corta
+
+- Adam: «estén en grises los asientos que estén libres y los asientos ocupados estén en el color de la zona que el mapa
+  te dio… las cabezas de las personas que ya estén ocupando un asiento se pondrán en verde» y «más rápido, fácil,
+  amigable». NO se desplegó: falta su sí.
+- 3D (`InstancedSeats.tsx`, `StandingCrowd.tsx`): libre en gris (`FREE_GRAY`), vendido/apartado y la gente sentada o
+  de pie (cuerpo y cabeza, `personColors`) con el color de su zona. Leyenda: «Libre» y «Ocupado (color de su zona)».
+- Plano 2D (`SeatMapViewer.tsx`): misma regla; de lejos la sección va de gris a su color conforme se llena.
+- Velocidad: página de butacas de 2,000 a 5,000 (API `SEAT_PAGE_MAX` y web `SEAT_PAGE_LIMIT`): 22,300 lugares en 5
+  vueltas en vez de 11.
+- Lista de zonas (`zone-family.ts`): «Platea 103» se agrupa como familia «Platea» y «· Visibilidad limitada» va como
+  aviso aparte. Arena CDMX: de ~45 renglones a 4. El plano rotula «103» en vez de «Plate…».
+- Portada del Teatro Degollado rehecha de frente (teatro de herradura: cámara sobre la luneta, `recinto.py`).
+- Verificado: lint, formato, tipos y pruebas en verde; capataz 9/10 sin graves (solo la tipografía que espera a Adam).
+- Pendiente: desplegar con el sí de Adam; tipografía de la ficha.
+
 ## 12-12-2026, 17:00 · claude-code · pulido de mapas: butacas al derecho, editor con deformar, portadas en Blender
 
 - Adam: «en los mapas tienes asientos volteados… el texto de arriba… tapando el mapa… el render de imagen está horrible

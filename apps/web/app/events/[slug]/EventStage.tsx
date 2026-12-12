@@ -11,7 +11,7 @@ import { availability, longWhen, priceLabel } from '@/lib/event-display';
 import { EventPurchaseClient } from './EventPurchaseClient';
 import { ShareEventButton } from './ShareEventButton';
 import { sortOffersForDisplay } from '@/lib/offer-order';
-import { groupByFamily } from '@/lib/zone-family';
+import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { offerTones } from '@/lib/zone-tones';
 import styles from './event.module.scss';
 import ficha from './event-ficha.module.scss';
@@ -351,13 +351,15 @@ export function EventStage({
                     offer.minAge != null && offer.minAge > (eventMinAge ?? 0)
                       ? `Mayores de ${offer.minAge} años`
                       : null;
+                  const parts = zoneFamily(offer.name || offer.zone);
+                  const single = withoutNote(offer.name || offer.zone);
                   const status = out
                     ? 'Agotada: lista de espera'
                     : few
                       ? 'Últimos lugares'
                       : many
                         ? `${group.items.length} secciones`
-                        : stricterAge;
+                        : [parts.note, stricterAge].filter(Boolean).join(' · ') || null;
                   return (
                     <li key={many ? `familia-${group.family}` : offer.id}>
                       <button
@@ -372,9 +374,7 @@ export function EventStage({
                           aria-hidden="true"
                         />
                         <span className={ficha.zoneCardCopy}>
-                          <strong className={ficha.zoneName}>
-                            {many ? group.family : offer.name || offer.zone}
-                          </strong>
+                          <strong className={ficha.zoneName}>{many ? group.family : single}</strong>
                           {status ? <span className={ficha.zoneLeft}>{status}</span> : null}
                           {!out && offer.buyerTypePrices?.length ? (
                             <span className={ficha.zoneLeft}>

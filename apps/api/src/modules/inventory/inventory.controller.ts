@@ -182,7 +182,7 @@ export class InventoryController {
   /** Detalle por butaca, paginado por keyset. Obligatorio paginar. */
   @Get(':eventId/seats')
   @Header('Cache-Control', AVAILABILITY_CACHE_HEADER)
-  @ApiOperation({ summary: 'Detalle de butacas paginado (cursor sobre id, máx. 2000 por página)' })
+  @ApiOperation({ summary: 'Detalle de butacas paginado (cursor sobre id, máx. 5000 por página)' })
   seats(
     @Param('eventId') eventId: string,
     @Query('cursor') cursor?: string,
