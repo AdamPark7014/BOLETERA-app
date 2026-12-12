@@ -3,6 +3,22 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 12-12-2026, 12:30 · claude-code · 3D realista y portadas renderizadas
+
+- Adam: «haga que se vea muchísimo más pro visualmente… que de verdad se vea muy realista el mapa 3D. Pero
+  excesivamente realista… utiliza el capataz riguroso». También dijo «Sí» a desplegar, pero el coordinador pidió
+  confirmarlo de nuevo después de este bloque: NO se desplegó.
+- `packages/venue-3d`: recinto alrededor de las butacas (`VenueArchitecture.tsx`: muro con paneles acústicos, cinta LED
+  «Black Ticket», señales de SALIDA, techo con armaduras y luminarias, piso con reflejo en escritorio), escenario de
+  concierto (`ConcertStage.tsx`: pantalla LED animada, pantallas laterales, truss, bocinas colgadas, cabezas robóticas
+  con haz), butacas tapizadas con brazos (`seatGeometry.ts`), gradas de concreto, público sentado en lo vendido,
+  marca dorada sobre los lugares elegidos y efectos de cine (`SceneEffects.tsx`: bloom, oclusión ambiental solo en
+  escritorio, viñeta, tono fílmico). `quality.ts` baja el detalle en teléfono. Barras del 3D en una línea deslizable.
+  Dependencia nueva: `@react-three/postprocessing` 3.0.4 (y `postprocessing`).
+- Demo: `BT_DEMO_VENDIDO=0.4` en `seed-recintos-reales.ts` deja ~40 % vendido en grupos; las 4 portadas son renders
+  4K del propio 3D (`apps/web/public/demo/portadas`, script `C:\dev\scripts\capataz\portada-3d-boletera.mjs`).
+- Capataz: 7.3 → 8.0 → ronda 3 en curso (ver abajo en el relevo). Tomas: `C:\dev\scripts\capataz\tomas-3d-boletera.mjs`.
+
 ## 12-12-2026, 11:45 · claude-code · «mejor lugar» con vista al escenario
 
 - Adam aprobó seguir («si porfa») con el «mejor lugar» según la vista al escenario y la vista desde el asiento.

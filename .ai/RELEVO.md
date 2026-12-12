@@ -3,7 +3,25 @@
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-12
 - **Rama:** main
-- **Tarea:** «Mejor lugar» con punto focal y propuesta antes de pagar. Bitácora en `BITACORA.md`.
+- **Tarea:** 3D realista (recinto, escenario, público, efectos) y portadas renderizadas. Bitácora en `BITACORA.md`.
+
+## 12-12-2026 (claude-code): 3D realista
+
+- `venue-3d/src`: `VenueArchitecture.tsx` (edificio desde `venueBounds(butacas)`; muro y cinta con `BackSide`, la cinta
+  con `repeat.x` negativo para que el texto no salga al revés; techo y señales solo con la cámara dentro),
+  `ConcertStage.tsx` (pantalla LED en canvas a 15 fps, haces con `ShaderMaterial` aditivo; frente del escenario = +z),
+  `seatGeometry.ts` (tapiz y estructura fusionados; el asiento mira a −z), `SceneEffects.tsx`, `quality.ts`
+  (`low` teléfono: sin AO, sin reflejo, sin sombras). `InstancedSeats` pinta público en SOLD/HELD (`crowd`).
+  `shotFor` usa `bounds` para «Arriba» y «De lado». Se quitaron `VenueShell`, `StageBlock` y `SectionPlates`.
+- Dependencias: `@react-three/postprocessing` 3.0.4 (la 3.2 pide fiber ≥ 9.7; aquí hay 9.6.1) y `postprocessing`.
+  `pnpm add` falla en `postinstall` si la API tiene tomado el cliente de Prisma: usar `pnpm install --ignore-scripts`.
+- Demo: `BT_DEMO_VENDIDO=0.4` en `seed-recintos-reales.ts`; portadas 4K en `apps/web/public/demo/portadas`
+  (`BT_DEMO_PORTADAS_URL` antepone dominio). Scripts: `C:\dev\scripts\capataz\tomas-3d-boletera.mjs` (tomas y fps) y
+  `portada-3d-boletera.mjs` (render a 3840×1600). Chrome headless con `--use-angle=d3d11` sí usa la GPU.
+- Ficha: `.hero::after` filo dorado tenue (capataz «se funde» a 844), `sizes` 400vw en teléfono, `object-position`
+  62 % en pantallas bajas. Capataz 9/10 sin graves; quedan menores del canon (título 104 px, rejilla, pesos, ancho
+  en monitor) que esperan la decisión de tipografía de Adam.
+- Pendiente: Android sin 3D; GNP 360 con escenario central real; NO desplegado (Adam debe confirmar).
 
 ## 12-12-2026 (claude-code): «mejor lugar» con punto focal
 

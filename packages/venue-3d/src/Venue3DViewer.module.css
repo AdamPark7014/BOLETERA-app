@@ -292,3 +292,53 @@
 .wrap[data-chrome='off'] .tooltip {
   display: none;
 }
+
+/*
+ * Teléfono: cada barra es una tira de una sola línea que se desliza con el dedo, y la leyenda
+ * de secciones se queda en la lista de zonas de la página. Así la escena no queda tapada.
+ */
+@media (max-width: 600px) {
+  .overlayTop {
+    top: 8px;
+    left: 0;
+    right: 0;
+  }
+
+  .topLeft {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .levelBar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0 8px;
+    scroll-padding-inline: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .levelBar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .levelBtn,
+  .levelActive {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .meta {
+    padding: 0 12px;
+  }
+
+  .overlayBottom {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+  }
+
+  .sections {
+    display: none;
+  }
+}

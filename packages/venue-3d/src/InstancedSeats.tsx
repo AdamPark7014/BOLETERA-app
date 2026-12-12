@@ -5,11 +5,49 @@ import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BT } from './btTokens';
 import type { LaidOutSeat } from './bowlLayout';
+import {
+  personBodyGeometry,
+  personHeadGeometry,
+  seatFrameGeometry,
+  seatUpholsteryGeometry,
+} from './seatGeometry';
 
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
 const _riserColor = new THREE.Color();
-const _ink = new THREE.Color('#121114');
+/** Tela de butaca: el color de la zona se mezcla con terciopelo oscuro para que se vea real. */
+const _fabric = new THREE.Color('#1d1517');
+const _concrete = new THREE.Color('#2c2b2e');
+const CLOTHES = [
+  '#1b1d24',
+  '#2a2a2e',
+  '#3b2f2a',
+  '#1f2a36',
+  '#4a3a28',
+  '#5b1f24',
+  '#24352b',
+  '#3d3d44',
+  '#6e6658',
+  '#14151a',
+];
+// Casi todo el público se ve de espaldas: cabello, no cara.
+const HAIR = [
+  '#14100d',
+  '#22180f',
+  '#2f2216',
+  '#0c0b0a',
+  '#4a3826',
+  '#6b5a48',
+  '#1b1512',
+  '#8a7a68',
+];
+
+/** Número estable por butaca para variar ropa y tono sin parpadeos entre renders. */
+function hash(id: string) {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
 
 function isResale(seat: LaidOutSeat): boolean {
   const meta = (seat as { metadata?: Record<string, unknown> }).metadata;
@@ -65,6 +103,8 @@ export type InstancedSeatsProps = {
   seatSize?: number;
   /** Dibuja la grada (escalón sólido) bajo cada butaca elevada. */
   risers?: boolean;
+  /** Personas sentadas en los lugares vendidos. */
+  crowd?: boolean;
 };
 
 /**
@@ -79,11 +119,18 @@ export function InstancedSeats({
   lodAggressive,
   seatSize,
   risers = true,
+  crowd = true,
 }: InstancedSeatsProps) {
   const k = Math.min(1.3, Math.max(0.06, (seatSize ?? 0.3) / 0.3));
   const riserMesh = useRef<THREE.InstancedMesh>(null);
   const seatMesh = useRef<THREE.InstancedMesh>(null);
   const backMesh = useRef<THREE.InstancedMesh>(null);
+  const bodyMesh = useRef<THREE.InstancedMesh>(null);
+  const headMesh = useRef<THREE.InstancedMesh>(null);
+  const upholsteryGeo = useMemo(() => seatUpholsteryGeometry(), []);
+  const frameGeo = useMemo(() => seatFrameGeometry(), []);
+  const bodyGeo = useMemo(() => personBodyGeometry(), []);
+  const headGeo = useMemo(() => personHeadGeometry(), []);
   const decoMesh = useRef<THREE.InstancedMesh>(null);
 
   const real = useMemo(() => seats.filter((s) => !s.decorative), [seats]);
@@ -104,21 +151,19 @@ export function InstancedSeats({
     for (let i = 0; i < n; i++) {
       const seat = real[i]!;
       const selected = selectedIds.has(seat.id);
-      const lift = selected ? 0.08 * k : 0;
-      _dummy.position.set(seat.px, seat.py + 0.055 * k + lift, seat.pz);
+      const lift = selected ? 0.05 * k : 0;
+      _dummy.position.set(seat.px, seat.py + lift, seat.pz);
       _dummy.rotation.set(seat.rotX ?? 0, seat.rotY, seat.rotZ ?? 0);
       _dummy.scale.set(k, k, k);
       _dummy.updateMatrix();
       mesh.setMatrixAt(i, _dummy.matrix);
-      seatInstanceColor(seat, selected, heatBySeat?.get(seat.id));
-      mesh.setColorAt(i, _color);
-
-      _dummy.position.set(seat.px, seat.py + 0.16 * k + lift, seat.pz);
-      _dummy.rotation.set(seat.rotX ?? 0, seat.rotY, seat.rotZ ?? 0);
-      _dummy.translateZ(0.09 * k);
-      _dummy.updateMatrix();
       back.setMatrixAt(i, _dummy.matrix);
-      back.setColorAt(i, _color);
+      const heat = heatBySeat?.get(seat.id);
+      seatInstanceColor(seat, selected, heat);
+      if (!selected && !heat && seat.status !== 'sold' && seat.status !== 'held') {
+        _color.lerp(_fabric, 0.5);
+      }
+      mesh.setColorAt(i, _color);
     }
     mesh.instanceMatrix.needsUpdate = true;
     back.instanceMatrix.needsUpdate = true;
@@ -144,12 +189,47 @@ export function InstancedSeats({
       _dummy.updateMatrix();
       mesh.setMatrixAt(i, _dummy.matrix);
       // La grada toma el tono de su zona, oscurecido: de lejos se leen las zonas por color.
-      _riserColor.set(seat.color || BT.inkRaised).lerp(_ink, 0.72);
+      // Concreto con apenas el tono de la zona: de lejos se distinguen, de cerca es grada real.
+      _riserColor.set(seat.color || BT.inkRaised).lerp(_concrete, 0.96);
       mesh.setColorAt(i, _riserColor);
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [raised, k, risers]);
+
+  // Público en los lugares vendidos o apartados: el recinto se ve lleno donde de verdad lo está.
+  const occupied = useMemo(
+    () => (crowd ? real.filter((s) => s.status === 'sold' || s.status === 'held') : []),
+    [real, crowd]
+  );
+  useLayoutEffect(() => {
+    const b = bodyMesh.current;
+    const h = headMesh.current;
+    if (!b || !h || occupied.length === 0) return;
+    b.count = occupied.length;
+    h.count = occupied.length;
+    for (let i = 0; i < occupied.length; i++) {
+      const seat = occupied[i]!;
+      const r = hash(seat.id);
+      const tall = 0.92 + ((r >>> 8) % 17) / 100;
+      _dummy.position.set(seat.px, seat.py, seat.pz);
+      _dummy.rotation.set(
+        seat.rotX ?? 0,
+        seat.rotY + (((r >>> 4) % 21) - 10) / 100,
+        seat.rotZ ?? 0
+      );
+      _dummy.scale.set(k, k * tall, k);
+      _dummy.updateMatrix();
+      b.setMatrixAt(i, _dummy.matrix);
+      h.setMatrixAt(i, _dummy.matrix);
+      b.setColorAt(i, _color.set(CLOTHES[r % CLOTHES.length]!));
+      h.setColorAt(i, _color.set(HAIR[(r >>> 12) % HAIR.length]!));
+    }
+    b.instanceMatrix.needsUpdate = true;
+    h.instanceMatrix.needsUpdate = true;
+    if (b.instanceColor) b.instanceColor.needsUpdate = true;
+    if (h.instanceColor) h.instanceColor.needsUpdate = true;
+  }, [occupied, k]);
 
   useLayoutEffect(() => {
     const mesh = decoMesh.current;
@@ -230,20 +310,49 @@ export function InstancedSeats({
         onPointerOver={onOver}
         onPointerOut={onOut}
       >
-        <boxGeometry args={[0.26, 0.08, 0.24]} />
-        <meshStandardMaterial roughness={0.55} metalness={0.08} />
+        <primitive object={upholsteryGeo} attach="geometry" />
+        {/* Terciopelo: brillo suave en el borde, como tela con pelo. */}
+        <meshPhysicalMaterial
+          roughness={0.78}
+          metalness={0}
+          sheen={0.6}
+          sheenRoughness={0.6}
+          sheenColor="#ffffff"
+        />
       </instancedMesh>
 
       <instancedMesh
         ref={backMesh}
         args={[undefined, undefined, Math.max(real.length, 1)]}
-        castShadow
         frustumCulled
         raycast={() => null}
       >
-        <boxGeometry args={[0.26, 0.18, 0.05]} />
-        <meshStandardMaterial roughness={0.6} metalness={0.06} />
+        <primitive object={frameGeo} attach="geometry" />
+        <meshStandardMaterial color="#1a1a1c" roughness={0.38} metalness={0.75} />
       </instancedMesh>
+
+      {occupied.length > 0 ? (
+        <>
+          <instancedMesh
+            ref={bodyMesh}
+            args={[undefined, undefined, occupied.length]}
+            frustumCulled={false}
+            raycast={() => null}
+          >
+            <primitive object={bodyGeo} attach="geometry" />
+            <meshStandardMaterial roughness={0.92} />
+          </instancedMesh>
+          <instancedMesh
+            ref={headMesh}
+            args={[undefined, undefined, occupied.length]}
+            frustumCulled={false}
+            raycast={() => null}
+          >
+            <primitive object={headGeo} attach="geometry" />
+            <meshStandardMaterial roughness={0.7} />
+          </instancedMesh>
+        </>
+      ) : null}
     </group>
   );
 }

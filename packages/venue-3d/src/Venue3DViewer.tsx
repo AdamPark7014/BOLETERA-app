@@ -1,7 +1,7 @@
 /// <reference path="./react-three-fiber.d.ts" />
 'use client';
 
-import { useMemo, useState, useRef, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, useRef, type CSSProperties } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import {
   OrbitControls,
@@ -13,7 +13,12 @@ import {
   Text,
   Line,
 } from '@react-three/drei';
+import * as THREE from 'three';
 import { SeatViewCamera } from './SeatViewCamera';
+import { VenueArchitecture, venueBounds, type VenueBounds } from './VenueArchitecture';
+import { ConcertStage } from './ConcertStage';
+import { SceneEffects } from './SceneEffects';
+import { detectQuality, prefersReducedMotion, type RenderQuality } from './quality';
 import { InstancedSeats } from './InstancedSeats';
 import {
   layoutSeatsAuto,
@@ -131,140 +136,6 @@ function resolveHeatDefault(heatDefault?: boolean | Venue3DHeatMode): Venue3DHea
   if (heatDefault === true || heatDefault === 'price') return 'price';
   if (heatDefault === 'view') return 'view';
   return 'off';
-}
-
-function VenueShell() {
-  return (
-    <group>
-      {/* Deep opaque ground — prevents “underfloor” void if camera dips */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]} receiveShadow>
-        <circleGeometry args={[28, 80]} />
-        <meshStandardMaterial color={BT.inkSunken} roughness={1} metalness={0} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]} receiveShadow>
-        <circleGeometry args={[15, 72]} />
-        <meshStandardMaterial color={BT.ink} roughness={0.95} metalness={0.04} />
-      </mesh>
-      {/* Sin pista ni anillos inventados: el piso es el del recinto y las zonas salen del plano. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-        <ringGeometry args={[12.1, 13.4, 72]} />
-        <meshStandardMaterial color={BT.inkSunken} roughness={0.92} />
-      </mesh>
-      {/* Upper bowl wall */}
-      <mesh position={[0, 3.1, 12.2]}>
-        <boxGeometry args={[26, 6.2, 0.55]} />
-        <meshStandardMaterial color={BT.ink} roughness={1} />
-      </mesh>
-      {/* Side wings */}
-      <mesh position={[-12.5, 2.4, 2]} rotation={[0, 0.35, 0]}>
-        <boxGeometry args={[0.45, 5.2, 16]} />
-        <meshStandardMaterial color={BT.ink} roughness={1} />
-      </mesh>
-      <mesh position={[12.5, 2.4, 2]} rotation={[0, -0.35, 0]}>
-        <boxGeometry args={[0.45, 5.2, 16]} />
-        <meshStandardMaterial color={BT.ink} roughness={1} />
-      </mesh>
-    </group>
-  );
-}
-
-function StageBlock({
-  z = -6.6,
-  pose,
-  showLabel = true,
-  unit = 1,
-}: {
-  z?: number;
-  /** Desde el asiento el rótulo quedaba gigante frente a la cara: ahí no se pinta. */
-  showLabel?: boolean;
-  /**
-   * Escala del recinto (1 = sala chica). En un recinto de miles de butacas el escenario, las
-   * bocinas y la pantalla se achican con él; antes medían lo mismo y tapaban el ruedo.
-   */
-  unit?: number;
-  pose?: {
-    x: number;
-    y: number;
-    height?: number;
-    z: number;
-    width: number;
-    depth: number;
-    rotation: number;
-  };
-}) {
-  const u = Math.min(1, Math.max(0.12, unit));
-  const width = Math.max(pose?.width ?? 8.4, 4 * u);
-  const depth = Math.max(pose?.depth ?? 3.1, 2 * u);
-  const deck = pose?.height ?? 0.55 * u;
-  const px = pose?.x ?? 0;
-  const py = pose?.y ?? 0;
-  const pz = pose?.z ?? z;
-  const rotY = pose?.rotation ?? 0;
-  const screenH = Math.max(3.6 * u, width * 0.32);
-
-  return (
-    <group position={[px, py, pz]} rotation={[0, rotY, 0]}>
-      <mesh position={[0, deck / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[width, deck, depth]} />
-        <meshStandardMaterial color={BT.inkRaised} roughness={0.5} metalness={0.3} />
-      </mesh>
-      <mesh position={[0, deck + 0.01 * u, 0]}>
-        <boxGeometry args={[width * 0.94, 0.02 * u, depth * 0.9]} />
-        <meshStandardMaterial color="#2b2620" roughness={0.6} metalness={0.15} />
-      </mesh>
-      {/* Pantalla del fondo, encendida en dorado tenue: desde el asiento se lee como escenario. */}
-      <mesh position={[0, deck + screenH / 2, -depth / 2 + 0.05 * u]}>
-        <boxGeometry args={[width * 1.02, screenH, 0.12 * u]} />
-        <meshStandardMaterial
-          color={BT.inkOverlay}
-          emissive={BT.gold}
-          emissiveIntensity={0.22}
-          roughness={0.55}
-        />
-      </mesh>
-      {/* Torres de audio a los lados */}
-      {[-width * 0.56, width * 0.56].map((x) => (
-        <mesh key={x} position={[x, deck + screenH * 0.35, -depth * 0.15]} castShadow>
-          <boxGeometry args={[width * 0.06, screenH * 0.7, width * 0.06]} />
-          <meshStandardMaterial color={BT.ink} roughness={0.6} metalness={0.4} />
-        </mesh>
-      ))}
-      <spotLight
-        position={[0, deck + screenH * 2.2, depth * 0.2]}
-        angle={0.6}
-        penumbra={0.6}
-        intensity={42}
-        color={BT.text}
-        castShadow
-      />
-      <pointLight
-        position={[0, deck + screenH * 0.6, -depth * 0.2]}
-        intensity={10}
-        color={BT.gold}
-        distance={16}
-      />
-      {showLabel && (
-        <Billboard
-          position={[0, deck + screenH + 0.25 * u, 0]}
-          follow
-          lockX={false}
-          lockY={false}
-          lockZ={false}
-        >
-          <Text
-            fontSize={Math.max(0.2, 0.34 * u)}
-            color={BT.text}
-            anchorX="center"
-            anchorY="middle"
-            outlineWidth={0.018}
-            outlineColor={BT.ink}
-          >
-            Escenario
-          </Text>
-        </Billboard>
-      )}
-    </group>
-  );
 }
 
 function polylineCenter(points: [number, number, number][]) {
@@ -591,19 +462,56 @@ function EgressPathOverlays({
 }
 
 /** Labels live in the HUD legend — avoid overlapping floating text on seats. */
-function SectionPlates({ plates }: { plates: SectionPlate[] }) {
+/** Marca dorada que flota sobre cada lugar elegido: se encuentra de un vistazo en miles. */
+function SelectedMarkers({
+  seats,
+  selectedIds,
+  seatSize,
+}: {
+  seats: LaidOutSeat[];
+  selectedIds: Set<string>;
+  seatSize?: number;
+}) {
+  const picked = useMemo(
+    () => (selectedIds.size === 0 ? [] : seats.filter((s) => selectedIds.has(s.id))),
+    [seats, selectedIds]
+  );
+  const k = Math.min(1.3, Math.max(0.12, (seatSize ?? 0.3) / 0.3));
+  const group = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (!group.current) return;
+    const t = clock.getElapsedTime();
+    group.current.children.forEach((c, i) => {
+      c.position.y = (c.userData.baseY as number) + Math.sin(t * 2 + i) * 0.04 * k;
+    });
+  });
   return (
-    <group>
-      {plates.map((p) => (
-        <mesh
-          key={p.name}
-          position={[p.center[0], 0.02, p.center[2]]}
-          rotation={[-Math.PI / 2, 0, p.rotY]}
-          receiveShadow
+    <group ref={group}>
+      {picked.map((s) => (
+        <group
+          key={s.id}
+          position={[s.px, s.py + 0.62 * k, s.pz]}
+          userData={{ baseY: s.py + 0.62 * k }}
         >
-          <planeGeometry args={[Math.max(p.width * 0.92, 1), Math.max(p.depth * 0.92, 1)]} />
-          <meshBasicMaterial color={p.color} transparent opacity={0.07} depthWrite={false} />
-        </mesh>
+          <mesh rotation={[Math.PI, 0, 0]}>
+            <coneGeometry args={[0.07 * k, 0.16 * k, 20]} />
+            <meshStandardMaterial
+              color="#2a2010"
+              emissive={BT.gold}
+              emissiveIntensity={2.4}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh position={[0, 0.12 * k, 0]}>
+            <sphereGeometry args={[0.075 * k, 20, 14]} />
+            <meshStandardMaterial
+              color="#2a2010"
+              emissive="#ffe2a6"
+              emissiveIntensity={2.8}
+              toneMapped={false}
+            />
+          </mesh>
+        </group>
       ))}
     </group>
   );
@@ -664,9 +572,27 @@ function shotFor(
   view: Venue3DView,
   stageZ: number,
   seat?: Point3,
-  stageLook?: Point3
+  stageLook?: Point3,
+  b?: VenueBounds
 ): CameraShot | null {
   const focusZ = stageZ * 0.28;
+  if (view === 'arriba' && b) {
+    return {
+      key: 'arriba',
+      eye: { x: b.cx, y: Math.max(14, Math.max(b.rx, b.rz) * 2.3) - 1.2, z: b.cz + 0.6 },
+      lookAt: { x: b.cx, y: 0, z: b.cz },
+      fov: 52,
+    };
+  }
+  if (view === 'lado' && b) {
+    // Desde lo alto de la grada lateral, mirando el ruedo y el escenario en diagonal.
+    return {
+      key: 'lado',
+      eye: { x: b.cx + b.rx * 0.78, y: b.top + 1.9 - 1.2, z: b.cz + b.rz * 0.42 },
+      lookAt: { x: b.cx - b.rx * 0.15, y: b.top * 0.25, z: b.cz - b.rz * 0.2 },
+      fov: 58,
+    };
+  }
   if (view === 'arriba') {
     return {
       key: 'arriba',
@@ -699,7 +625,6 @@ function shotFor(
 
 function Scene({
   seats,
-  plates,
   stageZ = -6.6,
   stagePose,
   aisles,
@@ -721,7 +646,14 @@ function Scene({
   onUserInteract,
   cameraShot,
   seatSize,
+  quality,
+  animate,
+  venueSeats,
 }: {
+  /** Todas las butacas (sin filtro de nivel): el edificio no cambia al filtrar. */
+  venueSeats: LaidOutSeat[];
+  quality: RenderQuality;
+  animate: boolean;
   seatSize?: number;
   seats: LaidOutSeat[];
   plates: SectionPlate[];
@@ -778,23 +710,33 @@ function Scene({
 }) {
   return (
     <>
-      <color attach="background" args={[BT.ink]} />
-      <fog attach="fog" args={[BT.ink, 16, 38]} />
-      <ambientLight intensity={0.5} />
+      <color attach="background" args={['#07070a']} />
+      {/* Humo de concierto: lo lejano se funde en penumbra cálida. */}
+      <fog attach="fog" args={['#0b0a0e', 18, 44]} />
+      <ambientLight intensity={0.4} />
+      {/* Luz de sala a media intensidad, cálida, desde el techo. */}
       <directionalLight
-        position={[7, 16, 5]}
-        intensity={1.5}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
+        position={[6, 18, 9]}
+        intensity={1.45}
+        color="#ffe9cc"
+        castShadow={quality !== 'low'}
+        shadow-mapSize={quality === 'high' ? [2048, 2048] : [1024, 1024]}
+        shadow-bias={-0.0004}
       />
-      <directionalLight position={[-6, 8, -4]} intensity={0.35} color={BT.textSecondary} />
-      <hemisphereLight intensity={0.55} color={BT.text} groundColor={BT.ink} />
+      <directionalLight position={[-8, 9, -6]} intensity={0.3} color="#9fb4ff" />
+      <hemisphereLight intensity={0.42} color="#fff4e0" groundColor="#08080a" />
 
-      <VenueShell />
-      <StageBlock
+      <VenueArchitecture
+        seats={venueSeats}
+        stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
+        quality={quality}
+      />
+      <ConcertStage
         z={stageZ}
         pose={stagePose}
         unit={(seatSize ?? 0.3) / 0.3}
+        quality={quality}
+        animate={animate}
         showLabel={mode !== 'seat' && !cameraShot?.key.startsWith('asiento')}
       />
       <GeometryOverlays
@@ -806,7 +748,6 @@ function Scene({
         focusPoints={focusPoints}
       />
       <EgressPathOverlays overlay={egressOverlay} highlightSection={highlightEgressSection} />
-      <SectionPlates plates={plates} />
       {/* Una sola malla por pieza (asiento, respaldo, grada) para miles de butacas; antes era un
           componente por butaca y un recinto de 7,500 trababa el teléfono. */}
       <InstancedSeats
@@ -817,7 +758,11 @@ function Scene({
         onHoverSeat={onHoverSeat}
         seatSize={seatSize}
       />
-      <ContactShadows position={[0, 0, 0]} opacity={0.55} scale={30} blur={2.6} far={14} />
+      <SelectedMarkers seats={seats} selectedIds={selectedIds} seatSize={seatSize} />
+      {quality !== 'high' && (
+        <ContactShadows position={[0, 0, 0]} opacity={0.5} scale={30} blur={2.6} far={14} />
+      )}
+      <SceneEffects quality={quality} />
 
       {/* Reflejos sin descargar nada: antes el preset «city» bajaba un HDR de GitHub en cada visita
           (y si no llegaba, la escena se quedaba en blanco). Luces de estudio hechas aquí. */}
@@ -890,6 +835,12 @@ export function Venue3DViewer({
 }: Venue3DViewerProps) {
   const [hover, setHover] = useState<LaidOutSeat | null>(null);
   const [autoOrbit, setAutoOrbit] = useState(true);
+  const [quality, setQuality] = useState<RenderQuality>('medium');
+  const [animate, setAnimate] = useState(true);
+  useEffect(() => {
+    setQuality(detectQuality(!chrome || height < 360));
+    setAnimate(!prefersReducedMotion());
+  }, [chrome, height]);
   const [view, setView] = useState<Venue3DView>('libre');
   const [levelFilter, setLevelFilter] = useState<string | 'ALL'>('ALL');
   const [showEgress, setShowEgress] = useState(false);
@@ -1101,7 +1052,13 @@ export function Venue3DViewer({
     return seat ? { x: seat.px, y: seat.py - 1.2 + eyeHeight, z: seat.pz } : undefined;
   }, [selectedIds, laidOutAll, eyeHeight]);
   const activeView: Venue3DView = view === 'asiento' && !mySeat ? 'libre' : view;
-  const cameraShot = mode === 'orbit' ? shotFor(activeView, stageZ, mySeat, seatLookAt) : null;
+  const bounds = useMemo(
+    () =>
+      venueBounds(laidOutAll, stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }),
+    [laidOutAll, stagePose, stageZ]
+  );
+  const cameraShot =
+    mode === 'orbit' ? shotFor(activeView, stageZ, mySeat, seatLookAt, bounds) : null;
 
   return (
     <div
@@ -1110,7 +1067,16 @@ export function Venue3DViewer({
       data-chrome={chrome ? undefined : 'off'}
     >
       <div className={styles.canvas}>
-        <Canvas shadows dpr={[1, 1.75]} gl={{ antialias: true, alpha: false }}>
+        <Canvas
+          shadows={quality !== 'low'}
+          dpr={quality === 'high' ? [1, 2] : [1, 1.5]}
+          gl={{
+            antialias: false,
+            alpha: false,
+            powerPreference: 'high-performance',
+            toneMapping: THREE.NoToneMapping,
+          }}
+        >
           <Scene
             seats={laidOut}
             plates={plates}
@@ -1135,13 +1101,16 @@ export function Venue3DViewer({
             onUserInteract={() => setAutoOrbit(false)}
             cameraShot={cameraShot}
             seatSize={seatSize}
+            quality={quality}
+            animate={animate}
+            venueSeats={laidOutAll}
           />
         </Canvas>
 
         <div className={styles.overlayTop}>
           <div className={styles.topLeft}>
             {mode === 'orbit' && (
-              <div className={styles.levelBar} role="toolbar" aria-label="Vista">
+              <div className={styles.levelBar} data-scroll-x role="toolbar" aria-label="Vista">
                 {(
                   [
                     ['libre', 'Libre'],
@@ -1175,7 +1144,7 @@ export function Venue3DViewer({
               {autoOrbit ? 'rotación auto' : 'órbita libre'}
             </span>
             {levels.length > 0 && (
-              <div className={styles.levelBar} role="toolbar" aria-label="Niveles">
+              <div className={styles.levelBar} data-scroll-x role="toolbar" aria-label="Niveles">
                 <button
                   type="button"
                   className={levelFilter === 'ALL' ? styles.levelActive : styles.levelBtn}
@@ -1196,7 +1165,12 @@ export function Venue3DViewer({
               </div>
             )}
             {showHeatToolbar && (
-              <div className={styles.levelBar} role="toolbar" aria-label="Capas del recinto">
+              <div
+                className={styles.levelBar}
+                data-scroll-x
+                role="toolbar"
+                aria-label="Capas del recinto"
+              >
                 {hasPricedSeats && (
                   <button
                     type="button"

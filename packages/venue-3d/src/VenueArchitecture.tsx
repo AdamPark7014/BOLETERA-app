@@ -1,0 +1,332 @@
+'use client';
+
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { MeshReflectorMaterial, Text } from '@react-three/drei';
+import * as THREE from 'three';
+import type { LaidOutSeat } from './bowlLayout';
+import type { RenderQuality } from './quality';
+
+export type VenueBounds = {
+  cx: number;
+  cz: number;
+  rx: number;
+  rz: number;
+  top: number;
+};
+
+/** Caja del recinto a partir de las butacas: el edificio se ajusta al plano real. */
+export function venueBounds(seats: LaidOutSeat[], stage?: { x: number; z: number }): VenueBounds {
+  if (seats.length === 0) return { cx: 0, cz: 0, rx: 9, rz: 9, top: 3 };
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let top = 0;
+  for (const s of seats) {
+    if (s.px < minX) minX = s.px;
+    if (s.px > maxX) maxX = s.px;
+    if (s.pz < minZ) minZ = s.pz;
+    if (s.pz > maxZ) maxZ = s.pz;
+    if (s.py > top) top = s.py;
+  }
+  if (stage) {
+    minX = Math.min(minX, stage.x);
+    maxX = Math.max(maxX, stage.x);
+    minZ = Math.min(minZ, stage.z);
+    maxZ = Math.max(maxZ, stage.z);
+  }
+  const span = Math.max(maxX - minX, maxZ - minZ, 4);
+  const pad = span * 0.07 + 0.4;
+  return {
+    cx: (minX + maxX) / 2,
+    cz: (minZ + maxZ) / 2,
+    rx: (maxX - minX) / 2 + pad,
+    rz: (maxZ - minZ) / 2 + pad,
+    top: Math.max(top, 0.6),
+  };
+}
+
+let _panelTex: THREE.CanvasTexture | null = null;
+/** Paneles acústicos con ranuras verticales, hechos en el navegador (nada que descargar). */
+function acousticPanelTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  if (_panelTex) return _panelTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#151417';
+  g.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 16) {
+    const shade = 18 + ((x / 16) % 3) * 3;
+    g.fillStyle = `rgb(${shade},${shade - 1},${shade + 2})`;
+    g.fillRect(x + 1, 0, 13, 256);
+    g.fillStyle = '#08080a';
+    g.fillRect(x + 14, 0, 2, 256);
+  }
+  g.fillStyle = 'rgba(0,0,0,0.55)';
+  g.fillRect(0, 126, 256, 4);
+  _panelTex = new THREE.CanvasTexture(c);
+  _panelTex.wrapS = THREE.RepeatWrapping;
+  _panelTex.wrapT = THREE.RepeatWrapping;
+  _panelTex.colorSpace = THREE.SRGBColorSpace;
+  _panelTex.anisotropy = 4;
+  return _panelTex;
+}
+
+let _ribbonTex: THREE.CanvasTexture | null = null;
+/** Cinta LED perimetral con la marca, como las de las arenas. */
+function ribbonTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  if (_ribbonTex) return _ribbonTex;
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createLinearGradient(0, 0, 1024, 0);
+  grad.addColorStop(0, '#1a1208');
+  grad.addColorStop(0.5, '#3a2a10');
+  grad.addColorStop(1, '#1a1208');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 1024, 64);
+  g.font = '600 34px Georgia, "Times New Roman", serif';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#E8CF98';
+  for (let x = 24; x < 1024; x += 512) {
+    g.fillText('Black Ticket', x, 33);
+    g.fillStyle = '#C6A56D';
+    g.fillText('◆', x + 220, 33);
+    g.fillText('◆', x + 470, 33);
+    g.fillStyle = '#E8CF98';
+    g.font = '500 22px "Segoe UI", Roboto, sans-serif';
+    g.fillText('BOLETOS OFICIALES', x + 262, 34);
+    g.font = '600 34px Georgia, "Times New Roman", serif';
+  }
+  // Rejilla de píxeles: de cerca se ve que es pantalla.
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  for (let y = 0; y < 64; y += 4) g.fillRect(0, y, 1024, 1);
+  for (let x = 0; x < 1024; x += 4) g.fillRect(x, 0, 1, 64);
+  _ribbonTex = new THREE.CanvasTexture(c);
+  _ribbonTex.wrapS = THREE.RepeatWrapping;
+  _ribbonTex.colorSpace = THREE.SRGBColorSpace;
+  return _ribbonTex;
+}
+
+const _d = new THREE.Object3D();
+
+/** Estructura de techo (armaduras) y luminarias: solo se ve desde dentro del recinto. */
+function RoofRig({ b, roofY }: { b: VenueBounds; roofY: number }) {
+  const group = useRef<THREE.Group>(null);
+  const truss = useRef<THREE.InstancedMesh>(null);
+  const lamps = useRef<THREE.InstancedMesh>(null);
+  const beams = useMemo(() => {
+    const out: { x: number; z: number; len: number; rot: number }[] = [];
+    const step = Math.max(1.2, (b.rx + b.rz) / 9);
+    for (let x = -b.rx; x <= b.rx; x += step) {
+      const t = x / b.rx;
+      const len = 2 * b.rz * Math.sqrt(Math.max(0, 1 - t * t));
+      if (len > 0.5) out.push({ x: b.cx + x, z: b.cz, len, rot: 0 });
+    }
+    for (let z = -b.rz; z <= b.rz; z += step * 1.6) {
+      const t = z / b.rz;
+      const len = 2 * b.rx * Math.sqrt(Math.max(0, 1 - t * t));
+      if (len > 0.5) out.push({ x: b.cx, z: b.cz + z, len, rot: Math.PI / 2 });
+    }
+    return out;
+  }, [b]);
+  const lampSpots = useMemo(() => {
+    const out: { x: number; z: number }[] = [];
+    const step = Math.max(1.4, (b.rx + b.rz) / 7);
+    for (let x = -b.rx; x <= b.rx; x += step)
+      for (let z = -b.rz; z <= b.rz; z += step) {
+        if ((x * x) / (b.rx * b.rx) + (z * z) / (b.rz * b.rz) < 0.8)
+          out.push({ x: b.cx + x, z: b.cz + z });
+      }
+    return out;
+  }, [b]);
+
+  useLayoutEffect(() => {
+    const m = truss.current;
+    if (!m) return;
+    beams.forEach((beam, i) => {
+      _d.position.set(beam.x, roofY - 0.18, beam.z);
+      _d.rotation.set(0, beam.rot, 0);
+      _d.scale.set(0.12, 0.22, beam.len);
+      _d.updateMatrix();
+      m.setMatrixAt(i, _d.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+  }, [beams, roofY]);
+  useLayoutEffect(() => {
+    const m = lamps.current;
+    if (!m) return;
+    lampSpots.forEach((p, i) => {
+      _d.position.set(p.x, roofY - 0.33, p.z);
+      _d.rotation.set(0, 0, 0);
+      _d.scale.set(1, 1, 1);
+      _d.updateMatrix();
+      m.setMatrixAt(i, _d.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+  }, [lampSpots, roofY]);
+
+  // Desde arriba (vista de maqueta) el techo se quita para ver el recinto completo.
+  useFrame(({ camera }) => {
+    if (group.current) group.current.visible = camera.position.y < roofY - 0.2;
+  });
+
+  return (
+    <group ref={group}>
+      <mesh position={[b.cx, roofY, b.cz]} rotation={[Math.PI / 2, 0, 0]} scale={[b.rx, b.rz, 1]}>
+        <circleGeometry args={[1, 64]} />
+        <meshStandardMaterial color="#0b0b0d" roughness={0.95} />
+      </mesh>
+      <instancedMesh ref={truss} args={[undefined, undefined, Math.max(1, beams.length)]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#2a2a2e" roughness={0.45} metalness={0.8} wireframe={false} />
+      </instancedMesh>
+      <instancedMesh ref={lamps} args={[undefined, undefined, Math.max(1, lampSpots.length)]}>
+        <cylinderGeometry args={[0.035, 0.045, 0.05, 12]} />
+        <meshStandardMaterial color="#111" emissive="#ffe2b0" emissiveIntensity={0.55} />
+      </instancedMesh>
+    </group>
+  );
+}
+
+/** Lo que cuelga del muro solo se ve con la cámara dentro del recinto (asiento, de lado). */
+function InsideOnly({ b, top, children }: { b: VenueBounds; top: number; children: ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => {
+    if (!g.current) return;
+    const dx = (camera.position.x - b.cx) / b.rx;
+    const dz = (camera.position.z - b.cz) / b.rz;
+    g.current.visible = dx * dx + dz * dz < 0.98 && camera.position.y < top;
+  });
+  return <group ref={g}>{children}</group>;
+}
+
+/**
+ * El edificio: piso pulido, muro perimetral con paneles acústicos, cinta LED de la marca,
+ * señales de salida y techo con armaduras. Se ajusta al tamaño real del plano.
+ */
+export function VenueArchitecture({
+  seats,
+  stage,
+  quality,
+}: {
+  seats: LaidOutSeat[];
+  stage?: { x: number; z: number };
+  quality: RenderQuality;
+}) {
+  const b = useMemo(() => venueBounds(seats, stage), [seats, stage]);
+  const wallH = b.top + Math.max(2, (b.rx + b.rz) * 0.14);
+  const roofY = wallH;
+  const panel = useMemo(() => {
+    const t = acousticPanelTexture();
+    if (t) t.repeat.set(Math.round((b.rx + b.rz) * 2.2), Math.max(1, Math.round(wallH / 1.2)));
+    return t;
+  }, [b, wallH]);
+  const ribbon = useMemo(() => {
+    const t = ribbonTexture();
+    // Repetición negativa: la cinta se ve por dentro del cilindro y sin esto el texto sale al revés.
+    if (t) t.repeat.set(-Math.max(2, Math.round((b.rx + b.rz) / 2.2)), 1);
+    return t;
+  }, [b]);
+  const ribbonY = b.top + 0.55;
+  const ribbonH = Math.max(0.16, (b.rx + b.rz) * 0.012);
+  const exitSigns = useMemo(() => {
+    const out: { x: number; z: number; rot: number }[] = [];
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.PI / n;
+      const x = b.cx + Math.cos(a) * b.rx * 0.985;
+      const z = b.cz + Math.sin(a) * b.rz * 0.985;
+      out.push({ x, z, rot: Math.atan2(b.cx - x, b.cz - z) });
+    }
+    return out;
+  }, [b]);
+
+  return (
+    <group>
+      {/* Piso: concreto pulido con reflejo suave de las luces del escenario. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[b.cx, -0.02, b.cz]} receiveShadow>
+        <planeGeometry args={[b.rx * 4, b.rz * 4]} />
+        {quality === 'high' ? (
+          <MeshReflectorMaterial
+            resolution={512}
+            blur={[320, 90]}
+            mixBlur={1.4}
+            mixStrength={1.1}
+            mirror={0.35}
+            roughness={0.62}
+            depthScale={0.6}
+            minDepthThreshold={0.4}
+            maxDepthThreshold={1.2}
+            color="#141316"
+            metalness={0.25}
+          />
+        ) : (
+          <meshStandardMaterial color="#141316" roughness={0.5} metalness={0.2} />
+        )}
+      </mesh>
+
+      {/* Muro perimetral: solo se pinta la cara de dentro, así desde fuera se ve como maqueta abierta. */}
+      <mesh position={[b.cx, wallH / 2 - 0.02, b.cz]} scale={[b.rx, 1, b.rz]}>
+        <cylinderGeometry args={[1, 1, wallH, 96, 1, true]} />
+        <meshStandardMaterial
+          map={panel ?? undefined}
+          color="#9a96a0"
+          roughness={0.9}
+          metalness={0.05}
+          side={THREE.BackSide}
+        />
+      </mesh>
+
+      {/* Cinta LED de la marca sobre la última fila. */}
+      <mesh position={[b.cx, ribbonY, b.cz]} scale={[b.rx * 0.992, 1, b.rz * 0.992]}>
+        <cylinderGeometry args={[1, 1, ribbonH, 128, 1, true]} />
+        <meshStandardMaterial
+          map={ribbon ?? undefined}
+          emissiveMap={ribbon ?? undefined}
+          emissive="#ffffff"
+          emissiveIntensity={1.15}
+          color="#000"
+          side={THREE.BackSide}
+          toneMapped={false}
+        />
+      </mesh>
+
+      <InsideOnly b={b} top={wallH}>
+        {exitSigns.map((s, i) => (
+          <group
+            key={i}
+            position={[s.x, Math.min(wallH - 0.3, b.top + 0.18), s.z]}
+            rotation={[0, s.rot, 0]}
+          >
+            <mesh>
+              <boxGeometry args={[0.5, 0.17, 0.04]} />
+              <meshStandardMaterial
+                color="#06240f"
+                emissive="#18c35a"
+                emissiveIntensity={1.4}
+                toneMapped={false}
+              />
+            </mesh>
+            <Text
+              position={[0, 0, 0.025]}
+              fontSize={0.1}
+              color="#eafff0"
+              anchorX="center"
+              anchorY="middle"
+            >
+              SALIDA
+            </Text>
+          </group>
+        ))}
+      </InsideOnly>
+
+      <RoofRig b={b} roofY={roofY} />
+    </group>
+  );
+}

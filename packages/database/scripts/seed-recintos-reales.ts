@@ -9,7 +9,7 @@
  *   pnpm --filter @boletera/database exec node --env-file=.env --import tsx scripts/seed-recintos-reales.ts
  */
 import { PrismaClient, EventStatus, TicketStatus, Currency } from '@prisma/client';
-import { EVENT_STOCK_IMAGES, type SeatMapData } from '@boletera/shared';
+import type { SeatMapData } from '@boletera/shared';
 import { generateRealVenue, REAL_VENUES, type RealVenueId } from '@boletera/venue-engine';
 
 const prisma = new PrismaClient();
@@ -51,7 +51,7 @@ const PLANS: Plan[] = [
           'Orquesta y coro en el Auditorio Metropolitano: 5,634 butacas numeradas entre planta baja y dos balcones. Elige tu lugar en el plano o míralo en 3D antes de pagar.',
         category: 'MUSIC',
         days: 21,
-        image: EVENT_STOCK_IMAGES.MUSIC,
+        image: portada('metropolitano-gala'),
       },
       {
         slug: 'noche-de-comedia-metropolitano-2027',
@@ -60,7 +60,7 @@ const PLANS: Plan[] = [
           'Stand-up con cuatro comediantes. Recinto completo con VIP, preferentes, lunetas y balcones.',
         category: 'COMEDY',
         days: 35,
-        image: EVENT_STOCK_IMAGES.COMEDY,
+        image: portada('metropolitano-comedia'),
       },
     ],
   },
@@ -77,7 +77,7 @@ const PLANS: Plan[] = [
           'Concierto con escenario al fondo del ruedo. 7,500 lugares: Vivir es Increíble y Ruedo VIP en el piso, y gradería de tres niveles alrededor.',
         category: 'MUSIC',
         days: 28,
-        image: EVENT_STOCK_IMAGES.MUSIC,
+        image: portada('gnp-concierto'),
       },
     ],
   },
@@ -94,7 +94,7 @@ const PLANS: Plan[] = [
           'Escenario al centro y público alrededor: 10,500 lugares en el Auditorio GNP Seguros, el recinto más grande de Puebla.',
         category: 'MUSIC',
         days: 49,
-        image: EVENT_STOCK_IMAGES.FESTIVAL,
+        image: portada('gnp-360'),
       },
     ],
   },
@@ -261,13 +261,22 @@ async function ensureEvent(
         isAvailable: true,
       },
     });
+    const sold = soldPattern(sec.seats.length, SOLD_RATIO, `${ev.slug}:${sec.slug}`);
+    const soldCount = sold.filter(Boolean).length;
+    if (soldCount > 0) {
+      await prisma.offer.update({
+        where: { id: offer.id },
+        data: { remainingQuantity: sec.seats.length - soldCount },
+      });
+    }
+    let idx = 0;
     await chunks(sec.seats, (part) =>
       prisma.ticket.createMany({
         data: part.map((seat) => ({
           code: `RV-${event.id.slice(-8).toUpperCase()}-${String(++n).padStart(5, '0')}`,
           eventId: event.id,
           offerId: offer.id,
-          status: TicketStatus.AVAILABLE,
+          status: sold[idx++] ? TicketStatus.SOLD : TicketStatus.AVAILABLE,
           seatId: seat.id,
           seatNumber: seat.label.includes('-') ? seat.label.split('-').pop() : seat.label,
           row: seat.row ?? 'A',
@@ -277,6 +286,42 @@ async function ensureEvent(
     );
   }
   return { slug: ev.slug, seats: n };
+}
+
+/**
+ * Portadas renderizadas con el visor 3D del propio recinto (4K, en `apps/web/public/demo/portadas`),
+ * en vez de fotos de banco. `BT_DEMO_PORTADAS_URL` antepone el dominio cuando otra app las pide.
+ */
+function portada(nombre: string) {
+  return `${process.env.BT_DEMO_PORTADAS_URL ?? ''}/demo/portadas/${nombre}.jpg`;
+}
+
+/**
+ * Solo demo: `BT_DEMO_VENDIDO=0.4` deja vendido ~40 % en grupos de 2 a 4 butacas seguidas, como
+ * un evento real en venta (el 3D sienta público en esos lugares). Sin la variable, todo libre.
+ */
+const SOLD_RATIO = Math.min(0.9, Math.max(0, Number(process.env.BT_DEMO_VENDIDO ?? 0) || 0));
+
+function soldPattern(count: number, ratio: number, seedKey: string): boolean[] {
+  const out = new Array<boolean>(count).fill(false);
+  if (ratio <= 0) return out;
+  let h = 2166136261;
+  for (let i = 0; i < seedKey.length; i++) h = Math.imul(h ^ seedKey.charCodeAt(i), 16777619);
+  const rnd = () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+  let i = 0;
+  while (i < count) {
+    if (rnd() < ratio) {
+      const run = 2 + Math.floor(rnd() * 3);
+      for (let j = 0; j < run && i < count; j++) out[i++] = true;
+    } else {
+      const run = 1 + Math.floor(rnd() * 4);
+      i += run;
+    }
+  }
+  return out;
 }
 
 async function main() {

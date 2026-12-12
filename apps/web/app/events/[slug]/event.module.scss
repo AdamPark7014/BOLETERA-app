@@ -9,6 +9,12 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+
+  // Pantalla baja (teléfono acostado): se enseña la franja media de la portada, donde está el
+  // escenario, y no el techo oscuro que se funde con la página.
+  @media (max-height: 500px) {
+    object-position: center 62%;
+  }
 }
 
 .kicker {
@@ -1048,6 +1054,18 @@
 .hero {
   border: 0;
   min-height: 520px;
+
+  // Filo dorado muy tenue pintado sobre la portada: una portada oscura (techo de un recinto de
+  // noche) no se funde con el negro de la página.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(232, 207, 152, 0.22);
+    pointer-events: none;
+    z-index: 1;
+  }
 
   // Teléfono acostado o pantallas bajas: el título se ve al abrir.
   @media (max-height: 500px) {
