@@ -23,7 +23,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   con su casco real y etiquetas cortas («Platea 120», «324») que no se enciman.
 - Página de evento: filas de zona de 64 a 48 px y título con `text-wrap: balance`.
 - Verificado: lint, formato, tipos y pruebas en verde; prueba en el admin local con `C:\dev\scripts\capataz\
-  _bt-deformar.mjs` (1536 y 390, sin errores). Capataz eventos 9/10 sin graves (de 8.2); quedan los menores de
+_bt-deformar.mjs` (1536 y 390, sin errores). Capataz eventos 9/10 sin graves (de 8.2); quedan los menores de
   tipografía de marca que esperan a Adam. Informe `C:\dev\datos\capataz\localhost-3040\2026-12-12_1655`.
 - Pendiente: sí de Adam para desplegar; Degollado se ve muy en picada en el render; Android sin editor (no aplica).
 
