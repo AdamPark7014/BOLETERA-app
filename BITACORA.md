@@ -3,6 +3,20 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 12-12-2026, 11:45 · claude-code · «mejor lugar» con vista al escenario
+
+- Adam aprobó seguir («si porfa») con el «mejor lugar» según la vista al escenario y la vista desde el asiento.
+- API: `apps/api/src/modules/inventory/best-seats.ts` (puro, 6 pruebas). Puntaje por butaca: `viewQuality` si existe;
+  si no, cercanía al frente del escenario del plano publicado (70 %) y qué tan de frente queda (30 %). Elige el bloque
+  seguido de la fila con mejor promedio y castiga dejar una butaca suelta. Antes: orden alfabético sobre 40 boletos.
+  La respuesta trae `together` y `viewScore`. Android usa la misma ruta: recibe lo mismo sin cambio de lógica.
+- Web: en «Mejor lugar» ya no salta al pago. Enseña «Tus lugares, juntos» con la vista aproximada desde el asiento en
+  3D, resaltados en el plano, y botones «Continuar al pago», «Buscar otros» (pide el siguiente bloque antes de soltar
+  el anterior) y «Elegir en el mapa». Cambiar zona, cantidad o modo devuelve los lugares a la venta.
+- Android: etiquetas «Sección · Fila A · Asiento 3». Sin vista 3D en Android (pendiente). iOS no existe.
+- Verificado en la demo: Metropolitano Luneta Central → fila A 22–23; GNP 106 → fila A juntos y «Buscar otros» → A 3–4
+  con los anteriores liberados (DELETE 200); teléfono 390 con la propuesta a la vista. API 402 pruebas, Android verde.
+
 ## 12-12-2026 · claude-code · hilo «mapas reales y 3D»
 
 - Adam: «no tienes ahorita mapas 3D… no son realistas. Ningún recinto tiene 200 personas… ve el auditorio

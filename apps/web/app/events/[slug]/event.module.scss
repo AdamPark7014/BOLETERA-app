@@ -1615,3 +1615,125 @@ button.textLink {
     }
   }
 }
+
+/* «Mejor lugar»: propuesta antes de pagar (lugares, vista desde el asiento, aceptar u otros). */
+.proposal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scroll-margin-top: 88px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--gold);
+  border-radius: 20px;
+  background: var(--card);
+
+  @media (min-width: 900px) {
+    flex-direction: row;
+
+    .seatView {
+      flex: 1 1 55%;
+    }
+  }
+}
+
+.proposalBody {
+  flex: 1 1 40%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.proposalTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.proposalSeats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(166, 138, 107, 0.18);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+
+.proposalActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.proposalPrimary,
+.proposalSecondary {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.proposalPrimary {
+  border: 0;
+  background: var(--gold);
+  color: #0b0907;
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+}
+
+.proposalSecondary {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+
+.proposalLink {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--gold);
+  }
+}

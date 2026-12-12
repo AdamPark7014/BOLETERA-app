@@ -3,7 +3,19 @@
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-12
 - **Rama:** main
-- **Tarea:** Recintos reales a escala y visor 3D con todas las butacas. Bitácora en `BITACORA.md`.
+- **Tarea:** «Mejor lugar» con punto focal y propuesta antes de pagar. Bitácora en `BITACORA.md`.
+
+## 12-12-2026 (claude-code): «mejor lugar» con punto focal
+
+- `apps/api/src/modules/inventory/best-seats.ts`: `pickBestSeats` (bloque seguido por fila, castigo 0.12 por butaca
+  suelta, sueltas por puntaje si no hay juntas), `scoreSeats` (viewQuality o cercanía `minDist/d` ×0.7 + frente ×0.3),
+  `stageFocalPoint` (centro del escenario del `EventSeatMap.snapshotData.venue.stage`). Pruebas en `best-seats.spec.ts`.
+- `inventory.service.ts#createBestAvailableHold` lee TODAS las butacas de la oferta (libres y ocupadas) con `seat.x/y/
+  viewQuality`; sin butacas libres suficientes → 400; responde `together` y `viewScore` (0–100 dentro de la zona).
+- Web `EventPurchaseClient.tsx`: estado `proposal`, `acceptProposal`, `retryProposal` (pide antes de soltar),
+  `dropProposal`, efecto que libera al cambiar zona/cantidad/modo, `scrollIntoView` al aparecer; estilos `.proposal*`.
+- Android `BuyerApi.parseHold`: etiqueta estructurada primero. Falta vista desde el asiento en Android.
+- Pendiente: imágenes pre-renderizadas por grupo de butacas (estudio §3), GNP como un recinto con dos configuraciones.
 
 ## 12-12-2026 (claude-code): recintos reales y 3D completo
 

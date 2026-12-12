@@ -534,12 +534,12 @@ class BuyerApi(
         val labels = if (seats == null) emptyList()
         else (0 until seats.length()).map { i ->
             val s = seats.getJSONObject(i)
-            s.optStringOrNull("label")
-                ?: listOfNotNull(
-                    s.optStringOrNull("section"),
-                    s.optStringOrNull("row")?.let { "Fila $it" },
-                    s.optStringOrNull("seatNumber")?.let { "Asiento $it" },
-                ).joinToString(" · ").ifBlank { "Lugar ${i + 1}" }
+            // «Sección · Fila A · Asiento 3» antes que la etiqueta corta del servidor («106 · A · 3»).
+            listOfNotNull(
+                s.optStringOrNull("section"),
+                s.optStringOrNull("row")?.let { "Fila $it" },
+                s.optStringOrNull("seatNumber")?.let { "Asiento $it" },
+            ).joinToString(" · ").ifBlank { s.optStringOrNull("label") ?: "Lugar ${i + 1}" }
         }
         return HoldResult(
             holdIds = holdIds,

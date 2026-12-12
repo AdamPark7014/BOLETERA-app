@@ -29,6 +29,7 @@ import { isQueueRejection } from '@/components/waiting-room/queue-client';
 import { HumanChallenge, type IssuedPowChallenge } from '@/components/HumanChallenge';
 import { HoldStickyBar } from '@/components/HoldStickyBar';
 import { secondsUntil } from '@/lib/payment-window';
+import { releaseHolds } from '@/lib/release-holds';
 import styles from './event.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -47,7 +48,16 @@ type Offer = {
 type HoldResponse = {
   holds?: { id: string; seatId?: string | null }[];
   expiresAt?: string;
-  seats?: { label?: string; section?: string; row?: string; seatNumber?: string }[];
+  seats?: {
+    seatId?: string | null;
+    label?: string;
+    section?: string;
+    row?: string;
+    seatNumber?: string;
+  }[];
+  mode?: 'RESERVED' | 'GA';
+  /** false = no había tantos juntos y vienen sueltos. */
+  together?: boolean;
 };
 
 function isInventoryError(value: unknown): value is InventoryError {
@@ -126,6 +136,17 @@ export function EventPurchaseClient({
 
   const [seats3dStatus, setSeats3dStatus] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string[]>([]);
+  /**
+   * «Mejor lugar»: los lugares que apartó el servidor se enseñan antes de pagar (plano, 3D y vista desde el
+   * asiento), como Ticketmaster. El comprador acepta o pide otros; si pide otros se devuelven a la venta.
+   */
+  const [proposal, setProposal] = useState<{
+    lines: CartOfferLine[];
+    expiresAt: string;
+    seatIds: string[];
+    labels: string[];
+    together: boolean;
+  } | null>(null);
   const [view3d, setView3d] = useState(false);
   const [Venue3DViewer, setVenue3DViewer] = useState<ComponentType<Venue3DViewerProps> | null>(
     null
@@ -190,7 +211,7 @@ export function EventPurchaseClient({
   }, [hasSeatMap, isGaOffer]);
 
   // La vista desde el asiento usa el mismo visor 3D: se carga al elegir butaca.
-  const want3d = view3d || (buyMode === 'map' && selected.length > 0);
+  const want3d = view3d || (buyMode === 'map' && selected.length > 0) || Boolean(proposal);
 
   useEffect(() => {
     if (!want3d || Venue3DViewer || viewer3dError) return;
@@ -549,8 +570,8 @@ export function EventPurchaseClient({
     }
   }
 
-  async function checkoutBestOrGa() {
-    if (!focusedOffer) return;
+  async function checkoutBestOrGa(): Promise<boolean> {
+    if (!focusedOffer) return false;
     setLoading(true);
     setHoldError(null);
     try {
@@ -565,8 +586,16 @@ export function EventPurchaseClient({
       const seatLabels: string[] =
         holdData.seats?.map(
           (s: { label?: string; section?: string; row?: string; seatNumber?: string }) =>
-            s.label ||
-            [s.section, s.row ? `Fila ${s.row}` : null, s.seatNumber].filter(Boolean).join(' · ')
+            // «Gradería 1er nivel · 106 · Fila A · Asiento 3»: se lee en voz alta sin adivinar.
+            s.row || s.seatNumber
+              ? [
+                  s.section,
+                  s.row ? `Fila ${s.row}` : null,
+                  s.seatNumber ? `Asiento ${s.seatNumber}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : s.label || 'Asiento'
         ) ??
         Array.from(
           { length: holds.length },
@@ -583,13 +612,73 @@ export function EventPurchaseClient({
         },
       ];
       const expiresAt = holdData.expiresAt ?? new Date(Date.now() + 900_000).toISOString();
+      const proposedIds = (holdData.seats ?? [])
+        .map((s) => s.seatId)
+        .filter((id): id is string => Boolean(id));
+      if (holdData.mode === 'RESERVED' && proposedIds.length) {
+        setProposal({
+          lines,
+          expiresAt,
+          seatIds: proposedIds,
+          labels: seatLabels,
+          together: holdData.together !== false,
+        });
+        return true;
+      }
       goCheckout(lines, expiresAt);
+      return true;
     } catch (e) {
       handleHoldFailure(e);
+      return false;
     } finally {
       setLoading(false);
     }
   }
+
+  /** Acepta los lugares propuestos y pasa al pago con ellos apartados. */
+  function acceptProposal() {
+    const current = proposal;
+    if (!current) return;
+    proposalRef.current = null;
+    setProposal(null);
+    goCheckout(current.lines, current.expiresAt);
+  }
+
+  /** Devuelve los lugares propuestos a la venta. */
+  function dropProposal() {
+    if (!proposal) return;
+    releaseHolds(proposal.lines.flatMap((l) => l.holdIds));
+    setProposal(null);
+  }
+
+  /**
+   * «Buscar otros»: pide el siguiente mejor bloque MIENTRAS los propuestos siguen apartados (así el servidor no
+   * vuelve a dar los mismos) y solo entonces suelta los anteriores. Si no hay otros, se quedan los que tenía.
+   */
+  async function retryProposal() {
+    const previous = proposal;
+    if (!previous) return;
+    const ok = await checkoutBestOrGa();
+    if (ok) releaseHolds(previous.lines.flatMap((l) => l.holdIds));
+  }
+
+  // Cambiar de zona, de cantidad o de modo invalida la propuesta: se devuelve a la venta.
+  const proposalRef = useRef(proposal);
+  proposalRef.current = proposal;
+  const proposalBox = useRef<HTMLElement | null>(null);
+  // En el teléfono la propuesta queda debajo del plano: se lleva a la vista al aparecer.
+  const proposalKey = proposal?.seatIds.join(',') ?? '';
+  useEffect(() => {
+    if (!proposalKey) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    proposalBox.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }, [proposalKey]);
+  useEffect(() => {
+    const current = proposalRef.current;
+    if (!current) return;
+    releaseHolds(current.lines.flatMap((l) => l.holdIds));
+    setProposal(null);
+  }, [zonePick, qty, buyMode]);
 
   void minPrice;
   void minPriceAllIn;
@@ -615,14 +704,17 @@ export function EventPurchaseClient({
   const tones = offerTones(orderedOffers);
   const payLabel = loading
     ? 'Apartando…'
-    : buyMode === 'map' && selected.length === 0
-      ? 'Elige tus asientos'
-      : !focusedOffer && buyMode !== 'map'
-        ? 'Elige una zona'
-        : pricingLoading
-          ? 'Calculando…'
-          : 'Continuar';
-  const apart = () => (buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa());
+    : proposal
+      ? 'Continuar al pago'
+      : buyMode === 'map' && selected.length === 0
+        ? 'Elige tus asientos'
+        : !focusedOffer && buyMode !== 'map'
+          ? 'Elige una zona'
+          : pricingLoading
+            ? 'Calculando…'
+            : 'Continuar';
+  const apart = () =>
+    proposal ? acceptProposal() : buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa();
   const payDisabled = loading || pricingLoading || !canApart || allIn == null || allIn <= 0;
   const showSeatView = buyMode === 'map' && selected.length > 0;
   /** Tocar una butaca (en el plano o en 3D) pasa a «Elegir en el mapa». */
@@ -788,7 +880,7 @@ export function EventPurchaseClient({
                       height={560}
                       currency={currency}
                       seats={seatsFor3d}
-                      selectedIds={selected}
+                      selectedIds={proposal ? proposal.seatIds : selected}
                       onToggleSeat={pickSeat}
                       stage={normalized.venue?.stage}
                       aisles={normalized.venue?.aisles}
@@ -809,7 +901,7 @@ export function EventPurchaseClient({
                   <SeatMapViewer
                     eventId={eventId}
                     mapData={normalized}
-                    selected={selected}
+                    selected={proposal ? proposal.seatIds : selected}
                     offers={offers}
                     currency={currency}
                     focusZone={zonePick}
@@ -846,6 +938,78 @@ export function EventPurchaseClient({
                 </li>
               ))}
             </ul>
+          ) : null}
+
+          {proposal ? (
+            <section
+              ref={proposalBox}
+              className={styles.proposal}
+              aria-labelledby="propuesta-titulo"
+            >
+              <div className={styles.seatView}>
+                {Venue3DViewer ? (
+                  <Venue3DViewer
+                    mode="seat"
+                    chrome={false}
+                    height={280}
+                    currency={currency}
+                    seats={seatsFor3d}
+                    selectedIds={proposal.seatIds}
+                    stage={normalized.venue?.stage}
+                    aisles={normalized.venue?.aisles}
+                    obstacles={normalized.venue?.obstacles}
+                    stairs={normalized.venue?.stairs}
+                    exits={normalized.venue?.exits}
+                    furniture={normalized.venue?.furniture}
+                    focusPoints={normalized.venue?.focusPoints}
+                    levels={normalized.venue?.levels}
+                    mapData={normalized}
+                  />
+                ) : (
+                  <StageArt seed={eventId} className={styles.cover} />
+                )}
+                <span className={styles.seatViewTag}>Vista aproximada desde tus lugares</span>
+              </div>
+              <div className={styles.proposalBody}>
+                <h3 id="propuesta-titulo" className={styles.proposalTitle}>
+                  {proposal.together ? 'Tus lugares, juntos' : 'Tus lugares'}
+                </h3>
+                <ul className={styles.proposalSeats}>
+                  {proposal.labels.map((label) => (
+                    <li key={label}>{label}</li>
+                  ))}
+                </ul>
+                <p className={styles.muted}>
+                  {proposal.together
+                    ? 'Los más cercanos al escenario que quedan juntos en esta zona.'
+                    : 'No quedan tantos juntos en esta zona: te damos los mejores sueltos.'}{' '}
+                  Están apartados para ti mientras decides.
+                </p>
+                <div className={styles.proposalActions}>
+                  <button type="button" className={styles.proposalPrimary} onClick={acceptProposal}>
+                    Continuar al pago
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.proposalSecondary}
+                    disabled={loading}
+                    onClick={() => void retryProposal()}
+                  >
+                    {loading ? 'Buscando…' : 'Buscar otros'}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.proposalLink}
+                    onClick={() => {
+                      dropProposal();
+                      setBuyMode('map');
+                    }}
+                  >
+                    Elegir en el mapa
+                  </button>
+                </div>
+              </div>
+            </section>
           ) : null}
 
           {showSeatView ? (

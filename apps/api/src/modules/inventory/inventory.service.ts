@@ -19,6 +19,7 @@ import { ChannelQuotaService } from '../channel-management/channel-quota.service
 import { PrismaService } from '../prisma/prisma.service';
 import { WaitlistService } from '../waitlist/waitlist.service';
 import { priceBreakdown, ratesFromSettings } from '../../common/pricing-rates';
+import { pickBestSeats, stageFocalPoint, type StageFocus } from './best-seats';
 
 const HOLD_TTL_WEB_SECONDS = 900;
 const HOLD_TTL_TAQUILLA_SECONDS = 300;
@@ -844,26 +845,45 @@ export class InventoryService {
     });
     if (!offer) throw new NotFoundException('Offer not found');
 
-    const candidates = await this.prisma.ticket.findMany({
-      where: {
-        eventId: dto.eventId,
-        offerId: dto.offerId,
-        status: TicketStatus.AVAILABLE,
+    // Todas las butacas de la oferta (libres y ocupadas): las ocupadas cuentan para no dejar huecos sueltos.
+    const seated = await this.prisma.ticket.findMany({
+      where: { eventId: dto.eventId, offerId: dto.offerId, seatId: { not: null } },
+      select: {
+        id: true,
+        seatId: true,
+        section: true,
+        row: true,
+        seatNumber: true,
+        status: true,
+        seat: { select: { x: true, y: true, viewQuality: true } },
       },
-      orderBy: [{ section: 'asc' }, { row: 'asc' }, { seatNumber: 'asc' }],
-      take: Math.max(quantity * 8, 40),
     });
-    if (candidates.length < quantity) {
+    const freeSeated = seated.filter((t) => t.status === TicketStatus.AVAILABLE).length;
+    if (seated.length > 0 && freeSeated < quantity) {
       throw new BadRequestException('Not enough tickets available');
     }
 
-    const withSeats = candidates.filter((t) => t.seatId);
-    if (withSeats.length >= quantity) {
-      const picked =
-        dto.contiguous === false
-          ? withSeats.slice(0, quantity)
-          : (this.pickContiguousSeats(withSeats, quantity) ?? withSeats.slice(0, quantity));
-      const seatIds = picked.map((t) => t.seatId!).filter(Boolean);
+    if (freeSeated >= quantity) {
+      const focal = stageFocalPoint(await this.stageOf(dto.eventId));
+      const pick = pickBestSeats(
+        seated.map((t) => ({
+          ticketId: t.id,
+          seatId: t.seatId!,
+          section: t.section,
+          row: t.row,
+          seatNumber: t.seatNumber,
+          x: t.seat?.x ?? null,
+          y: t.seat?.y ?? null,
+          viewQuality: t.seat?.viewQuality ?? null,
+          available: t.status === TicketStatus.AVAILABLE,
+        })),
+        quantity,
+        focal,
+        { contiguous: dto.contiguous }
+      );
+      if (!pick) throw new BadRequestException('Not enough tickets available');
+      const picked = pick.seats;
+      const seatIds = picked.map((t) => t.seatId);
       const result = await this.createHold({
         eventId: dto.eventId,
         seatIds,
@@ -886,7 +906,17 @@ export class InventoryService {
           label: [t.section, t.row, t.seatNumber].filter(Boolean).join(' · '),
         })),
         mode: 'RESERVED' as const,
+        /** 0–100 dentro de la zona: 100 es el mejor lugar que tiene esta oferta. */
+        viewScore: Math.round(Math.max(0, pick.score) * 100),
+        together: pick.contiguous,
       };
+    }
+
+    const gaAvailable = await this.prisma.ticket.count({
+      where: { eventId: dto.eventId, offerId: dto.offerId, status: TicketStatus.AVAILABLE },
+    });
+    if (gaAvailable < quantity) {
+      throw new BadRequestException('Not enough tickets available');
     }
 
     const result = await this.createHold({
@@ -908,38 +938,26 @@ export class InventoryService {
     };
   }
 
-  private pickContiguousSeats<
-    T extends { section: string | null; row: string | null; seatNumber: string | null },
-  >(tickets: T[], quantity: number): T[] | null {
-    const groups = new Map<string, T[]>();
-    for (const t of tickets) {
-      const key = `${t.section ?? ''}::${t.row ?? ''}`;
-      const list = groups.get(key) ?? [];
-      list.push(t);
-      groups.set(key, list);
-    }
-    for (const row of groups.values()) {
-      const sorted = [...row].sort(
-        (a, b) => this.seatNum(a.seatNumber) - this.seatNum(b.seatNumber)
-      );
-      for (let i = 0; i <= sorted.length - quantity; i++) {
-        const slice = sorted.slice(i, i + quantity);
-        let contiguous = true;
-        for (let j = 1; j < slice.length; j++) {
-          if (this.seatNum(slice[j].seatNumber) !== this.seatNum(slice[j - 1].seatNumber) + 1) {
-            contiguous = false;
-            break;
-          }
-        }
-        if (contiguous) return slice;
-      }
-    }
-    return null;
-  }
-
-  private seatNum(value: string | null | undefined) {
-    const n = parseInt(String(value ?? '').replace(/\D/g, ''), 10);
-    return Number.isFinite(n) ? n : 0;
+  /** Escenario del plano publicado del evento (para el punto focal del «mejor lugar»). */
+  private async stageOf(eventId: string): Promise<StageFocus | null> {
+    const map = await this.prisma.eventSeatMap.findUnique({
+      where: { eventId },
+      select: { snapshotData: true },
+    });
+    const stage = (map?.snapshotData as { venue?: { stage?: Record<string, unknown> } } | null)
+      ?.venue?.stage;
+    if (!stage || typeof stage.x !== 'number' || typeof stage.y !== 'number') return null;
+    return {
+      x: stage.x,
+      y: stage.y,
+      width: typeof stage.width === 'number' ? stage.width : 0,
+      depth:
+        typeof stage.depth === 'number'
+          ? stage.depth
+          : typeof stage.height === 'number'
+            ? stage.height
+            : 0,
+    };
   }
 
   // ---------------------------------------------------------------------------
