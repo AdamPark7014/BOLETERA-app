@@ -1141,7 +1141,7 @@ export function SeatMapViewer({
       )}
 
       {levels.length > 0 && (
-        <div className={styles.sections} role="toolbar" aria-label="Niveles">
+        <div className={styles.sections} data-scroll-x role="toolbar" aria-label="Niveles">
           <button
             type="button"
             className={levelFilter === 'ALL' ? styles.secActive : styles.sec}
@@ -1169,7 +1169,7 @@ export function SeatMapViewer({
       )}
 
       {!compact && visibleSections.length > 0 && (
-        <div className={styles.sections} role="toolbar" aria-label="Secciones">
+        <div className={styles.sections} data-scroll-x role="toolbar" aria-label="Secciones">
           <button
             type="button"
             className={sectionFilter === 'ALL' ? styles.secActive : styles.sec}

@@ -3,6 +3,26 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 12-12-2026 · claude-code · hilo «mapas reales y 3D»
+
+- Adam: «no tienes ahorita mapas 3D… no son realistas. Ningún recinto tiene 200 personas… ve el auditorio
+  metropolitano, el auditorio GNP». También pidió estudiar Tasgo, Palco4 y las grandes (solo lo público).
+- Hecho (commit `703a3f8` y el siguiente): `venue-engine/src/real-venues.ts` con el Auditorio Metropolitano (5,634,
+  cifra pública más citada) y el Auditorio GNP Seguros en concierto (7,500) y 360° (10,500), a escala real (44 u/m),
+  con niveles, alturas y secciones 101–314. El visor 3D ahora pinta todas las butacas instanciadas (antes tope 1,200 y
+  un mesh por butaca), con gradas con altura, escenario a escala y colores por zona (el gris era `vertexColors`).
+  Compra web: selector «Plano | Vista 3D» siempre visible y zonas agrupadas por nivel. Admin: «Recintos reales».
+  Siembra: `packages/database/scripts/seed-recintos-reales.ts` (4 eventos de prueba en la demo).
+- Verificado en la demo a 1440: 2D y 3D del Metropolitano y del GNP; lint, formato, tipos y pruebas en verde; prueba
+  de aforo exacto de los recintos reales.
+- Estudio público: `C:\dev\datos\proyectos-claude\black-ticket\estudio-boleteras-2026-12-12\ESTUDIO.md`. «Tasgo» no
+  es boletera (dominio en venta); Palco4 no publica mapas. Hueco mayor: el «mejor lugar» ordena alfabético.
+- Capataz sobre las tres fichas de recinto, 11 tamaños: ronda 1 0/10 (barra de niveles se salía y botones de 40 px
+  pegados), ronda 3 7.6/10 sin bloqueos. Lo que queda es del sitio entero, no de este cambio: fotos de banco de 1400 px,
+  título de 104 px, rejilla de 4 px y ancho en monitor 2K. Informe `C:\dev\datos\capataz\black-ticket-recintos\2026-12-12_0131`.
+- Pendiente: «mejor lugar» con punto focal, vista desde el asiento pre-renderizada, GNP como un recinto con dos
+  configuraciones, Gran VIP 101/201 del Metropolitano, pasada negro y oro. Nada desplegado.
+
 ## Estado actual (11-12-2026, 01:20)
 
 - **En qué se va:** mapa del recinto. El 2D quedó rehecho (ver la entrada de las 01:20); sigue la vista 3D (desde

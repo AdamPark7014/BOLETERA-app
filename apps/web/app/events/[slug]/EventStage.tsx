@@ -197,7 +197,7 @@ export function EventStage({
               fill
               priority
               fetchPriority="high"
-              sizes="(max-width: 720px) 100vw, 1330px"
+              sizes="(max-width: 720px) 240vw, 1330px"
               className={styles.cover}
             />
           ) : (

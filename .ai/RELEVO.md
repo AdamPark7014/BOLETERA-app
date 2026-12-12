@@ -1,9 +1,24 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-12-11
+- **Fecha:** 2026-12-12
 - **Rama:** main
-- **Tarea:** Mapa 2D, vista 3D con vistas y editor de recintos con IA. Bitácora en `BITACORA.md`.
+- **Tarea:** Recintos reales a escala y visor 3D con todas las butacas. Bitácora en `BITACORA.md`.
+
+## 12-12-2026 (claude-code): recintos reales y 3D completo
+
+- `venue-engine/src/real-venues.ts`: `generateRealVenue('auditorio-metropolitano'|'auditorio-gnp-concierto'|
+  'auditorio-gnp-360')`, 44 u/m, recorta al aforo oficial (5,634 / 7,500 / 10,500). `smoke-template-spacing.cjs`
+  prueba espaciado y aforo exacto.
+- `project.ts`: `MAX_SEATS_3D=60000`, `seatSize` estimado, `elevScale` proporcional, escenario con `height`.
+- `venue-3d`: `Venue3DViewer` usa `InstancedSeats` (tamaño por `seatSize`, risers por butaca, LOD apagado). NO poner
+  `vertexColors` en materiales instanciados (three 0.170 los pinta negros/grises). Color de sección antes que el gris.
+- Web: `lib/zone-family.ts` agrupa «Familia · 103»; `EventStage` y `EventPurchaseClient` (lista plegable y
+  `.viewSwitch` Plano | Vista 3D, mapa también en «Mejor lugar»).
+- Siembra demo: `packages/database/scripts/seed-recintos-reales.ts` (DATABASE_URL de la demo; ~22 s).
+- Pendiente: mejor lugar con punto focal (`inventory.service.ts:828` ordena alfabético), GNP como un recinto con dos
+  configuraciones, Gran VIP 101/201 del Metropolitano, vista desde el asiento pre-renderizada. Estudio en
+  `C:\dev\datos\proyectos-claude\black-ticket\estudio-boleteras-2026-12-12\ESTUDIO.md`.
 
 ## 11-12-2026 (claude-code): capataz por rol
 

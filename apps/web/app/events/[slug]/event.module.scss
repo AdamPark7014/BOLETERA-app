@@ -1048,6 +1048,11 @@
 .hero {
   border: 0;
   min-height: 520px;
+
+  // Teléfono acostado o pantallas bajas: el título se ve al abrir.
+  @media (max-height: 500px) {
+    min-height: 300px;
+  }
 }
 
 .heroTitle {
@@ -1182,6 +1187,14 @@ button.textLink {
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+
+  &:hover {
+    color: var(--gold);
+  }
+
+  &:active {
+    opacity: 0.6;
+  }
 }
 
 .boxOffice {

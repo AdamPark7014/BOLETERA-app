@@ -41,14 +41,14 @@ const PLANS: Plan[] = [
   {
     venueId: 'auditorio-metropolitano',
     venueSlug: 'auditorio-metropolitano-puebla',
-    layoutName: 'Teatro (5,444)',
+    layoutName: 'Teatro (5,634)',
     active: true,
     events: [
       {
         slug: 'gran-gala-sinfonica-puebla-2027',
         title: 'Gran Gala Sinfónica',
         description:
-          'Orquesta y coro en el Auditorio Metropolitano: 5,444 butacas numeradas entre planta baja y dos balcones. Elige tu lugar en el plano o míralo en 3D antes de pagar.',
+          'Orquesta y coro en el Auditorio Metropolitano: 5,634 butacas numeradas entre planta baja y dos balcones. Elige tu lugar en el plano o míralo en 3D antes de pagar.',
         category: 'MUSIC',
         days: 21,
         image: EVENT_STOCK_IMAGES.MUSIC,
@@ -118,9 +118,18 @@ async function persistLayout(
   const prefix = `${venueDbId.slice(-6)}-${plan.venueId.replace('auditorio-', '')}`;
   const map = generateRealVenue(plan.venueId, { idPrefix: prefix });
 
+  // Se busca por el tipo («Teatro», «Concierto», «360°») para que un cambio de aforo en el nombre
+  // reuse la misma distribución en vez de crear otra con los mismos ids de sección.
+  const kind = plan.layoutName.split(' (')[0]!;
   let layout = await prisma.venueLayout.findFirst({
-    where: { venueId: venueDbId, name: plan.layoutName },
+    where: { venueId: venueDbId, name: { startsWith: `${kind} (` } },
   });
+  if (layout && layout.name !== plan.layoutName) {
+    layout = await prisma.venueLayout.update({
+      where: { id: layout.id },
+      data: { name: plan.layoutName },
+    });
+  }
   if (!layout) {
     layout = await prisma.venueLayout.create({
       data: {

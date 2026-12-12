@@ -12,7 +12,7 @@ import { rowLabelAt } from './geometry/numbering';
  * vista 3D levante las gradas y la vista desde el asiento sea creíble.
  *
  * Fuentes del aforo y de las zonas (consultadas el 12-12-2026):
- * - Auditorio Metropolitano: 5,444 butacas según su operador (Convenciones y Parques); zonas
+ * - Auditorio Metropolitano: 5,634 butacas (cifra pública más citada; hay fuentes con 5,834 y ~5,000); zonas
  *   VIP, Preferente izq./der., Lunetas, Balcón inferior, Balcón central y Balcón superior.
  * - Auditorio GNP Seguros: 7,500 en configuración de concierto y 10,500 en 360° (sitio oficial);
  *   zonas Vivir es Increíble, Ruedo VIP y Gradería de 1.º, 2.º y 3.er nivel, con «visibilidad
@@ -49,8 +49,8 @@ export const REAL_VENUES: RealVenueInfo[] = [
     name: 'Auditorio Metropolitano',
     city: 'Puebla',
     state: 'Puebla',
-    address: 'Blvd. Atlixcáyotl, Reserva Territorial Atlixcáyotl',
-    officialCapacity: 5444,
+    address: 'Calle Sirio 2926, Puebla',
+    officialCapacity: 5634,
     configuration: 'Teatro con escenario frontal',
   },
   {
@@ -58,7 +58,7 @@ export const REAL_VENUES: RealVenueInfo[] = [
     name: 'Auditorio GNP Seguros',
     city: 'Puebla',
     state: 'Puebla',
-    address: 'Vía Atlixcáyotl 3201, Reserva Territorial Atlixcáyotl',
+    address: 'Av. Unidad Deportiva 2202, Puebla',
     officialCapacity: 7500,
     configuration: 'Concierto con escenario al fondo',
   },
@@ -67,7 +67,7 @@ export const REAL_VENUES: RealVenueInfo[] = [
     name: 'Auditorio GNP Seguros',
     city: 'Puebla',
     state: 'Puebla',
-    address: 'Vía Atlixcáyotl 3201, Reserva Territorial Atlixcáyotl',
+    address: 'Av. Unidad Deportiva 2202, Puebla',
     officialCapacity: 10500,
     configuration: '360° con escenario al centro',
   },
@@ -262,7 +262,7 @@ const TONE = {
 };
 
 /**
- * Auditorio Metropolitano (Puebla), 5,444 butacas.
+ * Auditorio Metropolitano (Puebla), 5,634 butacas.
  * Escenario arriba; planta baja en abanico (VIP y Preferentes al frente, Lunetas atrás) y dos
  * balcones escalonados detrás.
  */
@@ -386,7 +386,7 @@ export function generateAuditorioMetropolitano(opts: Opts = {}): SeatMapData {
   };
   const sections = [band1, band2, band3, band4].flatMap((b) => fillBand(prefix, center, b));
   RAW_COUNT.metro = sections.reduce((n, s) => n + s.seats.length, 0);
-  trimToCapacity(sections, 5444);
+  trimToCapacity(sections, 5634);
 
   const stageWidth = 20 * M;
   const stageDepth = 12 * M;

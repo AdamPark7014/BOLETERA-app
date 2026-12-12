@@ -111,6 +111,16 @@
   color: var(--text-secondary);
   cursor: pointer;
 
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+  }
+
+  &:active {
+    background: rgba(255, 255, 255, 0.12);
+    transform: scale(0.96);
+  }
+
   &[aria-pressed='true'] {
     color: #a68a6b;
   }
@@ -135,7 +145,7 @@
     background: transparent;
     color: var(--text);
     font-size: 14px;
-    min-height: 36px;
+    min-height: 44px;
     cursor: pointer;
 
     &:hover {
