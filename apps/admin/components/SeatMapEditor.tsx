@@ -74,6 +74,13 @@ import {
   type GeometryIssueCode,
   REAL_VENUES,
   generateRealVenue,
+  IDENTITY_TRANSFORM,
+  isIdentityTransform,
+  transformSection,
+  faceSectionToStage,
+  sectionFrame,
+  makeTransformer,
+  type SectionTransform,
 } from '@boletera/venue-engine';
 import { PlanImportPanel } from './venue-builder/panels/PlanImportPanel';
 import { Badge, Card, Field, TicketButton } from '@boletera/ui';
@@ -224,6 +231,7 @@ type RailIconName =
   | 'stairs'
   | 'exit'
   | 'focus'
+  | 'transform'
   | 'undo'
   | 'redo'
   | 'zoomIn'
@@ -240,6 +248,7 @@ const RAIL_ICON: Record<RailIconName, string> = {
   stairs: 'M4 20h4v-4h4v-4h4V8h4',
   exit: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10',
   focus: 'M12 4v3M12 17v3M4 12h3M17 12h3M12 9a3 3 0 110 6 3 3 0 010-6z',
+  transform: 'M5 7h14M5 7l2 12h10l2-12M5 7a2 2 0 100-.01M19 7a2 2 0 100-.01M12 3v4',
   undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-2',
   redo: 'M15 7l5 5-5 5M20 12H9a5 5 0 000 10h2',
   zoomIn: 'M11 4a7 7 0 110 14 7 7 0 010-14zM20 20l-4-4M11 8v6M8 11h6',
@@ -335,6 +344,7 @@ type DragState =
       startY: number;
       orig: Point;
     }
+  | { mode: 'xform'; handle: 'rotate' | 'width-r' | 'width-l' | 'depth' | 'bend' }
   | {
       mode: 'block';
       sectionId: string;
@@ -517,7 +527,16 @@ export function SeatMapEditor({
   const [tx, setTx] = useState(40);
   const [ty, setTy] = useState(40);
   const [tool, setTool] = useState<
-    'select' | 'pan' | 'ga' | 'move-section' | 'aisle' | 'obstacle' | 'stairs' | 'focus' | 'exit'
+    | 'select'
+    | 'pan'
+    | 'ga'
+    | 'move-section'
+    | 'transform'
+    | 'aisle'
+    | 'obstacle'
+    | 'stairs'
+    | 'focus'
+    | 'exit'
   >('select');
   const [gaDraft, setGaDraft] = useState<Point[]>([]);
   const [polyDraft, setPolyDraft] = useState<Point[]>([]);
@@ -613,6 +632,20 @@ export function SeatMapEditor({
   }
 
   const activeSection = map.sections.find((s) => s.id === activeSectionId) ?? map.sections[0];
+
+  /**
+   * Transformación libre en curso (girar, ancho, fondo, inclinar, curvar, reflejar): se previsualiza
+   * en vivo sobre una copia de la sección y se guarda como un solo paso del historial.
+   */
+  const [xf, setXf] = useState<SectionTransform>(IDENTITY_TRANSFORM);
+  const xfRef = useRef(xf);
+  xfRef.current = xf;
+  const xfBaseRef = useRef<{
+    sectionId: string;
+    section: SeatMapSection;
+    frame: ReturnType<typeof sectionFrame>;
+    mapBefore: SeatMapData;
+  } | null>(null);
 
   useEffect(() => {
     const block = activeSection?.blocks?.[0];
@@ -731,6 +764,31 @@ export function SeatMapEditor({
       height: maxY - minY + pad * 2,
     };
   }, [seatIndex, map.sections, map.venue]);
+
+  /** Encuadra todo el plano (butacas, zonas y escenario) en el lienzo. */
+  function fitAll() {
+    const vw = viewportSize.width;
+    const vh = viewportSize.height;
+    const next = Math.max(
+      0.03,
+      Math.min(6, Math.min(vw / bounds.width, vh / bounds.height) * 0.94)
+    );
+    setScale(next);
+    setTx(vw / 2 - (bounds.minX + bounds.width / 2) * next);
+    setTy(vh / 2 - (bounds.minY + bounds.height / 2) * next);
+  }
+
+  // Al abrir un plano se ve completo: un recinto real mide miles de unidades y a escala 1 solo
+  // se veía un pedazo de la pista.
+  const fittedRef = useRef<{ map: SeatMapData; w: number } | null>(null);
+  useEffect(() => {
+    if (!map.sections.length || viewportSize.width < 50) return;
+    const f = fittedRef.current;
+    if (f && f.map === initial && f.w === viewportSize.width) return;
+    fittedRef.current = { map: initial, w: viewportSize.width };
+    fitAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial, viewportSize.width, map.sections.length > 0]);
 
   const stage = useMemo(
     () =>
@@ -1501,6 +1559,252 @@ export function SeatMapEditor({
     const next = regenerateSeatsFromBlocks(patched, { sectionId: activeSection.id });
     pushHistory(next);
     setSelected(EMPTY_SELECTION);
+  }
+
+  // Salir de la herramienta o cambiar de sección guarda lo que se estaba transformando.
+  useEffect(() => {
+    if (
+      tool !== 'transform' ||
+      (xfBaseRef.current && xfBaseRef.current.sectionId !== activeSectionId)
+    )
+      applyTransform();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tool, activeSectionId]);
+
+  function stageCenter(): Point {
+    return { x: stage.x + stage.width / 2, y: stage.y + 11 };
+  }
+
+  /** Previsualiza la transformación de la sección activa (sin tocar el historial todavía). */
+  function previewTransform(patch: Partial<SectionTransform>) {
+    if (!activeSection) return;
+    if (activeSection.locked) {
+      warnLocked('La sección activa está bloqueada.');
+      return;
+    }
+    let base = xfBaseRef.current;
+    if (!base || base.sectionId !== activeSection.id) {
+      if (base) applyTransform();
+      base = {
+        sectionId: activeSection.id,
+        section: activeSection,
+        frame: sectionFrame(activeSection, stageCenter()),
+        mapBefore: mapRef.current,
+      };
+      xfBaseRef.current = base;
+    }
+    const next = { ...xfRef.current, ...patch };
+    xfRef.current = next;
+    setXf(next);
+    const sec = transformSection(base.section, next, stageCenter(), base.frame);
+    const id = base.sectionId;
+    setMap((prev) => ({
+      ...prev,
+      sections: prev.sections.map((s) => (s.id === id ? sec : s)),
+    }));
+  }
+
+  /** Guarda la transformación en curso como un paso del historial. */
+  function applyTransform() {
+    const base = xfBaseRef.current;
+    xfBaseRef.current = null;
+    xfRef.current = IDENTITY_TRANSFORM;
+    setXf(IDENTITY_TRANSFORM);
+    if (!base) return;
+    const after = mapRef.current;
+    if (after === base.mapBefore) return;
+    const label =
+      base.section.blocks?.length && !after.sections.find((s) => s.id === base.sectionId)?.blocks
+        ? 'Deformar sección (forma libre)'
+        : 'Transformar sección';
+    setHistory((h) =>
+      pushCommand(h, { kind: 'snapshot', label, before: base.mapBefore, after: cloneMap(after) })
+    );
+  }
+
+  /** Deja la sección como estaba antes de empezar a transformarla. */
+  function cancelTransform() {
+    const base = xfBaseRef.current;
+    xfBaseRef.current = null;
+    xfRef.current = IDENTITY_TRANSFORM;
+    setXf(IDENTITY_TRANSFORM);
+    if (!base) return;
+    setMap((prev) => ({
+      ...prev,
+      sections: prev.sections.map((s) => (s.id === base.sectionId ? base.section : s)),
+    }));
+  }
+
+  function faceActiveToStage() {
+    if (!activeSection) return;
+    if (activeSection.locked) {
+      warnLocked('La sección activa está bloqueada.');
+      return;
+    }
+    applyTransform();
+    const sec = faceSectionToStage(activeSection, stageCenter());
+    pushHistory(
+      {
+        ...mapRef.current,
+        sections: mapRef.current.sections.map((s) => (s.id === sec.id ? sec : s)),
+      },
+      'Orientar al escenario'
+    );
+  }
+
+  /** Contorno deformado y manijas de la sección activa, en coordenadas del plano. */
+  function xformOverlay() {
+    if (tool !== 'transform' || !activeSection) return null;
+    const base = xfBaseRef.current?.sectionId === activeSection.id ? xfBaseRef.current : null;
+    const frame = base?.frame ?? sectionFrame(activeSection, stageCenter());
+    const pad = 14;
+    const f0 = {
+      ...frame,
+      minU: frame.minU - pad,
+      maxU: frame.maxU + pad,
+      minV: frame.minV - pad,
+      maxV: frame.maxV + pad,
+    };
+    const f = makeTransformer(xf, frame);
+    const b = (frame.beta * Math.PI) / 180;
+    const P0 = (u: number, v: number): Point => ({
+      x: frame.pivot.x + u * Math.cos(b) - v * Math.sin(b),
+      y: frame.pivot.y + u * Math.sin(b) + v * Math.cos(b),
+    });
+    const outline: Point[] = [];
+    const N = 24;
+    const edge = (u0: number, v0: number, u1: number, v1: number) => {
+      for (let i = 0; i < N; i++) {
+        const t = i / N;
+        outline.push(f(P0(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t)));
+      }
+    };
+    edge(f0.minU, f0.minV, f0.maxU, f0.minV);
+    edge(f0.maxU, f0.minV, f0.maxU, f0.maxV);
+    edge(f0.maxU, f0.maxV, f0.minU, f0.maxV);
+    edge(f0.minU, f0.maxV, f0.minU, f0.minV);
+    const midV = (f0.minV + f0.maxV) / 2;
+    const front = f(P0(0, f0.minV));
+    const phi = ((frame.beta + xf.rotate) * Math.PI) / 180;
+    const knobDist = 46 / scale;
+    const knob = { x: front.x + Math.sin(phi) * knobDist, y: front.y - Math.cos(phi) * knobDist };
+    const r = 7 / scale;
+    const handles: {
+      id: 'rotate' | 'width-r' | 'width-l' | 'depth' | 'bend';
+      p: Point;
+      label: string;
+      round: boolean;
+    }[] = [
+      { id: 'width-l', p: f(P0(f0.minU, midV)), label: 'Ancho', round: false },
+      { id: 'width-r', p: f(P0(f0.maxU, midV)), label: 'Ancho', round: false },
+      { id: 'depth', p: f(P0(0, f0.maxV)), label: 'Fondo', round: false },
+      { id: 'bend', p: front, label: 'Curvar', round: true },
+      { id: 'rotate', p: knob, label: 'Girar', round: true },
+    ];
+    return (
+      <g aria-hidden>
+        <polygon
+          points={outline.map((p) => `${p.x},${p.y}`).join(' ')}
+          fill="rgba(225,29,72,0.05)"
+          stroke="var(--bl-accent)"
+          strokeWidth={1.5 / scale}
+          strokeDasharray={`${6 / scale} ${4 / scale}`}
+          pointerEvents="none"
+        />
+        <line
+          x1={front.x}
+          y1={front.y}
+          x2={knob.x}
+          y2={knob.y}
+          stroke="var(--bl-accent)"
+          strokeWidth={1.5 / scale}
+          pointerEvents="none"
+        />
+        {handles.map((h) => (
+          <g
+            key={h.id}
+            className={styles.xformHandle}
+            onPointerDown={(e) => handleXformPointerDown(e, h.id)}
+          >
+            <title>{h.label}</title>
+            {/* Área de toque generosa (≥ 40 px en pantalla) con la manija visible encima. */}
+            <circle cx={h.p.x} cy={h.p.y} r={20 / scale} fill="transparent" />
+            {h.round ? (
+              <circle
+                cx={h.p.x}
+                cy={h.p.y}
+                r={r}
+                fill="#fff"
+                stroke="var(--bl-accent)"
+                strokeWidth={2 / scale}
+              />
+            ) : (
+              <rect
+                x={h.p.x - r}
+                y={h.p.y - r}
+                width={r * 2}
+                height={r * 2}
+                rx={2 / scale}
+                fill="#fff"
+                stroke="var(--bl-accent)"
+                strokeWidth={2 / scale}
+              />
+            )}
+          </g>
+        ))}
+      </g>
+    );
+  }
+
+  function handleXformPointerDown(
+    e: React.PointerEvent,
+    handle: 'rotate' | 'width-r' | 'width-l' | 'depth' | 'bend'
+  ) {
+    e.stopPropagation();
+    dragRef.current = { mode: 'xform', handle };
+    (viewportRef.current as HTMLElement | null)?.setPointerCapture(e.pointerId);
+  }
+
+  /** Arrastre de una manija: el punto del cursor se lleva al marco de la sección. */
+  function dragXform(
+    handle: 'rotate' | 'width-r' | 'width-l' | 'depth' | 'bend',
+    world: Point,
+    snap: boolean
+  ) {
+    const base =
+      xfBaseRef.current && xfBaseRef.current.sectionId === activeSection?.id
+        ? xfBaseRef.current
+        : null;
+    const frame =
+      base?.frame ?? (activeSection ? sectionFrame(activeSection, stageCenter()) : null);
+    if (!frame) return;
+    const t = xfRef.current;
+    const dx = world.x - frame.pivot.x;
+    const dy = world.y - frame.pivot.y;
+    if (handle === 'rotate') {
+      const facing = (Math.atan2(dx, -dy) * 180) / Math.PI;
+      let rot = ((facing - frame.beta + 540) % 360) - 180;
+      if (snap) rot = Math.round(rot / 15) * 15;
+      previewTransform({ rotate: Math.round(rot) });
+      return;
+    }
+    const a = (-(frame.beta + t.rotate) * Math.PI) / 180;
+    const u = dx * Math.cos(a) - dy * Math.sin(a);
+    const v = dx * Math.sin(a) + dy * Math.cos(a);
+    const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    if (handle === 'width-r' && frame.maxU > 1) {
+      previewTransform({ width: r2(clamp(u / frame.maxU, 0.3, 3)) });
+    } else if (handle === 'width-l' && frame.minU < -1) {
+      previewTransform({ width: r2(clamp(u / frame.minU, 0.3, 3)) });
+    } else if (handle === 'depth' && frame.maxV > 1) {
+      previewTransform({ depth: r2(clamp(v / frame.maxV, 0.3, 3)) });
+    } else if (handle === 'bend') {
+      const span = Math.max(1, (frame.maxU - frame.minU) * t.width);
+      let bend = ((v - frame.minV * t.depth) / span) * 240;
+      if (snap) bend = Math.round(bend / 15) * 15;
+      previewTransform({ bend: Math.round(clamp(bend, -180, 180)) });
+    }
   }
 
   function handleBlockPointerDown(
@@ -2546,6 +2850,88 @@ export function SeatMapEditor({
                 Bloquear sección activa
               </span>
             </label>
+            {tool === 'transform' && (
+              <div className={styles.xformPanel} aria-label="Deformar sección">
+                <h3>Forma de «{activeSection.name}»</h3>
+                <p className={styles.sideHint}>
+                  Arrastra las manijas del mapa o usa los controles. Mayúsculas ajusta de 15 en 15.
+                </p>
+                {(
+                  [
+                    ['rotate', 'Girar', -180, 180, 1, '°'],
+                    ['width', 'Ancho', 0.3, 3, 0.01, '%'],
+                    ['depth', 'Fondo', 0.3, 3, 0.01, '%'],
+                    ['bend', 'Curvar', -180, 180, 1, '°'],
+                    ['skew', 'Inclinar', -60, 60, 1, '°'],
+                  ] as const
+                ).map(([key, label, min, max, step, unit]) => {
+                  const value = xf[key];
+                  const shown = unit === '%' ? `${Math.round(value * 100)} %` : `${value}°`;
+                  return (
+                    <label key={key} className={styles.xformRow}>
+                      <span>{label}</span>
+                      <input
+                        type="range"
+                        min={min}
+                        max={max}
+                        step={step}
+                        value={value}
+                        disabled={Boolean(activeSection.locked)}
+                        onChange={(e) => previewTransform({ [key]: Number(e.target.value) })}
+                        onDoubleClick={() => previewTransform({ [key]: IDENTITY_TRANSFORM[key] })}
+                      />
+                      <output>{shown}</output>
+                    </label>
+                  );
+                })}
+                <div className={styles.xformActions}>
+                  <button
+                    type="button"
+                    disabled={Boolean(activeSection.locked)}
+                    onClick={() => previewTransform({ mirror: !xf.mirror })}
+                    aria-pressed={xf.mirror}
+                  >
+                    Reflejar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(activeSection.locked)}
+                    onClick={faceActiveToStage}
+                  >
+                    Mirar al escenario
+                  </button>
+                </div>
+                {activeSection.blocks?.length &&
+                !isIdentityTransform(xf) &&
+                (xf.width !== 1 ||
+                  xf.depth !== 1 ||
+                  xf.skew !== 0 ||
+                  xf.bend !== 0 ||
+                  xf.mirror) ? (
+                  <p className={styles.sideHint}>
+                    Al deformarla, la sección pasa a forma libre: las butacas se quedan donde las
+                    dejes y ya no se regeneran desde el bloque.
+                  </p>
+                ) : null}
+                <div className={styles.xformActions}>
+                  <button
+                    type="button"
+                    className={styles.xformPrimary}
+                    disabled={isIdentityTransform(xf)}
+                    onClick={applyTransform}
+                  >
+                    Aplicar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isIdentityTransform(xf)}
+                    onClick={cancelTransform}
+                  >
+                    Descartar
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         )}
 
@@ -3736,6 +4122,13 @@ export function SeatMapEditor({
             disabled={!map.sections.length}
             onClick={() => setTool('move-section')}
           />
+          <RailButton
+            icon="transform"
+            label="Deformar sección: girar, ensanchar, curvar"
+            active={tool === 'transform'}
+            disabled={!map.sections.length || readOnly}
+            onClick={() => setTool(tool === 'transform' ? 'select' : 'transform')}
+          />
         </div>
         <div className={styles.railGroup} role="group" aria-label="Dibujar">
           <RailButton
@@ -3814,22 +4207,14 @@ export function SeatMapEditor({
           <RailButton
             icon="zoomIn"
             label="Acercar"
-            onClick={() => setScale((v) => Math.min(3, v * 1.15))}
+            onClick={() => setScale((v) => Math.min(6, v * 1.15))}
           />
           <RailButton
             icon="zoomOut"
             label="Alejar"
-            onClick={() => setScale((v) => Math.max(0.35, v / 1.15))}
+            onClick={() => setScale((v) => Math.max(0.03, v / 1.15))}
           />
-          <RailButton
-            icon="fit"
-            label="Centrar la vista"
-            onClick={() => {
-              setScale(1);
-              setTx(40);
-              setTy(40);
-            }}
-          />
+          <RailButton icon="fit" label="Centrar la vista" onClick={fitAll} />
         </div>
       </nav>
 
@@ -4079,7 +4464,7 @@ export function SeatMapEditor({
           aria-describedby={showCirculation ? 'egress-legend egress-status' : undefined}
           onWheel={(e) => {
             e.preventDefault();
-            setScale((s) => Math.min(3, Math.max(0.35, s * (e.deltaY > 0 ? 0.92 : 1.08))));
+            setScale((s) => Math.min(6, Math.max(0.03, s * (e.deltaY > 0 ? 0.92 : 1.08))));
           }}
           onPointerDown={(e) => {
             if (tool === 'ga') {
@@ -4184,6 +4569,10 @@ export function SeatMapEditor({
             if (d.mode === 'pan') {
               setTx(d.panTx + (e.clientX - d.startX));
               setTy(d.panTy + (e.clientY - d.startY));
+              return;
+            }
+            if (d.mode === 'xform') {
+              dragXform(d.handle, clientToWorldRaw(e.clientX, e.clientY), e.shiftKey);
               return;
             }
             const world = clientToWorld(e.clientX, e.clientY);
@@ -4398,7 +4787,7 @@ export function SeatMapEditor({
                 dx: 0,
                 dy: 0,
               });
-            } else if (d && d.mode !== 'pan') {
+            } else if (d && d.mode !== 'pan' && d.mode !== 'xform') {
               pushHistory(cloneMap(mapRef.current), 'Mover elemento');
             }
             dragRef.current = null;
@@ -4733,47 +5122,48 @@ export function SeatMapEditor({
                 );
               })}
 
-              {/* Section labels */}
-              {visibleSections.map((sec) => {
-                let cx: number;
-                let cy: number;
-                if (sec.seats.length) {
-                  cx = sec.seats.reduce((n, s) => n + s.x, 0) / sec.seats.length;
-                  cy = sec.seats.reduce((n, s) => n + s.y, 0) / sec.seats.length;
-                } else if (sec.shape?.points?.length) {
-                  cx = sec.shape.points.reduce((n, [x]) => n + x, 0) / sec.shape.points.length;
-                  cy = sec.shape.points.reduce((n, [, y]) => n + y, 0) / sec.shape.points.length;
-                } else {
-                  return null;
-                }
-                return (
-                  <g
-                    key={`label-${sec.id}`}
-                    transform={`translate(${cx} ${cy})`}
-                    style={{ pointerEvents: 'none' }}
-                  >
-                    <rect
-                      x={-40}
-                      y={-10}
-                      width={80}
-                      height={18}
-                      rx={9}
-                      fill="rgba(0,0,0,0.7)"
-                      stroke={sec.color}
-                      strokeOpacity={0.85}
-                    />
-                    <text
-                      y={3.5}
-                      textAnchor="middle"
-                      fill={sec.color}
-                      fontSize={9}
-                      fontWeight={700}
+              {/* Section labels (alejado ya las dibuja el lienzo, sin encimarse) */}
+              {scale >= 0.6 &&
+                visibleSections.map((sec) => {
+                  let cx: number;
+                  let cy: number;
+                  if (sec.seats.length) {
+                    cx = sec.seats.reduce((n, s) => n + s.x, 0) / sec.seats.length;
+                    cy = sec.seats.reduce((n, s) => n + s.y, 0) / sec.seats.length;
+                  } else if (sec.shape?.points?.length) {
+                    cx = sec.shape.points.reduce((n, [x]) => n + x, 0) / sec.shape.points.length;
+                    cy = sec.shape.points.reduce((n, [, y]) => n + y, 0) / sec.shape.points.length;
+                  } else {
+                    return null;
+                  }
+                  return (
+                    <g
+                      key={`label-${sec.id}`}
+                      transform={`translate(${cx} ${cy})`}
+                      style={{ pointerEvents: 'none' }}
                     >
-                      {sec.name}
-                    </text>
-                  </g>
-                );
-              })}
+                      <rect
+                        x={-40}
+                        y={-10}
+                        width={80}
+                        height={18}
+                        rx={9}
+                        fill="rgba(0,0,0,0.7)"
+                        stroke={sec.color}
+                        strokeOpacity={0.85}
+                      />
+                      <text
+                        y={3.5}
+                        textAnchor="middle"
+                        fill={sec.color}
+                        fontSize={9}
+                        fontWeight={700}
+                      >
+                        {sec.name}
+                      </text>
+                    </g>
+                  );
+                })}
 
               {/* Authored aisles / obstacles */}
               {aisles.map((a) => {
@@ -4948,6 +5338,7 @@ export function SeatMapEditor({
                 ~180.000 nodos del DOM. Ahora viven en <SeatCanvasLayer>, que se
                 monta fuera del <svg> y se pinta debajo de lo estructural.
               */}
+              {xformOverlay()}
             </g>
           </svg>
           <p className={styles.hint}>

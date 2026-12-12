@@ -255,17 +255,49 @@ function drawSections(
       );
     }
     ctx.globalAlpha = 1;
-
-    // Etiqueta legible: se dibuja en unidades de mundo compensando el zoom.
-    const fontPx = 13 / scale;
-    ctx.fillStyle = COLOR.clusterText;
-    ctx.font = `600 ${fontPx}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(sec.name, sec.cx, sec.cy - fontPx * 0.6);
-    ctx.font = `${fontPx * 0.85}px system-ui, sans-serif`;
-    ctx.fillText(`${sec.seatCount}`, sec.cx, sec.cy + fontPx * 0.7);
   }
+
+  // Etiquetas: el nombre completo si cabe en su zona, si no el corto («Platea 120», «324») y si
+  // tampoco cabe o pisa a otra etiqueta, ninguna. Alejado se lee el recinto, no un amontonadero.
+  const fontPx = 13 / scale;
+  const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const sec of index.sections) {
+    if (!sec.seatCount) continue;
+    if (levelIdxFilter >= 0 && sec.levelId && index.levels[levelIdxFilter] !== sec.levelId)
+      continue;
+    const room = (sec.maxX - sec.minX + 16) * 1.15;
+    ctx.font = `600 ${fontPx}px system-ui, sans-serif`;
+    // Todas con el mismo criterio: el nombre corto, que es como lo busca la gente en el plano.
+    const text = shortSectionName(sec.name);
+    const tw = ctx.measureText(text).width;
+    if (tw > room * 1.6) continue;
+    const box = {
+      x0: sec.cx - tw / 2 - fontPx * 0.3,
+      x1: sec.cx + tw / 2 + fontPx * 0.3,
+      y0: sec.cy - fontPx * 1.2,
+      y1: sec.cy + fontPx * 1.2,
+    };
+    if (placed.some((b) => b.x0 < box.x1 && box.x0 < b.x1 && b.y0 < box.y1 && box.y0 < b.y1))
+      continue;
+    placed.push(box);
+    ctx.fillStyle = COLOR.clusterText;
+    ctx.fillText(text, sec.cx, sec.cy - fontPx * 0.6);
+    ctx.font = `${fontPx * 0.85}px system-ui, sans-serif`;
+    ctx.globalAlpha = 0.75;
+    ctx.fillText(sec.seatCount.toLocaleString('es-MX'), sec.cx, sec.cy + fontPx * 0.7);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/** «Nivel 300 · 324 · Visibilidad limitada» → «324»; «Platea 120 · Visibilidad limitada» → «Platea 120». */
+function shortSectionName(name: string): string {
+  const parts = name
+    .split('·')
+    .map((p) => p.trim())
+    .filter((p) => p && !/visibilidad|vista/i.test(p));
+  return parts[parts.length - 1] ?? name;
 }
 
 /** Zoom intermedio: manchas de densidad que conservan la forma del recinto. */

@@ -412,6 +412,19 @@ const MIGRACIONES: Migracion[] = [
   },
 ];
 
+/**
+ * Portada renderizada en Blender del recinto real (`tools/render-blender/portadas.sh`). Va en un
+ * evento por recinto, el que corresponde a la escena (concierto o teatro), para que el listado no
+ * repita la misma imagen; los demás conservan su foto.
+ */
+const PORTADA_EVENTO: Record<string, string> = {
+  'concierto-demo-2026': 'arena-cdmx',
+  'festival-verano-mty': 'arena-monterrey',
+  'rock-sold-out-mty': 'citibanamex',
+  'musical-temporada-capital': 'teatro-metropolitan',
+  'obra-clasica-gdl': 'teatro-degollado',
+};
+
 const LAYOUT_NAME: Record<string, string> = {
   'arena-cdmx-concierto': 'Concierto con pista general (22,300)',
   'arena-monterrey-deportes': 'Deportes (17,599)',
@@ -748,6 +761,13 @@ async function migrarEventosDemo() {
       });
       for (const { ev } of withGa.filter((x) => x.realId === realId)) {
         const r = await migrarEvento(ev, realId, layoutId, snapshot);
+        const cover = PORTADA_EVENTO[ev.slug];
+        if (cover) {
+          await prisma.event.update({
+            where: { id: ev.id },
+            data: { image: portada(cover), bannerImage: portada(cover) },
+          });
+        }
         console.log(
           `${info.name} · ${LAYOUT_NAME[realId]} · /events/${ev.slug} · ${r.total} lugares, ${r.kept} boletos conservados${r.soldOut ? ' · agotado' : ''} (${Date.now() - t0} ms)`
         );

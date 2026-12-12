@@ -219,7 +219,9 @@ export function buildSeatIndex(map: SeatMapData): SeatIndex {
       minY: hasSeats ? sMinY : 0,
       maxX: hasSeats ? sMaxX : 0,
       maxY: hasSeats ? sMaxY : 0,
-      shape: sec.shape?.points,
+      // Sin contorno propio: el casco de sus butacas (una caja alineada a los ejes se encima con
+      // las vecinas en cuanto la sección está girada).
+      shape: sec.shape?.points ?? (n >= 3 ? seatHull(sec.seats, 10) : undefined),
     });
   }
 
@@ -517,4 +519,33 @@ export function toSeatIndices(index: SeatIndex, ids: Iterable<string>): number[]
     if (i !== undefined) out.push(i);
   }
   return out;
+}
+
+/** Casco convexo de las butacas, un poco inflado desde su centro. */
+function seatHull(seats: { x: number; y: number }[], pad: number): [number, number][] {
+  const pts = seats
+    .map((p) => [p.x, p.y] as [number, number])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: [number, number][] = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, p) <= 0)
+      lower.pop();
+    lower.push(p);
+  }
+  const upper: [number, number][] = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i]!;
+    while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, p) <= 0)
+      upper.pop();
+    upper.push(p);
+  }
+  const hull = lower.slice(0, -1).concat(upper.slice(0, -1));
+  const cx = hull.reduce((n, p) => n + p[0], 0) / hull.length;
+  const cy = hull.reduce((n, p) => n + p[1], 0) / hull.length;
+  return hull.map(([x, y]) => {
+    const d = Math.hypot(x - cx, y - cy) || 1;
+    return [x + ((x - cx) / d) * pad, y + ((y - cy) / d) * pad] as [number, number];
+  });
 }

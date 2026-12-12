@@ -1185,6 +1185,175 @@ export function Venue3DViewer({
       style={wrapStyle}
       data-chrome={chrome ? undefined : 'off'}
     >
+      <div className={styles.overlayTop}>
+        <div className={styles.topLeft}>
+          {mode === 'orbit' && (
+            <div className={styles.levelBar} data-scroll-x role="toolbar" aria-label="Vista">
+              {(
+                [
+                  ['libre', 'Libre'],
+                  ['arriba', 'Arriba'],
+                  ['lado', 'De lado'],
+                  ['asiento', mySeat ? 'Sentarme' : 'Elige un asiento'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={activeView === id ? styles.levelActive : styles.levelBtn}
+                  aria-pressed={activeView === id}
+                  disabled={id === 'asiento' && !mySeat}
+                  onClick={() => {
+                    setAutoOrbit(false);
+                    setView(activeView === id && id !== 'libre' ? 'libre' : id);
+                  }}
+                >
+                  {activeView === 'asiento' && id === 'asiento' ? 'Levantarme' : label}
+                </button>
+              ))}
+            </div>
+          )}
+          <span className={styles.meta}>
+            {interactiveCount} asientos
+            {levelFilter !== 'ALL'
+              ? ` · ${levels.find((l) => l.id === levelFilter)?.name ?? 'nivel'}`
+              : ''}
+            {' · '}
+            {autoOrbit ? 'rotación auto' : 'órbita libre'}
+          </span>
+          {levels.length > 0 && (
+            <div className={styles.levelBar} data-scroll-x role="toolbar" aria-label="Niveles">
+              <button
+                type="button"
+                className={levelFilter === 'ALL' ? styles.levelActive : styles.levelBtn}
+                onClick={() => setLevelFilter('ALL')}
+              >
+                Todos
+              </button>
+              {levels.map((lv) => (
+                <button
+                  key={lv.id}
+                  type="button"
+                  className={levelFilter === lv.id ? styles.levelActive : styles.levelBtn}
+                  onClick={() => setLevelFilter(lv.id)}
+                >
+                  {lv.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {showHeatToolbar && (
+            <div
+              className={styles.levelBar}
+              data-scroll-x
+              role="toolbar"
+              aria-label="Capas del recinto"
+            >
+              {occupancy.total > 0 && (
+                <button
+                  type="button"
+                  className={heatMode === 'occupancy' ? styles.levelActive : styles.levelBtn}
+                  aria-pressed={heatMode === 'occupancy'}
+                  onClick={() => toggleHeat('occupancy')}
+                >
+                  Ocupación
+                </button>
+              )}
+              {hasPricedSeats && (
+                <button
+                  type="button"
+                  className={heatMode === 'price' ? styles.levelActive : styles.levelBtn}
+                  aria-pressed={heatMode === 'price'}
+                  onClick={() => toggleHeat('price')}
+                >
+                  Precio
+                </button>
+              )}
+              {mapData && (
+                <button
+                  type="button"
+                  className={heatMode === 'view' ? styles.levelActive : styles.levelBtn}
+                  aria-pressed={heatMode === 'view'}
+                  onClick={() => toggleHeat('view')}
+                >
+                  Vistas
+                </button>
+              )}
+              {mapData && (
+                <button
+                  type="button"
+                  className={showEgress ? styles.levelActive : styles.levelBtn}
+                  aria-pressed={showEgress}
+                  onClick={() => setShowEgress((v) => !v)}
+                >
+                  Salidas
+                </button>
+              )}
+            </div>
+          )}
+          {heatMode === 'price' && priceRange && (
+            <div className={styles.viewHeatBar} aria-hidden>
+              <span>${priceRange.min.toLocaleString('es-MX', { maximumFractionDigits: 0 })}</span>
+              <div className={styles.heatScale} style={heatScale(PRICE_HEAT_STOPS)} />
+              <span>${priceRange.max.toLocaleString('es-MX', { maximumFractionDigits: 0 })}</span>
+            </div>
+          )}
+          {heatMode === 'occupancy' && occupancy.total > 0 && (
+            <>
+              <div className={styles.viewHeatBar} aria-hidden>
+                <span>Vacía</span>
+                <div className={styles.heatScale} style={heatScale(OCC_HEAT_STOPS)} />
+                <span>Llena</span>
+              </div>
+              <p className={styles.egressHint} role="status" aria-live="polite">
+                {Math.round((occupancy.taken / occupancy.total) * 100)} % vendido ·{' '}
+                {(occupancy.total - occupancy.taken).toLocaleString('es-MX')} lugares libres
+              </p>
+            </>
+          )}
+          {heatMode === 'view' && sightlineMeta && (
+            <div className={styles.viewHeatBar} aria-hidden>
+              <span>Mala</span>
+              <div className={styles.heatScale} style={heatScale(VIEW_HEAT_STOPS)} />
+              <span>Buena</span>
+            </div>
+          )}
+          {heatMode === 'view' && sightlineMeta && (
+            <p className={styles.egressHint} role="status" aria-live="polite">
+              Calidad de vista · {sightlineMeta.heatBySeat.size} asientos
+              {sightlineMeta.summary.premium ? ` · ${sightlineMeta.summary.premium} premium` : ''}
+            </p>
+          )}
+          {showEgress && egressOverlay && (
+            <p className={styles.egressHint} id="egress-3d-status" role="status" aria-live="polite">
+              {egressOverlay.hasNetwork
+                ? `Rutas · ${egressOverlay.paths.length} sección(es)${
+                    egressOverlay.clearanceMinutes != null
+                      ? ` · ~${egressOverlay.clearanceMinutes.toFixed(1)} min`
+                      : ''
+                  }`
+                : 'Sin red de pasillos/salidas'}
+            </p>
+          )}
+          {showEgress && (
+            <ul
+              className={styles.egressLegend}
+              id="egress-3d-legend"
+              aria-label="Leyenda de salidas"
+            >
+              <li>
+                <i className={styles.swatchRoute} aria-hidden /> Ruta
+              </li>
+              <li>
+                <i className={styles.swatchRouteActive} aria-hidden /> Activa
+              </li>
+              <li>
+                <i className={styles.swatchBottleneck} aria-hidden /> Cuello
+              </li>
+            </ul>
+          )}
+        </div>
+      </div>
       <div className={styles.canvas}>
         <Canvas
           shadows={quality !== 'low'}
@@ -1235,183 +1404,9 @@ export function Venue3DViewer({
           />
         </Canvas>
 
-        <div className={styles.overlayTop}>
-          <div className={styles.topLeft}>
-            {mode === 'orbit' && (
-              <div className={styles.levelBar} data-scroll-x role="toolbar" aria-label="Vista">
-                {(
-                  [
-                    ['libre', 'Libre'],
-                    ['arriba', 'Arriba'],
-                    ['lado', 'De lado'],
-                    ['asiento', mySeat ? 'Sentarme' : 'Elige un asiento'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={activeView === id ? styles.levelActive : styles.levelBtn}
-                    aria-pressed={activeView === id}
-                    disabled={id === 'asiento' && !mySeat}
-                    onClick={() => {
-                      setAutoOrbit(false);
-                      setView(activeView === id && id !== 'libre' ? 'libre' : id);
-                    }}
-                  >
-                    {activeView === 'asiento' && id === 'asiento' ? 'Levantarme' : label}
-                  </button>
-                ))}
-              </div>
-            )}
-            <span className={styles.meta}>
-              {interactiveCount} asientos
-              {levelFilter !== 'ALL'
-                ? ` · ${levels.find((l) => l.id === levelFilter)?.name ?? 'nivel'}`
-                : ''}
-              {' · '}
-              {autoOrbit ? 'rotación auto' : 'órbita libre'}
-            </span>
-            {levels.length > 0 && (
-              <div className={styles.levelBar} data-scroll-x role="toolbar" aria-label="Niveles">
-                <button
-                  type="button"
-                  className={levelFilter === 'ALL' ? styles.levelActive : styles.levelBtn}
-                  onClick={() => setLevelFilter('ALL')}
-                >
-                  Todos
-                </button>
-                {levels.map((lv) => (
-                  <button
-                    key={lv.id}
-                    type="button"
-                    className={levelFilter === lv.id ? styles.levelActive : styles.levelBtn}
-                    onClick={() => setLevelFilter(lv.id)}
-                  >
-                    {lv.name}
-                  </button>
-                ))}
-              </div>
-            )}
-            {showHeatToolbar && (
-              <div
-                className={styles.levelBar}
-                data-scroll-x
-                role="toolbar"
-                aria-label="Capas del recinto"
-              >
-                {occupancy.total > 0 && (
-                  <button
-                    type="button"
-                    className={heatMode === 'occupancy' ? styles.levelActive : styles.levelBtn}
-                    aria-pressed={heatMode === 'occupancy'}
-                    onClick={() => toggleHeat('occupancy')}
-                  >
-                    Ocupación
-                  </button>
-                )}
-                {hasPricedSeats && (
-                  <button
-                    type="button"
-                    className={heatMode === 'price' ? styles.levelActive : styles.levelBtn}
-                    aria-pressed={heatMode === 'price'}
-                    onClick={() => toggleHeat('price')}
-                  >
-                    Precio
-                  </button>
-                )}
-                {mapData && (
-                  <button
-                    type="button"
-                    className={heatMode === 'view' ? styles.levelActive : styles.levelBtn}
-                    aria-pressed={heatMode === 'view'}
-                    onClick={() => toggleHeat('view')}
-                  >
-                    Vistas
-                  </button>
-                )}
-                {mapData && (
-                  <button
-                    type="button"
-                    className={showEgress ? styles.levelActive : styles.levelBtn}
-                    aria-pressed={showEgress}
-                    onClick={() => setShowEgress((v) => !v)}
-                  >
-                    Salidas
-                  </button>
-                )}
-              </div>
-            )}
-            {heatMode === 'price' && priceRange && (
-              <div className={styles.viewHeatBar} aria-hidden>
-                <span>${priceRange.min.toLocaleString('es-MX', { maximumFractionDigits: 0 })}</span>
-                <div className={styles.heatScale} style={heatScale(PRICE_HEAT_STOPS)} />
-                <span>${priceRange.max.toLocaleString('es-MX', { maximumFractionDigits: 0 })}</span>
-              </div>
-            )}
-            {heatMode === 'occupancy' && occupancy.total > 0 && (
-              <>
-                <div className={styles.viewHeatBar} aria-hidden>
-                  <span>Vacía</span>
-                  <div className={styles.heatScale} style={heatScale(OCC_HEAT_STOPS)} />
-                  <span>Llena</span>
-                </div>
-                <p className={styles.egressHint} role="status" aria-live="polite">
-                  {Math.round((occupancy.taken / occupancy.total) * 100)} % vendido ·{' '}
-                  {(occupancy.total - occupancy.taken).toLocaleString('es-MX')} lugares libres
-                </p>
-              </>
-            )}
-            {heatMode === 'view' && sightlineMeta && (
-              <div className={styles.viewHeatBar} aria-hidden>
-                <span>Mala</span>
-                <div className={styles.heatScale} style={heatScale(VIEW_HEAT_STOPS)} />
-                <span>Buena</span>
-              </div>
-            )}
-            {heatMode === 'view' && sightlineMeta && (
-              <p className={styles.egressHint} role="status" aria-live="polite">
-                Calidad de vista · {sightlineMeta.heatBySeat.size} asientos
-                {sightlineMeta.summary.premium ? ` · ${sightlineMeta.summary.premium} premium` : ''}
-              </p>
-            )}
-            {showEgress && egressOverlay && (
-              <p
-                className={styles.egressHint}
-                id="egress-3d-status"
-                role="status"
-                aria-live="polite"
-              >
-                {egressOverlay.hasNetwork
-                  ? `Rutas · ${egressOverlay.paths.length} sección(es)${
-                      egressOverlay.clearanceMinutes != null
-                        ? ` · ~${egressOverlay.clearanceMinutes.toFixed(1)} min`
-                        : ''
-                    }`
-                  : 'Sin red de pasillos/salidas'}
-              </p>
-            )}
-            {showEgress && (
-              <ul
-                className={styles.egressLegend}
-                id="egress-3d-legend"
-                aria-label="Leyenda de salidas"
-              >
-                <li>
-                  <i className={styles.swatchRoute} aria-hidden /> Ruta
-                </li>
-                <li>
-                  <i className={styles.swatchRouteActive} aria-hidden /> Activa
-                </li>
-                <li>
-                  <i className={styles.swatchBottleneck} aria-hidden /> Cuello
-                </li>
-              </ul>
-            )}
-          </div>
-          {selectedIds.length > 0 && (
-            <span className={styles.selBadge}>{selectedIds.length} elegidos</span>
-          )}
-        </div>
+        {selectedIds.length > 0 && (
+          <span className={styles.selBadge}>{selectedIds.length} elegidos</span>
+        )}
 
         {hover && !hover.decorative && (
           <div className={styles.tooltip}>
@@ -1435,58 +1430,57 @@ export function Venue3DViewer({
             {onToggleSeat && <em>Clic para {selectedSet.has(hover.id) ? 'quitar' : 'elegir'}</em>}
           </div>
         )}
-
-        <div className={styles.overlayBottom}>
-          <ul className={styles.legend} aria-label="Leyenda de asientos">
+      </div>
+      <div className={styles.overlayBottom}>
+        <ul className={styles.legend} aria-label="Leyenda de asientos">
+          <li>
+            <i
+              className={styles.legAvail}
+              style={
+                heatMode === 'occupancy'
+                  ? heatScale(OCC_HEAT_STOPS)
+                  : heatMode === 'view'
+                    ? heatScale(VIEW_HEAT_STOPS)
+                    : heatMode === 'price'
+                      ? heatScale(PRICE_HEAT_STOPS)
+                      : zoneSwatch(sections.map((s) => s.color))
+              }
+            />
+            {heatMode === 'occupancy'
+              ? 'Zona · por ocupación'
+              : heatMode === 'view'
+                ? 'Libre · por vista'
+                : heatMode === 'price'
+                  ? 'Libre · por precio'
+                  : 'Libre'}
+          </li>
+          {onToggleSeat && (
             <li>
-              <i
-                className={styles.legAvail}
-                style={
-                  heatMode === 'occupancy'
-                    ? heatScale(OCC_HEAT_STOPS)
-                    : heatMode === 'view'
-                      ? heatScale(VIEW_HEAT_STOPS)
-                      : heatMode === 'price'
-                        ? heatScale(PRICE_HEAT_STOPS)
-                        : zoneSwatch(sections.map((s) => s.color))
-                }
-              />
-              {heatMode === 'occupancy'
-                ? 'Zona · por ocupación'
-                : heatMode === 'view'
-                  ? 'Libre · por vista'
-                  : heatMode === 'price'
-                    ? 'Libre · por precio'
-                    : 'Libre'}
+              <i className={styles.legSel} /> Elegido
             </li>
-            {onToggleSeat && (
-              <li>
-                <i className={styles.legSel} /> Elegido
-              </li>
-            )}
-            <li>
-              <i className={styles.legHeld} /> Apartado
-            </li>
-            <li>
-              <i className={styles.legSold} /> No disponible
-            </li>
-          </ul>
-          {sections.length > 0 && (
-            <ul className={styles.sections}>
-              {sections.slice(0, 6).map((s) => (
-                <li key={s.name}>
-                  <i style={{ background: s.color }} />
-                  {s.name}
-                  <em>
-                    {heatMode === 'occupancy'
-                      ? `${Math.round((s.taken / Math.max(1, s.count)) * 100)} %`
-                      : s.count}
-                  </em>
-                </li>
-              ))}
-            </ul>
           )}
-        </div>
+          <li>
+            <i className={styles.legHeld} /> Apartado
+          </li>
+          <li>
+            <i className={styles.legSold} /> No disponible
+          </li>
+        </ul>
+        {sections.length > 0 && (
+          <ul className={styles.sections}>
+            {sections.slice(0, 6).map((s) => (
+              <li key={s.name}>
+                <i style={{ background: s.color }} />
+                {s.name}
+                <em>
+                  {heatMode === 'occupancy'
+                    ? `${Math.round((s.taken / Math.max(1, s.count)) * 100)} %`
+                    : s.count}
+                </em>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

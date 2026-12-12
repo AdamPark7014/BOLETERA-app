@@ -3,7 +3,20 @@
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-12
 - **Rama:** main
-- **Tarea:** todos los eventos demo en recintos reales (5 nuevos), ocupación y pista en 3D, cambiar lugares. Bitácora en `BITACORA.md`.
+- **Tarea:** pulido de mapas (butacas al derecho, deformar en el editor, portadas en Blender). Bitácora en `BITACORA.md`.
+
+## 12-12-2026 (claude-code): pulido de mapas, deformar en el editor y portadas de Blender
+
+- `project.ts`: giro autorado → `π − yaw` con volteo hacia el escenario; prueba de 0 de espaldas en `smoke-template-spacing.cjs`.
+- `venue-engine/src/section-transform.ts`: `transformSection`, `sectionFrame` (marco con −v al escenario), `makeTransformer`
+  (ancho/fondo/inclinar/curvar medido desde la primera fila; curva negativa limitada para no doblar), `faceSectionToStage`.
+  Giro puro conserva `blocks`; deformar los quita. `seat-index.ts`: casco de butacas si la sección no trae `shape`.
+- Admin `SeatMapEditor.tsx`: herramienta `'transform'` (`xf`, `xfBaseRef`, `previewTransform`, `applyTransform` con
+  comando snapshot desde `mapBefore`, `cancelTransform`, `xformOverlay`, drag `mode: 'xform'`), `fitAll` al abrir.
+  `SeatCanvasLayer.drawSections`: etiquetas cortas sin encimarse. Prueba: `C:\dev\scripts\capataz\_bt-deformar.mjs <dir> <venueId> [w h]`.
+- Blender: `tools/render-blender/recinto.py` y `portadas.sh` (Blender en `C:\Program Files\Blender Foundation\Blender 5.3`).
+- Visor 3D: `overlayTop`/`overlayBottom` fuera de `.canvas`.
+- Pendiente: desplegar (sí de Adam), render de Degollado en picada, tipografía de la ficha.
 
 ## 12-12-2026 (claude-code): mapa desde un plano con IA
 

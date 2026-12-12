@@ -10,3 +10,4 @@ export * from './edit-ops';
 // import from '@boletera/venue-engine/render' in client apps.
 export * from './real-venues';
 export * from './plan-venue';
+export * from './section-transform';

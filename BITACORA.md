@@ -3,6 +3,30 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 12-12-2026, 17:00 · claude-code · pulido de mapas: butacas al derecho, editor con deformar, portadas en Blender
+
+- Adam: «en los mapas tienes asientos volteados… el texto de arriba… tapando el mapa… el render de imagen está horrible
+  utiliza blender» y «que lo puedas acomodar aún mejor y personalizar más el mapa… que lo puedas deformar… en el editor
+  de mapas de admin». NO se desplegó: falta su sí.
+- Butacas volteadas: `project.ts` pasaba el giro 2D al 3D al revés (Arena CDMX 6,058 de 16,300 de espaldas). Ahora
+  π − giro y se voltea si no mira al escenario; `smoke-template-spacing.cjs` revisa 0 de espaldas en los 10 recintos.
+- Visor 3D: barras de vista/nivel/capas y leyenda fuera del lienzo (nada encima del mapa). Gradas color concreto.
+- Render real con Blender 5.3 + Cycles en la RTX: `tools/render-blender/recinto.py` (escena desde
+  `venue-engine/scripts/export-escena-3d.cjs`: butacas, público sentado y de pie, escenario de concierto con pantallas,
+  humo y haces, teatro con telón, escenario 360° con cubo de pantallas) y `tools/render-blender/portadas.sh` (9
+  portadas 3840×1600 en `apps/web/public/demo/portadas`, ~25 min). Demo local: 5 eventos más con portada
+  (`PORTADA_EVENTO` en `seed-recintos-reales.ts`, mismo cambio aplicado en `blackticket_demo`).
+- Editor del admin: herramienta «Deformar sección» en el riel (`venue-engine/src/section-transform.ts`): girar, ancho,
+  fondo, curvar en abanico hacia el escenario, inclinar, reflejar y «Mirar al escenario», con manijas en el mapa y
+  controles en el panel; vista en vivo, «Aplicar» es un solo paso de Ctrl+Z. Al deformar una sección de bloques pasa a
+  forma libre (avisa). Además el plano abre completo («Centrar la vista» encuadra todo; zoom hasta 3 %), zonas dibujadas
+  con su casco real y etiquetas cortas («Platea 120», «324») que no se enciman.
+- Página de evento: filas de zona de 64 a 48 px y título con `text-wrap: balance`.
+- Verificado: lint, formato, tipos y pruebas en verde; prueba en el admin local con `C:\dev\scripts\capataz\
+  _bt-deformar.mjs` (1536 y 390, sin errores). Capataz eventos 9/10 sin graves (de 8.2); quedan los menores de
+  tipografía de marca que esperan a Adam. Informe `C:\dev\datos\capataz\localhost-3040\2026-12-12_1655`.
+- Pendiente: sí de Adam para desplegar; Degollado se ve muy en picada en el render; Android sin editor (no aplica).
+
 ## 12-12-2026, 16:10 · claude-code · mapa desde un plano con IA en el admin + 3D más vivo
 
 - Adam: «que tú puedas cargarle un mapa cuadrado y el número de asientos y todo… que la IA interprete todo. Y generar

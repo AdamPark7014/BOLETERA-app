@@ -18,7 +18,7 @@ const _color = new THREE.Color();
 const _riserColor = new THREE.Color();
 /** Tela de butaca: el color de la zona se mezcla con terciopelo oscuro para que se vea real. */
 const _fabric = new THREE.Color('#1d1517');
-const _concrete = new THREE.Color('#2c2b2e');
+const _concrete = new THREE.Color('#47443f');
 const CLOTHES = [
   '#1b1d24',
   '#2a2a2e',

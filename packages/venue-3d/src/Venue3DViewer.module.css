@@ -27,23 +27,29 @@
 }
 
 .overlayTop {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
+  /* Barra propia arriba del visor: nada de botones ni textos encima de la escena. */
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 8px;
-  pointer-events: none;
-  z-index: 2;
+  padding: 0 0 10px;
 }
 
 .topLeft {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.topLeft > .levelBar + .levelBar,
+.topLeft > .meta + .levelBar {
+  padding-left: 16px;
+  border-left: 1px solid var(--line, #2c2c2f);
+}
+
+.topLeft > .meta {
+  order: 10;
+  margin-left: auto;
 }
 
 .meta {
@@ -53,6 +59,11 @@
 }
 
 .selBadge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  pointer-events: none;
   font: var(--caption, 420 12px/16px system-ui, sans-serif);
   color: var(--text, #f3f0e8);
   background: var(--glass, rgba(28, 28, 31, 0.92));
@@ -63,17 +74,13 @@
 }
 
 .overlayBottom {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
+  /* Leyenda debajo del visor, fuera de la escena. */
   display: flex;
   flex-wrap: wrap;
   gap: 8px 12px;
   align-items: center;
   justify-content: space-between;
-  pointer-events: none;
-  z-index: 2;
+  padding: 10px 0 0;
 }
 
 .legend,
@@ -81,14 +88,10 @@
 .egressLegend {
   list-style: none;
   margin: 0;
-  padding: 6px 10px;
+  padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  background: var(--glass, rgba(28, 28, 31, 0.92));
-  border: 1px solid var(--line, #2c2c2f);
-  border-radius: var(--r-s, 6px);
-  pointer-events: none;
+  gap: 4px 16px;
 }
 
 .legend li,
@@ -298,15 +301,20 @@
  * de secciones se queda en la lista de zonas de la página. Así la escena no queda tapada.
  */
 @media (max-width: 600px) {
-  .overlayTop {
-    top: 8px;
-    left: 0;
-    right: 0;
+  .topLeft {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
   }
 
-  .topLeft {
-    width: 100%;
-    gap: 6px;
+  .topLeft > .levelBar + .levelBar,
+  .topLeft > .meta + .levelBar {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .topLeft > .meta {
+    margin-left: 0;
   }
 
   .levelBar {
@@ -328,14 +336,8 @@
     white-space: nowrap;
   }
 
-  .meta {
-    padding: 0 12px;
-  }
-
-  .overlayBottom {
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
+  .levelBar {
+    padding: 0;
   }
 
   .sections {

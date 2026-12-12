@@ -213,12 +213,23 @@ export function projectTo3D(
       const authoredElev = seat.elevation ?? seat.position.y;
       const py = 0.16 + authoredElev * elevScale;
 
+      // La butaca 3D mira a −z con rotY = 0, es decir, mira hacia (−sin rotY, −cos rotY).
+      const towardStage = Math.atan2(px - stageTarget.x, pz - stageTarget.z);
       const yawDeg = seat.rotation3d.y;
       const hasAuthoredYaw = seat.rotation != null || seat.rotation3d.y !== 0;
-      const rotY =
-        hasAuthoredYaw && Number.isFinite(yawDeg)
-          ? (yawDeg * Math.PI) / 180
-          : Math.atan2(px - stageTarget.x, pz - stageTarget.z);
+      let rotY = towardStage;
+      if (hasAuthoredYaw && Number.isFinite(yawDeg)) {
+        // El giro del plano 2D va en sentido de las manecillas con «y» hacia abajo: en 3D es π − giro.
+        // Así la fila queda paralela a su curva; si aun así diera la espalda al escenario (plantillas con
+        // otra convención), se voltea media vuelta. Antes se usaba el giro tal cual y en las arenas
+        // hasta la mitad de las butacas quedaban volteadas.
+        const authored = Math.PI - (yawDeg * Math.PI) / 180;
+        const fx = -Math.sin(authored);
+        const fz = -Math.cos(authored);
+        const tx = stageTarget.x - px;
+        const tz = stageTarget.z - pz;
+        rotY = fx * tx + fz * tz >= 0 ? authored : authored + Math.PI;
+      }
       const rotX = ((seat.rotation3d.x || 0) * Math.PI) / 180;
       const rotZ = ((seat.rotation3d.z || 0) * Math.PI) / 180;
 

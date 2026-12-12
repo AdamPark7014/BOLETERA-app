@@ -11,11 +11,11 @@
 
 .zoneCard {
   width: 100%;
-  min-height: 64px;
+  min-height: 48px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 6px 16px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--card);

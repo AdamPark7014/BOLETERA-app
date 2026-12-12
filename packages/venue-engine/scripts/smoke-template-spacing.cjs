@@ -13,6 +13,7 @@ const {
   sanitizePlanBrief,
   auditAccessibility,
 } = require('../dist/index.js');
+const { projectTo3D, resolveGeometry, REAL_VENUES: ALL_REAL } = require('../dist/index.js');
 
 // Planos leídos por la IA (formato PlanBrief, coordenadas 0–1000): teatro con balcón y arena con pista.
 const PLAN_TEATRO = {
@@ -234,4 +235,78 @@ for (const [n, plan, cap] of PLANS) {
 const junk = sanitizePlanBrief({ capacity: 'x', zones: [{ points: [[1, 2]] }, 'hola'] }, 500);
 console.log(`${junk === null || junk.zones.length === 0 ? 'OK  ' : 'FAIL'} plano basura rechazado`);
 if (!(junk === null || junk.zones.length === 0)) failed++;
+
+// En 3D toda butaca mira al escenario (o a la cancha): ninguna de espaldas. La butaca mira a (−sin rotY, −cos rotY).
+for (const v of ALL_REAL) {
+  const p = projectTo3D(resolveGeometry(generateRealVenue(v.id)));
+  const t = p.stage ? { x: p.stage.x, z: p.stage.z } : { x: 0, z: p.stageZ };
+  let back = 0;
+  for (const s of p.seats) {
+    const dot = -Math.sin(s.rotY) * (t.x - s.px) + -Math.cos(s.rotY) * (t.z - s.pz);
+    if (dot < 0) back++;
+  }
+  console.log(
+    `${back === 0 ? 'OK  ' : 'FAIL'} 3D ${v.id}: ${back} de ${p.seats.length} de espaldas`
+  );
+  if (back) failed++;
+}
+const plan3d = projectTo3D(resolveGeometry(generateFromPlan(sanitizePlanBrief(PLAN_ARENA, 12000))));
+const pt = plan3d.stage ? { x: plan3d.stage.x, z: plan3d.stage.z } : { x: 0, z: plan3d.stageZ };
+const planBack = plan3d.seats.filter(
+  (s) => -Math.sin(s.rotY) * (pt.x - s.px) + -Math.cos(s.rotY) * (pt.z - s.pz) < 0
+).length;
+console.log(`${planBack === 0 ? 'OK  ' : 'FAIL'} 3D plano arena: ${planBack} de espaldas`);
+if (planBack) failed++;
+
+// Transformar una sección: curvar, ensanchar, inclinar, reflejar y girar sin dejar butacas de
+// espaldas al escenario y sin perder ninguna.
+{
+  const {
+    generateBlock,
+    transformSection,
+    faceSectionToStage,
+    IDENTITY_TRANSFORM,
+  } = require('../dist/index.js');
+  const stagePt = { x: 0, y: -400 };
+  const seats = generateBlock({
+    id: 'T',
+    origin: { x: -200, y: 0 },
+    rows: 8,
+    seatsPerRow: 20,
+    seatPitch: 22,
+    rowPitch: 30,
+  });
+  const sec = {
+    id: 'T',
+    name: 'T',
+    color: '#888',
+    seats,
+    blocks: [{ id: 'b', origin: { x: -200, y: 0 }, rows: 8, seatsPerRow: 20, yaw: 0 }],
+  };
+  const facesStage = (s) =>
+    s.seats.filter((seat) => {
+      const r = ((seat.rotation ?? 0) * Math.PI) / 180;
+      return Math.sin(r) * (stagePt.x - seat.x) - Math.cos(r) * (stagePt.y - seat.y) <= 0;
+    }).length;
+  const cases = [
+    ['curvar 70', { bend: 70 }],
+    ['curvar -40', { bend: -40 }],
+    ['ancho 1.5 fondo 0.7', { width: 1.5, depth: 0.7 }],
+    ['inclinar 25', { skew: 25 }],
+    ['reflejo', { mirror: true }],
+    ['girar 30', { rotate: 30 }],
+  ];
+  for (const [name, patch] of cases) {
+    let out = transformSection(sec, { ...IDENTITY_TRANSFORM, ...patch }, stagePt);
+    if (patch.rotate) out = faceSectionToStage(out, stagePt);
+    const bad = facesStage(out);
+    const kept = out.seats.length === seats.length;
+    const blocksOk = patch.rotate ? out.blocks?.length === 1 : true;
+    const ok = bad === 0 && kept && blocksOk;
+    console.log(
+      `${ok ? 'OK  ' : 'FAIL'} transformar ${name}: ${bad} de espaldas, ${out.seats.length} butacas`
+    );
+    if (!ok) failed++;
+  }
+}
 process.exit(failed ? 1 : 0);
