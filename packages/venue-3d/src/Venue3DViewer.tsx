@@ -17,9 +17,16 @@ import * as THREE from 'three';
 import { SeatViewCamera } from './SeatViewCamera';
 import { VenueArchitecture, venueBounds, type VenueBounds } from './VenueArchitecture';
 import { ConcertStage } from './ConcertStage';
+import { SportsCourt } from './SportsCourt';
 import { SceneEffects } from './SceneEffects';
 import { detectQuality, prefersReducedMotion, type RenderQuality } from './quality';
 import { InstancedSeats } from './InstancedSeats';
+import {
+  StandingCrowd,
+  mapToWorldFromSeats,
+  type GaZone3D,
+  type MapToWorld,
+} from './StandingCrowd';
 import {
   layoutSeatsAuto,
   sectionColor,
@@ -43,6 +50,18 @@ import styles from './Venue3DViewer.module.css';
 // pasadas por el mismo tono que los asientos para que la leyenda diga lo mismo que la escena.
 const PRICE_HEAT_STOPS = ['#486581', '#a16207', '#e11d48'];
 const VIEW_HEAT_STOPS = ['#3f3f46', '#be4646', '#b48c32', '#38a078', '#22c55e'];
+/** Ocupación: verde = casi vacía, rojo = casi llena. */
+const OCC_HEAT_STOPS = ['#2f855a', '#a3a32c', '#c2410c', '#be123c'];
+
+function occupancyColor(ratio: number) {
+  const r = Math.max(0, Math.min(1, ratio)) * (OCC_HEAT_STOPS.length - 1);
+  const i = Math.min(OCC_HEAT_STOPS.length - 2, Math.floor(r));
+  const c = new THREE.Color(OCC_HEAT_STOPS[i]!).lerp(
+    new THREE.Color(OCC_HEAT_STOPS[i + 1]!),
+    r - i
+  );
+  return toneHeatColor(`#${c.getHexString()}`) ?? `#${c.getHexString()}`;
+}
 
 function heatScale(stops: string[]): CSSProperties {
   return { background: `linear-gradient(90deg, ${stops.map((c) => toneHeatColor(c)).join(', ')})` };
@@ -58,7 +77,7 @@ function zoneSwatch(colors: string[]): CSSProperties | undefined {
   return { background: `linear-gradient(90deg, ${stops})` };
 }
 
-export type Venue3DHeatMode = 'off' | 'price' | 'view';
+export type Venue3DHeatMode = 'off' | 'price' | 'view' | 'occupancy';
 
 export interface Seat3D extends BowlSeat {
   x: number;
@@ -78,7 +97,15 @@ export interface Venue3DViewerProps {
   height?: number;
   currency?: string;
   /** Authored stage position/width from the 2D designer, used to center the 3D projection. */
-  stage?: { x: number; y: number; width: number; rotation?: number; elevation?: number };
+  stage?: {
+    x: number;
+    y: number;
+    width: number;
+    rotation?: number;
+    elevation?: number;
+    /** `field` = cancha (deportes): se dibuja la cancha en vez del escenario. */
+    kind?: string;
+  };
   aisles?: { id: string; points: [number, number][]; width?: number; levelId?: string }[];
   obstacles?: {
     id: string;
@@ -130,6 +157,10 @@ export interface Venue3DViewerProps {
   /** Controlled heat mode (omit for internal state). */
   heatMode?: Venue3DHeatMode;
   onHeatModeChange?: (mode: Venue3DHeatMode) => void;
+  /** Zonas de admisión general (pista) con su aforo y vendidos: se llenan de gente de pie. */
+  gaZones?: GaZone3D[];
+  /** Tocar el piso de una zona de pie (pista general) la elige para comprar por cantidad. */
+  onPickGaZone?: (zone: GaZone3D) => void;
 }
 
 function resolveHeatDefault(heatDefault?: boolean | Venue3DHeatMode): Venue3DHeatMode {
@@ -649,7 +680,17 @@ function Scene({
   quality,
   animate,
   venueSeats,
+  gaZones,
+  toWorld,
+  occupancyMode,
+  stageKind,
+  onPickGaZone,
 }: {
+  onPickGaZone?: (zone: GaZone3D) => void;
+  stageKind?: string;
+  gaZones?: GaZone3D[];
+  toWorld?: MapToWorld | null;
+  occupancyMode?: boolean;
   /** Todas las butacas (sin filtro de nivel): el edificio no cambia al filtrar. */
   venueSeats: LaidOutSeat[];
   quality: RenderQuality;
@@ -731,14 +772,23 @@ function Scene({
         stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
         quality={quality}
       />
-      <ConcertStage
-        z={stageZ}
-        pose={stagePose}
-        unit={(seatSize ?? 0.3) / 0.3}
-        quality={quality}
-        animate={animate}
-        showLabel={mode !== 'seat' && !cameraShot?.key.startsWith('asiento')}
-      />
+      {stageKind === 'field' && stagePose ? (
+        <SportsCourt
+          pose={stagePose}
+          quality={quality}
+          animate={animate}
+          unit={(seatSize ?? 0.3) / 0.3}
+        />
+      ) : (
+        <ConcertStage
+          z={stageZ}
+          pose={stagePose}
+          unit={(seatSize ?? 0.3) / 0.3}
+          quality={quality}
+          animate={animate}
+          showLabel={mode !== 'seat' && !cameraShot?.key.startsWith('asiento')}
+        />
+      )}
       <GeometryOverlays
         aisles={aisles}
         obstacles={obstacles}
@@ -759,6 +809,17 @@ function Scene({
         seatSize={seatSize}
       />
       <SelectedMarkers seats={seats} selectedIds={selectedIds} seatSize={seatSize} />
+      {gaZones && gaZones.length > 0 && toWorld ? (
+        <StandingCrowd
+          zones={gaZones}
+          toWorld={toWorld}
+          unit={(seatSize ?? 0.3) / 0.3}
+          stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
+          maxPeople={quality === 'low' ? 900 : 2600}
+          occupancyColor={occupancyMode ? occupancyColor : undefined}
+          onPickZone={onPickGaZone}
+        />
+      ) : null}
       {quality !== 'high' && (
         <ContactShadows position={[0, 0, 0]} opacity={0.5} scale={30} blur={2.6} far={14} />
       )}
@@ -832,6 +893,8 @@ export function Venue3DViewer({
   heatDefault,
   heatMode: heatModeProp,
   onHeatModeChange,
+  gaZones,
+  onPickGaZone,
 }: Venue3DViewerProps) {
   const [hover, setHover] = useState<LaidOutSeat | null>(null);
   const [autoOrbit, setAutoOrbit] = useState(true);
@@ -998,8 +1061,47 @@ export function Venue3DViewer({
     return heatBySeat.size ? heatBySeat : null;
   }, [heatMode, laidOut, priceRange]);
 
+  // Ocupación por sección: cuánta gente hay en cada lado del recinto.
+  const occupancy = useMemo(() => {
+    const bySection = new Map<string, { total: number; taken: number }>();
+    for (const s of laidOutAll) {
+      if (s.decorative || !s.section) continue;
+      const cur = bySection.get(s.section) ?? { total: 0, taken: 0 };
+      cur.total += 1;
+      if (s.status === 'sold' || s.status === 'held') cur.taken += 1;
+      bySection.set(s.section, cur);
+    }
+    for (const z of gaZones ?? []) bySection.set(z.name, { total: z.capacity, taken: z.sold });
+    let total = 0;
+    let taken = 0;
+    for (const v of bySection.values()) {
+      total += v.total;
+      taken += v.taken;
+    }
+    return { bySection, total, taken };
+  }, [laidOutAll, gaZones]);
+
+  const occupancyHeatBySeat = useMemo(() => {
+    if (heatMode !== 'occupancy') return null;
+    const heat = new Map<string, string>();
+    for (const s of laidOut) {
+      if (s.decorative || !s.section) continue;
+      const o = occupancy.bySection.get(s.section);
+      if (o && o.total > 0) heat.set(s.id, occupancyColor(o.taken / o.total));
+    }
+    return heat;
+  }, [heatMode, laidOut, occupancy]);
+
+  const toWorld = useMemo(() => mapToWorldFromSeats(laidOutAll), [laidOutAll]);
+
   const heatBySeat =
-    heatMode === 'view' ? sightlineMeta?.heatBySeat : heatMode === 'price' ? priceHeatBySeat : null;
+    heatMode === 'view'
+      ? sightlineMeta?.heatBySeat
+      : heatMode === 'price'
+        ? priceHeatBySeat
+        : heatMode === 'occupancy'
+          ? occupancyHeatBySeat
+          : null;
 
   const hasPricedSeats = Boolean(priceRange && priceRange.max > 0);
   const showHeatToolbar = hasPricedSeats || Boolean(mapData);
@@ -1008,7 +1110,7 @@ export function Venue3DViewer({
   const interactiveCount = laidOut.filter((s) => !s.decorative).length;
 
   const sections = useMemo(() => {
-    const map = new Map<string, { name: string; color: string; count: number }>();
+    const map = new Map<string, { name: string; color: string; count: number; taken: number }>();
     for (const s of laidOut) {
       if (s.decorative || !s.section) continue;
       // «Gradería 2do nivel · 204» cuenta en su familia: la leyenda no repite 40 secciones.
@@ -1018,12 +1120,25 @@ export function Venue3DViewer({
         name: family,
         color: s.color || sectionColor(s.section),
         count: 0,
+        taken: 0,
       };
       cur.count += 1;
+      if (s.status === 'sold' || s.status === 'held') cur.taken += 1;
       map.set(family, cur);
     }
-    return Array.from(map.values());
-  }, [laidOut]);
+    for (const z of gaZones ?? []) {
+      map.set(z.name, {
+        name: z.name,
+        color: z.color ?? BT.gold,
+        count: z.capacity,
+        taken: z.sold,
+      });
+    }
+    const list = Array.from(map.values());
+    if (heatMode === 'occupancy')
+      list.sort((a, b) => b.taken / Math.max(1, b.count) - a.taken / Math.max(1, a.count));
+    return list;
+  }, [laidOut, gaZones, heatMode]);
 
   const wrapStyle = { ['--venue-h' as string]: `${height}px` } as CSSProperties;
 
@@ -1104,6 +1219,15 @@ export function Venue3DViewer({
             quality={quality}
             animate={animate}
             venueSeats={laidOutAll}
+            gaZones={
+              levelFilter === 'ALL'
+                ? gaZones
+                : gaZones?.filter((z) => !z.levelId || z.levelId === levelFilter)
+            }
+            toWorld={toWorld}
+            occupancyMode={heatMode === 'occupancy'}
+            stageKind={stage?.kind}
+            onPickGaZone={onPickGaZone}
           />
         </Canvas>
 
@@ -1171,6 +1295,16 @@ export function Venue3DViewer({
                 role="toolbar"
                 aria-label="Capas del recinto"
               >
+                {occupancy.total > 0 && (
+                  <button
+                    type="button"
+                    className={heatMode === 'occupancy' ? styles.levelActive : styles.levelBtn}
+                    aria-pressed={heatMode === 'occupancy'}
+                    onClick={() => toggleHeat('occupancy')}
+                  >
+                    Ocupación
+                  </button>
+                )}
                 {hasPricedSeats && (
                   <button
                     type="button"
@@ -1209,6 +1343,19 @@ export function Venue3DViewer({
                 <div className={styles.heatScale} style={heatScale(PRICE_HEAT_STOPS)} />
                 <span>${priceRange.max.toLocaleString('es-MX', { maximumFractionDigits: 0 })}</span>
               </div>
+            )}
+            {heatMode === 'occupancy' && occupancy.total > 0 && (
+              <>
+                <div className={styles.viewHeatBar} aria-hidden>
+                  <span>Vacía</span>
+                  <div className={styles.heatScale} style={heatScale(OCC_HEAT_STOPS)} />
+                  <span>Llena</span>
+                </div>
+                <p className={styles.egressHint} role="status" aria-live="polite">
+                  {Math.round((occupancy.taken / occupancy.total) * 100)} % vendido ·{' '}
+                  {(occupancy.total - occupancy.taken).toLocaleString('es-MX')} lugares libres
+                </p>
+              </>
             )}
             {heatMode === 'view' && sightlineMeta && (
               <div className={styles.viewHeatBar} aria-hidden>
@@ -1273,6 +1420,13 @@ export function Venue3DViewer({
               {heatMode === 'view' && sightlineMeta?.gradeBySeat.has(hover.id)
                 ? ` · vista ${sightlineMeta.gradeBySeat.get(hover.id)}`
                 : ''}
+              {heatMode === 'occupancy' && hover.section && occupancy.bySection.get(hover.section)
+                ? ` · ${Math.round(
+                    (occupancy.bySection.get(hover.section)!.taken /
+                      Math.max(1, occupancy.bySection.get(hover.section)!.total)) *
+                      100
+                  )} % vendido`
+                : ''}
             </span>
             {onToggleSeat && <em>Clic para {selectedSet.has(hover.id) ? 'quitar' : 'elegir'}</em>}
           </div>
@@ -1284,18 +1438,22 @@ export function Venue3DViewer({
               <i
                 className={styles.legAvail}
                 style={
-                  heatMode === 'view'
-                    ? heatScale(VIEW_HEAT_STOPS)
-                    : heatMode === 'price'
-                      ? heatScale(PRICE_HEAT_STOPS)
-                      : zoneSwatch(sections.map((s) => s.color))
+                  heatMode === 'occupancy'
+                    ? heatScale(OCC_HEAT_STOPS)
+                    : heatMode === 'view'
+                      ? heatScale(VIEW_HEAT_STOPS)
+                      : heatMode === 'price'
+                        ? heatScale(PRICE_HEAT_STOPS)
+                        : zoneSwatch(sections.map((s) => s.color))
                 }
               />
-              {heatMode === 'view'
-                ? 'Libre · por vista'
-                : heatMode === 'price'
-                  ? 'Libre · por precio'
-                  : 'Libre'}
+              {heatMode === 'occupancy'
+                ? 'Zona · por ocupación'
+                : heatMode === 'view'
+                  ? 'Libre · por vista'
+                  : heatMode === 'price'
+                    ? 'Libre · por precio'
+                    : 'Libre'}
             </li>
             {onToggleSeat && (
               <li>
@@ -1315,7 +1473,11 @@ export function Venue3DViewer({
                 <li key={s.name}>
                   <i style={{ background: s.color }} />
                   {s.name}
-                  <em>{s.count}</em>
+                  <em>
+                    {heatMode === 'occupancy'
+                      ? `${Math.round((s.taken / Math.max(1, s.count)) * 100)} %`
+                      : s.count}
+                  </em>
                 </li>
               ))}
             </ul>

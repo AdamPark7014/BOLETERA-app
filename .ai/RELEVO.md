@@ -3,7 +3,23 @@
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-12
 - **Rama:** main
-- **Tarea:** 3D realista (recinto, escenario, público, efectos) y portadas renderizadas. Bitácora en `BITACORA.md`.
+- **Tarea:** todos los eventos demo en recintos reales (5 nuevos), ocupación y pista en 3D, cambiar lugares. Bitácora en `BITACORA.md`.
+
+## 12-12-2026 (claude-code): demo completa en recintos reales
+
+- `real-venues.ts`: `arena-cdmx-concierto`, `arena-monterrey-{deportes,concierto}`, `teatro-metropolitan`,
+  `teatro-degollado`, `auditorio-citibanamex[-pista]`. Ayudantes `roundedRectPath`, `fillRing` (palcos con `boxEvery`,
+  `metadata.box`), `trimCheapest` (recorta del escalón más barato), `gaZone` (sección sin butacas con `capacity` y
+  `shape.points`). `migrate.ts#hydrateSection` conserva `capacity` (sin él la pista desaparecía).
+- Siembra: `seed-recintos-reales.ts#migrarEventosDemo` (mapa `MIGRACIONES` de recinto viejo → real; ofertas creadas
+  llevan la descripción «Zona del plano real»; boletos `RV-…`). Para la demo: `DATABASE_URL` con la base
+  `blackticket_demo` (el `.env` de `packages/database` apunta a `boletera`, que tiene otro esquema). `@boletera/venue-engine`
+  se resuelve a `dist` desde scripts: compilar antes (`seed:recintos` ya lo hace).
+- `venue-3d`: `StandingCrowd.tsx` (`GaZone3D`, `mapToWorldFromSeats`), `SportsCourt.tsx` (escenario `kind: 'field'`),
+  modo de calor `'occupancy'`, props `gaZones` y `onPickGaZone`. `bowlLayout.ts` ahora pasa `depth` y `kind` del escenario.
+- Web: `EventPurchaseClient#editProposal` (propuesta → selección del mapa), `SeatMapViewer` prop `onPickGaZone`,
+  `useInventoryFeed` con reintento en 429 y 125 ms entre páginas.
+- Pendiente: backlog de `investigacion-profunda-2026-12-12/INVESTIGACION.md`; ocupación también en el 2D; Android.
 
 ## 12-12-2026 (claude-code): 3D realista
 

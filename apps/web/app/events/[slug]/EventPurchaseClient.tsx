@@ -252,6 +252,31 @@ export function EventPurchaseClient({
       .catch(() => {});
   }, [eventId]);
 
+  // Pista general (de pie): en 3D se llena de gente según lo vendido de su zona.
+  const gaZones3d = useMemo(
+    () =>
+      normalized.sections
+        .filter(
+          (sec) =>
+            !sec.seats.length && (sec.capacity ?? 0) > 0 && (sec.shape?.points?.length ?? 0) >= 3
+        )
+        .map((sec) => {
+          const offer = resolveOfferForSection(offers, sec.slug, sec.name);
+          const capacity = sec.capacity ?? 0;
+          const left = offers.find((o) => o.id === offer?.id)?.remainingQuantity ?? capacity;
+          return {
+            id: sec.id,
+            name: sec.name,
+            points: sec.shape!.points,
+            capacity,
+            sold: Math.max(0, capacity - left),
+            color: sec.color,
+            levelId: sec.levelId,
+          };
+        }),
+    [normalized.sections, offers]
+  );
+
   const seatsFor3d = useMemo(() => {
     // Mismo color que el plano 2D y la lista de zonas: el tono del escalón de precio.
     const zoneTone = offerTones(orderedOffers);
@@ -271,6 +296,7 @@ export function EventPurchaseClient({
         rotation3d: seat.rotation3d,
         coord3d: seat.coord3d,
         visibility: seat.visibility,
+        metadata: seat.metadata,
         section: seat.sectionName,
         color: (offer && zoneTone.get(offer.id)) || seat.sectionColor || '#17171A',
         price: offer ? Number(offer.basePrice) : undefined,
@@ -644,13 +670,6 @@ export function EventPurchaseClient({
     goCheckout(current.lines, current.expiresAt);
   }
 
-  /** Devuelve los lugares propuestos a la venta. */
-  function dropProposal() {
-    if (!proposal) return;
-    releaseHolds(proposal.lines.flatMap((l) => l.holdIds));
-    setProposal(null);
-  }
-
   /**
    * «Buscar otros»: pide el siguiente mejor bloque MIENTRAS los propuestos siguen apartados (así el servidor no
    * vuelve a dar los mismos) y solo entonces suelta los anteriores. Si no hay otros, se quedan los que tenía.
@@ -718,7 +737,32 @@ export function EventPurchaseClient({
   const payDisabled = loading || pricingLoading || !canApart || allIn == null || allIn <= 0;
   const showSeatView = buyMode === 'map' && selected.length > 0;
   /** Tocar una butaca (en el plano o en 3D) pasa a «Elegir en el mapa». */
+  /**
+   * Cambiar los lugares propuestos sin perderlos: se sueltan los apartados y pasan como selección del
+   * mapa (2D y 3D muestran los mismos), donde se quita o agrega cualquier butaca. Si se tocó una butaca,
+   * ese toque ya cuenta: quita una propuesta o suma una nueva.
+   */
+  function editProposal(touchedSeatId?: string) {
+    const current = proposalRef.current;
+    if (!current) return false;
+    proposalRef.current = null;
+    releaseHolds(current.lines.flatMap((l) => l.holdIds));
+    setProposal(null);
+    let next = current.seatIds.slice(0, 8);
+    if (touchedSeatId) {
+      next = next.includes(touchedSeatId)
+        ? next.filter((id) => id !== touchedSeatId)
+        : next.length < 8
+          ? [...next, touchedSeatId]
+          : next;
+    }
+    setSelected(next);
+    setBuyMode('map');
+    return true;
+  }
+
   const pickSeat = (seatId: string) => {
+    if (editProposal(seatId)) return;
     if (buyMode !== 'map') setBuyMode('map');
     toggleSeat(seatId);
   };
@@ -882,6 +926,11 @@ export function EventPurchaseClient({
                       seats={seatsFor3d}
                       selectedIds={proposal ? proposal.seatIds : selected}
                       onToggleSeat={pickSeat}
+                      onPickGaZone={(zone) => {
+                        const sec = normalized.sections.find((x) => x.id === zone.id);
+                        const offer = resolveOfferForSection(offers, sec?.slug ?? '', zone.name);
+                        if (offer) setZonePick(offer.zone);
+                      }}
                       stage={normalized.venue?.stage}
                       aisles={normalized.venue?.aisles}
                       obstacles={normalized.venue?.obstacles}
@@ -891,6 +940,7 @@ export function EventPurchaseClient({
                       focusPoints={normalized.venue?.focusPoints}
                       levels={normalized.venue?.levels}
                       mapData={normalized}
+                      gaZones={gaZones3d}
                     />
                   ) : (
                     <p className={styles.loadingMap} role="status">
@@ -910,6 +960,10 @@ export function EventPurchaseClient({
                     conflictSeatIds={conflictSeatIds}
                     resyncToken={resyncToken}
                     compact
+                    onPickGaZone={(zone) => {
+                      const offer = resolveOfferForSection(offers, zone.slug, zone.name);
+                      if (offer) setZonePick(offer.zone);
+                    }}
                   />
                 )}
                 {viewer3dError ? <p className={styles.muted}>{viewer3dError}</p> : null}
@@ -964,6 +1018,7 @@ export function EventPurchaseClient({
                     focusPoints={normalized.venue?.focusPoints}
                     levels={normalized.venue?.levels}
                     mapData={normalized}
+                    gaZones={gaZones3d}
                   />
                 ) : (
                   <StageArt seed={eventId} className={styles.cover} />
@@ -1000,12 +1055,9 @@ export function EventPurchaseClient({
                   <button
                     type="button"
                     className={styles.proposalLink}
-                    onClick={() => {
-                      dropProposal();
-                      setBuyMode('map');
-                    }}
+                    onClick={() => editProposal()}
                   >
-                    Elegir en el mapa
+                    Cambiar lugares en el mapa
                   </button>
                 </div>
               </div>
@@ -1032,6 +1084,7 @@ export function EventPurchaseClient({
                     focusPoints={normalized.venue?.focusPoints}
                     levels={normalized.venue?.levels}
                     mapData={normalized}
+                    gaZones={gaZones3d}
                   />
                 ) : (
                   <StageArt seed={eventId} className={styles.cover} />

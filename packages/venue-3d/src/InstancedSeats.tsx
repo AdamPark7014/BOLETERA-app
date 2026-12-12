@@ -181,11 +181,13 @@ export function InstancedSeats({
     mesh.count = raised.length;
     for (let i = 0; i < raised.length; i++) {
       const seat = raised[i]!;
-      const h = Math.max(0.02, seat.py + 0.02);
-      _dummy.position.set(seat.px, h / 2 - 0.02, seat.pz);
+      // Palco (teatro a la italiana): losa con antepecho al frente, no una columna hasta el piso.
+      const box = (seat as { metadata?: { box?: number } }).metadata?.box != null;
+      const h = box ? Math.min(seat.py + 0.02, pitch * 1.3) : Math.max(0.02, seat.py + 0.02);
+      _dummy.position.set(seat.px, seat.py + 0.02 - h / 2, seat.pz);
       _dummy.rotation.set(0, seat.rotY, 0);
-      _dummy.translateZ(pitch * 0.1);
-      _dummy.scale.set(pitch * 1.04, h, pitch * 1.8);
+      _dummy.translateZ(box ? pitch * 0.55 : pitch * 0.1);
+      _dummy.scale.set(pitch * (box ? 1.5 : 1.04), h, pitch * (box ? 3.2 : 1.8));
       _dummy.updateMatrix();
       mesh.setMatrixAt(i, _dummy.matrix);
       // La grada toma el tono de su zona, oscurecido: de lejos se leen las zonas por color.

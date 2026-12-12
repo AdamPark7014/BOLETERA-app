@@ -149,6 +149,11 @@ function hydrateSection(
       Number.isInteger(Number(raw.priceRank)) && Number(raw.priceRank) > 0
         ? Number(raw.priceRank)
         : undefined,
+    // Aforo de las zonas de pie (pista general): sin él la zona se pierde en 2D y 3D.
+    capacity:
+      raw.capacity != null && Number.isFinite(Number(raw.capacity)) && Number(raw.capacity) > 0
+        ? Number(raw.capacity)
+        : undefined,
     shape:
       raw.shape && typeof raw.shape === 'object'
         ? (raw.shape as SeatMapSection['shape'])

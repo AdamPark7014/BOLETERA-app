@@ -220,7 +220,15 @@ function buildDecorativeBowl(opts?: { dim?: boolean; skipInner?: number }): Laid
 function bowlsToSeatMap(
   seats: BowlSeat[],
   opts?: {
-    stage?: { x: number; y: number; width: number; rotation?: number; elevation?: number };
+    stage?: {
+      x: number;
+      y: number;
+      width: number;
+      depth?: number;
+      kind?: string;
+      rotation?: number;
+      elevation?: number;
+    };
     aisles?: { id: string; points: [number, number][]; width?: number; levelId?: string }[];
     obstacles?: {
       id: string;
@@ -280,6 +288,9 @@ function bowlsToSeatMap(
               x: stage.x,
               y: stage.y,
               width: stage.width,
+              // Sin la profundidad la cancha (28 m) se dibujaba como un escenario de 3 m.
+              depth: stage.depth,
+              kind: stage.kind,
               rotation: stage.rotation,
               elevation: stage.elevation,
             },
@@ -396,7 +407,15 @@ export function layoutSeatsFromPublished(
   seats: BowlSeat[],
   opts?: {
     maxSeats?: number;
-    stage?: { x: number; y: number; width: number; rotation?: number; elevation?: number };
+    stage?: {
+      x: number;
+      y: number;
+      width: number;
+      depth?: number;
+      kind?: string;
+      rotation?: number;
+      elevation?: number;
+    };
     aisles?: { id: string; points: [number, number][]; width?: number; levelId?: string }[];
     obstacles?: {
       id: string;
@@ -518,7 +537,15 @@ export function layoutSeatsAuto(
      * `auto` — use authored plan coords whenever present; bowl only if no usable XY.
      */
     mode?: 'published' | 'bowl' | 'auto';
-    stage?: { x: number; y: number; width: number; rotation?: number; elevation?: number };
+    stage?: {
+      x: number;
+      y: number;
+      width: number;
+      depth?: number;
+      kind?: string;
+      rotation?: number;
+      elevation?: number;
+    };
     aisles?: { id: string; points: [number, number][]; width?: number; levelId?: string }[];
     obstacles?: {
       id: string;

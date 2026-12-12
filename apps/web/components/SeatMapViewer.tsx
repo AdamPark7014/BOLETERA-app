@@ -143,7 +143,10 @@ export function SeatMapViewer({
   resyncToken = 0,
   compact = false,
   controls,
+  onPickGaZone,
 }: {
+  /** Tocar una zona de pie (pista general, sin butacas): el llamador pasa a compra por cantidad. */
+  onPickGaZone?: (zone: { slug: string; name: string }) => void;
   eventId: string;
   mapData: unknown;
   selected: string[];
@@ -745,6 +748,16 @@ export function SeatMapViewer({
       const view = gestures.viewRef.current;
       const seatPx = seatPitch * view.scale * 0.86;
 
+      // Zona de pie (sin butacas): a cualquier zoom, tocarla es elegirla para comprar por cantidad.
+      const ga = onPickGaZone
+        ? sectionShapes.find((s) => s.seatCount === 0 && pointInPolygon(world.x, world.y, s.points))
+        : undefined;
+      if (ga && onPickGaZone) {
+        onPickGaZone({ slug: ga.slug, name: ga.name });
+        setStatusMessage(`Zona ${ga.name}: de pie, sin butaca numerada. Elige cuántos boletos.`);
+        return;
+      }
+
       if (seatPx >= SELECT_SEAT_PX) {
         // Radio de toque mayor que el radio dibujado: el objetivo real son
         // 24×24 px aunque la butaca se pinte más pequeña.
@@ -771,7 +784,17 @@ export function SeatMapViewer({
         gestures.zoomBy(1.8, clientX, clientY, true);
       }
     },
-    [grid, seats, seatPitch, dimmedAt, tryToggle, sectionShapes, selectSection, gestures]
+    [
+      grid,
+      seats,
+      seatPitch,
+      dimmedAt,
+      tryToggle,
+      sectionShapes,
+      selectSection,
+      gestures,
+      onPickGaZone,
+    ]
   );
 
   handlersRef.current = { tap: handleTap, hover: handleHover };

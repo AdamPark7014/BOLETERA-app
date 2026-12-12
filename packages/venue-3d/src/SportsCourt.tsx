@@ -1,0 +1,265 @@
+'use client';
+
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import type { StagePose } from './ConcertStage';
+import type { RenderQuality } from './quality';
+
+/**
+ * Cancha de básquetbol para los eventos deportivos (escenario `kind: 'field'`): duela de maple
+ * con sus líneas, aros en los dos extremos y el marcador central colgado del techo con cuatro
+ * pantallas, como en una arena profesional. Reemplaza al escenario de concierto.
+ */
+
+function courtTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const W = 1024;
+  const H = 1920; // la cancha es 15 × 28 m: el canvas sigue esa proporción (eje largo = z)
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  // Duela: tablones con vetas suaves.
+  g.fillStyle = '#c99a5b';
+  g.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 16) {
+    const shade = 0.06 * Math.sin(x * 12.9898) * Math.sin(x * 78.233);
+    g.fillStyle = shade > 0 ? `rgba(255,236,200,${shade})` : `rgba(80,45,15,${-shade})`;
+    g.fillRect(x, 0, 16, H);
+    g.fillStyle = 'rgba(60,35,10,0.18)';
+    g.fillRect(x, 0, 1, H);
+  }
+  // Pintura de las zonas restringidas y círculo central con el color de la marca.
+  const m = W / 15; // px por metro
+  g.fillStyle = '#5a1f26';
+  const keyW = 4.9 * m;
+  const keyL = 5.8 * m;
+  g.fillRect((W - keyW) / 2, 0, keyW, keyL);
+  g.fillRect((W - keyW) / 2, H - keyL, keyW, keyL);
+  g.strokeStyle = '#f5efe3';
+  g.lineWidth = 0.05 * m;
+  g.strokeRect(g.lineWidth, g.lineWidth, W - 2 * g.lineWidth, H - 2 * g.lineWidth);
+  g.beginPath();
+  g.moveTo(0, H / 2);
+  g.lineTo(W, H / 2);
+  g.stroke();
+  g.beginPath();
+  g.arc(W / 2, H / 2, 1.8 * m, 0, Math.PI * 2);
+  g.fillStyle = '#5a1f26';
+  g.fill();
+  g.stroke();
+  g.strokeRect((W - keyW) / 2, 0, keyW, keyL);
+  g.strokeRect((W - keyW) / 2, H - keyL, keyW, keyL);
+  for (const [y, dir] of [
+    [keyL, 1],
+    [H - keyL, -1],
+  ] as const) {
+    g.beginPath();
+    g.arc(W / 2, y, 1.8 * m, dir > 0 ? 0 : Math.PI, dir > 0 ? Math.PI : Math.PI * 2);
+    g.stroke();
+  }
+  // Línea de tres: rectas en las esquinas y arco de 6.75 m.
+  for (const [y0, dir] of [
+    [1.575 * m, 1],
+    [H - 1.575 * m, -1],
+  ] as const) {
+    g.beginPath();
+    g.moveTo(0.9 * m, dir > 0 ? 0 : H);
+    g.lineTo(0.9 * m, y0 + dir * 1.4 * m);
+    const r = 6.75 * m;
+    const a = Math.acos((W / 2 - 0.9 * m) / r);
+    if (dir > 0) g.arc(W / 2, y0, r, Math.PI - a, a, true);
+    else g.arc(W / 2, y0, r, Math.PI + a, -a);
+    g.lineTo(W - 0.9 * m, dir > 0 ? 0 : H);
+    g.stroke();
+  }
+  g.save();
+  g.translate(W / 2, H / 2);
+  g.rotate(-Math.PI / 2);
+  g.fillStyle = '#e8cf98';
+  g.font = `700 ${0.9 * m}px "Inter", "Segoe UI", sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('BLACK TICKET', 0, 0);
+  g.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function scoreboardTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return { c, tex };
+}
+
+function drawScore(c: HTMLCanvasElement, t: number) {
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#05060a';
+  g.fillRect(0, 0, c.width, c.height);
+  const glow = g.createRadialGradient(256, 128, 10, 256, 128, 300);
+  glow.addColorStop(0, 'rgba(232,207,152,0.25)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#e8cf98';
+  g.font = '700 34px "Inter", "Segoe UI", sans-serif';
+  g.textAlign = 'center';
+  g.fillText('LOCAL', 120, 60);
+  g.fillText('VISITA', 392, 60);
+  g.fillStyle = '#fff6e6';
+  g.font = '800 110px "Inter", "Segoe UI", sans-serif';
+  const pts = Math.floor(t / 7);
+  g.fillText(String(62 + (pts % 9)), 120, 170);
+  g.fillText(String(58 + ((pts * 2) % 7)), 392, 170);
+  g.fillStyle = '#ff5a4f';
+  g.font = '700 40px "Inter", "Segoe UI", sans-serif';
+  const left = 600 - Math.floor(t % 600);
+  g.fillText(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, 256, 230);
+}
+
+export function SportsCourt({
+  pose,
+  quality,
+  animate,
+  unit = 1,
+}: {
+  pose: StagePose;
+  quality: RenderQuality;
+  animate: boolean;
+  unit?: number;
+}) {
+  const court = useMemo(() => courtTexture(), []);
+  const board = useMemo(() => scoreboardTexture(), []);
+  const last = useRef(-1);
+  useEffect(() => {
+    if (board) {
+      drawScore(board.c, 0);
+      board.tex.needsUpdate = true;
+    }
+  }, [board]);
+  useFrame(({ clock }) => {
+    if (!animate || !board) return;
+    const s = Math.floor(clock.elapsedTime);
+    if (s === last.current) return;
+    last.current = s;
+    drawScore(board.c, s);
+    board.tex.needsUpdate = true;
+  });
+
+  const w = pose.width;
+  const d = pose.depth;
+  const u = Math.min(1, Math.max(0.12, unit));
+  // Marcador central: a la altura de las gradas altas, nunca tapando la cancha desde abajo.
+  const boardY = Math.max(5 * u, d * 0.5);
+  const bw = Math.max(0.8, w * 0.2);
+  const bh = bw * 0.55;
+  const hoopY = 3.05 * (w / 15);
+  return (
+    <group position={[pose.x, 0, pose.z]} rotation={[0, pose.rotation, 0]}>
+      {/* Duela con su borde de piso oscuro alrededor. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} receiveShadow>
+        <planeGeometry args={[w * 1.18, d * 1.1]} />
+        <meshStandardMaterial color="#17171b" roughness={0.6} metalness={0.1} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow>
+        <planeGeometry args={[w, d]} />
+        <meshStandardMaterial
+          map={court ?? undefined}
+          emissive="#ffffff"
+          emissiveMap={court ?? undefined}
+          emissiveIntensity={0.45}
+          roughness={0.32}
+          metalness={0.05}
+        />
+      </mesh>
+      {/* Aros con tablero de vidrio en los dos extremos. */}
+      {[-1, 1].map((side) => (
+        <group key={side} position={[0, 0, side * (d / 2 - d * 0.045)]}>
+          <mesh position={[0, hoopY * 0.5, side * d * 0.03]} castShadow>
+            <boxGeometry args={[w * 0.012, hoopY, w * 0.012]} />
+            <meshStandardMaterial color="#1d1f24" metalness={0.7} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, hoopY * 1.08, 0]}>
+            <boxGeometry args={[w * 0.12, w * 0.07, w * 0.004]} />
+            <meshPhysicalMaterial
+              color="#dfe8ef"
+              transmission={quality === 'high' ? 0.8 : 0}
+              transparent
+              opacity={0.45}
+              roughness={0.05}
+            />
+          </mesh>
+          <mesh position={[0, hoopY, -side * w * 0.03]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[w * 0.016, w * 0.0018, 6, 18]} />
+            <meshStandardMaterial color="#ff6a2b" emissive="#5a1a05" metalness={0.4} />
+          </mesh>
+        </group>
+      ))}
+      {/* Marcador central de cuatro caras con su estructura. */}
+      <group position={[0, boardY, 0]}>
+        {[0, 1, 2, 3].map((i) => (
+          <mesh
+            key={i}
+            rotation={[0, (i * Math.PI) / 2, 0]}
+            position={[
+              Math.sin((i * Math.PI) / 2) * bw * 0.5,
+              0,
+              Math.cos((i * Math.PI) / 2) * bw * 0.5,
+            ]}
+          >
+            <planeGeometry args={[bw, bh]} />
+            <meshStandardMaterial
+              map={board?.tex ?? undefined}
+              emissive="#ffffff"
+              emissiveMap={board?.tex ?? undefined}
+              emissiveIntensity={1.1}
+              toneMapped={false}
+            />
+          </mesh>
+        ))}
+        <mesh>
+          <boxGeometry args={[bw * 0.98, bh * 1.04, bw * 0.98]} />
+          <meshStandardMaterial color="#0b0c10" metalness={0.6} roughness={0.4} />
+        </mesh>
+        <mesh position={[0, bh * 0.7, 0]}>
+          <cylinderGeometry args={[bw * 0.55, bw * 0.55, bh * 0.25, 24]} />
+          <meshStandardMaterial
+            color="#111216"
+            emissive="#e8cf98"
+            emissiveIntensity={0.35}
+            metalness={0.6}
+            roughness={0.4}
+          />
+        </mesh>
+        <mesh position={[0, bh * 3, 0]}>
+          <cylinderGeometry args={[bw * 0.015, bw * 0.015, bh * 4.2, 6]} />
+          <meshStandardMaterial color="#202228" metalness={0.8} roughness={0.3} />
+        </mesh>
+        <pointLight
+          color="#ffe6c4"
+          intensity={6}
+          distance={d * 1.4}
+          decay={2}
+          position={[0, -bh, 0]}
+        />
+      </group>
+      {/* Luz de transmisión: la cancha brilla más que las gradas, como en la tele. */}
+      <spotLight
+        position={[0, boardY * 1.6, 0]}
+        angle={0.9}
+        penumbra={0.6}
+        intensity={22}
+        distance={boardY * 4}
+        color="#fff3e2"
+        castShadow={quality !== 'low'}
+      />
+    </group>
+  );
+}

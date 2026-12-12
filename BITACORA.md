@@ -3,6 +3,30 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 12-12-2026, 14:45 · claude-code · todos los eventos de la demo en recintos reales + investigación profunda
+
+- Adam: «todos los eventos que tengamos en la base de datos simulada tienen que tener el tema de los mapas 3D
+  realistas de recintos reales… que se vea cuánta gente hay en qué lado… que puedas elegir otros asientos… Haz un deep
+  research supermasivo». NO se desplegó: falta su sí explícito.
+- Recintos nuevos en `venue-engine/src/real-venues.ts` con su aforo publicado exacto: Arena Ciudad de México 22,300
+  (pista general de 6,000 + niveles 100 y 300), Arena Monterrey 17,599 (deportes con cancha y courtside, y concierto),
+  Teatro Metropólitan 3,165, Auditorio Citibanamex 8,000 (con y sin pista) y Teatro Degollado 1,027 (luneta y herradura
+  de palcos en tres pisos + galería). La prueba `smoke-template-spacing.cjs` cuenta butacas + aforo de pista.
+- `seed-recintos-reales.ts` migra los 28 eventos que tenían mapas de juguete: conserva boletos con orden, transferencia
+  o reventa (sentados en su zona), los agotados siguen agotados. Demo `blackticket_demo` sembrada de nuevo (14:40).
+  `prisma:seed` ahora corre también `seed:recintos` (que compila `venue-engine` antes).
+- 3D: capa «Ocupación» (% vendido por sección, de vacía a llena, también en la lista), pista general con gente de pie
+  según lo vendido (`StandingCrowd.tsx`), cancha de básquetbol con marcador central (`SportsCourt.tsx`), palcos como
+  losas con antepecho. Arreglo: la profundidad del escenario se perdía en `bowlLayout.ts` (la cancha salía de 3 m).
+- Compra: tocar una butaca con la propuesta abierta la pasa al mapa con los lugares propuestos marcados («Cambiar lugares
+  en el mapa»); tocar la pista en 2D o 3D cambia a compra por cantidad. `useInventoryFeed` espera y reintenta ante 429
+  (con 22 mil butacas las 11 páginas chocaban con el límite de ráfaga y el mapa se quedaba sin disponibilidad).
+- Investigación: `C:\dev\datos\proyectos-claude\black-ticket\investigacion-profunda-2026-12-12\INVESTIGACION.md`
+  (67 pendientes, 22 urgentes; lo más fuerte: lineamientos Profeco del 19-02-2026 contra precios escalonados y fila sin
+  explicación, cargos recurrentes del art. 76 Bis, QR rotativo, contracargos y pruebas de carga reales).
+- Verificado: lint, formato, tipos y pruebas en verde; capturas 3D de Arena CDMX, Monterrey y Degollado.
+- Pendiente: decidir qué de la investigación va primero; Android sin 3D; capataz de diseño a 10 antes de desplegar.
+
 ## 12-12-2026, 12:30 · claude-code · 3D realista y portadas renderizadas
 
 - Adam: «haga que se vea muchísimo más pro visualmente… que de verdad se vea muy realista el mapa 3D. Pero

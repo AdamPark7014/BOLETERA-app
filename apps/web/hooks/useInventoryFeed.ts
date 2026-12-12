@@ -31,6 +31,8 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 /** Máximo que acepta el endpoint. 45.000 butacas ≈ 23 páginas. */
 const SEAT_PAGE_LIMIT = 2000;
 const POLL_MS = 12_000;
+/** Pausa entre páginas de butacas: 8 por segundo como máximo, bajo el límite de ráfaga. */
+const SEAT_PAGE_GAP_MS = 125;
 /**
  * Si el SSE lleva más de esto sin dar señales, el detalle por butaca ya no es
  * fiable. El servidor manda heartbeat cada 25 s, así que 45 s deja casi el
@@ -144,7 +146,16 @@ export function useInventoryFeed(eventId: string): InventoryFeed {
         const url =
           `${API}/inventory/${eventId}/seats?limit=${SEAT_PAGE_LIMIT}` +
           (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
-        const res = await fetch(url, { signal: controller.signal });
+        // Un recinto de 22,000 butacas son 11 páginas: el límite de ráfaga del API (10 por
+        // segundo) respondía 429 a media carga y el mapa se quedaba sin disponibilidad.
+        // Ante 429 se espera lo que pide `Retry-After` (o un respaldo creciente) y se reintenta.
+        let res = await fetch(url, { signal: controller.signal });
+        for (let attempt = 1; res.status === 429 && attempt <= 5 && !cancelled; attempt++) {
+          const after = Number(res.headers.get('retry-after'));
+          const waitMs = Number.isFinite(after) && after > 0 ? after * 1000 : 400 * attempt;
+          await new Promise((r) => setTimeout(r, Math.min(waitMs, 5_000)));
+          res = await fetch(url, { signal: controller.signal });
+        }
         if (!res.ok) throw new Error(`seats ${res.status}`);
         const page = (await res.json()) as {
           items?: Array<{ seatId?: string | null; status?: string }>;
@@ -167,8 +178,9 @@ export function useInventoryFeed(eventId: string): InventoryFeed {
         cursor = page.nextCursor ?? null;
 
         // Ceder el hilo entre páginas: con 23 páginas seguidas el parseo de
-        // JSON solo ya bastaría para que la UI dejara de responder.
-        if (cursor) await new Promise((r) => setTimeout(r, 0));
+        // JSON solo ya bastaría para que la UI dejara de responder;
+        // además se espacian las páginas para no rozar el límite de ráfaga.
+        if (cursor) await new Promise((r) => setTimeout(r, SEAT_PAGE_GAP_MS));
       } while (cursor && !cancelled && !controller.signal.aborted);
 
       if (!cancelled) setLoadingDetail(false);

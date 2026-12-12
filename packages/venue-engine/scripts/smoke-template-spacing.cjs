@@ -72,7 +72,11 @@ for (const [name, gen] of CASES) {
 }
 // Los recintos reales deben dar su aforo oficial exacto.
 for (const v of REAL_VENUES) {
-  const n = generateRealVenue(v.id).sections.reduce((a, s) => a + (s.seats?.length ?? 0), 0);
+  // Butacas numeradas + aforo de las zonas de pie (pista general).
+  const n = generateRealVenue(v.id).sections.reduce(
+    (a, s) => a + (s.seats?.length ? s.seats.length : (s.capacity ?? 0)),
+    0
+  );
   const ok = n === v.officialCapacity;
   console.log(`${ok ? 'OK  ' : 'FAIL'} aforo ${v.id}: ${n} de ${v.officialCapacity}`);
   if (!ok) failed++;
