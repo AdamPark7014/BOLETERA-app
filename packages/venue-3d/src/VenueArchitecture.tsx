@@ -247,6 +247,23 @@ export function VenueArchitecture({
     return out;
   }, [b]);
 
+  const houseLights = useMemo(() => {
+    const n = quality === 'high' ? 8 : 5;
+    const span = Math.max(b.rx, b.rz);
+    const out: { x: number; y: number; z: number; intensity: number; distance: number }[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.3;
+      out.push({
+        x: b.cx + Math.cos(a) * b.rx * 0.62,
+        y: wallH * 0.86,
+        z: b.cz + Math.sin(a) * b.rz * 0.62,
+        intensity: 0.9 * span * span * 0.012 + 0.6,
+        distance: span * 1.25,
+      });
+    }
+    return out;
+  }, [b, wallH, quality]);
+
   return (
     <group>
       {/* Piso: concreto pulido con reflejo suave de las luces del escenario. */}
@@ -263,11 +280,11 @@ export function VenueArchitecture({
             depthScale={0.6}
             minDepthThreshold={0.4}
             maxDepthThreshold={1.2}
-            color="#141316"
+            color="#0c0b0d"
             metalness={0.25}
           />
         ) : (
-          <meshStandardMaterial color="#141316" roughness={0.5} metalness={0.2} />
+          <meshStandardMaterial color="#0c0b0d" roughness={0.5} metalness={0.2} />
         )}
       </mesh>
 
@@ -296,6 +313,21 @@ export function VenueArchitecture({
           toneMapped={false}
         />
       </mesh>
+
+      {/* Luz de sala: focos cálidos colgados sobre las gradas, como en un recinto antes del show.
+          Hacen charcos de luz en las butacas en vez del gris parejo de una luz general. */}
+      {quality !== 'low'
+        ? houseLights.map((l, i) => (
+            <pointLight
+              key={i}
+              position={[l.x, l.y, l.z]}
+              intensity={l.intensity}
+              distance={l.distance}
+              decay={1.6}
+              color="#ffd9a8"
+            />
+          ))
+        : null}
 
       <InsideOnly b={b} top={wallH}>
         {exitSigns.map((s, i) => (

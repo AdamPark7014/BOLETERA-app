@@ -13,6 +13,7 @@ import { replaceScene } from '../bulk/bulk-ops';
 import { useEditor, useVenueBuilderStores } from '../store/store-context';
 import type { TransformContext } from '../transform/transform-ops';
 import { AiSuggestPanel } from './AiSuggestPanel';
+import { PlanImportPanel } from './PlanImportPanel';
 import { Field, PanelSection } from './Panel';
 import styles from '../VenueBuilder.module.scss';
 
@@ -26,11 +27,13 @@ const TEMPLATES: Array<{ id: LayoutTemplateId; label: string; hint: string }> = 
 export type TemplatesPanelProps = {
   onApplyTemplate?: (template: LayoutTemplateId) => Promise<SeatMapData>;
   onAiSuggest?: (description: string) => Promise<SeatMapData | SeatMapSection[]>;
+  onReadPlan?: (input: { file: string; capacity: number; notes: string }) => Promise<SeatMapData>;
 };
 
 export const TemplatesPanel = memo(function TemplatesPanel({
   onApplyTemplate,
   onAiSuggest,
+  onReadPlan,
 }: TemplatesPanelProps) {
   const stores = useVenueBuilderStores();
   const busy = useEditor((state) => state.busy);
@@ -74,6 +77,20 @@ export const TemplatesPanel = memo(function TemplatesPanel({
 
   return (
     <>
+      {onReadPlan ? (
+        <PlanImportPanel
+          onReadPlan={onReadPlan}
+          current={stores.editor.getState().scene}
+          disabled={Boolean(busy)}
+          onApply={(map) => {
+            replaceScene(ctx, 'Mapa desde plano', map);
+            stores.editor
+              .getState()
+              .setStatus(`Mapa desde plano aplicado (${map.sections.length} zonas)`);
+          }}
+        />
+      ) : null}
+
       <PanelSection title="Recintos reales">
         <div className={styles.templateGrid}>
           {REAL_VENUES.map((venue) => (

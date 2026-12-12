@@ -749,6 +749,8 @@ function Scene({
   /** Cámara fija desde arriba, de lado o desde el asiento; sin ella, órbita libre. */
   cameraShot?: CameraShot | null;
 }) {
+  // Ambiente de concierto (teléfonos encendidos) solo con escenario y sin capas de datos encima.
+  const concertMood = stageKind !== 'field' && !heatBySeat && !occupancyMode;
   return (
     <>
       <color attach="background" args={['#07070a']} />
@@ -807,6 +809,7 @@ function Scene({
         onToggleSeat={onToggleSeat}
         onHoverSeat={onHoverSeat}
         seatSize={seatSize}
+        phones={concertMood}
       />
       <SelectedMarkers seats={seats} selectedIds={selectedIds} seatSize={seatSize} />
       {gaZones && gaZones.length > 0 && toWorld ? (
@@ -815,8 +818,9 @@ function Scene({
           toWorld={toWorld}
           unit={(seatSize ?? 0.3) / 0.3}
           stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
-          maxPeople={quality === 'low' ? 900 : 2600}
+          maxPeople={quality === 'low' ? 1500 : quality === 'medium' ? 4000 : 6000}
           occupancyColor={occupancyMode ? occupancyColor : undefined}
+          phones={concertMood}
           onPickZone={onPickGaZone}
         />
       ) : null}

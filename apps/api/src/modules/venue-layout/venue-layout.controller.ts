@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -172,6 +173,21 @@ export class VenueLayoutController {
     @Body() body: { sections: SeatMapSection[] }
   ) {
     return this.layoutService.importAiSections(venueId, orgId, body.sections);
+  }
+
+  @Post(':venueId/layout/from-plan')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      'Read a venue plan (image/PDF) with AI and propose a full seat map with the exact capacity',
+  })
+  fromPlan(
+    @Param('venueId') venueId: string,
+    @CurrentUser('organizationId') orgId: string,
+    @Body() body: { file?: string; capacity?: number; notes?: string }
+  ) {
+    return this.layoutService.proposeFromPlan(venueId, orgId, body);
   }
 
   @Post(':venueId/layout/suggest')

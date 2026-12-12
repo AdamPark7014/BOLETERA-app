@@ -258,6 +258,18 @@ export function suggestLayout(token: string, venueId: string, planDescription: s
   );
 }
 
+/** Lee un plano (imagen o PDF en data URL) con IA y devuelve la propuesta de mapa, sin guardarla. */
+export function readVenuePlan(
+  token: string,
+  venueId: string,
+  input: { file: string; capacity: number; notes: string }
+) {
+  return adminApi<{ mapData: SeatMapData }>(`/venues/${venueId}/layout/from-plan`, token, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
 export function applyLayoutTemplate(
   token: string,
   venueId: string,

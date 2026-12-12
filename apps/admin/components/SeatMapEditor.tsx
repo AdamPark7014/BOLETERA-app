@@ -72,7 +72,10 @@ import {
   type CadReviewPrimitive,
   type CadEntityRole,
   type GeometryIssueCode,
+  REAL_VENUES,
+  generateRealVenue,
 } from '@boletera/venue-engine';
+import { PlanImportPanel } from './venue-builder/panels/PlanImportPanel';
 import { Badge, Card, Field, TicketButton } from '@boletera/ui';
 import { GeneratorsModal, type GeneratorApplyPayload } from './SeatMap/GeneratorsModal';
 import { SeatCanvasLayer } from './SeatMap/SeatCanvasLayer';
@@ -185,6 +188,8 @@ type Props = {
     template: 'arena' | 'theater' | 'stadium' | 'festival'
   ) => Promise<SeatMapData>;
   onAiSuggest?: (description: string) => Promise<SeatMapData | SeatMapSection[]>;
+  /** «Desde un plano»: la IA lee la imagen o PDF del recinto y propone el mapa completo. */
+  onReadPlan?: (input: { file: string; capacity: number; notes: string }) => Promise<SeatMapData>;
   /** Enables server egress report (GET saved / POST draft) */
   venueId?: string;
   getAuthToken?: () => string | null;
@@ -489,6 +494,7 @@ export function SeatMapEditor({
   onSave,
   onApplyTemplate,
   onAiSuggest,
+  onReadPlan,
   venueId,
   getAuthToken,
   onValidationChange,
@@ -2293,9 +2299,19 @@ export function SeatMapEditor({
   async function handleTemplate(id: (typeof TEMPLATES)[number]['id']) {
     if (!onApplyTemplate) return;
     const next = await onApplyTemplate(id);
+    closeCreate();
     pushHistory(cloneMap(next));
     setActiveSectionId(next.sections[0]?.id ?? null);
     setSelected(EMPTY_SELECTION);
+  }
+
+  // «Crear mapa» se pliega al aplicar algo, para que el lienzo con el resultado quede a la vista.
+  const createRef = useRef<HTMLDetailsElement>(null);
+  function closeCreate() {
+    if (createRef.current) createRef.current.open = false;
+    requestAnimationFrame(() =>
+      viewportRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    );
   }
 
   async function handleAi() {
@@ -2910,21 +2926,6 @@ export function SeatMapEditor({
             >
               Exportar evacuación (CSV)
             </button>
-          </div>
-        </details>
-        <details className={styles.advancedGroup}>
-          <summary>Plantillas</summary>
-          <div className={styles.templateGrid}>
-            {TEMPLATES.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                disabled={!onApplyTemplate}
-                onClick={() => void handleTemplate(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
           </div>
         </details>
         <details className={styles.advancedGroup}>
@@ -3991,6 +3992,68 @@ export function SeatMapEditor({
             </button>
           )}
         </div>
+
+        <details
+          ref={createRef}
+          className={styles.createGroup}
+          open={initial.sections.length === 0}
+        >
+          <summary>Crear mapa: desde un plano, un recinto real o una plantilla</summary>
+          <div className={styles.createBody}>
+            {onReadPlan && !readOnly && !destructiveLocked ? (
+              <div className={styles.createCol}>
+                <PlanImportPanel
+                  onReadPlan={onReadPlan}
+                  current={map}
+                  onApply={(next) => {
+                    closeCreate();
+                    pushHistory(cloneMap(next));
+                    setActiveSectionId(next.sections[0]?.id ?? null);
+                    setSelected(EMPTY_SELECTION);
+                  }}
+                />
+              </div>
+            ) : null}
+            <div className={styles.createCol}>
+              <p className={styles.createTitle}>Recintos reales a escala</p>
+              <div className={styles.templateGrid}>
+                {REAL_VENUES.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    disabled={readOnly || destructiveLocked}
+                    title={`${v.configuration} · ${v.officialCapacity.toLocaleString('es-MX')} lugares`}
+                    onClick={() => {
+                      const next = generateRealVenue(v.id);
+                      closeCreate();
+                      pushHistory(next);
+                      setActiveSectionId(next.sections[0]?.id ?? null);
+                      setSelected(EMPTY_SELECTION);
+                    }}
+                  >
+                    {v.name}
+                    <small>
+                      {v.configuration} · {v.officialCapacity.toLocaleString('es-MX')}
+                    </small>
+                  </button>
+                ))}
+              </div>
+              <p className={styles.createTitle}>Plantillas</p>
+              <div className={styles.templateGrid}>
+                {TEMPLATES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    disabled={!onApplyTemplate}
+                    onClick={() => void handleTemplate(t.id)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </details>
 
         {onAiSuggest && (
           <div className={styles.ai}>

@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PhoneLights, pickPhones } from './PhoneLights';
 
 /**
  * Público de pie en una zona de admisión general (pista, «GA»): no hay butacas que pintar, así
@@ -96,6 +97,7 @@ export function StandingCrowd({
   maxPeople = 2600,
   occupancyColor,
   onPickZone,
+  phones = false,
 }: {
   /** Tocar el piso de la zona la elige para comprar por cantidad. */
   onPickZone?: (zone: GaZone3D) => void;
@@ -108,6 +110,8 @@ export function StandingCrowd({
   maxPeople?: number;
   /** Con la capa «Ocupación» el piso de la zona toma el color de qué tan llena está. */
   occupancyColor?: (ratio: number) => string;
+  /** Teléfonos encendidos entre la gente de pie. */
+  phones?: boolean;
 }) {
   const body = useMemo(() => bodyGeometry(), []);
   const head = useMemo(() => headGeometry(), []);
@@ -179,6 +183,19 @@ export function StandingCrowd({
     if (h.instanceColor) h.instanceColor.needsUpdate = true;
   }, [people, unit]);
 
+  const phonePoints = useMemo(
+    () =>
+      phones
+        ? pickPhones(
+            people,
+            0.13,
+            (p, i) => (Math.imul(i + 1, 2654435761) >>> 0) ^ (p.c * 97 + p.h),
+            (p, seed) => ({ x: p.x, y: 0.86 * unit * p.tall, z: p.z, seed: seed >>> 10 })
+          )
+        : [],
+    [people, phones, unit]
+  );
+
   const floors = useMemo(
     () =>
       zones
@@ -205,7 +222,8 @@ export function StandingCrowd({
               ? occupancyColor(ratio)
               : _floor
                   .set(z.color ?? '#8a6a3d')
-                  .lerp(new THREE.Color('#141215'), 0.72)
+                  // Piso de pista real: concreto oscuro bajo la gente; el tono de la zona apenas se insinúa.
+                  .lerp(new THREE.Color('#0e0d0f'), 0.9)
                   .getStyle(),
           };
         }),
@@ -266,6 +284,7 @@ export function StandingCrowd({
       <instancedMesh ref={headMesh} args={[head, undefined, cap]} frustumCulled={false}>
         <meshStandardMaterial roughness={0.7} metalness={0} />
       </instancedMesh>
+      <PhoneLights points={phonePoints} size={0.045 * unit} />
     </group>
   );
 }

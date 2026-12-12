@@ -32,6 +32,8 @@ export type VenueBuilderProps = {
   onSave: (map: SeatMapData) => Promise<void>;
   onApplyTemplate?: (template: LayoutTemplateId) => Promise<SeatMapData>;
   onAiSuggest?: (description: string) => Promise<SeatMapData | SeatMapSection[]>;
+  /** «Desde un plano»: la IA lee la imagen o PDF del recinto y propone el mapa completo. */
+  onReadPlan?: (input: { file: string; capacity: number; notes: string }) => Promise<SeatMapData>;
   venueId?: string;
   getAuthToken?: () => string | null;
 };
@@ -48,6 +50,7 @@ const VenueBuilderShell = memo(function VenueBuilderShell({
   onSave,
   onApplyTemplate,
   onAiSuggest,
+  onReadPlan,
   venueId,
   getAuthToken,
 }: Omit<VenueBuilderProps, 'initial'>) {
@@ -107,7 +110,11 @@ const VenueBuilderShell = memo(function VenueBuilderShell({
             <div className={styles.panelScroll}>
               {rightPanel === 'properties' && <PropertiesPanel />}
               {rightPanel === 'templates' && (
-                <TemplatesPanel onApplyTemplate={onApplyTemplate} onAiSuggest={onAiSuggest} />
+                <TemplatesPanel
+                  onApplyTemplate={onApplyTemplate}
+                  onAiSuggest={onAiSuggest}
+                  onReadPlan={onReadPlan}
+                />
               )}
               {rightPanel === 'bulk' && <BulkToolsPanel />}
               {rightPanel === 'validation' && (
@@ -162,6 +169,7 @@ export function VenueBuilder(props: VenueBuilderProps) {
             onSave={props.onSave}
             onApplyTemplate={props.onApplyTemplate}
             onAiSuggest={props.onAiSuggest}
+            onReadPlan={props.onReadPlan}
             venueId={props.venueId}
             getAuthToken={props.getAuthToken}
           />

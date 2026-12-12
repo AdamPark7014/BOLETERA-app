@@ -42,7 +42,7 @@ const DIFF_ROW_CLASS: Record<SectionDiffKind, string> = {
   unchanged: styles.diff_unchanged,
 };
 
-const MiniMapPreview = memo(function MiniMapPreview({
+export const MiniMapPreview = memo(function MiniMapPreview({
   map,
   label,
   emptyLabel,
@@ -84,7 +84,7 @@ const MiniMapPreview = memo(function MiniMapPreview({
   );
 });
 
-function DiffSummary({ diff }: { diff: LayoutDiffSummary }) {
+export function DiffSummary({ diff }: { diff: LayoutDiffSummary }) {
   const hasStructural =
     diff.sectionsAdded +
       diff.sectionsRemoved +

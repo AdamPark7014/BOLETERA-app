@@ -3,6 +3,24 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 12-12-2026, 16:10 · claude-code · mapa desde un plano con IA en el admin + 3D más vivo
+
+- Adam: «que tú puedas cargarle un mapa cuadrado y el número de asientos y todo… que la IA interprete todo. Y generar
+  un mapa… súper bien hecho. Demasiado fácil, desde el admin» y «renderices adecuadamente los mapas… demasiado
+  realistas». NO se desplegó: falta su sí.
+- Admin, editor de mapa del recinto: bloque «Crear mapa: desde un plano, un recinto real o una plantilla». Se sube
+  imagen o PDF del plano + número de lugares (+ notas); Claude Haiku por la puerta lee zonas, escenario y niveles y el
+  motor dibuja filas en arco mirando al escenario con el aforo exacto y las plazas de silla de ruedas exigidas. Vista
+  previa lado a lado (plano | mapa) y «Aplicar al mapa» (Ctrl+Z deshace; no guarda solo).
+- Puerta IA (repo PUERTA-IA-app, commit 4739980, ya recargada en el servidor): tope de `max_tokens` de boletera de 1,024
+  a 8,192 (el razonamiento de Haiku se comía el tope y las respuestas salían cortadas). Presupuesto sigue en 5 USD/mes.
+- 3D: luces de teléfonos entre el público (solo en concierto), pista con piso oscuro y más gente, focos cálidos de sala.
+- Verificado: lint, formato, tipos y pruebas en verde; prueba de punta a punta en el admin local (arena 15,000 en
+  18–34 s, teatro 3,000 en ~9 s), prueba del motor (aforos exactos, 0 encimadas). Capataz del editor: 0/10, pero los
+  hallazgos son del panel lateral y la lista de secciones que ya existían (primera vez que se audita esa pantalla);
+  el bloque nuevo no tiene hallazgos. Informe en `C:\dev\datos\capataz\black-ticket-admin-mapa\2026-12-12_1601`.
+- Pendiente: ronda del capataz al editor de mapas completo; Android no tiene editor (no aplica).
+
 ## 12-12-2026, 14:45 · claude-code · todos los eventos de la demo en recintos reales + investigación profunda
 
 - Adam: «todos los eventos que tengamos en la base de datos simulada tienen que tener el tema de los mapas 3D

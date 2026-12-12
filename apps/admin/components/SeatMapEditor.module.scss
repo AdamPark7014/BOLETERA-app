@@ -1094,3 +1094,63 @@
   border-radius: 14px;
   background: var(--panel, #0c0c0d);
 }
+
+/* «Crear mapa»: plano con IA, recintos reales y plantillas, a la vista arriba del lienzo. */
+.createGroup {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: var(--panel, #0c0c0d);
+
+  > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    color: var(--text, #fff);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+}
+
+.createBody {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  padding: 4px 14px 14px;
+}
+
+.createCol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+
+  .templateGrid button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-height: 44px;
+    border-radius: 8px;
+    text-align: left;
+
+    small {
+      color: var(--bl-text-disabled, #9ca3af);
+      font-size: 11px;
+    }
+  }
+}
+
+.createTitle {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bl-text-disabled, #9ca3af);
+}

@@ -1,11 +1,15 @@
 import './load-env';
 import { timingSafeEqual } from 'crypto';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/http-exception.filter';
+
+/** Rutas del editor de recintos que reciben planos completos. */
+const LAYOUT_BODY_RE = /^\/api\/v1\/venues\/[^/]+\/layout(?:\/|$|\?)/;
 
 /** Rutas que sirve SwaggerModule.setup('api/docs', …). */
 const DOCS_PATHS = ['/api/docs', '/api/docs-json'];
@@ -44,7 +48,18 @@ function docsBasicAuth(user: string, password: string) {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // Cuerpos: 1 MB por omisión (antes 100 KB). Los planos del editor de recintos (22,000 butacas ≈ 6 MB
+  // de JSON, o la imagen del plano en base64) llegan solo a sus rutas, con tope de 12 MB.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+  const isJson = (req: { headers: Record<string, unknown> }) =>
+    String(req.headers['content-type'] ?? '').includes('json');
+  app.useBodyParser('json', {
+    limit: '12mb',
+    type: (req: { url?: string; headers: Record<string, unknown> }) =>
+      isJson(req) && LAYOUT_BODY_RE.test(req.url ?? ''),
+  });
+  app.useBodyParser('json', { limit: '1mb' });
+  app.useBodyParser('urlencoded', { limit: '1mb', extended: true });
   const isProduction = process.env.NODE_ENV === 'production';
 
   // Detrás de un balanceador o CDN, `req.ip` es la IP del proxy: el rate

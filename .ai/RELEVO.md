@@ -5,6 +5,22 @@
 - **Rama:** main
 - **Tarea:** todos los eventos demo en recintos reales (5 nuevos), ocupación y pista en 3D, cambiar lugares. Bitácora en `BITACORA.md`.
 
+## 12-12-2026 (claude-code): mapa desde un plano con IA
+
+- `venue-engine/src/plan-venue.ts`: `PlanBrief`/`PlanZone`, `sanitizePlanBrief` (rechaza basura), `generateFromPlan`
+  (filas en arco alrededor del foco del escenario, niveles, zonas GA con `capacity`, recorte al aforo exacto, cupo de
+  silla de ruedas con `ensureAccessibleSpaces` + lo que falte en la zona mayor). Prueba en `smoke-template-spacing.cjs`.
+- API: `POST /venues/:venueId/layout/from-plan` (ADMIN, SUPER_ADMIN, VENUE_MANAGER; 6/min) → `{mapData, brief}` sin
+  guardar. `venue-ai.ts#readPlanWithAi`: Haiku, `effort` medium y luego low, thinking adaptive, `max_tokens` 8000,
+  75 s; puntos como `{x,y}` enteros. `main.ts`: `bodyParser:false` y json de 12 MB solo en `/venues/*/layout`.
+  La puerta tenía tope 1,024 para boletera: subido a 8,192 en PUERTA-IA-app. Sonnet no está permitido para boletera.
+- Admin: `SeatMapEditor` prop `onReadPlan` y bloque `createGroup`; `panels/PlanImportPanel.tsx` y `PlanMapPreview.tsx`
+  (canvas). También en `VenueBuilder`/`TemplatesPanel`. `lib/platform-api.ts#readVenuePlan`.
+- 3D: `PhoneLights.tsx` (prop `phones` en `InstancedSeats` y `StandingCrowd`, solo en concierto sin modo calor),
+  focos de sala en `VenueArchitecture`, pista más oscura y hasta 6,000 personas en calidad alta.
+- Prueba de punta a punta: `C:\dev\scripts\capataz\_bt-plano-e2e.mjs <dir> <plano.png> <aforo>` (no guarda).
+- Pendiente: capataz del editor de mapas completo (0/10 por el panel lateral y la lista de secciones heredados).
+
 ## 12-12-2026 (claude-code): demo completa en recintos reales
 
 - `real-venues.ts`: `arena-cdmx-concierto`, `arena-monterrey-{deportes,concierto}`, `teatro-metropolitan`,

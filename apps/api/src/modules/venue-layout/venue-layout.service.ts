@@ -5,12 +5,15 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { EventStatus, LayoutPublishStatus, TicketStatus } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import type { SeatMapData, SeatMapSection } from '@boletera/shared';
 import {
   generateLayoutTemplate,
+  generateFromPlan,
   suggestTemplateFromPrompt,
   buildEgressReport,
   exportEgressReportToCsv,
@@ -29,7 +32,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ChannelManagementService } from '../channel-management/channel-management.service';
 import { AuditService } from '../../common/audit.service';
 import { buildEgressPdfBuffer, egressPdfFilename } from './egress-pdf';
-import { VenueAiInterpreter, type VenueBrief } from './venue-ai';
+import { VenueAiInterpreter, type PlanImage, type VenueBrief } from './venue-ai';
 
 @Injectable()
 export class VenueLayoutService {
@@ -874,6 +877,55 @@ export class VenueLayoutService {
       );
     }
     return this.saveMap(venueId, organizationId, mapData);
+  }
+
+  /**
+   * «Desde un plano»: la IA lee la imagen o PDF del recinto (escenario, zonas, niveles) y el motor dibuja
+   * todas las butacas a escala con el aforo exacto. Devuelve la propuesta SIN guardarla: el editor la
+   * muestra junto al plano original y el administrador la aplica.
+   */
+  async proposeFromPlan(
+    venueId: string,
+    organizationId: string,
+    body: { file?: string; capacity?: number; notes?: string }
+  ) {
+    const venue = await this.prisma.venue.findFirst({
+      where: { id: venueId, organizationId },
+      select: { id: true },
+    });
+    if (!venue) throw new NotFoundException('Recinto no encontrado');
+    const capacity = Math.round(Number(body.capacity));
+    if (!Number.isFinite(capacity) || capacity < 20 || capacity > 120000) {
+      throw new BadRequestException('Indica el número de lugares (entre 20 y 120,000).');
+    }
+    const match =
+      /^data:(image\/(?:png|jpeg|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/.exec(
+        String(body.file ?? '')
+      );
+    if (!match) {
+      throw new BadRequestException('Sube el plano como imagen PNG, JPG o WebP, o como PDF.');
+    }
+    const data = match[2]!;
+    if (data.length > 7_000_000) {
+      throw new BadRequestException('El plano pesa más de 5 MB. Súbelo más ligero.');
+    }
+    if (!this.venueAi.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'La lectura de planos con IA no está disponible en este servidor. Usa una plantilla o un recinto real.'
+      );
+    }
+    const brief = await this.venueAi.readPlan(
+      { mediaType: match[1] as PlanImage['mediaType'], data },
+      capacity,
+      String(body.notes ?? '')
+    );
+    if (!brief) {
+      throw new UnprocessableEntityException(
+        'No pudimos leer las zonas del plano. Prueba con una imagen más clara o escribe en notas cómo es la sala.'
+      );
+    }
+    const mapData = generateFromPlan(brief, { idPrefix: `${venueId.slice(-6)}-plano` });
+    return { mapData, brief };
   }
 
   async importAiSections(venueId: string, organizationId: string, sections: SeatMapSection[]) {

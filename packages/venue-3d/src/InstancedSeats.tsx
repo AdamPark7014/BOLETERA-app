@@ -11,6 +11,7 @@ import {
   seatFrameGeometry,
   seatUpholsteryGeometry,
 } from './seatGeometry';
+import { PhoneLights, pickPhones } from './PhoneLights';
 
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
@@ -105,6 +106,8 @@ export type InstancedSeatsProps = {
   risers?: boolean;
   /** Personas sentadas en los lugares vendidos. */
   crowd?: boolean;
+  /** Teléfonos encendidos entre el público (ambiente de concierto). */
+  phones?: boolean;
 };
 
 /**
@@ -120,6 +123,7 @@ export function InstancedSeats({
   seatSize,
   risers = true,
   crowd = true,
+  phones = false,
 }: InstancedSeatsProps) {
   const k = Math.min(1.3, Math.max(0.06, (seatSize ?? 0.3) / 0.3));
   const riserMesh = useRef<THREE.InstancedMesh>(null);
@@ -232,6 +236,19 @@ export function InstancedSeats({
     if (b.instanceColor) b.instanceColor.needsUpdate = true;
     if (h.instanceColor) h.instanceColor.needsUpdate = true;
   }, [occupied, k]);
+
+  const phonePoints = useMemo(
+    () =>
+      phones
+        ? pickPhones(
+            occupied,
+            0.1,
+            (s) => hash(s.id),
+            (s, seed) => ({ x: s.px, y: s.py + 0.5 * k, z: s.pz, seed: seed >>> 10 })
+          )
+        : [],
+    [occupied, phones, k]
+  );
 
   useLayoutEffect(() => {
     const mesh = decoMesh.current;
@@ -353,6 +370,7 @@ export function InstancedSeats({
             <primitive object={headGeo} attach="geometry" />
             <meshStandardMaterial roughness={0.7} />
           </instancedMesh>
+          <PhoneLights points={phonePoints} size={0.04 * k} />
         </>
       ) : null}
     </group>

@@ -10,6 +10,7 @@ import { LayoutPublishPanel } from '@/components/LayoutPublishPanel';
 import { ApiError } from '@/lib/api';
 import {
   applyLayoutTemplate,
+  readVenuePlan,
   suggestLayout,
   getVenueLayout,
   listEvents,
@@ -321,6 +322,12 @@ function EditorBody() {
                 setMap(result.layout.mapData);
                 return result.layout.mapData;
               }
+        }
+        onReadPlan={
+          readOnly || destructiveLocked
+            ? undefined
+            : async (input: { file: string; capacity: number; notes: string }) =>
+                (await readVenuePlan(authToken, venueId, input)).mapData
         }
         onAiSuggest={
           readOnly || destructiveLocked
