@@ -2,7 +2,13 @@
 
 import { memo, useState } from 'react';
 import type { SeatMapData, SeatMapSection } from '@boletera/shared';
-import { generateLayoutTemplate, type LayoutTemplateId } from '@boletera/venue-engine';
+import {
+  generateLayoutTemplate,
+  generateRealVenue,
+  REAL_VENUES,
+  type LayoutTemplateId,
+  type RealVenueId,
+} from '@boletera/venue-engine';
 import { replaceScene } from '../bulk/bulk-ops';
 import { useEditor, useVenueBuilderStores } from '../store/store-context';
 import type { TransformContext } from '../transform/transform-ops';
@@ -52,8 +58,45 @@ export const TemplatesPanel = memo(function TemplatesPanel({
     }
   };
 
+  // Recintos reales a escala (butaca por butaca, con alturas): se generan aquí y se guardan
+  // como cualquier plano editado.
+  const applyReal = (id: RealVenueId) => {
+    const info = REAL_VENUES.find((v) => v.id === id);
+    const label = info ? `${info.name} · ${info.configuration}` : id;
+    setError(null);
+    try {
+      replaceScene(ctx, label, generateRealVenue(id));
+      stores.editor.getState().setStatus(`${label} aplicado`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo cargar el recinto');
+    }
+  };
+
   return (
     <>
+      <PanelSection title="Recintos reales">
+        <div className={styles.templateGrid}>
+          {REAL_VENUES.map((venue) => (
+            <button
+              key={venue.id}
+              type="button"
+              className={styles.templateCard}
+              disabled={Boolean(busy)}
+              onClick={() => applyReal(venue.id)}
+            >
+              <strong>{venue.name}</strong>
+              <span>
+                {venue.configuration} · {venue.officialCapacity.toLocaleString('es-MX')} lugares
+              </span>
+            </button>
+          ))}
+        </div>
+        <p className={styles.emptyHint}>
+          Plano a escala con sus zonas, filas y alturas reales. Reemplaza el plano actual (se puede
+          deshacer).
+        </p>
+      </PanelSection>
+
       <PanelSection title="Plantillas">
         <Field label="Capacidad objetivo">
           <input

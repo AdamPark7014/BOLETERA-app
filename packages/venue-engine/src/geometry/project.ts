@@ -33,6 +33,44 @@ export function projectTo2D(scene: ResolvedVenueScene): ProjectedScene2D {
   };
 }
 
+/** Tope de butacas que se proyectan al 3D (estadio grande). */
+export const MAX_SEATS_3D = 60000;
+
+/**
+ * Paso típico entre butacas vecinas en el plano (mediana de la distancia a la más cercana de
+ * una muestra). Sirve para dibujar butacas y gradas del tamaño correcto a cualquier escala.
+ */
+export function estimateSeatSize(seats: { x: number; y: number }[]): number {
+  if (seats.length < 2) return 22;
+  const step = Math.max(1, Math.floor(seats.length / 160));
+  const sample = seats.filter((_, i) => i % step === 0);
+  const cell = 60;
+  const grid = new Map<string, { x: number; y: number }[]>();
+  for (const s of seats) {
+    const k = `${Math.floor(s.x / cell)},${Math.floor(s.y / cell)}`;
+    const list = grid.get(k) ?? [];
+    list.push(s);
+    grid.set(k, list);
+  }
+  const dists: number[] = [];
+  for (const s of sample) {
+    let best = Infinity;
+    const gx = Math.floor(s.x / cell);
+    const gy = Math.floor(s.y / cell);
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (const o of grid.get(`${gx + dx},${gy + dy}`) ?? []) {
+          if (o === s) continue;
+          const d = Math.hypot(o.x - s.x, o.y - s.y);
+          if (d > 0.5 && d < best) best = d;
+        }
+    if (Number.isFinite(best)) dists.push(best);
+  }
+  if (!dists.length) return 22;
+  dists.sort((a, b) => a - b);
+  return dists[Math.floor(dists.length / 2)]!;
+}
+
 export type ProjectTo3DOptions = {
   maxSeats?: number;
   /** Target world size for the longer plan axis */
@@ -58,9 +96,10 @@ export function getPlanProjectionFrame(
   scene: ResolvedVenueScene,
   opts?: ProjectTo3DOptions
 ): PlanProjectionFrame | null {
-  const max = opts?.maxSeats ?? 1200;
+  // Sin tope práctico: un recinto real tiene miles de butacas (antes se cortaba en 1,200 y el
+  // 3D enseñaba una sola zona).
+  const max = opts?.maxSeats ?? MAX_SEATS_3D;
   const worldSpan = opts?.worldSpan ?? 13;
-  const elevScale = opts?.elevationScale ?? 0.01;
   const list = scene.seats.slice(0, max);
   if (list.length < 1) return null;
 
@@ -73,6 +112,9 @@ export function getPlanProjectionFrame(
   const w = Math.max(maxX - minX, 1);
   const h = Math.max(maxY - minY, 1);
   const scale = worldSpan / Math.max(w, h);
+  // La altura usa la misma escala que el plano: con un factor fijo un recinto grande salía
+  // aplastado o, uno chico, con gradas de pared.
+  const elevScale = opts?.elevationScale ?? scale;
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
   return { scale, cx, cy, elevScale, minY, maxY };
@@ -112,17 +154,20 @@ export function projectTo3D(
   }
 
   const { scale, cx, cy, elevScale, minY } = frame;
-  const max = opts?.maxSeats ?? 1200;
+  const max = opts?.maxSeats ?? MAX_SEATS_3D;
   const list = scene.seats.slice(0, max);
 
   const stage = scene.stage;
   const stageWorld = stage
     ? {
         x: (stage.x + stage.width / 2 - cx) * scale,
-        y: (stage.elevation ?? 0) * elevScale + 0.35,
-        z: (stage.y - cy) * scale,
+        // Base del escenario en el piso; su alto real va aparte (antes flotaba 0.35 arriba).
+        y: 0,
+        height: Math.max(0.05, (stage.elevation ?? 40) * elevScale),
+        // Con fondo conocido, el centro del escenario (antes se tomaba su borde trasero).
+        z: (stage.y + (stage.depth ?? 0) / 2 - cy) * scale,
         width: stage.width * scale,
-        depth: Math.max(1.2, stage.width * scale * 0.22),
+        depth: stage.depth ? stage.depth * scale : Math.max(1.2, stage.width * scale * 0.22),
         rotation: ((stage.rotation ?? 0) * Math.PI) / 180,
       }
     : undefined;
@@ -266,6 +311,7 @@ export function projectTo3D(
     seats,
     plates,
     stageZ,
+    seatSize: estimateSeatSize(list) * scale,
     stage: stageWorld,
     aisles,
     obstacles,

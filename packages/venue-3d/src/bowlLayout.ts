@@ -1,4 +1,4 @@
-import { resolveGeometry, projectTo3D } from '@boletera/venue-engine';
+import { resolveGeometry, projectTo3D, MAX_SEATS_3D } from '@boletera/venue-engine';
 
 export type BowlSeat = {
   id: string;
@@ -329,6 +329,7 @@ export type LayoutSceneExtras = {
   stagePose?: {
     x: number;
     y: number;
+    height?: number;
     z: number;
     width: number;
     depth: number;
@@ -436,8 +437,13 @@ export function layoutSeatsFromPublished(
       levelId?: string;
     }[];
   }
-): { seats: LaidOutSeat[]; plates: SectionPlate[]; stageZ: number } & LayoutSceneExtras {
-  const max = opts?.maxSeats ?? 1200;
+): {
+  seats: LaidOutSeat[];
+  plates: SectionPlate[];
+  stageZ: number;
+  seatSize?: number;
+} & LayoutSceneExtras {
+  const max = opts?.maxSeats ?? MAX_SEATS_3D;
   const list = seats.slice(0, max).filter((s) => Number.isFinite(s.x) && Number.isFinite(s.y));
   if (list.length < 1) {
     return { seats: [], plates: [], stageZ: -6.6, ...EMPTY_EXTRAS };
@@ -466,7 +472,8 @@ export function layoutSeatsFromPublished(
       section: p.section ?? src?.section,
       row: p.row ?? src?.row,
       status: src?.status,
-      color: p.color || src?.color,
+      // El color que manda es el de la zona (precio) que trae el llamador; el de la proyección es un gris de respaldo.
+      color: src?.color || p.color,
       price: src?.price,
       x: src?.x,
       y: src?.y,
@@ -490,6 +497,7 @@ export function layoutSeatsFromPublished(
     seats: laid,
     plates: projected.plates,
     stageZ: projected.stageZ,
+    seatSize: projected.seatSize,
     stagePose: projected.stage,
     aisles: projected.aisles,
     obstacles: projected.obstacles,

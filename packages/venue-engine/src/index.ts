@@ -8,3 +8,4 @@ export * from './seat-index';
 export * from './edit-ops';
 // Browser render engine is a separate entry — keep Node/API consumers DOM-free.
 // import from '@boletera/venue-engine/render' in client apps.
+export * from './real-venues';

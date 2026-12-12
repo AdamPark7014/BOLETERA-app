@@ -36,7 +36,7 @@ function clamp(n: number, min: number, max: number) {
  */
 export function toneZoneColor(input: string | undefined | null): string | undefined {
   // Franja media-baja: la butaca elegida (dorado con brillo) y la del cursor (hueso) resaltan sobre ella.
-  return toneColor(input, 0.32, 0.42, 0.54);
+  return toneColor(input, 0.62, 0.46, 0.62);
 }
 
 /**

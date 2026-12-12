@@ -7,6 +7,8 @@ const {
   generateTheaterTemplate,
   generateStadiumTemplate,
   generateFestivalTemplate,
+  generateRealVenue,
+  REAL_VENUES,
 } = require('../dist/index.js');
 
 const MIN_GAP = 14; // el paso entre butacas es ~22; menos de 14 se ve encimado
@@ -25,6 +27,7 @@ const CASES = [
   ['estadio', generateStadiumTemplate],
   ['festival', generateFestivalTemplate],
   ['festival 3,000', (o) => generateFestivalTemplate({ ...o, capacity: 3000 })],
+  ...REAL_VENUES.map((v) => [`real ${v.id}`, () => generateRealVenue(v.id)]),
 ];
 
 let failed = 0;
@@ -65,6 +68,13 @@ for (const [name, gen] of CASES) {
   console.log(
     `${ok ? 'OK  ' : 'FAIL'} ${name}: ${seats.length} butacas, ${close} encimadas, ${inStage} en el escenario o la cancha${example ? ` (p. ej. ${example})` : ''}`
   );
+  if (!ok) failed++;
+}
+// Los recintos reales deben dar su aforo oficial exacto.
+for (const v of REAL_VENUES) {
+  const n = generateRealVenue(v.id).sections.reduce((a, s) => a + (s.seats?.length ?? 0), 0);
+  const ok = n === v.officialCapacity;
+  console.log(`${ok ? 'OK  ' : 'FAIL'} aforo ${v.id}: ${n} de ${v.officialCapacity}`);
   if (!ok) failed++;
 }
 process.exit(failed ? 1 : 0);

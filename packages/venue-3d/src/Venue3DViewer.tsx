@@ -1,7 +1,7 @@
 /// <reference path="./react-three-fiber.d.ts" />
 'use client';
 
-import { useMemo, useState, useCallback, useRef, type CSSProperties } from 'react';
+import { useMemo, useState, useRef, type CSSProperties } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import {
   OrbitControls,
@@ -14,6 +14,7 @@ import {
   Line,
 } from '@react-three/drei';
 import { SeatViewCamera } from './SeatViewCamera';
+import { InstancedSeats } from './InstancedSeats';
 import {
   layoutSeatsAuto,
   sectionColor,
@@ -144,17 +145,7 @@ function VenueShell() {
         <circleGeometry args={[15, 72]} />
         <meshStandardMaterial color={BT.ink} roughness={0.95} metalness={0.04} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, -1.4]} receiveShadow>
-        <circleGeometry args={[3.85, 56]} />
-        <meshStandardMaterial color={BT.inkRaised} roughness={0.8} metalness={0.12} />
-      </mesh>
-      {/* GA ring lines */}
-      {[2.2, 2.9, 3.55].map((r) => (
-        <mesh key={r} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, -1.4]}>
-          <ringGeometry args={[r - 0.02, r, 64]} />
-          <meshBasicMaterial color={BT.line} transparent opacity={0.55} />
-        </mesh>
-      ))}
+      {/* Sin pista ni anillos inventados: el piso es el del recinto y las zonas salen del plano. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
         <ringGeometry args={[12.1, 13.4, 72]} />
         <meshStandardMaterial color={BT.inkSunken} roughness={0.92} />
@@ -181,75 +172,88 @@ function StageBlock({
   z = -6.6,
   pose,
   showLabel = true,
+  unit = 1,
 }: {
   z?: number;
   /** Desde el asiento el rótulo quedaba gigante frente a la cara: ahí no se pinta. */
   showLabel?: boolean;
+  /**
+   * Escala del recinto (1 = sala chica). En un recinto de miles de butacas el escenario, las
+   * bocinas y la pantalla se achican con él; antes medían lo mismo y tapaban el ruedo.
+   */
+  unit?: number;
   pose?: {
     x: number;
     y: number;
+    height?: number;
     z: number;
     width: number;
     depth: number;
     rotation: number;
   };
 }) {
-  const width = pose?.width ?? 8.4;
-  const depth = pose?.depth ?? 3.1;
+  const u = Math.min(1, Math.max(0.12, unit));
+  const width = Math.max(pose?.width ?? 8.4, 4 * u);
+  const depth = Math.max(pose?.depth ?? 3.1, 2 * u);
+  const deck = pose?.height ?? 0.55 * u;
   const px = pose?.x ?? 0;
   const py = pose?.y ?? 0;
   const pz = pose?.z ?? z;
   const rotY = pose?.rotation ?? 0;
+  const screenH = Math.max(3.6 * u, width * 0.32);
 
   return (
     <group position={[px, py, pz]} rotation={[0, rotY, 0]}>
-      <mesh position={[0, 0.28, 0.2]} castShadow>
-        <boxGeometry args={[Math.max(width, 4), 0.55, Math.max(depth, 2)]} />
+      <mesh position={[0, deck / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[width, deck, depth]} />
         <meshStandardMaterial color={BT.inkRaised} roughness={0.5} metalness={0.3} />
       </mesh>
-      <mesh position={[0, 0.58, 0]}>
-        <boxGeometry args={[Math.max(width * 0.9, 3.5), 0.08, Math.max(depth * 0.75, 1.6)]} />
-        <meshStandardMaterial color={BT.inkOverlay} roughness={0.7} metalness={0.1} />
+      <mesh position={[0, deck + 0.01 * u, 0]}>
+        <boxGeometry args={[width * 0.94, 0.02 * u, depth * 0.9]} />
+        <meshStandardMaterial color="#2b2620" roughness={0.6} metalness={0.15} />
       </mesh>
-      {/* Pantalla del fondo: encendida tenue, para que desde el asiento se lea como escenario. */}
-      <mesh position={[0, 2.4, -Math.max(depth * 0.45, 1.2)]}>
-        <boxGeometry args={[Math.max(width * 1.08, 6), 3.6, 0.2]} />
+      {/* Pantalla del fondo, encendida en dorado tenue: desde el asiento se lee como escenario. */}
+      <mesh position={[0, deck + screenH / 2, -depth / 2 + 0.05 * u]}>
+        <boxGeometry args={[width * 1.02, screenH, 0.12 * u]} />
         <meshStandardMaterial
           color={BT.inkOverlay}
-          emissive={BT.goldDeep}
-          emissiveIntensity={0.08}
+          emissive={BT.gold}
+          emissiveIntensity={0.22}
           roughness={0.55}
         />
       </mesh>
-      {/* Speakers */}
-      {[-width * 0.55, width * 0.55].map((x) => (
-        <mesh key={x} position={[x, 1.4, -0.4]} castShadow>
-          <boxGeometry args={[0.7, 2.2, 0.7]} />
+      {/* Torres de audio a los lados */}
+      {[-width * 0.56, width * 0.56].map((x) => (
+        <mesh key={x} position={[x, deck + screenH * 0.35, -depth * 0.15]} castShadow>
+          <boxGeometry args={[width * 0.06, screenH * 0.7, width * 0.06]} />
           <meshStandardMaterial color={BT.ink} roughness={0.6} metalness={0.4} />
         </mesh>
       ))}
-      <mesh position={[-2.2, 3.8, 0.4]} rotation={[0.35, 0, 0.15]}>
-        <coneGeometry args={[1.1, 4.2, 24, 1, true]} />
-        <meshBasicMaterial color={BT.text} transparent opacity={0.02} depthWrite={false} />
-      </mesh>
-      <mesh position={[2.2, 3.8, 0.4]} rotation={[0.35, 0, -0.15]}>
-        <coneGeometry args={[1.1, 4.2, 24, 1, true]} />
-        <meshBasicMaterial color={BT.text} transparent opacity={0.02} depthWrite={false} />
-      </mesh>
       <spotLight
-        position={[0, 8, -1]}
-        angle={0.5}
+        position={[0, deck + screenH * 2.2, depth * 0.2]}
+        angle={0.6}
         penumbra={0.6}
         intensity={42}
         color={BT.text}
         castShadow
       />
-      <pointLight position={[0, 2.8, -4.5]} intensity={10} color={BT.gold} distance={16} />
+      <pointLight
+        position={[0, deck + screenH * 0.6, -depth * 0.2]}
+        intensity={10}
+        color={BT.gold}
+        distance={16}
+      />
       {showLabel && (
-        <Billboard position={[0, 1.55, 0.7]} follow lockX={false} lockY={false} lockZ={false}>
+        <Billboard
+          position={[0, deck + screenH + 0.25 * u, 0]}
+          follow
+          lockX={false}
+          lockY={false}
+          lockZ={false}
+        >
           <Text
-            fontSize={0.34}
-            color={BT.textSecondary}
+            fontSize={Math.max(0.2, 0.34 * u)}
+            color={BT.text}
             anchorX="center"
             anchorY="middle"
             outlineWidth={0.018}
@@ -649,166 +653,6 @@ function ConstrainedOrbit({
   );
 }
 
-function ChairSeat({
-  seat,
-  selected,
-  hovered,
-  heatColor,
-  onHover,
-  onClick,
-}: {
-  seat: LaidOutSeat;
-  selected: boolean;
-  hovered: boolean;
-  heatColor?: string | null;
-  onHover: (id: string | null) => void;
-  onClick: (id: string) => void;
-}) {
-  if (seat.decorative) {
-    return (
-      <group
-        position={[seat.px, seat.py, seat.pz]}
-        rotation={[seat.rotX ?? 0, seat.rotY, seat.rotZ ?? 0]}
-        raycast={() => null}
-      >
-        <mesh position={[0, 0.05, 0]} raycast={() => null}>
-          <boxGeometry args={[0.2, 0.08, 0.22]} />
-          <meshStandardMaterial color={seat.color || BT.seatFree} roughness={0.95} />
-        </mesh>
-        {/* Backrest at local +Z — same facing as interactive chairs */}
-        <mesh position={[0, 0.14, 0.08]} raycast={() => null}>
-          <boxGeometry args={[0.2, 0.16, 0.05]} />
-          <meshStandardMaterial color={seat.color || BT.inkRaised} roughness={0.95} />
-        </mesh>
-      </group>
-    );
-  }
-
-  const blockedView = seat.visibility?.blocked || seat.status === 'blocked';
-  const restricted = seat.visibility?.restrictedView;
-  const disabled =
-    seat.status === 'sold' || seat.status === 'blocked' || seat.status === 'held' || blockedView;
-  const zoneBase = seat.visibility?.premiumView ? BT.bonePressed : seat.color || BT.seatAccess;
-  const base = heatColor || (restricted ? BT.textTertiary : zoneBase);
-  // Cada estado se distingue por luminosidad y opacidad, no solo por matiz (la zona ya usa el matiz):
-  // libre = tono de la zona; apartada = gris cálido translúcido; vendida = sólido oscuro; bloqueada = casi
-  // invisible; elegida = dorado con brillo (el acento de selección de Black Ticket).
-  const look: { color: string; opacity: number } = blockedView
-    ? { color: BT.inkOverlay, opacity: 0.32 }
-    : seat.status === 'sold'
-      ? { color: BT.seatSold, opacity: 1 }
-      : seat.status === 'held'
-        ? { color: BT.seatSoldLine, opacity: 0.5 }
-        : { color: base, opacity: 1 };
-  // Si una butaca elegida deja de estar libre (la apartó o vendió otra persona), manda su estado real.
-  const showSelected = selected && !disabled;
-  const color = showSelected ? BT.gold : hovered && !disabled ? BT.bonePressed : look.color;
-  const translucent = look.opacity < 1;
-  const lift = selected ? 0.08 : hovered ? 0.045 : 0;
-
-  return (
-    <group
-      position={[seat.px, seat.py + lift, seat.pz]}
-      rotation={[seat.rotX ?? 0, seat.rotY, seat.rotZ ?? 0]}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        if (!disabled) {
-          onHover(seat.id);
-          document.body.style.cursor = 'pointer';
-        }
-      }}
-      onPointerOut={() => {
-        onHover(null);
-        document.body.style.cursor = 'auto';
-      }}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (!disabled) onClick(seat.id);
-      }}
-    >
-      <mesh castShadow position={[0, 0.055, 0.015]}>
-        <boxGeometry args={[0.26, 0.08, 0.24]} />
-        <meshStandardMaterial
-          color={color}
-          emissive={showSelected ? BT.gold : '#000000'}
-          emissiveIntensity={showSelected ? 0.5 : 0}
-          roughness={0.55}
-          metalness={0.08}
-          opacity={translucent ? look.opacity : 1}
-          transparent={translucent}
-          depthWrite={!translucent}
-        />
-      </mesh>
-      {/* Backrest behind the sitter (local +Z); layout aims local +Z toward stage */}
-      <mesh castShadow position={[0, 0.16, 0.09]}>
-        <boxGeometry args={[0.26, 0.18, 0.05]} />
-        <meshStandardMaterial
-          color={color}
-          emissive={showSelected ? BT.gold : '#000000'}
-          emissiveIntensity={showSelected ? 0.5 : 0}
-          roughness={0.6}
-          metalness={0.06}
-          opacity={translucent ? look.opacity : 1}
-          transparent={translucent}
-          depthWrite={!translucent}
-        />
-      </mesh>
-    </group>
-  );
-}
-
-function SeatingBowl({
-  seats,
-  selectedIds,
-  heatBySeat,
-  onToggleSeat,
-  onHoverSeat,
-}: {
-  seats: LaidOutSeat[];
-  selectedIds: Set<string>;
-  heatBySeat?: Map<string, string> | null;
-  onToggleSeat?: (id: string) => void;
-  onHoverSeat: (seat: LaidOutSeat | null) => void;
-}) {
-  const [hovered, setHovered] = useState<string | null>(null);
-  const handleHover = useCallback(
-    (id: string | null) => {
-      setHovered(id);
-      onHoverSeat(id ? (seats.find((s) => s.id === id) ?? null) : null);
-    },
-    [onHoverSeat, seats]
-  );
-
-  const deco = seats.filter((s) => s.decorative);
-  const real = seats.filter((s) => !s.decorative);
-
-  return (
-    <group>
-      {deco.map((seat) => (
-        <ChairSeat
-          key={seat.id}
-          seat={seat}
-          selected={false}
-          hovered={false}
-          onHover={() => {}}
-          onClick={() => {}}
-        />
-      ))}
-      {real.map((seat) => (
-        <ChairSeat
-          key={seat.id}
-          seat={seat}
-          selected={selectedIds.has(seat.id)}
-          hovered={hovered === seat.id}
-          heatColor={heatBySeat?.get(seat.id)}
-          onHover={handleHover}
-          onClick={(id) => onToggleSeat?.(id)}
-        />
-      ))}
-    </group>
-  );
-}
-
 /** Vistas de cámara que el comprador puede pedir. «libre» = órbita con el dedo o el mouse. */
 export type Venue3DView = 'libre' | 'arriba' | 'lado' | 'asiento';
 
@@ -816,7 +660,12 @@ type Point3 = { x: number; y: number; z: number };
 type CameraShot = { key: string; eye: Point3; lookAt: Point3; fov: number };
 
 /** `eye` va 1.2 abajo porque SeatViewCamera sube el ojo esa altura sobre la base del asiento. */
-function shotFor(view: Venue3DView, stageZ: number, seat?: Point3): CameraShot | null {
+function shotFor(
+  view: Venue3DView,
+  stageZ: number,
+  seat?: Point3,
+  stageLook?: Point3
+): CameraShot | null {
   const focusZ = stageZ * 0.28;
   if (view === 'arriba') {
     return {
@@ -841,7 +690,7 @@ function shotFor(view: Venue3DView, stageZ: number, seat?: Point3): CameraShot |
       key: `asiento-${seat.x}-${seat.z}`,
       eye: seat,
       // A la altura de quien está en el escenario, no al piso.
-      lookAt: { x: 0, y: 1.5, z: stageZ },
+      lookAt: stageLook ?? { x: 0, y: 1.5, z: stageZ },
       fov: 55,
     };
   }
@@ -871,7 +720,9 @@ function Scene({
   autoOrbit,
   onUserInteract,
   cameraShot,
+  seatSize,
 }: {
+  seatSize?: number;
   seats: LaidOutSeat[];
   plates: SectionPlate[];
   stageZ?: number;
@@ -929,7 +780,7 @@ function Scene({
     <>
       <color attach="background" args={[BT.ink]} />
       <fog attach="fog" args={[BT.ink, 16, 38]} />
-      <ambientLight intensity={0.28} />
+      <ambientLight intensity={0.5} />
       <directionalLight
         position={[7, 16, 5]}
         intensity={1.5}
@@ -937,12 +788,13 @@ function Scene({
         shadow-mapSize={[1024, 1024]}
       />
       <directionalLight position={[-6, 8, -4]} intensity={0.35} color={BT.textSecondary} />
-      <hemisphereLight intensity={0.4} color={BT.text} groundColor={BT.ink} />
+      <hemisphereLight intensity={0.55} color={BT.text} groundColor={BT.ink} />
 
       <VenueShell />
       <StageBlock
         z={stageZ}
         pose={stagePose}
+        unit={(seatSize ?? 0.3) / 0.3}
         showLabel={mode !== 'seat' && !cameraShot?.key.startsWith('asiento')}
       />
       <GeometryOverlays
@@ -955,12 +807,15 @@ function Scene({
       />
       <EgressPathOverlays overlay={egressOverlay} highlightSection={highlightEgressSection} />
       <SectionPlates plates={plates} />
-      <SeatingBowl
+      {/* Una sola malla por pieza (asiento, respaldo, grada) para miles de butacas; antes era un
+          componente por butaca y un recinto de 7,500 trababa el teléfono. */}
+      <InstancedSeats
         seats={seats}
         selectedIds={selectedIds}
         heatBySeat={heatBySeat}
         onToggleSeat={onToggleSeat}
         onHoverSeat={onHoverSeat}
+        seatSize={seatSize}
       />
       <ContactShadows position={[0, 0, 0]} opacity={0.55} scale={30} blur={2.6} far={14} />
 
@@ -1097,6 +952,10 @@ export function Venue3DViewer({
     furniture: furnitureAll,
     focusPoints: focusPointsAll,
   } = layout;
+  // Tamaño real de una butaca en la escena y altura de los ojos sentado (≈ 1.15 m), para que la
+  // vista desde el asiento salga a la altura de una persona en cualquier recinto.
+  const seatSize = layout.seatSize ?? 0.3;
+  const eyeHeight = Math.min(1.2, Math.max(0.12, seatSize * 3.6));
 
   const laidOut = useMemo(() => {
     if (levelFilter === 'ALL') return laidOutAll;
@@ -1201,13 +1060,16 @@ export function Venue3DViewer({
     const map = new Map<string, { name: string; color: string; count: number }>();
     for (const s of laidOut) {
       if (s.decorative || !s.section) continue;
-      const cur = map.get(s.section) ?? {
-        name: s.section,
+      // «Gradería 2do nivel · 204» cuenta en su familia: la leyenda no repite 40 secciones.
+      const cut = s.section.lastIndexOf(' · ');
+      const family = cut > 0 ? s.section.slice(0, cut) : s.section;
+      const cur = map.get(family) ?? {
+        name: family,
         color: s.color || sectionColor(s.section),
         count: 0,
       };
       cur.count += 1;
-      map.set(s.section, cur);
+      map.set(family, cur);
     }
     return Array.from(map.values());
   }, [laidOut]);
@@ -1221,18 +1083,25 @@ export function Venue3DViewer({
     if (mode !== 'seat' || selectedIds.length === 0) return undefined;
     const lastId = selectedIds[selectedIds.length - 1];
     const seat = laidOutAll.find((s) => s.id === lastId);
-    return seat ? { x: seat.px, y: seat.py, z: seat.pz } : undefined;
-  }, [selectedSeat, mode, selectedIds, laidOutAll]);
-  const seatLookAt = useMemo(() => ({ x: 0, y: 0.8, z: stageZ }), [stageZ]);
+    return seat ? { x: seat.px, y: seat.py - 1.2 + eyeHeight, z: seat.pz } : undefined;
+  }, [selectedSeat, mode, selectedIds, laidOutAll, eyeHeight]);
+  // Se mira al centro del escenario, a la altura de quien está en él (no al piso ni al cielo).
+  const seatLookAt = useMemo(
+    () =>
+      stagePose
+        ? { x: stagePose.x, y: stagePose.y + Math.max(0.12, eyeHeight * 0.9), z: stagePose.z }
+        : { x: 0, y: 0.8, z: stageZ },
+    [stagePose, stageZ, eyeHeight]
+  );
   // «Sentarte»: el último asiento elegido; sin asiento elegido no hay a dónde sentarse.
   const mySeat = useMemo(() => {
     if (selectedIds.length === 0) return undefined;
     const lastId = selectedIds[selectedIds.length - 1];
     const seat = laidOutAll.find((s) => s.id === lastId);
-    return seat ? { x: seat.px, y: seat.py, z: seat.pz } : undefined;
-  }, [selectedIds, laidOutAll]);
+    return seat ? { x: seat.px, y: seat.py - 1.2 + eyeHeight, z: seat.pz } : undefined;
+  }, [selectedIds, laidOutAll, eyeHeight]);
   const activeView: Venue3DView = view === 'asiento' && !mySeat ? 'libre' : view;
-  const cameraShot = mode === 'orbit' ? shotFor(activeView, stageZ, mySeat) : null;
+  const cameraShot = mode === 'orbit' ? shotFor(activeView, stageZ, mySeat, seatLookAt) : null;
 
   return (
     <div
@@ -1265,6 +1134,7 @@ export function Venue3DViewer({
             autoOrbit={autoOrbit && selectedIds.length === 0}
             onUserInteract={() => setAutoOrbit(false)}
             cameraShot={cameraShot}
+            seatSize={seatSize}
           />
         </Canvas>
 

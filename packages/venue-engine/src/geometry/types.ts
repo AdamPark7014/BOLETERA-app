@@ -123,9 +123,13 @@ export type ProjectedScene3D = {
   seats: ProjectedSeat3D[];
   plates: SectionPlate3D[];
   stageZ: number;
+  /** Paso entre butacas en unidades del mundo 3D (para escalar butacas y gradas). */
+  seatSize?: number;
   stage?: {
     x: number;
     y: number;
+    /** Alto de la tarima en unidades del mundo. */
+    height?: number;
     z: number;
     width: number;
     depth: number;

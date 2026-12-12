@@ -11,6 +11,7 @@ import { availability, longWhen, priceLabel } from '@/lib/event-display';
 import { EventPurchaseClient } from './EventPurchaseClient';
 import { ShareEventButton } from './ShareEventButton';
 import { sortOffersForDisplay } from '@/lib/offer-order';
+import { groupByFamily } from '@/lib/zone-family';
 import { offerTones } from '@/lib/zone-tones';
 import styles from './event.module.scss';
 import ficha from './event-ficha.module.scss';
@@ -332,11 +333,20 @@ export function EventStage({
                 Zonas
               </h2>
               <ul className={ficha.zoneCards}>
-                {orderedOffers.map((offer) => {
+                {groupByFamily(orderedOffers, (o) => o.name || o.zone).map((group) => {
+                  // Varias secciones de la misma familia (Gradería 2do nivel · 201…) van en una
+                  // sola tarjeta: en un recinto de 7,500 eran 40 renglones iguales.
+                  const offer = group.items.reduce((best, o) =>
+                    (zonePrice(o) ?? Infinity) < (zonePrice(best) ?? Infinity) ? o : best
+                  );
+                  const many = group.items.length > 1;
                   const price = zonePrice(offer);
-                  const out = offer.isAvailable === false || offer.remainingQuantity === 0;
+                  const out = group.items.every(
+                    (o) => o.isAvailable === false || o.remainingQuantity === 0
+                  );
+                  const left = group.items.reduce((n, o) => n + (o.remainingQuantity ?? 0), 0);
                   const few =
-                    !out && offer.remainingQuantity != null && offer.remainingQuantity <= 20;
+                    !out && group.items.every((o) => o.remainingQuantity != null) && left <= 20;
                   const stricterAge =
                     offer.minAge != null && offer.minAge > (eventMinAge ?? 0)
                       ? `Mayores de ${offer.minAge} años`
@@ -345,9 +355,11 @@ export function EventStage({
                     ? 'Agotada: lista de espera'
                     : few
                       ? 'Últimos lugares'
-                      : stricterAge;
+                      : many
+                        ? `${group.items.length} secciones`
+                        : stricterAge;
                   return (
-                    <li key={offer.id}>
+                    <li key={many ? `familia-${group.family}` : offer.id}>
                       <button
                         type="button"
                         className={ficha.zoneCard}
@@ -360,7 +372,9 @@ export function EventStage({
                           aria-hidden="true"
                         />
                         <span className={ficha.zoneCardCopy}>
-                          <strong className={ficha.zoneName}>{offer.name || offer.zone}</strong>
+                          <strong className={ficha.zoneName}>
+                            {many ? group.family : offer.name || offer.zone}
+                          </strong>
                           {status ? <span className={ficha.zoneLeft}>{status}</span> : null}
                           {!out && offer.buyerTypePrices?.length ? (
                             <span className={ficha.zoneLeft}>
@@ -370,7 +384,10 @@ export function EventStage({
                             </span>
                           ) : null}
                         </span>
-                        <span className={ficha.zonePrice}>{priceLabel(price)}</span>
+                        <span className={ficha.zonePrice}>
+                          {many && group.items.some((o) => zonePrice(o) !== price) ? 'desde ' : ''}
+                          {priceLabel(price)}
+                        </span>
                       </button>
                     </li>
                   );

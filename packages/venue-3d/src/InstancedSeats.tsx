@@ -8,6 +8,8 @@ import type { LaidOutSeat } from './bowlLayout';
 
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
+const _riserColor = new THREE.Color();
+const _ink = new THREE.Color('#121114');
 
 function isResale(seat: LaidOutSeat): boolean {
   const meta = (seat as { metadata?: Record<string, unknown> }).metadata;
@@ -56,6 +58,13 @@ export type InstancedSeatsProps = {
   onToggleSeat?: (id: string) => void;
   onHoverSeat: (seat: LaidOutSeat | null) => void;
   lodAggressive?: boolean;
+  /**
+   * Paso entre butacas en el mundo 3D. Las piezas están hechas para ~0.3; con un recinto de
+   * miles de butacas el paso es menor y sin escalar se enciman.
+   */
+  seatSize?: number;
+  /** Dibuja la grada (escalón sólido) bajo cada butaca elevada. */
+  risers?: boolean;
 };
 
 /**
@@ -68,7 +77,11 @@ export function InstancedSeats({
   onToggleSeat,
   onHoverSeat,
   lodAggressive,
+  seatSize,
+  risers = true,
 }: InstancedSeatsProps) {
+  const k = Math.min(1.3, Math.max(0.06, (seatSize ?? 0.3) / 0.3));
+  const riserMesh = useRef<THREE.InstancedMesh>(null);
   const seatMesh = useRef<THREE.InstancedMesh>(null);
   const backMesh = useRef<THREE.InstancedMesh>(null);
   const decoMesh = useRef<THREE.InstancedMesh>(null);
@@ -76,7 +89,7 @@ export function InstancedSeats({
   const real = useMemo(() => seats.filter((s) => !s.decorative), [seats]);
   const deco = useMemo(() => {
     const all = seats.filter((s) => s.decorative);
-    const aggressive = lodAggressive ?? seats.length > 5000;
+    const aggressive = lodAggressive ?? false;
     if (!aggressive) return all;
     return all.filter((s) => (s.rowIndex ?? 0) <= 8);
   }, [seats, lodAggressive]);
@@ -91,18 +104,18 @@ export function InstancedSeats({
     for (let i = 0; i < n; i++) {
       const seat = real[i]!;
       const selected = selectedIds.has(seat.id);
-      const lift = selected ? 0.08 : 0;
-      _dummy.position.set(seat.px, seat.py + 0.055 + lift, seat.pz);
+      const lift = selected ? 0.08 * k : 0;
+      _dummy.position.set(seat.px, seat.py + 0.055 * k + lift, seat.pz);
       _dummy.rotation.set(seat.rotX ?? 0, seat.rotY, seat.rotZ ?? 0);
-      _dummy.scale.set(1, 1, 1);
+      _dummy.scale.set(k, k, k);
       _dummy.updateMatrix();
       mesh.setMatrixAt(i, _dummy.matrix);
       seatInstanceColor(seat, selected, heatBySeat?.get(seat.id));
       mesh.setColorAt(i, _color);
 
-      _dummy.position.set(seat.px, seat.py + 0.16 + lift, seat.pz);
+      _dummy.position.set(seat.px, seat.py + 0.16 * k + lift, seat.pz);
       _dummy.rotation.set(seat.rotX ?? 0, seat.rotY, seat.rotZ ?? 0);
-      _dummy.translateZ(0.09);
+      _dummy.translateZ(0.09 * k);
       _dummy.updateMatrix();
       back.setMatrixAt(i, _dummy.matrix);
       back.setColorAt(i, _color);
@@ -111,7 +124,32 @@ export function InstancedSeats({
     back.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     if (back.instanceColor) back.instanceColor.needsUpdate = true;
-  }, [real, selectedIds, heatBySeat]);
+  }, [real, selectedIds, heatBySeat, k]);
+
+  // Gradas: un escalón sólido del piso a cada butaca elevada, del ancho de la butaca y del
+  // fondo de la fila. Juntos forman las tribunas y balcones en vez de sillas flotando.
+  const raised = useMemo(() => real.filter((s) => s.py > 0.2), [real]);
+  useLayoutEffect(() => {
+    const mesh = riserMesh.current;
+    if (!mesh || !risers) return;
+    const pitch = 0.3 * k;
+    mesh.count = raised.length;
+    for (let i = 0; i < raised.length; i++) {
+      const seat = raised[i]!;
+      const h = Math.max(0.02, seat.py + 0.02);
+      _dummy.position.set(seat.px, h / 2 - 0.02, seat.pz);
+      _dummy.rotation.set(0, seat.rotY, 0);
+      _dummy.translateZ(pitch * 0.1);
+      _dummy.scale.set(pitch * 1.04, h, pitch * 1.8);
+      _dummy.updateMatrix();
+      mesh.setMatrixAt(i, _dummy.matrix);
+      // La grada toma el tono de su zona, oscurecido: de lejos se leen las zonas por color.
+      _riserColor.set(seat.color || BT.inkRaised).lerp(_ink, 0.72);
+      mesh.setColorAt(i, _riserColor);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [raised, k, risers]);
 
   useLayoutEffect(() => {
     const mesh = decoMesh.current;
@@ -122,7 +160,7 @@ export function InstancedSeats({
       const seat = deco[i]!;
       _dummy.position.set(seat.px, seat.py + 0.05, seat.pz);
       _dummy.rotation.set(seat.rotX ?? 0, seat.rotY, seat.rotZ ?? 0);
-      _dummy.scale.set(1, 1, 1);
+      _dummy.scale.set(k, k, k);
       _dummy.updateMatrix();
       mesh.setMatrixAt(i, _dummy.matrix);
       _color.set(seat.color || BT.inkRaised);
@@ -130,7 +168,7 @@ export function InstancedSeats({
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [deco]);
+  }, [deco, k]);
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
@@ -161,6 +199,18 @@ export function InstancedSeats({
 
   return (
     <group>
+      {risers && raised.length > 0 ? (
+        <instancedMesh
+          ref={riserMesh}
+          args={[undefined, undefined, raised.length]}
+          receiveShadow
+          frustumCulled={false}
+          raycast={() => null}
+        >
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial roughness={0.88} metalness={0.05} />
+        </instancedMesh>
+      ) : null}
       <instancedMesh
         ref={decoMesh}
         args={[undefined, undefined, Math.max(deco.length, 1)]}
@@ -168,7 +218,7 @@ export function InstancedSeats({
         raycast={() => null}
       >
         <boxGeometry args={[0.2, 0.08, 0.22]} />
-        <meshStandardMaterial vertexColors roughness={0.95} />
+        <meshStandardMaterial roughness={0.95} />
       </instancedMesh>
 
       <instancedMesh
@@ -181,7 +231,7 @@ export function InstancedSeats({
         onPointerOut={onOut}
       >
         <boxGeometry args={[0.26, 0.08, 0.24]} />
-        <meshStandardMaterial vertexColors roughness={0.55} metalness={0.08} />
+        <meshStandardMaterial roughness={0.55} metalness={0.08} />
       </instancedMesh>
 
       <instancedMesh
@@ -192,7 +242,7 @@ export function InstancedSeats({
         raycast={() => null}
       >
         <boxGeometry args={[0.26, 0.18, 0.05]} />
-        <meshStandardMaterial vertexColors roughness={0.6} metalness={0.06} />
+        <meshStandardMaterial roughness={0.6} metalness={0.06} />
       </instancedMesh>
     </group>
   );

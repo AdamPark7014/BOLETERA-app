@@ -1536,3 +1536,69 @@ button.textLink {
     gap: 8px;
   }
 }
+
+/* Secciones de una misma familia (Gradería 2do nivel · 201…), desplegadas bajo su grupo. */
+.optionsNested {
+  list-style: none;
+  margin: 2px 0 6px 26px;
+  padding: 0 0 0 10px;
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.optionNested {
+  padding: 10px 12px;
+  gap: 10px;
+}
+
+/* Plano | Vista 3D: siempre a la vista sobre el recinto, en dorado cuando está activo. */
+.viewSwitch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.55);
+
+  button {
+    min-height: 40px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
+
+    &:hover {
+      color: var(--text);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--gold);
+      color: #0b0907;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
+  }
+
+  @include bt.phone {
+    margin-bottom: 8px;
+
+    button {
+      min-height: 44px;
+      flex: 1;
+    }
+  }
+}

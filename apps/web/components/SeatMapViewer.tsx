@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { offerTones } from '@/lib/zone-tones';
+import { zoneFamily } from '@/lib/zone-family';
 import {
   flatSeats,
   normalizeSeatMap,
@@ -506,7 +507,8 @@ export function SeatMapViewer({
         fill: mixColor(tier, '#2A2A2E', occupancy >= 1 ? 1 : occupancy * 0.35),
         outline: sectionFilter === shape.id ? '#FFFFFF' : '#000000',
         dimmed,
-        title: shorten(shape.name, 32),
+        // «Gradería 2do nivel · 204» se rotula «204»: decenas de secciones no caben con nombre.
+        title: zoneFamily(shape.name).code ?? shorten(shape.name, 32),
         subtitle:
           stat.free > 0
             ? price
