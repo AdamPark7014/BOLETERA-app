@@ -1,0 +1,699 @@
+package mx.boletera.mobile.ui.mapa
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.ZoomOutMap
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.platform.LocalViewConfiguration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+import mx.boletera.mobile.data.EstadoAsiento
+import mx.boletera.mobile.data.MapaRecinto
+import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comprador.MedidasComprador
+import mx.boletera.mobile.ui.comun.Alto
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.tnum
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/*
+ * Mapa del recinto del comprador (capataz §2o). Va arriba de la lista de zonas en la ficha del evento:
+ *  - Dibuja el recinto con Canvas (sin WebView) a partir de lo que el API ya manda.
+ *  - Tocar una zona la elige; tocar un asiento (al acercar) lo elige; la pastilla dice precio y disponibles.
+ *  - Pellizco, arrastre, doble toque y «Ver todo», con límites y resortes (quietos con «Quitar animaciones»).
+ *  - Con un dedo y el mapa en «Ver todo», el dedo sigue moviendo la página (no se queda atrapado en el mapa).
+ */
+
+/** Lo que se ve de una pastilla: de qué zona (y asiento) habla y un mensaje opcional. */
+internal data class EstadoPastilla(val zona: Int, val asiento: Int = -1, val mensaje: String? = null)
+
+/** La cámara y sus movimientos, fuera de la recomposición: el dibujo la lee, no la observa Compose. */
+@Stable
+internal class ControlMapa(
+    val mapa: MapaRecinto,
+    private val scope: CoroutineScope,
+    val densidad: Float,
+) {
+    var camara by mutableStateOf<Camara?>(null)
+        private set
+    var enEncuadre by mutableStateOf(true)
+        private set
+    var ancho = 0f
+        private set
+    var alto = 0f
+        private set
+    var reducido = false
+
+    private var encuadreCam: Camara? = null
+    private var escMin = 1f
+    private var escMax = 1f
+    private var trabajo: Job? = null
+
+    val escalaMax: Float get() = escMax
+
+    fun medir(w: Float, h: Float) {
+        // Se llama desde la fase de medida: leer la cámara aquí no debe volver a medir el lienzo en cada cuadro.
+        Snapshot.withoutReadObservation { medirSinObservar(w, h) }
+    }
+
+    private fun medirSinObservar(w: Float, h: Float) {
+        if (w <= 0f || h <= 0f) return
+        ancho = w
+        alto = h
+        val enc = encuadre(mapa.limites, w, h)
+        val reajustar = camara == null || enEncuadre
+        encuadreCam = enc
+        escMin = escalaMinima(enc)
+        escMax = escalaMaxima(enc, mapa.pasoAsiento, densidad, mapa.tieneAsientos)
+        val nueva = if (reajustar) enc else limitarCam(camara!!)
+        camara = nueva
+        enEncuadre = estaEnEncuadre(nueva, enc)
+    }
+
+    private fun limitarCam(c: Camara): Camara =
+        limitar(c, mapa.limites, ancho, alto, escMin, escMax, ReglasCamara.MARGEN_DP * densidad)
+
+    private fun poner(c: Camara) {
+        val l = limitarCam(c)
+        camara = l
+        encuadreCam?.let { enEncuadre = estaEnEncuadre(l, it) }
+    }
+
+    fun detener() { trabajo?.cancel() }
+
+    fun volarA(destino: Camara) {
+        val desde = camara ?: return
+        val meta = limitarCam(destino)
+        trabajo?.cancel()
+        if (reducido) { poner(meta); return }
+        trabajo = scope.launch {
+            val avance = Animatable(0f)
+            avance.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) {
+                poner(interpolar(desde, meta, value))
+            }
+            poner(meta)
+        }
+    }
+
+    fun verTodo() { encuadreCam?.let { volarA(it) } }
+
+    fun acercar(factor: Float, fx: Float = ancho / 2f, fy: Float = alto / 2f) {
+        val c = camara ?: return
+        volarA(zoomAlrededor(c, factor, fx, fy, ancho, alto, escMin, escMax))
+    }
+
+    /** Pellizco y arrastre: sigue al dedo sin resorte. */
+    fun transformar(centro: Offset, pan: Offset, zoom: Float) {
+        var c = camara ?: return
+        if (zoom != 1f) c = zoomAlrededor(c, zoom, centro.x, centro.y, ancho, alto, escMin, escMax)
+        if (pan != Offset.Zero) c = moverPantalla(c, pan.x, pan.y)
+        poner(c)
+    }
+
+    fun dobleToque(p: Offset) {
+        val c = camara ?: return
+        val enc = encuadreCam ?: return
+        if (c.escala < enc.escala * 1.8f) acercar(2.6f, p.x, p.y) else verTodo()
+    }
+
+    /** Centra una zona y la deja ocupando algo más de la mitad del marco. */
+    fun volarAZona(z: ZonaMapa) {
+        volarA(camaraParaRect(z.seccion.limites, ancho, alto, 0.62f, escMin, escMax))
+    }
+
+    /** Acerca hasta que los asientos de la zona queden cómodos para el dedo, centrado en ella. */
+    fun volarAAsientos(z: ZonaMapa) {
+        val escala = escalaParaAsientos(ReglasCamara.ASIENTO_COMODO_DP, mapa.pasoAsiento, densidad).coerceIn(escMin, escMax)
+        volarA(Camara(escala, z.seccion.cx, z.seccion.cy))
+    }
+
+    fun pasoPx(): Float = (camara?.escala ?: 0f) * mapa.pasoAsiento
+}
+
+/**
+ * La sección «mapa» de la ficha: el mapa con su leyenda, el esqueleto mientras carga o el aviso de recinto sin
+ * mapa. `alto` fija el alto del lienzo (una columna); sin él, el lienzo llena el espacio que le den (dos paneles).
+ */
+@Composable
+fun MapaSeccion(
+    ui: MapaUi,
+    zonas: MapaZonas?,
+    ofertaElegidaId: String?,
+    asientosElegidos: List<AsientoElegido>,
+    enfoque: EnfoqueMapa?,
+    maxAsientos: Int,
+    onElegirZona: (ZonaMapa) -> Unit,
+    onAsientos: (List<AsientoElegido>, ZonaMapa) -> Unit,
+    onNecesitaAsientos: () -> Unit,
+    onReintentarAsientos: () -> Unit,
+    modifier: Modifier = Modifier,
+    alto: Dp? = null,
+) {
+    val lienzo = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize()
+    when {
+        ui.fase == FaseMapa.CARGANDO -> EsqueletoMapa(modifier.then(lienzo))
+        ui.fase == FaseMapa.SIN_MAPA || ui.mapa == null || zonas == null || zonas.zonas.isEmpty() -> SinMapaAviso(modifier)
+        else -> Column(modifier) {
+            val tarjeta = Modifier
+                .then(if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxWidth().weight(1f))
+                .clip(RoundedCornerShape(Radio.Tarjeta))
+                .border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(Radio.Tarjeta))
+            MapaLienzo(
+                ui = ui,
+                mapa = ui.mapa,
+                zonas = zonas,
+                ofertaElegidaId = ofertaElegidaId,
+                elegidos = asientosElegidos,
+                enfoque = enfoque,
+                maxAsientos = maxAsientos,
+                onElegirZona = onElegirZona,
+                onAsientos = onAsientos,
+                onNecesitaAsientos = onNecesitaAsientos,
+                onReintentarAsientos = onReintentarAsientos,
+                modifier = tarjeta,
+            )
+            LeyendaMapa(zonas.tramos, zonas.hayAgotadas, ui.mapa.tieneAsientos)
+        }
+    }
+}
+
+@Composable
+private fun MapaLienzo(
+    ui: MapaUi,
+    mapa: MapaRecinto,
+    zonas: MapaZonas,
+    ofertaElegidaId: String?,
+    elegidos: List<AsientoElegido>,
+    enfoque: EnfoqueMapa?,
+    maxAsientos: Int,
+    onElegirZona: (ZonaMapa) -> Unit,
+    onAsientos: (List<AsientoElegido>, ZonaMapa) -> Unit,
+    onNecesitaAsientos: () -> Unit,
+    onReintentarAsientos: () -> Unit,
+    modifier: Modifier,
+) {
+    val densidad = LocalDensity.current
+    val d = densidad.density
+    val scope = rememberCoroutineScope()
+    val medidor = rememberTextMeasurer(cacheSize = 256)
+    val haptico = LocalHapticFeedback.current
+    val reducido = rememberMovimientoReducido()
+    val lector = rememberLectorActivo()
+    val zs = zonas.zonas
+
+    val pintura = remember(mapa, zonas, d, densidad.fontScale) {
+        PinturaMapa(mapa, zonas, medidor, densidad, densidad.fontScale.coerceAtMost(1.3f))
+    }
+    val control = remember(mapa) { ControlMapa(mapa, scope, d) }
+    control.reducido = reducido
+
+    var pastilla by remember(mapa) { mutableStateOf<EstadoPastilla?>(null) }
+    val idsElegidos = remember(elegidos) { elegidos.map { it.id }.toSet() }
+    val indiceElegida = remember(zonas, ofertaElegidaId) { zs.indexOfFirst { it.ofertaId != null && it.ofertaId == ofertaElegidaId } }
+
+    // Lo que los gestos necesitan leer sin reiniciarse.
+    val uiActual by rememberUpdatedState(ui)
+    val elegidosActual by rememberUpdatedState(elegidos)
+    val maxActual by rememberUpdatedState(maxAsientos)
+    val elegirActual by rememberUpdatedState(onElegirZona)
+    val asientosActual by rememberUpdatedState(onAsientos)
+    val necesitaActual by rememberUpdatedState(onNecesitaAsientos)
+
+    // «Centrar la zona» cuando se eligió desde la lista.
+    LaunchedEffect(enfoque?.n) {
+        val e = enfoque ?: return@LaunchedEffect
+        val i = zs.indexOfFirst { it.ofertaId == e.ofertaId }
+        if (i >= 0 && control.camara != null) {
+            control.volarAZona(zs[i])
+            pastilla = EstadoPastilla(i)
+        }
+    }
+    // Pedir los asientos la primera vez que se acerca lo bastante para verlos.
+    LaunchedEffect(mapa) {
+        if (!mapa.tieneAsientos) return@LaunchedEffect
+        snapshotFlow { control.pasoPx() >= ReglasCamara.ASIENTO_VISIBLE_DP * d }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect { necesitaActual() }
+    }
+
+    val cercaDeAsientos by remember(control) { derivedStateOf { control.pasoPx() >= ReglasCamara.ASIENTO_VISIBLE_DP * d } }
+
+    fun tocarAsiento(zona: ZonaMapa, i: Int) {
+        val a = zona.seccion.asientos ?: return
+        val idx = zs.indexOf(zona)
+        val oferta = zona.oferta
+        if (oferta == null || !zona.elegible) { pastilla = EstadoPastilla(idx); return }
+        val id = a.ids[i]
+        val yaElegido = elegidosActual.any { it.id == id }
+        if (!yaElegido) {
+            val actual = uiActual
+            if (actual.faseAsientos != FaseAsientos.LISTA) {
+                necesitaActual()
+                pastilla = EstadoPastilla(
+                    idx, i,
+                    if (actual.faseAsientos == FaseAsientos.SIN_SENAL) "Sin señal: no pudimos ver qué asientos están libres." else "Cargando los asientos…",
+                )
+                return
+            }
+            if (actual.asientos[id] != EstadoAsiento.DISPONIBLE) { pastilla = EstadoPastilla(idx, i); return }
+        }
+        val nuevo = AsientoElegido(id, oferta.id, zona.nombre, a.filas[i], a.numeros[i], a.palcos[i], a.xs[i], a.ys[i])
+        when (val r = alternarAsiento(elegidosActual, nuevo, maxActual)) {
+            is ResultadoAlternar.Cambio -> {
+                haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                asientosActual(r.lista, zona)
+                pastilla = EstadoPastilla(idx, i)
+            }
+            is ResultadoAlternar.Lleno -> pastilla = EstadoPastilla(idx, i, "Máximo ${r.maximo} asientos por compra.")
+        }
+    }
+
+    fun tocar(p: Offset) {
+        val cam = control.camara ?: return
+        val w = control.ancho
+        val h = control.alto
+        val paso = mapa.pasoAsiento * cam.escala
+        if (mapa.tieneAsientos && paso >= ReglasCamara.ASIENTO_TOCABLE_DP * d) {
+            val a = asientoEnPunto(zs, cam, w, h, p.x, p.y, radioDeToqueAsiento(paso, d))
+            if (a != null) { tocarAsiento(a.zona, a.indice); return }
+        }
+        val z = zonaEnPunto(zs, cam, w, h, p.x, p.y, ReglasCamara.TOQUE_MIN_DP / 2f * d)
+        if (z == null) { pastilla = null; return }
+        pastilla = EstadoPastilla(zs.indexOf(z))
+        if (z.elegible) elegirActual(z)
+    }
+
+    val datos = DatosDeCuadro(
+        zonaElegida = indiceElegida,
+        zonaPastilla = pastilla?.zona ?: -1,
+        elegidos = elegidos,
+        idsElegidos = idsElegidos,
+        estados = ui.asientos,
+        asientosListos = ui.faseAsientos == FaseAsientos.LISTA,
+    )
+
+    Box(
+        modifier
+            .background(Color(PaletaMapa.FONDO))
+            .semantics {
+                contentDescription = textoDelMapa(mapa)
+                testTag = "mapa-recinto"
+            },
+    ) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(control) {
+                    gestosDelMapa(
+                        control = control,
+                        alTocar = ::tocar,
+                    )
+                }
+                .layout { medible, restricciones ->
+                    val p = medible.measure(restricciones)
+                    control.medir(p.width.toFloat(), p.height.toFloat())
+                    layout(p.width, p.height) { p.place(0, 0) }
+                },
+        ) {
+            val cam = control.camara ?: return@Canvas
+            pintura.pintar(this, cam, size.width, size.height, datos)
+        }
+
+        // Los nodos por zona solo existen con un lector de pantalla encendido (hasta ~75 zonas, sin costo para el resto).
+        if (lector) {
+            zs.forEachIndexed { i, z ->
+                key(z.seccion.id) {
+                    val elegida = i == indiceElegida
+                    Box(
+                        Modifier
+                            .nodoDeZona(control, z)
+                            .semantics {
+                                contentDescription = textoAccesibleZona(z, elegida)
+                                role = Role.Button
+                                selected = elegida
+                                testTag = "mapa-zona-${z.seccion.slug}"
+                                if (!z.elegible) disabled()
+                                onClick(label = if (z.elegible) "Elegir esta zona" else "Ver su estado") {
+                                    pastilla = EstadoPastilla(i)
+                                    if (z.elegible) elegirActual(z)
+                                    true
+                                }
+                            },
+                    )
+                }
+            }
+        }
+
+        // Controles: «Ver todo» arriba a la derecha, acercar y alejar abajo a la derecha.
+        ChipVerTodo(Icons.Filled.ZoomOutMap, onClick = { pastilla = null; control.verTodo() }, modifier = Modifier.align(Alignment.TopEnd).padding(Esp.Mini))
+        Column(Modifier.align(Alignment.BottomEnd).padding(Esp.Mini)) {
+            BotonMapa(Icons.Filled.Add, "Acercar el mapa", { control.acercar(1.8f) })
+            BotonMapa(Icons.Filled.Remove, "Alejar el mapa", { control.acercar(1f / 1.8f) })
+        }
+
+        if (ui.faseAsientos == FaseAsientos.SIN_SENAL && mapa.tieneAsientos && cercaDeAsientos) {
+            AvisoSinSenalAsientos(onReintentarAsientos, Modifier.align(Alignment.BottomStart).padding(Esp.Mini).widthIn(max = 280.dp))
+        }
+
+        // La pastilla: nombre, precio y cuántos quedan, anclada a la zona (o al asiento) tocada.
+        val p = pastilla
+        if (p != null && p.zona in zs.indices) {
+            val zona = zs[p.zona]
+            key(p.zona, p.asiento) {
+                PastillaAnclada(
+                    control = control,
+                    pintura = pintura,
+                    zonaIdx = p.zona,
+                    zona = zona,
+                    asiento = p.asiento,
+                    reducido = reducido,
+                ) {
+                    ContenidoPastilla(
+                        zona = zona,
+                        estado = p,
+                        ui = ui,
+                        elegidos = elegidos,
+                        control = control,
+                        colorTramo = zonas.tramos.getOrNull(zona.tramo)?.let { Color(it.color) } ?: Color(zona.borde),
+                        onCerrar = { pastilla = null },
+                        onVerAsientos = {
+                            necesitaActual()
+                            control.volarAAsientos(zona)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/* ── Gestos ── */
+
+/**
+ * Un dedo arrastra, dos pellizcan, un toque elige y dos toques acercan. Con el mapa en «Ver todo» el arrastre
+ * de un dedo NO se consume: pasa a la página y esta se desplaza (el mapa no atrapa el dedo mientras no hay nada
+ * que mover). Con zoom, el mapa se queda el arrastre.
+ */
+private suspend fun PointerInputScope.gestosDelMapa(control: ControlMapa, alTocar: (Offset) -> Unit) {
+    var ultimoToque: Pair<Long, Offset>? = null
+    awaitEachGesture {
+        val abajo = awaitFirstDown(requireUnconsumed = false)
+        control.detener()
+        val holgura = viewConfiguration.touchSlop
+        var movio = false
+        var variosDedos = false
+        var alPadre = false
+        do {
+            val evento = awaitPointerEvent()
+            val cambios = evento.changes
+            val presionados = cambios.count { it.pressed }
+            if (presionados >= 2) {
+                variosDedos = true
+                movio = true
+                val zoom = evento.calculateZoom()
+                val pan = evento.calculatePan()
+                if (zoom != 1f || pan != Offset.Zero) {
+                    control.transformar(evento.calculateCentroid(useCurrent = true), pan, zoom)
+                    cambios.forEach { if (it.positionChanged()) it.consume() }
+                }
+            } else if (!variosDedos) {
+                val c = cambios.firstOrNull { it.id == abajo.id } ?: cambios.first()
+                if (!movio && (c.position - abajo.position).getDistance() > holgura) movio = true
+                if (movio) {
+                    if (control.enEncuadre) { alPadre = true; break }
+                    control.transformar(c.position, c.position - c.previousPosition, 1f)
+                    if (c.positionChanged()) c.consume()
+                }
+            }
+        } while (cambios.any { it.pressed })
+
+        if (!movio && !variosDedos && !alPadre) {
+            val ahora = abajo.uptimeMillis
+            val previo = ultimoToque
+            val p = abajo.position
+            if (previo != null && ahora - previo.first <= viewConfiguration.doubleTapTimeoutMillis &&
+                (p - previo.second).getDistance() < 48f * density
+            ) {
+                ultimoToque = null
+                control.dobleToque(p)
+            } else {
+                ultimoToque = ahora to p
+                alTocar(p)
+            }
+        }
+    }
+}
+
+/* ── Nodo invisible de una zona para el lector de pantalla ── */
+
+private fun Modifier.nodoDeZona(control: ControlMapa, z: ZonaMapa): Modifier =
+    this
+        .offset {
+            val c = control.camara ?: return@offset IntOffset.Zero
+            val l = z.seccion.limites
+            IntOffset(
+                max(0f, mundoAPantallaX(c, l.minX, control.ancho)).toInt(),
+                max(0f, mundoAPantallaY(c, l.minY, control.alto)).toInt(),
+            )
+        }
+        .layout { medible, _ ->
+            val c = control.camara
+            val l = z.seccion.limites
+            var w = 1
+            var h = 1
+            if (c != null) {
+                val x0 = max(0f, mundoAPantallaX(c, l.minX, control.ancho))
+                val x1 = min(control.ancho, mundoAPantallaX(c, l.maxX, control.ancho))
+                val y0 = max(0f, mundoAPantallaY(c, l.minY, control.alto))
+                val y1 = min(control.alto, mundoAPantallaY(c, l.maxY, control.alto))
+                w = max(1, (x1 - x0).toInt())
+                h = max(1, (y1 - y0).toInt())
+            }
+            val p = medible.measure(Constraints.fixed(w, h))
+            layout(w, h) { p.place(0, 0) }
+        }
+
+/* ── Pastilla ── */
+
+@Composable
+private fun PastillaAnclada(
+    control: ControlMapa,
+    pintura: PinturaMapa,
+    zonaIdx: Int,
+    zona: ZonaMapa,
+    asiento: Int,
+    reducido: Boolean,
+    contenido: @Composable () -> Unit,
+) {
+    val aparece = remember { Animatable(if (reducido) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!reducido) aparece.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium))
+    }
+    val d = LocalDensity.current.density
+    Layout(
+        content = {
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        val t = aparece.value
+                        alpha = t.coerceIn(0f, 1f)
+                        scaleX = 0.92f + 0.08f * t
+                        scaleY = 0.92f + 0.08f * t
+                    }
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            ) { contenido() }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { medibles, restricciones ->
+        val ancho = restricciones.maxWidth
+        val alto = restricciones.maxHeight
+        val maxAnchoPastilla = min(ancho - (16 * d).toInt(), (300 * d).toInt()).coerceAtLeast(0)
+        val p = medibles.first().measure(Constraints(0, maxAnchoPastilla, 0, max(0, alto - (16 * d).toInt())))
+        layout(ancho, alto) {
+            val cam = control.camara
+            val ancla = if (cam == null) Offset(ancho / 2f, alto / 2f) else {
+                val a = zona.seccion.asientos
+                if (asiento >= 0 && a != null && asiento < a.cantidad) {
+                    Offset(
+                        mundoAPantallaX(cam, a.xs[asiento], control.ancho).coerceIn(0f, ancho.toFloat()),
+                        mundoAPantallaY(cam, a.ys[asiento], control.alto).coerceIn(0f, alto.toFloat()),
+                    )
+                } else pintura.anclaDeZona(zonaIdx, cam, control.ancho, control.alto)
+            }
+            val separacion = 14f * d
+            val margen = 8f * d
+            val x = (ancla.x - p.width / 2f).coerceIn(margen, max(margen, ancho - p.width - margen))
+            val arriba = ancla.y - p.height - separacion
+            val y = if (arriba >= margen) arriba else min(ancla.y + separacion, max(margen, alto - p.height - margen))
+            p.place(x.toInt(), y.toInt())
+        }
+    }
+}
+
+@Composable
+private fun ContenidoPastilla(
+    zona: ZonaMapa,
+    estado: EstadoPastilla,
+    ui: MapaUi,
+    elegidos: List<AsientoElegido>,
+    control: ControlMapa,
+    colorTramo: Color,
+    onCerrar: () -> Unit,
+    onVerAsientos: () -> Unit,
+) {
+    val a = zona.seccion.asientos
+    val delAsiento = estado.asiento >= 0 && a != null && estado.asiento < a.cantidad
+    val titulo: String
+    val linea2: String
+    var linea3: String? = null
+    if (delAsiento) {
+        val id = a!!.ids[estado.asiento]
+        val elegido = elegidos.any { it.id == id }
+        titulo = a.descripcion(estado.asiento)
+        val est = textoDeEstadoAsiento(ui.asientos[id].takeIf { ui.faseAsientos == FaseAsientos.LISTA }, elegido)
+        linea2 = listOfNotNull(zona.nombre, zona.oferta?.let { mx.boletera.mobile.ui.comprador.precio(it.allInPrice) }).joinToString(" · ")
+        linea3 = estado.mensaje ?: est
+    } else {
+        titulo = zona.nombre
+        linea2 = resumenDePastilla(zona)
+        linea3 = estado.mensaje ?: if (zona.visibilidadLimitada) "Visibilidad limitada" else null
+    }
+    val lejos by remember(control) { derivedStateOf { control.pasoPx() < ReglasCamara.ASIENTO_TOCABLE_DP * control.densidad } }
+    val verAsientos = !delAsiento && zona.elegible && zona.seccion.tieneAsientos && lejos
+    Column(
+        Modifier
+            .widthIn(min = 200.dp, max = 300.dp)
+            .background(Color(0xF5141414), RoundedCornerShape(Radio.Campo))
+            .border(1.dp, Color(0xFF3A3A3A), RoundedCornerShape(Radio.Campo))
+            .padding(start = Esp.M, top = Esp.S, bottom = Esp.S, end = Esp.Mini),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = Esp.Mini)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (zona.tramo >= 0) {
+                        Box(Modifier.size(10.dp).background(colorTramo, CircleShape))
+                        Spacer(Modifier.width(Esp.S))
+                    }
+                    Text(titulo, color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita(), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                }
+                Text(
+                    linea2,
+                    color = if (zona.agotada) Marca.TintaSuave else Marca.DoradoSuave,
+                    style = Tipo.Secundario.tnum().negrita(),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                if (linea3 != null) Text(linea3, color = if (estado.mensaje != null) Marca.Aviso else Marca.TintaSuave, style = Tipo.Etiqueta, modifier = Modifier.padding(top = 2.dp))
+            }
+            Box(
+                Modifier
+                    .size(Alto.Toque)
+                    .clickable(role = Role.Button, onClickLabel = "Cerrar", onClick = onCerrar),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Close, contentDescription = null, tint = Marca.TintaSuave, modifier = Modifier.size(18.dp)) }
+        }
+        if (verAsientos) {
+            TextButton(onClick = onVerAsientos, modifier = Modifier.heightIn(min = Alto.Toque).padding(end = Esp.S)) {
+                Text("Elegir asientos", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita())
+            }
+        }
+    }
+}
+
+/* ── Texto del mapa para el lector de pantalla ── */
+
+internal fun textoDelMapa(mapa: MapaRecinto): String {
+    val donde = ubicacionDelEscenario(mapa)
+    val e = mapa.escenario
+    val que = if (e?.tipo == mx.boletera.mobile.data.TipoEscenario.CANCHA) "La cancha" else "El escenario"
+    return buildString {
+        append("Mapa del recinto. ")
+        if (donde != null) append("$que está $donde. ")
+        append("Cada zona se puede elegir. Hay botones para acercar, alejar y ver todo.")
+    }
+}

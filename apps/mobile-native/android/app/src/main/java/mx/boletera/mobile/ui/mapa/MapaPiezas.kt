@@ -1,0 +1,265 @@
+package mx.boletera.mobile.ui.mapa
+
+import android.content.Context
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comprador.MedidasComprador
+import mx.boletera.mobile.ui.comun.Alto
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.tnum
+
+/** Con las animaciones del sistema apagadas («Quitar animaciones»), el mapa se mueve sin resortes ni brillos. */
+@Composable
+fun rememberMovimientoReducido(): Boolean {
+    val ctx = LocalContext.current
+    return remember {
+        runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+    }
+}
+
+/** ¿Hay un lector de pantalla (o cualquier servicio de accesibilidad) encendido? Solo entonces se crean los nodos por zona. */
+@Composable
+internal fun rememberLectorActivo(): Boolean {
+    val ctx = LocalContext.current
+    val gestor = remember { ctx.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager }
+    var activo by remember { mutableStateOf(gestor?.isEnabled == true) }
+    DisposableEffect(gestor) {
+        val oyente = AccessibilityManager.AccessibilityStateChangeListener { activo = it }
+        gestor?.addAccessibilityStateChangeListener(oyente)
+        onDispose { gestor?.removeAccessibilityStateChangeListener(oyente) }
+    }
+    return activo
+}
+
+/** Botón redondo del mapa: 48 dp táctiles, 40 dp visibles sobre un velo oscuro. */
+@Composable
+internal fun BotonMapa(icono: ImageVector, descripcion: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(Alto.Toque)
+            .clickable(role = Role.Button, onClickLabel = descripcion, onClick = onClick)
+            .semantics { contentDescription = descripcion },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(40.dp).background(Color(0xE60F0F0F), CircleShape).border(1.dp, MedidasComprador.BordeChip, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icono, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(22.dp)) }
+    }
+}
+
+/** «Ver todo»: vuelve al encuadre completo. */
+@Composable
+internal fun ChipVerTodo(icono: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .heightIn(min = Alto.Toque)
+            .clickable(role = Role.Button, onClickLabel = "Ver todo el recinto", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier
+                .heightIn(min = 36.dp)
+                .background(Color(0xE60F0F0F), RoundedCornerShape(Radio.Chip))
+                .border(1.dp, MedidasComprador.BordeChip, RoundedCornerShape(Radio.Chip))
+                .padding(horizontal = Esp.S + Esp.Mini),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icono, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(Esp.Mini + 2.dp))
+            Text("Ver todo", color = Marca.Tinta, style = Tipo.Secundario.seminegrita(), maxLines = 1)
+        }
+    }
+}
+
+/** La leyenda de colores: un punto por tramo de precio, más la trama de «Agotada». El color nunca va solo: lleva su precio. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LeyendaMapa(tramos: List<TramoPrecio>, hayAgotadas: Boolean, conAsientos: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+            tramos.forEach { t ->
+                Row(
+                    Modifier.semantics(mergeDescendants = true) { contentDescription = "Color de ${t.etiqueta}" },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(12.dp).background(Color(t.color), RoundedCornerShape(3.dp)))
+                    Spacer(Modifier.width(6.dp))
+                    Text(t.etiqueta, color = Marca.TintaSuave, style = Tipo.Etiqueta.tnum(), maxLines = 1)
+                }
+            }
+            if (hayAgotadas) {
+                Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Rayado: agotada" }, verticalAlignment = Alignment.CenterVertically) {
+                    Canvas(Modifier.size(12.dp)) {
+                        drawRoundRect(Color(PaletaMapa.AGOTADA), cornerRadius = CornerRadius(3.dp.toPx()))
+                        clipRect {
+                            var x = -size.height
+                            while (x < size.width) {
+                                drawLine(Color(0xFF6A6A6A), Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1.2.dp.toPx())
+                                x += 4.dp.toPx()
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text("Agotada", color = Marca.TintaSuave, style = Tipo.Etiqueta, maxLines = 1)
+                }
+            }
+        }
+        if (conAsientos) {
+            Text(
+                "Acerca el mapa para ver y elegir tus asientos.",
+                color = Marca.TintaSuave,
+                style = Tipo.Etiqueta,
+                modifier = Modifier.padding(top = Esp.Mini),
+            )
+        }
+    }
+}
+
+/** El recinto sin mapa: se dice con claridad y la lista de zonas sigue siendo el camino. */
+@Composable
+internal fun SinMapaAviso(modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(MedidasComprador.FondoTarjeta, RoundedCornerShape(Radio.Tarjeta))
+            .border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(Radio.Tarjeta))
+            .padding(Esp.M)
+            .semantics(mergeDescendants = true) { contentDescription = "Este recinto no tiene mapa. Elige tu zona en la lista." },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Map, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(Esp.S + Esp.Mini))
+        Column(Modifier.weight(1f)) {
+            Text("Este recinto no tiene mapa", color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita())
+            Text("Elige tu zona en la lista.", color = Marca.TintaSuave, style = Tipo.Secundario)
+        }
+    }
+}
+
+/** Aviso de que no se pudieron leer los asientos: el mapa de zonas sigue funcionando. */
+@Composable
+internal fun AvisoSinSenalAsientos(onReintentar: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .background(Color(0xF0141414), RoundedCornerShape(Radio.Chip))
+            .border(1.dp, MedidasComprador.BordeChip, RoundedCornerShape(Radio.Chip))
+            .padding(start = Esp.M, end = Esp.Mini),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = Marca.Aviso, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Esp.S))
+        Text("Sin señal. No vimos los asientos.", color = Marca.Tinta, style = Tipo.Secundario, modifier = Modifier.weight(1f, fill = false))
+        TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = Alto.Toque)) {
+            Text("Reintentar", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita())
+        }
+    }
+}
+
+/**
+ * Esqueleto con la silueta del recinto mientras se lee el mapa: escenario arriba y tres gradas en herradura,
+ * con un brillo que cruza (quieto si las animaciones están apagadas).
+ */
+@Composable
+fun EsqueletoMapa(modifier: Modifier = Modifier) {
+    val reducido = rememberMovimientoReducido()
+    val brillo = if (reducido) 0.35f else {
+        val t = rememberInfiniteTransition(label = "esqueleto-mapa")
+        val v by t.animateFloat(-0.3f, 1.3f, infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart), label = "brillo")
+        v
+    }
+    Box(
+        modifier
+            .background(Color(0xFF080808), RoundedCornerShape(Radio.Tarjeta))
+            .border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(Radio.Tarjeta))
+            .semantics { contentDescription = "Cargando el mapa del recinto" },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val base = Color(0xFF1B1B1B)
+            // Escenario.
+            drawRoundRect(base, Offset(w * 0.33f, h * 0.07f), Size(w * 0.34f, h * 0.09f), CornerRadius(8.dp.toPx()))
+            // Tres gradas en herradura.
+            val cx = w / 2f
+            val cy = h * 0.52f
+            for (k in 0..2) {
+                val r = minOf(w, h) * (0.24f + k * 0.12f)
+                drawArc(
+                    base, startAngle = -20f, sweepAngle = 220f, useCenter = false,
+                    topLeft = Offset(cx - r, cy - r), size = Size(r * 2, r * 2),
+                    style = Stroke(width = minOf(w, h) * 0.07f, cap = StrokeCap.Butt),
+                )
+            }
+            // Brillo.
+            val x = w * brillo
+            drawRect(
+                Brush.linearGradient(
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.07f), Color.Transparent),
+                    start = Offset(x - w * 0.25f, 0f), end = Offset(x + w * 0.25f, h * 0.4f),
+                ),
+            )
+        }
+    }
+}
+
+/** Texto del recorte del texto del nombre en la pastilla. */
+internal val TopeNombrePastilla = TextOverflow.Ellipsis

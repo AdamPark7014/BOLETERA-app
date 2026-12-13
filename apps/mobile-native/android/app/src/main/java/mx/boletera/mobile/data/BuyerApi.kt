@@ -1,5 +1,7 @@
 package mx.boletera.mobile.data
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import mx.boletera.mobile.BuildConfig
 import org.json.JSONArray
 import org.json.JSONObject
@@ -63,6 +65,9 @@ data class OfferCard(
     val agotada: Boolean
         get() = !isAvailable || (remainingQuantity != null && remainingQuantity <= 0)
 }
+
+/** La ficha del evento y el mapa del recinto tal como lo manda el API (null si el evento no tiene mapa). */
+class EventoConMapa(val evento: CatalogEvent, val snapshot: JSONObject?)
 
 /** Un boleto, de lo que cuesta a lo que se paga: `total` ya trae cargos e impuestos. */
 data class DesgloseOferta(val base: Double, val fees: Double, val taxes: Double, val total: Double)
@@ -172,6 +177,55 @@ class BuyerApi(
     suspend fun eventBySlug(slug: String): CatalogEvent {
         val raw = api.get("discovery/events/${slug.trim()}", auth = false)
         return parseCatalogEvent(JSONObject(raw))
+    }
+
+    /**
+     * La ficha del evento y, aparte, el `seatMap.snapshotData` que el API ya manda en la misma respuesta (hasta
+     * 6 MB en un recinto grande): así el mapa no pide otra descarga. El JSON se lee fuera del hilo principal.
+     */
+    suspend fun eventBySlugConMapa(slug: String): EventoConMapa {
+        val raw = api.get("discovery/events/${slug.trim()}", auth = false)
+        return withContext(Dispatchers.Default) {
+            val o = JSONObject(raw)
+            EventoConMapa(parseCatalogEvent(o), o.optJSONObject("seatMap")?.optJSONObject("snapshotData"))
+        }
+    }
+
+    /** Una página de estados de asiento (`GET inventory/{eventId}/seats`, hasta 5,000 por página). */
+    suspend fun paginaDeAsientos(eventId: String, cursor: String? = null, limite: Int = 5000): PaginaAsientos {
+        val q = buildString {
+            append("inventory/${java.net.URLEncoder.encode(eventId, "UTF-8")}/seats?limit=$limite")
+            if (!cursor.isNullOrBlank()) append("&cursor=${java.net.URLEncoder.encode(cursor, "UTF-8")}")
+        }
+        val raw = api.get(q, auth = false)
+        return withContext(Dispatchers.Default) { parsePaginaAsientos(raw) }
+    }
+
+    /** Aparta los asientos elegidos en el mapa: el servidor revisa cada uno y responde 409 si alguien se adelantó. */
+    suspend fun createSeatHold(
+        eventId: String,
+        offerId: String,
+        seatIds: List<String>,
+        accessCode: String?,
+        queuePass: String? = null,
+        clearanceToken: String? = null,
+    ): HoldResult {
+        val guest = session.ensureGuestSession(api)
+        val body = JSONObject()
+            .put("eventId", eventId)
+            .put("offerId", offerId)
+            .put("seatIds", JSONArray(seatIds))
+            .put("sessionId", guest)
+        if (!accessCode.isNullOrBlank()) body.put("accessCode", accessCode.trim())
+        if (!queuePass.isNullOrBlank()) body.put("queuePass", queuePass)
+        if (!clearanceToken.isNullOrBlank()) body.put("clearanceToken", clearanceToken)
+        val raw = api.post(
+            "inventory/holds",
+            body,
+            auth = session.isLoggedIn(),
+            idempotencyKey = UUID.randomUUID().toString(),
+        )
+        return parseHold(raw)
     }
 
     /** Página del artista con sus fechas públicas próximas. */

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ApiException
 import mx.boletera.mobile.data.CatalogEvent
+import mx.boletera.mobile.data.EstadoAsiento
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.HoldResult
 import mx.boletera.mobile.data.OfferCard
@@ -85,6 +87,16 @@ import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.negrita
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.mapa.AsientoElegido
+import mx.boletera.mobile.ui.mapa.EnfoqueMapa
+import mx.boletera.mobile.ui.mapa.FaseAsientos
+import mx.boletera.mobile.ui.mapa.FaseMapa
+import mx.boletera.mobile.ui.mapa.MapaSeccion
+import mx.boletera.mobile.ui.mapa.MapaUi
+import mx.boletera.mobile.ui.mapa.ZonaMapa
+import mx.boletera.mobile.ui.mapa.asientosDeZona
+import mx.boletera.mobile.ui.mapa.construirZonas
+import mx.boletera.mobile.ui.mapa.resumenDeAsientos
 
 /**
  * Ficha del evento (ronda 2 del capataz, n.º 39 a 49): cartel con volver, compartir y guardar; fecha y
@@ -100,7 +112,8 @@ fun EventDetailScreen(
     cargando: Boolean,
     error: String?,
     onVolver: () -> Unit,
-    onApartar: (offer: OfferCard, qty: Int, accessCode: String, best: Boolean) -> Unit,
+    /** `seatIds` va lleno cuando el comprador eligió asientos en el mapa (entonces `qty` es su cantidad). */
+    onApartar: (offer: OfferCard, qty: Int, accessCode: String, best: Boolean, seatIds: List<String>) -> Unit,
     onEspera: (OfferCard) -> Unit,
     onPuntosVenta: () -> Unit = {},
     /** Abre la página del artista (slug). */
@@ -115,6 +128,11 @@ fun EventDetailScreen(
      * un callejón sin salida peor que no ofrecerlo. Para volver a mostrarlo basta pasar true.
      */
     hayPuntosVenta: Boolean = false,
+    /** El mapa del recinto (null = esta pantalla se usa sin mapa, como antes). */
+    mapaUi: MapaUi? = null,
+    /** Se pide cuando el mapa se acerca lo bastante para ver asientos: ahí se leen sus estados. */
+    onNecesitaAsientos: () -> Unit = {},
+    onReintentarAsientos: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val niveles = remember(event.offers) { agruparZonas(event.offers) }
@@ -128,13 +146,56 @@ fun EventDetailScreen(
     // La zona más barata ya viene elegida, así que comprar sigue siendo «Comprar» en dos toques.
     var abiertos by remember(event.id) { mutableStateOf(emptySet<String>()) }
     var busy by remember { mutableStateOf(false) }
+    // Mapa: asientos elegidos en él y «centra esta zona» cuando la zona se elige desde la lista.
+    var asientos by remember(event.id) { mutableStateOf<List<AsientoElegido>>(emptyList()) }
+    var enfoque by remember(event.id) { mutableStateOf<EnfoqueMapa?>(null) }
+    var pedidosDeEnfoque by remember(event.id) { mutableIntStateOf(0) }
+    val zonasMapa = remember(mapaUi?.mapa, event.offers) { mapaUi?.mapa?.let { construirZonas(it, event.offers) } }
 
     val offer = selected
     val agotado = event.offers.isEmpty() || event.offers.all { it.agotada }
     val tinta = remember(event.id, event.category) { tintaDeEvento(event.category, event.id) }
     val tope = maximoBoletos(offer)
     LaunchedEffect(tope) { if (qty > tope) qty = tope }
-    val totalPagar = ((offer?.desglose?.total ?: offer?.allInPrice) ?: 0.0) * qty
+    // Con asientos elegidos, la cantidad es la de asientos; si no, la del contador.
+    val porAsiento = asientos.isNotEmpty()
+    val cantidad = if (porAsiento) asientos.size else qty
+    val totalPagar = ((offer?.desglose?.total ?: offer?.allInPrice) ?: 0.0) * cantidad
+    // Un asiento que otra persona ya apartó o compró sale de la selección en cuanto se sabe.
+    LaunchedEffect(mapaUi?.faseAsientos, mapaUi?.asientos) {
+        val m = mapaUi ?: return@LaunchedEffect
+        if (m.faseAsientos == FaseAsientos.LISTA && asientos.isNotEmpty()) {
+            val libres = asientos.filter { m.asientos[it.id] == EstadoAsiento.DISPONIBLE }
+            if (libres.size != asientos.size) asientos = libres
+        }
+    }
+    fun abrirNivelDe(o: OfferCard) {
+        val n = niveles.firstOrNull { nv -> nv.zonas.any { it.oferta.id == o.id } } ?: return
+        if (!n.esUnaZona && n.nombre !in abiertos) abiertos = abiertos + n.nombre
+    }
+    // Lista y mapa dicen lo mismo: lo que se elige en uno se ve elegido en el otro.
+    val elegirDeLista: (OfferCard) -> Unit = { o ->
+        selected = o
+        asientos = asientosDeZona(asientos, o.id)
+        pedidosDeEnfoque += 1
+        enfoque = EnfoqueMapa(o.id, pedidosDeEnfoque)
+    }
+    val elegirDelMapa: (ZonaMapa) -> Unit = { z ->
+        z.oferta?.let { o ->
+            selected = o
+            asientos = asientosDeZona(asientos, o.id)
+            abrirNivelDe(o)
+        }
+    }
+    val elegirAsientos: (List<AsientoElegido>, ZonaMapa) -> Unit = { lista, z ->
+        asientos = lista
+        z.oferta?.let { o ->
+            if (selected?.id != o.id) {
+                selected = o
+                abrirNivelDe(o)
+            }
+        }
+    }
     val pideCodigo = error?.contains("código", ignoreCase = true) == true
 
     val compartir = {
@@ -153,7 +214,27 @@ fun EventDetailScreen(
         )
     }
 
-    val zonas: @Composable ColumnScope.() -> Unit = {
+    // El mapa (o el aviso de que no hay) va arriba de la lista; `altoMapa` null = no va en la lista (dos paneles).
+    val mapaEnLista: @Composable (Dp) -> Unit = { alto ->
+        MapaSeccion(
+            ui = mapaUi ?: MapaUi.SinMapa,
+            zonas = zonasMapa,
+            ofertaElegidaId = offer?.id,
+            asientosElegidos = asientos,
+            enfoque = enfoque,
+            maxAsientos = tope,
+            onElegirZona = elegirDelMapa,
+            onAsientos = elegirAsientos,
+            onNecesitaAsientos = onNecesitaAsientos,
+            onReintentarAsientos = onReintentarAsientos,
+            alto = alto,
+        )
+    }
+
+    val zonas: @Composable ColumnScope.(Dp?) -> Unit = { altoMapa ->
+        val slotMapa: (@Composable () -> Unit)? = if (altoMapa != null && mapaUi != null) {
+            @Composable { mapaEnLista(altoMapa) }
+        } else null
         if (agotado) {
             AvisoAgotado(onEspera = {
                 event.offers.firstOrNull()?.let(onEspera) ?: onEspera(OfferCard("", "General", null, 0.0, 0.0, 0, false))
@@ -165,7 +246,8 @@ fun EventDetailScreen(
                 abiertos = abiertos,
                 edadEvento = event.eventMinAge ?: 0,
                 onAbrir = { n -> abiertos = if (n in abiertos) abiertos - n else abiertos + n },
-                onElegir = { o -> selected = o },
+                onElegir = elegirDeLista,
+                mapa = slotMapa,
             )
             Spacer(Modifier.height(Esp.L))
             SeccionBoletos(
@@ -178,6 +260,10 @@ fun EventDetailScreen(
                 codigo = code,
                 onCodigo = { code = it },
                 pideCodigo = pideCodigo,
+                asientos = asientos,
+                hayAsientosEnMapa = zonasMapa?.zonas?.any { it.elegible && it.seccion.tieneAsientos } == true,
+                onQuitarAsiento = { a -> asientos = asientos.filter { it.id != a.id } },
+                onQuitarTodos = { asientos = emptyList() },
             )
         }
         // La reventa es la segunda opción, no compite con el botón de compra: tarjeta con contorno.
@@ -191,16 +277,17 @@ fun EventDetailScreen(
     val barra: @Composable () -> Unit = {
         if (!agotado && offer != null) {
             BarraCompra(
-                texto = if (cargando) "Apartando…" else textoComprar(qty, totalPagar),
-                resumen = "${FormatoEquipo.boletos(qty)} · ${resumenZona(niveles, offer)}",
-                lineas = lineasDesglose(offer, qty),
+                texto = if (cargando) "Apartando…" else textoComprar(cantidad, totalPagar),
+                resumen = (if (porAsiento) resumenDeAsientos(asientos) else FormatoEquipo.boletos(qty)) + " · " + resumenZona(niveles, offer),
+                lineasResumen = if (porAsiento) 4 else 2,
+                lineas = lineasDesglose(offer, cantidad),
                 error = error,
                 habilitado = !cargando && !busy,
                 cargando = cargando,
                 onComprar = {
                     if (busy || cargando) return@BarraCompra
                     busy = true
-                    onApartar(offer, qty, code, mejorLugar)
+                    onApartar(offer, cantidad, code, mejorLugar, asientos.map { it.id })
                     busy = false
                 },
             )
@@ -213,15 +300,55 @@ fun EventDetailScreen(
         val dosColumnas = maxWidth.value >= Adaptable.CORTE_MEDIA || Adaptable.dosPaneles(maxWidth.value, maxHeight.value)
         // El cartel crece con la letra para que el título de tres renglones no choque con los botones de arriba.
         val factor = escala.coerceIn(1f, 1.6f)
+        // Con mapa en dos paneles: el mapa a la izquierda, a pantalla completa, y el cartel compacto, la
+        // información, la lista de zonas y la compra a la derecha. Sin mapa del recinto queda el reparto de siempre.
+        val panelMapa = dosColumnas && !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
+        // En una columna el mapa ocupa media pantalla (entre 300 y 480 dp): se ve el recinto entero y queda lista debajo.
+        val altoMapa = (maxHeight.value * 0.5f).coerceIn(300f, 480f).dp
         ContenidoCentrado {
-            if (dosColumnas) {
+            if (panelMapa) {
+                Row(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier
+                            .weight(0.5f)
+                            .fillMaxHeight()
+                            .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+                            .padding(start = Adaptable.Margen, end = Esp.S, top = Esp.S, bottom = Esp.S),
+                    ) {
+                        MapaSeccion(
+                            ui = mapaUi ?: MapaUi.SinMapa,
+                            zonas = zonasMapa,
+                            ofertaElegidaId = offer?.id,
+                            asientosElegidos = asientos,
+                            enfoque = enfoque,
+                            maxAsientos = tope,
+                            onElegirZona = elegirDelMapa,
+                            onAsientos = elegirAsientos,
+                            onNecesitaAsientos = onNecesitaAsientos,
+                            onReintentarAsientos = onReintentarAsientos,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Column(Modifier.weight(0.5f).fillMaxHeight()) {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            FichaCartel(event, tinta, (150f * factor).dp, guardado, onVolver, onGuardar, compartir)
+                            Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S + Esp.Mini, bottom = Esp.S), content = informacion)
+                            Column(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S)) { zonas(null) }
+                        }
+                        barra()
+                    }
+                }
+            } else if (dosColumnas) {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(0.46f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         FichaCartel(event, tinta, (220f * factor).dp, guardado, onVolver, onGuardar, compartir)
                         Column(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini), content = informacion)
                     }
                     Column(Modifier.weight(0.54f).fillMaxHeight()) {
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen, vertical = Esp.M), content = zonas)
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen, vertical = Esp.M)) {
+                            // Sin mapa de recinto el aviso va arriba de la lista (el alto no se usa: solo es el aviso).
+                            zonas(if (mapaUi != null) 0.dp else null)
+                        }
                         barra()
                     }
                 }
@@ -230,7 +357,7 @@ fun EventDetailScreen(
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         FichaCartel(event, tinta, (260f * factor).dp, guardado, onVolver, onGuardar, compartir)
                         Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.S), content = informacion)
-                        Column(Modifier.padding(horizontal = Adaptable.Margen), content = zonas)
+                        Column(Modifier.padding(horizontal = Adaptable.Margen)) { zonas(if (mapaUi != null) altoMapa else null) }
                     }
                     barra()
                 }
@@ -448,7 +575,8 @@ private fun comoLlegar(ctx: Context, event: CatalogEvent) {
  * Los niveles llegan cerrados, cada uno con su resumen («Nivel 300 · 20 secciones · desde $982.80»), y se
  * abren con un toque. Un nivel con muchas secciones al mismo precio se abre como rejilla de números (301,
  * 302…) y no como veinte filas iguales. La zona más barata ya viene elegida, así que no hace falta abrir nada
- * para comprar. No hay mapa del recinto: la API no manda el plano, así que no se inventa uno.
+ * para comprar. Arriba va el mapa del recinto (`ui/mapa`), dibujado con el plano que el API manda en la ficha;
+ * mapa y lista eligen lo mismo.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -459,6 +587,8 @@ private fun SeccionZonas(
     edadEvento: Int,
     onAbrir: (String) -> Unit,
     onElegir: (OfferCard) -> Unit,
+    /** El mapa del recinto (o su aviso): va entre el título y la lista. */
+    mapa: (@Composable () -> Unit)? = null,
 ) {
     Text(
         "Elige tu zona",
@@ -466,7 +596,17 @@ private fun SeccionZonas(
         color = Marca.Tinta,
         style = Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold),
     )
-    Text("Los precios ya incluyen cargos e impuestos.", color = Marca.TintaSuave, style = Tipo.Secundario, modifier = Modifier.padding(top = 2.dp, bottom = Esp.S + Esp.Mini))
+    Text(
+        if (mapa != null) "Toca una zona del mapa o elígela en la lista. Los precios ya incluyen cargos e impuestos."
+        else "Los precios ya incluyen cargos e impuestos.",
+        color = Marca.TintaSuave,
+        style = Tipo.Secundario,
+        modifier = Modifier.padding(top = 2.dp, bottom = Esp.S + Esp.Mini),
+    )
+    if (mapa != null) {
+        mapa()
+        Spacer(Modifier.height(Esp.M))
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
         niveles.forEach { nivel ->
             key(nivel.nombre) {
@@ -660,6 +800,10 @@ private fun SeccionBoletos(
     codigo: String,
     onCodigo: (String) -> Unit,
     pideCodigo: Boolean,
+    asientos: List<AsientoElegido> = emptyList(),
+    hayAsientosEnMapa: Boolean = false,
+    onQuitarAsiento: (AsientoElegido) -> Unit = {},
+    onQuitarTodos: () -> Unit = {},
 ) {
     var verCodigo by remember { mutableStateOf(false) }
     Text(
@@ -668,6 +812,9 @@ private fun SeccionBoletos(
         color = Marca.Tinta,
         style = Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold),
     )
+    if (asientos.isNotEmpty()) {
+        AsientosElegidos(asientos, tope, onQuitarAsiento, onQuitarTodos)
+    } else {
     Row(Modifier.fillMaxWidth().padding(top = Esp.S + Esp.Mini), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Cantidad", color = Marca.Tinta, style = Tipo.Cuerpo)
@@ -704,6 +851,15 @@ private fun SeccionBoletos(
         style = Tipo.Etiqueta,
         modifier = Modifier.padding(top = Esp.S),
     )
+    if (hayAsientosEnMapa) {
+        Text(
+            "¿Prefieres elegir tus asientos? Acerca el mapa y tócalos.",
+            color = Marca.DoradoSuave,
+            style = Tipo.Etiqueta,
+            modifier = Modifier.padding(top = Esp.Mini),
+        )
+    }
+    }
     Spacer(Modifier.height(Esp.S))
     if (verCodigo || codigo.isNotBlank() || pideCodigo) {
         // El campo de la base común: Archivo, 56 dp, etiqueta que sube y borde de la piel (no el de Material suelto).
@@ -711,6 +867,53 @@ private fun SeccionBoletos(
     } else {
         TextButton(onClick = { verCodigo = true }, modifier = Modifier.heightIn(min = Alto.Toque), contentPadding = PaddingValues(horizontal = 0.dp)) {
             Text("¿Tienes un código de preventa?", color = Marca.DoradoSuave, style = Tipo.Cuerpo)
+        }
+    }
+}
+
+/** Los asientos que el comprador eligió en el mapa: cada uno se quita con un toque (48 dp de alto). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AsientosElegidos(
+    asientos: List<AsientoElegido>,
+    tope: Int,
+    onQuitar: (AsientoElegido) -> Unit,
+    onQuitarTodos: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = Esp.S + Esp.Mini)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Tus asientos", color = Marca.Tinta, style = Tipo.Cuerpo)
+                Text(
+                    "${asientos.first().zona} · ${asientos.size} de $tope",
+                    color = Marca.TintaSuave,
+                    style = Tipo.Etiqueta.tnum(),
+                )
+            }
+            TextButton(onClick = onQuitarTodos, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                Text("Quitar todos", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita())
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+            asientos.forEach { a ->
+                key(a.id) {
+                    val forma = RoundedCornerShape(12.dp)
+                    Row(
+                        Modifier
+                            .heightIn(min = Alto.Toque)
+                            .clip(forma)
+                            .background(Marca.Dorado.copy(alpha = 0.14f))
+                            .border(1.dp, Marca.Dorado, forma)
+                            .clickable(role = Role.Button, onClickLabel = "Quitar ${a.descripcion}", onClick = { onQuitar(a) })
+                            .padding(start = Esp.S + Esp.Mini, end = Esp.S),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(a.descripcion, color = Marca.Tinta, style = Tipo.Secundario.seminegrita().tnum())
+                        Spacer(Modifier.width(Esp.Mini))
+                        Icon(Icons.Filled.Close, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
         }
     }
 }
@@ -779,6 +982,8 @@ private fun BarraCompra(
     habilitado: Boolean,
     cargando: Boolean,
     onComprar: () -> Unit,
+    /** Renglones que puede ocupar el resumen (con asientos elegidos va más largo y no se corta). */
+    lineasResumen: Int = 2,
 ) {
     var verDesglose by remember { mutableStateOf(false) }
     val grande = letraGrande()
@@ -804,11 +1009,11 @@ private fun BarraCompra(
                 verticalArrangement = Arrangement.Center,
             ) {
                 if (grande) {
-                    Text(resumen, color = Marca.Tinta, style = Tipo.Secundario, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(resumen, color = Marca.Tinta, style = Tipo.Secundario, maxLines = maxOf(3, lineasResumen), overflow = TextOverflow.Ellipsis)
                     Row(Modifier.heightIn(min = Alto.Toque), verticalAlignment = Alignment.CenterVertically) { enlace() }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(resumen, color = Marca.Tinta, style = Tipo.Secundario, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(resumen, color = Marca.Tinta, style = Tipo.Secundario, modifier = Modifier.weight(1f), maxLines = lineasResumen, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.width(Esp.S))
                         enlace()
                     }

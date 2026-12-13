@@ -35,12 +35,17 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.*
+import mx.boletera.mobile.ui.mapa.FaseAsientos
+import mx.boletera.mobile.ui.mapa.FaseMapa
+import mx.boletera.mobile.ui.mapa.MapaUi
 import mx.boletera.mobile.ui.comprador.BarraComprador
 import mx.boletera.mobile.ui.comprador.RielComprador
 import mx.boletera.mobile.ui.comprador.boletosDeHoy
@@ -386,6 +391,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             ) { entry ->
                 val slug = entry.arguments?.getString("slug").orEmpty()
                 val det by vm.detalle.collectAsState()
+                val mapaUi by vm.mapa.collectAsState()
                 val guardados by vm.guardados.collectAsState()
                 val puntosDeVenta by vm.puntos.collectAsState()
                 LaunchedEffect(slug) { vm.cargarEvento(slug) }
@@ -422,11 +428,14 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             cargando = det.cargando,
                             error = det.error,
                             onVolver = { nav.popBackStack() },
-                            onApartar = { offer, qty, code, best ->
-                                vm.apartar(ev, offer, qty, code, best) {
+                            onApartar = { offer, qty, code, best, asientos ->
+                                vm.apartar(ev, offer, qty, code, best, asientos) {
                                     nav.navigate("checkout")
                                 }
                             },
+                            mapaUi = if (mapaUi.eventId == ev.id) mapaUi else MapaUi(),
+                            onNecesitaAsientos = { vm.cargarAsientos() },
+                            onReintentarAsientos = { vm.cargarAsientos(forzar = true) },
                             onEspera = { offer ->
                                 vm.unirseEspera(ev.id, offer.id) {
                                     val c = vm.cuenta.value
@@ -671,6 +680,8 @@ data class DetailState(
     val pendingQty: Int = 1,
     val pendingCode: String = "",
     val pendingBest: Boolean = true,
+    /** Asientos elegidos en el mapa (vacío = zona sin asiento fijo). */
+    val pendingSeatIds: List<String> = emptyList(),
 )
 
 data class CheckoutState(
@@ -745,6 +756,11 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     val catalogo: StateFlow<CatalogState> = _catalogo
     private val _detalle = MutableStateFlow(DetailState())
     val detalle: StateFlow<DetailState> = _detalle
+
+    /** El mapa del recinto de la ficha abierta: se lee aparte de la ficha para no frenarla (ver `prepararMapa`). */
+    private val _mapa = MutableStateFlow(MapaUi())
+    val mapa: StateFlow<MapaUi> = _mapa
+    private var asientosJob: Job? = null
     private val _checkout = MutableStateFlow(CheckoutState())
     val checkout: StateFlow<CheckoutState> = _checkout
     private val _reventa = MutableStateFlow(ResaleState())
@@ -1267,7 +1283,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         viewModelScope.launch {
             _detalle.value = DetailState(cargando = true)
             try {
-                val ev = buyer.eventBySlug(slug)
+                val conMapa = buyer.eventBySlugConMapa(slug)
+                val ev = conMapa.evento
+                prepararMapa(ev.id, conMapa.snapshot)
                 val room = runCatching { buyer.waitingRoomConfig(ev.id) }.getOrNull()
                 val gated = room?.enabled == true
                 var status: QueueStatus? = null
@@ -1322,6 +1340,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         qty: Int,
         accessCode: String,
         best: Boolean,
+        seatIds: List<String> = emptyList(),
         onOk: () -> Unit,
     ) {
         viewModelScope.launch {
@@ -1332,11 +1351,17 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 pendingQty = qty,
                 pendingCode = accessCode,
                 pendingBest = best,
+                pendingSeatIds = seatIds,
             )
             try {
                 val pass = session.queuePass(event.id)
                 val token = _detalle.value.challengeToken
-                val hold = if (best) {
+                val hold = if (seatIds.isNotEmpty()) {
+                    buyer.createSeatHold(
+                        event.id, offer.id, seatIds, accessCode.ifBlank { null },
+                        queuePass = pass, clearanceToken = token,
+                    )
+                } else if (best) {
                     buyer.createBestAvailableHold(
                         event.id, offer.id, qty, accessCode.ifBlank { null },
                         queuePass = pass, clearanceToken = token,
@@ -1374,9 +1399,74 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                         challengeError = apiEx?.message ?: "Confirma que eres una persona para continuar.",
                         pendingChallenge = apiEx?.challenge ?: parseChallengeFromBody(apiEx?.body),
                     )
+                } else if (seatIds.isNotEmpty() && (e as? ApiException)?.code == 409) {
+                    // Alguien se adelantó con uno de los asientos: se avisa en español y se vuelven a leer los estados.
+                    _detalle.value = _detalle.value.copy(
+                        cargando = false,
+                        error = "Alguien más apartó uno de esos asientos. Mira el mapa y elige otros.",
+                    )
+                    cargarAsientos(forzar = true)
                 } else {
                     _detalle.value = _detalle.value.copy(cargando = false, error = mensajeHoldError(e))
                 }
+            }
+        }
+    }
+
+    /**
+     * Lee el mapa que viene en la ficha y lo deja listo para dibujar. Se hace fuera del hilo principal (un recinto
+     * grande trae 17,600 asientos). Si es el mismo evento que ya estaba leído, se conserva y solo se vuelven a
+     * pedir los estados de asiento (la ficha se recarga al volver del pago).
+     */
+    private suspend fun prepararMapa(eventId: String, snapshot: org.json.JSONObject?) {
+        val actual = _mapa.value
+        if (actual.eventId == eventId && actual.fase == FaseMapa.LISTO) {
+            asientosJob?.cancel()
+            _mapa.value = actual.copy(faseAsientos = FaseAsientos.NINGUNA, asientos = emptyMap())
+            return
+        }
+        asientosJob?.cancel()
+        if (snapshot == null) {
+            // El evento no trae mapa: se dice de una vez, sin esqueleto, y la lista sigue sirviendo.
+            _mapa.value = MapaUi(eventId, FaseMapa.SIN_MAPA)
+            return
+        }
+        _mapa.value = MapaUi(eventId = eventId, fase = FaseMapa.CARGANDO)
+        val leido = withContext(Dispatchers.Default) { runCatching { parseMapaRecinto(snapshot) }.getOrNull() }
+        if (_mapa.value.eventId != eventId) return
+        _mapa.value = if (leido == null) MapaUi(eventId, FaseMapa.SIN_MAPA) else MapaUi(eventId, FaseMapa.LISTO, leido)
+    }
+
+    /**
+     * Pide el estado de cada asiento (libre, apartado, ocupado) en páginas de 5,000, solo cuando el comprador
+     * acerca el mapa. Sin señal queda `SIN_SENAL` y el mapa de zonas sigue sirviendo.
+     */
+    fun cargarAsientos(forzar: Boolean = false) {
+        val m = _mapa.value
+        if (m.fase != FaseMapa.LISTO || m.mapa?.tieneAsientos != true) return
+        if (!forzar && (m.faseAsientos == FaseAsientos.CARGANDO || m.faseAsientos == FaseAsientos.LISTA)) return
+        val eventId = m.eventId
+        asientosJob?.cancel()
+        asientosJob = viewModelScope.launch {
+            _mapa.value = _mapa.value.copy(faseAsientos = FaseAsientos.CARGANDO)
+            try {
+                val todos = HashMap<String, EstadoAsiento>()
+                var cursor: String? = null
+                var paginas = 0
+                do {
+                    val pagina = buyer.paginaDeAsientos(eventId, cursor)
+                    todos.putAll(pagina.estados)
+                    cursor = pagina.siguiente
+                    paginas++
+                    if (cursor != null) kotlinx.coroutines.delay(125)
+                } while (cursor != null && paginas < 30)
+                if (_mapa.value.eventId == eventId) {
+                    _mapa.value = _mapa.value.copy(faseAsientos = FaseAsientos.LISTA, asientos = todos)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (_mapa.value.eventId == eventId) _mapa.value = _mapa.value.copy(faseAsientos = FaseAsientos.SIN_SENAL)
             }
         }
     }
@@ -1421,7 +1511,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     challengeBusy = false,
                     challengeOpen = false,
                 )
-                apartar(event, offer, d.pendingQty, d.pendingCode, d.pendingBest, onOk)
+                apartar(event, offer, d.pendingQty, d.pendingCode, d.pendingBest, d.pendingSeatIds, onOk)
             } catch (e: Exception) {
                 _detalle.value = _detalle.value.copy(
                     challengeBusy = false,

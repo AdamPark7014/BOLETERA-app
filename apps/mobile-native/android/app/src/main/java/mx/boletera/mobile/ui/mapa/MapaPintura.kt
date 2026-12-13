@@ -1,0 +1,542 @@
+package mx.boletera.mobile.ui.mapa
+
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
+import mx.boletera.mobile.data.EscenarioMapa
+import mx.boletera.mobile.data.EstadoAsiento
+import mx.boletera.mobile.data.MapaRecinto
+import mx.boletera.mobile.data.TipoEscenario
+import mx.boletera.mobile.ui.Fuentes
+import mx.boletera.mobile.ui.comprador.precio
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+
+/*
+ * Todo lo que se dibuja del mapa. El cuadro de dibujo no crea objetos por zona: los trazos (Path), los
+ * pinceles y las medidas de texto se calculan una vez por mapa y se reutilizan en cada cuadro; la cámara se
+ * lee solo al dibujar, así que arrastrar o pellizcar no recompone nada (60 cuadros por segundo).
+ */
+
+internal class VarianteMedida(val capas: List<TextLayoutResult>, val medida: VarianteLetrero)
+
+/** Lo que cambia entre cuadros y no es la cámara. */
+internal class DatosDeCuadro(
+    val zonaElegida: Int,
+    val zonaPastilla: Int,
+    val elegidos: List<AsientoElegido>,
+    val idsElegidos: Set<String>,
+    val estados: Map<String, EstadoAsiento>,
+    val asientosListos: Boolean,
+)
+
+/** Resultado de colocar letreros en un cuadro (se reutiliza para el letrero del escenario). */
+internal class LetreroEscenarioColocado(val x: Float, val y: Float, val ancho: Float, val alto: Float)
+
+internal class PinturaMapa(
+    val mapa: MapaRecinto,
+    val zonas: MapaZonas,
+    private val medidor: TextMeasurer,
+    private val densidad: Density,
+    escalaLetra: Float,
+) {
+    private val d = densidad.density
+    val rutas: List<Path> = mapa.secciones.map { s ->
+        Path().apply {
+            val p = s.poligono
+            moveTo(p[0], p[1])
+            var i = 2
+            while (i < p.size) { lineTo(p[i], p[i + 1]); i += 2 }
+            close()
+        }
+    }
+
+    /** Estilo de los letreros: 12 sp (nunca menos de 11) y la letra crece con el sistema hasta 1.3 veces. */
+    private val estiloNombre = TextStyle(
+        fontFamily = Fuentes.Texto,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = (12f * escalaLetra / densidad.fontScale).sp,
+        lineHeight = (14f * escalaLetra / densidad.fontScale).sp,
+    )
+    private val estiloPrecio = estiloNombre.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
+    private val estiloEscenario = estiloNombre.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+    private val estiloNumero = estiloNombre.copy(fontWeight = FontWeight.Bold, fontSize = (11f * escalaLetra / densidad.fontScale).sp, lineHeight = (12f * escalaLetra / densidad.fontScale).sp, fontFeatureSettings = "tnum")
+    private val estiloFila = estiloNombre.copy(fontWeight = FontWeight.Bold, fontSize = (11f * escalaLetra / densidad.fontScale).sp, lineHeight = (12f * escalaLetra / densidad.fontScale).sp)
+
+    private fun medir(texto: String, estilo: TextStyle): TextLayoutResult =
+        medidor.measure(texto, estilo, maxLines = 1, constraints = Constraints(), density = densidad)
+
+    /** Las formas del letrero de cada zona, de la más completa a la más corta. */
+    val variantes: List<List<VarianteMedida>> = zonas.zonas.map { z ->
+        val relleno = 6f * d
+        val precioTxt = when {
+            z.agotada -> "Agotada"
+            z.oferta != null -> precio(z.oferta.allInPrice)
+            else -> null
+        }
+        fun forma(nombre: String, conPrecio: Boolean): VarianteMedida {
+            val capas = buildList {
+                add(medir(nombre, estiloNombre))
+                if (conPrecio && precioTxt != null) add(medir(precioTxt, estiloPrecio))
+            }
+            val ancho = capas.maxOf { it.size.width.toFloat() } + relleno
+            val alto = capas.sumOf { it.size.height } + relleno * 0.5f
+            return VarianteMedida(capas, VarianteLetrero(capas.map { it.layoutInput.text.text }, ancho, alto))
+        }
+        buildList {
+            if (precioTxt != null) add(forma(z.nombre, true))
+            add(forma(z.nombre, false))
+            if (z.nombreCorto != z.nombre) {
+                if (precioTxt != null) add(forma(z.nombreCorto, true))
+                add(forma(z.nombreCorto, false))
+            }
+        }
+    }
+
+    private val medidas: List<List<VarianteLetrero>> = variantes.map { v -> v.map { it.medida } }
+
+    private val etiquetaEscenario: TextLayoutResult? = mapa.escenario?.let {
+        medir(if (it.tipo == TipoEscenario.CANCHA) "CANCHA" else "ESCENARIO", estiloEscenario)
+    }
+    private val etiquetaFlecha: TextLayoutResult? = mapa.escenario?.let {
+        medir(if (it.tipo == TipoEscenario.CANCHA) "Cancha" else "Escenario", estiloNombre)
+    }
+
+    // ── Escenario o cancha ──
+    private val escenario: EscenarioMapa? = mapa.escenario
+    private val rutaEscenario: Path? = escenario?.let { e ->
+        Path().apply {
+            addRoundRect(RoundRect(Rect(e.x, e.y, e.x + e.ancho, e.y + e.fondo), CornerRadius(min(e.ancho, e.fondo) * 0.08f)))
+        }
+    }
+    private val brushEscenario: Brush? = escenario?.let { e ->
+        if (e.tipo == TipoEscenario.CANCHA) {
+            Brush.verticalGradient(listOf(Color(0xFF2A5B45), Color(0xFF173B2C)), startY = e.y, endY = e.y + e.fondo)
+        } else {
+            Brush.verticalGradient(listOf(Color(0xFFD8C09A), Color(0xFF8C7554)), startY = e.y, endY = e.y + e.fondo)
+        }
+    }
+
+    /** Cono de luz del escenario hacia la grada: dice de qué lado está el frente sin escribir una palabra. */
+    private val cono: Path? = escenario?.let { e ->
+        val conAsientos = mapa.secciones.filter { it.tieneAsientos }.ifEmpty { mapa.secciones }
+        val cx = conAsientos.map { it.cx }.average().toFloat()
+        val cy = conAsientos.map { it.cy }.average().toFloat()
+        val dx = cx - e.cx
+        val dy = cy - e.cy
+        val largo = max(mapa.limites.ancho, mapa.limites.alto)
+        // Escenario en medio de la grada (en redondo): no hay frente que marcar.
+        if (hypot(dx, dy) < largo * 0.12f || e.tipo == TipoEscenario.CANCHA) null
+        else Path().apply {
+            val alcance = largo * 0.42f
+            if (abs(dy) >= abs(dx)) {
+                val y0 = if (dy > 0) e.y + e.fondo else e.y
+                val y1 = y0 + (if (dy > 0) alcance else -alcance)
+                moveTo(e.x, y0); lineTo(e.x + e.ancho, y0)
+                lineTo(e.x + e.ancho * 1.55f, y1); lineTo(e.x - e.ancho * 0.55f, y1)
+            } else {
+                val x0 = if (dx > 0) e.x + e.ancho else e.x
+                val x1 = x0 + (if (dx > 0) alcance else -alcance)
+                moveTo(x0, e.y); lineTo(x0, e.y + e.fondo)
+                lineTo(x1, e.y + e.fondo * 1.55f); lineTo(x1, e.y - e.fondo * 0.55f)
+            }
+            close()
+        }
+    }
+    private val brushCono: Brush? = escenario?.let { e ->
+        val conAsientos = mapa.secciones.filter { it.tieneAsientos }.ifEmpty { mapa.secciones }
+        val cx = conAsientos.map { it.cx }.average().toFloat()
+        val cy = conAsientos.map { it.cy }.average().toFloat()
+        val dx = cx - e.cx
+        val dy = cy - e.cy
+        val alcance = max(mapa.limites.ancho, mapa.limites.alto) * 0.42f
+        val colores = listOf(Color(0xFFC4A882).copy(alpha = 0.26f), Color(0xFFC4A882).copy(alpha = 0f))
+        if (abs(dy) >= abs(dx)) {
+            val y0 = if (dy > 0) e.y + e.fondo else e.y
+            Brush.verticalGradient(colores, startY = y0, endY = y0 + (if (dy > 0) alcance else -alcance))
+        } else {
+            val x0 = if (dx > 0) e.x + e.ancho else e.x
+            Brush.horizontalGradient(colores, startX = x0, endX = x0 + (if (dx > 0) alcance else -alcance))
+        }
+    }
+
+    private val mayorCantidad = mapa.secciones.maxOfOrNull { it.asientos?.cantidad ?: 0 } ?: 0
+    private val bufLibres = FloatArray(mayorCantidad * 2)
+    private val bufOcupados = FloatArray(mayorCantidad * 2)
+    private val bufApartados = FloatArray(mayorCantidad * 2)
+    private val bufDesconocidos = FloatArray(mayorCantidad * 2)
+    private val bufElegidos = FloatArray(16 * 2)
+
+    private val pincelPuntos = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+
+    private val fondo = Color(PaletaMapa.FONDO)
+
+    /** Posición en pantalla de un punto del mapa. */
+    private fun sx(c: Camara, x: Float, w: Float) = mundoAPantallaX(c, x, w)
+    private fun sy(c: Camara, y: Float, h: Float) = mundoAPantallaY(c, y, h)
+
+    fun pintar(scope: DrawScope, cam: Camara, w: Float, h: Float, datos: DatosDeCuadro) {
+        with(scope) { pintarInterno(cam, w, h, datos) }
+    }
+
+    private fun suavizar(t: Float): Float {
+        val x = t.coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
+    }
+
+    private fun DrawScope.pintarInterno(cam: Camara, w: Float, h: Float, datos: DatosDeCuadro) {
+        val s = cam.escala
+        val visible = rectVisible(cam, w, h)
+        val margenMundo = 4f * d / s
+        val ventana = Rect(visible.minX - margenMundo, visible.minY - margenMundo, visible.maxX + margenMundo, visible.maxY + margenMundo)
+        val pasoPx = mapa.pasoAsiento * s
+        val t = if (mapa.tieneAsientos) suavizar((pasoPx - ReglasCamara.ASIENTO_VISIBLE_DP * d) / (9f * d)) else 0f
+        val hayElegida = datos.zonaElegida >= 0 || datos.zonaPastilla >= 0
+
+        // Fondo: un resplandor suave en el centro para que el recinto «flote» y no se pierda en el negro.
+        drawRect(
+            Brush.radialGradient(
+                listOf(Color(0xFF151413), Color(0xFF080808), fondo),
+                center = Offset(w / 2f, h / 2f),
+                radius = max(w, h) * 0.75f,
+            ),
+        )
+
+        withTransform({
+            translate(w / 2f - s * cam.cx, h / 2f - s * cam.cy)
+            scale(s, s, Offset.Zero)
+        }) {
+            // Cono de luz y escenario.
+            val rutaCono = cono
+            if (rutaCono != null && brushCono != null) drawPath(rutaCono, brushCono)
+            val e = escenario
+            if (e != null && rutaEscenario != null && brushEscenario != null) {
+                translate(0f, 3f * d / s) { drawPath(rutaEscenario, Color.Black.copy(alpha = 0.6f)) }
+                drawPath(rutaEscenario, brushEscenario)
+                drawPath(rutaEscenario, Color.White.copy(alpha = 0.35f), style = Stroke(width = 1.2f * d / s))
+                if (e.tipo == TipoEscenario.CANCHA) lineasDeCancha(e, s)
+            }
+
+            // Sombras por nivel: los niveles altos «flotan» más sobre el fondo.
+            zonas.zonas.forEachIndexed { i, z ->
+                if (!enVentana(z, ventana)) return@forEachIndexed
+                val profundidad = (1.6f + z.seccion.orden * 1.1f).coerceAtMost(6f) * d
+                translate(0f, profundidad / s) {
+                    drawPath(rutas[i], Color.Black.copy(alpha = 0.55f))
+                }
+            }
+
+            // Relleno de cada zona. Con los asientos a la vista el relleno baja para que ellos se lean.
+            zonas.zonas.forEachIndexed { i, z ->
+                if (!enVentana(z, ventana) || i == datos.zonaElegida) return@forEachIndexed
+                val atenuar = if (hayElegida && z.elegible) 0.8f else 1f
+                val conAsientos = if (z.seccion.tieneAsientos) 1f - 0.74f * t else 1f
+                drawPath(rutas[i], Color(z.relleno).copy(alpha = atenuar * conAsientos))
+            }
+            // Trama de las agotadas: rayas diagonales, para que no dependa solo del color.
+            zonas.zonas.forEachIndexed { i, z ->
+                if (!enVentana(z, ventana) || !z.agotada) return@forEachIndexed
+                trama(rutas[i], z, ventana, s)
+            }
+            // Contornos.
+            zonas.zonas.forEachIndexed { i, z ->
+                if (!enVentana(z, ventana) || i == datos.zonaElegida) return@forEachIndexed
+                val alfa = if (z.elegible) 0.95f else 0.8f
+                drawPath(
+                    rutas[i], Color(z.borde).copy(alpha = alfa * (if (z.seccion.tieneAsientos) 1f - 0.35f * t else 1f)),
+                    style = Stroke(width = 1.1f * d / s, join = StrokeJoin.Round),
+                )
+            }
+            // La zona elegida, encima de todo: relleno entero, halo y contorno dorado.
+            if (datos.zonaElegida in zonas.zonas.indices) {
+                val z = zonas.zonas[datos.zonaElegida]
+                val ruta = rutas[datos.zonaElegida]
+                drawPath(ruta, Color(z.relleno).copy(alpha = 1f - 0.72f * t * (if (z.seccion.tieneAsientos) 1f else 0f)))
+                drawPath(ruta, Color(PaletaMapa.ELEGIDA).copy(alpha = 0.22f), style = Stroke(width = 9f * d / s, join = StrokeJoin.Round))
+                drawPath(ruta, Color(PaletaMapa.ELEGIDA), style = Stroke(width = 2.6f * d / s, join = StrokeJoin.Round))
+            }
+        }
+
+        // ── Asientos (en pantalla, para que midan lo mismo con cualquier zoom) ──
+        if (mapa.tieneAsientos && pasoPx >= ReglasCamara.ASIENTO_VISIBLE_DP * d) {
+            asientos(cam, w, h, pasoPx, ventana, datos)
+        }
+        // Los asientos elegidos se ven siempre, aunque el mapa esté alejado.
+        asientosElegidos(cam, w, h, pasoPx, datos)
+
+        // ── Letreros ──
+        letreros(cam, w, h, t, datos)
+    }
+
+    private fun enVentana(z: ZonaMapa, v: Rect): Boolean {
+        val l = z.seccion.limites
+        return l.maxX >= v.left && l.minX <= v.right && l.maxY >= v.top && l.minY <= v.bottom
+    }
+
+    private fun DrawScope.lineasDeCancha(e: EscenarioMapa, s: Float) {
+        val linea = Color.White.copy(alpha = 0.55f)
+        val trazo = Stroke(width = 1.4f * d / s)
+        val m = min(e.ancho, e.fondo) * 0.05f
+        drawRect(linea, Offset(e.x + m, e.y + m), Size(e.ancho - 2 * m, e.fondo - 2 * m), style = trazo)
+        if (e.fondo >= e.ancho) {
+            drawLine(linea, Offset(e.x + m, e.cy), Offset(e.x + e.ancho - m, e.cy), strokeWidth = 1.4f * d / s)
+        } else {
+            drawLine(linea, Offset(e.cx, e.y + m), Offset(e.cx, e.y + e.fondo - m), strokeWidth = 1.4f * d / s)
+        }
+        drawCircle(linea, radius = min(e.ancho, e.fondo) * 0.17f, center = Offset(e.cx, e.cy), style = trazo)
+    }
+
+    private fun DrawScope.trama(ruta: Path, z: ZonaMapa, ventana: Rect, s: Float) {
+        val l = z.seccion.limites
+        val x0 = max(l.minX, ventana.left)
+        val x1 = min(l.maxX, ventana.right)
+        val y0 = max(l.minY, ventana.top)
+        val y1 = min(l.maxY, ventana.bottom)
+        if (x1 <= x0 || y1 <= y0) return
+        val paso = 7f * d / s
+        val alto = y1 - y0
+        val color = Color(PaletaMapa.AGOTADA_BORDE)
+        val grosor = 1.2f * d / s
+        val total = ((x1 - x0 + alto) / paso).toInt()
+        if (total > 400) return
+        clipPath(ruta) {
+            var k = 0
+            while (k <= total) {
+                val x = x0 - alto + k * paso
+                drawLine(color, Offset(x, y1), Offset(x + alto, y0), strokeWidth = grosor)
+                k++
+            }
+        }
+    }
+
+    private fun DrawScope.asientos(cam: Camara, w: Float, h: Float, pasoPx: Float, ventana: Rect, datos: DatosDeCuadro) {
+        val diametro = (pasoPx * 0.74f).coerceAtLeast(2.4f * d)
+        val margen = diametro
+        val nativo = drawContext.canvas.nativeCanvas
+        val ocupado = Color(0xFF2E2E2E).toArgb()
+        val apartado = Color(0xFFE6C07B).copy(alpha = 0.5f).toArgb()
+        pincelPuntos.strokeWidth = diametro
+        val verNumeros = pasoPx >= 26f * d
+        val verFilas = pasoPx >= ReglasCamara.ASIENTO_TOCABLE_DP * d
+        zonas.zonas.forEachIndexed { i, z ->
+            val a = z.seccion.asientos ?: return@forEachIndexed
+            if (!enVentana(z, ventana)) return@forEachIndexed
+            var nl = 0; var no = 0; var na = 0; var nd = 0
+            for (k in 0 until a.cantidad) {
+                val px = sx(cam, a.xs[k], w)
+                if (px < -margen || px > w + margen) continue
+                val py = sy(cam, a.ys[k], h)
+                if (py < -margen || py > h + margen) continue
+                if (a.ids[k] in datos.idsElegidos) continue // se dibujan aparte, encima
+                if (!z.elegible) {
+                    bufOcupados[no++] = px; bufOcupados[no++] = py
+                    continue
+                }
+                when (if (datos.asientosListos) datos.estados[a.ids[k]] else null) {
+                    EstadoAsiento.DISPONIBLE -> { bufLibres[nl++] = px; bufLibres[nl++] = py }
+                    EstadoAsiento.APARTADO -> { bufApartados[na++] = px; bufApartados[na++] = py }
+                    EstadoAsiento.VENDIDO -> { bufOcupados[no++] = px; bufOcupados[no++] = py }
+                    null -> {
+                        if (datos.asientosListos) { bufOcupados[no++] = px; bufOcupados[no++] = py }
+                        else { bufDesconocidos[nd++] = px; bufDesconocidos[nd++] = py }
+                    }
+                }
+            }
+            if (no > 0) { pincelPuntos.color = ocupado; nativo.drawPoints(bufOcupados, 0, no, pincelPuntos) }
+            if (na > 0) { pincelPuntos.color = apartado; nativo.drawPoints(bufApartados, 0, na, pincelPuntos) }
+            if (nd > 0) {
+                pincelPuntos.color = Color(z.borde).copy(alpha = 0.45f).toArgb()
+                nativo.drawPoints(bufDesconocidos, 0, nd, pincelPuntos)
+            }
+            if (nl > 0) { pincelPuntos.color = Color(z.borde).toArgb(); nativo.drawPoints(bufLibres, 0, nl, pincelPuntos) }
+
+            if (verNumeros && z.elegible) numerosDeSeccion(z, a, cam, w, h, margen, datos)
+            if (verFilas) {
+                for (f in a.letrerosDeFila) {
+                    val px = sx(cam, f.x, w)
+                    val py = sy(cam, f.y, h)
+                    if (px < 0f || px > w || py < 0f || py > h) continue
+                    val capa = medirCacheado(f.etiqueta, estiloFila)
+                    drawText(capa, Color(0xFFB8B0A4), Offset(px - capa.size.width / 2f, py - capa.size.height / 2f))
+                }
+            }
+        }
+    }
+
+    private fun DrawScope.numerosDeSeccion(z: ZonaMapa, a: mx.boletera.mobile.data.AsientosMapa, cam: Camara, w: Float, h: Float, margen: Float, datos: DatosDeCuadro) {
+        val tinta = Color(tintaSobre(z.borde))
+        for (k in 0 until a.cantidad) {
+            if (a.ids[k] in datos.idsElegidos) continue
+            if (datos.asientosListos && datos.estados[a.ids[k]] != EstadoAsiento.DISPONIBLE) continue
+            val px = sx(cam, a.xs[k], w)
+            if (px < -margen || px > w + margen) continue
+            val py = sy(cam, a.ys[k], h)
+            if (py < -margen || py > h + margen) continue
+            val capa = medirCacheado(a.numeros[k], estiloNumero)
+            drawText(capa, tinta, Offset(px - capa.size.width / 2f, py - capa.size.height / 2f))
+        }
+    }
+
+    private val cache = HashMap<String, TextLayoutResult>()
+    private fun medirCacheado(texto: String, estilo: TextStyle): TextLayoutResult =
+        cache.getOrPut("${estilo.fontSize.value}|$texto") { medir(texto, estilo) }
+
+    private fun DrawScope.asientosElegidos(cam: Camara, w: Float, h: Float, pasoPx: Float, datos: DatosDeCuadro) {
+        if (datos.elegidos.isEmpty()) return
+        val radio = max(pasoPx * 0.46f, 5f * d)
+        val oro = Color(PaletaMapa.ELEGIDA)
+        for (e in datos.elegidos) {
+            val px = sx(cam, e.x, w)
+            val py = sy(cam, e.y, h)
+            if (px < -radio * 2 || px > w + radio * 2 || py < -radio * 2 || py > h + radio * 2) continue
+            drawCircle(Color.Black.copy(alpha = 0.6f), radio + 3.5f * d, Offset(px, py + 1.5f * d))
+            drawCircle(oro, radio + 2.5f * d, Offset(px, py), style = Stroke(width = 2f * d))
+            drawCircle(Color(0xFFC4A882), radio, Offset(px, py))
+            if (radio >= 9f * d) {
+                val capa = medirCacheado(e.numero, estiloNumero)
+                drawText(capa, Color(PaletaMapa.TINTA_OSCURA), Offset(px - capa.size.width / 2f, py - capa.size.height / 2f))
+            }
+        }
+    }
+
+    /** Letreros de zona y del escenario, más la flecha hacia el escenario cuando se salió del marco. */
+    private fun DrawScope.letreros(cam: Camara, w: Float, h: Float, t: Float, datos: DatosDeCuadro) {
+        val reservas = ArrayList<ReservaLetrero>(2)
+
+        // Escenario: su nombre va encima del escenario, con una placa oscura para leerse sobre cualquier cosa.
+        val e = escenario
+        if (e != null && etiquetaEscenario != null && etiquetaFlecha != null) {
+            val x0 = sx(cam, e.x, w); val x1 = sx(cam, e.x + e.ancho, w)
+            val y0 = sy(cam, e.y, h); val y1 = sy(cam, e.y + e.fondo, h)
+            val dentro = x1 >= 0f && x0 <= w && y1 >= 0f && y0 <= h
+            if (dentro) {
+                val cx = ((x0 + x1) / 2f).coerceIn(0f, w)
+                val cy = ((y0 + y1) / 2f).coerceIn(0f, h)
+                val tw = etiquetaEscenario.size.width.toFloat()
+                val th = etiquetaEscenario.size.height.toFloat()
+                val ancho = tw + 12f * d
+                val alto = th + 6f * d
+                val px = (cx - ancho / 2f).coerceIn(2f * d, max(2f * d, w - ancho - 2f * d))
+                val py = (cy - alto / 2f).coerceIn(2f * d, max(2f * d, h - alto - 2f * d))
+                drawRoundRect(Color.Black.copy(alpha = 0.72f), Offset(px, py), Size(ancho, alto), CornerRadius(alto / 2f))
+                drawRoundRect(Color(0xFFC4A882).copy(alpha = 0.7f), Offset(px, py), Size(ancho, alto), CornerRadius(alto / 2f), style = Stroke(1f * d))
+                drawText(etiquetaEscenario, Color(0xFFF1E2C6), Offset(px + 6f * d, py + 3f * d))
+                reservas += ReservaLetrero(px + ancho / 2f, py + alto / 2f, ancho, alto)
+            } else {
+                flechaAlEscenario(cam, w, h, e)
+            }
+        }
+
+        if (t >= 0.55f) return // con los asientos a la vista, los nombres de zona estorban: los dice la pastilla.
+
+        val frame = Rect(0f, 0f, w, h)
+        val candidatos = ArrayList<CandidatoLetrero>(zonas.zonas.size)
+        zonas.zonas.forEachIndexed { i, z ->
+            val l = z.seccion.limites
+            val x0 = sx(cam, l.minX, w); val x1 = sx(cam, l.maxX, w)
+            val y0 = sy(cam, l.minY, h); val y1 = sy(cam, l.maxY, h)
+            val vx0 = max(x0, 0f); val vx1 = min(x1, w)
+            val vy0 = max(y0, 0f); val vy1 = min(y1, h)
+            if (vx1 - vx0 < 14f * d || vy1 - vy0 < 12f * d) return@forEachIndexed
+            var cx = sx(cam, z.seccion.cx, w)
+            var cy = sy(cam, z.seccion.cy, h)
+            if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1 || !frame.contains(Offset(cx, cy))) {
+                cx = (vx0 + vx1) / 2f; cy = (vy0 + vy1) / 2f
+            }
+            val wx = pantallaAMundoX(cam, cx, w)
+            val wy = pantallaAMundoY(cam, cy, h)
+            if (!puntoEnPoligono(wx, wy, z.seccion.poligono)) return@forEachIndexed
+            val areaPx = (vx1 - vx0) * (vy1 - vy0)
+            val prioridad = (if (i == datos.zonaElegida) 1000f else 0f) +
+                (if (i == datos.zonaPastilla) 500f else 0f) +
+                (if (z.elegible) 200f else 0f) +
+                min(areaPx / (d * d) / 40f, 150f)
+            candidatos += CandidatoLetrero(i.toString(), cx, cy, prioridad, vx1 - vx0, vy1 - vy0, medidas[i])
+        }
+        val puestos = colocarLetreros(candidatos, w, h, reservas, separacion = 3f * d, margenMarco = 2f * d)
+        for (p in puestos) {
+            val i = p.clave.toInt()
+            val z = zonas.zonas[i]
+            val v = variantes[i][p.variante]
+            var y = p.y - v.medida.alto / 2f + 2f * d
+            val color = Color(z.tinta).copy(alpha = if (z.elegible) 1f else 0.78f)
+            for (capa in v.capas) {
+                drawText(capa, color, Offset(p.x - capa.size.width / 2f, y))
+                y += capa.size.height
+            }
+        }
+    }
+
+    /** Una flecha en el borde del marco que apunta al escenario cuando no se ve («Escenario»). */
+    private fun DrawScope.flechaAlEscenario(cam: Camara, w: Float, h: Float, e: EscenarioMapa) {
+        val capa = etiquetaFlecha ?: return
+        val ex = sx(cam, e.cx, w)
+        val ey = sy(cam, e.cy, h)
+        val cx = w / 2f
+        val cy = h / 2f
+        val ang = atan2(ey - cy, ex - cx)
+        val ancho = capa.size.width + 28f * d
+        val alto = capa.size.height + 10f * d
+        // Punto del borde del marco en esa dirección, con el rótulo adentro.
+        val mx = w / 2f - ancho / 2f - 6f * d
+        val my = h / 2f - alto / 2f - 6f * d
+        val dx = kotlin.math.cos(ang)
+        val dy = kotlin.math.sin(ang)
+        val k = min(if (abs(dx) < 1e-4f) Float.MAX_VALUE else mx / abs(dx), if (abs(dy) < 1e-4f) Float.MAX_VALUE else my / abs(dy))
+        val px = cx + dx * k
+        val py = cy + dy * k
+        drawRoundRect(Color.Black.copy(alpha = 0.78f), Offset(px - ancho / 2f, py - alto / 2f), Size(ancho, alto), CornerRadius(alto / 2f))
+        drawRoundRect(Color(0xFFC4A882).copy(alpha = 0.8f), Offset(px - ancho / 2f, py - alto / 2f), Size(ancho, alto), CornerRadius(alto / 2f), style = Stroke(1f * d))
+        drawText(capa, Color(0xFFF1E2C6), Offset(px - ancho / 2f + 20f * d, py - capa.size.height / 2f))
+        // Triángulo que apunta hacia el escenario.
+        val tx = px - ancho / 2f + 11f * d
+        val punta = Path().apply {
+            val r = 5f * d
+            moveTo(tx + dx * r, py + dy * r)
+            lineTo(tx - dy * r * 0.8f - dx * r * 0.5f, py + dx * r * 0.8f - dy * r * 0.5f)
+            lineTo(tx + dy * r * 0.8f - dx * r * 0.5f, py - dx * r * 0.8f - dy * r * 0.5f)
+            close()
+        }
+        drawPath(punta, Color(0xFFC4A882))
+    }
+
+    /** Punto de la pantalla donde se ancla la pastilla de una zona: su centro, o el centro de lo que se ve de ella. */
+    fun anclaDeZona(i: Int, cam: Camara, w: Float, h: Float): Offset {
+        val z = zonas.zonas[i]
+        val l = z.seccion.limites
+        val x0 = max(sx(cam, l.minX, w), 0f); val x1 = min(sx(cam, l.maxX, w), w)
+        val y0 = max(sy(cam, l.minY, h), 0f); val y1 = min(sy(cam, l.maxY, h), h)
+        var cx = sx(cam, z.seccion.cx, w)
+        var cy = sy(cam, z.seccion.cy, h)
+        if (cx < x0 || cx > x1 || cy < y0 || cy > y1) { cx = (x0 + x1) / 2f; cy = (y0 + y1) / 2f }
+        return Offset(cx.coerceIn(0f, w), cy.coerceIn(0f, h))
+    }
+}
