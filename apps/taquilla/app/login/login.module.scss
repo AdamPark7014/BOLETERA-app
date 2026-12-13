@@ -11,7 +11,7 @@
   align-items: center;
   gap: 16px;
   min-height: 66px;
-  padding: 8px 22px;
+  padding: 8px 24px;
   background: var(--ink, #000);
   border-bottom: 1px solid var(--line, #26262a);
   position: relative;
@@ -25,7 +25,7 @@
 
 .wordmark {
   margin: 0;
-  font-weight: 560;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -41,7 +41,7 @@
   align-items: center;
   gap: 8px;
   height: 44px;
-  padding-inline: 14px;
+  padding-inline: 16px;
   border: 1px solid var(--line-strong, #34343a);
   border-radius: var(--r-pill, 999px);
   background: transparent;

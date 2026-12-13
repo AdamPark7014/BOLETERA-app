@@ -985,7 +985,51 @@ export class VenueLayoutService {
   /**
    * Org-wide egress health: one summary row per venue with an active layout.
    */
-  async getEgressOverview(organizationId: string): Promise<{
+  /**
+   * El cálculo de salida recorre todas las butacas de todos los recintos (≈18 s con 57 mil butacas): se guarda
+   * por organización y solo se rehace cuando cambia algún plano activo o un recinto.
+   */
+  private readonly egressOverviewCache = new Map<
+    string,
+    {
+      key: string;
+      at: number;
+      value: Awaited<ReturnType<VenueLayoutService['computeEgressOverview']>>;
+    }
+  >();
+
+  async getEgressOverview(
+    organizationId: string
+  ): Promise<Awaited<ReturnType<VenueLayoutService['computeEgressOverview']>>> {
+    const stamps = await this.prisma.venue.findMany({
+      where: { organizationId },
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        updatedAt: true,
+        layouts: {
+          where: { isActive: true },
+          orderBy: { updatedAt: 'desc' },
+          take: 1,
+          select: { id: true, updatedAt: true },
+        },
+      },
+    });
+    const key = stamps
+      .map((venue) => {
+        const layout = venue.layouts[0];
+        return `${venue.id}:${venue.updatedAt.getTime()}:${layout?.id ?? '-'}:${layout?.updatedAt.getTime() ?? 0}`;
+      })
+      .join('|');
+    const hit = this.egressOverviewCache.get(organizationId);
+    // Además vence a los 5 minutos, por si un guardado de butacas no movió la fecha del plano.
+    if (hit && hit.key === key && Date.now() - hit.at < 5 * 60_000) return hit.value;
+    const value = await this.computeEgressOverview(organizationId);
+    this.egressOverviewCache.set(organizationId, { key, at: Date.now(), value });
+    return value;
+  }
+
+  private async computeEgressOverview(organizationId: string): Promise<{
     generatedAt: string;
     venues: Array<EgressReportSummaryRow & { venueId: string; layoutId: string | null }>;
     counts: { ok: number; warn: number; critical: number; noNetwork: number; empty: number };

@@ -54,13 +54,9 @@
 
 .title {
   @include bt.headline(96px);
-  line-height: 0.86;
+  line-height: 0.95;
 
   overflow-wrap: anywhere;
-
-  @include bt.phone {
-    font-size: 44px;
-  }
 }
 
 .body {

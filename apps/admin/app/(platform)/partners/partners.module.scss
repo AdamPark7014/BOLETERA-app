@@ -310,7 +310,7 @@
   dd {
     margin: 0.2rem 0 0;
     font-size: var(--bl-text-sm);
-    font-weight: 500;
+    font-weight: 600;
   }
 
   @media (max-width: 420px) {
@@ -349,5 +349,5 @@
   gap: var(--bl-space-1-5);
   color: var(--bl-success-text);
   font-size: var(--bl-text-xs);
-  font-weight: 650;
+  font-weight: 600;
 }

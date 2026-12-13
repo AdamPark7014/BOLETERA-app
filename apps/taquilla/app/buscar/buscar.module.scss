@@ -84,7 +84,7 @@
   display: inline-flex;
   align-items: center;
   height: 26px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: var(--r-pill, 999px);
   border: 1px solid var(--line-strong);
   font-size: 18px;
@@ -162,7 +162,7 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 12px;
     align-items: center;
-    padding: 10px 12px;
+    padding: 12px 12px;
     border: 1px solid var(--line);
     border-radius: var(--r-s);
     background: var(--ink-sunken);

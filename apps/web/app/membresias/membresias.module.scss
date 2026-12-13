@@ -175,16 +175,12 @@
 
 .heroTitle {
   @include bt.headline(96px);
-  line-height: 0.86;
-
-  @include bt.phone {
-    font-size: 56px;
-  }
+  line-height: 0.95;
 }
 
 .heroLead {
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.5;
   color: #e8e3dc;
 }

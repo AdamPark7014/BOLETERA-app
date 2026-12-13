@@ -101,7 +101,17 @@ export function EventPicker({
                 >
                   <span className={styles.thumb}>
                     <StageArt seed={row.id} fade={false} />
-                    <img src={stockImageForCategory(row.category, row.title)} alt="" />
+                    <img
+                      src={stockImageForCategory(row.category, row.title).replace(
+                        'w=1400',
+                        'w=160'
+                      )}
+                      alt=""
+                      width={56}
+                      height={56}
+                      loading="lazy"
+                      decoding="async"
+                    />
                   </span>
                   <span className={styles.eventText}>
                     <strong>{row.title}</strong>

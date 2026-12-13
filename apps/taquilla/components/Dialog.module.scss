@@ -140,7 +140,7 @@
   background: #f3f0e8 !important;
   color: #0b0b0c !important;
   border-color: transparent !important;
-  font-weight: 560 !important;
+  font-weight: 600 !important;
   box-shadow: none !important;
 
   &:hover:not(:disabled) {
@@ -175,7 +175,7 @@
 
 .who {
   display: block;
-  margin-top: 6px;
+  margin-top: 8px;
   color: var(--text, #fff);
   font-weight: 600;
 }

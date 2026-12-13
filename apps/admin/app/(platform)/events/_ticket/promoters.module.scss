@@ -31,7 +31,7 @@
 
 .field {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   font-size: 14px;
   span {
     color: var(--text-secondary);
@@ -54,7 +54,7 @@
 .primary,
 .secondary {
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 20px;
   border-radius: 10px;
   font: inherit;
   font-weight: 600;
@@ -84,7 +84,7 @@
 .creds {
   margin: 0;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   dt {
     font-size: 14px;
     color: var(--text-secondary);
@@ -109,9 +109,9 @@
   li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto auto;
-    gap: 14px;
+    gap: 16px;
     align-items: center;
-    padding: 10px 0;
+    padding: 12px 0;
     border-top: 1px solid var(--line);
     @media (max-width: 640px) {
       grid-template-columns: minmax(0, 1fr);

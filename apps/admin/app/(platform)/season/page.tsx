@@ -547,6 +547,7 @@ function PassCards({
       <Card name="Nombre del abono" value={text(draft.name)} effect="Nombre." editing={canEdit}>
         <Field
           label="Nombre del abono"
+          autoComplete="off"
           value={draft.name}
           onChange={(event) => set('name', event.target.value)}
         />

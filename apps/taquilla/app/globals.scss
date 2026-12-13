@@ -132,3 +132,7 @@ select {
 .bt-app [class*='SegmentedControl-module'][class*='group'] {
   gap: 8px;
 }
+
+:root {
+  --ticket-state-body: 18px;
+}

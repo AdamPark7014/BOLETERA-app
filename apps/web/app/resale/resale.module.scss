@@ -61,7 +61,7 @@
   background: var(--text);
   color: var(--ink);
   font: var(--body);
-  font-weight: 560;
+  font-weight: 600;
   text-decoration: none;
 
   &:hover {
@@ -100,7 +100,7 @@
 
   strong {
     color: var(--text);
-    font-weight: 560;
+    font-weight: 600;
   }
 
   span {
@@ -120,7 +120,7 @@
   h2 {
     margin: 0;
     font: var(--title);
-    font-weight: 560;
+    font-weight: 600;
     color: var(--text);
   }
 
@@ -142,7 +142,7 @@
 
   strong {
     color: var(--text);
-    font-weight: 560;
+    font-weight: 600;
   }
 
   p {
@@ -184,7 +184,7 @@
   h3 {
     margin: 0;
     font: var(--body-lg);
-    font-weight: 560;
+    font-weight: 600;
     color: var(--text);
     overflow-wrap: anywhere;
   }
@@ -233,7 +233,7 @@
   border-top: 1px solid var(--line);
   color: var(--text);
   font: var(--body);
-  font-weight: 560;
+  font-weight: 600;
 
   strong {
     font: var(--money);

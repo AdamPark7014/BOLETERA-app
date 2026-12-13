@@ -43,7 +43,7 @@ $danger: var(--bl-danger-text);
   border: 1px solid $ink;
   border-radius: var(--bl-radius-md);
   font-size: var(--bl-text-md);
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   text-decoration: none;
   transition:
@@ -251,7 +251,7 @@ $danger: var(--bl-danger-text);
     gap: var(--bl-space-1-5);
     font-size: var(--bl-text-sm);
     color: $ink-soft;
-    font-weight: 500;
+    font-weight: 600;
     grid-column: span 1;
 
     input,
@@ -293,7 +293,7 @@ $danger: var(--bl-danger-text);
     cursor: pointer;
     border-bottom: 2px solid transparent;
     margin-bottom: -1px;
-    font-weight: 500;
+    font-weight: 600;
     transition: color 0.15s;
 
     &:hover {

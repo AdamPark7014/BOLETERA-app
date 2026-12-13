@@ -18,12 +18,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .ghostBtn {
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 20px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: transparent;
@@ -52,7 +52,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  padding: 14px 16px;
+  padding: 16px 16px;
   border: 1px solid var(--danger);
   border-radius: 14px;
   background: var(--danger-wash);
@@ -73,7 +73,7 @@
   > span {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
 }
 
@@ -101,7 +101,7 @@
   display: flex;
   flex: 1;
   align-items: stretch;
-  gap: 6px;
+  gap: 8px;
   min-height: 260px;
   padding-top: 8px;
   border-bottom: 1px solid var(--line);
@@ -142,7 +142,7 @@
 .barLabel {
   box-sizing: border-box;
   height: 24px;
-  padding-top: 6px;
+  padding-top: 8px;
   overflow: hidden;
   color: var(--text-secondary);
   font-size: 12px;
@@ -154,7 +154,7 @@
 .channels {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -163,7 +163,7 @@
 .channel {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 /* Teléfono: renglones de 48 px con aire, como una lista nativa (capataz: fila apretada, 12-12-2026). */
@@ -220,8 +220,8 @@
 .projPace {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 14px;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .paceTable {
@@ -233,7 +233,7 @@
 .paceRow {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.6fr) 120px;
-  gap: 14px;
+  gap: 16px;
   align-items: center;
 }
 
@@ -271,7 +271,7 @@
 .paceBar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .paceNum {
@@ -297,7 +297,7 @@
   align-items: center;
   gap: 12px;
   min-height: 56px;
-  padding: 10px 0;
+  padding: 12px 0;
   border-top: 1px solid var(--line);
 }
 
@@ -344,8 +344,8 @@
 .alertCritical {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px;
+  gap: 8px;
+  padding: 16px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
 }

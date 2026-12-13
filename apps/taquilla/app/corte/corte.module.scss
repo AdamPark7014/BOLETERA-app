@@ -141,7 +141,8 @@
     font-variant-numeric: tabular-nums;
     background: var(--surface);
     color: var(--text);
-    border: 1px solid var(--border-strong);
+    /* 3:1 contra el fondo: se ve dónde se escribe. */
+    border: 1px solid #77777e;
     border-radius: var(--bl-radius-md);
   }
 
@@ -301,14 +302,11 @@
   margin-bottom: var(--bl-space-4);
   align-items: stretch;
 
-  > :not(:last-child) {
-    min-height: 48px;
-    height: 48px;
+  /* Los tres botones de la fila, a la misma altura. */
+  > * {
+    min-height: 56px;
+    height: 56px;
     border-radius: 999px;
-  }
-
-  > :last-child {
-    min-height: 48px;
   }
 
   @media (max-width: 720px) {
@@ -355,9 +353,9 @@
 .heroBad {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 18px 20px;
+  padding: 20px 20px;
   border-radius: 20px;
   background: var(--card);
   border: 1px solid var(--line);
@@ -468,7 +466,7 @@
   text-transform: none;
   letter-spacing: 0;
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* Barra del desglose en blanco tenue: el dorado queda para «Cerrar corte». */

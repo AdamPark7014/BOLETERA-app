@@ -74,3 +74,12 @@ button:active:not(:disabled),
 [role='button']:active {
   opacity: 0.72;
 }
+
+/* Una sola escala de texto en todo el panel (también fuera del marco: enlace de salto, avisos). */
+:root {
+  --bl-text-2xs: 12px;
+  --bl-text-xs: 12px;
+  --bl-text-sm: 14px;
+  --bl-text-md: 14px;
+  --bl-text-lg: 16px;
+}

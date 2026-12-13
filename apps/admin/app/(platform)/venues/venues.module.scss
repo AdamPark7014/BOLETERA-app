@@ -233,7 +233,7 @@
   h2 {
     margin: var(--bl-space-0-5) var(--bl-space-0) var(--bl-space-0);
     font-size: var(--bl-text-lg);
-    font-weight: 650;
+    font-weight: 600;
     letter-spacing: -0.015em;
   }
 }
@@ -282,7 +282,7 @@
   h3 {
     margin: var(--bl-space-0);
     font-size: var(--bl-text-sm);
-    font-weight: 650;
+    font-weight: 600;
   }
 }
 
@@ -387,7 +387,7 @@
   flex-direction: column;
   gap: var(--bl-space-1-5);
   font-size: var(--bl-text-sm);
-  font-weight: 500;
+  font-weight: 600;
 
   select {
     min-height: 2.5rem;
@@ -548,7 +548,7 @@
 .mapNotices {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mapMore {

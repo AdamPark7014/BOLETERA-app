@@ -338,6 +338,7 @@ export function OrganizacionBody() {
           <div className={styles.stack}>
             <Field
               label="Nombre"
+              autoComplete="organization"
               value={draft.name}
               onChange={(event) => setField('name', event.target.value)}
             />
@@ -348,16 +349,22 @@ export function OrganizacionBody() {
             />
             <Field
               label="Sitio web"
+              type="url"
+              autoComplete="url"
               value={draft.website}
               onChange={(event) => setField('website', event.target.value)}
             />
             <Field
               label="Correo de contacto"
+              type="email"
+              autoComplete="email"
               value={draft.email}
               onChange={(event) => setField('email', event.target.value)}
             />
             <Field
               label="Teléfono"
+              type="tel"
+              autoComplete="tel"
               value={draft.phone}
               onChange={(event) => setField('phone', event.target.value)}
             />

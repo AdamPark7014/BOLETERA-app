@@ -22,10 +22,6 @@
   @include bt.headline(64px);
   line-height: 0.92;
   color: var(--text);
-
-  @include bt.phone {
-    font-size: 44px;
-  }
 }
 
 // Texto largo: el contenedor es ancho, la lectura no (≈ 75 caracteres).
@@ -43,7 +39,7 @@
 .page h2 {
   margin: 40px 0 12px;
   font: var(--body-lg);
-  font-weight: 560;
+  font-weight: 600;
   color: var(--text);
   // Los enlaces #reembolsos / #arco no quedan bajo la barra fija.
   scroll-margin-top: 96px;
@@ -52,7 +48,7 @@
 .page h3 {
   margin: 24px 0 8px;
   font: var(--body);
-  font-weight: 560;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -65,7 +61,7 @@
 
 .page strong {
   color: var(--text);
-  font-weight: 560;
+  font-weight: 600;
 }
 
 .page ul,
@@ -105,7 +101,7 @@
   strong {
     color: var(--text);
     font: var(--body);
-    font-weight: 560;
+    font-weight: 600;
   }
 
   p {

@@ -693,22 +693,22 @@ function RecintoBody() {
       ) : (
         <>
           <div className={styles.kpis}>
-            <div className={styles.kpi}>
+            <a href="#lista-recintos" className={styles.kpi}>
               <p className={styles.kpiLabel}>Recintos</p>
               <p className={styles.kpiValue}>{formatCount(venues.length)}</p>
-            </div>
-            <div className={styles.kpi}>
+            </a>
+            <Link href="/reports/egress" className={styles.kpi}>
               <p className={styles.kpiLabel}>Aforo combinado</p>
               <p className={styles.kpiValue}>{formatCount(totalCapacity)}</p>
-            </div>
-            <div className={styles.kpi}>
+            </Link>
+            <Link href="/calendar" className={styles.kpi}>
               <p className={styles.kpiLabel}>Fechas bloqueadas</p>
               <p className={styles.kpiValue}>
                 {formatCount(venues.reduce((sum, venue) => sum + venue.blackouts.length, 0))}
               </p>
-            </div>
+            </Link>
           </div>
-          <div className={styles.tableWrap} data-scroll-x>
+          <div id="lista-recintos" className={styles.tableWrap} data-scroll-x>
             <table className={styles.table}>
               <thead>
                 <tr>

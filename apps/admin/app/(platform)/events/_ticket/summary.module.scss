@@ -8,7 +8,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
 }
 
 .thumb {
@@ -69,7 +69,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 10px;
+  gap: 12px;
 }
 
 .dates {
@@ -109,7 +109,7 @@
   > span {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
 }
 
@@ -133,7 +133,7 @@
 .channelList {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -142,7 +142,7 @@
 .channel {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .channelHead {
@@ -160,7 +160,7 @@
 .tip {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding: 20px;
   border: 1px solid var(--gold);
   border-radius: 16px;
@@ -210,7 +210,7 @@
 .sectionRow {
   display: grid;
   grid-template-columns: 1.4fr 1fr 2fr 110px;
-  gap: 14px;
+  gap: 16px;
   align-items: center;
 }
 
@@ -239,7 +239,7 @@
 .progress {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .progressNum {
@@ -331,13 +331,13 @@
 
 .desc {
   max-width: 72ch;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 14px 24px;
+  gap: 16px 24px;
   margin: 0;
 
   dt {
@@ -367,7 +367,7 @@
       'name state'
       'bar bar'
       'price price';
-    gap: 6px 12px;
+    gap: 8px 12px;
   }
 
   .sectionName {
@@ -392,7 +392,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 140px;
 }
 

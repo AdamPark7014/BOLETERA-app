@@ -29,15 +29,25 @@ $bt-phone: 720px;
   font-stretch: var(--headline-stretch, 72%);
   font-weight: 900;
   text-transform: uppercase;
-  line-height: 0.92;
-  font-size: $size;
+  line-height: 0.95;
   letter-spacing: 0;
+  text-wrap: balance;
+
+  // Tres escalones de título para toda la tienda (canon de tienda: 22–34 en teléfono, 24–44 en lo demás).
+  // El tamaño pedido solo elige el escalón; los valores viven en globals.css (--bt-h1, --bt-h2, --bt-h3).
+  @if $size >= 44px {
+    font-size: var(--bt-h1);
+  } @else if $size >= 32px {
+    font-size: var(--bt-h2);
+  } @else {
+    font-size: var(--bt-h3);
+  }
 }
 
 // Etiqueta secundaria discreta (antes: mayúsculas doradas espaciadas).
 @mixin kicker {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
   color: var(--text-secondary);
@@ -56,7 +66,7 @@ $bt-phone: 720px;
   color: #000;
   font: inherit;
   font-weight: 700;
-  font-size: 17px;
+  font-size: 16px;
   text-decoration: none;
   cursor: pointer;
   transition:

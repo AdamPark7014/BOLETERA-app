@@ -18,9 +18,9 @@
 .topbar {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
   min-height: 66px;
-  padding: 8px 22px;
+  padding: 8px 24px;
   background: var(--ink, #000);
   border-bottom: 1px solid var(--line, #26262a);
   flex: none;
@@ -61,7 +61,7 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   flex: none;
 }
 
@@ -131,7 +131,7 @@
     padding: 8px 16px;
   }
   .topRight {
-    gap: 10px;
+    gap: 12px;
   }
   .topBtn {
     padding: 0 12px;
@@ -154,13 +154,20 @@
 }
 
 @media (max-width: 640px) {
+  /* Dos renglones fijos: marca y acciones arriba, turno abajo. Así no cambia de forma cuando llega el turno. */
   .topbar {
     flex-wrap: wrap;
+    row-gap: 4px;
   }
   .topRight {
-    width: 100%;
-    margin-left: 0;
-    flex-wrap: wrap;
+    margin-left: auto;
+    flex-wrap: nowrap;
+  }
+  .who {
+    order: 3;
+    flex: 0 0 100%;
+    min-height: 44px;
+    justify-content: center;
   }
 }
 
@@ -178,7 +185,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 22px 22px 12px;
+  padding: 24px 24px 12px;
   margin: 0 auto;
   width: 100%;
 }
@@ -204,8 +211,8 @@
 .viewHead {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 20px;
 }
 
 .eyebrow {
@@ -331,7 +338,7 @@ button.topBtn {
   display: flex;
   flex-direction: column;
   min-width: 240px;
-  padding: 6px;
+  padding: 8px;
   border: 1px solid var(--line-strong, #34343a);
   border-radius: 14px;
   background: var(--card, #1a1a1a);

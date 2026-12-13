@@ -97,21 +97,22 @@ function ReportesBody() {
       } else {
         salesMessage = 'El corte de venta lo ven promotores y administradores.';
       }
-      let egressRows: EgressOverviewVenue[] | null = null;
-      let egressMessage: string | null = null;
-      try {
-        egressRows = (await getEgressOverview(bearer)).venues;
-      } catch (cause) {
-        egressMessage = failMessage(cause);
-      }
       if (!alive) return;
-      if (salesMessage && egressMessage && canSales) {
-        throw new Error(salesMessage);
-      }
+      // La venta se pinta en cuanto llega; la salida de público (cálculo pesado) entra después, sin frenar la pantalla.
       setSales(salesRows);
       setSalesNote(salesMessage);
-      setVenues(egressRows);
-      setEgressNote(egressMessage);
+      setVenues(null);
+      setEgressNote(null);
+      setLoading(false);
+      try {
+        const egressRows = (await getEgressOverview(bearer)).venues;
+        if (alive) setVenues(egressRows);
+      } catch (cause) {
+        if (!alive) return;
+        const egressMessage = failMessage(cause);
+        if (salesMessage && canSales) throw new Error(salesMessage);
+        setEgressNote(egressMessage);
+      }
     }
     void load()
       .catch((cause: unknown) => {
@@ -162,7 +163,8 @@ function ReportesBody() {
   }
   if (loading || !token) {
     return (
-      <div className={styles.stack} aria-busy="true" aria-label="Cargando reportes">
+      <div className={styles.stack} role="status" aria-busy="true" aria-label="Cargando reportes">
+        <h1 className={styles.sectionTitle}>Reportes</h1>
         <div className={styles.skeleton} style={{ height: 48, maxWidth: 320 }} />
         <div className={styles.skeleton} style={{ height: 120 }} />
         <div className={styles.skeleton} style={{ height: 320 }} />
@@ -195,18 +197,18 @@ function ReportesBody() {
 
       {sales ? (
         <div className={styles.kpis}>
-          <div className={styles.kpi}>
+          <Link href="/dashboard" className={styles.kpi}>
             <p className={styles.kpiLabel}>Venta de 30 días</p>
             <p className={styles.kpiValue}>{formatTicketAmount(total)}</p>
-          </div>
-          <div className={styles.kpi}>
+          </Link>
+          <Link href="/orders" className={styles.kpi}>
             <p className={styles.kpiLabel}>Órdenes</p>
             <p className={styles.kpiValue}>{formatCount(orders)}</p>
             <p className={styles.kpiNote}>
               {orders > 0 ? `${formatTicketAmount(total / orders)} en promedio` : 'sin órdenes'}
             </p>
-          </div>
-          <div className={styles.kpi}>
+          </Link>
+          <Link href="/channels" className={styles.kpi}>
             <p className={styles.kpiLabel}>Canal principal</p>
             <p className={styles.kpiValue}>{top ? channelLabel(top.channel) : '—'}</p>
             <p className={styles.kpiNote}>
@@ -214,7 +216,7 @@ function ReportesBody() {
                 ? `${Math.round((top.total / total) * 100)}% de la venta`
                 : 'sin ventas todavía'}
             </p>
-          </div>
+          </Link>
         </div>
       ) : null}
 
@@ -285,6 +287,13 @@ function ReportesBody() {
           </Link>
         </div>
         {egressNote ? <p className={styles.tertiary}>{egressNote}</p> : null}
+        {!venues && !egressNote ? (
+          <div role="status" aria-label="Calculando salida de público">
+            <div className={styles.skeleton} style={{ height: 56, marginBottom: 8 }} />
+            <div className={styles.skeleton} style={{ height: 56, marginBottom: 8 }} />
+            <div className={styles.skeleton} style={{ height: 56 }} />
+          </div>
+        ) : null}
         {venues && venues.length === 0 ? (
           <p className={styles.quiet}>Ningún recinto tiene plano con rutas de salida todavía.</p>
         ) : null}

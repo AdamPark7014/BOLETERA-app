@@ -2,8 +2,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 18px;
-  padding: 6px 22px;
+  gap: 8px 20px;
+  padding: 8px 24px;
   min-height: 32px;
   flex: none;
   background: var(--panel, #0c0c0d);
@@ -18,7 +18,7 @@
 .help {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .help {
@@ -30,7 +30,7 @@
   font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace);
   font-size: 11px;
   color: var(--text, #fff);
-  padding: 1px 6px;
+  padding: 1px 8px;
   border: 1px solid var(--line-strong, #34343a);
   border-radius: 6px;
   background: var(--card, #1a1a1a);
@@ -72,7 +72,7 @@
     font-size: 18px;
     line-height: 16px;
     letter-spacing: 0.02em;
-    font-weight: 560;
+    font-weight: 600;
     color: var(--text-secondary, #a39e94);
   }
 }

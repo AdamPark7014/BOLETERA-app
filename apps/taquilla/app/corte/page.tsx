@@ -341,7 +341,9 @@ export default function CortePage() {
               {hasCount ? (
                 <strong>{formatTicketAmount(shownCounted)}</strong>
               ) : (
-                <strong className={styles.heroPending}>Sin contar</strong>
+                <strong className={styles.heroPending} title="Sin contar">
+                  Sin contar
+                </strong>
               )}
             </div>
             <div
@@ -381,7 +383,7 @@ export default function CortePage() {
           </section>
 
           <Card padding="md" className={styles.section}>
-            <CardHeader title="Arqueo de efectivo" />
+            <CardHeader as="h2" title="Arqueo de efectivo" />
             <dl className={styles.details}>
               <div>
                 <dt>Fondo inicial</dt>
@@ -464,7 +466,7 @@ export default function CortePage() {
 
           {report.cashDrops && report.cashDrops.length > 0 && (
             <Card padding="md" className={styles.section}>
-              <CardHeader title="Retiros del turno" />
+              <CardHeader as="h2" title="Retiros del turno" />
               <ul className={styles.drops}>
                 {report.cashDrops.map((d, i) => (
                   <li key={`${d.at ?? i}`}>
@@ -479,7 +481,7 @@ export default function CortePage() {
 
           {totalMethods > 0 && (
             <Card padding="md" className={styles.section}>
-              <CardHeader title="Desglose por método" />
+              <CardHeader as="h2" title="Desglose por método" />
               <ul className={styles.breakdown}>
                 {Object.entries(report.byMethod).map(([m, a]) => {
                   const amount = Number(a);
@@ -562,7 +564,7 @@ export default function CortePage() {
 
       {zReports.length > 0 && (
         <Card padding="md" className={styles.section}>
-          <CardHeader title="Cortes anteriores" />
+          <CardHeader as="h2" title="Cortes anteriores" />
           <ul className={styles.zList}>
             {zReports.map((z) => {
               const when = z.closedAt ? formatDateTime(z.closedAt) : z.id.slice(0, 8);

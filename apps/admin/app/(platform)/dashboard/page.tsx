@@ -258,7 +258,11 @@ function Indicadores({
           const kpi = kpis[key]!;
           const delta = kpi.deltaPercent;
           return (
-            <div key={key} className={styles.kpi}>
+            <Link
+              key={key}
+              href={/order/i.test(key) ? '/orders' : /ticket/i.test(key) ? '/events' : '/reports'}
+              className={styles.kpi}
+            >
               <p className={styles.kpiLabel}>{kpi.label}</p>
               <p className={styles.kpiValue}>{formatKpiValue(kpi)}</p>
               {delta != null ? (
@@ -269,7 +273,7 @@ function Indicadores({
                   <span>{range.comparisonShortLabel.toLowerCase()}</span>
                 </p>
               ) : null}
-            </div>
+            </Link>
           );
         })}
       </div>

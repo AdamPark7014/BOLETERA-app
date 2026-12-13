@@ -4,7 +4,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 0 16px;
+  padding: 12px 0 16px;
 }
 
 .section {
@@ -35,7 +35,7 @@
 .slots {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -105,7 +105,7 @@
 .type {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding: 16px;
   border-radius: 16px;
   background: var(--card);
@@ -185,7 +185,7 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .formGrid {
@@ -199,7 +199,7 @@
 }
 
 .zonesLabel {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font: var(--caption);
   letter-spacing: var(--caption-tracking);
   color: var(--text);
@@ -212,7 +212,7 @@
 }
 
 .zoneHint {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   font: var(--caption);
   color: var(--text-tertiary);
 }
@@ -227,7 +227,7 @@
 @media (max-width: 700px) {
   .slot {
     grid-template-columns: 24px 48px minmax(0, 1fr);
-    gap: 10px;
+    gap: 12px;
   }
 
   .slotActions {

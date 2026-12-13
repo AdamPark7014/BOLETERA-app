@@ -16,7 +16,7 @@
 .block {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .headRow {
@@ -83,7 +83,7 @@
   width: 100%;
   min-height: 80px;
   height: 100%;
-  padding: 10px;
+  padding: 12px;
   border-radius: 16px;
   border: 1px solid var(--line, #26262a);
   background: var(--card, #1a1a1a);
@@ -104,9 +104,9 @@
     right: 10px;
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--text-secondary, #a8a29a);
-    padding: 1px 6px;
+    padding: 1px 8px;
     border: 1px solid var(--line-strong, #34343a);
     border-radius: 6px;
   }
@@ -136,12 +136,14 @@
 .eventText {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   padding-right: 28px;
 
   strong {
     @include display;
+    /* El nombre del evento puede ser largo: sin mayúsculas sostenidas se lee mejor de lejos. */
+    text-transform: none;
     font-size: 22px;
     line-height: 1.12;
     overflow-wrap: anywhere;

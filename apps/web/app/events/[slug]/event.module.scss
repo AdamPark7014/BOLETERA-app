@@ -153,17 +153,9 @@
 .heroTitle {
   @include bt.headline(120px);
   font-stretch: 66%;
-  line-height: 0.86;
+  line-height: 0.95;
   text-wrap: balance;
   overflow-wrap: anywhere;
-
-  @media (max-width: 1100px) {
-    font-size: 96px;
-  }
-
-  @include bt.phone {
-    font-size: 60px;
-  }
 }
 
 .heroLine {
@@ -630,10 +622,6 @@
 .zoneHeroTitle {
   @include bt.headline(64px);
   line-height: 0.9;
-
-  @include bt.phone {
-    font-size: 44px;
-  }
 }
 
 .seatPanel {
@@ -1080,18 +1068,6 @@
   }
 }
 
-.heroTitle {
-  font-size: 104px;
-
-  @media (max-width: 1100px) {
-    font-size: 84px;
-  }
-
-  @include bt.phone {
-    font-size: 52px;
-  }
-}
-
 .heroLine {
   color: rgba(255, 255, 255, 0.82);
   margin-bottom: 8px;
@@ -1104,7 +1080,7 @@
   background: rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(8px);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .primary {
@@ -1162,7 +1138,7 @@
 }
 
 .zoneName {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .zonePrice {
@@ -1194,7 +1170,7 @@
 
 .textLink {
   color: var(--text);
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
   transition: text-decoration-color 0.15s ease;
@@ -1210,7 +1186,7 @@ button.textLink {
   border: 0;
   background: none;
   font: inherit;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 
   &:hover {
@@ -1300,7 +1276,7 @@ button.textLink {
 
   span {
     min-width: 96px;
-    font-weight: 500;
+    font-weight: 600;
   }
 }
 
@@ -1422,7 +1398,7 @@ button.textLink {
   background: var(--card);
   color: var(--text);
   border: 0;
-  font-weight: 500;
+  font-weight: 600;
 
   button {
     color: var(--text-secondary);
@@ -1438,7 +1414,7 @@ button.textLink {
 .sideTitle {
   margin: 0 0 8px;
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 
@@ -1540,7 +1516,7 @@ button.textLink {
 
 .heroFrom {
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 600;
   color: rgba(255, 255, 255, 0.85);
   font-variant-numeric: tabular-nums;
 }

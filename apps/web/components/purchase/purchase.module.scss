@@ -17,20 +17,12 @@
 .display {
   @include bt.headline(72px);
   color: var(--text);
-
-  @include bt.phone {
-    font-size: 48px;
-  }
 }
 
 .title {
   @include bt.headline(40px);
   line-height: 0.95;
   color: var(--text);
-
-  @include bt.phone {
-    font-size: 32px;
-  }
 }
 
 .meta,
@@ -139,7 +131,7 @@
 }
 
 .copy strong {
-  font-weight: 560;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -320,7 +312,7 @@
 .ticketMark {
   margin: 0;
   color: var(--text);
-  font-weight: 560;
+  font-weight: 600;
   letter-spacing: -0.02em;
   border-bottom: 1px solid var(--gold);
   padding-bottom: 8px;

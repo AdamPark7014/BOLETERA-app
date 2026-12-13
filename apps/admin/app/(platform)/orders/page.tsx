@@ -224,27 +224,27 @@ function OrdersList({
       </header>
 
       <div className={styles.kpis} aria-label="Resumen de órdenes">
-        <div className={styles.kpi}>
+        <Link href="/reports" className={styles.kpi}>
           <p className={styles.kpiLabel}>Cobrado en esta lista</p>
           <p className={styles.kpiValue}>
             {totals.length > 0
               ? totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')
               : '—'}
           </p>
-        </div>
-        <div className={styles.kpi}>
-          <p className={styles.kpiLabel}>Completadas</p>
-          <p className={styles.kpiValue}>{formatCount(completedCount)}</p>
-        </div>
-        <div className={styles.kpi}>
-          <p className={styles.kpiLabel}>Requieren acción</p>
-          <p
+        </Link>
+        <button type="button" className={styles.kpi} onClick={() => setStatus('COMPLETED')}>
+          <span className={styles.kpiLabel}>Completadas</span>
+          <span className={styles.kpiValue}>{formatCount(completedCount)}</span>
+        </button>
+        <button type="button" className={styles.kpi} onClick={() => setStatus('PENDING_REFUND')}>
+          <span className={styles.kpiLabel}>Requieren acción</span>
+          <span
             className={styles.kpiValue}
             style={attention.length > 0 ? { color: 'var(--danger)' } : undefined}
           >
             {formatCount(attention.length)}
-          </p>
-        </div>
+          </span>
+        </button>
       </div>
 
       {attention.length > 0 ? (

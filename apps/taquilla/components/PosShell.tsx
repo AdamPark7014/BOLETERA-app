@@ -337,13 +337,18 @@ export function PosShell({
           <BrandLogo tone="white" size={26} />
         </Link>
         <div className={styles.who}>
-          <span className={styles.whoMain}>
+          <span
+            className={styles.whoMain}
+            title={whoMain ?? `${terminalLabel}${orgName ? ` · ${orgName}` : ''}`}
+          >
             {whoMain ?? `${terminalLabel}${orgName ? ` · ${orgName}` : ''}`}
           </span>
           {fill && headerExtra && !whoSub ? (
             <div className={styles.whoExtra}>{headerExtra}</div>
           ) : (
-            <span className={styles.whoSub}>{whoSub ?? shiftLine}</span>
+            <span className={styles.whoSub} title={whoSub ?? shiftLine}>
+              {whoSub ?? shiftLine}
+            </span>
           )}
         </div>
         <div className={styles.topRight}>
@@ -409,11 +414,11 @@ export function PosShell({
       <div className={styles.frame}>
         <div className={fill ? styles.pageFill : pageClass}>
           {fill ? null : (
-            <header className={styles.viewHead}>
+            <div className={styles.viewHead}>
               {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
               <h1 className={styles.viewTitle}>{title}</h1>
               {headerExtra}
-            </header>
+            </div>
           )}
           {fill ? <h1 className={styles.srOnly}>{title}</h1> : null}
           <div className={fill ? styles.bodyFill : styles.body}>

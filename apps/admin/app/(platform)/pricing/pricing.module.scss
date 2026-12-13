@@ -28,7 +28,7 @@
 .viewTab,
 .viewTabOn {
   margin: 0;
-  padding: 10px 4px 12px;
+  padding: 12px 4px 12px;
   min-height: 44px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -86,7 +86,7 @@
 .delta {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -126,7 +126,7 @@
 .marks {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 4px 12px;
 }
 
 .queue {

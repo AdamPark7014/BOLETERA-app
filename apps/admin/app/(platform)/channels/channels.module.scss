@@ -13,7 +13,7 @@
 .eventPick {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   width: min(360px, 100%);
 }
 
@@ -43,8 +43,8 @@ div.saveBarEnd {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  padding: 14px;
+  gap: 8px;
+  padding: 16px;
   border: 1px solid var(--warn);
   border-radius: 14px;
   background: var(--card);
@@ -57,7 +57,7 @@ div.saveBarEnd {
 .mix {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
@@ -66,7 +66,7 @@ div.saveBarEnd {
 .mixRow {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mixHead {

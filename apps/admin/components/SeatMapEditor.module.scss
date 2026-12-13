@@ -774,7 +774,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 8px 6px;
+  padding: 8px 8px;
   border-radius: 16px;
   background: var(--card, #1a1a1a);
 }
@@ -882,7 +882,7 @@
 .advancedGroup {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   border-radius: 12px;
 
   > summary {
@@ -957,7 +957,7 @@
 }
 
 .toolGroup {
-  gap: 6px;
+  gap: 8px;
   padding-right: 8px;
   border-right-color: rgba(255, 255, 255, 0.06);
 
@@ -1105,7 +1105,7 @@
     display: flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 14px;
+    padding: 0 16px;
     color: var(--text, #fff);
     font-size: 14px;
     font-weight: 600;
@@ -1122,13 +1122,13 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 16px;
-  padding: 4px 14px 14px;
+  padding: 4px 16px 16px;
 }
 
 .createCol {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 
   .templateGrid button {

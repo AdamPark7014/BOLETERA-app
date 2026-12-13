@@ -37,10 +37,6 @@
   @include bt.headline(64px);
   line-height: 0.9;
   color: var(--text);
-
-  @include bt.phone {
-    font-size: 44px;
-  }
 }
 
 .user {
@@ -109,7 +105,7 @@
   h2 {
     margin: 0;
     font: var(--title);
-    font-weight: 560;
+    font-weight: 600;
     color: var(--text);
   }
 
@@ -189,7 +185,7 @@
 .refundEvent {
   margin: 0;
   color: var(--text);
-  font-weight: 560;
+  font-weight: 600;
 }
 
 .refundState {
@@ -425,7 +421,7 @@
 
   strong {
     color: var(--text);
-    font-weight: 560;
+    font-weight: 600;
   }
 
   small {
@@ -573,7 +569,7 @@
 
 .walletDate {
   color: var(--text-secondary);
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
 }

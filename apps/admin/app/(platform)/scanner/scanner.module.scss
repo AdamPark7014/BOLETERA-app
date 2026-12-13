@@ -280,7 +280,7 @@ $border: var(--bl-gray-300);
 }
 
 .gateSub {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   font-size: 14px;
   color: var(--text-secondary, #a8a29a);
 }
@@ -291,7 +291,7 @@ $border: var(--bl-gray-300);
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: var(--r-pill, 999px);
   border: 1px solid var(--line-strong, #34343a);
   color: var(--ok, #4cc38a);
@@ -323,13 +323,13 @@ $border: var(--bl-gray-300);
 .gateSide {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
 }
 
 .scanRow {
   display: flex;
-  gap: 10px;
+  gap: 12px;
 }
 
 .scanField {
@@ -372,7 +372,7 @@ $border: var(--bl-gray-300);
 
 .validate {
   min-width: 120px;
-  padding: 0 22px;
+  padding: 0 24px;
   border-radius: var(--r-pill, 999px);
   border: 0;
   background: var(--gold, #a68a6b);
@@ -400,7 +400,7 @@ $border: var(--bl-gray-300);
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
   padding: 24px;
   text-align: center;
 }
@@ -457,10 +457,10 @@ $border: var(--bl-gray-300);
 
 .seatRow {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   justify-content: center;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .seatChip {
@@ -468,7 +468,7 @@ $border: var(--bl-gray-300);
   flex-direction: column;
   align-items: center;
   min-width: 84px;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: 12px;
   background: rgba(0, 0, 0, 0.16);
 
@@ -509,7 +509,7 @@ $border: var(--bl-gray-300);
 
 .resultActions {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   justify-content: center;
   margin-top: 8px;
@@ -547,8 +547,8 @@ $border: var(--bl-gray-300);
 .ticketData {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 4px 14px;
-  margin: 6px 0 0;
+  gap: 4px 16px;
+  margin: 8px 0 0;
   max-width: 520px;
   padding: 12px 16px;
   border-radius: 14px;
@@ -617,14 +617,14 @@ $border: var(--bl-gray-300);
 .counters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .counter {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border-radius: 14px;
   background: var(--card, #1a1a1a);
   border: 1px solid var(--line, #26262a);
@@ -666,7 +666,7 @@ $border: var(--bl-gray-300);
   li {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     padding: 9px 0;
     border-bottom: 1px solid var(--line, #26262a);
     font-size: 14px;
@@ -728,6 +728,6 @@ $border: var(--bl-gray-300);
 
   .validate {
     min-width: 0;
-    padding: 0 18px;
+    padding: 0 20px;
   }
 }

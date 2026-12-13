@@ -134,3 +134,42 @@ main:focus-visible {
 .bt-action:hover {
   border-color: var(--text-secondary, #a8a29a);
 }
+
+/* Escala de títulos de la tienda: un solo juego de tamaños en todas las páginas. */
+:root {
+  --bt-h1: 44px;
+  --bt-h2: 28px;
+  --bt-h3: 22px;
+}
+
+@media (max-width: 1180px) {
+  :root {
+    --bt-h1: 40px;
+    --bt-h2: 26px;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --bt-h1: 32px;
+    --bt-h2: 24px;
+    --bt-h3: 20px;
+  }
+}
+
+/* Los componentes compartidos (estado vacío, avisos) usan la misma escala de texto que la tienda. */
+:root {
+  --bl-text-2xs: 12px;
+  --bl-text-xs: 12px;
+  --bl-text-sm: 14px;
+  --bl-text-md: 16px;
+  --bl-text-lg: 16px;
+  --bl-text-xl: 20px;
+  --ticket-state-body: 16px;
+}
+
+/* El contenido llena la primera pantalla: el pie nunca asoma mientras carga la lista y luego brinca. */
+.app-shell__content {
+  min-height: 100vh;
+  min-height: 100svh;
+}

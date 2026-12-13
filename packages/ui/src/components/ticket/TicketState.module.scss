@@ -33,7 +33,7 @@
 
 .title {
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -41,7 +41,8 @@
 .body {
   margin: 0;
   max-width: 44ch;
-  font-size: 14px;
+  /* Cada producto fija su cuerpo (panel 14, tienda 16, taquilla 18). */
+  font-size: var(--ticket-state-body, 14px);
   line-height: 1.5;
   color: var(--text-secondary, #a8a29a);
 }

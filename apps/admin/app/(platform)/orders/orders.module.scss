@@ -41,7 +41,7 @@
   min-width: 32px;
   padding: var(--bl-space-1-5) var(--bl-space-3);
   font-size: var(--bl-text-sm);
-  font-weight: 500;
+  font-weight: 600;
   /* var(--bl-gray-600) sobre #fff = 7.4:1; el var(--bl-gray-500) anterior se quedaba en 4.4:1. */
   color: var(--bl-text-secondary);
   background: transparent;
@@ -421,7 +421,7 @@
   p {
     margin: var(--bl-space-0);
     font-size: var(--bl-text-md);
-    font-weight: 500;
+    font-weight: 600;
     color: var(--bl-text-primary);
   }
 

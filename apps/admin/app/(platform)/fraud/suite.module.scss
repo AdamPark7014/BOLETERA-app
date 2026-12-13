@@ -29,7 +29,7 @@
 }
 
 .typeLabel {
-  font-weight: 650;
+  font-weight: 600;
   font-size: var(--bl-text-md);
 }
 
@@ -42,7 +42,7 @@
 
 .score {
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .scoreCritical {
@@ -121,7 +121,7 @@
 .recTitle {
   margin: var(--bl-space-0);
   font-size: var(--bl-text-md);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .recBody {
@@ -251,7 +251,7 @@
 
 .anomaly {
   color: var(--bl-danger-text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .opportunity {
@@ -285,7 +285,7 @@
 .zoneCard span {
   color: var(--color-fg-muted, var(--bl-text-tertiary));
   font-size: var(--bl-text-xs);
-  font-weight: 650;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
