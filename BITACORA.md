@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 12-12-2026, 21:45 · claude-code · capataz, rondas 2 y 3
+
+- Adam: «utiliza nuestros capataces y todo para llegar a 10 de 10». Sin desplegar.
+- Tienda: de 0 a 3.7 y ya sin bloqueos. Controles con la letra del sitio (caían en Arial), texto del selector
+  accesible a 14 px, tarjeta de categoría huérfana, fotos de Unsplash pedidas al tamaño real (`sizedImage`).
+- Admin: sin bloqueos. Inicio y Equipo ya no brincan al cargar (CLS de 0.34 a 0.004; se mide con
+  `C:\dev\scripts\capataz\_bt-cls.mjs <base> <rutas>`), renglones y enlaces de 44 px al tacto, interruptor de
+  52 × 44, íconos del menú con color por módulo, folio de órdenes sin encimarse con la fecha.
+- Taquilla: la sesión de prueba del capataz estaba vencida (auditaba el aviso «Tu sesión terminó»); se renueva con
+  `node C:\dev\scripts\capataz\_bt-sesion-taquilla.mjs`.
+- Falta para el 10: en el teléfono el admin necesita barra inferior y listas en vez de tablas anchas; escala de
+  tamaños de letra; imágenes de demo propias; taquilla con sesión buena.
+
 ## 12-12-2026, 20:30 · claude-code · admin por evento, portal del promotor y primeras correcciones del capataz
 
 - Adam: «si se loguea se le crea obviamente por evento a cada manager o promotor… un usuario y contraseña… solo debe de

@@ -28,6 +28,14 @@ a {
   text-decoration: none;
 }
 
+/* Los controles no heredan la letra por omisión (caían en Arial): usan la del sitio. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 /* -------------------------------------------------------------------------
  * Shell de la aplicación (antes vivía como estilos en línea en layout.tsx)
  * ------------------------------------------------------------------------- */

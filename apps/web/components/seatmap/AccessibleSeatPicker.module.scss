@@ -26,7 +26,7 @@
 
 .sub {
   margin: var(--bl-space-0);
-  font-size: var(--bl-text-xs);
+  font-size: var(--bl-text-md);
   // rgba(250,250,250,0.72) sobre var(--bl-gray-950) ≈ 10:1
   color: rgba(250, 250, 250, 0.72);
 }
@@ -98,7 +98,7 @@
 .emptyColumn {
   margin: var(--bl-space-0);
   padding: var(--bl-space-2-5) var(--bl-space-2);
-  font-size: var(--bl-text-xs);
+  font-size: var(--bl-text-md);
   color: rgba(250, 250, 250, 0.6);
   background: var(--bl-gray-900);
   border: 1px solid #1a1a1d;
@@ -179,7 +179,7 @@
 
 .optionMeta {
   flex: 0 0 auto;
-  font-size: var(--bl-text-2xs);
+  font-size: var(--bl-text-md);
   font-weight: 600;
   color: rgba(250, 250, 250, 0.62);
   font-variant-numeric: tabular-nums;

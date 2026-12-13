@@ -7,7 +7,7 @@ import { StageArt, formatTime } from '@boletera/ui';
 import { WaitlistSignup } from '@/components/WaitlistSignup';
 import { SeatMapViewer } from '@/components/SeatMapViewer';
 import { Countdown } from '@/components/home/Countdown';
-import { availability, longWhen, priceLabel } from '@/lib/event-display';
+import { availability, longWhen, priceLabel, sizedImage } from '@/lib/event-display';
 import { EventPurchaseClient } from './EventPurchaseClient';
 import { ShareEventButton } from './ShareEventButton';
 import { sortOffersForDisplay } from '@/lib/offer-order';
@@ -121,7 +121,7 @@ export function EventStage({
   const doors = doorsAt ? formatTime(doorsAt) : null;
   const salesSoon =
     salesStartAt && new Date(salesStartAt).getTime() > Date.now() ? salesStartAt : null;
-  const hero = bannerImage || image;
+  const hero = sizedImage(bannerImage || image, 2400);
   const poster = image || bannerImage;
   const about = description?.trim() || '';
   const canBuy = hasOffer && !stock.soldOut;

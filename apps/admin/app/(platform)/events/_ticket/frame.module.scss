@@ -152,6 +152,29 @@
   color: var(--gold);
 }
 
+/* Cada módulo con su color, para ubicarlo de un vistazo (regla de Adam: nada de íconos en gris, 04-12-2026). */
+.navIcon[data-icon='home'] {
+  color: #d4b36a;
+}
+.navIcon[data-icon='events'] {
+  color: #e8876a;
+}
+.navIcon[data-icon='mapPin'] {
+  color: #5cbfb3;
+}
+.navIcon[data-icon='orders'] {
+  color: #7fa8ee;
+}
+.navIcon[data-icon='payouts'] {
+  color: #74c994;
+}
+.navIcon[data-icon='campaigns'] {
+  color: #e08cc0;
+}
+.navIcon[data-icon='team'] {
+  color: #b39be3;
+}
+
 .navCurrent .dot {
   background: var(--gold);
 }
@@ -183,6 +206,22 @@
   color: var(--gold-soft);
   font-weight: 600;
   background: var(--gold-wash);
+}
+
+/* Pantalla táctil (tablet o teléfono): renglones de 44 px y 8 px entre ellos para no tocar el de al lado
+   (capataz: objetivos pegados, 12-12-2026). Con mouse se queda compacto. */
+@media (pointer: coarse) {
+  .navList,
+  .subList {
+    gap: 8px;
+  }
+
+  .navLink,
+  .navCurrent,
+  .subLink,
+  .subCurrent {
+    min-height: 44px;
+  }
 }
 
 .userCard {
@@ -1146,6 +1185,18 @@ button.row:hover {
   font-size: 13px;
 }
 
+/* Táctil: enlaces y botones de texto con 44 px de alto y ancho mínimo (capataz: objetivo chico, 12-12-2026). */
+@media (pointer: coarse) {
+  .rowToggle,
+  .panelLinkButton,
+  .panelLink {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .rowToggle:focus-visible,
 .panelLinkButton:focus-visible {
   outline: 2px solid var(--focus, var(--gold));
@@ -1811,8 +1862,12 @@ button.tabOn {
   }
 }
 
-@media (max-width: 640px) {
-  .table .cellLink {
+/* Dentro de una tabla o de un encabezado de panel el margen negativo encimaba el enlace con su vecino
+   (folio sobre la fecha, «Ver eventos» sobre la primera fila): ahí el enlace ocupa sus 44 px completos. */
+@media (pointer: coarse), (max-width: 640px) {
+  .table .cellLink,
+  .table .panelLink,
+  .panelHead .panelLink {
     margin-block: 0;
   }
 }

@@ -225,7 +225,11 @@ export function AdminFrame({ children }: { children: ReactNode }) {
                             className={open ? styles.navCurrent : styles.navLink}
                             aria-current={open && !eventId ? 'true' : undefined}
                           >
-                            <span className={styles.navIcon} aria-hidden="true">
+                            <span
+                              className={styles.navIcon}
+                              data-icon={group.icon}
+                              aria-hidden="true"
+                            >
                               <ShellIcon name={group.icon} size={17} />
                             </span>
                             {group.label}

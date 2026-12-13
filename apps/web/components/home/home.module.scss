@@ -305,8 +305,23 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+/* Con dos columnas, si sobra una tarjeta ocupa todo el renglón (capataz: tarjeta huérfana, 12-12-2026). */
+.catGrid > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 900px) {
+  .catGrid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+
+  .catGrid > li:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
 }
 
 .catCard {

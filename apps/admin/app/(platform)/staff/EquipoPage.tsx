@@ -126,7 +126,7 @@ function EquipoBody() {
   const canAssign = session.status !== 'loading' && hasCapability(session.role, 'org.manage');
   const [people, setPeople] = useState<Person[] | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [loadingPeople, setLoadingPeople] = useState(false);
+  const [, setLoadingPeople] = useState(false);
   const [peopleError, setPeopleError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -208,13 +208,15 @@ function EquipoBody() {
     <section>
       <header className={frame.sectionHead}>
         <h1 className={frame.sectionTitle}>Equipo</h1>
-        {people ? (
-          <p className={frame.quiet}>
-            {people.length} {people.length === 1 ? 'persona' : 'personas'}
-          </p>
-        ) : null}
+        {/* El renglón existe desde el inicio para que la página no brinque al llegar el conteo. */}
+        <p className={frame.quiet} aria-live="polite">
+          {people ? `${people.length} ${people.length === 1 ? 'persona' : 'personas'}` : '\u00a0'}
+        </p>
       </header>
       <div className={frame.stack}>
+        {session.status === 'loading' ? (
+          <div className={frame.skeleton} style={{ height: 240 }} aria-label="Cargando equipo" />
+        ) : null}
         {canAssign ? (
           <>
             {session.status === 'no-org' ? (
@@ -225,7 +227,7 @@ function EquipoBody() {
                 {peopleError}
               </p>
             ) : null}
-            {loadingPeople && !people ? (
+            {!people && !peopleError && session.status !== 'no-org' ? (
               <div
                 className={frame.skeleton}
                 style={{ height: 240 }}
@@ -298,50 +300,56 @@ function EquipoBody() {
           </>
         ) : null}
 
-        <h2 className={frame.panelTitle} style={{ marginTop: 12 }}>
-          Qué puede hacer cada rol
-        </h2>
-        <div className={frame.tableWrap} data-scroll-x>
-          <table className={frame.table}>
-            <thead>
-              <tr>
-                <th scope="col">Rol</th>
-                <th scope="col">Puede</th>
-              </tr>
-            </thead>
-            <tbody>
-              {menu.map((role) => {
-                const caps = capabilitiesFor(role);
-                return (
-                  <tr key={role} data-param={ROLE_NAME[role]}>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      <p className={frame.rowTitle}>{ROLE_NAME[role]}</p>
-                      <p className={frame.rowMeta}>
-                        {INVITE.has(role) ? 'Se puede invitar' : 'Lo asigna administración'}
-                      </p>
-                    </td>
-                    <td className={frame.quiet}>
-                      {role === 'SUPER_ADMIN'
-                        ? 'Todo el panel, en todas las organizaciones.'
-                        : role === 'PROMOTER'
-                          ? 'Solo su evento, en su portal: ventas, zonas, aforo, entradas y reportes. Se le da acceso desde el evento, en «Promotores».'
-                          : caps.length === 0
-                            ? 'No entra al panel.'
-                            : caps.map((cap) => CAPABILITY_LABELS[cap]).join(' · ')}
-                    </td>
+        {/* La guía de roles entra cuando ya está la lista de personas: así no la empuja hacia abajo al cargar
+            (capataz, salto de diseño en Equipo, 12-12-2026). */}
+        {session.status !== 'loading' && (!canAssign || people || peopleError) ? (
+          <>
+            <h2 className={frame.panelTitle} style={{ marginTop: 12 }}>
+              Qué puede hacer cada rol
+            </h2>
+            <div className={frame.tableWrap} data-scroll-x>
+              <table className={frame.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Rol</th>
+                    <th scope="col">Puede</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody>
+                  {menu.map((role) => {
+                    const caps = capabilitiesFor(role);
+                    return (
+                      <tr key={role} data-param={ROLE_NAME[role]}>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <p className={frame.rowTitle}>{ROLE_NAME[role]}</p>
+                          <p className={frame.rowMeta}>
+                            {INVITE.has(role) ? 'Se puede invitar' : 'Lo asigna administración'}
+                          </p>
+                        </td>
+                        <td className={frame.quiet}>
+                          {role === 'SUPER_ADMIN'
+                            ? 'Todo el panel, en todas las organizaciones.'
+                            : role === 'PROMOTER'
+                              ? 'Solo su evento, en su portal: ventas, zonas, aforo, entradas y reportes. Se le da acceso desde el evento, en «Promotores».'
+                              : caps.length === 0
+                                ? 'No entra al panel.'
+                                : caps.map((cap) => CAPABILITY_LABELS[cap]).join(' · ')}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : null}
       </div>
       {saveError ? (
         <p className={frame.danger} role="alert">
           {saveError}
         </p>
       ) : null}
-      {canAssign ? (
+      {canAssign && people ? (
         <div className={frame.saveBar} data-dirty={changed.length > 0 ? 'true' : 'false'}>
           <p className={frame.quiet} aria-live="polite">
             {changed.length > 0

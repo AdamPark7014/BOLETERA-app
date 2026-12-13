@@ -225,7 +225,28 @@ function Indicadores({
   const kpis = data.executive.data?.kpis;
   if (!kpis) {
     if (!data.executive.isPending) return null;
-    return <div className={styles.skeleton} style={{ height: 124 }} aria-label="Cargando cifras" />;
+    // Esqueleto con la misma forma que las cifras: al llegar los datos nada se mueve (capataz, salto de diseño).
+    return (
+      <>
+        <div className={styles.kpis} aria-label="Cargando cifras" aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={`${styles.kpi} ${styles.skeleton}`} aria-hidden="true">
+              <p className={styles.kpiLabel}>&nbsp;</p>
+              <p className={styles.kpiValue}>&nbsp;</p>
+              <p className={styles.kpiNote}>&nbsp;</p>
+            </div>
+          ))}
+        </div>
+        <div className={styles.kpisSecondary} aria-hidden="true">
+          {[0, 1].map((i) => (
+            <div key={i} className={styles.kpiSmall}>
+              <p className={styles.kpiLabel}>&nbsp;</p>
+              <p className={styles.kpiSmallValue}>&nbsp;</p>
+            </div>
+          ))}
+        </div>
+      </>
+    );
   }
   const keys = KPI_ORDER.filter((key) => kpis[key]);
   const primary = keys.slice(0, 4);

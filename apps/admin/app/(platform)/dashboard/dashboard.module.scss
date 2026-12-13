@@ -166,6 +166,28 @@
   gap: 6px;
 }
 
+/* Teléfono: renglones de 48 px con aire, como una lista nativa (capataz: fila apretada, 12-12-2026). */
+@media (max-width: 600px) {
+  .channels {
+    gap: 0;
+  }
+
+  .channel {
+    min-height: 56px;
+    justify-content: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .channel:last-child {
+    border-bottom: 0;
+  }
+
+  .channelHead {
+    font-size: 14px;
+  }
+}
+
 .channelHead {
   display: flex;
   justify-content: space-between;

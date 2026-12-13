@@ -44,7 +44,7 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
       <span className={styles.heroMedia}>
         {img ? (
           <Image
-            src={sizedImage(img, 1200) || img}
+            src={sizedImage(img, 2400) || img}
             alt=""
             fill
             priority

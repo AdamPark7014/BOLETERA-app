@@ -6,6 +6,7 @@ import {
   dateBlock,
   eventStatusLabel,
   priceLabel,
+  sizedImage,
   type OfferLite,
 } from '@/lib/event-display';
 import styles from './home.module.scss';
@@ -28,7 +29,8 @@ export type CardEvent = {
 export function EventCard({ event }: { event: CardEvent }) {
   const price = advertisedPrice(event);
   const status = eventStatusLabel(event.offers);
-  const img = event.image || event.bannerImage;
+  // Las fotos de Unsplash se piden grandes: la tarjeta es vertical y recorta una portada horizontal.
+  const img = sizedImage(event.image || event.bannerImage, 1600);
   const when = dateBlock(event.startsAt);
   const place = [event.venue?.name, event.venue?.city].filter(Boolean).join(' · ');
 
@@ -40,7 +42,7 @@ export function EventCard({ event }: { event: CardEvent }) {
             src={img}
             alt=""
             fill
-            sizes="(max-width: 720px) 90vw, 480px"
+            sizes="(max-width: 720px) 100vw, 720px"
             className={styles.cardImg}
           />
         ) : (
