@@ -56,7 +56,6 @@ import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.ui.comun.Apariencia
 import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.BotonBT
-import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.EleccionBT
@@ -117,9 +116,9 @@ data class GrupoPerfil(val titulo: String?, val filas: List<DatosFila>)
  *
  * Qué pasa con cada acción:
  *  - Cerrar sesión pide confirmación en una hoja inferior.
- *  - Eliminar mi cuenta son dos pasos (explicación, luego escribir ELIMINAR). El API aún no tiene un
- *    endpoint para que la persona se dé de baja sola, así que el segundo paso abre un correo ya escrito
- *    a soporte. PENDIENTE del API: `DELETE /auth/me`; cuando exista, se cambia solo `eliminarCuenta`.
+ *  - Eliminar mi cuenta son dos pasos: la explicación y luego `EliminarCuentaHoja` (contraseña, o Google si la
+ *    cuenta no tiene contraseña; lista de boletos que se pierden si hay). Llama a `DELETE /auth/me` y, al
+ *    terminar, borra lo del teléfono y sale con `onSalir` (la app lo lee como «Tu cuenta se eliminó»).
  *  - Apariencia (Automática / Clara / Oscura) solo cambia algo en el Admin, que es el único con piel
  *    clara y oscura; en los demás perfiles la fila lo dice («Siempre oscura» / «Siempre clara»).
  *
@@ -147,7 +146,6 @@ fun PerfilEquipoScreen(
     var verSalir by rememberSaveable { mutableStateOf(false) }
     var verApariencia by rememberSaveable { mutableStateOf(false) }
     var pasoEliminar by rememberSaveable { mutableIntStateOf(0) }
-    var confirmacion by rememberSaveable { mutableStateOf("") }
 
     val esComprador = perfilActual == Perfil.COMPRADOR
     val colorAvatar = colorDePerfil(perfilActual, piel.oscura)
@@ -254,7 +252,7 @@ fun PerfilEquipoScreen(
                     add(
                         DatosFila(
                             "Eliminar mi cuenta", Icons.Outlined.DeleteOutline, peligro = true, chevron = false,
-                            onClick = { confirmacion = ""; pasoEliminar = 1 },
+                            onClick = { pasoEliminar = 1 },
                         ),
                     )
                 },
@@ -367,29 +365,20 @@ fun PerfilEquipoScreen(
             onCancelar = { pasoEliminar = 0 },
         )
 
-        2 -> ConfirmacionBT(
-            titulo = "Confirma la baja",
-            mensaje = "Escribe ELIMINAR para pedirla. Se abre un correo a soporte con tu solicitud y te avisamos por correo cuando tu cuenta quede eliminada.",
-            textoAccion = "Pedir la baja",
-            peligro = true,
-            accionHabilitada = confirmacion.trim().equals("ELIMINAR", ignoreCase = true),
-            onConfirmar = {
-                pasoEliminar = 0
-                eliminarCuenta(contexto, nombre, correo)
-            },
-            onCancelar = { pasoEliminar = 0 },
-            contenido = {
-                CampoBT(confirmacion, { confirmacion = it }, "Escribe ELIMINAR")
-            },
+        2 -> EliminarCuentaHoja(
+            onCerrar = { pasoEliminar = 0 },
+            // Ya se eliminó en el servidor y se borró lo del teléfono: se sale de la sesión.
+            onEliminada = { pasoEliminar = 0; onSalir() },
+            onSoporte = { pedirBajaPorCorreo(contexto, nombre, correo) },
         )
     }
 }
 
 /**
- * Pedir la baja de la cuenta. Hoy abre un correo prellenado a soporte porque el API todavía no
- * tiene un endpoint de baja (pendiente del API: `DELETE /auth/me` con la contraseña o un código).
+ * Salida cuando la app no puede confirmar la identidad (la cuenta entra con algo que esta versión no tiene, por
+ * ejemplo Apple, o Google no está configurado): un correo ya escrito a soporte, que elimina la cuenta a mano.
  */
-private fun eliminarCuenta(contexto: android.content.Context, nombre: String?, correo: String?) {
+private fun pedirBajaPorCorreo(contexto: android.content.Context, nombre: String?, correo: String?) {
     escribirCorreo(
         contexto,
         BuildConfig.SOPORTE_EMAIL,

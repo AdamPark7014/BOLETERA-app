@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Sensors
@@ -103,7 +104,12 @@ fun PuertaApp(
     val enLinea = rememberEnLinea()
     val dueno = LocalLifecycleOwner.current
 
-    LaunchedEffect(vm.sesionVencida) { if (vm.sesionVencida) onSalir() }
+    // Cerrar sesión (o que la sesión venza) primero sube lo escaneado sin señal y borra la lista y las claves de la
+    // puerta: ninguna clave de boleto se queda en el teléfono de quien ya salió. (Cerrar sesión desde otro perfil
+    // también las borra: lo hace `SessionStore.logout`.)
+    val alSalir: () -> Unit = { vm.salirDeLaPuerta(MotivoBorrado.CERRAR_SESION, onSalir) }
+
+    LaunchedEffect(vm.sesionVencida) { if (vm.sesionVencida) alSalir() }
     LaunchedEffect(enLinea) { vm.cambioDeRed(enLinea) }
     BackHandler(enabled = verPerfil) { verPerfil = false }
 
@@ -111,6 +117,8 @@ fun PuertaApp(
     LaunchedEffect(vm.eventoId) {
         if (vm.eventoId == null) return@LaunchedEffect
         dueno.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Al abrir y al volver a la app: si ya pasó la hora de las claves se borran, sin esperar al reloj.
+            vm.alReanudar()
             while (true) {
                 vm.refrescarEnVivo()
                 delay(15_000)
@@ -148,7 +156,7 @@ fun PuertaApp(
                                 perfilActual = Perfil.PUERTA,
                                 disponibles = perfilesDisponibles(rol),
                                 onCambiar = onCambiarPerfil,
-                                onSalir = onSalir,
+                                onSalir = alSalir,
                                 extra = { ExtraDePerfilEquipo("Esta sesión en la puerta", cifrasDeLaPuerta(vm)) },
                             )
                         }
@@ -346,7 +354,12 @@ private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
             Color(0xFFFF8A80),
             Icons.Outlined.CloudSync,
         )
-        else -> return
+        else -> {
+            // Sin nada urgente: si la lista bajó sin claves de firma, un aviso discreto dice por qué.
+            val aviso = ((lista as? EstadoLista.Lista)?.meta?.sinClavesMotivo).let(::avisoDeClaves) ?: return
+            AvisoDeClaves(aviso)
+            return
+        }
     }
     Row(
         Modifier
@@ -391,6 +404,30 @@ private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
                 )
             }
         }
+    }
+}
+
+/** Aviso pequeño y callado: no es una falla, solo explica por qué esta lista no comprueba la firma del QR sin señal. */
+@Composable
+private fun AvisoDeClaves(texto: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Color.White.copy(alpha = 0.06f))
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = Color(0xFFB6BDC8), modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            texto,
+            color = Color(0xFFB6BDC8),
+            fontSize = 14.sp,
+            fontFamily = Fuentes.Texto,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

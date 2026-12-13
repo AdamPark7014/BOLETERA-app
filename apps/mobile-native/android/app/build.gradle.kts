@@ -40,6 +40,14 @@ android {
             "WEB_BASE_URL",
             "\"${project.findProperty("WEB_BASE_URL") ?: "http://10.0.2.2:3000"}\"",
         )
+        // Entrar con Google: ID de cliente de TIPO WEB (el `serverClientId` del SDK, el mismo que va en
+        // GOOGLE_CLIENT_IDS del API). Se pasa con -PGOOGLE_WEB_CLIENT_ID=… y NO se versiona. Vacío = el botón
+        // «Continuar con Google» no aparece. No es un secreto, pero tampoco lleva valor de producción en el repo.
+        buildConfigField(
+            "String",
+            "GOOGLE_WEB_CLIENT_ID",
+            "\"${project.findProperty("GOOGLE_WEB_CLIENT_ID") ?: ""}\"",
+        )
     }
 
     buildTypes {
@@ -112,6 +120,13 @@ dependencies {
 
     // Tarjeta: abre la URL del banco en Custom Tab (Chrome Custom Tabs).
     implementation("androidx.browser:browser:1.8.0")
+
+    // Entrar con Google (y reconfirmar la identidad al eliminar la cuenta): Credential Manager con el
+    // botón «Sign in with Google». En Android 13 o menos lo atiende Google Play Services.
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    // 1.1.1 y no la 1.2.x: las 1.2.x se compilaron con Kotlin 2.4 y este proyecto usa 2.1 (no las puede leer).
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     // Puerta: cámara a pantalla completa y lectura del QR en el propio teléfono.
     // El modelo de ML Kit va dentro del APK (no el de Play Services): la puerta

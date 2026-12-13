@@ -45,12 +45,17 @@ class ApiClient(private val session: SessionStore) {
     suspend fun get(path: String, auth: Boolean = true): String =
         request("GET", path, body = null, auth = auth)
 
+    /**
+     * `reintentar503 = false` es para rutas donde un 503 NO es saturación sino «no está configurado»
+     * (Entrar con Google): se responde de inmediato en vez de esperar cuatro reintentos de 2 s.
+     */
     suspend fun post(
         path: String,
         json: JSONObject? = null,
         auth: Boolean = true,
         idempotencyKey: String? = null,
-    ): String = request("POST", path, json?.toString(), auth, idempotencyKey)
+        reintentar503: Boolean = true,
+    ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503)
 
     suspend fun patch(
         path: String,
@@ -62,7 +67,8 @@ class ApiClient(private val session: SessionStore) {
         path: String,
         json: JSONObject? = null,
         auth: Boolean = true,
-    ): String = request("DELETE", path, json?.toString(), auth)
+        reintentar503: Boolean = true,
+    ): String = request("DELETE", path, json?.toString(), auth, reintentar503 = reintentar503)
 
     /** Descarga binaria (PDF de boletos). También reintenta 503. */
     suspend fun getBytes(path: String, auth: Boolean = true): ByteArray =
@@ -100,6 +106,7 @@ class ApiClient(private val session: SessionStore) {
         body: String?,
         auth: Boolean,
         idempotencyKey: String? = null,
+        reintentar503: Boolean = true,
     ): String = withContext(Dispatchers.IO) {
         val url = if (path.startsWith("http")) path else "$base/${path.trimStart('/')}"
         var last503: ApiException? = null
@@ -122,7 +129,7 @@ class ApiClient(private val session: SessionStore) {
             }
             http.newCall(builder.build()).execute().use { res ->
                 val raw = res.body?.string().orEmpty()
-                if (res.code == 503) {
+                if (res.code == 503 && reintentar503) {
                     val wait = res.header("Retry-After")?.toIntOrNull()?.coerceAtLeast(1) ?: 2
                     last503 = parseError(503, raw, wait)
                     Thread.sleep(wait * 1000L)

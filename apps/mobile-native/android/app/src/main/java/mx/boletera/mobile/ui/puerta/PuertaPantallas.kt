@@ -180,9 +180,12 @@ private fun FranjaSinRed(firmaVerificada: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Texto("Sin señal · validado en el teléfono", color = Color.White, peso = FontWeight.Bold, alineacion = TextAlign.Center)
-        if (!firmaVerificada) {
-            Texto("No se pudo comprobar la firma del QR sin señal.", color = Color.White, alineacion = TextAlign.Center)
-        }
+        // Con la clave del boleto (solo el día del evento) la firma del QR sí se comprueba sin señal.
+        Texto(
+            if (firmaVerificada) "Firma del QR comprobada." else "No se pudo comprobar la firma del QR sin señal.",
+            color = Color.White,
+            alineacion = TextAlign.Center,
+        )
     }
 }
 

@@ -9,6 +9,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import mx.boletera.mobile.ui.comun.Apariencia
+import mx.boletera.mobile.ui.comun.AvisoBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Place
@@ -93,6 +94,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         Apariencia.iniciar(this)
+        // Si la app estuvo cerrada y pasó la hora `expiresAt` de las claves de la puerta, se borran al abrir.
+        Thread { LimpiezaLocal.barrerPuerta(applicationContext) }.start()
         setContent {
             BoleteraTheme {
                 Surface(color = Marca.Fondo) {
@@ -129,7 +132,18 @@ private fun RaizApp(initialIntent: Intent?) {
     val vm: AppViewModel = viewModel(factory = AppViewModel.Factory(ctx))
     val sesion by vm.sesion.collectAsState()
     val authUi by vm.authUi.collectAsState()
+    val googleDisponible by vm.googleDisponible.collectAsState()
+    val avisoContrasenaQuitada by vm.avisoContrasenaQuitada.collectAsState()
     var registrando by rememberSaveable { mutableStateOf(false) }
+    // El selector de Google se dibuja sobre la Activity: la llamada sale de aquí (y se cancela si la pantalla se va),
+    // no del ViewModel, que no debe guardar una Activity.
+    val actividad = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    val alGoogle: () -> Unit = {
+        alcance.launch {
+            vm.entrarConGoogle { nonce -> pedirTokenDeGoogle(actividad, BuildConfig.GOOGLE_WEB_CLIENT_ID.trim(), nonce) }
+        }
+    }
 
     LaunchedEffect(sesion.logueado) { if (sesion.logueado) vm.refrescarCuenta() }
 
@@ -141,6 +155,8 @@ private fun RaizApp(initialIntent: Intent?) {
                     ui = authUi,
                     onCrear = vm::crearCuenta,
                     onVolver = { registrando = false; vm.limpiarAuth() },
+                    googleDisponible = googleDisponible,
+                    onGoogle = alGoogle,
                 )
             } else {
                 LoginScreen(
@@ -148,6 +164,8 @@ private fun RaizApp(initialIntent: Intent?) {
                     onEntrar = vm::entrar,
                     onOlvide = vm::olvideContrasena,
                     onCrearCuenta = { registrando = true; vm.limpiarAuth() },
+                    googleDisponible = googleDisponible,
+                    onGoogle = alGoogle,
                 )
             }
         }
@@ -155,6 +173,14 @@ private fun RaizApp(initialIntent: Intent?) {
     }
 
     TemaDePerfil(sesion.perfil) {
+        // Se ligó Google a una cuenta con correo sin verificar: el servidor le quitó la contraseña. Se avisa UNA vez.
+        if (avisoContrasenaQuitada) {
+            AvisoBT(
+                titulo = "Tu cuenta ahora entra con Google",
+                mensaje = "Si quieres contraseña, usa «¿Olvidaste tu contraseña?» en la pantalla de Entrar.",
+                onEntendido = vm::cerrarAvisoContrasenaQuitada,
+            )
+        }
         when (sesion.perfil) {
             Perfil.COMPRADOR -> BoleteraApp(initialIntent = initialIntent, vm = vm)
             Perfil.ADMIN -> AdminApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
@@ -735,6 +761,18 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     private val _authUi = MutableStateFlow(AuthUi())
     val authUi: StateFlow<AuthUi> = _authUi
 
+    /**
+     * «Continuar con Google» solo sale si la app trae su ID de cliente web (`-PGOOGLE_WEB_CLIENT_ID`) y mientras
+     * el API no diga que Google no está configurado (503 `SOCIAL_LOGIN_NOT_CONFIGURED`).
+     */
+    private val _googleDisponible = MutableStateFlow(BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank())
+    val googleDisponible: StateFlow<Boolean> = _googleDisponible
+
+    /** El servidor quitó la contraseña al ligar Google (correo sin verificar): se avisa una vez. */
+    private val _avisoContrasenaQuitada = MutableStateFlow(false)
+    val avisoContrasenaQuitada: StateFlow<Boolean> = _avisoContrasenaQuitada
+    fun cerrarAvisoContrasenaQuitada() { _avisoContrasenaQuitada.value = false }
+
     /* ── Interfaz del comprador: ciudad de Inicio y pantalla Buscar ── */
     private val prefsComprador = appContext.getSharedPreferences("boletera_comprador", android.content.Context.MODE_PRIVATE)
     private val _ciudad = MutableStateFlow(prefsComprador.getString("ciudad", null))
@@ -887,6 +925,8 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     fun limpiarAuth() { _authUi.value = AuthUi() }
 
     fun entrar(correo: String, contrasena: String) {
+        // Doble toque: ya hay un acceso en marcha.
+        if (_authUi.value.busy || _authUi.value.busyGoogle) return
         viewModelScope.launch {
             _authUi.value = AuthUi(busy = true)
             try {
@@ -902,7 +942,47 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         }
     }
 
+    /**
+     * Entrar o crear cuenta con Google (el mismo botón hace las dos cosas: el API crea la cuenta si no existe).
+     * `pedirToken` abre el selector de Google con el nonce que le da el servidor; lo pone la pantalla porque
+     * necesita la Activity. Cerrar el selector no deja ningún mensaje.
+     */
+    suspend fun entrarConGoogle(pedirToken: suspend (nonce: String) -> ResultadoGoogle) {
+        if (_authUi.value.busy || _authUi.value.busyGoogle) return
+        _authUi.value = AuthUi(busyGoogle = true)
+        try {
+            val entrada = EntradaGoogle(
+                obtener = {
+                    obtenerPruebaDeGoogle(
+                        // 503 aquí es «Google no está configurado», no saturación: no se reintenta cuatro veces.
+                        pedirNonce = { parseNonce(api.post("auth/social/nonce", null, auth = false, reintentar503 = false)) },
+                        pedirToken = pedirToken,
+                    )
+                },
+                entrar = { idToken, nonce -> session.loginConGoogle(api, idToken, nonce) },
+            )
+            when (val r = entrada.ejecutar()) {
+                is ResultadoEntradaGoogle.Exito -> {
+                    _authUi.value = AuthUi()
+                    if (r.acceso.contrasenaQuitada) _avisoContrasenaQuitada.value = true
+                    publicarSesion()
+                    bootstrap()
+                }
+                ResultadoEntradaGoogle.Cancelado -> _authUi.value = AuthUi()
+                is ResultadoEntradaGoogle.Falla -> {
+                    if (r.error.ocultarBoton) _googleDisponible.value = false
+                    _authUi.value = AuthUi(error = r.error.mensaje)
+                }
+            }
+        } catch (e: CancellationException) {
+            // La pantalla se fue a medio camino (giro, otra pantalla): no queda el botón girando.
+            _authUi.value = AuthUi()
+            throw e
+        }
+    }
+
     fun crearCuenta(nombre: String, apellido: String, correo: String, celular: String, contrasena: String, preventas: Boolean) {
+        if (_authUi.value.busy || _authUi.value.busyGoogle) return
         viewModelScope.launch {
             _authUi.value = AuthUi(busy = true)
             try {
@@ -1521,9 +1601,18 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     }
 
     fun logout() {
+        // Si venimos de «Eliminar mi cuenta», la sesión ya se borró por completo (ver `LimpiezaLocal`): otro aviso y
+        // nada que conservar en memoria (los boletos guardados también se fueron del teléfono).
+        val cuentaEliminada = session.tomarCuentaEliminada()
         session.logout()
         _cuenta.value = AccountState()
-        _authUi.value = AuthUi(aviso = "Cerraste sesión. Tus boletos guardados siguen en el teléfono.")
+        if (cuentaEliminada) {
+            _cartera.value = EstadoCartera()
+            _authUi.value = AuthUi(aviso = "Tu cuenta se eliminó.")
+        } else {
+            _authUi.value = AuthUi(aviso = "Cerraste sesión. Tus boletos guardados siguen en el teléfono.")
+        }
+        _avisoContrasenaQuitada.value = false
         publicarSesion()
     }
 

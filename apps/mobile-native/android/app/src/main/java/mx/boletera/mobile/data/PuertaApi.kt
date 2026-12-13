@@ -53,7 +53,7 @@ sealed class ResultadoPuerta {
         val boleto: PuertaBoleto,
         /** Se validó en el teléfono con la lista descargada (no hubo señal). */
         val sinRed: Boolean = false,
-        /** Sin señal, ¿se comprobó la firma del QR? Hoy no: la lista no trae la clave del boleto. */
+        /** Sin señal, ¿se comprobó la firma del QR? Sí cuando la lista trae la clave del boleto (día del evento). */
         val firmaVerificada: Boolean = false,
     ) : ResultadoPuerta()
 
@@ -354,11 +354,21 @@ class PuertaApi(private val api: ApiClient) {
             interpretarErrorEscaneo(e)
         }
 
-    /** Una página de la lista del evento para validar sin señal (hasta 2,000 boletos por página). */
+    /**
+     * Una página de la lista del evento para validar sin señal (hasta 2,000 boletos por página).
+     * Se pide con `keys=1`: el día del evento y a la puerta de la organización dueña, cada entrada trae `k`, la
+     * clave de firma del boleto (un secreto). `keys` de la primera página dice si vinieron y hasta cuándo valen.
+     */
     suspend fun paginaDeLista(eventId: String, cursor: String?): PaginaManifiesto {
-        val qs = StringBuilder("limit=2000")
+        val qs = StringBuilder("limit=2000&keys=1")
         if (!cursor.isNullOrBlank()) qs.append("&cursor=").append(urlSegura(cursor))
-        return parsePaginaManifiesto(api.get("access/events/${urlSegura(eventId)}/manifest?$qs"))
+        val raw = api.get("access/events/${urlSegura(eventId)}/manifest?$qs")
+        // Un JSON roto NO se propaga tal cual: el mensaje de `JSONException` trae el texto completo (y con él las claves).
+        return try {
+            parsePaginaManifiesto(raw)
+        } catch (_: Exception) {
+            throw IllegalStateException("La lista de la puerta llegó incompleta. Inténtalo de nuevo.")
+        }
     }
 
     /** Manda al servidor lo escaneado sin señal. Un lote por llamada (máximo 500). */
@@ -407,5 +417,10 @@ class PuertaLocal(context: Context) {
 
     fun guardarModo(userId: String, modo: ModoPuerta) {
         prefs.edit().putString("modo:$userId", modo.name).apply()
+    }
+
+    /** Eliminar la cuenta: la función y el modo que tenía esta persona. */
+    fun olvidar(userId: String) {
+        prefs.edit().remove("eventId:$userId").remove("modo:$userId").apply()
     }
 }

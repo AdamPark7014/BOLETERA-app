@@ -12,8 +12,13 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.taquilla.Retroalimentacion
 import mx.boletera.mobile.ui.taquilla.Tono
@@ -101,6 +106,13 @@ class PuertaViewModel(
     private var validador: ValidadorLocal? = null
     private var trabajoDeLista: Job? = null
 
+    /** Espera la hora `expiresAt` de las claves y las borra aunque nadie toque la pantalla. */
+    private var vigilante: Job? = null
+
+    /** Un cierre a la vez: dos cierres de la misma carpeta no mandan la cola dos veces. */
+    private val candadoDeCierre = Mutex()
+    private var cierreDeSesion: Job? = null
+
     // ── En vivo ──
 
     var enVivo by mutableStateOf<CargaPersonal<PuertaEnVivo>>(CargaPersonal.Cargando)
@@ -124,6 +136,8 @@ class PuertaViewModel(
 
     init {
         cargarFunciones()
+        // Claves vencidas de cualquier función se van al abrir la puerta (y la carpeta de versiones viejas).
+        viewModelScope.launch(Dispatchers.IO) { LimpiezaLocal.barrerPuerta(contexto) }
         eventoId?.let { prepararSinRed(it) }
     }
 
@@ -160,6 +174,11 @@ class PuertaViewModel(
         (funciones as? CargaPersonal.Listo)?.datos?.firstOrNull { it.id == eventoId }
 
     fun elegirFuncion(id: String?) {
+        val previa = eventoId
+        // Lo que se estaba bajando o esperando de la función anterior se corta: no debe guardar nada después de cerrarla.
+        val trabajoPrevio = trabajoDeLista
+        trabajoPrevio?.cancel()
+        vigilante?.cancel()
         eventoId = id
         local.guardarEvento(userId, id)
         enVivo = CargaPersonal.Cargando
@@ -172,6 +191,16 @@ class PuertaViewModel(
         lista = EstadoLista.SinDescargar
         pendientes = 0
         conflictos = emptyList()
+        if (previa != null && previa != id) {
+            // Cerrar la función: primero sube lo escaneado sin señal y DESPUÉS se borran su lista y sus claves.
+            val motivo = if (id == null) MotivoBorrado.CERRAR_FUNCION else MotivoBorrado.OTRA_FUNCION
+            viewModelScope.launch {
+                trabajoPrevio?.join()
+                // Si la persona volvió a esa misma función antes de terminar de cerrarla, su lista nueva no se toca.
+                if (eventoId == previa) return@launch
+                cerrarCarpetas(listOf(AlmacenSinRed(carpetaDe(previa))), motivo)
+            }
+        }
         if (id != null) prepararSinRed(id)
     }
 
@@ -310,7 +339,22 @@ class PuertaViewModel(
 
     // ───────────── Sin señal ─────────────
 
-    private fun carpetaDe(evento: String) = File(contexto.filesDir, "puerta-sinred/$userId/${evento.filter { it.isLetterOrDigit() || it == '-' || it == '_' }}")
+    /**
+     * La lista y las claves viven en `noBackupFilesDir`: no entran en copias de seguridad ni en la transferencia
+     * a otro teléfono. Una carpeta por usuario y por función.
+     */
+    private fun carpetaDe(evento: String) =
+        File(LimpiezaLocal.raizPuerta(contexto), "$userId/${evento.filter { it.isLetterOrDigit() || it == '-' || it == '_' }}")
+
+    /** Las carpetas de función de este usuario que NO son `excepto`. */
+    private fun carpetasDeOtrasFunciones(excepto: String?): List<File> {
+        // Sin id de persona no hay carpeta propia: nunca se recorre la raíz (son las de todos).
+        if (userId.isBlank()) return emptyList()
+        val mia = excepto?.let { carpetaDe(it).name }
+        return File(LimpiezaLocal.raizPuerta(contexto), userId).listFiles()
+            ?.filter { it.isDirectory && it.name != mia }
+            .orEmpty()
+    }
 
     /** Carga lo que ya hay en el teléfono para esa función y, con señal, trae la lista al día. */
     private fun prepararSinRed(evento: String) {
@@ -318,8 +362,10 @@ class PuertaViewModel(
         trabajoDeLista = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { cargarDeDisco(evento) }
+                vigilarVencimiento(evento, (lista as? EstadoLista.Lista)?.meta)
                 if (hayRed) {
                     sincronizarCola(evento)
+                    cerrarFuncionesViejas(evento)
                     actualizarLista(evento, forzar = false)
                 }
             } catch (e: CancellationException) {
@@ -332,6 +378,8 @@ class PuertaViewModel(
 
     private fun cargarDeDisco(evento: String) {
         val almacen = AlmacenSinRed(carpetaDe(evento))
+        // Claves vencidas, o una lista sin su `meta.json`: se borran antes de usarlas.
+        almacen.sanear(System.currentTimeMillis())
         val meta = almacen.meta()
         if (meta != null && meta.eventId == evento) {
             val v = ValidadorLocal(evento, almacen.cargarLista())
@@ -353,6 +401,7 @@ class PuertaViewModel(
             trabajoDeLista = viewModelScope.launch {
                 try {
                     sincronizarCola(evento)
+                    cerrarFuncionesViejas(evento)
                     actualizarLista(evento, forzar = false)
                 } catch (e: CancellationException) {
                     throw e
@@ -389,12 +438,16 @@ class PuertaViewModel(
         try {
             val almacen = AlmacenSinRed(carpetaDe(evento))
             val todas = ArrayList<EntradaManifiesto>()
+            val clavesPorPagina = ArrayList<ClavesManifiesto?>()
             var cursor: String? = null
             var emitido: String? = null
             var completa = false
             for (pagina in 0 until 60) {
                 val p = api.paginaDeLista(evento, cursor)
+                // La función se cerró o cambió mientras bajaba: no se guarda nada (y menos claves).
+                if (evento != eventoId) return
                 todas += p.entradas
+                clavesPorPagina += p.claves
                 emitido = p.emitido ?: emitido
                 lista = EstadoLista.Descargando(todas.size)
                 cursor = p.siguiente
@@ -403,14 +456,21 @@ class PuertaViewModel(
                     break
                 }
             }
-            val meta = MetaManifiesto(evento, emitido, System.currentTimeMillis(), todas.size, completa)
+            val ahora = System.currentTimeMillis()
+            // Las claves se guardan solo si la primera página dijo `included` con un `expiresAt` que aún no pasa.
+            val claves = decidirClaves(clavesPorPagina, ahora)
+            val entradas = if (claves.guardar) todas else todas.map { if (it.claveFirma != null) it.copy(claveFirma = null) else it }
+            val meta = MetaManifiesto(evento, emitido, ahora, entradas.size, completa, claves.vencenMs, claves.motivo)
             withContext(Dispatchers.IO) {
-                almacen.guardarLista(todas.asSequence(), meta)
+                // Una descarga SIN claves no deja en pie la lista anterior (que pudo traerlas).
+                if (!claves.guardar) almacen.borrar(MotivoBorrado.DESCARGA_SIN_CLAVES)
+                almacen.guardarLista(entradas.asSequence(), meta)
                 almacen.reiniciarRegistro()
             }
             if (evento == eventoId) {
-                validador = ValidadorLocal(evento, todas.associateBy { it.id })
+                validador = ValidadorLocal(evento, entradas.associateBy { it.id })
                 lista = EstadoLista.Lista(meta)
+                vigilarVencimiento(evento, meta)
             }
         } catch (e: CancellationException) {
             throw e
@@ -431,14 +491,9 @@ class PuertaViewModel(
         }
         sincronizando = true
         try {
-            for (lote in partirEnLotes(cola)) {
-                val r = api.sincronizar(lote)
-                withContext(Dispatchers.IO) {
-                    almacen.quitarDeCola(lote.size)
-                    almacen.anotarConflictos(r.conflictos)
-                }
-                pendientes = (pendientes - lote.size).coerceAtLeast(0)
-                if (r.conflictos.isNotEmpty()) conflictos = withContext(Dispatchers.IO) { almacen.conflictos() }
+            enviarCola(almacen) { enviados, hayConflictos ->
+                pendientes = (pendientes - enviados).coerceAtLeast(0)
+                if (hayConflictos) conflictos = withContext(Dispatchers.IO) { almacen.conflictos() }
             }
         } catch (e: CancellationException) {
             throw e
@@ -447,6 +502,149 @@ class PuertaViewModel(
         } finally {
             sincronizando = false
             pendientes = withContext(Dispatchers.IO) { almacen.cola().size }
+        }
+    }
+
+    /**
+     * Sube la cola de UNA carpeta por lotes (máximo 500). Cada lote que el servidor recibe se quita de la cola; si
+     * uno falla, lanza y lo que falta queda como estaba. No toca el estado de la pantalla: sirve igual para la
+     * función abierta que para una que ya se cerró.
+     */
+    private suspend fun enviarCola(almacen: AlmacenSinRed, alAvanzar: suspend (enviados: Int, hayConflictos: Boolean) -> Unit = { _, _ -> }) {
+        val cola = withContext(Dispatchers.IO) { almacen.cola() }
+        for (lote in partirEnLotes(cola)) {
+            val r = api.sincronizar(lote)
+            withContext(Dispatchers.IO) {
+                almacen.quitarDeCola(lote.size)
+                almacen.anotarConflictos(r.conflictos)
+            }
+            alAvanzar(lote.size, r.conflictos.isNotEmpty())
+        }
+    }
+
+    // ───────────── Cerrar y borrar: la lista y las claves no se quedan ─────────────
+
+    /**
+     * Cierra una o más funciones: con señal sube lo pendiente (hasta 8 s en total) y, pase lo que pase, BORRA la lista
+     * y las claves. `cola.log` y `registro.log` se quedan si la cola no alcanzó a subir; el siguiente arranque con
+     * señal la manda (`cerrarFuncionesViejas`).
+     */
+    private suspend fun cerrarCarpetas(almacenes: List<AlmacenSinRed>, motivo: MotivoBorrado) {
+        // No se cancela a medias: unas claves que se quedan por una pantalla que se cerró son justo lo que se evita.
+        withContext(NonCancellable) {
+            candadoDeCierre.withLock {
+                if (hayRed && motivo != MotivoBorrado.ELIMINAR_CUENTA) {
+                    withTimeoutOrNull(8_000L) {
+                        for (a in almacenes) {
+                            try {
+                                if (withContext(Dispatchers.IO) { a.cola().isNotEmpty() }) enviarCola(a)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Throwable) {
+                                // Sin subir: la cola se queda y se reintenta después.
+                            }
+                        }
+                    }
+                }
+                withContext(Dispatchers.IO) { almacenes.forEach { it.borrar(motivo) } }
+            }
+        }
+    }
+
+    /**
+     * Funciones de este usuario que ya no son la abierta (se quedaron con la cola sin subir): con señal se suben
+     * y se borran sus listas y claves.
+     */
+    private suspend fun cerrarFuncionesViejas(actual: String?) {
+        val carpetas = withContext(Dispatchers.IO) { carpetasDeOtrasFunciones(actual) }
+        if (carpetas.isEmpty()) return
+        cerrarCarpetas(carpetas.map { AlmacenSinRed(it) }, MotivoBorrado.OTRA_FUNCION)
+    }
+
+    /**
+     * Cerrar sesión: se sube lo pendiente (con señal) y se borran las listas y las claves de TODAS las funciones de
+     * este usuario. Al terminar se llama `alTerminar` (salir de verdad), pase lo que pase.
+     */
+    fun salirDeLaPuerta(motivo: MotivoBorrado, alTerminar: () -> Unit) {
+        // Un solo cierre a la vez (doble toque, o sesión vencida mientras se toca «Cerrar sesión»).
+        if (cierreDeSesion?.isActive == true) return
+        trabajoDeLista?.cancel()
+        vigilante?.cancel()
+        // La memoria también: las claves no se quedan en el teléfono ni «prestadas» al ViewModel.
+        validador = null
+        lista = EstadoLista.SinDescargar
+        cierreDeSesion = viewModelScope.launch {
+            try {
+                val carpetas = withContext(Dispatchers.IO) { carpetasDeOtrasFunciones(null) }
+                cerrarCarpetas(carpetas.map { AlmacenSinRed(it) }, motivo)
+            } finally {
+                // Este ViewModel sigue vivo en la actividad: si la misma persona vuelve a entrar, no arranca «vencida».
+                sesionVencida = false
+                alTerminar()
+            }
+        }
+    }
+
+    /** Vigila la hora `expiresAt`: borra lista y claves aunque la pantalla esté quieta (comprueba el reloj cada ≤ 1 min). */
+    private fun vigilarVencimiento(evento: String, meta: MetaManifiesto?) {
+        vigilante?.cancel()
+        val vence = meta?.clavesVencenMs ?: return
+        vigilante = viewModelScope.launch {
+            while (true) {
+                val espera = esperaHastaVencer(System.currentTimeMillis(), vence)
+                if (espera <= 0L) {
+                    vencerClaves(evento)
+                    return@launch
+                }
+                delay(espera)
+            }
+        }
+    }
+
+    /** Llegó la hora de las claves: se van la lista y las claves; lo escaneado sin señal sigue en la cola hasta que suba. */
+    private suspend fun vencerClaves(evento: String) {
+        if (evento != eventoId) return
+        validador = null
+        lista = EstadoLista.SinDescargar
+        val almacen = AlmacenSinRed(carpetaDe(evento))
+        withContext(NonCancellable + Dispatchers.IO) { almacen.borrar(MotivoBorrado.VENCIMIENTO) }
+        if (hayRed) {
+            try {
+                sincronizarCola(evento)
+                withContext(NonCancellable + Dispatchers.IO) { almacen.borrar(MotivoBorrado.VENCIMIENTO) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+            }
+        }
+        pendientes = withContext(Dispatchers.IO) { almacen.cola().size }
+    }
+
+    /**
+     * La puerta volvió a verse (abrir o reanudar). Si ya pasó `expiresAt`, se borra ya. Si la lista bajó sin claves
+     * porque todavía no era el día del evento y el evento es hoy o mañana, se vuelve a pedir para que traiga las claves.
+     */
+    fun alReanudar() {
+        val evento = eventoId ?: return
+        val ahora = System.currentTimeMillis()
+        val meta = (lista as? EstadoLista.Lista)?.meta
+        viewModelScope.launch(Dispatchers.IO) { LimpiezaLocal.barrerPuerta(contexto, ahora) }
+        if (meta?.clavesVencidas(ahora) == true) {
+            viewModelScope.launch { vencerClaves(evento) }
+            return
+        }
+        val inicio = milisDeIso(funcionActual()?.inicio)
+        if (hayRed && meta?.sinClavesMotivo == "NOT_EVENT_DAY" && inicio != null && inicio - ahora <= 36 * 3_600_000L &&
+            trabajoDeLista?.isActive != true
+        ) {
+            trabajoDeLista = viewModelScope.launch {
+                try {
+                    actualizarLista(evento, forzar = false)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                }
+            }
         }
     }
 

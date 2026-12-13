@@ -61,6 +61,11 @@ class WalletRepository(context: Context) {
             .apply()
     }
 
+    /** Eliminar la cuenta: se va la cartera guardada completa (cada boleto lleva la clave de su QR). */
+    fun borrarTodo() {
+        prefs.edit().clear().apply()
+    }
+
     fun guardarMine(carteras: List<Wallet>) {
         prefs.edit()
             .putString(KEY_MINE_CACHE, JSONArray().apply {

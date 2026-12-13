@@ -1,0 +1,376 @@
+package mx.boletera.mobile.ui
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.data.ApiClient
+import mx.boletera.mobile.data.BajaApi
+import mx.boletera.mobile.data.BoletoPorPerder
+import mx.boletera.mobile.data.EstadoBaja
+import mx.boletera.mobile.data.FlujoBaja
+import mx.boletera.mobile.data.LimpiezaLocal
+import mx.boletera.mobile.data.MetodoReauth
+import mx.boletera.mobile.data.PasoBaja
+import mx.boletera.mobile.data.ResultadoGoogle
+import mx.boletera.mobile.data.SessionStore
+import mx.boletera.mobile.data.fechaCorta
+import mx.boletera.mobile.data.obtenerPruebaDeGoogle
+import mx.boletera.mobile.data.parseNonce
+import mx.boletera.mobile.data.pedirTokenDeGoogle
+import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.CampoBT
+import mx.boletera.mobile.ui.comun.DatosFila
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.comun.FilaBT
+import mx.boletera.mobile.ui.comun.HojaBT
+import mx.boletera.mobile.ui.comun.Tipo
+import java.lang.ref.WeakReference
+
+/*
+ * «Eliminar mi cuenta» (DELETE /auth/me). Contrato y reglas en `data/EliminarCuenta.kt`; aquí solo la hoja.
+ *
+ *  - Pide la contraseña, o confirmar con Google si la cuenta no tiene contraseña.
+ *  - Si hay boletos de eventos que aún no pasan, los enseña y pide confirmar otra vez.
+ *  - Mientras se envía no se puede cerrar la hoja ni tocar dos veces: la baja no se interrumpe a medias.
+ *  - La llamada vive en el ViewModel (no en la pantalla): girar el teléfono no la cancela.
+ */
+
+/** Lleva la baja por encima de giros de pantalla. Una por cuenta (la clave lleva el id de la persona). */
+class BajaCuentaViewModel(
+    private val contexto: Context,
+    private val session: SessionStore,
+    private val api: ApiClient,
+) : ViewModel() {
+
+    private val googleDisponible = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
+
+    private val flujo = FlujoBaja(
+        servicio = BajaApi(api),
+        metodoInicial = if (session.entroConGoogle()) MetodoReauth.GOOGLE else MetodoReauth.CONTRASENA,
+        googleDisponible = googleDisponible,
+    )
+    val estado: StateFlow<EstadoBaja> = flujo.estado
+
+    private val _limpia = MutableStateFlow(false)
+
+    /** Ya se eliminó en el servidor Y ya se borró todo lo del teléfono: toca salir. */
+    val limpia: StateFlow<Boolean> = _limpia
+
+    private var trabajo: Job? = null
+
+    fun escribirContrasena(texto: String) = flujo.escribirContrasena(texto)
+    fun cambiarMetodo(m: MetodoReauth) = flujo.cambiarMetodo(m)
+    fun reiniciar() {
+        flujo.reiniciar()
+        _limpia.value = false
+    }
+
+    /**
+     * `pedirToken` abre el selector de Google con el nonce que se le da; solo se usa si la cuenta confirma con
+     * Google. Cada confirmación pide su propio nonce al servidor: el de una llamada anterior ya se gastó.
+     */
+    fun confirmar(pedirToken: suspend (nonce: String) -> ResultadoGoogle) {
+        if (trabajo?.isActive == true) return
+        trabajo = viewModelScope.launch {
+            flujo.confirmar {
+                obtenerPruebaDeGoogle(
+                    // 503 aquí es «Google no está configurado», no saturación: sin cuatro reintentos de 2 s.
+                    pedirNonce = { parseNonce(api.post("auth/social/nonce", null, auth = false, reintentar503 = false)) },
+                    pedirToken = pedirToken,
+                )
+            }
+            if (flujo.estado.value.paso == PasoBaja.ELIMINADA && !_limpia.value) {
+                // La cuenta ya no existe: ni una cancelación interrumpe el borrado del teléfono.
+                withContext(Dispatchers.IO + NonCancellable) { LimpiezaLocal.alEliminarCuenta(contexto, session) }
+                _limpia.value = true
+            }
+        }
+    }
+
+    class Factory(private val contexto: Context) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val app = contexto.applicationContext
+            val session = SessionStore(app)
+            return BajaCuentaViewModel(app, session, ApiClient(session)) as T
+        }
+    }
+}
+
+/**
+ * La hoja de baja. `onEliminada` se llama cuando todo terminó (servidor y teléfono): quien la abre cierra la
+ * sesión (`onSalir`), y la app vuelve a Entrar con «Tu cuenta se eliminó.».
+ * `onSoporte` abre el correo a soporte: es la salida cuando esta app no puede confirmar la identidad.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EliminarCuentaHoja(
+    onCerrar: () -> Unit,
+    onEliminada: () -> Unit,
+    onSoporte: () -> Unit,
+) {
+    val piel = LocalPiel.current
+    val contexto = LocalContext.current
+    val usuario = remember { SessionStore(contexto.applicationContext).userId().orEmpty() }
+    val vm: BajaCuentaViewModel = viewModel(key = "baja-cuenta-$usuario", factory = BajaCuentaViewModel.Factory(contexto))
+    val e by vm.estado.collectAsState()
+    val limpia by vm.limpia.collectAsState()
+    val alcance = rememberCoroutineScope()
+    // Mientras se envía, la hoja no se cierra ni con un deslizón ni con «atrás».
+    val estado = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { valor -> !(valor == SheetValue.Hidden && vm.estado.value.enviando) },
+    )
+    // El selector de Google necesita la Activity; se le da por referencia débil para no retenerla.
+    val actividad = remember { WeakReference(contexto) }
+
+    fun cerrar() {
+        if (vm.estado.value.enviando) return
+        alcance.launch { estado.hide() }.invokeOnCompletion { vm.reiniciar(); onCerrar() }
+    }
+
+    fun confirmar() {
+        vm.confirmar { nonce ->
+            val c = actividad.get()
+            if (c == null) {
+                ResultadoGoogle.Falla("Se cerró la pantalla. Vuelve a intentarlo.")
+            } else {
+                pedirTokenDeGoogle(c, BuildConfig.GOOGLE_WEB_CLIENT_ID.trim(), nonce)
+            }
+        }
+    }
+
+    LaunchedEffect(limpia) {
+        if (limpia) {
+            vm.reiniciar()
+            onEliminada()
+        }
+    }
+    // La sesión venció (401): se sale a Entrar; no hay nada que eliminar con una sesión que ya no sirve.
+    // (El estado se reinicia antes: el ViewModel sigue vivo y la próxima vez no debe abrir ya «vencida».)
+    LaunchedEffect(e.sesionVencida) {
+        if (e.sesionVencida) {
+            vm.reiniciar()
+            onEliminada()
+        }
+    }
+
+    HojaBT(onCerrar = { if (!vm.estado.value.enviando) { vm.reiniciar(); onCerrar() } }, estado = estado) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .padding(horizontal = Esp.Margen)
+                .padding(bottom = Esp.M),
+        ) {
+            when (e.paso) {
+                PasoBaja.CONFIRMAR_BOLETOS -> PasoDeBoletos(e, ::confirmar, ::cerrar)
+                else -> PasoDeCredencial(
+                    e = e,
+                    onContrasena = vm::escribirContrasena,
+                    onConfirmar = ::confirmar,
+                    onCancelar = ::cerrar,
+                    onSoporte = onSoporte,
+                    onCambiarMetodo = vm::cambiarMetodo,
+                    googleDisponible = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PasoDeCredencial(
+    e: EstadoBaja,
+    onContrasena: (String) -> Unit,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit,
+    onSoporte: () -> Unit,
+    onCambiarMetodo: (MetodoReauth) -> Unit,
+    googleDisponible: Boolean,
+) {
+    val piel = LocalPiel.current
+    Text("Eliminar mi cuenta", style = Tipo.Subtitulo, color = piel.tinta)
+    Spacer(Modifier.height(Esp.S))
+    Text(
+        "Pierdes el acceso a tus boletos, tu historial y tus datos. No se puede deshacer.",
+        style = Tipo.Cuerpo,
+        color = piel.tintaSuave,
+    )
+    Spacer(Modifier.height(Esp.M))
+    when {
+        e.soloSoporte -> Unit
+        e.metodo == MetodoReauth.CONTRASENA -> {
+            Text("Para eliminarla, confirma que eres tú.", style = Tipo.Cuerpo, color = piel.tinta)
+            Spacer(Modifier.height(Esp.S))
+            CampoBT(
+                valor = e.contrasena,
+                onCambio = onContrasena,
+                etiqueta = "Contraseña",
+                error = e.errorContrasena,
+                teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                acciones = KeyboardActions(onDone = { onConfirmar() }),
+                secreto = true,
+                habilitado = !e.enviando,
+            )
+        }
+        else -> Text(
+            "Tu cuenta entra con Google. Te pediremos confirmar con tu cuenta de Google.",
+            style = Tipo.Cuerpo,
+            color = piel.tinta,
+        )
+    }
+    Mensaje(e.mensaje)
+
+    Spacer(Modifier.height(Esp.L))
+    if (e.soloSoporte) {
+        BotonBT("Escribir a soporte", onClick = onSoporte)
+    } else {
+        BotonBT(
+            texto = if (e.metodo == MetodoReauth.GOOGLE) "Confirmar con Google y eliminar" else "Eliminar mi cuenta",
+            onClick = onConfirmar,
+            peligro = true,
+            cargando = e.enviando,
+        )
+    }
+    // Una cuenta con contraseña Y Google pide la contraseña aunque se haya entrado con Google: se puede escoger.
+    if (!e.enviando) {
+        if (e.metodo == MetodoReauth.GOOGLE) {
+            Spacer(Modifier.height(Esp.S))
+            BotonBT("Usar mi contraseña", onClick = { onCambiarMetodo(MetodoReauth.CONTRASENA) }, estilo = EstiloBoton.Texto)
+        } else if (googleDisponible && !e.soloSoporte) {
+            Spacer(Modifier.height(Esp.S))
+            BotonBT("Confirmar con Google", onClick = { onCambiarMetodo(MetodoReauth.GOOGLE) }, estilo = EstiloBoton.Texto)
+        }
+    }
+    Spacer(Modifier.height(Esp.S))
+    BotonBT("Conservar mi cuenta", onClick = onCancelar, estilo = EstiloBoton.Texto, habilitado = !e.enviando)
+}
+
+@Composable
+private fun ColumnScope.PasoDeBoletos(
+    e: EstadoBaja,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit,
+) {
+    val piel = LocalPiel.current
+    val total = e.totalBoletos
+    Text("Vas a perder tus boletos", style = Tipo.Subtitulo, color = piel.tinta)
+    Spacer(Modifier.height(Esp.S))
+    Text(
+        if (total == 1) "Tienes 1 boleto de un evento que aún no pasa. Si eliminas tu cuenta, lo pierdes."
+        else "Tienes $total boletos de eventos que aún no pasan. Si eliminas tu cuenta, los pierdes.",
+        style = Tipo.Cuerpo,
+        color = piel.tintaSuave,
+    )
+    Spacer(Modifier.height(Esp.M))
+    // La lista se desplaza dentro de la hoja: con muchos boletos los botones siguen a la vista.
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .weight(1f, fill = false)
+            .border(1.dp, piel.borde, RoundedCornerShape(16.dp))
+            .verticalScroll(rememberScrollState()),
+    ) {
+        e.boletos.forEachIndexed { i, b ->
+            FilaBT(
+                titulo = b.evento,
+                icono = Icons.Outlined.ConfirmationNumber,
+                subtitulo = detalleDeBoleto(b),
+                chevron = false,
+                divisor = i < e.boletos.lastIndex,
+            )
+        }
+    }
+    val faltan = total - e.boletos.size
+    if (faltan > 0) {
+        Spacer(Modifier.height(Esp.S))
+        Text(if (faltan == 1) "Y 1 boleto más." else "Y $faltan boletos más.", style = Tipo.Secundario, color = piel.tintaSuave)
+    }
+    Mensaje(e.mensaje, e.errorContrasena)
+    Spacer(Modifier.height(Esp.L))
+    BotonBT(
+        texto = if (e.metodo == MetodoReauth.GOOGLE) "Confirmar con Google y eliminar" else "Eliminar y perder mis boletos",
+        onClick = onConfirmar,
+        peligro = true,
+        cargando = e.enviando,
+    )
+    Spacer(Modifier.height(Esp.S))
+    BotonBT("Conservar mi cuenta", onClick = onCancelar, estilo = EstiloBoton.Texto, habilitado = !e.enviando)
+}
+
+/** «sáb 14 mar · 20:00 · Sección A · Fila 3 · Asiento 12». */
+internal fun detalleDeBoleto(b: BoletoPorPerder): String =
+    listOfNotNull(fechaCorta(b.iniciaIso).takeIf { it.isNotBlank() }, b.lugar).joinToString(" · ")
+
+/** El mensaje de arriba de los botones: en la piel, con ícono, y lo leen los lectores de pantalla. */
+@Composable
+private fun Mensaje(texto: String?, extra: String? = null) {
+    val t = texto ?: extra ?: return
+    val piel = LocalPiel.current
+    Spacer(Modifier.height(Esp.M))
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(piel.peligro.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+            .border(1.dp, piel.peligro.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .padding(Esp.M - Esp.Mini)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = piel.peligro, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Esp.S + Esp.Mini))
+        Text(t, style = Tipo.Secundario, color = piel.tinta, modifier = Modifier.weight(1f))
+    }
+}

@@ -82,11 +82,13 @@ import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.BotonGoogle
 import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.CasillaBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Legal
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.comun.SeparadorO
 import mx.boletera.mobile.ui.comun.TopBarBT
 import mx.boletera.mobile.ui.comun.TransformacionCelular
 import mx.boletera.mobile.ui.comun.Tipo
@@ -110,9 +112,12 @@ import mx.boletera.mobile.ui.comun.tecladoVisible
  *  - Todo va en múltiplos de 8; los márgenes son los de `Esp`.
  *  - Los campos se validan al salir de cada uno, no todos de golpe; Continuar marca un error a la vez.
  *
- * Pendiente (decisión de Adam, r2 G-09 y G-12): «Continuar con Google / Apple» y verificar el celular
- * por SMS en un tercer paso. La pared de login se queda: la app necesita cuenta, así que aquí no hay
- * «ver eventos sin cuenta».
+ * «Continuar con Google» va arriba de los campos, con una raya «o» en medio, y solo aparece si la app trae su
+ * ID de cliente de Google y el API lo tiene configurado (`googleDisponible`). Apple NO va en Android: la tienda
+ * de Apple solo lo exige en iOS. Con el teclado abierto el botón se esconde para dejar lugar a los campos.
+ *
+ * Pendiente (decisión de Adam, r2 G-12): verificar el celular por SMS en un tercer paso. La pared de login se
+ * queda: la app necesita cuenta, así que aquí no hay «ver eventos sin cuenta».
  */
 
 /** Lo que la pantalla de acceso necesita saber del ViewModel. */
@@ -120,7 +125,18 @@ data class AuthUi(
     val busy: Boolean = false,
     val error: String? = null,
     val aviso: String? = null,
+    /** Se está entrando con Google (selector abierto o servidor respondiendo): el botón de Google gira. */
+    val busyGoogle: Boolean = false,
 )
+
+/** El bloque «Continuar con Google» + «o» que va arriba de los campos de Entrar y de Crear cuenta. */
+@Composable
+private fun BloqueGoogle(ui: AuthUi, onGoogle: () -> Unit) {
+    BotonGoogle(onClick = onGoogle, ocupado = ui.busyGoogle, habilitado = !ui.busy)
+    Spacer(Modifier.height(Esp.M))
+    SeparadorO()
+    Spacer(Modifier.height(Esp.M))
+}
 
 /** Validación local del alta; el servidor repite cada regla (auth.service validateRegistration). */
 object ReglasRegistro {
@@ -280,6 +296,9 @@ fun LoginScreen(
     onEntrar: (correo: String, contrasena: String) -> Unit,
     onOlvide: (correo: String) -> Unit,
     onCrearCuenta: () -> Unit,
+    /** Hay ID de cliente de Google y el API lo acepta: se muestra «Continuar con Google». */
+    googleDisponible: Boolean = false,
+    onGoogle: () -> Unit = {},
 ) {
     val piel = LocalPiel.current
     val foco = LocalFocusManager.current
@@ -352,6 +371,9 @@ fun LoginScreen(
     }
 
     val campos: @Composable () -> Unit = {
+        if (googleDisponible && !compacto) {
+            BloqueGoogle(ui) { foco.clearFocus(); uiOculto = null; avisoOlvide = null; onGoogle() }
+        }
         CampoBT(
             correo,
             { correo = it; avisoOlvide = null; uiOculto = ui },
@@ -517,6 +539,9 @@ fun RegistroScreen(
     ui: AuthUi,
     onCrear: (nombre: String, apellido: String, correo: String, celular: String, contrasena: String, preventas: Boolean) -> Unit,
     onVolver: () -> Unit,
+    /** Hay ID de cliente de Google y el API lo acepta: el paso 1 muestra «Continuar con Google». */
+    googleDisponible: Boolean = false,
+    onGoogle: () -> Unit = {},
 ) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
@@ -637,6 +662,9 @@ fun RegistroScreen(
                         )
                         Spacer(Modifier.height(Esp.M))
                         if (paso == 1) {
+                            if (googleDisponible && !compactoVista) {
+                                BloqueGoogle(ui) { foco.clearFocus(); onGoogle() }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
                                 CampoBT(
                                     nombre, { nombre = it }, "Nombre", Modifier.weight(1f),

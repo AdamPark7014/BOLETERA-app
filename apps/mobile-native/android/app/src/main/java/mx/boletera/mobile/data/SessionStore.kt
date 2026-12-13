@@ -62,6 +62,9 @@ class SessionStore(context: Context) {
     }
 
     fun logout() {
+        // Todo cierre de sesión (el botón, un 401, «volver a entrar») borra la lista y las claves de la puerta de esta
+        // persona. La cola sin subir sí se queda: sigue ahí hasta que llegue al servidor. Va ANTES de quitar el id.
+        runCatching { BorradoPuerta.cerrarSesion(BorradoPuerta.raiz(app.noBackupFilesDir), userId()) }
         prefs.edit()
             .remove(KEY_ROLE)
             .remove(KEY_ORG_ID)
@@ -72,7 +75,32 @@ class SessionStore(context: Context) {
             .remove(KEY_USER_ID)
             .remove(KEY_EMAIL)
             .remove(KEY_NAME)
+            .remove(KEY_METODO)
             .apply()
+    }
+
+    /**
+     * Con cómo entró esta sesión: `google` o `password`. Al eliminar la cuenta decide si se pide la
+     * contraseña o se reconfirma con Google. Una sesión vieja (de antes de esta versión) no lo trae.
+     */
+    fun metodoDeAcceso(): String? = prefs.getString(KEY_METODO, null)
+
+    /** Esta sesión empezó con «Continuar con Google» (y no con correo y contraseña). */
+    fun entroConGoogle(): Boolean = metodoDeAcceso() == METODO_GOOGLE
+
+    /**
+     * Baja de cuenta ya hecha en el servidor: borra TODO lo guardado de esta sesión (tokens, pase de fila,
+     * identidad de invitado…) y deja anotado que la siguiente pantalla de Entrar diga «Tu cuenta se eliminó».
+     */
+    fun borrarTodoPorBaja() {
+        prefs.edit().clear().putBoolean(KEY_BAJA, true).apply()
+    }
+
+    /** ¿Se acaba de eliminar la cuenta? Se lee una sola vez: después vuelve a falso. */
+    fun tomarCuentaEliminada(): Boolean {
+        val si = prefs.getBoolean(KEY_BAJA, false)
+        if (si) prefs.edit().remove(KEY_BAJA).apply()
+        return si
     }
 
     /** Pase de sala de espera atado a la sesión (y al evento). */
@@ -115,7 +143,20 @@ class SessionStore(context: Context) {
         val body = JSONObject()
             .put("email", email.trim())
             .put("password", password)
-        guardarRespuestaDeAcceso(api.post("auth/login", body, auth = false))
+        guardarRespuestaDeAcceso(api.post("auth/login", body, auth = false), METODO_CONTRASENA)
+    }
+
+    /**
+     * Entrar con Google: el ID token que entregó el SDK y el nonce (sin hashear) con el que se pidió.
+     * Devuelve si la cuenta es nueva y si se le quitó la contraseña. No guarda nada si el servidor rechaza.
+     */
+    suspend fun loginConGoogle(api: ApiClient, idToken: String, nonce: String): AccesoSocial {
+        val body = JSONObject().put("idToken", idToken).put("nonce", nonce)
+        // Un 503 aquí es «Google no está configurado», no saturación: se contesta ya, sin cuatro reintentos.
+        val raw = api.post("auth/google", body, auth = false, reintentar503 = false)
+        val acceso = parseAccesoSocial(raw)
+        guardarRespuestaDeAcceso(raw, METODO_GOOGLE)
+        return acceso
     }
 
     /** Alta de comprador. Responde igual que login: la cuenta queda abierta. */
@@ -136,7 +177,7 @@ class SessionStore(context: Context) {
             .put("password", password)
             .put("acceptTerms", true)
             .put("marketingOptIn", marketingOptIn)
-        guardarRespuestaDeAcceso(api.post("auth/register", body, auth = false))
+        guardarRespuestaDeAcceso(api.post("auth/register", body, auth = false), METODO_CONTRASENA)
     }
 
     /**
@@ -154,11 +195,11 @@ class SessionStore(context: Context) {
         guardarUsuario(u)
     }
 
-    private fun guardarRespuestaDeAcceso(raw: String) {
+    private fun guardarRespuestaDeAcceso(raw: String, metodo: String) {
         val o = JSONObject(raw)
         val token = o.getString("accessToken")
         val user = o.getJSONObject("user")
-        prefs.edit().putString(KEY_ACCESS, token).remove(KEY_PERFIL).apply()
+        prefs.edit().putString(KEY_ACCESS, token).putString(KEY_METODO, metodo).remove(KEY_PERFIL).apply()
         guardarUsuario(user)
     }
 
@@ -191,5 +232,9 @@ class SessionStore(context: Context) {
         const val KEY_ORG_NAME = "organizationName"
         const val KEY_PHONE = "userPhone"
         const val KEY_PERFIL = "perfilElegido"
+        const val KEY_METODO = "metodoDeAcceso"
+        const val KEY_BAJA = "cuentaEliminada"
+        const val METODO_CONTRASENA = "password"
+        const val METODO_GOOGLE = "google"
     }
 }

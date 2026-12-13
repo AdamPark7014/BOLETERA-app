@@ -18,10 +18,13 @@ import java.util.TimeZone
  *  - Estado al descargar (S sin usar, U ya usado) y duplicados en ESTE teléfono (entró, salió, volvió a entrar).
  *
  * QUÉ NO GARANTIZA (y la pantalla lo dice, no lo esconde):
- *  - La firma rotativa del QR. La lista del servidor trae id, estado y una huella, pero NO la clave por boleto
- *    con la que se firma el QR (el secreto maestro no sale del servidor). Si algún día la lista trae esa clave
- *    (campo `k` de cada entrada), `ValidadorLocal` ya la usa con `RotatingTicketCode.sign` (ventana actual y
- *    anterior) y entonces SÍ se verifica la firma sin red. Es una decisión de seguridad de Adam: ver informe.
+ *  - La firma rotativa del QR, salvo el día del evento. El API entrega la clave por boleto (campo `k` de cada
+ *    entrada, `?keys=1`) SOLO a la puerta de la organización dueña, el día de la función y mientras no esté
+ *    cancelada (decisión de Adam, 13-12-2026). Con la clave, `ValidadorLocal` comprueba la firma del QR con
+ *    `RotatingTicketCode.sign` (ventana actual y anterior). Sin ella, solo la lista.
+ *    La clave es la credencial de entrada de ese boleto: vive solo en `noBackupFilesDir`, nunca se escribe en
+ *    un registro, y se borra al cerrar la función, al vencer (`expiresAt`), al cerrar sesión o eliminar la cuenta
+ *    (`MotivoBorrado`).
  *  - Cancelaciones o reembolsos posteriores a la descarga.
  *  - Duplicados de OTRA puerta que también esté sin señal: aparecen como «conflictos» al sincronizar.
  *  - El código escrito a mano: la lista lleva ids de boleto, no los códigos impresos.
@@ -35,8 +38,21 @@ data class EntradaManifiesto(
     val usado: Boolean,
     /** Huella del servidor: se conserva para conciliar, no se verifica aquí. */
     val huella: String,
-    /** Clave de firma del boleto, si el servidor algún día la entrega (hoy no). */
+    /** Clave de firma del boleto (`k`), solo el día del evento y a la puerta de la organización. Es un secreto. */
     val claveFirma: String? = null,
+) {
+    /** La clave nunca sale en un `toString` (ni en un registro de errores). */
+    override fun toString() = "EntradaManifiesto(id=$id, usado=$usado, clave=${if (claveFirma != null) "•••" else "no"})"
+}
+
+/** `keys` de la respuesta del manifiesto (solo viene con `?keys=1`). */
+data class ClavesManifiesto(
+    /** Las entradas de esta página traen `k`. */
+    val incluidas: Boolean,
+    /** Cuándo vencen (`expiresAt`), en ms. Sin esto una clave no se guarda. */
+    val vencenMs: Long?,
+    /** `NOT_EVENT_DAY`, `EVENT_CANCELLED` u `OTHER_ORGANIZATION` cuando `incluidas` es falso. */
+    val motivo: String?,
 )
 
 data class PaginaManifiesto(
@@ -45,9 +61,14 @@ data class PaginaManifiesto(
     val entradas: List<EntradaManifiesto>,
     val siguiente: String?,
     val firma: String,
+    /** null = la respuesta no trae `keys` (API viejo o no se pidieron). */
+    val claves: ClavesManifiesto? = null,
 )
 
-/** `GET access/events/:id/manifest` → `{ v, eventId, issuedAt, entries:[{id,st,h,k?}], nextCursor, signature }`. */
+/**
+ * `GET access/events/:id/manifest?keys=1` →
+ * `{ v, eventId, issuedAt, entries:[{id,st,h,k?}], nextCursor, signature, keys:{included,expiresAt,reason?} }`.
+ */
 internal fun parsePaginaManifiesto(raw: String): PaginaManifiesto {
     val o = JSONObject(raw)
     val arr = o.optJSONArray("entries") ?: JSONArray()
@@ -67,7 +88,48 @@ internal fun parsePaginaManifiesto(raw: String): PaginaManifiesto {
         entradas = entradas,
         siguiente = o.optStringOrNull("nextCursor"),
         firma = o.optString("signature"),
+        claves = o.optJSONObject("keys")?.let { k ->
+            ClavesManifiesto(
+                incluidas = k.optBoolean("included", false),
+                vencenMs = milisDeIso(k.optStringOrNull("expiresAt")),
+                motivo = k.optStringOrNull("reason"),
+            )
+        },
     )
+}
+
+/** Lo que se decide al terminar de bajar la lista: ¿se guardan las claves y hasta cuándo? */
+data class DecisionClaves(
+    val guardar: Boolean,
+    val vencenMs: Long?,
+    /** Por qué no hay claves (para el aviso de la puerta); null si las hay o el API no dijo. */
+    val motivo: String?,
+)
+
+/**
+ * Las claves solo se guardan si la PRIMERA página dijo `included` con un `expiresAt` que entendemos y que todavía
+ * no pasa, y NINGUNA otra página lo contradijo. Si no, la lista se guarda sin ninguna `k` (aunque algunas
+ * entradas la trajeran): una clave sin hora de borrado no se queda en el teléfono.
+ */
+fun decidirClaves(paginas: List<ClavesManifiesto?>, ahoraMs: Long): DecisionClaves {
+    val primera = paginas.firstOrNull()
+    if (primera == null || !primera.incluidas) {
+        return DecisionClaves(false, null, primera?.motivo)
+    }
+    if (paginas.any { it == null || !it.incluidas }) {
+        return DecisionClaves(false, null, paginas.firstOrNull { it != null && !it.incluidas }?.motivo)
+    }
+    val vence = primera.vencenMs
+    if (vence == null || vence <= ahoraMs) return DecisionClaves(false, null, null)
+    return DecisionClaves(true, vence, null)
+}
+
+/** El aviso discreto de la puerta cuando la lista bajó sin claves. null = no hay nada que decir. */
+fun avisoDeClaves(motivo: String?): String? = when (motivo?.uppercase()) {
+    "NOT_EVENT_DAY" -> "Las claves se descargan el día del evento."
+    "EVENT_CANCELLED" -> "Esta función está cancelada: no se descargaron claves."
+    "OTHER_ORGANIZATION" -> "Esta función es de otra organización: no se descargaron claves."
+    else -> null
 }
 
 data class MetaManifiesto(
@@ -76,13 +138,24 @@ data class MetaManifiesto(
     val descargadoMs: Long,
     val total: Int,
     val completo: Boolean,
+    /** Cuándo hay que borrar la lista y sus claves (`expiresAt`). null = esta lista no trae claves. */
+    val clavesVencenMs: Long? = null,
+    /** Por qué la lista bajó sin claves (`reason` del API), para el aviso. */
+    val sinClavesMotivo: String? = null,
 ) {
+    val conClaves: Boolean get() = clavesVencenMs != null
+
+    /** ¿Ya pasó la hora de borrar las claves? */
+    fun clavesVencidas(ahoraMs: Long): Boolean = clavesVencenMs?.let { ahoraMs >= it } ?: false
+
     fun toJson(): String = JSONObject()
         .put("eventId", eventId)
         .put("emitido", emitido ?: JSONObject.NULL)
         .put("descargadoMs", descargadoMs)
         .put("total", total)
         .put("completo", completo)
+        .put("clavesVencenMs", clavesVencenMs ?: JSONObject.NULL)
+        .put("sinClavesMotivo", sinClavesMotivo ?: JSONObject.NULL)
         .toString()
 
     companion object {
@@ -94,10 +167,20 @@ data class MetaManifiesto(
                 descargadoMs = o.optLong("descargadoMs", 0L),
                 total = o.optInt("total", 0),
                 completo = o.optBoolean("completo", false),
+                clavesVencenMs = if (o.has("clavesVencenMs") && !o.isNull("clavesVencenMs")) o.getLong("clavesVencenMs") else null,
+                sinClavesMotivo = o.optStringOrNull("sinClavesMotivo"),
             )
         }.getOrNull()
     }
 }
+
+/**
+ * Cuánto esperar antes de volver a mirar el reloj para borrar las claves. Nunca más de un minuto: `delay` no
+ * cuenta el tiempo con el teléfono dormido, así que se compara contra la hora real en tramos cortos.
+ * 0 = ya venció.
+ */
+fun esperaHastaVencer(ahoraMs: Long, vencenMs: Long, tramoMaxMs: Long = 60_000L): Long =
+    (vencenMs - ahoraMs).coerceIn(0L, tramoMaxMs)
 
 // ───────────────────────── Escaneos hechos sin señal ─────────────────────────
 
@@ -348,33 +431,86 @@ class ValidadorLocal(
 
 // ───────────────────────── Archivos en el teléfono ─────────────────────────
 
+/** Por qué se borra la lista (y con ella las claves) de una función. */
+enum class MotivoBorrado {
+    /** La persona cerró la función (cambiar de función). Antes se manda la cola al servidor. */
+    CERRAR_FUNCION,
+
+    /** Llegó la hora `expiresAt` de las claves. */
+    VENCIMIENTO,
+    CERRAR_SESION,
+
+    /** Se eliminó la cuenta: se va TODO, también lo que no se alcanzó a sincronizar (ya no hay a quién mandarlo). */
+    ELIMINAR_CUENTA,
+
+    /** Se eligió o se descargó OTRA función. */
+    OTRA_FUNCION,
+
+    /** Llegó una descarga nueva sin claves: la lista anterior (con claves) no se queda. */
+    DESCARGA_SIN_CLAVES,
+}
+
+/** Archivos de la lista y de las claves de una función: `k` solo vive en `lista.txt` (y en su temporal). */
+private val ARCHIVOS_DE_LISTA = setOf("lista.txt", "lista.tmp", "meta.json")
+
 /**
- * Lista y cola de una función, en archivos de texto del almacenamiento privado de la app.
+ * Qué archivos se borran. La lista y las claves SIEMPRE. `cola.log` y `registro.log` (los escaneos hechos sin
+ * señal y quién está dentro) solo si la cola ya se sincronizó: si no, siguen ahí hasta que lleguen al servidor.
+ * Con la cuenta eliminada se va todo.
+ */
+fun archivosPorBorrar(motivo: MotivoBorrado, colaSincronizada: Boolean): Set<String> = when {
+    motivo == MotivoBorrado.ELIMINAR_CUENTA -> ARCHIVOS_DE_LISTA + setOf("cola.log", "registro.log", "conflictos.log")
+    colaSincronizada -> ARCHIVOS_DE_LISTA + setOf("cola.log", "registro.log")
+    else -> ARCHIVOS_DE_LISTA
+}
+
+/**
+ * Lista y cola de una función, en archivos de texto del almacenamiento privado de la app
+ * (`noBackupFilesDir`: no entra en copias de seguridad ni en la transferencia a otro teléfono).
  * Se escribe a un archivo temporal y se renombra: un corte de luz no deja una lista a medias.
+ * Leer nunca crea carpetas; borrar deja la carpeta limpia si se queda vacía.
  */
 class AlmacenSinRed(private val carpeta: File) {
 
     private fun archivo(nombre: String) = File(carpeta, nombre).also { carpeta.mkdirs() }
 
+    private fun existente(nombre: String) = File(carpeta, nombre)
+
+    /**
+     * Guarda la lista. Las claves (`k`) solo se escriben si `meta` trae su hora de vencimiento: una clave sin hora
+     * de borrado no se guarda. Si algo falla a medias, el temporal (que puede tener claves) no se queda.
+     */
     fun guardarLista(entradas: Sequence<EntradaManifiesto>, meta: MetaManifiesto) {
         val tmp = archivo("lista.tmp")
-        tmp.bufferedWriter().use { w ->
-            entradas.forEach { e ->
-                w.write("${e.id}|${if (e.usado) "U" else "S"}|${e.huella}")
-                if (e.claveFirma != null) w.write("|${e.claveFirma}")
-                w.newLine()
+        try {
+            tmp.bufferedWriter().use { w ->
+                entradas.forEach { e ->
+                    w.write("${e.id}|${if (e.usado) "U" else "S"}|${e.huella}")
+                    if (e.claveFirma != null && meta.conClaves) w.write("|${e.claveFirma}")
+                    w.newLine()
+                }
             }
+            // El vencimiento queda escrito ANTES de que la lista con claves esté en su lugar: un corte a medias
+            // nunca deja claves sin hora de borrado.
+            val metaTmp = archivo("meta.tmp")
+            metaTmp.writeText(meta.toJson())
+            val destinoMeta = archivo("meta.json")
+            if (destinoMeta.exists()) destinoMeta.delete()
+            metaTmp.renameTo(destinoMeta)
+            val destino = archivo("lista.txt")
+            if (destino.exists()) destino.delete()
+            tmp.renameTo(destino)
+        } catch (e: Throwable) {
+            tmp.delete()
+            File(carpeta, "meta.tmp").delete()
+            throw e
         }
-        val destino = archivo("lista.txt")
-        if (destino.exists()) destino.delete()
-        tmp.renameTo(destino)
-        archivo("meta.json").writeText(meta.toJson())
     }
 
-    fun meta(): MetaManifiesto? = archivo("meta.json").takeIf { it.exists() }?.readText()?.let(MetaManifiesto::deJson)
+    fun meta(): MetaManifiesto? = existente("meta.json").takeIf { it.exists() }?.readText()?.let(MetaManifiesto::deJson)
 
     fun cargarLista(): Map<String, EntradaManifiesto> {
-        val f = archivo("lista.txt")
+        val f = existente("lista.txt")
         if (!f.exists()) return emptyMap()
         val mapa = HashMap<String, EntradaManifiesto>()
         f.bufferedReader().useLines { lineas ->
@@ -386,6 +522,36 @@ class AlmacenSinRed(private val carpeta: File) {
             }
         }
         return mapa
+    }
+
+    /** ¿Hay una lista guardada? */
+    fun hayLista(): Boolean = existente("lista.txt").exists()
+
+    /**
+     * Borra la lista y las claves por `motivo`, y devuelve qué archivos quitó. `cola.log` y `registro.log` se
+     * quitan solo si la cola ya está vacía (ver `archivosPorBorrar`).
+     */
+    @Synchronized
+    fun borrar(motivo: MotivoBorrado): Set<String> {
+        val quitar = archivosPorBorrar(motivo, colaSincronizada = cola().isEmpty())
+        val quitados = quitar.filter { File(carpeta, it).delete() }.toSet()
+        // Una carpeta que quedó vacía no se deja (ni la de la función ni sus archivos temporales sueltos).
+        File(carpeta, "meta.tmp").delete()
+        if (carpeta.isDirectory && carpeta.list().isNullOrEmpty()) carpeta.delete()
+        return quitados
+    }
+
+    /**
+     * Revisa lo guardado y borra lo que no debe quedarse: claves vencidas, o una lista sin su `meta.json`
+     * (no se sabría cuándo borrarla). Devuelve true si borró.
+     */
+    fun sanear(ahoraMs: Long): Boolean {
+        if (!hayLista() && !existente("lista.tmp").exists()) return false
+        val m = meta()
+        val sobra = m == null || m.clavesVencidas(ahoraMs)
+        if (!sobra) return false
+        borrar(if (m == null) MotivoBorrado.CERRAR_SESION else MotivoBorrado.VENCIMIENTO)
+        return true
     }
 
     /** Guarda un escaneo en el registro (para recordar quién está dentro) y en la cola (para mandarlo al servidor). */
@@ -403,14 +569,14 @@ class AlmacenSinRed(private val carpeta: File) {
     @Synchronized
     fun quitarDeCola(n: Int) {
         val resto = cola().drop(n)
-        val f = archivo("cola.log")
+        val f = existente("cola.log")
         if (resto.isEmpty()) f.delete() else f.writeText(resto.joinToString("\n", postfix = "\n") { it.enLinea() })
     }
 
     /** Tras una lista nueva y una cola vacía, lo escaneado antes ya está en la lista. */
     @Synchronized
     fun reiniciarRegistro() {
-        archivo("registro.log").delete()
+        existente("registro.log").delete()
     }
 
     fun anotarConflictos(conflictos: List<ConflictoSync>) {
@@ -420,7 +586,7 @@ class AlmacenSinRed(private val carpeta: File) {
     }
 
     fun conflictos(): List<ConflictoSync> {
-        val f = archivo("conflictos.log")
+        val f = existente("conflictos.log")
         if (!f.exists()) return emptyList()
         return f.readLines().mapNotNull { l ->
             val p = l.split('|')
@@ -429,13 +595,48 @@ class AlmacenSinRed(private val carpeta: File) {
     }
 
     fun limpiarConflictos() {
-        archivo("conflictos.log").delete()
+        existente("conflictos.log").delete()
     }
 
     private fun leerLineas(nombre: String): List<EscaneoLocal> {
-        val f = archivo(nombre)
+        val f = existente(nombre)
         if (!f.exists()) return emptyList()
         return f.readLines().mapNotNull(EscaneoLocal::deLinea)
+    }
+}
+
+/**
+ * Lo que se borra fuera de una función concreta: todas las carpetas `raíz/<usuario>/<función>`.
+ * La raíz es `noBackupFilesDir/puerta-sinred`.
+ */
+object BorradoPuerta {
+    const val CARPETA = "puerta-sinred"
+
+    fun raiz(base: File): File = File(base, CARPETA)
+
+    /** Las carpetas de función de un usuario (o de todos si `usuario` es null). */
+    private fun funciones(raiz: File, usuario: String?): List<File> {
+        val usuarios = if (usuario != null) listOf(File(raiz, usuario)) else raiz.listFiles()?.toList().orEmpty()
+        return usuarios.filter { it.isDirectory }.flatMap { u -> u.listFiles()?.filter { it.isDirectory }.orEmpty() }
+    }
+
+    /**
+     * Al abrir la app y al reanudar: borra las claves vencidas de CUALQUIER usuario y las listas que quedaron sin
+     * `meta.json`. Devuelve cuántas funciones limpió.
+     */
+    fun barrerVencidas(raiz: File, ahoraMs: Long): Int =
+        funciones(raiz, null).count { AlmacenSinRed(it).sanear(ahoraMs) }
+
+    /** Cerrar sesión: la lista y las claves de todas las funciones de ese usuario (la cola sin sincronizar se queda). */
+    fun cerrarSesion(raiz: File, usuario: String?) {
+        if (usuario == null) return
+        funciones(raiz, usuario).forEach { AlmacenSinRed(it).borrar(MotivoBorrado.CERRAR_SESION) }
+    }
+
+    /** Eliminar la cuenta: la carpeta completa del usuario. */
+    fun eliminarCuenta(raiz: File, usuario: String?) {
+        if (usuario.isNullOrBlank()) return
+        File(raiz, usuario).deleteRecursively()
     }
 }
 
