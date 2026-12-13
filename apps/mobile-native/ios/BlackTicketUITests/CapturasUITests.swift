@@ -347,12 +347,13 @@ final class CapturasUITests: XCTestCase {
         pausa(1.5)
         capturar("escanear-entrada")
 
-        if tocarTexto("Salida", exacto: true) {
-            pausa(1)
-            capturar("escanear-salida")
-            _ = tocarTexto("Entrada", exacto: true)
-        }
+        // Árbol de accesibilidad de Escanear: dice si los controles de abajo (Entrada/Salida, linterna, campo demo)
+        // existen y dónde quedan respecto a la barra de pestañas.
+        volcar("escanear-arbol")
 
+        // Los veredictos se piden desde Escanear: se vuelve a esa pestaña por si algo cambió de pantalla.
+        _ = irAPestana("Escanear")
+        pausa(1)
         // Modo de pruebas sin cámara (`#if DEBUG`): pulsación larga sobre «Apunta al QR…» muestra el campo demo.
         veredictoDeDemostracion("demo:pase", captura: "veredicto-pase")
         veredictoDeDemostracion("demo:rechazo", captura: "veredicto-rechazo")
@@ -439,6 +440,13 @@ final class CapturasUITests: XCTestCase {
             volcar("sin-campo-demo")
             return
         }
+        // Si el campo existe pero no se puede tocar (tapado por la barra de pestañas), tocarlo por coordenadas
+        // pulsaría la pestaña de debajo: se anota y se sigue.
+        guard campo.isHittable else {
+            omitir("\(captura): el campo de demostración existe pero no se puede tocar (frame \(campo.frame.debugDescription))")
+            volcar("campo-demo-no-tocable")
+            return
+        }
         tocar(campo)
         pausa(0.6)
         // Borra lo anterior y escribe el código nuevo.
@@ -509,8 +517,17 @@ final class CapturasUITests: XCTestCase {
             XCTFail("No apareció el campo de contraseña")
             return false
         }
+        // Con el teléfono acostado el teclado tapa la contraseña: se cierra el del correo antes de tocarla.
+        if horizontal {
+            cerrarTeclado()
+            pausa(0.8)
+        }
         tocar(campoClave)
         pausa(0.6)
+        if !tieneFoco(campoClave) {
+            campoClave.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+            pausa(0.8)
+        }
         campoClave.typeText(clave + "\n")
 
         // La pantalla Entrar se va cuando el API contesta; si se queda, la entrada falló.
@@ -711,6 +728,11 @@ final class CapturasUITests: XCTestCase {
     private func campoDeBusqueda() -> XCUIElement? {
         let candidatos = [app.searchFields.firstMatch, app.textFields.firstMatch]
         return candidatos.first { $0.exists }
+    }
+
+    /// ¿El campo tiene el teclado? (propiedad de accesibilidad de XCUITest que la API pública no expone).
+    private func tieneFoco(_ elemento: XCUIElement) -> Bool {
+        (elemento.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
     }
 
     private func cerrarTeclado() {

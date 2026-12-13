@@ -40,10 +40,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ios-capturas-${{ github.ref }}
-  cancel-in-progress: true
-
 defaults:
   run:
     shell: bash
