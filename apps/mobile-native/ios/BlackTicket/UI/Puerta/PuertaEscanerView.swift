@@ -39,7 +39,9 @@ struct PuertaEscanerView: View {
     @State var sinCamara = false
     @State var ajustes = AjustesEquipo.compartidos
     #if DEBUG
-    @State var demoVisible = false
+    /// Solo en pruebas: `-BT_DEMO_PUERTA_CAMPO 1` deja el campo de demostración visible desde el arranque (las
+    /// capturas del simulador no pueden dar la pulsación larga si la barra de pestañas tapa el texto de ayuda).
+    @State var demoVisible = UserDefaults.standard.bool(forKey: "BT_DEMO_PUERTA_CAMPO")
     @State var textoDemo = ""
     #endif
 
@@ -129,6 +131,17 @@ struct PuertaEscanerView: View {
                         }
                     }
                 }
+            #if DEBUG
+            .overlay(alignment: .top) {
+                // El campo vive arriba, bajo la cabecera: abajo lo tapa la barra de pestañas.
+                if demoVisible {
+                    campoDemo
+                        .frame(maxWidth: 520)
+                        .padding(.top, 84)
+                        .padding(.horizontal, Esp.margen)
+                }
+            }
+            #endif
         }
     }
 
@@ -284,9 +297,6 @@ struct PuertaEscanerView: View {
                     HStack(spacing: Esp.m) { botonesRapidos }
                 }
             }
-            #if DEBUG
-            if demoVisible { campoDemo }
-            #endif
         }
         .padding(.horizontal, Esp.margen)
         .padding(.top, Esp.s)
@@ -306,9 +316,6 @@ struct PuertaEscanerView: View {
             Spacer(minLength: 0)
             SelectorModoPuerta(modelo: modelo, sobreCamara: true)
             HStack(spacing: Esp.m - 4) { botonesRapidos }
-            #if DEBUG
-            if demoVisible { campoDemo }
-            #endif
             Spacer(minLength: 0)
         }
         .padding(Esp.m - 4)

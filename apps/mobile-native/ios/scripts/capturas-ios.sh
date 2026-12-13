@@ -116,6 +116,17 @@ for ENTRADA in "${VARIANTES[@]}"; do
     ONLY+=("-only-testing:BlackTicketUITests/CapturasUITests/test$CAP")
   done
 
+  # Cada variante empieza con la caja de taquilla cerrada (base desechable del runner), para que todas vean la hoja
+  # «Abrir caja» y no solo la primera.
+  case ",$LISTA," in
+    *",taquilla,"*)
+      if command -v psql >/dev/null 2>&1; then
+        psql -h 127.0.0.1 -p "${BT_PG_PUERTO:-5433}" -U postgres -d boletera -qtAc 'DELETE FROM "CashierShift"' \
+          || echo "::warning::no se pudieron cerrar los turnos de caja de la base desechable"
+      fi
+      ;;
+  esac
+
   RESULT="$RESULTS_DIR/$VARIANTE.xcresult"
   rm -rf "$RESULT"
   export TEST_RUNNER_BT_SHOT_DIR="$OUT_DIR"

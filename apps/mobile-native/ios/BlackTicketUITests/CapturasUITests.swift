@@ -290,11 +290,20 @@ final class CapturasUITests: XCTestCase {
                 omitir("cobro-efectivo-hoja: no se encontró el botón «Cobrar $…»")
             }
             // Y la de tarjeta.
-            if tocarTexto("Tarjeta", exacto: true), tocarTexto("Cobrar $") {
-                pausa(2)
-                capturar("cobro-tarjeta-hoja")
-                if !tocarTexto("Cancelar", exacto: true) { cerrarHoja() }
-                pausa(1)
+            if tocarTexto("Tarjeta", exacto: true) {
+                pausa(0.8)
+                if tocarTexto("Cobrar $") {
+                    pausa(2)
+                    capturar("cobro-tarjeta-hoja")
+                    if !tocarTexto("Cancelar", exacto: true) { cerrarHoja() }
+                    pausa(1)
+                } else {
+                    omitir("cobro-tarjeta-hoja: no se encontró el botón «Cobrar $…» con Tarjeta elegida")
+                    volcar("sin-cobro-tarjeta")
+                }
+            } else {
+                omitir("cobro-tarjeta-hoja: no se encontró el método Tarjeta")
+                volcar("sin-metodo-tarjeta")
             }
         } else {
             omitir("vender-zona: no se encontró ninguna zona con lugares libres")
@@ -485,6 +494,11 @@ final class CapturasUITests: XCTestCase {
         if letraGrande {
             argumentos += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         }
+        if perfil == "puerta" {
+            // El campo de demostración de Puerta (`#if DEBUG`) arranca visible: la barra de pestañas tapa el texto
+            // de ayuda donde se da la pulsación larga.
+            argumentos += ["-BT_DEMO_PUERTA_CAMPO", "1"]
+        }
         app.launchArguments = argumentos
         app.launchEnvironment["TZ"] = "America/Mexico_City"
         app.launch()
@@ -607,17 +621,36 @@ final class CapturasUITests: XCTestCase {
     /// etiqueta del título abajo de la pantalla (si hay varios con ese nombre, el más bajo).
     private func irAPestana(_ titulo: String) -> Bool {
         despejarAlertas()
-        let nativa = app.tabBars.buttons[titulo]
-        if nativa.exists {
-            tocar(nativa)
-            pausa(1.2)
-            return true
+        for intento in 0..<2 {
+            if let boton = pestana(titulo) {
+                tocar(boton)
+                pausa(1.2)
+                return true
+            }
+            // En iPad, con la búsqueda activa la barra de pestañas se esconde: se sale de la búsqueda y se reintenta.
+            if intento == 0 { salirDeLaBusqueda() }
         }
-        let boton = elementoMasBajo(app.buttons.matching(NSPredicate(format: "label == %@", titulo)))
-        guard let boton else { return false }
-        tocar(boton)
-        pausa(1.2)
-        return true
+        return false
+    }
+
+    private func pestana(_ titulo: String) -> XCUIElement? {
+        let nativa = app.tabBars.buttons[titulo]
+        if nativa.exists { return nativa }
+        // Con insignia (p. ej. Boletos con 3) el nombre puede traer texto de más.
+        let conInsignia = app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", titulo)).firstMatch
+        if conInsignia.exists { return conInsignia }
+        return elementoMasBajo(app.buttons.matching(NSPredicate(format: "label == %@", titulo)))
+    }
+
+    private func salirDeLaBusqueda() {
+        for nombre in ["Borrar texto", "Cancelar", "Cancel"] {
+            let boton = app.buttons[nombre]
+            if boton.exists && boton.isHittable {
+                boton.tap()
+                pausa(0.8)
+            }
+        }
+        cerrarTeclado()
     }
 
     private func elementoMasBajo(_ consulta: XCUIElementQuery) -> XCUIElement? {
