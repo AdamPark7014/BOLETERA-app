@@ -542,11 +542,20 @@ final class CapturasUITests: XCTestCase {
             cerrarTeclado()
             pausa(0.8)
         }
-        tocar(campoClave)
-        pausa(0.6)
-        if !tieneFoco(campoClave) {
+        // En un simulador recién creado el primer toque a veces no da foco: se repite (centro y borde izquierdo) hasta 5 veces.
+        var conFoco = false
+        for _ in 0..<5 {
+            tocar(campoClave)
+            pausa(1.0)
+            if tieneFoco(campoClave) { conFoco = true; break }
             campoClave.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
-            pausa(0.8)
+            pausa(1.0)
+            if tieneFoco(campoClave) { conFoco = true; break }
+        }
+        guard conFoco else {
+            volcar("sin-foco-contrasena")
+            XCTFail("El campo de contraseña no recibió el foco para escribir")
+            return false
         }
         campoClave.typeText(clave + "\n")
 
