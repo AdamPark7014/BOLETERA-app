@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -14,6 +16,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,12 +73,20 @@ fun CasillaBT(
             Box(Modifier.weight(1f).padding(vertical = Esp.S)) { contenido() }
         }
         if (error != null) {
-            Text(
-                error,
-                style = Tipo.Secundario,
-                color = piel.peligro,
-                modifier = Modifier.padding(start = 22.dp + Esp.M - Esp.Mini),
-            )
+            // Igual que el error de un campo: con ícono, para que todos los errores se lean parecidos.
+            Row(
+                Modifier.padding(start = 22.dp + Esp.M - Esp.Mini),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Icon(
+                    Icons.Outlined.ErrorOutline,
+                    contentDescription = null,
+                    tint = piel.peligro,
+                    modifier = Modifier.padding(top = 2.dp).size(16.dp),
+                )
+                Spacer(Modifier.width(Esp.Mini))
+                Text(error, style = Tipo.Secundario, color = piel.peligro)
+            }
         }
     }
 }

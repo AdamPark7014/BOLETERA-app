@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,7 +83,8 @@ fun FilaBT(
                     if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier,
                 )
                 .padding(horizontal = Esp.M, vertical = Esp.S),
-            verticalAlignment = Alignment.CenterVertically,
+            // Con letra grande el texto ocupa varios renglones: el ícono se alinea con el primero y no queda flotando al centro.
+            verticalAlignment = if (LocalDensity.current.fontScale > 1.15f && subtitulo != null) Alignment.Top else Alignment.CenterVertically,
         ) {
             if (icono != null) {
                 Box(
@@ -117,7 +120,8 @@ fun FilaBT(
                     color = piel.tintaSuave,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(0.7f, fill = false),
+                    // Sin peso: con peso, el espacio que el valor no usa quedaba vacío y la flecha se corría a la izquierda.
+                    modifier = Modifier.widthIn(max = 160.dp),
                 )
             }
             if (marcada) {

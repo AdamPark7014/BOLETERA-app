@@ -6,6 +6,7 @@ import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Wallet
+import mx.boletera.mobile.ui.Fuentes
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -18,8 +19,12 @@ import java.util.TimeZone
  * Vive aparte para poder probarla en la JVM, sin emulador.
  */
 
-/** Cifras con el mismo ancho (precios, cuentas atrás, fechas): no bailan al cambiar. */
-val Tnum = TextStyle(fontFeatureSettings = "tnum")
+/**
+ * Cifras con el mismo ancho (precios, cuentas atrás, fechas): no bailan al cambiar.
+ * Lleva la familia Archivo: un `TextStyle` suelto pasado como `style =` reemplaza al heredado, y sin
+ * `fontFamily` las cifras salían en Roboto con la línea base distinta a la de su etiqueta (capataz r2, G-03).
+ */
+val Tnum = TextStyle(fontFamily = Fuentes.Texto, fontFeatureSettings = "tnum")
 
 /** Lo mínimo de un evento para pintar una tarjeta (de la cartelera o del buscador). */
 data class EventoCard(
@@ -318,6 +323,9 @@ val SUGERENCIAS_BUSQUEDA = listOf(
     "Teatro en familia",
     "Algo por menos de \$800",
 )
+
+/** Texto de ejemplo del buscador: enseña que se puede escribir como se habla (maqueta «Buscar», C-m13). */
+const val EJEMPLO_BUSQUEDA = "rock este sábado, menos de \$800"
 
 /* ── Boleto: celdas grandes de la tarjeta («Zona · Fila · Asiento») ── */
 

@@ -10,6 +10,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -19,23 +24,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.data.BuyerTypeChoice
 import mx.boletera.mobile.data.CartQuote
 import mx.boletera.mobile.data.CreatedOrder
 import mx.boletera.mobile.data.PaymentConfig
 import mx.boletera.mobile.data.maximoParaTipo
+import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.BarraTitulo
 import mx.boletera.mobile.ui.comprador.BotonPrimario
-import mx.boletera.mobile.ui.comprador.MedidasComprador
-import mx.boletera.mobile.ui.comprador.Tnum
+import mx.boletera.mobile.ui.comprador.ContenidoCentrado
+import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.precio
+import mx.boletera.mobile.ui.comun.Alto
+import mx.boletera.mobile.ui.comun.CampoBT
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.tnum
 import mx.boletera.mobile.data.validarTipos
 import java.time.Instant
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CheckoutScreen(
     eventTitle: String,
@@ -98,140 +114,170 @@ fun CheckoutScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Marca.Fondo)) {
+    val grande = letraGrande()
+    Box(Modifier.fillMaxSize().background(Marca.Fondo)) {
+    // En tableta el formulario se centra con tope de 640 dp: un campo de 1000 dp no se lee.
+    ContenidoCentrado(maximo = Adaptable.AnchoForma) {
+    Column(Modifier.fillMaxSize().imePadding()) {
     BarraTitulo("Pago", subtitulo = eventTitle, onVolver = onVolver)
     Column(
         Modifier
             .weight(1f)
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = MedidasComprador.MargenH, vertical = 12.dp),
+            .padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
     ) {
-        Text(seatSummary, color = Marca.Tinta, fontSize = 14.sp)
-        Spacer(Modifier.height(8.dp))
+        Text(seatSummary, color = Marca.Tinta, style = Tipo.Secundario)
+        Spacer(Modifier.height(Esp.S))
+        val temporizador: @Composable () -> Unit = {
+            if (!expiresAt.isNullOrBlank()) {
+                Text(
+                    if (expired) "Venció" else formatMmSs(remain),
+                    color = if (expired || remain < 120) Marca.Peligro else Marca.Dorado,
+                    style = Tipo.Subtitulo.tnum().negrita(),
+                )
+            }
+        }
         Surface(shape = RoundedCornerShape(12.dp), color = Marca.Carbon, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Total", color = Marca.TintaSuave, fontSize = 12.sp)
-                    Text(precio(estimatedTotal), style = Tnum, fontWeight = FontWeight.Bold, color = Marca.Tinta, fontSize = 20.sp)
+            val totales: @Composable (Modifier) -> Unit = { m ->
+                Column(m) {
+                    Text("Total", color = Marca.TintaSuave, style = Tipo.Etiqueta)
+                    Text(precio(estimatedTotal), style = Tipo.Subtitulo.tnum().negrita(), color = Marca.Tinta)
                     Text(
                         if (cotizando) "Calculando el total…" else "Incluye cargos e IVA",
                         color = Marca.TintaSuave,
-                        fontSize = 11.sp,
+                        style = Tipo.Etiqueta,
                     )
                     cotizacion?.partidasConTipo?.takeIf { !cotizando }?.let { partidas ->
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(Esp.Mini))
                         partidas.forEach { p ->
                             Text(
                                 "${p.quantity} × ${p.buyerTypeName ?: "Con descuento"} · ${precio(p.unitTotal)} c/u",
                                 color = Marca.DoradoSuave,
-                                fontSize = 12.sp,
+                                style = Tipo.Etiqueta.tnum(),
                             )
                         }
                     }
                 }
-                if (!expiresAt.isNullOrBlank()) {
-                    Text(
-                        if (expired) "Venció" else formatMmSs(remain),
-                        color = if (expired || remain < 120) Marca.Peligro else Marca.Dorado,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                    )
+            }
+            if (grande) {
+                // Con letra grande la cuenta atrás baja debajo del total en vez de empujarlo.
+                Column(Modifier.padding(Esp.S + Esp.Mini + 2.dp), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                    totales(Modifier.fillMaxWidth())
+                    temporizador()
+                }
+            } else {
+                Row(Modifier.padding(Esp.S + Esp.Mini + 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    totales(Modifier.weight(1f))
+                    temporizador()
                 }
             }
         }
 
         if (tipos.isNotEmpty() && cantidad > 0) {
-            Spacer(Modifier.height(16.dp))
-            Text("Tipo de boleto", fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
+            Spacer(Modifier.height(Esp.M))
+            Text("Tipo de boleto", style = Tipo.Cuerpo.seminegrita(), color = Marca.Tinta)
             Text(
                 if (cantidad == 1) "Tienes 1 boleto. Si no marcas descuento, es general."
                 else "Tienes $cantidad boletos. Los que no marques son generales.",
-                fontSize = 12.sp,
+                style = Tipo.Etiqueta,
                 color = Marca.TintaSuave,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Esp.S))
             tipos.forEach { opcion ->
                 val tipo = opcion.type
                 val elegidos = seleccion[tipo.id] ?: 0
                 val tope = maximoParaTipo(cantidad, tipo, seleccion)
+                val textos: @Composable (Modifier) -> Unit = { m ->
+                    Column(m) {
+                        Text(
+                            "${tipo.name} · −${tipo.discountPercent} %",
+                            style = Tipo.Cuerpo.seminegrita(),
+                            color = Marca.Tinta,
+                        )
+                        opcion.allInPrice?.let {
+                            Text("${precio(it)} c/u", style = Tipo.Etiqueta.tnum(), color = Marca.DoradoSuave)
+                        }
+                        tipo.maxPerOrder?.let {
+                            Text("Máximo $it por compra", style = Tipo.Etiqueta, color = Marca.TintaSuave)
+                        }
+                        if (tipo.requiresGeneral) {
+                            Text(
+                                "Va con al menos un boleto general",
+                                style = Tipo.Etiqueta,
+                                color = Marca.TintaSuave,
+                            )
+                        }
+                        tipo.doorNote?.let {
+                            Text("En la puerta: $it", style = Tipo.Etiqueta, color = Marca.TintaSuave)
+                        }
+                    }
+                }
+                val paso: @Composable () -> Unit = {
+                    IconButton(
+                        onClick = { onElegirTipo(tipo.id, elegidos - 1) },
+                        enabled = elegidos > 0 && !busy,
+                        modifier = Modifier.semantics { contentDescription = "Quitar un boleto ${tipo.name}" },
+                    ) { Icon(Icons.Filled.Remove, contentDescription = null, tint = if (elegidos > 0) Marca.Tinta else Marca.Borde) }
+                    Text(
+                        "$elegidos",
+                        color = Marca.Tinta,
+                        style = Tipo.Cuerpo.tnum().negrita(),
+                        modifier = Modifier.widthIn(min = 22.dp),
+                    )
+                    IconButton(
+                        onClick = { onElegirTipo(tipo.id, elegidos + 1) },
+                        enabled = elegidos < tope && !busy,
+                        modifier = Modifier.semantics { contentDescription = "Agregar un boleto ${tipo.name}" },
+                    ) { Icon(Icons.Filled.Add, contentDescription = null, tint = if (elegidos < tope) Marca.Tinta else Marca.Borde) }
+                }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = if (elegidos > 0) Marca.Dorado.copy(alpha = 0.15f) else Marca.Carbon,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = Esp.Mini),
                 ) {
-                    Row(
-                        Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "${tipo.name} · −${tipo.discountPercent} %",
-                                fontWeight = FontWeight.SemiBold,
-                                color = Marca.Tinta,
-                            )
-                            opcion.allInPrice?.let {
-                                Text("${precio(it)} c/u", fontSize = 12.sp, color = Marca.DoradoSuave)
-                            }
-                            tipo.maxPerOrder?.let {
-                                Text("Máximo $it por compra", fontSize = 11.sp, color = Marca.TintaSuave)
-                            }
-                            if (tipo.requiresGeneral) {
-                                Text(
-                                    "Va con al menos un boleto general",
-                                    fontSize = 11.sp,
-                                    color = Marca.TintaSuave,
-                                )
-                            }
-                            tipo.doorNote?.let {
-                                Text("En la puerta: $it", fontSize = 11.sp, color = Marca.TintaSuave)
-                            }
+                    if (grande) {
+                        Column(Modifier.padding(start = Esp.S + Esp.Mini + 2.dp, top = Esp.S, bottom = Esp.S, end = Esp.Mini)) {
+                            textos(Modifier.fillMaxWidth())
+                            Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) { paso() }
                         }
-                        IconButton(
-                            onClick = { onElegirTipo(tipo.id, elegidos - 1) },
-                            enabled = elegidos > 0 && !busy,
-                            modifier = Modifier.semantics { contentDescription = "Quitar un boleto ${tipo.name}" },
-                        ) { Text("−", color = if (elegidos > 0) Marca.Tinta else Marca.Borde, fontSize = 22.sp) }
-                        Text(
-                            "$elegidos",
-                            color = Marca.Tinta,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            modifier = Modifier.widthIn(min = 22.dp),
-                        )
-                        IconButton(
-                            onClick = { onElegirTipo(tipo.id, elegidos + 1) },
-                            enabled = elegidos < tope && !busy,
-                            modifier = Modifier.semantics { contentDescription = "Agregar un boleto ${tipo.name}" },
-                        ) { Text("+", color = if (elegidos < tope) Marca.Tinta else Marca.Borde, fontSize = 22.sp) }
+                    } else {
+                        Row(
+                            Modifier.padding(start = Esp.S + Esp.Mini + 2.dp, top = Esp.S - 2.dp, bottom = Esp.S - 2.dp, end = Esp.Mini),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            textos(Modifier.weight(1f))
+                            paso()
+                        }
                     }
                 }
             }
             avisoTipos?.let {
-                Spacer(Modifier.height(4.dp))
-                Text(it, color = Marca.Aviso, fontSize = 13.sp)
+                Spacer(Modifier.height(Esp.Mini))
+                Text(it, color = Marca.Aviso, style = Tipo.Secundario)
             }
             if (avisoTipos == null) {
                 errorCotizacion?.let {
-                    Spacer(Modifier.height(4.dp))
-                    Text(it, color = Marca.Peligro, fontSize = 13.sp)
-                    TextButton(onClick = onRecotizar, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Volver a calcular", color = Marca.Dorado)
+                    Spacer(Modifier.height(Esp.Mini))
+                    Text(it, color = Marca.Peligro, style = Tipo.Secundario)
+                    TextButton(onClick = onRecotizar, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                        Text("Volver a calcular", color = Marca.Dorado, style = Tipo.Cuerpo)
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") }, shape = RoundedCornerShape(MedidasComprador.RadioBoton), modifier = Modifier.fillMaxWidth().heightIn(min = MedidasComprador.AltoCampo), colors = btFieldColors(), singleLine = true)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Correo") }, shape = RoundedCornerShape(MedidasComprador.RadioBoton), modifier = Modifier.fillMaxWidth().heightIn(min = MedidasComprador.AltoCampo), colors = btFieldColors(), singleLine = true)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Teléfono (opcional)") }, shape = RoundedCornerShape(MedidasComprador.RadioBoton), modifier = Modifier.fillMaxWidth().heightIn(min = MedidasComprador.AltoCampo), colors = btFieldColors(), singleLine = true)
+        Spacer(Modifier.height(Esp.M))
+        // Campos de la base común (Archivo, 56 dp, borde de la piel); cada uno con su teclado.
+        CampoBT(valor = name, onCambio = { name = it }, etiqueta = "Nombre", teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
+        Spacer(Modifier.height(Esp.S))
+        CampoBT(valor = email, onCambio = { email = it }, etiqueta = "Correo", teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
+        Spacer(Modifier.height(Esp.S))
+        CampoBT(valor = phone, onCambio = { phone = it }, etiqueta = "Teléfono (opcional)", teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done))
 
-        Spacer(Modifier.height(16.dp))
-        Text("Método", fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Esp.M))
+        Text("Método", style = Tipo.Cuerpo.seminegrita(), color = Marca.Tinta)
+        Spacer(Modifier.height(Esp.S))
         methods.forEach { m ->
             val label = when (m) {
                 "CARD" -> "Tarjeta · se abre el banco"
@@ -242,75 +288,78 @@ fun CheckoutScreen(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = if (method == m) Marca.Dorado.copy(alpha = 0.18f) else Marca.Carbon,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { method = m },
+                modifier = Modifier.fillMaxWidth().padding(vertical = Esp.Mini).selectable(selected = method == m, role = Role.RadioButton) { method = m },
             ) {
-                Text(label, Modifier.padding(14.dp), color = Marca.Tinta)
+                Text(label, Modifier.heightIn(min = Alto.Fila - Esp.S).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = Esp.S + Esp.Mini + 2.dp, vertical = Esp.S + Esp.Mini), color = Marca.Tinta, style = Tipo.Cuerpo)
             }
         }
 
         if (showMsi) {
-            Spacer(Modifier.height(12.dp))
-            Text("Meses sin intereses", fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
-            Text("Si el banco no los ofrece en este comercio, se cobra de contado.", fontSize = 12.sp, color = Marca.TintaSuave)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(Esp.S + Esp.Mini))
+            Text("Meses sin intereses", style = Tipo.Cuerpo.seminegrita(), color = Marca.Tinta)
+            Text("Si el banco no los ofrece en este comercio, se cobra de contado.", style = Tipo.Etiqueta, color = Marca.TintaSuave)
+            Spacer(Modifier.height(Esp.S))
+            // Planes en renglones que se acomodan solos: con letra grande no se aprietan cinco cajas en una fila.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                 msiPlans.forEach { plan ->
                     val active = installments == plan
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = if (active) Marca.Dorado else Marca.Carbon,
-                        modifier = Modifier.weight(1f).clickable { installments = plan },
+                        modifier = Modifier.defaultMinSize(minWidth = 56.dp, minHeight = Alto.Toque).selectable(selected = active, role = Role.RadioButton) { installments = plan },
                     ) {
-                        Text(
-                            if (plan == 1) "1" else "$plan",
-                            Modifier.padding(vertical = 10.dp).fillMaxWidth(),
-                            color = if (active) Marca.Negro else Marca.Tinta,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Box(Modifier.defaultMinSize(minWidth = 56.dp, minHeight = Alto.Toque).padding(horizontal = Esp.S + Esp.Mini), contentAlignment = Alignment.Center) {
+                            Text(
+                                "$plan",
+                                color = if (active) Marca.Negro else Marca.Tinta,
+                                style = Tipo.Cuerpo.tnum().negrita(),
+                            )
+                        }
                     }
                 }
             }
         }
 
         config?.takeIf { it.demo }?.let {
-            Spacer(Modifier.height(8.dp))
-            Text("Modo demostración: no se hace ningún cargo real.", color = Marca.Aviso, fontSize = 12.sp)
+            Spacer(Modifier.height(Esp.S))
+            Text("Modo demostración: no se hace ningún cargo real.", color = Marca.Aviso, style = Tipo.Etiqueta)
         }
 
         error?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, color = Marca.Peligro, fontSize = 13.sp)
+            Spacer(Modifier.height(Esp.S))
+            Text(it, color = Marca.Peligro, style = Tipo.Secundario)
         }
 
         lastOrder?.paymentAction?.let { action ->
             if (!action.redirectUrl.isNullOrBlank()) {
-                Spacer(Modifier.height(12.dp))
-                Text("Te abrimos el banco. Cuando termines, tus boletos aparecen en Mis boletos.", color = Marca.TintaSuave, fontSize = 13.sp)
-                TextButton(onClick = { openCustomTab(ctx, action.redirectUrl) }) {
-                    Text("Abrir de nuevo el banco", color = Marca.Dorado)
+                Spacer(Modifier.height(Esp.S + Esp.Mini))
+                Text("Te abrimos el banco. Cuando termines, tus boletos aparecen en Mis boletos.", color = Marca.TintaSuave, style = Tipo.Secundario)
+                TextButton(onClick = { openCustomTab(ctx, action.redirectUrl) }, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                    Text("Abrir de nuevo el banco", color = Marca.Dorado, style = Tipo.Cuerpo)
                 }
             }
             if (!action.reference.isNullOrBlank() || !action.clabe.isNullOrBlank()) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Esp.S + Esp.Mini))
                 Surface(shape = RoundedCornerShape(12.dp), color = Marca.Carbon, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text("Referencia de pago", fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
+                    Column(Modifier.padding(Esp.S + Esp.Mini + 2.dp)) {
+                        Text("Referencia de pago", style = Tipo.Cuerpo.seminegrita(), color = Marca.Tinta)
                         action.reference?.let {
-                            Text(it, color = Marca.Dorado, fontSize = 16.sp)
-                            TextButton(onClick = { copiar(ctx, it) }) { Text("Copiar referencia", color = Marca.DoradoSuave) }
+                            Text(it, color = Marca.Dorado, style = Tipo.Cuerpo.tnum())
+                            TextButton(onClick = { copiar(ctx, it) }, modifier = Modifier.heightIn(min = Alto.Toque)) { Text("Copiar referencia", color = Marca.DoradoSuave, style = Tipo.Secundario) }
                         }
                         action.clabe?.let {
-                            Text("CLABE: $it", color = Marca.Tinta, fontSize = 14.sp)
-                            TextButton(onClick = { copiar(ctx, it) }) { Text("Copiar CLABE", color = Marca.DoradoSuave) }
+                            Text("CLABE: $it", color = Marca.Tinta, style = Tipo.Secundario.tnum())
+                            TextButton(onClick = { copiar(ctx, it) }, modifier = Modifier.heightIn(min = Alto.Toque)) { Text("Copiar CLABE", color = Marca.DoradoSuave, style = Tipo.Secundario) }
                         }
-                        action.concept?.let { Text("Concepto: $it", color = Marca.TintaSuave, fontSize = 12.sp) }
+                        action.concept?.let { Text("Concepto: $it", color = Marca.TintaSuave, style = Tipo.Etiqueta) }
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onIrBoletos) { Text("Ir a mis boletos", color = Marca.Dorado) }
+            Spacer(Modifier.height(Esp.S))
+            TextButton(onClick = onIrBoletos, modifier = Modifier.heightIn(min = Alto.Toque)) { Text("Ir a mis boletos", color = Marca.Dorado, style = Tipo.Cuerpo) }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Esp.M))
         BotonPrimario(
             texto = when {
                 busy -> "Procesando…"
@@ -335,7 +384,9 @@ fun CheckoutScreen(
             enabled = !busy && !expired && !cotizando && avisoTipos == null && !cotizacionFallida &&
                 name.isNotBlank() && email.contains("@"),
         )
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(Esp.XL + Esp.S))
+    }
+    }
     }
     }
 }

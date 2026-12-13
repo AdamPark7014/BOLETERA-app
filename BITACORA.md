@@ -3,6 +3,24 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 13-12-2026, 10:55 (México) · claude-code · app Android: comprador y acceso, ronda 2 del capataz (sin commit)
+
+- Qué se hizo: correcciones de código de `REVISION-comprador.md` (r2) en `apps/mobile-native/android`. Nada subido ni
+  desplegado; el commit lo hace quien dirige. Sin emulador (lo usaba otro agente).
+- Diseño adaptable por ancho en dp (`ui/comprador/Adaptable.kt`, nuevo): clases Compacta/Media/Expandida, columnas de
+  lista 1/2/3, riel desde 600 dp en cualquier orientación, un solo margen, formularios a 640 dp centrados.
+- Letra 1.3 y 2.0: precio, fecha y botones nunca se cortan (se reacomodan); Mi boleto con acciones en 1, 2 o 3 renglones
+  y QR con mínimo legible; `Tnum` con Archivo; ficha por niveles cerrados con resumen y rejilla de secciones iguales.
+- Acceso: Entrar con botón fijo fuera del scroll, dos columnas en horizontal, centrado en tableta, sin teclado solo al
+  abrir en frío (foco inicial en un nodo de 1 dp); Crear cuenta con un error a la vez y sin mensajes repetidos.
+- Perfil: cifras con datos, «Mis ventas en reventa» como fila, sin «Apariencia» donde no se puede elegir; splash con la
+  placa 3D (`drawable-xxxhdpi/ic_splash_placa.png`, sacada del AppIcon-1024 aprobado de iOS).
+- Compartidos tocados (cambios mínimos): `ui/comun/BotonBT.kt`, `TopBarBT.kt`, `CasillaBT.kt`, `ui/PerfilEquipo.kt`,
+  `ui/Temas.kt` (acento del comprador a dorado vivo).
+- Verificado: `./gradlew :app:testDebugUnitTest :app:assembleDebug` en verde, 288 pruebas, 0 fallos.
+- Pendiente (decide Adam): Entrar con Apple/Google (G-09), verificar celular por SMS en 3 pasos (G-12), tema claro del
+  comprador (C-m7), foto con marca «KOOTV» (C-m1, dato sembrado). Falta verlo en emulador y volver a capturar.
+
 ## 13-12-2026, 10:40 (México) · claude-code · capataz ronda 8 (web)
 
 - Medición 7 (completa, 03:54): taquilla 9.9 (un menor: 5 pesos de letra en /corte), tienda 5.8, admin 3.4, accesos 10.
@@ -412,3 +430,26 @@ _bt-deformar.mjs` (1536 y 390, sin errores). Capataz eventos 9/10 sin graves (de
   Google/Apple, soporte real (`SOPORTE_EMAIL`/`SOPORTE_WHATSAPP`), firma del QR sin señal (el manifiesto no trae clave),
   búsqueda con IA (401), `cashierId` en `session/start`, riel lateral en `MarcoConBarra`. No se subió nada a TestFlight ni a
   tiendas (falta capataz 10/10 y capturas nuevas de tienda).
+
+## 13-12-2026 (mediodía, hora de México) · claude-code · admin Android y API: arreglos de la ronda 2 del capataz (sin commit)
+
+- **Qué cambió (sin commit; lo hace Adam):** `apps/api/src/modules/admin/` (`admin.service.ts` y su spec) y Android:
+  `ui/admin/*`, `data/AdminApi.kt`, `data/EquipoComun.kt`, `ui/PerfilEquipo.kt` y `ui/comun/{HojasBT,CampoBT,FilaBT}.kt`;
+  pruebas `InterfazEquipoTest.kt` (ajustada) y `AdminDisenoTest.kt` (nueva, 39 pruebas). Informe de origen:
+  `C:\dev\datos\capataz\boletera-app\2026-12-13-r2\REVISION-admin.md` (5.5/10).
+- **B1:** `GET admin/orders?search=` con una sola palabra daba 0. Ahora, sin `@`, busca por folio (si parece folio), prefijo de
+  correo y nombre (`contains`, sin mayúsculas); el nombre sin `from` se limita a 90 días (sin índice) y avisa en `warnings`.
+  Sin cambio de esquema ni de forma de respuesta; el panel web comparte el endpoint.
+- **G1–G3, G5–G9 y menores de código:** barra de abajo con letra tope 1.3 y una línea (`BarraEquipo`); tarjeta de evento que
+  se reacomoda con letra grande o ancho chico; tableta y teléfono acostado con riel y contenido centrado a 720 dp, y dos
+  paneles en Eventos desde 840 dp de ancho y 480 de alto; detalle de evento con una sola fila fija, chip activo y salto a
+  cada sección; dinero sin «Sin órdenes» repetido y sin afirmar la causa; órdenes con 0 boletos ocultan el dato;
+  `HojaBT` (íconos de la barra de estado legibles en oscuro, tope de altura); estados cargando/error/sin señal/sesión vencida
+  (pantalla «Tu sesión venció»); acciones de la orden arriba y con el contacto a la vista.
+- **Estados simulados (solo depuración):** `adb shell "echo sin-senal > /sdcard/Android/data/mx.boletera.mobile.debug/files/simular-estado.txt"`
+  (valores: cargando, sin-senal, sesion, permiso, error); se quita borrando el archivo. En la tienda no se lee nada.
+- **Verificado:** jest `src/modules/admin` 13/13 y `tsc --noEmit` sin errores. Android: 268 pruebas y `assembleDebug` en
+  verde en un clon de HEAD + estos cambios (el árbol real no compila ahora por trabajo en curso de otra sesión en
+  `ResaleScreens.kt`, `TicketScreen.kt` y `WalletScreen.kt`, que no son de este turno). Sin emulador (lo usaba otro agente).
+- **Pendiente:** capturas del capataz con la matriz completa y los estados simulados; sembrar un evento con ventas reales
+  para auditar el dinero; menor 12 (folio feo, es el `publicId` real) y menor 28 (colores de pestañas, decisión de diseño).

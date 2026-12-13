@@ -6,6 +6,9 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { NotificationService } from '../notification/notification.service';
 import { PaymentService, SETTLEMENT_TOLERANCE } from '../payment/payment.service';
 
+/** Ventana por omisión de la búsqueda por nombre (no tiene índice). */
+const VENTANA_NOMBRE_MS = 90 * 24 * 60 * 60 * 1000;
+
 /** Filtros del buscador de órdenes del panel de soporte. */
 export interface AdminOrderListParams {
   /** Folio (`publicId`), id interno, correo del comprador o nombre. */
@@ -327,6 +330,8 @@ export class AdminService {
    *    búsqueda se acota siempre a una ventana temporal (90 días por defecto)
    *    para que el escaneo lo delimite `@@index([createdAt])` y no la tabla
    *    entera. Se avisa en `warnings` para que la interfaz lo diga.
+   *  - un texto sin «@» se busca como folio, como principio de correo Y como
+   *    nombre a la vez (OR): "demo", "demo gar", "ORD-1234" y "maria" funcionan.
    */
   async listOrders(orgId: string, params: AdminOrderListParams = {}) {
     const limit = Math.min(Math.max(params.limit ?? 50, 1), 200);
@@ -360,23 +365,39 @@ export class AdminService {
         where.buyerEmail = looksComplete
           ? { equals: term.toLowerCase(), mode: 'insensitive' }
           : { startsWith: term.toLowerCase(), mode: 'insensitive' };
-      } else if (!term.includes(' ') && /^[A-Za-z0-9_-]{4,}$/.test(term)) {
-        // Folio o id interno. `publicId` es único y está indexado.
-        where.OR = [
-          { publicId: { equals: term } },
-          { publicId: { equals: term.toUpperCase() } },
-          { id: { equals: term } },
-          { publicId: { startsWith: term.toUpperCase() } },
-        ];
       } else {
-        where.buyerName = { contains: term, mode: 'insensitive' };
+        // Texto sin «@»: el operador no dice si es folio, nombre o el principio
+        // de un correo, así que se prueban TODAS las lecturas a la vez (OR).
+        // Antes una sola palabra de 4+ letras ("demo", "maria") se trataba solo
+        // como folio y nunca llegaba a buscar en el nombre (bloqueo B1, ronda 2).
+        const ors: Prisma.OrderWhereInput[] = [];
+        if (!/\s/.test(term) && /^[A-Za-z0-9_-]{4,}$/.test(term)) {
+          // Folio o id interno. `publicId` es único y está indexado.
+          ors.push(
+            { publicId: { equals: term } },
+            { publicId: { equals: term.toUpperCase() } },
+            { id: { equals: term } },
+            { publicId: { startsWith: term.toUpperCase() } }
+          );
+        }
+        if (!/\s/.test(term)) {
+          // Principio de un correo ("demo", "juan.perez"): indexado.
+          ors.push({ buyerEmail: { startsWith: term.toLowerCase(), mode: 'insensitive' } });
+        }
+        // El nombre no tiene índice: sin `?from=` se acota a 90 días, y la
+        // ventana vive DENTRO de esta rama para que no recorte la búsqueda por folio.
+        const porNombre: Prisma.OrderWhereInput = {
+          buyerName: { contains: term, mode: 'insensitive' },
+        };
         if (!createdAt.gte) {
-          createdAt.gte = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+          porNombre.createdAt = { gte: new Date(Date.now() - VENTANA_NOMBRE_MS) };
           warnings.push(
             'La búsqueda por nombre no tiene índice: se limitó a los últimos 90 días. ' +
               'Usa ?from= para ampliar el periodo, o busca por folio/correo para una consulta exacta.'
           );
         }
+        ors.push(porNombre);
+        where.OR = ors;
       }
     }
     if (createdAt.gte || createdAt.lte) where.createdAt = createdAt;

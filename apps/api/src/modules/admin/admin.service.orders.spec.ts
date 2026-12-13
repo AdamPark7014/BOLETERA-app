@@ -62,4 +62,83 @@ describe('AdminService.listOrders: filtros de la app', () => {
       BadRequestException
     );
   });
+
+  describe('búsqueda de texto', () => {
+    const ors = () => whereUsado().OR as Array<Record<string, unknown>>;
+    const clausulaNombre = () => ors().find((c) => 'buyerName' in c) as Record<string, unknown>;
+
+    it('B1: una sola palabra de 4+ letras ("demo") busca en el nombre ADEMÁS del folio', async () => {
+      const r = await servicio.listOrders('org1', { search: 'demo' });
+      expect(clausulaNombre()).toMatchObject({
+        buyerName: { contains: 'demo', mode: 'insensitive' },
+      });
+      // Y el folio sigue funcionando.
+      expect(ors()).toContainEqual({ publicId: { equals: 'DEMO' } });
+      expect(ors()).toContainEqual({ publicId: { startsWith: 'DEMO' } });
+      expect(r.filters.search).toBe('demo');
+    });
+
+    it('B1: una sola palabra corta ("ana") busca en el nombre y en el principio del correo', async () => {
+      await servicio.listOrders('org1', { search: 'ana' });
+      expect(clausulaNombre()).toBeDefined();
+      expect(ors()).toContainEqual({ buyerEmail: { startsWith: 'ana', mode: 'insensitive' } });
+      // 3 letras no son folio.
+      expect(ors().some((c) => 'publicId' in c)).toBe(false);
+    });
+
+    it('dos palabras ("Comprador Demo") buscan solo por nombre', async () => {
+      await servicio.listOrders('org1', { search: 'Comprador Demo' });
+      expect(ors()).toHaveLength(1);
+      expect(clausulaNombre()).toMatchObject({
+        buyerName: { contains: 'Comprador Demo', mode: 'insensitive' },
+      });
+    });
+
+    it('un folio completo sigue encontrándose por igualdad', async () => {
+      await servicio.listOrders('org1', { search: 'ord-ab12cd34' });
+      expect(ors()).toContainEqual({ publicId: { equals: 'ord-ab12cd34' } });
+      expect(ors()).toContainEqual({ publicId: { equals: 'ORD-AB12CD34' } });
+      expect(ors()).toContainEqual({ id: { equals: 'ord-ab12cd34' } });
+    });
+
+    it('un correo parcial o completo busca por el campo indexado, sin tocar el nombre', async () => {
+      await servicio.listOrders('org1', { search: 'demo@' });
+      expect(whereUsado().buyerEmail).toEqual({ startsWith: 'demo@', mode: 'insensitive' });
+      expect(whereUsado().OR).toBeUndefined();
+
+      findMany.mockClear();
+      await servicio.listOrders('org1', { search: 'Comprador@Demo.com' });
+      expect(whereUsado().buyerEmail).toEqual({
+        equals: 'comprador@demo.com',
+        mode: 'insensitive',
+      });
+    });
+
+    it('la ventana de 90 días vive solo en la rama del nombre (no recorta el folio)', async () => {
+      const r = await servicio.listOrders('org1', { search: 'demo' });
+      const ventana = (clausulaNombre().createdAt as { gte: Date }).gte;
+      const dias = (Date.now() - ventana.getTime()) / 86_400_000;
+      expect(dias).toBeGreaterThan(89.9);
+      expect(dias).toBeLessThan(90.1);
+      expect(whereUsado().createdAt).toBeUndefined();
+      expect(r.warnings).toHaveLength(1);
+    });
+
+    it('con ?from= no pone ventana propia ni avisa', async () => {
+      const r = await servicio.listOrders('org1', {
+        search: 'demo',
+        from: '2026-01-01T00:00:00.000Z',
+      });
+      expect(clausulaNombre().createdAt).toBeUndefined();
+      expect((whereUsado().createdAt as { gte: Date }).gte.toISOString()).toBe(
+        '2026-01-01T00:00:00.000Z'
+      );
+      expect(r.warnings).toHaveLength(0);
+    });
+
+    it('texto vacío o de espacios no agrega condiciones', async () => {
+      await servicio.listOrders('org1', { search: '   ' });
+      expect(whereUsado()).toEqual({ organizationId: 'org1' });
+    });
+  });
 });

@@ -113,7 +113,7 @@ data class GrupoPerfil(val titulo: String?, val filas: List<DatosFila>)
  * De arriba abajo: título «Perfil», encabezado alineado a la izquierda (avatar con iniciales del
  * NOMBRE, nombre a 24 sp, correo; el equipo ve además su rol en español, el comprador no), las
  * tres cifras del perfil, «Cambiar de interfaz», los grupos propios del perfil, Mi cuenta
- * (celular y Apariencia), Ayuda, Legal con «Eliminar mi cuenta», «Cerrar sesión» y la versión.
+ * (celular, Apariencia y «Eliminar mi cuenta»), Ayuda, Legal, «Cerrar sesión» y la versión.
  *
  * Qué pasa con cada acción:
  *  - Cerrar sesión pide confirmación en una hoja inferior.
@@ -168,30 +168,35 @@ fun PerfilEquipoScreen(
         Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen)) {
             /* Encabezado, alineado a la izquierda. */
             Spacer(Modifier.height(Esp.M))
-            AvatarBT(inicialesDe(nombre, correo), colorAvatar)
-            Spacer(Modifier.height(Esp.M))
-            Text(
-                nombre?.takeIf { it.isNotBlank() } ?: "Tu cuenta",
-                style = Tipo.Grande,
-                color = piel.tinta,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            correo?.let {
-                Text(it, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            // El comprador no ve su rol ni la organización (eso es del equipo).
-            if (!esComprador) {
-                val linea = listOfNotNull(rol.takeIf { it.isNotBlank() }, organizacion?.takeIf { it.isNotBlank() }).joinToString(" · ")
-                if (linea.isNotEmpty()) {
+            // Avatar a la izquierda y los datos a su lado: el espacio de la derecha ya no queda vacío.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AvatarBT(inicialesDe(nombre, correo), colorAvatar)
+                Spacer(Modifier.width(Esp.M))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        linea,
-                        style = Tipo.Secundario,
-                        color = piel.tintaSuave,
+                        nombre?.takeIf { it.isNotBlank() } ?: "Tu cuenta",
+                        style = Tipo.Grande,
+                        color = piel.tinta,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = Esp.Mini),
                     )
+                    correo?.let {
+                        Text(it, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    // El comprador no ve su rol ni la organización (eso es del equipo).
+                    if (!esComprador) {
+                        val linea = listOfNotNull(rol.takeIf { it.isNotBlank() }, organizacion?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                        if (linea.isNotEmpty()) {
+                            Text(
+                                linea,
+                                style = Tipo.Secundario,
+                                color = piel.tintaSuave,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = Esp.Mini),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -233,13 +238,23 @@ fun PerfilEquipoScreen(
                 titulo = "Mi cuenta",
                 filas = buildList {
                     celular?.let { add(DatosFila("Celular", Icons.Outlined.PhoneAndroid, valor = formatoCelular(it), chevron = false)) }
+                    // Solo donde la persona puede elegir (Admin). En los demás perfiles la fila no hacía nada: se quita (r2 G-05).
+                    if (variantes) {
+                        add(
+                            DatosFila(
+                                titulo = "Apariencia",
+                                icono = Icons.Outlined.DarkMode,
+                                valor = Apariencia.modo.etiqueta,
+                                chevron = true,
+                                onClick = { verApariencia = true },
+                            ),
+                        )
+                    }
+                    // Es de la cuenta, no de lo legal: va con ella y al final, aparte de lo que se usa a diario.
                     add(
                         DatosFila(
-                            titulo = "Apariencia",
-                            icono = Icons.Outlined.DarkMode,
-                            valor = if (variantes) Apariencia.modo.etiqueta else if (piel.oscura) "Siempre oscura" else "Siempre clara",
-                            chevron = variantes,
-                            onClick = if (variantes) ({ verApariencia = true }) else null,
+                            "Eliminar mi cuenta", Icons.Outlined.DeleteOutline, peligro = true, chevron = false,
+                            onClick = { confirmacion = ""; pasoEliminar = 1 },
                         ),
                     )
                 },
@@ -289,10 +304,6 @@ fun PerfilEquipoScreen(
                     DatosFila(
                         "Aviso de privacidad", Icons.Outlined.PrivacyTip,
                         onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) },
-                    ),
-                    DatosFila(
-                        "Eliminar mi cuenta", Icons.Outlined.DeleteOutline, peligro = true, chevron = false,
-                        onClick = { confirmacion = ""; pasoEliminar = 1 },
                     ),
                 ),
             )

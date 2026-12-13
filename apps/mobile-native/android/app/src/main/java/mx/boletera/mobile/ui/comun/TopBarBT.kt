@@ -48,10 +48,12 @@ fun TopBarBT(
     val piel = LocalPiel.current
     // El ícono de la flecha mide 24 dp dentro de un botón de 48: 12 dp de aire que se restan al margen.
     val sangriaFlecha = 12.dp
+    // El trazo de la flecha empieza 4 dp dentro de su ícono: con 16 dp de sangría la punta cae en el margen.
+    val sangriaAtras = 16.dp
 
     if (compacto) {
         Row(
-            modifier.fillMaxWidth().height(Alto.Toque).padding(start = margen - sangriaFlecha, end = margen),
+            modifier.fillMaxWidth().height(Alto.Toque).padding(start = margen - (if (onAtras != null) sangriaAtras else sangriaFlecha), end = margen),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onAtras != null) {
@@ -75,7 +77,7 @@ fun TopBarBT(
     Column(modifier.fillMaxWidth()) {
         if (onAtras != null) {
             Row(
-                Modifier.fillMaxWidth().height(Alto.Toque).padding(start = margen - sangriaFlecha, end = margen - sangriaFlecha),
+                Modifier.fillMaxWidth().height(Alto.Toque).padding(start = margen - sangriaAtras, end = margen - sangriaFlecha),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {

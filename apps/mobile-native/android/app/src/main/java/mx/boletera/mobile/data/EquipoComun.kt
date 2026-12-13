@@ -28,6 +28,23 @@ sealed class ErrorEquipo(val mensaje: String) {
     class Otro(texto: String) : ErrorEquipo(texto)
 }
 
+/**
+ * Estados que se pueden forzar SOLO en la versión de depuración, para revisar con capturas lo que casi nunca se ve:
+ * la pantalla cargando, sin señal, sesión vencida, sin permiso y error del servidor. Se piden con el archivo
+ * `simular-estado.txt` de la carpeta de la app (ver `AdminApp`); en la versión de tienda no se lee nada.
+ */
+enum class EstadoSimulado { CARGANDO, SIN_SENAL, SESION_VENCIDA, SIN_PERMISO, ERROR }
+
+/** Lee el texto del archivo de simulación; null (nada que simular) si está vacío o no se entiende. */
+fun leerEstadoSimulado(texto: String?): EstadoSimulado? = when (texto?.trim()?.lowercase()?.replace('_', '-')) {
+    "cargando" -> EstadoSimulado.CARGANDO
+    "sin-senal", "sin-señal", "offline" -> EstadoSimulado.SIN_SENAL
+    "sesion", "sesion-vencida", "sesión" -> EstadoSimulado.SESION_VENCIDA
+    "permiso", "sin-permiso" -> EstadoSimulado.SIN_PERMISO
+    "error" -> EstadoSimulado.ERROR
+    else -> null
+}
+
 /** Convierte cualquier falla de red o de lectura en algo que la pantalla sabe enseñar. */
 fun clasificarError(e: Throwable): ErrorEquipo = when (e) {
     is ApiException -> when {
@@ -186,6 +203,12 @@ object FormatoEquipo {
         val dia = formato("d", zona()).format(ms)
         val mes = sinPuntos(formato("MMM", zona()).format(ms)).uppercase(LOCALE)
         return dia to mes
+    }
+
+    /** «Diciembre 2026»: el mes de un instante en hora de México, con mayúscula; vacío si no hay fecha. */
+    fun mesYAnio(iso: String?): String {
+        val ms = parseInstante(iso) ?: return ""
+        return formato("MMMM yyyy", zona()).format(ms).replaceFirstChar { it.uppercase(LOCALE) }
     }
 
     /** De «2026-12-12» (día de México que manda el API) a «vie 12 dic». */

@@ -8,10 +8,11 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <!-- Arranque: fondo negro y la «B» dorada sin círculo; al terminar pasa a Theme.Boletera (negro). -->
+    <!-- Arranque: fondo negro y la placa 3D del ícono de la app (negra con filo dorado, 288 dp sin fondo de ícono);
+         al terminar pasa a Theme.Boletera (negro). La placa sale del ícono aprobado de iOS (AppIcon-1024). -->
     <style name="Theme.Boletera.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/bt_negro</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_b</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_placa</item>
         <item name="postSplashScreenTheme">@style/Theme.Boletera</item>
     </style>
 </resources>

@@ -41,6 +41,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.error as errorSemantico
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -83,6 +85,8 @@ fun CampoBT(
     enfoque: FocusRequester? = null,
     alPerderEnfoque: (() -> Unit)? = null,
     habilitado: Boolean = true,
+    /** Ícono al inicio del campo (la lupa del buscador). */
+    iconoInicial: ImageVector? = null,
 ) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(Radio.Campo)
@@ -135,10 +139,13 @@ fun CampoBT(
                 value = valor,
                 onValueChange = onCambio,
                 enabled = habilitado,
-                label = { Text(etiqueta, maxLines = 1) },
+                label = { Text(etiqueta, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 singleLine = true,
                 isError = error != null,
                 visualTransformation = visual,
+                leadingIcon = iconoInicial?.let { icono ->
+                    { Icon(icono, contentDescription = null, tint = piel.tintaSuave) }
+                },
                 trailingIcon = iconoClave,
                 keyboardOptions = teclado,
                 keyboardActions = acciones,
@@ -162,6 +169,9 @@ fun CampoBT(
                     focusedLabelColor = piel.tintaSuave,
                     unfocusedLabelColor = piel.tintaSuave,
                     errorLabelColor = piel.peligro,
+                    focusedLeadingIconColor = piel.tintaSuave,
+                    unfocusedLeadingIconColor = piel.tintaSuave,
+                    errorLeadingIconColor = piel.tintaSuave,
                     focusedTrailingIconColor = piel.tintaSuave,
                     unfocusedTrailingIconColor = piel.tintaSuave,
                     errorTrailingIconColor = piel.tintaSuave,

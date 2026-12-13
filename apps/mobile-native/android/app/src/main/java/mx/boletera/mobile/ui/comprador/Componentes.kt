@@ -13,10 +13,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,14 +33,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,11 +50,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -69,12 +67,19 @@ import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.TopBarBT
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.tnum
 
 /*
  * Piezas de la interfaz del comprador sobre la base común (`ui/comun`): botón de 56 dp con radio 14,
- * campo de 56 dp con radio 14, chips con radio 20 y título de 28 sp. Los botones y el título son los
- * de `BotonBT` y `TopBarBT`; aquí solo se les pone el nombre que ya usan las pantallas del comprador.
+ * campo de 56 dp con radio 14, chips de 48 dp con radio 20 y título de 28 sp. Los botones y el título son
+ * los de `BotonBT` y `TopBarBT`; aquí solo se les pone el nombre que ya usan las pantallas del comprador.
+ *
+ * Todo el texto sale de la escala de `Tipo` (12, 14, 16, 20, 24, 28, 48) y de la familia Archivo. Con letra
+ * grande el texto se reacomoda (más renglones, piezas apiladas) y nunca se corta un precio ni una fecha.
  */
 
 object MedidasComprador {
@@ -120,7 +125,8 @@ fun BotonSecundario(
 
 /**
  * Título de pantalla: flecha de 48 dp (si hay a dónde volver), título en Archivo de 28 sp y subtítulo de 14 sp.
- * Las raíces de pestaña (Buscar, Boletos) no llevan flecha.
+ * Las raíces de pestaña (Buscar, Boletos) no llevan flecha. `compacto` lo pone todo en un renglón de 48 dp
+ * (teclado abierto o teléfono horizontal).
  */
 @Composable
 fun BarraTitulo(
@@ -128,41 +134,36 @@ fun BarraTitulo(
     modifier: Modifier = Modifier,
     subtitulo: String? = null,
     onVolver: (() -> Unit)? = null,
+    compacto: Boolean = false,
     acciones: @Composable RowScope.() -> Unit = {},
 ) {
-    TopBarBT(titulo, modifier, subtitulo = subtitulo, onAtras = onVolver, acciones = acciones)
+    TopBarBT(titulo, modifier, subtitulo = subtitulo, onAtras = onVolver, compacto = compacto, acciones = acciones)
 }
 
 /* ── Chips ── */
 
-/** Chip de 40 dp visibles con zona táctil de 48 dp. Activo = relleno crema. */
+/** Chip de 48 dp (el alto táctil completo). Activo = relleno crema. */
 @Composable
 fun ChipBT(texto: String, activo: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val forma = RoundedCornerShape(MedidasComprador.RadioChip)
     Box(
         modifier
-            .heightIn(min = 48.dp)
-            .selectable(selected = activo, role = Role.Tab, onClick = onClick),
+            .heightIn(min = Alto.Toque)
+            .clip(forma)
+            .then(
+                if (activo) Modifier.background(Marca.Tinta)
+                else Modifier.border(BorderStroke(1.dp, MedidasComprador.BordeChip), forma),
+            )
+            .selectable(selected = activo, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = Esp.M),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .height(40.dp)
-                .clip(RoundedCornerShape(MedidasComprador.RadioChip))
-                .then(
-                    if (activo) Modifier.background(Marca.Tinta)
-                    else Modifier.border(BorderStroke(1.dp, MedidasComprador.BordeChip), RoundedCornerShape(MedidasComprador.RadioChip)),
-                )
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                texto,
-                color = if (activo) Marca.Negro else Marca.Tinta,
-                fontSize = 14.sp,
-                fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-            )
-        }
+        Text(
+            texto,
+            color = if (activo) Marca.Negro else Marca.Tinta,
+            style = if (activo) Tipo.Secundario.seminegrita() else Tipo.Secundario,
+            maxLines = 1,
+        )
     }
 }
 
@@ -171,23 +172,17 @@ fun ChipBT(texto: String, activo: Boolean, onClick: () -> Unit, modifier: Modifi
 fun ChipQuitable(texto: String, onQuitar: () -> Unit) {
     Row(
         Modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = Alto.Toque)
+            .clip(RoundedCornerShape(MedidasComprador.RadioChip))
+            .background(Marca.Dorado.copy(alpha = 0.22f))
             .semantics(mergeDescendants = true) { contentDescription = "$texto. Quitar" }
-            .clickable(role = Role.Button, onClickLabel = "Quitar $texto", onClick = onQuitar),
+            .clickable(role = Role.Button, onClickLabel = "Quitar $texto", onClick = onQuitar)
+            .padding(start = Esp.M, end = Esp.S + Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .height(40.dp)
-                .clip(RoundedCornerShape(MedidasComprador.RadioChip))
-                .background(Marca.Dorado.copy(alpha = 0.22f))
-                .padding(start = 14.dp, end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(texto, color = Marca.DoradoSuave, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.Filled.Close, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(16.dp))
-        }
+        Text(texto, color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita(), maxLines = 2)
+        Spacer(Modifier.width(Esp.S))
+        Icon(Icons.Filled.Close, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -199,11 +194,9 @@ fun Insignia(texto: String, fondo: Color, tinta: Color, modifier: Modifier = Mod
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
             .background(fondo)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = Esp.S, vertical = Esp.Mini),
         color = tinta,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        style = Tnum,
+        style = Tipo.Etiqueta.tnum().negrita(),
         maxLines = 1,
     )
 }
@@ -216,69 +209,85 @@ fun InsigniaFecha(iso: String?, modifier: Modifier = Modifier) {
         modifier
             .clip(RoundedCornerShape(10.dp))
             .background(Color.Black.copy(alpha = 0.74f))
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .padding(horizontal = Esp.S, vertical = Esp.Mini),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(f.first, style = Tnum, fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 18.sp, color = Marca.Tinta)
-        Text(f.second, fontSize = 11.sp, lineHeight = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = Marca.DoradoSuave)
+        Text(
+            f.first,
+            style = Tipo.Subtitulo.tnum().copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold, lineHeight = 22.sp),
+            color = Marca.Tinta,
+        )
+        Text(
+            f.second,
+            style = Tipo.Etiqueta.negrita().copy(letterSpacing = 1.sp, lineHeight = 14.sp),
+            color = Marca.DoradoSuave,
+        )
     }
 }
 
 /* ── Tarjetas de evento (Inicio y Buscar) ── */
 
+/**
+ * «desde $982.80» o «Agotado», sin cortar nunca la cifra: puede ocupar dos renglones («desde» y el
+ * precio) y la tarjeta crece con la letra grande.
+ */
+@Composable
+fun PrecioDesde(e: EventoCard, modifier: Modifier = Modifier) {
+    val texto = if (e.agotado) "Agotado" else e.precioDesde?.let { "desde ${precio(it)}" } ?: return
+    Text(
+        texto,
+        modifier = modifier,
+        color = if (e.agotado) Marca.Aviso else Marca.DoradoSuave,
+        style = Tipo.Secundario.tnum().seminegrita(),
+        maxLines = 2,
+    )
+}
+
 /** Tarjeta de carril: cartel con la fecha en insignia, título, lugar corto y precio. */
 @Composable
-fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp = 160.dp) {
+fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp? = null) {
+    val escala = escalaDeLetra()
+    val grande = letraGrande()
+    val a = ancho ?: Adaptable.anchoTarjeta(escala, anchoDePantallaDp())
     val tinta = remember(e.id, e.categoria) { tintaDeEvento(e.categoria, e.id) }
     Column(
         Modifier
-            .width(ancho)
+            .width(a)
             .clip(RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClickLabel = "Ver ${e.titulo}", onClick = onClick),
     ) {
         Box {
             CartelEvento(
                 e.imagen, tinta,
-                Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(14.dp)),
+                Modifier.fillMaxWidth().height(a * 0.65f).clip(RoundedCornerShape(14.dp)),
                 anchoPx = 480,
             )
-            InsigniaFecha(e.inicio, Modifier.align(Alignment.TopStart).padding(8.dp))
+            InsigniaFecha(e.inicio, Modifier.align(Alignment.TopStart).padding(Esp.S))
         }
         Text(
             e.titulo,
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = Esp.S),
             color = Marca.Tinta,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            style = Tipo.Cuerpo.seminegrita(),
+            maxLines = if (grande) 3 else 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             recintoCorto(e.recinto) ?: e.ciudad.orEmpty(),
-            modifier = Modifier.padding(top = 2.dp),
+            modifier = Modifier.padding(top = Esp.Mini),
             color = Marca.TintaSuave,
-            fontSize = 13.sp,
-            maxLines = 1,
+            style = Tipo.Secundario,
+            maxLines = if (grande) 3 else 1,
             overflow = TextOverflow.Ellipsis,
         )
-        val extra = if (e.agotado) "Agotado" else e.precioDesde?.let { "desde ${precio(it)}" }
-        if (extra != null) {
-            Text(
-                extra,
-                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
-                color = if (e.agotado) Marca.Aviso else Marca.DoradoSuave,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = Tnum,
-                maxLines = 1,
-            )
-        }
+        PrecioDesde(e, Modifier.padding(top = Esp.Mini, bottom = Esp.Mini))
     }
 }
 
-/** Fila de resultado de tres líneas: título, «Lun 14 dic · 20:00» y «Arena CDMX · desde $983». */
+/** Fila de resultado: título, «Lun 14 dic · 20:00» y «Arena CDMX · desde $983». Nada se corta con letra grande. */
 @Composable
 fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
+    val grande = letraGrande()
     val tinta = remember(e.id, e.categoria) { tintaDeEvento(e.categoria, e.id) }
     Row(
         Modifier
@@ -286,26 +295,26 @@ fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
             .clip(RoundedCornerShape(16.dp))
             .background(MedidasComprador.FondoTarjeta)
             .clickable(role = Role.Button, onClickLabel = "Ver ${e.titulo}", onClick = onClick)
-            .padding(10.dp),
+            .padding(Esp.S + Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CartelEvento(e.imagen, tinta, Modifier.size(80.dp).clip(RoundedCornerShape(12.dp)), anchoPx = 320)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Spacer(Modifier.width(Esp.S + Esp.Mini))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Esp.Mini / 2)) {
             Text(
                 e.titulo,
                 color = Marca.Tinta,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                style = Tipo.Cuerpo.seminegrita(),
+                maxLines = if (grande) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             val cuando = diaYHora(e.inicio)
             if (cuando.isNotEmpty()) {
-                Text(cuando, color = Marca.TintaSuave, fontSize = 13.sp, style = Tnum, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(cuando, color = Marca.TintaSuave, style = Tipo.Secundario.tnum(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             val recinto = recintoCorto(e.recinto) ?: e.ciudad?.takeIf { it.isNotBlank() }
-            val precioTxt = if (e.agotado) "Agotado" else e.precioDesde?.let { "desde ${precio(it)}" }
+            // «desde $983» lleva espacio duro: si no cabe en el renglón baja entero, nunca se parte ni se pierde.
+            val precioTxt = if (e.agotado) "Agotado" else e.precioDesde?.let { "desde ${precio(it)}" }
             Text(
                 buildAnnotatedString {
                     if (recinto != null) append(recinto)
@@ -317,9 +326,8 @@ fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
                     }
                 },
                 color = Marca.TintaSuave,
-                fontSize = 13.sp,
-                style = Tnum,
-                maxLines = 1,
+                style = Tipo.Secundario.tnum(),
+                maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -328,13 +336,14 @@ fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
 
 @Composable
 fun CarruselEventos(eventos: List<EventoCard>, onAbrir: (EventoCard) -> Unit, contentPadding: PaddingValues = PaddingValues(horizontal = MedidasComprador.MargenH)) {
-    LazyRow(contentPadding = contentPadding, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyRow(contentPadding = contentPadding, horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
         items(eventos, key = { it.id }) { e -> TarjetaCarrusel(e, onClick = { onAbrir(e) }) }
     }
 }
 
 /* ── Mensajes de estado: vacío y error con salida ── */
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MensajeEstado(
     titulo: String,
@@ -350,14 +359,15 @@ fun MensajeEstado(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(MedidasComprador.FondoTarjeta)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(Esp.M + Esp.Mini),
+        verticalArrangement = Arrangement.spacedBy(Esp.Mini),
     ) {
-        Text(titulo, color = Marca.Tinta, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Text(detalle, color = Marca.TintaSuave, fontSize = 14.sp)
+        Text(titulo, color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita())
+        Text(detalle, color = Marca.TintaSuave, style = Tipo.Secundario)
         if (boton != null || botonExtra != null) {
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(Esp.Mini))
+            // Con letra grande los botones bajan a otro renglón en vez de salirse de la tarjeta.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                 if (boton != null) BotonSecundario(boton, onBoton, anchoCompleto = false)
                 if (botonExtra != null) BotonSecundario(botonExtra, onBotonExtra, anchoCompleto = false)
             }
@@ -408,16 +418,17 @@ fun CajaEsqueleto(modifier: Modifier = Modifier, radio: Dp = 12.dp) {
 /** Un carril de tres tarjetas que todavía no llegan. */
 @Composable
 fun EsqueletoCarril(titulo: Boolean = true) {
+    val a = Adaptable.anchoTarjeta(escalaDeLetra(), anchoDePantallaDp())
     Column(Modifier.semantics { contentDescription = "Cargando eventos" }) {
         if (titulo) {
-            CajaEsqueleto(Modifier.padding(start = MedidasComprador.MargenH, top = 16.dp, bottom = 10.dp).width(140.dp).height(20.dp), radio = 6.dp)
+            CajaEsqueleto(Modifier.padding(start = MedidasComprador.MargenH, top = Esp.M, bottom = Esp.S + Esp.Mini).width(140.dp).height(20.dp), radio = 6.dp)
         }
-        Row(Modifier.padding(horizontal = MedidasComprador.MargenH), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(horizontal = MedidasComprador.MargenH), horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
             repeat(3) {
-                Column(Modifier.width(160.dp)) {
-                    CajaEsqueleto(Modifier.fillMaxWidth().height(104.dp), radio = 14.dp)
-                    CajaEsqueleto(Modifier.padding(top = 8.dp).width(120.dp).height(14.dp), radio = 5.dp)
-                    CajaEsqueleto(Modifier.padding(top = 6.dp).width(80.dp).height(12.dp), radio = 5.dp)
+                Column(Modifier.width(a)) {
+                    CajaEsqueleto(Modifier.fillMaxWidth().height(a * 0.65f), radio = 14.dp)
+                    CajaEsqueleto(Modifier.padding(top = Esp.S).width(120.dp).height(14.dp), radio = 5.dp)
+                    CajaEsqueleto(Modifier.padding(top = Esp.S).width(80.dp).height(12.dp), radio = 5.dp)
                 }
             }
         }
@@ -427,15 +438,15 @@ fun EsqueletoCarril(titulo: Boolean = true) {
 /** Filas de resultado que todavía no llegan. */
 @Composable
 fun EsqueletoFilas(cuantas: Int = 4, modifier: Modifier = Modifier) {
-    Column(modifier.semantics { contentDescription = "Cargando" }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.semantics { contentDescription = "Cargando" }, verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
         repeat(cuantas) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MedidasComprador.FondoTarjeta).padding(10.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MedidasComprador.FondoTarjeta).padding(Esp.S + Esp.Mini),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CajaEsqueleto(Modifier.size(80.dp), radio = 12.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.width(Esp.S + Esp.Mini))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                     CajaEsqueleto(Modifier.fillMaxWidth(0.8f).height(16.dp), radio = 5.dp)
                     CajaEsqueleto(Modifier.fillMaxWidth(0.5f).height(12.dp), radio = 5.dp)
                     CajaEsqueleto(Modifier.fillMaxWidth(0.65f).height(12.dp), radio = 5.dp)
@@ -447,13 +458,17 @@ fun EsqueletoFilas(cuantas: Int = 4, modifier: Modifier = Modifier) {
 
 /* ── Control segmentado: dos o tres opciones, una activa ── */
 
-/** «Próximos | Pasados», «Mejor lugar | Lugar libre en la zona»: la activa va rellena en crema. */
+/**
+ * «Próximos | Pasados», «Mejor lugar | Lugar libre en la zona»: la activa va rellena en crema.
+ * Alto mínimo de 48 dp: con letra grande el texto baja a dos renglones y el control crece, no corta.
+ */
 @Composable
 fun Segmentado(opciones: List<String>, elegida: Int, onElegir: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .defaultMinSize(minHeight = Alto.Toque)
+            .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(MedidasComprador.RadioBoton))
             .background(MedidasComprador.FondoTarjeta)
             .border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(MedidasComprador.RadioBoton))
@@ -465,6 +480,7 @@ fun Segmentado(opciones: List<String>, elegida: Int, onElegir: (Int) -> Unit, mo
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .heightIn(min = Alto.Toque - 6.dp)
                     .clip(RoundedCornerShape(MedidasComprador.RadioBoton - 3.dp))
                     .background(if (activa) Marca.Tinta else Color.Transparent)
                     .selectable(selected = activa, role = Role.Tab, onClick = { onElegir(i) }),
@@ -473,11 +489,10 @@ fun Segmentado(opciones: List<String>, elegida: Int, onElegir: (Int) -> Unit, mo
                 Text(
                     texto,
                     color = if (activa) Marca.Negro else Marca.Tinta,
-                    fontSize = 14.sp,
-                    fontWeight = if (activa) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 6.dp),
+                    style = if (activa) Tipo.Secundario.negrita() else Tipo.Secundario,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    modifier = Modifier.padding(horizontal = Esp.S, vertical = Esp.Mini),
                 )
             }
         }

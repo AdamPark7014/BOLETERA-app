@@ -16,13 +16,13 @@ import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +44,7 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.comun.HojaBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.escribirCorreo
@@ -126,19 +127,14 @@ internal fun DetalleOrden(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onCerrar,
-        sheetState = hoja,
-        containerColor = piel.superficie,
-        contentColor = piel.tinta,
-        shape = RoundedCornerShape(topStart = Radio.Hoja, topEnd = Radio.Hoja),
-    ) {
+    HojaBT(onCerrar = onCerrar, estado = hoja) {
+        val letraGrande = LocalDensity.current.fontScale > LETRA_GRANDE
         Column(
             Modifier
+                .weight(1f, fill = false)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Esp.Margen)
-                .navigationBarsPadding()
                 .padding(bottom = Esp.M),
             verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),
         ) {
@@ -148,7 +144,8 @@ internal fun DetalleOrden(
                 if (orden.evento.isNotBlank()) Texto(orden.evento, color = piel.tintaSuave, maxLineas = 2)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Texto(orden.folio, peso = FontWeight.SemiBold, tabular = true, maxLineas = 1, modifier = Modifier.weight(1f, fill = false))
+                // Con letra grande el folio baja a un segundo renglón en lugar de cortarse con «…».
+                Texto(orden.folio, peso = FontWeight.SemiBold, tabular = true, maxLineas = 2, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(Esp.S))
                 Row(
                     Modifier
@@ -174,62 +171,52 @@ internal fun DetalleOrden(
                 is EstadoDetalleOrden.Fallo -> EstadoError(e.error, alReintentar = { recarga++ })
                 is EstadoDetalleOrden.Listo -> {
                     val d = e.orden
-                    Carta {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Texto("Estado", color = piel.tintaSuave)
-                            Etiquetita(etiquetaEstadoOrden(d.estado), colorDeEstadoOrden(d.estado))
-                        }
-                        FilaDato("Fecha", FormatoEquipo.fechaHora(d.creada).ifBlank { "Sin dato" })
-                        FilaDato("Método de pago", etiquetaMetodoPago(d.metodo))
-                        FilaDato("Canal", etiquetaCanal(d.canal).ifBlank { "Sin dato" })
-                        FilaDato("Boletos", d.boletosComprados.toString())
-                    }
-                    Carta {
-                        FilaDato("Subtotal", FormatoEquipo.pesos(d.subtotal))
-                        if (d.cargos > 0.0) FilaDato("Cargos por servicio", FormatoEquipo.pesos(d.cargos))
-                        if (d.descuento > 0.0) FilaDato("Descuento", "−" + FormatoEquipo.pesos(d.descuento))
-                        Divisor()
-                        FilaDato("Total", FormatoEquipo.pesos(d.total), fuerte = true)
-                        if (d.reembolsado > 0.0) FilaDato("Reembolsado", FormatoEquipo.pesos(d.reembolsado), colorValor = piel.aviso)
-                    }
-                    if (d.boletos.isNotEmpty()) {
-                        Carta {
-                            Texto("Boletos de la orden", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
-                            d.boletos.take(8).forEach { b ->
-                                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Texto(b.codigo, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 1)
-                                        Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 1)
-                                    }
-                                    Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
-                                }
-                            }
-                            if (d.boletos.size > 8) Texto("y ${d.boletos.size - 8} más", tam = 14.sp, color = piel.tintaSuave)
-                        }
-                    }
-
-                    // Hablar con el comprador.
-                    val correo = d.correo?.takeIf { it.isNotBlank() }
+                    val correo = (d.correo ?: orden.correo)?.takeIf { it.isNotBlank() }
                     val telefono = d.telefono?.takeIf { it.isNotBlank() }
+
+                    // Con quién se habla: el dato a la vista, y las acciones arriba (antes había que bajar tres pantallas).
                     if (correo != null || telefono != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
                             if (correo != null) {
-                                BotonBT(
-                                    "Escribir",
-                                    { escribirCorreo(contexto, correo, "Tu orden ${d.folio}", "") },
-                                    Modifier.weight(1f),
-                                    estilo = EstiloBoton.Secundario,
-                                    icono = Icons.Outlined.Mail,
-                                )
+                                DatoDeContacto(Icons.Outlined.Mail, correo)
                             }
                             if (telefono != null) {
-                                BotonBT(
-                                    "Llamar",
-                                    { llamar(contexto, telefono) },
-                                    Modifier.weight(1f),
-                                    estilo = EstiloBoton.Secundario,
-                                    icono = Icons.Outlined.Phone,
-                                )
+                                DatoDeContacto(Icons.Outlined.Phone, telefono)
+                            }
+                        }
+                    }
+                    val escribir: (@Composable (Modifier) -> Unit)? = correo?.let { c ->
+                        { m ->
+                            BotonBT(
+                                "Escribir",
+                                { escribirCorreo(contexto, c, "Tu orden ${d.folio}", "") },
+                                m,
+                                estilo = EstiloBoton.Secundario,
+                                icono = Icons.Outlined.Mail,
+                            )
+                        }
+                    }
+                    val llamarBoton: (@Composable (Modifier) -> Unit)? = telefono?.let { t ->
+                        { m ->
+                            BotonBT(
+                                "Llamar",
+                                { llamar(contexto, t) },
+                                m,
+                                estilo = EstiloBoton.Secundario,
+                                icono = Icons.Outlined.Phone,
+                            )
+                        }
+                    }
+                    if (escribir != null || llamarBoton != null) {
+                        if (letraGrande) {
+                            Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                                escribir?.invoke(Modifier.fillMaxWidth())
+                                llamarBoton?.invoke(Modifier.fillMaxWidth())
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                                escribir?.invoke(Modifier.weight(1f))
+                                llamarBoton?.invoke(Modifier.weight(1f))
                             }
                         }
                     }
@@ -259,6 +246,50 @@ internal fun DetalleOrden(
                     mensaje?.let { Texto(it, color = piel.exito, peso = FontWeight.SemiBold) }
                     errorAccion?.let { Texto(it, color = piel.peligro, peso = FontWeight.SemiBold) }
 
+                    Carta {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Texto("Estado", color = piel.tintaSuave)
+                            Etiquetita(etiquetaEstadoOrden(d.estado), colorDeEstadoOrden(d.estado))
+                        }
+                        FilaDato("Fecha", FormatoEquipo.fechaHora(d.creada).ifBlank { "Sin dato" })
+                        FilaDato("Método de pago", etiquetaMetodoPago(d.metodo))
+                        FilaDato("Canal", etiquetaCanal(d.canal).ifBlank { "Sin dato" })
+                        // Una orden cobrada sin partidas (órdenes sembradas o importadas) no dice «0 boletos»: la fila se calla.
+                        textoBoletosDeOrden(d.boletosComprados)?.let { FilaDato("Boletos", it) }
+                    }
+                    Carta {
+                        FilaDato("Subtotal", FormatoEquipo.pesos(d.subtotal))
+                        if (d.cargos > 0.0) FilaDato("Cargos por servicio", FormatoEquipo.pesos(d.cargos))
+                        if (d.descuento > 0.0) FilaDato("Descuento", "−" + FormatoEquipo.pesos(d.descuento))
+                        Divisor()
+                        FilaDato("Total", FormatoEquipo.pesos(d.total), fuerte = true)
+                        if (d.reembolsado > 0.0) FilaDato("Reembolsado", FormatoEquipo.pesos(d.reembolsado), colorValor = piel.aviso)
+                    }
+                    if (d.boletos.isNotEmpty()) {
+                        Carta {
+                            Texto("Boletos de la orden", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
+                            d.boletos.take(8).forEach { b ->
+                                if (letraGrande) {
+                                    // Con letra grande el estado baja debajo del código: ya no se pegan entre sí.
+                                    Column(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = Esp.Mini)) {
+                                        Texto(b.codigo, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
+                                        Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
+                                        Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
+                                    }
+                                } else {
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f).padding(end = Esp.S)) {
+                                            Texto(b.codigo, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
+                                            Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 1)
+                                        }
+                                        Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
+                                    }
+                                }
+                            }
+                            if (d.boletos.size > 8) Texto("y ${d.boletos.size - 8} más", tam = 14.sp, color = piel.tintaSuave)
+                        }
+                    }
+
                     if (confirmarReembolso) {
                         ConfirmacionBT(
                             titulo = "¿Pedir el reembolso de ${FormatoEquipo.pesos(d.total)}?",
@@ -278,6 +309,17 @@ internal fun DetalleOrden(
                 }
             }
         }
+    }
+}
+
+/** Un dato de contacto del comprador con su ícono: el correo o el teléfono a donde van los botones de arriba. */
+@Composable
+private fun DatoDeContacto(icono: androidx.compose.ui.graphics.vector.ImageVector, texto: String) {
+    val piel = LocalPiel.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(icono, contentDescription = null, tint = piel.tintaSuave, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Esp.S))
+        Texto(texto, tam = 14.sp, color = piel.tintaSuave, maxLineas = 2, modifier = Modifier.weight(1f))
     }
 }
 

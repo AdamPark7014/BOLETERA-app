@@ -9,6 +9,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import mx.boletera.mobile.ui.comun.Apariencia
+import mx.boletera.mobile.ui.comun.DatosFila
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Sell
+import mx.boletera.mobile.ui.comprador.Adaptable
+import mx.boletera.mobile.ui.comprador.ContenidoCentrado
+import mx.boletera.mobile.ui.comprador.cifrasComprador
+import mx.boletera.mobile.ui.comprador.ventasActivas
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -75,7 +83,7 @@ import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Arranque: fondo negro con la «B» dorada; al terminar pasa al tema negro (sin salto gris).
+        // Arranque: fondo negro con la placa 3D del ícono (negra con filo dorado); al terminar pasa al tema negro (sin salto gris).
         installSplashScreen()
         super.onCreate(savedInstanceState)
         // De borde a borde: el contenido pasa bajo las barras del sistema. El color de las barras y el
@@ -169,9 +177,10 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     // Con el teclado abierto (escribiendo en Buscar) la barra se esconde: no se monta sobre las teclas.
     @OptIn(ExperimentalLayoutApi::class)
     val tecladoAbierto = WindowInsets.isImeVisible
-    // Teléfono horizontal: la barra de abajo pasa a un riel de 80 dp (ronda 2 del capataz, n.º 69).
-    val horizontal = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
-        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    // Teléfono horizontal o pantalla de 600 dp o más (tableta, también en vertical): la barra de abajo pasa a un
+    // riel a la izquierda. Se decide por el ancho en dp, no por la orientación (r2 G-07).
+    val pantalla = androidx.compose.ui.platform.LocalConfiguration.current
+    val horizontal = Adaptable.usaRiel(pantalla.screenWidthDp.toFloat(), pantalla.screenHeightDp.toFloat())
     val showBar = tabs.any { route == it.route } && !(tecladoAbierto && route == Tab.Buscar.route)
     // «Ahora» se relee cuando cambia la pantalla o la cartera: basta para la insignia y los filtros.
     val ahora = remember(route, cartera.carteras, catalogo.events) { System.currentTimeMillis() }
@@ -524,28 +533,40 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             }
             composable(Tab.Perfil.route) {
                 val puntosDeVenta by vm.puntos.collectAsState()
-                PerfilEquipoScreen(
-                    nombre = vm.session.userName(),
-                    correo = vm.session.userEmail(),
-                    rol = nombreDeRol(vm.session.userRole()),
-                    organizacion = vm.session.organizationName(),
-                    perfilActual = Perfil.COMPRADOR,
-                    disponibles = perfilesDisponibles(vm.session.userRole()),
-                    onCambiar = vm::cambiarPerfil,
-                    onSalir = vm::logout,
-                ) {
-                    Spacer(Modifier.height(16.dp))
-                    // Igual que el pie de la web: dónde comprar en persona. Mientras `GET discovery/points-of-sale`
-                    // no traiga ciudades, la entrada no se enseña (llevaba a una pantalla vacía). Para regresarla basta
-                    // que el API devuelva puntos: `puntosDeVenta.ciudades` deja de estar vacío y el botón reaparece.
+                val reventa by vm.reventa.collectAsState()
+                // Las ventas se piden una vez para la cifra «Ventas activas»; si ya están, no se vuelve a la red.
+                LaunchedEffect(Unit) { if (vm.reventa.value.sales == null && vm.session.isLoggedIn()) vm.cargarReventa(null) }
+                val activas = remember(reventa.sales) { ventasActivas(parseVentasReventa(reventa.sales)) }
+                val cifras = remember(cartera.carteras, ahora, activas) { cifrasComprador(cartera.carteras, ahora, activas) }
+                // Igual que el pie de la web: dónde comprar en persona. Mientras `GET discovery/points-of-sale`
+                // no traiga ciudades, la entrada no se enseña (llevaba a una pantalla vacía). Para regresarla basta
+                // que el API devuelva puntos: `puntosDeVenta.ciudades` deja de estar vacío y la fila reaparece.
+                val filasCompras = buildList {
+                    add(
+                        DatosFila(
+                            "Mis ventas en reventa", Icons.Outlined.Sell,
+                            subtitulo = if (activas > 0) "$activas ${if (activas == 1) "anuncio activo" else "anuncios activos"}" else "Boletos que pusiste a la venta",
+                            onClick = { nav.navigate("reventa?tab=ventas") },
+                        ),
+                    )
                     if (puntosDeVenta.ciudades.isNotEmpty()) {
-                        TextButton(onClick = { nav.navigate("puntos") }, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Puntos de venta", color = Marca.Dorado, fontSize = 16.sp)
-                        }
+                        add(DatosFila("Puntos de venta", Icons.Outlined.Place, subtitulo = "Dónde comprar en persona", onClick = { nav.navigate("puntos") }))
                     }
-                    TextButton(onClick = { nav.navigate("reventa?tab=ventas") }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Mis ventas en reventa", color = Marca.Dorado, fontSize = 16.sp)
-                    }
+                }
+                // En tableta y en horizontal el perfil no se estira: columna centrada de 640 dp como los demás formularios.
+                ContenidoCentrado(maximo = Adaptable.AnchoForma) {
+                    PerfilEquipoScreen(
+                        nombre = vm.session.userName(),
+                        correo = vm.session.userEmail(),
+                        rol = nombreDeRol(vm.session.userRole()),
+                        organizacion = vm.session.organizationName(),
+                        perfilActual = Perfil.COMPRADOR,
+                        disponibles = perfilesDisponibles(vm.session.userRole()),
+                        onCambiar = vm::cambiarPerfil,
+                        onSalir = vm::logout,
+                        cifras = cifras,
+                        gruposExtra = listOf(GrupoPerfil(titulo = "Compras y ventas", filas = filasCompras)),
+                    )
                 }
             }
             composable("puntos") {

@@ -54,7 +54,8 @@ data class Piel(
 object Pieles {
     val Comprador = Piel(
         fondo = Marca.Fondo, superficie = Color(0xFF141414), borde = Marca.Borde,
-        tinta = Marca.Tinta, tintaSuave = Marca.TintaSuave, acento = Marca.Dorado, sobreAcento = Marca.Negro,
+        // Acento en dorado vivo (el de la maqueta): con el dorado apagado los botones parecían deshabilitados (r2 A-m1).
+        tinta = Marca.Tinta, tintaSuave = Marca.TintaSuave, acento = Marca.DoradoSuave, sobreAcento = Marca.Negro,
         destacado = Color(0xFF1A1A1A), sobreDestacado = Marca.Tinta,
         exito = Marca.Exito, aviso = Marca.Aviso, peligro = Marca.Peligro, oscura = true,
     )

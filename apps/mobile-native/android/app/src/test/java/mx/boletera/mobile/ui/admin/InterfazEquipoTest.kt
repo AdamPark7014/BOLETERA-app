@@ -144,10 +144,12 @@ class InterfazEquipoTest {
     )
 
     @Test
-    fun losBoletosSinOrdenSeExplican() {
+    fun losBoletosSinOrdenSeDicenSinAdivinarLaCausa() {
         val nota = notaDeDinero(resumen(7466, 0, 0.0, 0.0))!!
-        assertTrue(nota, nota.contains("7,466 boletos sin orden"))
-        assertTrue(nota.contains("cortesías"))
+        assertTrue(nota, nota.contains("7,466 boletos vendidos no tienen una orden ligada"))
+        // La app no sabe por qué no hay orden (cortesía, importación, dato que falta): no lo afirma.
+        assertFalse(nota, nota.contains("cortesías"))
+        assertFalse(nota, nota.contains("importados"))
     }
 
     @Test
@@ -159,6 +161,8 @@ class InterfazEquipoTest {
     fun siElValorALaListaEsMayorQueLoCobradoSeDiceLaDiferencia() {
         val nota = notaDeDinero(resumen(100, 40, 5000.0, 8000.0))!!
         assertTrue(nota, nota.contains("$8,000"))
+        assertTrue(nota, nota.contains("$5,000"))
+        assertFalse(nota, nota.contains("cortesías"))
     }
 
     // ───── Órdenes ─────

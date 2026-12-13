@@ -24,13 +24,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.ResaleCheckout
 import mx.boletera.mobile.data.ResaleListing
 import mx.boletera.mobile.data.VentaReventa
 import mx.boletera.mobile.data.WalletTicket
 import mx.boletera.mobile.data.parseVentasReventa
+import mx.boletera.mobile.ui.comun.Alto
+import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.BarraTitulo
 import mx.boletera.mobile.ui.comprador.BotonPrimario
 import mx.boletera.mobile.ui.comprador.BotonSecundario
@@ -40,7 +47,8 @@ import mx.boletera.mobile.ui.comprador.Insignia
 import mx.boletera.mobile.ui.comprador.MedidasComprador
 import mx.boletera.mobile.ui.comprador.MensajeEstado
 import mx.boletera.mobile.ui.comprador.Segmentado
-import mx.boletera.mobile.ui.comprador.Tnum
+import mx.boletera.mobile.ui.comprador.filasEnColumnas
+import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.VisualEvento
 import mx.boletera.mobile.ui.comprador.diaYHora
 import mx.boletera.mobile.ui.comprador.precio
@@ -97,43 +105,47 @@ fun ResaleScreen(
     LaunchedEffect(aviso) { if (aviso != null) tab = 2 }
     val ventas = remember(sales) { parseVentasReventa(sales) }
 
-    Box(Modifier.fillMaxSize().background(Marca.Fondo), contentAlignment = Alignment.TopCenter) {
-    Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-        BarraTitulo("Reventa oficial", subtitulo = "Verificado · QR nuevo al comprar", onVolver = onVolver)
-        Spacer(Modifier.height(8.dp))
+    BoxWithConstraints(Modifier.fillMaxSize().background(Marca.Fondo), contentAlignment = Alignment.TopCenter) {
+    // Mismo tope de ancho y mismo margen que las demás pantallas; en tableta, los anuncios en columnas.
+    val columnas = Adaptable.columnasLista(minOf(maxWidth, Adaptable.AnchoContenido).value)
+    val pantallaBaja = maxHeight < 480.dp
+    Column(Modifier.widthIn(max = Adaptable.AnchoContenido).fillMaxSize()) {
+        BarraTitulo("Reventa oficial", subtitulo = "Verificado · QR nuevo al comprar", onVolver = onVolver, compacto = pantallaBaja)
+        Spacer(Modifier.height(Esp.S))
         Segmentado(
             listOf("Comprar", "Vender", "Mis ventas"),
             tab,
             { tab = it },
-            Modifier.padding(horizontal = MedidasComprador.MargenH),
+            Modifier.padding(horizontal = Adaptable.Margen),
         )
-        Column(Modifier.padding(horizontal = MedidasComprador.MargenH)) {
+        Column(Modifier.padding(horizontal = Adaptable.Margen)) {
             error?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, color = Marca.Peligro, fontSize = 13.sp)
+                Spacer(Modifier.height(Esp.S))
+                Text(it, color = Marca.Peligro, style = Tipo.Secundario)
             }
             aviso?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, color = Marca.Exito, fontSize = 13.sp)
+                Spacer(Modifier.height(Esp.S))
+                Text(it, color = Marca.Exito, style = Tipo.Secundario)
             }
             lastCheckout?.let {
-                Spacer(Modifier.height(8.dp))
-                Text("Compra ${it.publicId}: ${it.status}", color = Marca.Exito, fontSize = 13.sp)
+                Spacer(Modifier.height(Esp.S))
+                Text("Compra ${it.publicId}: ${it.status}", color = Marca.Exito, style = Tipo.Secundario)
                 it.redirectUrl?.let { url ->
                     val ctx = LocalContext.current
-                    TextButton(onClick = { openCustomTab(ctx, url) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Continuar pago", color = Marca.DoradoSuave)
+                    TextButton(onClick = { openCustomTab(ctx, url) }, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                        Text("Continuar pago", color = Marca.DoradoSuave, style = Tipo.Cuerpo)
                     }
                 }
             }
         }
 
         when (tab) {
-            0 -> PestanaComprar(listings, cargando, error, eventoTitulo, loggedIn, onRefresh, onBuy, onLoginHint, onVerTodas)
+            0 -> PestanaComprar(listings, cargando, error, eventoTitulo, loggedIn, columnas, onRefresh, onBuy, onLoginHint, onVerTodas)
             1 -> PestanaVender(
                 loggedIn, sellable, selectedTicket, { selectedId = it }, priceText, { priceText = it }, onSell, onLoginHint,
             )
             else -> PestanaVentas(
+                columnas = columnas,
                 loggedIn = loggedIn,
                 cargando = cargando,
                 ventas = ventas,
@@ -165,6 +177,7 @@ fun ResaleScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PestanaComprar(
     listings: List<ResaleListing>,
@@ -172,63 +185,67 @@ private fun PestanaComprar(
     error: String?,
     eventoTitulo: String?,
     loggedIn: Boolean,
+    columnas: Int,
     onRefresh: () -> Unit,
     onBuy: (String) -> Unit,
     onLoginHint: () -> Unit,
     onVerTodas: () -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = MedidasComprador.MargenH)) {
+    Column(Modifier.padding(horizontal = Adaptable.Margen)) {
         if (eventoTitulo != null) {
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // «Solo de …» y el enlace: con letra grande el enlace baja a otro renglón en vez de apretar el nombre.
+            FlowRow(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(Esp.S),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(
                     "Solo de $eventoTitulo",
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.align(Alignment.CenterVertically),
                     color = Marca.DoradoSuave,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = Tipo.Secundario.seminegrita(),
                 )
-                TextButton(onClick = onVerTodas, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Ver toda la reventa", color = Marca.TintaSuave, fontSize = 13.sp)
+                TextButton(onClick = onVerTodas, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                    Text("Ver toda la reventa", color = Marca.TintaSuave, style = Tipo.Secundario)
                 }
             }
         }
         if (cargando) {
-            Box(Modifier.padding(top = 12.dp)) { EsqueletoFilas(3) }
+            Box(Modifier.padding(top = Esp.S + Esp.Mini)) { EsqueletoFilas(3) }
         } else if (listings.isEmpty() && error == null) {
-            Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(top = Esp.L), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     if (eventoTitulo != null) "Nadie vende boletos de este evento" else "Nadie está revendiendo ahora",
                     color = Marca.Tinta,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 17.sp,
+                    style = Tipo.Cuerpo.seminegrita(),
                 )
                 Text(
                     "Cuando alguien publique un boleto, aparece aquí con el precio y la zona. Los anuncios son verificados.",
                     color = Marca.TintaSuave,
-                    fontSize = 14.sp,
+                    style = Tipo.Secundario,
                 )
-                TextButton(onClick = onRefresh, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text("Actualizar", color = Marca.DoradoSuave)
+                TextButton(onClick = onRefresh, modifier = Modifier.heightIn(min = Alto.Toque), contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text("Actualizar", color = Marca.DoradoSuave, style = Tipo.Cuerpo)
                 }
             }
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini),
+                contentPadding = PaddingValues(top = Esp.S + Esp.Mini, bottom = Esp.L),
             ) {
-                items(listings, key = { it.id }) { item ->
+                filasEnColumnas(listings, columnas, clave = { it.id }, prefijo = "rev", margen = 0.dp, aireVertical = 0.dp) { item ->
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(MedidasComprador.FondoTarjeta)
-                            .padding(14.dp),
+                            .padding(Esp.S + Esp.Mini + 2.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text(item.eventTitle ?: "Boleto en reventa", fontWeight = FontWeight.SemiBold, color = Marca.Tinta, fontSize = 16.sp)
-                        item.seatLabel?.let { Text(it, fontSize = 13.sp, color = Marca.TintaSuave) }
-                        Text(precio(item.askingPrice), style = Tnum, color = Marca.DoradoSuave, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Spacer(Modifier.height(8.dp))
+                        Text(item.eventTitle ?: "Boleto en reventa", style = Tipo.Cuerpo.seminegrita(), color = Marca.Tinta)
+                        item.seatLabel?.let { Text(it, style = Tipo.Secundario, color = Marca.TintaSuave) }
+                        Text(precio(item.askingPrice), style = Tipo.Subtitulo.tnum().negrita(), color = Marca.DoradoSuave)
+                        Spacer(Modifier.height(Esp.S))
                         BotonPrimario(
                             "Comprar este boleto",
                             { if (!loggedIn) onLoginHint() else onBuy(item.id) },
@@ -237,8 +254,8 @@ private fun PestanaComprar(
                     }
                 }
                 item {
-                    TextButton(onClick = onRefresh, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Actualizar", color = Marca.TintaSuave)
+                    TextButton(onClick = onRefresh, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                        Text("Actualizar", color = Marca.TintaSuave, style = Tipo.Cuerpo)
                     }
                 }
             }
@@ -257,55 +274,51 @@ private fun PestanaVender(
     onSell: (ticketId: String, price: Double) -> Unit,
     onLoginHint: () -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = MedidasComprador.MargenH)) {
+    Column(Modifier.padding(horizontal = Adaptable.Margen)) {
         if (!loggedIn) {
-            Text("Tu sesión venció. Vuelve a entrar para vender un boleto.", color = Marca.TintaSuave, modifier = Modifier.padding(top = 12.dp))
-            TextButton(onClick = onLoginHint, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ir a mi perfil", color = Marca.DoradoSuave) }
+            Text("Tu sesión venció. Vuelve a entrar para vender un boleto.", color = Marca.TintaSuave, style = Tipo.Secundario, modifier = Modifier.padding(top = Esp.S + Esp.Mini))
+            TextButton(onClick = onLoginHint, modifier = Modifier.heightIn(min = Alto.Toque)) { Text("Ir a mi perfil", color = Marca.DoradoSuave, style = Tipo.Cuerpo) }
         } else if (sellable.isEmpty()) {
-            Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("No tienes boletos para vender", color = Marca.Tinta, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            Column(Modifier.padding(top = Esp.L), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("No tienes boletos para vender", color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita())
                 Text(
                     "Solo se pueden vender boletos vigentes que estén en este teléfono.",
                     color = Marca.TintaSuave,
-                    fontSize = 14.sp,
+                    style = Tipo.Secundario,
                 )
             }
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(Esp.S),
+                contentPadding = PaddingValues(top = Esp.S + Esp.Mini, bottom = Esp.L),
             ) {
-                item { Text("Elige el boleto", color = Marca.TintaSuave, fontSize = 13.sp) }
+                item { Text("Elige el boleto", color = Marca.TintaSuave, style = Tipo.Secundario) }
                 items(sellable, key = { it.second.id }) { (evento, t) ->
                     val active = selectedTicket?.id == t.id
                     val forma = RoundedCornerShape(12.dp)
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 56.dp)
+                            .heightIn(min = Alto.Fila)
                             .clip(forma)
                             .background(if (active) Marca.Dorado.copy(alpha = 0.14f) else MedidasComprador.FondoTarjeta)
                             .border(if (active) 2.dp else 1.dp, if (active) Marca.Dorado else MedidasComprador.BordeTarjeta, forma)
                             .clickable(role = Role.RadioButton, onClick = { onElegir(t.id) })
-                            .padding(12.dp),
+                            .padding(Esp.S + Esp.Mini),
                     ) {
-                        Text(evento, color = Marca.Tinta, fontWeight = FontWeight.SemiBold)
-                        Text(t.ubicacion, color = Marca.TintaSuave, fontSize = 13.sp)
-                        Text(t.code, color = Marca.TintaSuave, fontSize = 12.sp)
+                        Text(evento, color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita())
+                        Text(t.ubicacion, color = Marca.TintaSuave, style = Tipo.Secundario)
+                        Text(t.code, color = Marca.TintaSuave, style = Tipo.Etiqueta.tnum())
                     }
                 }
                 item {
-                    OutlinedTextField(
-                        value = priceText,
-                        onValueChange = { onPrecio(it.filter { c -> c.isDigit() || c == '.' }) },
-                        label = { Text("Precio pedido (MXN)") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(MedidasComprador.RadioBoton),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        colors = btFieldColors(),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = MedidasComprador.AltoCampo),
+                    CampoBT(
+                        valor = priceText,
+                        onCambio = { onPrecio(it.filter { c -> c.isDigit() || c == '.' }) },
+                        etiqueta = "Precio pedido (MXN)",
+                        teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(Esp.S + Esp.Mini))
                     BotonPrimario(
                         "Publicar anuncio",
                         {
@@ -324,6 +337,7 @@ private fun PestanaVender(
 
 @Composable
 private fun PestanaVentas(
+    columnas: Int,
     loggedIn: Boolean,
     cargando: Boolean,
     ventas: List<VentaReventa>,
@@ -339,13 +353,13 @@ private fun PestanaVentas(
     onSaveClabe: (String) -> Unit,
 ) {
     if (!loggedIn) {
-        Text("Tu sesión venció. Vuelve a entrar para ver tus ventas.", color = Marca.TintaSuave, modifier = Modifier.padding(MedidasComprador.MargenH))
+        Text("Tu sesión venció. Vuelve a entrar para ver tus ventas.", color = Marca.TintaSuave, style = Tipo.Secundario, modifier = Modifier.padding(Adaptable.Margen))
         return
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = MedidasComprador.MargenH, end = MedidasComprador.MargenH, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = Adaptable.Margen, end = Adaptable.Margen, top = Esp.S + Esp.Mini, bottom = Esp.L),
+        verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini),
     ) {
         when {
             ventas.isEmpty() && cargando -> item { EsqueletoFilas(2) }
@@ -355,7 +369,7 @@ private fun PestanaVentas(
                     detalle = "Para vender uno, ábrelo en Boletos y toca «Vender». Aquí verás cada anuncio y su depósito.",
                 )
             }
-            else -> items(ventas, key = { it.id }) { v ->
+            else -> filasEnColumnas(ventas, columnas, clave = { it.id }, prefijo = "venta", margen = 0.dp, aireVertical = 0.dp) { v ->
                 TarjetaVenta(v, visualDeVenta(v.eventoSlug, v.eventoTitulo), onQuitar = { onQuitar(v) })
             }
         }
@@ -370,16 +384,16 @@ private fun PestanaVentas(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
+                        .heightIn(min = Alto.Fila)
                         .clickable(role = Role.Button, onClickLabel = if (verClabe) "Cerrar la CLABE" else "Abrir la CLABE", onClick = onVerClabe)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = Esp.M, vertical = Esp.S),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("CLABE para depósito", fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
+                        Text("CLABE para depósito", style = Tipo.Cuerpo.seminegrita(), color = Marca.Tinta)
                         Text(
                             clabeMsg ?: if (clabeMasked != null) "Guardada: $clabeMasked" else "Aún no la agregas",
-                            fontSize = 13.sp,
+                            style = Tipo.Secundario,
                             color = Marca.TintaSuave,
                         )
                     }
@@ -390,18 +404,14 @@ private fun PestanaVentas(
                     )
                 }
                 if (verClabe) {
-                    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("La usamos solo para depositarte lo de tus ventas.", fontSize = 13.sp, color = Marca.TintaSuave)
-                        OutlinedTextField(
-                            value = clabeInput,
-                            onValueChange = onClabeInput,
-                            label = { Text("18 dígitos") },
-                            placeholder = { Text(clabeMasked ?: "CLABE") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(MedidasComprador.RadioBoton),
-                            colors = btFieldColors(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = MedidasComprador.AltoCampo),
+                    Column(Modifier.padding(start = Esp.M, end = Esp.M, bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
+                        Text("La usamos solo para depositarte lo de tus ventas.", style = Tipo.Secundario, color = Marca.TintaSuave)
+                        CampoBT(
+                            valor = clabeInput,
+                            onCambio = onClabeInput,
+                            etiqueta = "CLABE de 18 dígitos",
+                            ayuda = clabeMasked?.let { "Guardada: $it" },
+                            teclado = KeyboardOptions(keyboardType = KeyboardType.Number),
                         )
                         BotonPrimario(
                             if (clabeBusy) "Guardando…" else "Guardar CLABE",
@@ -416,47 +426,54 @@ private fun PestanaVentas(
     }
 }
 
-/** Una venta como tarjeta de boleto: cartel, evento, precio, estado y, si sigue publicada, «Quitar». */
+/**
+ * Una venta como tarjeta de boleto: cartel, evento, precio, estado y, si sigue publicada, «Quitar».
+ * Con letra grande el precio y el estado bajan debajo del título (no se aprietan contra él ni se cortan).
+ */
 @Composable
 private fun TarjetaVenta(v: VentaReventa, visual: VisualEvento, onQuitar: () -> Unit) {
     val activa = v.estado.trim().uppercase() in setOf("ACTIVE", "LISTED", "OPEN", "")
+    val grande = letraGrande()
     val (fondoEstado, tintaEstado) = when (v.estado.trim().uppercase()) {
         "SOLD", "COMPLETED" -> Marca.Exito.copy(alpha = 0.18f) to Marca.Exito
         "PENDING", "RESERVED" -> Marca.Aviso.copy(alpha = 0.18f) to Marca.Aviso
         "CANCELLED", "CANCELED", "EXPIRED" -> Marca.Borde to Marca.TintaSuave
         else -> Marca.Dorado.copy(alpha = 0.2f) to Marca.DoradoSuave
     }
+    val precioEstado: @Composable (Modifier, Alignment.Horizontal) -> Unit = { m, alineacion ->
+        Column(m, horizontalAlignment = alineacion, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (v.precio > 0) Text(precio(v.precio), style = Tipo.Cuerpo.tnum().negrita(), color = Marca.DoradoSuave)
+            Insignia(etiquetaAnuncio(v.estado), fondoEstado, tintaEstado)
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(MedidasComprador.FondoTarjeta)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(Esp.S + Esp.Mini),
+        verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CartelEvento(visual.imagen, visual.tinta, Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)), anchoPx = 288)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Esp.S + Esp.Mini))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     v.eventoTitulo ?: "Boleto en reventa",
                     color = Marca.Tinta,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
+                    style = Tipo.Cuerpo.seminegrita(),
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                 )
                 diaYHora(v.eventoInicio).takeIf { it.isNotEmpty() }?.let {
-                    Text(it, color = Marca.TintaSuave, fontSize = 13.sp, style = Tnum, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = Marca.TintaSuave, style = Tipo.Secundario.tnum(), maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
-                v.lugar?.takeIf { it.isNotBlank() }?.let { Text(it, color = Marca.TintaSuave, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                v.lugar?.takeIf { it.isNotBlank() }?.let { Text(it, color = Marca.TintaSuave, style = Tipo.Secundario, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                if (grande) precioEstado(Modifier.padding(top = Esp.S), Alignment.Start)
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (v.precio > 0) Text(precio(v.precio), style = Tnum, color = Marca.DoradoSuave, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Insignia(etiquetaAnuncio(v.estado), fondoEstado, tintaEstado)
-            }
+            if (!grande) precioEstado(Modifier, Alignment.End)
         }
-        Text(etiquetaPagoVenta(v.estadoPago, v.estado), color = Marca.TintaSuave, fontSize = 13.sp)
+        Text(etiquetaPagoVenta(v.estadoPago, v.estado), color = Marca.TintaSuave, style = Tipo.Secundario)
         if (activa) BotonSecundario("Quitar anuncio", onQuitar, Modifier.fillMaxWidth())
     }
 }

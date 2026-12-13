@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -42,8 +43,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.EleccionBT
+import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.OpcionHoja
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.tnum
 
 private val FondoCampo = MedidasComprador.FondoTarjeta
 private val BordeCampo = MedidasComprador.BordeTarjeta
@@ -108,7 +115,7 @@ fun InicioScreen(
     val cabecera: @Composable () -> Unit = { Cabecera(nombre, ciudad, onCiudad = { verCiudades = true }, onPerfil = onPerfil, iniciales = iniciales(nombre, correo)) }
 
     // Lo que va debajo del carrusel: filtros, carriles y estados. Igual en vertical y en horizontal.
-    val cuerpo: LazyListScope.() -> Unit = {
+    val cuerpo: LazyListScope.(Int) -> Unit = { columnas ->
         when {
             cargando && eventos.isEmpty() -> {
                 item { EsqueletoCarril() }
@@ -118,7 +125,7 @@ fun InicioScreen(
                 MensajeEstado(
                     titulo = "No pudimos cargar la cartelera",
                     detalle = error + if (tieneBoletos) " Tus boletos guardados siguen funcionando." else "",
-                    modifier = Modifier.padding(horizontal = MedidasComprador.MargenH, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
                     boton = "Reintentar",
                     onBoton = onReintentar,
                     botonExtra = if (tieneBoletos) "Mis boletos" else null,
@@ -129,7 +136,7 @@ fun InicioScreen(
                 MensajeEstado(
                     titulo = "Todavía no hay eventos",
                     detalle = "Cuando se publique la cartelera la verás aquí. Vuelve en un momento.",
-                    modifier = Modifier.padding(horizontal = MedidasComprador.MargenH, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
                     boton = "Actualizar",
                     onBoton = onReintentar,
                 )
@@ -155,15 +162,14 @@ fun InicioScreen(
                                     if (ciudad != null) append(" en $ciudad")
                                     append(". Prueba con otro filtro.")
                                 },
-                                modifier = Modifier.padding(horizontal = MedidasComprador.MargenH, vertical = 12.dp),
+                                modifier = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
                                 boton = "Quitar filtros",
                                 onBoton = { seleccion = null },
                             )
                         }
                     } else {
-                        items(filtrados, key = { "f-" + it.id }) { e ->
-                            Box(Modifier.padding(horizontal = MedidasComprador.MargenH, vertical = 5.dp)) { FilaEvento(e) { onAbrirEvento(e) } }
-                        }
+                        // Una columna en teléfono; dos o tres en tableta: las filas no se estiran a 700 dp.
+                        filasEnColumnas(filtrados, columnas, clave = { it.id }) { e -> FilaEvento(e) { onAbrirEvento(e) } }
                     }
                 } else {
                     if (delGuardado.isNotEmpty()) {
@@ -179,35 +185,54 @@ fun InicioScreen(
         }
     }
 
+    val grande = letraGrande()
+    val escala = escalaDeLetra()
     BoxWithConstraints(Modifier.fillMaxSize().background(Marca.Fondo)) {
-        val horizontal = maxWidth > maxHeight && maxWidth >= 560.dp
-        if (horizontal) {
-            Row(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(0.46f).fillMaxHeight()) {
-                    cabecera()
-                    BarraBusqueda(onBuscar = onBuscar, onMicrofono = dictar)
-                    if (cargando && eventos.isEmpty()) {
-                        CajaEsqueleto(Modifier.padding(20.dp).weight(1f).fillMaxWidth(), radio = 20.dp)
-                    } else if (destacados.isNotEmpty()) {
-                        HeroPager(destacados, ahora, onAbrirEvento, compacto = true, modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp, bottom = 12.dp))
+        // El ancho decide el diseño, no solo la orientación: la tableta vertical también reparte en columnas.
+        val anchoUtil = minOf(maxWidth, Adaptable.AnchoContenido)
+        val dosPaneles = Adaptable.dosPaneles(maxWidth.value, maxHeight.value)
+        ContenidoCentrado {
+            if (dosPaneles) {
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(0.46f).fillMaxHeight()) {
+                        cabecera()
+                        BarraBusqueda(onBuscar = onBuscar, onMicrofono = dictar)
+                        if (cargando && eventos.isEmpty()) {
+                            CajaEsqueleto(Modifier.padding(Adaptable.Margen).weight(1f).fillMaxWidth(), radio = 20.dp)
+                        } else if (destacados.isNotEmpty()) {
+                            HeroPager(
+                                destacados, ahora, onAbrirEvento, compacto = true,
+                                anchoPagina = null,
+                                modifier = Modifier.weight(1f).fillMaxWidth().padding(top = Esp.Mini, bottom = Esp.S + Esp.Mini),
+                            )
+                        }
+                    }
+                    val columnas = Adaptable.columnasLista((anchoUtil * 0.54f).value)
+                    LazyColumn(Modifier.weight(0.54f).fillMaxHeight(), contentPadding = PaddingValues(bottom = Esp.L)) {
+                        if (boletosHoy.isNotEmpty()) item { TarjetaBoletoHoy(boletosHoy, onAbrirBoleto) }
+                        cuerpo(columnas)
                     }
                 }
-                LazyColumn(Modifier.weight(0.54f).fillMaxHeight(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            } else {
+                val columnas = Adaptable.columnasLista(anchoUtil.value)
+                val altoHeroe = Adaptable.altoHeroe(escala)
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Esp.L)) {
+                    item { cabecera() }
+                    item { BarraBusqueda(onBuscar = onBuscar, onMicrofono = dictar) }
                     if (boletosHoy.isNotEmpty()) item { TarjetaBoletoHoy(boletosHoy, onAbrirBoleto) }
-                    cuerpo()
+                    if (cargando && eventos.isEmpty()) {
+                        item { CajaEsqueleto(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S).fillMaxWidth().height(altoHeroe - 12.dp), radio = 20.dp) }
+                    } else if (destacados.isNotEmpty()) {
+                        item {
+                            HeroPager(
+                                destacados, ahora, onAbrirEvento, compacto = false,
+                                anchoPagina = if (anchoUtil.value >= Adaptable.CORTE_MEDIA) Adaptable.anchoPaginaHeroe(anchoUtil.value) else null,
+                                modifier = Modifier.fillMaxWidth().height(altoHeroe).padding(top = Esp.Mini),
+                            )
+                        }
+                    }
+                    cuerpo(columnas)
                 }
-            }
-        } else {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                item { cabecera() }
-                item { BarraBusqueda(onBuscar = onBuscar, onMicrofono = dictar) }
-                if (boletosHoy.isNotEmpty()) item { TarjetaBoletoHoy(boletosHoy, onAbrirBoleto) }
-                if (cargando && eventos.isEmpty()) {
-                    item { CajaEsqueleto(Modifier.padding(horizontal = MedidasComprador.MargenH, vertical = 10.dp).fillMaxWidth().height(318.dp), radio = 20.dp) }
-                } else if (destacados.isNotEmpty()) {
-                    item { HeroPager(destacados, ahora, onAbrirEvento, compacto = false, modifier = Modifier.fillMaxWidth().height(330.dp).padding(top = 6.dp)) }
-                }
-                cuerpo()
             }
         }
     }
@@ -240,28 +265,27 @@ private fun Cabecera(
 ) {
     Row(
         // El avatar mide 48 dp con el círculo de 44 dp al centro: el círculo cae justo en el margen del buscador.
-        Modifier.fillMaxWidth().padding(start = MedidasComprador.MargenH, end = MedidasComprador.MargenH - 2.dp, top = 12.dp),
+        Modifier.fillMaxWidth().padding(start = Adaptable.Margen, end = Adaptable.Margen - 2.dp, top = Esp.S + Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(saludo(nombre), color = Marca.TintaSuave, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(saludo(nombre), color = Marca.TintaSuave, style = Tipo.Secundario, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(
                 Modifier
                     .padding(top = 2.dp)
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = Alto.Toque)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button, onClickLabel = "Elegir ciudad", onClick = onCiudad),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(Esp.Mini))
                 Text(
                     ciudad ?: "Todas las ciudades",
                     color = Marca.Tinta,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    style = Tipo.Cuerpo.seminegrita(),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
@@ -278,7 +302,7 @@ private fun Cabecera(
                 Modifier.size(44.dp).background(Marca.DoradoSuave, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(iniciales, color = Marca.Negro, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(iniciales, color = Marca.Negro, style = Tipo.Cuerpo.negrita(), maxLines = 1)
             }
         }
     }
@@ -288,23 +312,23 @@ private fun Cabecera(
 private fun BarraBusqueda(onBuscar: () -> Unit, onMicrofono: () -> Unit) {
     Row(
         Modifier
-            .padding(horizontal = MedidasComprador.MargenH, vertical = 8.dp)
+            .padding(horizontal = Adaptable.Margen, vertical = Esp.S)
             .fillMaxWidth()
-            .height(MedidasComprador.AltoCampo)
+            .heightIn(min = MedidasComprador.AltoCampo)
             .clip(RoundedCornerShape(MedidasComprador.RadioBoton))
             .background(FondoCampo)
             .border(1.dp, BordeCampo, RoundedCornerShape(MedidasComprador.RadioBoton))
             .clickable(role = Role.Button, onClickLabel = "Buscar eventos", onClick = onBuscar)
-            .padding(start = 16.dp),
+            .padding(start = Esp.M),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Search, contentDescription = null, tint = Marca.TintaSuave, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(Esp.S + Esp.Mini))
         Text(
             "Artista, evento o ciudad",
             color = Marca.TintaSuave,
-            fontSize = 15.sp,
-            maxLines = 1,
+            style = Tipo.Cuerpo,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -320,45 +344,65 @@ private fun TarjetaBoletoHoy(boletos: List<BoletoDeEvento>, onAbrir: (BoletoDeEv
     val primero = boletos.first()
     val ev = primero.cartera.event
     val cuantos = boletos.size
+    val grande = letraGrande()
     val detalle = listOfNotNull(
         horaDe(ev.startsAt).takeIf { it.isNotEmpty() },
         recintoCorto(ev.venue),
         if (cuantos > 1) "$cuantos boletos" else primero.boleto.ubicacion,
     ).joinToString(" · ")
-    Row(
+    val texto: @Composable (Modifier) -> Unit = { m ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("TU BOLETO DE HOY", color = Marca.DoradoSuave, style = Tipo.Etiqueta.negrita().copy(letterSpacing = 1.sp))
+            Text(ev.title, color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita(), maxLines = if (grande) 3 else 1, overflow = TextOverflow.Ellipsis)
+            Text(detalle, color = Marca.TintaSuave, style = Tipo.Secundario.tnum(), maxLines = if (grande) 4 else 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    val boton: @Composable (Modifier) -> Unit = { m ->
+        Row(
+            m
+                .heightIn(min = Alto.Toque)
+                .clip(RoundedCornerShape(MedidasComprador.RadioBoton))
+                .background(Marca.DoradoSuave)
+                .padding(horizontal = Esp.M),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Marca.Negro, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(Esp.S))
+            Text("Mostrar QR", color = Marca.Negro, style = Tipo.Secundario.negrita(), maxLines = 1)
+        }
+    }
+    Box(
         Modifier
-            .padding(horizontal = MedidasComprador.MargenH, vertical = 8.dp)
+            .padding(horizontal = Adaptable.Margen, vertical = Esp.S)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Marca.Dorado.copy(alpha = 0.14f))
             .border(1.dp, Marca.Dorado, RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClickLabel = "Mostrar el código QR", onClick = { onAbrir(primero) })
-            .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 12.dp)
+            .padding(start = Esp.M, top = Esp.S + Esp.Mini, bottom = Esp.S + Esp.Mini, end = Esp.S + Esp.Mini)
             .semantics(mergeDescendants = true) { contentDescription = "Tu boleto de hoy. ${ev.title}. $detalle" },
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("TU BOLETO DE HOY", color = Marca.DoradoSuave, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text(ev.title, color = Marca.Tinta, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detalle, color = Marca.TintaSuave, fontSize = 13.sp, style = Tnum, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.width(10.dp))
-        Row(
-            Modifier
-                .height(48.dp)
-                .clip(RoundedCornerShape(MedidasComprador.RadioBoton))
-                .background(Marca.DoradoSuave)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Marca.Negro, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Mostrar QR", color = Marca.Negro, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (grande) {
+            // Con letra grande el botón baja debajo del texto en vez de apretarlo a una columna angosta.
+            Column(verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
+                texto(Modifier.fillMaxWidth())
+                boton(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                texto(Modifier.weight(1f))
+                Spacer(Modifier.width(Esp.S + Esp.Mini))
+                boton(Modifier)
+            }
         }
     }
 }
 
-/** Carrusel de 3 a 5 destacados con puntos de página. */
+/**
+ * Carrusel de 3 a 5 destacados con puntos de página. En tableta cada página mide ~560 dp y se asoma la
+ * siguiente (`anchoPagina`); en teléfono, la página llena la fila.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HeroPager(
@@ -366,6 +410,7 @@ private fun HeroPager(
     ahora: Long,
     onAbrir: (EventoCard) -> Unit,
     compacto: Boolean,
+    anchoPagina: androidx.compose.ui.unit.Dp?,
     modifier: Modifier,
 ) {
     val estado = rememberPagerState(pageCount = { destacados.size })
@@ -373,14 +418,15 @@ private fun HeroPager(
         HorizontalPager(
             state = estado,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = MedidasComprador.MargenH),
-            pageSpacing = 12.dp,
+            contentPadding = PaddingValues(horizontal = Adaptable.Margen),
+            pageSpacing = Esp.S + Esp.Mini,
+            pageSize = if (anchoPagina != null) PageSize.Fixed(anchoPagina) else PageSize.Fill,
         ) { i -> PaginaHero(destacados[i], ahora, compacto) { onAbrir(destacados[i]) } }
         if (destacados.size > 1) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp)
+                    .padding(top = Esp.S + 2.dp)
                     .semantics { contentDescription = "Destacado ${estado.currentPage + 1} de ${destacados.size}" },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -406,6 +452,7 @@ private fun PaginaHero(evento: EventoCard, ahora: Long, compacto: Boolean, onCli
     val tinta = remember(evento.id, evento.categoria) { tintaDeEvento(evento.categoria, evento.id) }
     val urgencia = etiquetaUrgencia(evento, ahora)
     val resumen = "${evento.titulo}. ${lineaDestacado(evento)}"
+    val grande = letraGrande()
     Box(
         Modifier
             .fillMaxSize()
@@ -433,46 +480,54 @@ private fun PaginaHero(evento: EventoCard, ahora: Long, compacto: Boolean, onCli
                 urgencia.uppercase(),
                 fondo = Marca.Aviso,
                 tinta = Marca.Negro,
-                modifier = Modifier.align(Alignment.TopStart).padding(14.dp),
+                modifier = Modifier.align(Alignment.TopStart).padding(Esp.S + Esp.Mini),
             )
         }
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = Esp.M, end = Esp.M, bottom = Esp.M),
+            verticalArrangement = Arrangement.spacedBy(Esp.S),
         ) {
             Text(
                 evento.titulo,
                 color = Marca.Tinta,
-                fontFamily = Fuentes.Titulos,
-                fontWeight = FontWeight.Bold,
-                fontSize = if (compacto) 26.sp else 32.sp,
-                lineHeight = if (compacto) 28.sp else 34.sp,
-                maxLines = 2,
+                style = Tipo.Titulo,
+                maxLines = if (grande) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 listOfNotNull(diaLargo(evento.inicio).takeIf { it.isNotEmpty() }, recintoCorto(evento.recinto)).joinToString(" · "),
                 color = Color(0xFFE6DFD2),
-                fontSize = 14.sp,
-                style = Tnum,
-                maxLines = 1,
+                style = Tipo.Secundario.tnum(),
+                maxLines = if (grande) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            val precioBloque: @Composable (Modifier) -> Unit = { m ->
+                Column(m) {
                     if (evento.agotado) {
-                        Text("Agotado", color = Marca.Aviso, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Agotado", color = Marca.Aviso, style = Tipo.Cuerpo.negrita())
                     } else evento.precioDesde?.let {
-                        Text("desde", color = Color(0xFFE6DFD2), fontSize = 12.sp)
-                        Text(precio(it), color = Marca.Tinta, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = Tnum)
+                        Text("desde", color = Color(0xFFE6DFD2), style = Tipo.Etiqueta)
+                        Text(precio(it), color = Marca.Tinta, style = Tipo.Subtitulo.tnum().negrita(), maxLines = 2)
                     }
                 }
+            }
+            val boton: @Composable (Modifier) -> Unit = { m ->
                 BotonPrimario(
                     texto = if (evento.agotado) "Ver" else "Comprar",
                     onClick = onClick,
-                    modifier = Modifier.width(140.dp),
+                    modifier = m,
                     anchoCompleto = false,
                 )
+            }
+            if (grande) {
+                // Precio arriba y botón de ancho completo debajo: ninguno de los dos se aprieta ni se corta.
+                precioBloque(Modifier.fillMaxWidth())
+                BotonPrimario(texto = if (evento.agotado) "Ver" else "Comprar", onClick = onClick)
+            } else {
+                Row(Modifier.fillMaxWidth().padding(top = Esp.Mini), verticalAlignment = Alignment.CenterVertically) {
+                    precioBloque(Modifier.weight(1f))
+                    boton(Modifier.widthIn(min = 120.dp))
+                }
             }
         }
     }
@@ -481,9 +536,9 @@ private fun PaginaHero(evento: EventoCard, ahora: Long, compacto: Boolean, onCli
 @Composable
 private fun Filtros(seleccion: String?, categorias: List<String>, onElegir: (String) -> Unit) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = MedidasComprador.MargenH),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 8.dp),
+        contentPadding = PaddingValues(horizontal = Adaptable.Margen),
+        horizontalArrangement = Arrangement.spacedBy(Esp.S),
+        modifier = Modifier.padding(top = Esp.S),
     ) {
         item { ChipBT("Todos", seleccion == null, { seleccion?.let(onElegir) }) }
         item { ChipBT("Esta semana", seleccion == SEMANA, { onElegir(SEMANA) }) }
@@ -496,21 +551,19 @@ private fun Filtros(seleccion: String?, categorias: List<String>, onElegir: (Str
 @Composable
 private fun EncabezadoSeccion(titulo: String, onVerTodo: (() -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().padding(start = MedidasComprador.MargenH, end = 8.dp, top = 12.dp),
+        Modifier.fillMaxWidth().padding(start = Adaptable.Margen, end = Esp.S, top = Esp.S + Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             titulo,
             color = Marca.Tinta,
-            fontFamily = Fuentes.Titulos,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { heading() }.padding(vertical = 12.dp),
+            style = Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold),
+            modifier = Modifier.weight(1f).semantics { heading() }.padding(vertical = Esp.S + Esp.Mini),
         )
         if (onVerTodo != null) {
-            TextButton(onClick = onVerTodo, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Ver todo", color = Marca.DoradoSuave, fontSize = 14.sp)
+            TextButton(onClick = onVerTodo, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                Text("Ver todo", color = Marca.DoradoSuave, style = Tipo.Secundario, maxLines = 1)
             }
         }
     }

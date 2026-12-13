@@ -4,12 +4,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormatoEquipo
@@ -45,11 +44,38 @@ import mx.boletera.mobile.ui.comun.Radio
 
 private enum class Seccion(val etiqueta: String) { RESUMEN("Resumen"), ZONAS("Zonas"), DIAS("Días"), DINERO("Dinero") }
 
+/** Hasta dónde sube una sección para contar como «la que estás viendo»: casi pegada al borde de arriba. */
+private val UMBRAL_SECCION = 24.dp
+
+/**
+ * Qué chip se prende: la última sección cuyo inicio ya llegó arriba (o ya pasó). `indices` son los lugares de las
+ * secciones en la lista, en orden; `visibles` son los (índice, desfase en px) de lo que se ve; `umbralPx` es la tolerancia.
+ * Arriba del todo (solo la cabecera) se prende la primera.
+ */
+internal fun seccionActiva(indices: List<Int>, visibles: List<Pair<Int, Int>>, umbralPx: Int): Int {
+    val primero = visibles.minOfOrNull { it.first } ?: return 0
+    for (i in indices.lastIndex downTo 0) {
+        val lugar = indices[i]
+        val desfase = visibles.firstOrNull { it.first == lugar }?.second
+        if (desfase != null && desfase <= umbralPx) return i
+        if (lugar < primero) return i
+    }
+    return 0
+}
+
+/**
+ * Cuánto hueco se deja al final para que hasta la última sección pueda subir al borde de arriba: sin él, las
+ * secciones cortas del final nunca llegaban arriba y los saltos de «Días» y «Dinero» no se notaban.
+ */
+internal fun huecoFinalPx(alturaVista: Int, alturaUltima: Int, relleno: Int): Int =
+    (alturaVista - alturaUltima - relleno).coerceAtLeast(0)
+
 /**
  * Detalle de un evento. Una sola fuente por cifra: los boletos vendidos y el aforo salen de `totales`
- * (los mismos que en Hoy y Eventos); lo cobrado por órdenes va aparte con su explicación. Abre con un
- * resumen, chips para saltar (Resumen, Zonas, Días, Dinero), las zonas más y menos vendidas, y las zonas
- * agrupadas y plegables para no pasar 25 zonas del mismo color.
+ * (los mismos que en Hoy y Eventos); lo cobrado por órdenes va aparte con su explicación. Arriba va una sola fila
+ * fija (volver y chips para saltar) y el resto se desplaza: resumen, zonas, días y dinero. Los chips marcan en
+ * cuál sección estás. Si el evento no tiene órdenes no se dibujan secciones vacías: se junta todo en una frase.
+ * `mostrarVolver` es falso cuando el detalle va en un panel al lado de la lista (tableta).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -62,13 +88,12 @@ internal fun EventoDetalle(
     onVolver: () -> Unit,
     onVerOrdenes: (ResumenEvento) -> Unit,
     onVerOrdenesDeZona: (ResumenEvento, ZonaResumen) -> Unit,
+    mostrarVolver: Boolean = true,
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
     val lista = rememberLazyListState()
-    // Alto real de la fila de saltos (se mide: depende del tamaño de letra); mientras no se mide, el cálculo base.
-    val alturaBase = with(LocalDensity.current) { (Alto.Toque + Esp.S * 2).roundToPx() }
-    var alturaChips by remember { mutableIntStateOf(alturaBase) }
+    val densidad = LocalDensity.current
     val ahora = System.currentTimeMillis()
     val dato = (resumen.estado as? EstadoCarga.Listo)?.dato
     val titulo = dato?.titulo ?: base?.titulo ?: ritmo?.titulo ?: "Evento"
@@ -76,26 +101,61 @@ internal fun EventoDetalle(
     val lugar = dato?.lugar ?: base?.lugar.orEmpty()
     val cuando = listOf(FormatoEquipo.fechaEvento(empieza), FormatoEquipo.cuandoEmpieza(empieza, ahora))
         .filter { it.isNotBlank() }.joinToString(" · ")
-    val secciones = Seccion.entries.filter { it != Seccion.DINERO || (puedeVerDinero && dato?.interno != null) }
+    val sinOrdenes = dato != null && dato.totales.ordenes == 0
+    val secciones = remember(dato != null, sinOrdenes, puedeVerDinero, dato?.interno != null) {
+        if (dato == null) emptyList() else seccionesDelEvento(sinOrdenes, puedeVerDinero && dato.interno != null)
+    }
+    // La cabecera es el elemento 0; las secciones siguen en orden desde el 1.
+    val indices = remember(secciones) { secciones.indices.map { it + 1 } }
+    val umbralPx = with(densidad) { UMBRAL_SECCION.roundToPx() }
+    val activa by remember(indices, umbralPx) {
+        derivedStateOf {
+            seccionActiva(indices, lista.layoutInfo.visibleItemsInfo.map { it.index to it.offset }, umbralPx)
+        }
+    }
+    var alturaVista by remember { mutableIntStateOf(0) }
+    var alturaUltima by remember { mutableIntStateOf(0) }
+    val rellenoPx = with(densidad) { Esp.L.roundToPx() }
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        // Volver: toda la fila se toca y dice a dónde lleva.
+        // Una sola fila fija de 56 dp: volver y los saltos. Antes eran dos filas (casi el 20 % de la pantalla).
         Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = Alto.Toque)
-                .clickable(role = Role.Button, onClickLabel = "Volver a $volverA", onClick = onVolver)
-                .padding(horizontal = Esp.Margen),
+            Modifier.fillMaxWidth().heightIn(min = Alto.Fila),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null, tint = piel.tinta, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(Esp.S))
-            Texto(volverA, peso = FontWeight.SemiBold)
+            if (mostrarVolver) {
+                Box(
+                    Modifier
+                        .padding(start = Esp.S)
+                        .size(Alto.Toque)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClickLabel = "Volver a $volverA", onClick = onVolver),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver a $volverA", tint = piel.tinta, modifier = Modifier.size(24.dp))
+                }
+            } else {
+                Spacer(Modifier.width(Esp.Margen))
+            }
+            if (secciones.isNotEmpty()) {
+                Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = Esp.S),
+                    horizontalArrangement = Arrangement.spacedBy(Esp.S),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    secciones.forEachIndexed { i, sec ->
+                        ChipFiltro(sec.etiqueta, activo = i == activa, onClick = {
+                            // Con el hueco del final y la fila fuera de la lista, la sección queda justo arriba.
+                            scope.launch { lista.animateScrollToItem(index = indices[i]) }
+                        })
+                    }
+                }
+            }
         }
 
         LazyColumn(
             state = lista,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { alturaVista = it.height },
             contentPadding = PaddingValues(bottom = Esp.L),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
@@ -104,35 +164,6 @@ internal fun EventoDetalle(
                     Cifra(titulo, 28.sp, piel.tinta, maxLineas = 2, peso = FontWeight.SemiBold)
                     if (cuando.isNotBlank()) Texto(cuando, tam = 14.sp, color = piel.tintaSuave)
                     if (lugar.isNotBlank()) Texto(lugar, tam = 14.sp, color = piel.tintaSuave, maxLineas = 2)
-                }
-            }
-            stickyHeader(key = "saltos") {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(piel.fondo)
-                        .onSizeChanged { if (it.height > 0) alturaChips = it.height }
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = Esp.Margen, vertical = Esp.S),
-                    horizontalArrangement = Arrangement.spacedBy(Esp.S),
-                ) {
-                    secciones.forEachIndexed { i, s ->
-                        ChipFiltro(s.etiqueta, activo = false, onClick = {
-                            // La cabecera es el elemento 0 y los saltos el 1: las secciones empiezan en el 2.
-                            // Primero se lleva la sección arriba y luego se baja lo que tape la fila de saltos
-                            // (un `scrollOffset` negativo no deja el título bien puesto).
-                            scope.launch {
-                                lista.animateScrollToItem(index = 2 + i)
-                                // La lista actualiza sus medidas un poco después de llegar: se mide, se baja lo que
-                                // tape la fila de saltos y se vuelve a medir (hasta 3 veces), así el título queda a la vista.
-                                repeat(3) {
-                                    delay(90)
-                                    val y = lista.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 2 + i }?.offset
-                                    if (y != null && y < alturaChips - 1) lista.scrollBy((y - alturaChips).toFloat())
-                                }
-                            }
-                        })
-                    }
                 }
             }
             when (val e = resumen.estado) {
@@ -145,31 +176,42 @@ internal fun EventoDetalle(
                 }
                 is EstadoCarga.Listo -> {
                     val r = e.dato
-                    item(key = "resumen") {
-                        Column(Modifier.padding(horizontal = Esp.Margen), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-                            e.aviso?.let { AvisoDeActualizacion(it, e.actualizadoMs) }
-                            TarjetaResumen(r, ritmo, onVerOrdenes = { onVerOrdenes(r) })
-                        }
-                    }
-                    item(key = "zonas") {
-                        Column(Modifier.padding(horizontal = Esp.Margen)) {
-                            SeccionZonas(r, onZona = { z -> onVerOrdenesDeZona(r, z) })
-                        }
-                    }
-                    item(key = "dias") {
-                        Column(Modifier.padding(horizontal = Esp.Margen)) { SeccionDias(r) }
-                    }
-                    if (secciones.contains(Seccion.DINERO)) {
-                        r.interno?.let { interno ->
-                            item(key = "dinero") {
-                                Column(Modifier.padding(horizontal = Esp.Margen)) { SeccionDinero(interno) }
+                    secciones.forEachIndexed { i, sec ->
+                        val esUltima = i == secciones.lastIndex
+                        item(key = sec.name) {
+                            Column(
+                                Modifier
+                                    .padding(horizontal = Esp.Margen)
+                                    .then(if (esUltima) Modifier.onSizeChanged { alturaUltima = it.height } else Modifier),
+                                verticalArrangement = if (sec == Seccion.RESUMEN) Arrangement.spacedBy(Esp.S) else Arrangement.Top,
+                            ) {
+                                when (sec) {
+                                    Seccion.RESUMEN -> {
+                                        e.aviso?.let { AvisoDeActualizacion(it, e.actualizadoMs) }
+                                        TarjetaResumen(r, ritmo, onVerOrdenes = { onVerOrdenes(r) })
+                                    }
+                                    Seccion.ZONAS -> SeccionZonas(r, onZona = { z -> onVerOrdenesDeZona(r, z) })
+                                    Seccion.DIAS -> SeccionDias(r)
+                                    Seccion.DINERO -> r.interno?.let { SeccionDinero(it, sinOrdenes) }
+                                }
                             }
                         }
+                    }
+                    item(key = "hueco") {
+                        Spacer(Modifier.height(with(densidad) { huecoFinalPx(alturaVista, alturaUltima, rellenoPx).toDp() }))
                     }
                 }
             }
         }
     }
+}
+
+/** Las secciones que se dibujan: sin órdenes no hay «Días» (no hay nada que contar) y «Dinero» es una sola frase. */
+private fun seccionesDelEvento(sinOrdenes: Boolean, conDinero: Boolean): List<Seccion> = buildList {
+    add(Seccion.RESUMEN)
+    add(Seccion.ZONAS)
+    if (!sinOrdenes) add(Seccion.DIAS)
+    if (conDinero) add(Seccion.DINERO)
 }
 
 /** La tarjeta negra del evento: boletos vendidos del aforo, avance contra lo esperado y lo cobrado explicado. */
@@ -217,19 +259,21 @@ private fun TarjetaResumen(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: 
         } else if (ritmo != null && ritmo.riesgo == Riesgo.AL_CORRIENTE && !ritmo.terminado) {
             Texto("Va al ritmo que pide la fecha.", tam = 14.sp, color = apagado, modifier = Modifier.padding(top = Esp.S))
         }
+        // El camino a las órdenes de este evento va arriba, junto al avance: no hay que bajar hasta el final de la tarjeta.
+        if (t.ordenes > 0) {
+            Spacer(Modifier.height(Esp.M))
+            BotonSobreOscuro("Ver ${cuantos(t.ordenes, "orden", "órdenes")}", onVerOrdenes)
+        }
         Spacer(Modifier.height(Esp.M))
         Box(Modifier.fillMaxWidth().height(1.dp).background(piel.sobreDestacado.copy(alpha = 0.18f)))
         Spacer(Modifier.height(Esp.S))
         DatoOscuro("Disponibles", FormatoEquipo.entero(t.disponibles))
         if (t.retenidos > 0) DatoOscuro("Apartados (en compra)", FormatoEquipo.entero(t.retenidos))
         DatoOscuro("Ya entraron", FormatoEquipo.entero(t.adentro))
-        DatoOscuro("Cobrado por órdenes", if (t.ordenes == 0) "Sin órdenes" else FormatoEquipo.pesos(t.ingresoBoletos))
+        // Sin órdenes no hay cifra que poner en «Cobrado»: solo la frase de abajo, una vez.
+        if (t.ordenes > 0) DatoOscuro("Cobrado por órdenes", FormatoEquipo.pesos(t.ingresoBoletos))
         val nota = notaDeDinero(r)
         if (nota != null) Texto(nota, tam = 14.sp, color = apagado, modifier = Modifier.padding(top = Esp.Mini))
-        if (t.ordenes > 0) {
-            Spacer(Modifier.height(Esp.S))
-            BotonSobreOscuro("Ver ${cuantos(t.ordenes, "orden", "órdenes")}", onVerOrdenes)
-        }
     }
 }
 
@@ -256,16 +300,17 @@ private fun BotonSobreOscuro(texto: String, onClick: () -> Unit) {
 }
 
 /**
- * Por qué lo cobrado no es lo vendido: los boletos sin orden son cortesías, taquilla o importados.
- * Antes la pantalla decía «7,466 vendidos» y «$0» sin explicar nada.
+ * Lo que se sabe del dinero, sin adivinar por qué. Si hay boletos vendidos y ninguna orden ligada, se dice eso:
+ * la app no sabe si son cortesías, importados o un dato que falta, así que no lo afirma. Con órdenes, si lo vendido
+ * a precio de lista pasa de lo cobrado, se ponen las dos cifras y el lector decide.
  */
 internal fun notaDeDinero(r: ResumenEvento): String? {
     val t = r.totales
     return when {
         t.vendidos > 0 && t.ordenes == 0 ->
-            "${FormatoEquipo.boletos(t.vendidos)} sin orden en el sistema: son cortesías o boletos importados, por eso no hay cobro."
-        t.valorVendido - t.ingresoBoletos > 0.5 && t.valorVendido > 0.0 ->
-            "A precio de lista lo vendido vale ${FormatoEquipo.pesos(t.valorVendido)}; la diferencia con lo cobrado son cortesías, taquilla o descuentos."
+            "Los ${FormatoEquipo.boletos(t.vendidos)} vendidos no tienen una orden ligada, así que aquí no hay cobro que mostrar."
+        t.ordenes > 0 && t.valorVendido - t.ingresoBoletos > 0.5 && t.valorVendido > 0.0 ->
+            "A precio de lista lo vendido vale ${FormatoEquipo.pesos(t.valorVendido)}; por órdenes se cobró ${FormatoEquipo.pesos(t.ingresoBoletos)}."
         else -> null
     }
 }
@@ -283,8 +328,9 @@ private fun DatoOscuro(etiqueta: String, valor: String) {
 
 // ───────────────────────── Zonas ─────────────────────────
 
-private fun textoDeIngreso(z: ZonaResumen): String = when {
-    z.vendidos > 0 && z.ingreso <= 0.0 -> "Sin órdenes"
+/** Lo cobrado en una zona, o null si el evento no tiene órdenes (ahí no se pone cifra en cada fila). */
+internal fun textoDeIngreso(z: ZonaResumen, mostrarIngreso: Boolean): String? = when {
+    !mostrarIngreso -> null
     z.vendidos == 0 -> "–"
     else -> FormatoEquipo.pesos(z.ingreso)
 }
@@ -292,6 +338,7 @@ private fun textoDeIngreso(z: ZonaResumen): String = when {
 @Composable
 private fun SeccionZonas(r: ResumenEvento, onZona: (ZonaResumen) -> Unit) {
     val piel = LocalPiel.current
+    val conIngreso = r.totales.ordenes > 0
     var abiertas by rememberSaveable(r.id) { mutableStateOf("") }
     val abiertasSet = remember(abiertas) { abiertas.split('|').filter { it.isNotEmpty() }.toSet() }
     fun alternar(grupo: String) {
@@ -325,13 +372,13 @@ private fun SeccionZonas(r: ResumenEvento, onZona: (ZonaResumen) -> Unit) {
             grupos.forEachIndexed { i, (nombre, zs) ->
                 if (i > 0) Divisor(Modifier.padding(horizontal = Esp.M))
                 if (zs.size == 1) {
-                    FilaZona(zs.first(), Modifier.clickable(role = Role.Button) { onZona(zs.first()) })
+                    FilaZona(zs.first(), conIngreso, Modifier.clickable(role = Role.Button) { onZona(zs.first()) })
                 } else {
                     val abierto = nombre in abiertasSet
-                    FilaGrupo(nombre, zs, abierto) { alternar(nombre) }
+                    FilaGrupo(nombre, zs, abierto, conIngreso) { alternar(nombre) }
                     if (abierto) {
                         zs.forEach { z ->
-                            FilaZona(z, Modifier.clickable(role = Role.Button) { onZona(z) }, sangria = true)
+                            FilaZona(z, conIngreso, Modifier.clickable(role = Role.Button) { onZona(z) }, sangria = true)
                         }
                     }
                 }
@@ -348,7 +395,7 @@ private fun FilaResumenZona(z: ZonaResumen, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Texto(z.nombre, Modifier.weight(1f).padding(end = Esp.S), maxLineas = 1)
-        Texto("${FormatoEquipo.entero(z.vendidos)} / ${FormatoEquipo.entero(z.capacidad)}", tam = 14.sp, color = piel.tintaSuave, tabular = true, maxLineas = 1)
+        Texto("${FormatoEquipo.entero(z.vendidos)} de ${FormatoEquipo.entero(z.capacidad)}", tam = 14.sp, color = piel.tintaSuave, tabular = true, maxLineas = 1)
         Spacer(Modifier.width(Esp.S))
         Texto(FormatoEquipo.pctTexto(z.porcentaje), peso = FontWeight.Bold, tabular = true, maxLineas = 1, modifier = Modifier.widthIn(min = 56.dp), alineacion = androidx.compose.ui.text.style.TextAlign.End)
     }
@@ -356,7 +403,7 @@ private fun FilaResumenZona(z: ZonaResumen, onClick: () -> Unit) {
 
 /** Un grupo de zonas («Cielo»): suma de sus zonas y un toque para abrirlo o cerrarlo. */
 @Composable
-private fun FilaGrupo(nombre: String, zonas: List<ZonaResumen>, abierto: Boolean, alternar: () -> Unit) {
+private fun FilaGrupo(nombre: String, zonas: List<ZonaResumen>, abierto: Boolean, conIngreso: Boolean, alternar: () -> Unit) {
     val piel = LocalPiel.current
     val vendidos = zonas.sumOf { it.vendidos }
     val capacidad = zonas.sumOf { it.capacidad }
@@ -375,7 +422,9 @@ private fun FilaGrupo(nombre: String, zonas: List<ZonaResumen>, abierto: Boolean
             }
             Column(horizontalAlignment = Alignment.End) {
                 Texto(FormatoEquipo.pctTexto(pct), peso = FontWeight.Bold, tabular = true)
-                Texto(if (vendidos > 0 && ingreso <= 0.0) "Sin órdenes" else if (vendidos == 0) "–" else FormatoEquipo.pesos(ingreso), tam = 14.sp, color = piel.tintaSuave, tabular = true, maxLineas = 1)
+                if (conIngreso) {
+                    Texto(if (vendidos == 0) "–" else FormatoEquipo.pesos(ingreso), tam = 14.sp, color = piel.tintaSuave, tabular = true, maxLineas = 1)
+                }
             }
             Spacer(Modifier.width(Esp.S))
             Icon(
@@ -392,7 +441,7 @@ private fun FilaGrupo(nombre: String, zonas: List<ZonaResumen>, abierto: Boolean
 
 /** Una zona: nombre, vendidos de aforo, % y barra del mismo ancho en todas las filas. */
 @Composable
-private fun FilaZona(z: ZonaResumen, modifier: Modifier = Modifier, sangria: Boolean = false) {
+private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = Modifier, sangria: Boolean = false) {
     val piel = LocalPiel.current
     Column(
         modifier
@@ -413,7 +462,7 @@ private fun FilaZona(z: ZonaResumen, modifier: Modifier = Modifier, sangria: Boo
             Spacer(Modifier.width(Esp.S))
             Column(horizontalAlignment = Alignment.End) {
                 Texto(FormatoEquipo.pctTexto(z.porcentaje), peso = FontWeight.Bold, tabular = true)
-                Texto(textoDeIngreso(z), tam = 14.sp, color = piel.tintaSuave, tabular = true, maxLineas = 1)
+                textoDeIngreso(z, conIngreso)?.let { Texto(it, tam = 14.sp, color = piel.tintaSuave, tabular = true, maxLineas = 1) }
             }
         }
         Spacer(Modifier.height(Esp.S))
@@ -468,14 +517,20 @@ internal fun VentasPorDia(r: ResumenEvento, color: Color, modifier: Modifier = M
 }
 
 @Composable
-private fun SeccionDinero(i: InternoEvento) {
+private fun SeccionDinero(i: InternoEvento, sinOrdenes: Boolean) {
     TituloSeccion("Dinero del evento")
     val sinCobros = i.cobrado == 0.0 && i.ingresoBoletos == 0.0 && i.cargosPorServicio == 0.0 && i.comision == 0.0 &&
         i.margenNuestro == 0.0 && i.netoPromotor == 0.0
     Column(Modifier.padding(top = Esp.S)) {
-        if (sinCobros) {
-            // Ocho renglones en $0 no ayudan a decidir nada: una sola línea que dice por qué.
-            Carta { Texto("Todavía no se cobra nada por órdenes de este evento.", color = LocalPiel.current.tintaSuave) }
+        if (sinOrdenes || sinCobros) {
+            // Ocho renglones en $0 no ayudan a decidir nada: una sola frase, sin adivinar el motivo.
+            Carta {
+                Texto(
+                    if (sinOrdenes) "No hay órdenes ligadas a este evento, así que no hay cobros ni ventas por día que mostrar."
+                    else "Todavía no se cobra nada por órdenes de este evento.",
+                    color = LocalPiel.current.tintaSuave,
+                )
+            }
             return@Column
         }
         Carta {

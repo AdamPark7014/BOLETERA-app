@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -66,11 +67,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.EleccionBT
+import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.OpcionHoja
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.seminegrita
 
 /** Lo que enseña la pantalla Buscar: lo escrito, lo que entendió el buscador y lo que encontró. */
 data class BuscarState(
@@ -145,30 +150,34 @@ fun BuscarScreen(
     }
 
     // imePadding: con el teclado abierto, los resultados quedan por encima de él, no debajo.
-    Box(Modifier.fillMaxSize().background(Marca.Fondo).imePadding(), contentAlignment = Alignment.TopCenter) {
-        // En horizontal el contenido no se estira de lado a lado: se queda en una columna legible.
-        Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-            BarraTitulo("Buscar")
+    BoxWithConstraints(Modifier.fillMaxSize().background(Marca.Fondo).imePadding(), contentAlignment = Alignment.TopCenter) {
+        // El contenido se centra con un tope de ancho y se reparte en columnas según el ancho (no la orientación).
+        val columnas = Adaptable.columnasLista(minOf(maxWidth, Adaptable.AnchoContenido).value)
+        val baja = maxHeight < 480.dp
+        Column(Modifier.widthIn(max = Adaptable.AnchoContenido).fillMaxSize()) {
+            BarraTitulo("Buscar", compacto = baja)
             OutlinedTextField(
                 value = estado.consulta,
                 onValueChange = onTexto,
                 modifier = Modifier
-                    .padding(horizontal = MedidasComprador.MargenH, vertical = 10.dp)
+                    .padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini)
                     .fillMaxWidth()
                     .heightIn(min = MedidasComprador.AltoCampo)
                     .focusRequester(foco),
                 singleLine = true,
+                // La familia Archivo del sistema: un campo suelto de Material saldría en Roboto (capataz r2, G-03).
+                textStyle = Tipo.Cuerpo,
                 shape = RoundedCornerShape(MedidasComprador.RadioBoton),
-                placeholder = { Text("Artista, evento o ciudad", color = Marca.TintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                placeholder = { Text(EJEMPLO_BUSQUEDA, color = Marca.TintaSuave, style = Tipo.Cuerpo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = Marca.TintaSuave) },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (estado.consulta.isNotEmpty()) {
-                            IconButton(onClick = onLimpiar, modifier = Modifier.size(48.dp)) {
+                            IconButton(onClick = onLimpiar, modifier = Modifier.size(Alto.Toque)) {
                                 Icon(Icons.Filled.Close, contentDescription = "Borrar lo escrito", tint = Marca.TintaSuave)
                             }
                         }
-                        IconButton(onClick = dictar, modifier = Modifier.size(48.dp)) {
+                        IconButton(onClick = dictar, modifier = Modifier.size(Alto.Toque)) {
                             Icon(Icons.Outlined.Mic, contentDescription = "Buscar con la voz", tint = Marca.DoradoSuave)
                         }
                     }
@@ -187,7 +196,7 @@ fun BuscarScreen(
             )
             if (estado.cargando) {
                 LinearProgressIndicator(
-                    modifier = Modifier.padding(horizontal = MedidasComprador.MargenH).fillMaxWidth(),
+                    modifier = Modifier.padding(horizontal = Adaptable.Margen).fillMaxWidth(),
                     color = Marca.Dorado,
                     trackColor = Marca.Borde,
                 )
@@ -195,15 +204,15 @@ fun BuscarScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(top = Esp.Mini, bottom = Esp.L),
+                verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini),
             ) {
                 // Con lo que entendió el buscador: chips que se quitan con la × (no un «Entendí» sin salida).
                 if (estado.inteligente && estado.chips.isNotEmpty()) {
                     item(key = "chips") {
-                        Column(Modifier.padding(horizontal = MedidasComprador.MargenH)) {
-                            Text("Buscaste:", color = Marca.TintaSuave, fontSize = 13.sp)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(horizontal = Adaptable.Margen)) {
+                            Text("Buscaste:", color = Marca.TintaSuave, style = Tipo.Secundario)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                                 estado.chips.forEach { chip -> ChipQuitable(chip) { onQuitarChip(chip) } }
                             }
                         }
@@ -212,7 +221,7 @@ fun BuscarScreen(
 
                 when {
                     estado.error != null && estado.resultados.isEmpty() && estado.parecidos.isEmpty() -> item {
-                        Box(Modifier.padding(horizontal = MedidasComprador.MargenH)) {
+                        Box(Modifier.padding(horizontal = Adaptable.Margen)) {
                             MensajeEstado(
                                 titulo = "No pudimos buscar",
                                 detalle = estado.error,
@@ -225,8 +234,8 @@ fun BuscarScreen(
                         item(key = "populares-t") { Encabezado("Búsquedas populares") }
                         item(key = "populares") {
                             LazyRow(
-                                contentPadding = PaddingValues(horizontal = MedidasComprador.MargenH),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(horizontal = Adaptable.Margen),
+                                horizontalArrangement = Arrangement.spacedBy(Esp.S),
                             ) {
                                 items(SUGERENCIAS_BUSQUEDA, key = { it }) { s -> ChipSugerencia(s) { onSugerencia(s) } }
                             }
@@ -235,8 +244,8 @@ fun BuscarScreen(
                             item(key = "recientes-t") { Encabezado("Recientes") }
                             item(key = "recientes") {
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = MedidasComprador.MargenH),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    contentPadding = PaddingValues(horizontal = Adaptable.Margen),
+                                    horizontalArrangement = Arrangement.spacedBy(Esp.S),
                                 ) {
                                     items(recientes, key = { it }) { s -> ChipSugerencia(s) { onSugerencia(s) } }
                                 }
@@ -244,12 +253,10 @@ fun BuscarScreen(
                         }
                         if (proximos.isNotEmpty()) {
                             item(key = "proximos-t") { Encabezado("Próximos eventos") }
-                            items(proximos.take(8), key = { "p-" + it.id }) { e ->
-                                Box(Modifier.padding(horizontal = MedidasComprador.MargenH)) { FilaEvento(e) { onAbrir(e) } }
-                            }
+                            filasEnColumnas(proximos.take(8), columnas, clave = { it.id }, prefijo = "p") { e -> FilaEvento(e) { onAbrir(e) } }
                         } else if (!estado.cargando) {
                             item(key = "sin-proximos") {
-                                Box(Modifier.padding(horizontal = MedidasComprador.MargenH)) { EsqueletoFilas(3) }
+                                Box(Modifier.padding(horizontal = Adaptable.Margen)) { EsqueletoFilas(3) }
                             }
                         }
                     }
@@ -273,7 +280,7 @@ fun BuscarScreen(
                         }
                         if (filtrados.isEmpty()) {
                             item(key = "sin-filtro") {
-                                Box(Modifier.padding(horizontal = MedidasComprador.MargenH)) {
+                                Box(Modifier.padding(horizontal = Adaptable.Margen)) {
                                     MensajeEstado(
                                         titulo = "Ningún resultado cumple los filtros",
                                         detalle = "Hay ${estado.resultados.size} para «${estado.consulta}» sin filtrar.",
@@ -283,9 +290,7 @@ fun BuscarScreen(
                                 }
                             }
                         } else {
-                            items(filtrados, key = { "r-" + it.id }) { e ->
-                                Box(Modifier.padding(horizontal = MedidasComprador.MargenH)) { FilaEvento(e) { onAbrir(e) } }
-                            }
+                            filasEnColumnas(filtrados, columnas, clave = { it.id }, prefijo = "r") { e -> FilaEvento(e) { onAbrir(e) } }
                         }
                         // Con pocos resultados la pantalla no se queda en blanco: un carril de lo que sigue.
                         if (filtrados.size < MINIMO_PARA_NO_RELLENAR && relleno.isNotEmpty()) {
@@ -295,20 +300,18 @@ fun BuscarScreen(
                     }
                     estado.parecidos.isNotEmpty() -> {
                         item(key = "nada-exacto") {
-                            Box(Modifier.padding(horizontal = MedidasComprador.MargenH)) {
+                            Box(Modifier.padding(horizontal = Adaptable.Margen)) {
                                 MensajeEstado(
                                     titulo = "Nada exacto para «${estado.consulta}»",
                                     detalle = "Quizá te interesen estos.",
                                 )
                             }
                         }
-                        items(estado.parecidos, key = { "a-" + it.id }) { e ->
-                            Box(Modifier.padding(horizontal = MedidasComprador.MargenH)) { FilaEvento(e) { onAbrir(e) } }
-                        }
+                        filasEnColumnas(estado.parecidos, columnas, clave = { it.id }, prefijo = "a") { e -> FilaEvento(e) { onAbrir(e) } }
                     }
                     estado.buscado && !estado.cargando -> {
                         item(key = "no-hay") {
-                            Box(Modifier.padding(horizontal = MedidasComprador.MargenH)) {
+                            Box(Modifier.padding(horizontal = Adaptable.Margen)) {
                                 MensajeEstado(
                                     titulo = "No encontramos «${estado.consulta}»",
                                     detalle = "Revisa cómo está escrito o prueba con la ciudad o el tipo de evento.",
@@ -318,8 +321,8 @@ fun BuscarScreen(
                         item(key = "no-hay-t") { Encabezado("Búsquedas populares") }
                         item(key = "no-hay-s") {
                             LazyRow(
-                                contentPadding = PaddingValues(horizontal = MedidasComprador.MargenH),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(horizontal = Adaptable.Margen),
+                                horizontalArrangement = Arrangement.spacedBy(Esp.S),
                             ) {
                                 items(SUGERENCIAS_BUSQUEDA, key = { it }) { s -> ChipSugerencia(s) { onSugerencia(s) } }
                             }
@@ -330,7 +333,7 @@ fun BuscarScreen(
                         }
                     }
                     estado.cargando -> item(key = "cargando") {
-                        Box(Modifier.padding(horizontal = MedidasComprador.MargenH)) { EsqueletoFilas(3) }
+                        Box(Modifier.padding(horizontal = Adaptable.Margen)) { EsqueletoFilas(3) }
                     }
                 }
             }
@@ -367,8 +370,8 @@ private val FiltrosSaver = Saver<FiltrosBusqueda, List<String>>(
 @Composable
 private fun FilaFiltros(filtros: FiltrosBusqueda, onAbrir: (HojaFiltro) -> Unit, onQuitar: () -> Unit) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = MedidasComprador.MargenH),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = Adaptable.Margen),
+        horizontalArrangement = Arrangement.spacedBy(Esp.S),
     ) {
         item {
             ChipFiltro(
@@ -385,45 +388,42 @@ private fun FilaFiltros(filtros: FiltrosBusqueda, onAbrir: (HojaFiltro) -> Unit,
         item { ChipFiltro(filtros.ciudad ?: "Ciudad", filtros.ciudad != null) { onAbrir(HojaFiltro.CIUDAD) } }
         if (filtros.activos > 0) {
             item {
-                TextButton(onClick = onQuitar, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Quitar", color = Marca.DoradoSuave, fontSize = 14.sp)
+                TextButton(onClick = onQuitar, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                    Text("Quitar", color = Marca.DoradoSuave, style = Tipo.Secundario, maxLines = 1)
                 }
             }
         }
     }
 }
 
+/** Chip de filtro de 48 dp de alto (el chip entero es la zona táctil, no un óvalo de 40 dentro de una caja de 48). */
 @Composable
 private fun ChipFiltro(texto: String, activo: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.heightIn(min = 48.dp).selectable(selected = activo, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
+    val forma = RoundedCornerShape(MedidasComprador.RadioChip)
+    Row(
+        Modifier
+            .heightIn(min = Alto.Toque)
+            .clip(forma)
+            .then(
+                if (activo) Modifier.background(Marca.Dorado.copy(alpha = 0.22f))
+                else Modifier.border(BorderStroke(1.dp, MedidasComprador.BordeChip), forma),
+            )
+            .selectable(selected = activo, role = Role.Button, onClick = onClick)
+            .padding(start = Esp.M, end = Esp.S + Esp.Mini),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .height(40.dp)
-                .clip(RoundedCornerShape(MedidasComprador.RadioChip))
-                .then(
-                    if (activo) Modifier.background(Marca.Dorado.copy(alpha = 0.22f))
-                    else Modifier.border(BorderStroke(1.dp, MedidasComprador.BordeChip), RoundedCornerShape(MedidasComprador.RadioChip)),
-                )
-                .padding(start = 16.dp, end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                texto,
-                color = if (activo) Marca.DoradoSuave else Marca.Tinta,
-                fontSize = 14.sp,
-                fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-            )
-            Icon(
-                Icons.Filled.KeyboardArrowDown,
-                contentDescription = null,
-                tint = if (activo) Marca.DoradoSuave else Marca.TintaSuave,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        Text(
+            texto,
+            color = if (activo) Marca.DoradoSuave else Marca.Tinta,
+            style = if (activo) Tipo.Secundario.seminegrita() else Tipo.Secundario,
+            maxLines = 1,
+        )
+        Icon(
+            Icons.Filled.KeyboardArrowDown,
+            contentDescription = null,
+            tint = if (activo) Marca.DoradoSuave else Marca.TintaSuave,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
@@ -464,29 +464,24 @@ private fun Encabezado(texto: String) {
     Text(
         texto,
         modifier = Modifier
-            .padding(start = MedidasComprador.MargenH, end = MedidasComprador.MargenH, top = 6.dp)
+            .padding(start = Adaptable.Margen, end = Adaptable.Margen, top = Esp.S)
             .semantics { heading() },
         color = Marca.Tinta,
-        fontFamily = Fuentes.Titulos,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.Bold,
+        style = Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold),
     )
 }
 
 @Composable
 private fun ChipSugerencia(texto: String, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(MedidasComprador.RadioChip)).clickable(role = Role.Button, onClick = onClick),
+        Modifier
+            .heightIn(min = Alto.Toque)
+            .clip(RoundedCornerShape(MedidasComprador.RadioChip))
+            .border(BorderStroke(1.dp, MedidasComprador.BordeChip), RoundedCornerShape(MedidasComprador.RadioChip))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Esp.M),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .height(40.dp)
-                .border(BorderStroke(1.dp, MedidasComprador.BordeChip), RoundedCornerShape(MedidasComprador.RadioChip))
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(texto, color = Marca.Tinta, fontSize = 14.sp, maxLines = 1)
-        }
+        Text(texto, color = Marca.Tinta, style = Tipo.Secundario, maxLines = 1)
     }
 }

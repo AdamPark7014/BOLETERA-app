@@ -9,20 +9,20 @@ administrativos, la taquilla… distinta interfaz totalmente dependiendo del per
 - Sin cuenta no hay app: lo primero es **Entrar** o **Crear cuenta** (nombre, apellido, correo, celular de 10
   dígitos, contraseña de 8+, aceptar términos y aviso de privacidad). Como Ticketmaster: correo + celular.
 - Al entrar, `POST /auth/login` (o `/auth/register`) devuelve `{ accessToken, user: { id, email, firstName,
-  lastName, role, organizationId, organizationName } }`. `GET /auth/me` devuelve además `phone`,
+lastName, role, organizationId, organizationName } }`. `GET /auth/me` devuelve además `phone`,
   `emailVerified`, `permissions`.
 - El rol elige la interfaz (Android `data/Perfil.kt`, iOS `Perfil.swift`, misma tabla):
 
-| Rol | Interfaz al entrar | Puede cambiar a |
-|---|---|---|
-| CUSTOMER, ARTIST, AFFILIATE | Comprador | — |
-| SUPER_ADMIN, ADMIN | Admin | Taquilla, Puerta, Comprador |
-| VENUE_MANAGER | Admin | Taquilla |
-| FINANCE, MARKETING, SUPPORT, AUDITOR | Admin | — |
-| PROMOTER | Promotor | Comprador |
-| TAQUILLA | Taquilla | Puerta (el API `access` solo deja escanear a SCANNER, TAQUILLA, ADMIN y SUPER_ADMIN) |
-| TAQUILLA_SUPERVISOR, TAQUILLA_ADMIN | Taquilla | — |
-| SCANNER | Puerta | — |
+| Rol                                  | Interfaz al entrar | Puede cambiar a                                                                      |
+| ------------------------------------ | ------------------ | ------------------------------------------------------------------------------------ |
+| CUSTOMER, ARTIST, AFFILIATE          | Comprador          | —                                                                                    |
+| SUPER_ADMIN, ADMIN                   | Admin              | Taquilla, Puerta, Comprador                                                          |
+| VENUE_MANAGER                        | Admin              | Taquilla                                                                             |
+| FINANCE, MARKETING, SUPPORT, AUDITOR | Admin              | —                                                                                    |
+| PROMOTER                             | Promotor           | Comprador                                                                            |
+| TAQUILLA                             | Taquilla           | Puerta (el API `access` solo deja escanear a SCANNER, TAQUILLA, ADMIN y SUPER_ADMIN) |
+| TAQUILLA_SUPERVISOR, TAQUILLA_ADMIN  | Taquilla           | —                                                                                    |
+| SCANNER                              | Puerta             | —                                                                                    |
 
 - La app solo elige pantallas: el API autoriza cada llamada. Un 403 se muestra como «Tu cuenta no tiene permiso
   para esto», nunca como error técnico. Un 401 cierra la sesión y vuelve a Entrar.
@@ -40,6 +40,7 @@ administrativos, la taquilla… distinta interfaz totalmente dependiendo del per
 reventa), Perfil. Comprar exige sesión (ya no hay compra de invitado en la app).
 
 **Admin**: pestañas Hoy · Eventos · Órdenes · Perfil.
+
 - Hoy: `GET /metrics/executive?from=<hoy 00:00>&to=<ahora>` (ventas y boletos de hoy) y
   `GET /metrics/events/sales-pace` (avance y riesgo por evento; alerta si va abajo de su meta). Refresco cada 30 s.
 - Eventos: `GET /promoter/events` (admin ve los de su organización; súper admin todos) → detalle
@@ -85,6 +86,7 @@ y fila 56 dp; toque mínimo 48 dp. Tipo, siete tamaños y ninguno más: `Display
 **Barras del sistema e insets.** La app dibuja de borde a borde (`enableEdgeToEdge` en `MainActivity`).
 `TemaDePerfil` pinta el fondo de la ventana con la piel y pone los íconos de la barra de estado y de navegación
 claros u oscuros según el fondo. Qué usar en cada pantalla (`ui/comun/Insets.kt`):
+
 - Dentro de un `Scaffold` (admin, promotor, taquilla, comprador): `Modifier.padding(pad).consumeWindowInsets(pad)`
   y, si hay campos de texto, `.soloTeclado()` al final.
 - A pantalla completa sin Scaffold (formularios, cámara, hojas): `Modifier.barrasDelSistema()` en la raíz o

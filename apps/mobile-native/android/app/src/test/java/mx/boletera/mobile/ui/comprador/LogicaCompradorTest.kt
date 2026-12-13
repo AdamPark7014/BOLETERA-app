@@ -359,4 +359,101 @@ class LogicaCompradorTest {
         val c = contrasteRelativo(barra, pista)
         assertTrue("Contraste $c < 3:1", c >= 3.0)
     }
+
+    // ── Ronda 2 del capataz: ficha por niveles, boletos con nombre y cifras del perfil ──
+
+    private fun nivel(nombre: String, vararg ofertas: OfferCard) =
+        NivelZonas(nombre, ofertas.map { interpretarZona(it) })
+
+    private fun veinteSecciones(precio: Double = 982.8) =
+        nivel("Nivel 300", *(301..320).map { oferta("z$it", "Nivel 300 · $it", precio) }.toTypedArray())
+
+    @Test
+    fun unNivelDeVeinteZonasIgualesSeResumeYSeMuestraComoRejilla() {
+        val n = veinteSecciones()
+        assertTrue(n.comoRejilla)
+        assertEquals(20, n.disponibles)
+        assertEquals("20 secciones · desde \$982.80", resumenNivel(n))
+        assertEquals("Nivel 300 · 20 secciones · desde \$982.80", descripcionNivel(n))
+        assertEquals("301", etiquetaRejilla(n.zonas.first()))
+    }
+
+    @Test
+    fun laRejillaSoloSeUsaConZonasNumeradasDelMismoPrecio() {
+        // Con precios distintos cada fila lleva el suyo: no hay rejilla.
+        val distintos = nivel("Nivel 300", *(301..310).map { oferta("z$it", "Nivel 300 · $it", 900.0 + it) }.toTypedArray())
+        assertFalse(distintos.comoRejilla)
+        // Pocas zonas se listan una por una.
+        val pocas = nivel("Nivel 300", oferta("1", "Nivel 300 · 301", 900.0), oferta("2", "Nivel 300 · 302", 900.0))
+        assertFalse(pocas.comoRejilla)
+        // Zonas con nombre (no número) tampoco.
+        val nombradas = nivel("Palco", *(1..8).map { oferta("p$it", "Palco · Norte $it", 900.0) }.toTypedArray())
+        assertFalse(nombradas.comoRejilla)
+    }
+
+    @Test
+    fun elResumenDelNivelDiceAgotadoOUnaSeccion() {
+        val una = nivel("Pista General", oferta("1", "Pista General", 800.0))
+        assertEquals("1 sección · \$800", resumenNivel(una))
+        val agotada = nivel("Pista General", oferta("1", "Pista General", 800.0, quedan = 0))
+        assertEquals("Agotado", resumenNivel(agotada))
+        // Algunas agotadas: se cuentan solo las que quedan.
+        val mixta = nivel("Nivel 200", oferta("1", "Nivel 200 · 201", 700.0, quedan = 0), oferta("2", "Nivel 200 · 202", 700.0), oferta("3", "Nivel 200 · 203", 700.0))
+        assertEquals("2 secciones · desde \$700", resumenNivel(mixta))
+    }
+
+    @Test
+    fun laDireccionNoRepiteLaCiudad() {
+        assertEquals("Av. Reforma 1, Monterrey, N. L.", direccionSinRepetir("Av. Reforma 1, Monterrey, N. L.", "Monterrey"))
+        assertEquals("Av. Reforma 1, Puebla", direccionSinRepetir("Av. Reforma 1", "Puebla"))
+        // Con o sin acentos es la misma ciudad.
+        assertEquals("Calle 5, Mérida, Yuc.", direccionSinRepetir("Calle 5, Mérida, Yuc.", "Merida"))
+        assertEquals("Puebla", direccionSinRepetir(null, "Puebla"))
+        assertEquals("Calle 5", direccionSinRepetir("Calle 5", " "))
+        assertNull(direccionSinRepetir(null, null))
+    }
+
+    @Test
+    fun cadaBoletoSeNombraConSuLugarEnElGrupo() {
+        assertEquals("Boleto 2 de 3", etiquetaBoleto(2, 3))
+        assertEquals("Tu boleto", etiquetaBoleto(1, 1))
+    }
+
+    @Test
+    fun lasCifrasDelPerfilSoloEnseñanLoQueTieneDatos() {
+        // Persona nueva: ninguna cifra (un «0» no dice nada).
+        assertTrue(cifrasComprador(emptyList(), ahora, 0).isEmpty())
+
+        val carteras = listOf(
+            // Un evento próximo con dos boletos vigentes.
+            cartera("mine:1", "a", "2027-01-02T02:00:00Z", boleto("d899"), boleto("2660")),
+            // Un evento pasado al que sí entró (boleto escaneado).
+            cartera("mine:2", "viejo", "2026-11-01T02:00:00Z", boleto("0002", "USED")),
+            // Otro pasado al que no fue.
+            cartera("mine:3", "perdido", "2026-10-01T02:00:00Z", boleto("0003", "SOLD")),
+        )
+        assertEquals(1, eventosAsistidos(carteras, ahora))
+        val cifras = cifrasComprador(carteras, ahora, 0)
+        assertEquals(2, cifras.size)
+        assertEquals("Boletos próximos", cifras[0].etiqueta)
+        assertEquals("Evento asistido", cifras[1].etiqueta)
+
+        val conVentas = cifrasComprador(carteras, ahora, 2)
+        assertEquals(3, conVentas.size)
+        assertEquals("2", conVentas[2].valor)
+        assertEquals("Ventas activas", conVentas[2].etiqueta)
+        assertEquals("Venta activa", cifrasComprador(emptyList(), ahora, 1).single().etiqueta)
+    }
+
+    @Test
+    fun soloLosAnunciosPublicadosCuentanComoVentasActivas() {
+        val json = """[
+            {"id":"l1","status":"ACTIVE","askingPrice":2000,"event":{"title":"A"}},
+            {"id":"l2","status":"SOLD","askingPrice":900,"event":{"title":"B"}},
+            {"id":"l3","status":"CANCELLED","askingPrice":900,"event":{"title":"C"}},
+            {"id":"l4","status":"active","askingPrice":500,"event":{"title":"D"}}
+        ]"""
+        assertEquals(2, ventasActivas(parseVentasReventa(JSONArray(json))))
+        assertEquals(0, ventasActivas(emptyList()))
+    }
 }

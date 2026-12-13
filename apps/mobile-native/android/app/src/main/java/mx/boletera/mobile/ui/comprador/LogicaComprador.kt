@@ -7,6 +7,8 @@ import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.data.Wallet
 import mx.boletera.mobile.data.WalletEvent
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.data.VentaReventa
+import mx.boletera.mobile.ui.CifraPerfil
 import java.text.Normalizer
 import java.util.Calendar
 import java.util.TimeZone
@@ -203,8 +205,51 @@ data class NivelZonas(val nombre: String, val zonas: List<ZonaVista>) {
     val agotado: Boolean get() = vendibles.isEmpty()
     val desde: Double get() = (vendibles.ifEmpty { zonas }).minOf { it.oferta.allInPrice }
     val hasta: Double get() = (vendibles.ifEmpty { zonas }).maxOf { it.oferta.allInPrice }
+    /** Cuántas zonas del nivel todavía tienen boletos. */
+    val disponibles: Int get() = vendibles.size
     /** Un nivel con una sola zona sin detalle se pinta como una fila y no como carpeta. */
     val esUnaZona: Boolean get() = zonas.size == 1 && zonas[0].detalle.isBlank()
+
+    /**
+     * Veinte zonas numeradas que cuestan lo mismo no se listan en veinte filas idénticas: al abrir el
+     * nivel se enseñan como rejilla de números (301, 302…), y el precio queda en el resumen del nivel.
+     */
+    val comoRejilla: Boolean
+        get() = zonas.size > UMBRAL_REJILLA &&
+            zonas.all { it.detalle.matches(Regex("\\d+[A-Za-z]?")) } &&
+            zonas.map { it.oferta.allInPrice }.distinct().size == 1
+
+    companion object {
+        const val UMBRAL_REJILLA = 6
+    }
+}
+
+/**
+ * Resumen de un nivel cerrado: «20 secciones · desde $982.80», «1 sección · $982.80» o «Agotado».
+ * Con él el nivel se entiende sin abrirlo (el título «Nivel 300» va aparte, encima).
+ */
+fun resumenNivel(n: NivelZonas): String {
+    if (n.agotado) return "Agotado"
+    val cuantas = n.disponibles
+    return if (cuantas == 1) "1 sección · ${precio(n.desde)}" else "$cuantas secciones · desde ${precio(n.desde)}"
+}
+
+/** «Nivel 300 · 20 secciones · desde $982.80»: lo que lee un lector de pantalla al llegar a la fila. */
+fun descripcionNivel(n: NivelZonas): String = "${n.nombre} · ${resumenNivel(n)}"
+
+/** Lo que va en la etiqueta de una zona dentro de la rejilla de un nivel: «301». */
+fun etiquetaRejilla(z: ZonaVista): String = z.detalle.ifBlank { z.nivel }
+
+/**
+ * Dirección sin repetir la ciudad: muchas direcciones ya la traen al final («…, Monterrey, N. L.») y el
+ * dato de la ciudad se volvía a agregar («…, Monterrey, N. L., Monterrey»).
+ */
+fun direccionSinRepetir(direccion: String?, ciudad: String?): String? {
+    val d = direccion?.trim()?.takeIf { it.isNotEmpty() }
+    val c = ciudad?.trim()?.takeIf { it.isNotEmpty() }
+    if (d == null) return c
+    if (c == null) return d
+    return if (sinAcentos(d).lowercase().contains(sinAcentos(c).lowercase())) d else "$d, $c"
 }
 
 /**
@@ -306,6 +351,13 @@ fun boletosDeHoy(carteras: List<Wallet>, ahora: Long): List<BoletoDeEvento> {
 }
 
 /**
+ * «Boleto 2» o «Boleto 2 de 3»: lo que la persona entiende. El código largo («BLT-D899…») no le dice
+ * nada; sigue visible solo bajo el QR para leerlo en la puerta.
+ */
+fun etiquetaBoleto(indice: Int, total: Int): String =
+    if (total > 1) "Boleto $indice de $total" else "Tu boleto"
+
+/**
  * «#D899» para cada boleto, sacado de su código («BLT-D899F81A…»). Crece de 4 en 4 caracteres hasta que
  * ningún boleto del grupo se parezca a otro.
  */
@@ -332,4 +384,31 @@ fun contrasteRelativo(a: Color, b: Color): Double {
     val la = luminanciaRelativa(a)
     val lb = luminanciaRelativa(b)
     return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+}
+
+
+/* ── Perfil: las cifras de quien compra ── */
+
+/** Eventos ya pasados a los que la persona sí entró: alguno de sus boletos se escaneó en la puerta. */
+fun eventosAsistidos(carteras: List<Wallet>, ahora: Long): Int =
+    agruparBoletos(carteras, ahora).count { g -> g.pasado && g.boletos.any { it.boleto.status.equals("USED", ignoreCase = true) } }
+
+/** Anuncios propios que siguen publicados (todavía no se venden ni se quitan). */
+fun ventasActivas(ventas: List<VentaReventa>): Int =
+    ventas.count { it.estado.trim().uppercase() in setOf("ACTIVE", "LISTED", "OPEN", "") }
+
+private fun plural(n: Int, uno: String, varios: String) = if (n == 1) uno else varios
+
+/**
+ * Hasta tres cifras para el encabezado del Perfil, y solo las que tienen datos: un «0» no le dice nada a
+ * una persona nueva. Sin ninguna, el Perfil no pinta la tarjeta de cifras.
+ */
+fun cifrasComprador(carteras: List<Wallet>, ahora: Long, ventasActivas: Int): List<CifraPerfil> {
+    val proximos = boletosProximos(carteras, ahora)
+    val asistidos = eventosAsistidos(carteras, ahora)
+    return buildList {
+        if (proximos > 0) add(CifraPerfil("$proximos", plural(proximos, "Boleto próximo", "Boletos próximos")))
+        if (asistidos > 0) add(CifraPerfil("$asistidos", plural(asistidos, "Evento asistido", "Eventos asistidos")))
+        if (ventasActivas > 0) add(CifraPerfil("$ventasActivas", plural(ventasActivas, "Venta activa", "Ventas activas")))
+    }
 }

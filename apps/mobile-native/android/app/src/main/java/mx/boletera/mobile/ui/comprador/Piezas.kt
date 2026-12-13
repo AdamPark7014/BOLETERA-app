@@ -52,6 +52,10 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.Tipo
 
 /* ── Cartel del evento: imagen del API sobre su tinta ── */
 
@@ -165,9 +169,7 @@ private fun IconoDeBarra(item: ItemBarra, activo: Boolean) {
                 ) {
                     Text(
                         if (item.insignia > 9) "9+" else item.insignia.toString(),
-                        style = Tnum,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = Tipo.Etiqueta.tnum().negrita(),
                     )
                 }
             }
@@ -198,7 +200,7 @@ fun BarraComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) ->
                 selected = activo,
                 onClick = { onIr(item.ruta) },
                 icon = { IconoDeBarra(item, activo) },
-                label = { Text(item.etiqueta, fontSize = 12.sp, fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Medium) },
+                label = { Text(item.etiqueta, style = if (activo) Tipo.Etiqueta.seminegrita() else Tipo.Etiqueta) },
                 colors = coloresDeBarra(),
             )
         }
@@ -221,7 +223,7 @@ fun RielComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) -> 
                 selected = activo,
                 onClick = { onIr(item.ruta) },
                 icon = { IconoDeBarra(item, activo) },
-                label = { Text(item.etiqueta, fontSize = 12.sp, fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Medium) },
+                label = { Text(item.etiqueta, style = if (activo) Tipo.Etiqueta.seminegrita() else Tipo.Etiqueta) },
                 alwaysShowLabel = true,
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = TintasBarra.Activo,

@@ -3,27 +3,30 @@ package mx.boletera.mobile.ui.admin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +44,7 @@ import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FiltroOrdenes
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.OrdenAdmin
+import mx.boletera.mobile.ui.comun.inicialesDe
 import mx.boletera.mobile.data.clasificarError
 import mx.boletera.mobile.data.etiquetaCanal
 import mx.boletera.mobile.data.etiquetaEstadoOrden
@@ -50,6 +54,7 @@ import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.EleccionBT
 import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.comun.HojaBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.OpcionHoja
 import mx.boletera.mobile.ui.comun.Radio
@@ -237,6 +242,7 @@ private enum class Hoja { ESTADO, CANAL, EVENTO, FECHA }
  * Órdenes: abre con «Últimas órdenes», sin pedir que escribas nada. Arriba el buscador (folio, nombre o
  * correo) y los filtros (estado, canal, evento, fecha). Cada orden se abre con su detalle y sus acciones.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun OrdenesPantalla(
     lista: ListaOrdenes,
@@ -284,46 +290,6 @@ internal fun OrdenesPantalla(
     val claveFecha = claveDeFecha(f, ahora)
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        TopBarBT("Órdenes")
-        Column(Modifier.padding(horizontal = Esp.Margen), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-            CampoBT(
-                valor = lista.texto,
-                onCambio = { lista.texto = it },
-                etiqueta = "Buscar por folio, nombre o correo",
-                teclado = KeyboardOptions(imeAction = ImeAction.Search),
-                acciones = KeyboardActions(onSearch = { foco.clearFocus() }),
-                enfoque = enfoque,
-            )
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                ChipFiltro(
-                    f.estado?.let { etiquetaEstadoOrden(it) } ?: "Estado",
-                    activo = f.estado != null, onClick = { hoja = Hoja.ESTADO }, desplegable = true,
-                )
-                ChipFiltro(
-                    f.canal?.let { etiquetaCanal(it) } ?: "Canal",
-                    activo = f.canal != null, onClick = { hoja = Hoja.CANAL }, desplegable = true,
-                )
-                ChipFiltro(
-                    f.eventoId?.let { eventoElegido?.titulo?.take(22) ?: "Un evento" } ?: "Evento",
-                    activo = f.eventoId != null, onClick = { hoja = Hoja.EVENTO }, desplegable = true,
-                )
-                ChipFiltro(
-                    if (f.desdeMs != null || f.hastaMs != null) etiquetaDeFecha(claveFecha).let { if (it == "Fecha") "Fechas" else it } else "Fecha",
-                    activo = f.desdeMs != null || f.hastaMs != null, onClick = { hoja = Hoja.FECHA }, desplegable = true,
-                )
-                if (f.zonaId != null) {
-                    ChipFiltro(
-                        "Zona: ${lista.zonaNombre ?: "elegida"}",
-                        activo = true,
-                        onClick = { lista.aplicar(f.copy(zonaId = null)) },
-                    )
-                }
-                if (f.hayFiltros) {
-                    ChipFiltro("Quitar filtros", activo = false, onClick = { lista.quitarFiltros() })
-                }
-            }
-        }
-        Spacer(Modifier.height(Esp.S))
         PullTodo(
             refrescando = lista.refrescando,
             alJalar = { scope.launch { lista.cargar(conIndicador = true) } },
@@ -332,9 +298,60 @@ internal fun OrdenesPantalla(
             LazyColumn(
                 state = estadoLista,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = Esp.Margen, vertical = Esp.S),
+                contentPadding = PaddingValues(start = Esp.Margen, end = Esp.Margen, bottom = Esp.S),
                 verticalArrangement = Arrangement.spacedBy(Esp.S),
             ) {
+                // El título se va con el desplazamiento; solo el buscador y los filtros se quedan fijos
+                // (antes el encabezado completo comía el 28 % de la pantalla).
+                item(key = "barra") { TopBarBT("Órdenes", margen = 0.dp) }
+                stickyHeader(key = "buscador") {
+                    Column(Modifier.fillMaxWidth().background(piel.fondo)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                            CampoBT(
+                                valor = lista.texto,
+                                onCambio = { lista.texto = it },
+                                etiqueta = "Folio, nombre o correo",
+                                teclado = KeyboardOptions(imeAction = ImeAction.Search),
+                                acciones = KeyboardActions(onSearch = { foco.clearFocus() }),
+                                enfoque = enfoque,
+                                iconoInicial = Icons.Outlined.Search,
+                            )
+                            FilaDeChips {
+                                ChipFiltro(
+                                    f.estado?.let { etiquetaEstadoOrden(it) } ?: "Estado",
+                                    activo = f.estado != null, onClick = { hoja = Hoja.ESTADO }, desplegable = true,
+                                )
+                                ChipFiltro(
+                                    f.canal?.let { etiquetaCanal(it) } ?: "Canal",
+                                    activo = f.canal != null, onClick = { hoja = Hoja.CANAL }, desplegable = true,
+                                )
+                                ChipFiltro(
+                                    f.eventoId?.let { eventoElegido?.titulo?.take(22) ?: "Un evento" } ?: "Evento",
+                                    activo = f.eventoId != null, onClick = { hoja = Hoja.EVENTO }, desplegable = true,
+                                )
+                                ChipFiltro(
+                                    if (f.desdeMs != null || f.hastaMs != null) etiquetaDeFecha(claveFecha).let { if (it == "Fecha") "Fechas" else it } else "Fecha",
+                                    activo = f.desdeMs != null || f.hastaMs != null, onClick = { hoja = Hoja.FECHA }, desplegable = true,
+                                )
+                                if (f.zonaId != null) {
+                                    ChipFiltro(
+                                        "Zona: ${lista.zonaNombre ?: "elegida"}",
+                                        activo = true,
+                                        onClick = { lista.aplicar(f.copy(zonaId = null)) },
+                                    )
+                                }
+                                if (f.hayFiltros) {
+                                    ChipFiltro("Quitar filtros", activo = false, onClick = { lista.quitarFiltros() })
+                                }
+                            }
+                        }
+                        // Un degradado corto: el texto de la lista se desvanece al pasar bajo el buscador en vez de cortarse.
+                        Box(
+                            Modifier.fillMaxWidth().height(Esp.S)
+                                .background(Brush.verticalGradient(listOf(piel.fondo, piel.fondo.copy(alpha = 0f)))),
+                        )
+                    }
+                }
                 when (val e = lista.estado) {
                     EstadoOrdenes.Cargando -> items(6) {
                         Esqueleto(Modifier.fillMaxWidth().height(88.dp), RoundedCornerShape(Radio.Tarjeta))
@@ -358,12 +375,12 @@ internal fun OrdenesPantalla(
                         }
                         if (lista.ordenes.isEmpty()) {
                             item(key = "vacio") {
+                                val vacio = mensajeDeOrdenesVacias(f)
                                 Carta {
                                     EstadoVacio(
                                         icono = if (f.hayFiltros) Icons.Outlined.SearchOff else Icons.AutoMirrored.Outlined.ReceiptLong,
-                                        titulo = if (f.hayFiltros) "No hay órdenes así" else "Todavía no hay órdenes",
-                                        frase = if (f.hayFiltros) "Con esos filtros no apareció nada. Prueba quitando alguno."
-                                        else "Cuando alguien compre, su orden aparecerá aquí.",
+                                        titulo = vacio.first,
+                                        frase = vacio.second,
                                         color = AzulOrdenes,
                                         acciones = if (f.hayFiltros) {
                                             { BotonBT("Quitar filtros", { lista.quitarFiltros() }, anchoCompleto = false) }
@@ -448,38 +465,73 @@ internal fun OrdenesPantalla(
     }
 }
 
-/** Una orden: quién, de qué evento, folio y fecha; a la derecha el total y el estado cuando no es «Completada». */
+/** Lo que dice la lista cuando no hay órdenes: nunca culpa a «los filtros» cuando lo que no apareció fue un texto. */
+internal fun mensajeDeOrdenesVacias(f: FiltroOrdenes): Pair<String, String> {
+    if (!f.hayFiltros) return "Todavía no hay órdenes" to "Cuando alguien compre, su orden aparecerá aquí."
+    val texto = f.texto.trim()
+    if (texto.isNotEmpty()) {
+        val otros = f.estado != null || f.canal != null || f.eventoId != null || f.zonaId != null
+        val conFecha = f.desdeMs != null || f.hastaMs != null
+        val frase = when {
+            otros -> "Buscamos ese texto en folio, correo y nombre. Prueba con otra palabra o quita alguno de los filtros."
+            conFecha -> "Buscamos ese texto en folio, correo y nombre. Revisa cómo está escrito o cambia la fecha."
+            else -> "Buscamos ese texto en folio y correo, y en el nombre de los últimos 90 días. Revisa cómo está escrito."
+        }
+        return "Nada con «$texto»" to frase
+    }
+    return "No hay órdenes así" to "Con esos filtros no apareció nada. Prueba quitando alguno."
+}
+
+/** «2 boletos»; null cuando la orden no trae partidas (órdenes sembradas o importadas): no se dice «0 boletos» de una orden cobrada. */
+internal fun textoBoletosDeOrden(boletos: Int): String? = if (boletos > 0) FormatoEquipo.boletos(boletos) else null
+
+/** Una orden: quién, de qué evento, cuándo y por dónde compró, folio y su estado. */
 @Composable
 private fun FilaOrden(o: OrdenAdmin, onClick: () -> Unit) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(Radio.Tarjeta)
-    // Cuatro renglones a todo el ancho (nombre y total; evento; fecha y boletos; folio y estado): ninguno se corta,
-    // ni siquiera con la letra grande, porque ningún texto comparte renglón con otro que le quite espacio.
-    Column(
+    val letraGrande = LocalDensity.current.fontScale > LETRA_GRANDE
+    val cuando = listOf(
+        FormatoEquipo.fechaHora(o.creada),
+        etiquetaCanal(o.canal),
+        textoBoletosDeOrden(o.boletos).orEmpty(),
+    ).filter { it.isNotBlank() }
+    Row(
         Modifier
             .fillMaxWidth()
             .background(piel.superficie, forma)
             .border(1.dp, piel.borde, forma)
+            .clip(forma)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 88.dp)
             .padding(horizontal = Esp.M, vertical = Esp.S + 4.dp),
-        verticalArrangement = Arrangement.spacedBy(Esp.Mini, Alignment.CenterVertically),
+        verticalAlignment = Alignment.Top,
     ) {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-            Texto(o.titulo, peso = FontWeight.SemiBold, maxLineas = 2, modifier = Modifier.weight(1f))
-            Texto(FormatoEquipo.pesos(o.total), peso = FontWeight.Bold, tabular = true, maxLineas = 1)
+        // Las iniciales de quien compró: la lista se reconoce a golpe de vista sin leer cada renglón.
+        if (!letraGrande) {
+            Box(
+                Modifier.size(40.dp).background(AzulOrdenes.copy(alpha = 0.14f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Cifra(inicialesDe(o.comprador, o.correo), 16.sp, colorDeTextoSobreTinte(AzulOrdenes, piel.oscura))
+            }
+            Spacer(Modifier.width(Esp.S + 4.dp))
         }
-        if (o.evento.isNotBlank()) Texto(o.evento, tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
-        Texto(
-            listOf(FormatoEquipo.fechaHora(o.creada), FormatoEquipo.boletos(o.boletos)).filter { it.isNotBlank() }.joinToString(" · "),
-            tam = 14.sp,
-            color = piel.tintaSuave,
-            maxLineas = 2,
-            tabular = true,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-            Texto(o.folio, tam = 13.sp, color = piel.tintaSuave, maxLineas = 1, tabular = true, modifier = Modifier.weight(1f))
-            if (o.estado != "COMPLETED") Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado))
+        // Renglones enteros: ninguno comparte fila con otro que le quite espacio, ni con la letra grande.
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                Texto(o.titulo, peso = FontWeight.SemiBold, maxLineas = 2, modifier = Modifier.weight(1f))
+                Texto(FormatoEquipo.pesos(o.total), peso = FontWeight.Bold, tabular = true, maxLineas = 1)
+            }
+            if (o.evento.isNotBlank()) Texto(o.evento, tam = 14.sp, color = piel.tintaSuave, maxLineas = if (letraGrande) 3 else 1)
+            if (cuando.isNotEmpty()) {
+                Texto(unirSinPartir(cuando.flatMap { it.split(" · ") }), tam = 14.sp, color = piel.tintaSuave, maxLineas = 3, tabular = true)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                Texto(o.folio, tam = 13.sp, color = piel.tintaSuave, maxLineas = 2, tabular = true, modifier = Modifier.weight(1f))
+                // Todas las órdenes dicen su estado, no solo las que no están completadas: se distinguen a simple vista.
+                Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado))
+            }
         }
     }
 }
@@ -504,19 +556,12 @@ private fun HojaDeEventos(
     onElegir: (String?) -> Unit,
     onCerrar: () -> Unit,
 ) {
-    val piel = LocalPiel.current
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val alcance = rememberCoroutineScope()
     fun elegir(id: String?) {
         alcance.launch { estado.hide() }.invokeOnCompletion { onElegir(id) }
     }
-    ModalBottomSheet(
-        onDismissRequest = onCerrar,
-        sheetState = estado,
-        containerColor = piel.superficie,
-        contentColor = piel.tinta,
-        shape = RoundedCornerShape(topStart = Radio.Hoja, topEnd = Radio.Hoja),
-    ) {
+    HojaBT(onCerrar = onCerrar, estado = estado) {
         Texto(
             "Evento",
             tam = 20.sp,

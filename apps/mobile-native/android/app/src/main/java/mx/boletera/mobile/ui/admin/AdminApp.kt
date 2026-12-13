@@ -1,29 +1,43 @@
 package mx.boletera.mobile.ui.admin
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.AdminApi
 import mx.boletera.mobile.data.ApiClient
+import mx.boletera.mobile.data.EstadoSimulado
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FiltroOrdenes
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.data.SessionStore
+import mx.boletera.mobile.data.leerEstadoSimulado
 import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
@@ -32,6 +46,7 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
+import java.io.File
 
 private const val REFRESCO_MS = 30_000L
 
@@ -53,6 +68,56 @@ private fun destinosAdmin(oscura: Boolean) = listOf(
 private const val PESTANA_HOY = 0
 private const val PESTANA_EVENTOS = 1
 private const val PESTANA_ORDENES = 2
+
+// ───────────────────────── Tamaños de pantalla ─────────────────────────
+
+/** Qué tan ancha es la ventana: decide dónde va la navegación y si lista y detalle van juntos. */
+internal enum class ClaseDeAncho { COMPACTA, MEDIA, EXPANDIDA }
+
+/** Desde cuántos dp se pasa de la barra de abajo al riel de la izquierda (tableta o teléfono acostado). */
+internal const val ANCHO_RIEL_DP = 600
+
+/** Desde cuántos dp caben lista y detalle uno al lado del otro. */
+internal const val ANCHO_DOS_PANELES_DP = 840
+
+/** El contenido de una pantalla de una sola columna no se estira más que esto: más ancho solo separa el dato de su cifra. */
+internal const val ANCHO_MAXIMO_CONTENIDO_DP = 720
+
+/** Desde cuántos dp de alto: un teléfono acostado (844 × 390) tiene ancho de sobra pero no alto para dos paneles. */
+internal const val ALTO_DOS_PANELES_DP = 480
+
+/** Ancho de la lista cuando va junto al detalle. */
+internal const val ANCHO_LISTA_DP = 400
+
+internal fun claseDeAncho(anchoDp: Int): ClaseDeAncho = when {
+    anchoDp >= ANCHO_DOS_PANELES_DP -> ClaseDeAncho.EXPANDIDA
+    anchoDp >= ANCHO_RIEL_DP -> ClaseDeAncho.MEDIA
+    else -> ClaseDeAncho.COMPACTA
+}
+
+/** ¿Se enseña la lista de eventos con el detalle al lado? Solo en la pestaña Eventos y con ancho de sobra. */
+internal fun usaDosPaneles(clase: ClaseDeAncho, pestana: Int, altoDp: Int): Boolean =
+    clase == ClaseDeAncho.EXPANDIDA && pestana == PESTANA_EVENTOS && altoDp >= ALTO_DOS_PANELES_DP
+
+/** Pone el contenido centrado y con un ancho máximo: en una tableta no queda una sola columna de 1,400 px. */
+@Composable
+private fun Centrado(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = ANCHO_MAXIMO_CONTENIDO_DP.dp).fillMaxSize()) { contenido() }
+    }
+}
+
+/**
+ * Solo en la versión de depuración: lee `simular-estado.txt` de la carpeta de archivos de la app y fuerza ese estado
+ * en las lecturas (cargando, sin señal, sesión vencida, sin permiso o error), para poder fotografiarlos.
+ * Ejemplo: `adb shell "echo sin-senal > /sdcard/Android/data/mx.boletera.mobile.debug/files/simular-estado.txt"`;
+ * para quitarlo se borra el archivo. En la versión de tienda no se abre ningún archivo.
+ */
+private fun simuladorDeDepuracion(contexto: Context): () -> EstadoSimulado? {
+    if (!BuildConfig.DEBUG) return { null }
+    val archivo = File(contexto.getExternalFilesDir(null) ?: contexto.filesDir, "simular-estado.txt")
+    return { runCatching { if (archivo.exists()) leerEstadoSimulado(archivo.readText()) else null }.getOrNull() }
+}
 
 /**
  * Interfaz del administrador: Hoy · Eventos · Órdenes · Perfil.
@@ -80,11 +145,17 @@ private fun AdminRaiz(
     onSalir: () -> Unit,
 ) {
     val piel = LocalPiel.current
-    val admin = remember(api) { AdminApi(api) }
-    val alSinSesion = {
+    val contexto = LocalContext.current
+    val admin = remember(api) { AdminApi(api, simulado = simuladorDeDepuracion(contexto)) }
+    // El 401 no te saca de golpe: se queda la pantalla «Tu sesión venció» con un botón para volver a entrar.
+    var sesionVencida by rememberSaveable { mutableStateOf(false) }
+    val alSinSesion = { sesionVencida = true }
+    val entrarDeNuevo = {
         session.logout()
         onSalir()
     }
+    val configuracion = LocalConfiguration.current
+    val clase = claseDeAncho(configuracion.screenWidthDp)
 
     var pestana by rememberSaveable { mutableIntStateOf(PESTANA_HOY) }
 
@@ -135,84 +206,136 @@ private fun AdminRaiz(
         ordenes.pedirEnfoque()
     }
 
+    val destinos = remember(piel.oscura) { destinosAdmin(piel.oscura) }
+    val alElegir = { elegida: Int ->
+        // Tocar cualquier pestaña cierra el detalle; tocar la que ya está abierta también.
+        eventoDeOrigen = null
+        detalle = null
+        pestana = elegida
+    }
+    val conRiel = clase != ClaseDeAncho.COMPACTA
+    val dosPaneles = usaDosPaneles(clase, pestana, configuracion.screenHeightDp)
+
+    if (sesionVencida) {
+        SesionVencida(onEntrar = entrarDeNuevo)
+        return
+    }
+
+    /** El detalle de un evento, a pantalla completa o en el panel de la derecha. */
+    val detalleDe: @Composable (String, Boolean) -> Unit = { abierto, mostrarVolver ->
+        val resumen = rememberCarga(abierto, REFRESCO_MS, alSinSesion) { admin.resumen(abierto) }
+        val base = listaEventos.firstOrNull { it.id == abierto }
+        EventoDetalle(
+            resumen = resumen,
+            base = base,
+            ritmo = listaRitmo.firstOrNull { it.id == abierto },
+            volverA = if (pestana == PESTANA_HOY) "Hoy" else "Eventos",
+            puedeVerDinero = true,
+            onVolver = { detalle = null },
+            onVerOrdenes = { r ->
+                abrirOrdenes(FiltroOrdenes(eventoId = r.id), zona = null)
+            },
+            onVerOrdenesDeZona = { r, zona ->
+                abrirOrdenes(FiltroOrdenes(eventoId = r.id, zonaId = zona.id), zona = zona.nombre)
+            },
+            mostrarVolver = mostrarVolver,
+        )
+    }
+
     Scaffold(
         containerColor = piel.fondo,
         bottomBar = {
-            BarraEquipo(remember(piel.oscura) { destinosAdmin(piel.oscura) }, pestana) { elegida ->
-                // Tocar cualquier pestaña cierra el detalle; tocar la que ya está abierta también.
-                eventoDeOrigen = null
-                detalle = null
-                pestana = elegida
-            }
+            if (!conRiel) BarraEquipo(destinos, pestana, alElegir)
         },
     ) { pad ->
-        Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
-            val abierto = detalle
-            if (abierto != null) {
-                val resumen = rememberCarga(abierto, REFRESCO_MS, alSinSesion) { admin.resumen(abierto) }
-                val base = listaEventos.firstOrNull { it.id == abierto }
-                EventoDetalle(
-                    resumen = resumen,
-                    base = base,
-                    ritmo = listaRitmo.firstOrNull { it.id == abierto },
-                    volverA = if (pestana == PESTANA_HOY) "Hoy" else "Eventos",
-                    puedeVerDinero = true,
-                    onVolver = { detalle = null },
-                    onVerOrdenes = { r ->
-                        abrirOrdenes(FiltroOrdenes(eventoId = r.id), zona = null)
-                    },
-                    onVerOrdenesDeZona = { r, zona ->
-                        abrirOrdenes(FiltroOrdenes(eventoId = r.id, zonaId = zona.id), zona = zona.nombre)
-                    },
-                )
-            } else {
-                when (pestana) {
-                    PESTANA_HOY -> HoyPantalla(
-                        hoy = hoy,
-                        ritmo = ritmo,
-                        eventos = listaEventos,
-                        scroll = scrollHoy,
-                        nombre = session.userName(),
-                        organizacion = session.organizationName(),
-                        onAbrirEvento = { detalle = it },
-                        onVerEventos = { pestana = PESTANA_EVENTOS },
-                        onVerOrdenesDeHoy = {
-                            abrirOrdenes(
-                                FiltroOrdenes(estado = "COMPLETED", desdeMs = FormatoEquipo.inicioDelDiaMxMs(System.currentTimeMillis())),
+        Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+            if (conRiel) RielEquipo(destinos, pestana, alElegir, Modifier.fillMaxHeight())
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                val abierto = detalle
+                if (dosPaneles) {
+                    // Tableta: la lista a la izquierda y el evento elegido a la derecha.
+                    Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.width(ANCHO_LISTA_DP.dp).fillMaxHeight()) {
+                            EventosPantalla(
+                                eventos = eventos,
+                                ritmo = listaRitmo,
+                                lista = scrollEventos,
+                                onAbrir = { detalle = it },
+                                elegido = abierto,
                             )
-                        },
-                        onBuscar = ::buscar,
-                    )
-                    PESTANA_EVENTOS -> EventosPantalla(
-                        eventos = eventos,
-                        ritmo = listaRitmo,
-                        lista = scrollEventos,
-                        onAbrir = { detalle = it },
-                    )
-                    PESTANA_ORDENES -> OrdenesPantalla(
-                        lista = ordenes,
-                        eventos = listaEventos,
-                        rol = session.userRole(),
-                    )
-                    else -> {
-                        val ahora = System.currentTimeMillis()
-                        val h = (hoy.estado as? EstadoCarga.Listo)?.dato
-                        val proximos = separarProximos(listaEventos, ahora).first
-                        PerfilEquipoScreen(
-                            nombre = session.userName(),
-                            correo = session.userEmail(),
-                            rol = nombreDeRol(session.userRole()),
-                            organizacion = session.organizationName(),
-                            perfilActual = Perfil.ADMIN,
-                            disponibles = perfilesDisponibles(session.userRole()),
-                            onCambiar = onCambiarPerfil,
-                            onSalir = onSalir,
-                            cifras = listOf(
-                                CifraPerfil(h?.let { FormatoEquipo.pesos(it.ventasHoy) } ?: "–", "Vendido hoy"),
-                                CifraPerfil(h?.let { FormatoEquipo.entero(it.ordenesHoy) } ?: "–", "Órdenes hoy"),
-                                CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(proximos.size), "Eventos próximos"),
-                            ),
-                        )
+                        }
+                        Box(Modifier.width(1.dp).fillMaxHeight().background(piel.borde))
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            if (abierto != null) {
+                                Centrado { detalleDe(abierto, false) }
+                            } else {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    EstadoVacio(
+                                        icono = Icons.Outlined.TouchApp,
+                                        titulo = "Elige un evento",
+                                        frase = "Toca uno de la lista para ver su venta, sus zonas y su dinero.",
+                                        color = MoradoEventos,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (abierto != null) {
+                    Centrado { detalleDe(abierto, true) }
+                } else {
+                    Centrado {
+                        when (pestana) {
+                            PESTANA_HOY -> HoyPantalla(
+                                hoy = hoy,
+                                ritmo = ritmo,
+                                eventos = listaEventos,
+                                scroll = scrollHoy,
+                                nombre = session.userName(),
+                                organizacion = session.organizationName(),
+                                onAbrirEvento = { detalle = it },
+                                onVerEventos = { pestana = PESTANA_EVENTOS },
+                                onVerOrdenesDeHoy = {
+                                    abrirOrdenes(
+                                        FiltroOrdenes(estado = "COMPLETED", desdeMs = FormatoEquipo.inicioDelDiaMxMs(System.currentTimeMillis())),
+                                    )
+                                },
+                                onBuscar = ::buscar,
+                            )
+                            PESTANA_EVENTOS -> EventosPantalla(
+                                eventos = eventos,
+                                ritmo = listaRitmo,
+                                lista = scrollEventos,
+                                onAbrir = { detalle = it },
+                            )
+                            PESTANA_ORDENES -> OrdenesPantalla(
+                                lista = ordenes,
+                                eventos = listaEventos,
+                                rol = session.userRole(),
+                            )
+                            else -> {
+                                val ahora = System.currentTimeMillis()
+                                val proximos = separarProximos(listaEventos, ahora).first
+                                val atrasados = listaRitmo.count { it.enAlerta && !it.terminado }
+                                val agotados = eventosDeLista(listaEventos, listaRitmo).count { it.agotado && !it.terminado }
+                                PerfilEquipoScreen(
+                                    nombre = session.userName(),
+                                    correo = session.userEmail(),
+                                    rol = nombreDeRol(session.userRole()),
+                                    organizacion = session.organizationName(),
+                                    perfilActual = Perfil.ADMIN,
+                                    disponibles = perfilesDisponibles(session.userRole()),
+                                    onCambiar = onCambiarPerfil,
+                                    onSalir = onSalir,
+                                    // Lo que le sirve a quien administra, no lo mismo que Hoy: cuántos eventos vienen,
+                                    // cuántos van atrasados y cuántos ya se agotaron.
+                                    cifras = listOf(
+                                        CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(proximos.size), "Eventos próximos"),
+                                        CifraPerfil(if (listaRitmo.isEmpty() && ritmo.estado !is EstadoCarga.Listo) "–" else FormatoEquipo.entero(atrasados), "Atrasados"),
+                                        CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(agotados), "Agotados"),
+                                    ),
+                                )
+                            }
+                        }
                     }
                 }
             }

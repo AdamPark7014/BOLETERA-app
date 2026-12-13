@@ -45,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ApiException
 import mx.boletera.mobile.data.CatalogEvent
@@ -56,6 +55,7 @@ import mx.boletera.mobile.data.eventShareUrl
 import mx.boletera.mobile.data.mapsUrl
 import mx.boletera.mobile.data.resumenPreciosPorTipo
 import mx.boletera.mobile.data.whatsappUrl
+import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.BotonPrimario
 import mx.boletera.mobile.ui.comprador.BotonSecundario
 import mx.boletera.mobile.ui.comprador.CartelEvento
@@ -63,9 +63,14 @@ import mx.boletera.mobile.ui.comprador.Insignia
 import mx.boletera.mobile.ui.comprador.MedidasComprador
 import mx.boletera.mobile.ui.comprador.NivelZonas
 import mx.boletera.mobile.ui.comprador.Segmentado
-import mx.boletera.mobile.ui.comprador.Tnum
+import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.ZonaVista
 import mx.boletera.mobile.ui.comprador.agruparZonas
+import mx.boletera.mobile.ui.comprador.direccionSinRepetir
+import mx.boletera.mobile.ui.comprador.escalaDeLetra
+import mx.boletera.mobile.ui.comprador.etiquetaRejilla
+import mx.boletera.mobile.ui.comprador.letraGrande
+import mx.boletera.mobile.ui.comprador.resumenNivel
 import mx.boletera.mobile.ui.comprador.diaYHora
 import mx.boletera.mobile.ui.comprador.etiquetaDisponibilidad
 import mx.boletera.mobile.ui.comprador.lineasDesglose
@@ -73,6 +78,13 @@ import mx.boletera.mobile.ui.comprador.maximoBoletos
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.textoComprar
 import mx.boletera.mobile.ui.comprador.tintaDeEvento
+import mx.boletera.mobile.ui.comun.Alto
+import mx.boletera.mobile.ui.comun.CampoBT
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.tnum
 
 /**
  * Ficha del evento (ronda 2 del capataz, n.º 39 a 49): cartel con volver, compartir y guardar; fecha y
@@ -112,9 +124,9 @@ fun EventDetailScreen(
     var qty by remember(event.id) { mutableIntStateOf(1) }
     var code by remember { mutableStateOf("") }
     var mejorLugar by remember { mutableStateOf(true) }
-    var abiertos by remember(event.id) {
-        mutableStateOf(setOf(selected?.let { s -> niveles.firstOrNull { n -> n.zonas.any { it.oferta.id == s.id } }?.nombre }.orEmpty()))
-    }
+    // Todos los niveles cerrados al llegar: veinte zonas iguales no se enseñan de golpe (capataz r2, G-04).
+    // La zona más barata ya viene elegida, así que comprar sigue siendo «Comprar» en dos toques.
+    var abiertos by remember(event.id) { mutableStateOf(emptySet<String>()) }
     var busy by remember { mutableStateOf(false) }
 
     val offer = selected
@@ -153,12 +165,9 @@ fun EventDetailScreen(
                 abiertos = abiertos,
                 edadEvento = event.eventMinAge ?: 0,
                 onAbrir = { n -> abiertos = if (n in abiertos) abiertos - n else abiertos + n },
-                onElegir = { o ->
-                    selected = o
-                    niveles.firstOrNull { n -> n.zonas.any { it.oferta.id == o.id } }?.let { abiertos = abiertos + it.nombre }
-                },
+                onElegir = { o -> selected = o },
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Esp.L))
             SeccionBoletos(
                 oferta = offer,
                 cantidad = qty,
@@ -173,10 +182,10 @@ fun EventDetailScreen(
         }
         // La reventa es la segunda opción, no compite con el botón de compra: tarjeta con contorno.
         if (event.allowResale) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Esp.L))
             TarjetaReventa(onReventa)
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Esp.M))
     }
 
     val barra: @Composable () -> Unit = {
@@ -198,27 +207,33 @@ fun EventDetailScreen(
         }
     }
 
+    val escala = escalaDeLetra()
     BoxWithConstraints(Modifier.fillMaxSize().background(Marca.Fondo)) {
-        val horizontal = maxWidth > maxHeight && maxWidth >= 560.dp
-        if (horizontal) {
-            Row(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(0.46f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                    FichaCartel(event, tinta, 220.dp, guardado, onVolver, onGuardar, compartir)
-                    Column(Modifier.padding(horizontal = MedidasComprador.MargenH, vertical = 12.dp), content = informacion)
+        // Dos columnas con 600 dp o más de ancho (tableta, también vertical) o con el teléfono horizontal.
+        val dosColumnas = maxWidth.value >= Adaptable.CORTE_MEDIA || Adaptable.dosPaneles(maxWidth.value, maxHeight.value)
+        // El cartel crece con la letra para que el título de tres renglones no choque con los botones de arriba.
+        val factor = escala.coerceIn(1f, 1.6f)
+        ContenidoCentrado {
+            if (dosColumnas) {
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(0.46f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        FichaCartel(event, tinta, (220f * factor).dp, guardado, onVolver, onGuardar, compartir)
+                        Column(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini), content = informacion)
+                    }
+                    Column(Modifier.weight(0.54f).fillMaxHeight()) {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen, vertical = Esp.M), content = zonas)
+                        barra()
+                    }
                 }
-                Column(Modifier.weight(0.54f).fillMaxHeight()) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = MedidasComprador.MargenH, vertical = 16.dp), content = zonas)
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        FichaCartel(event, tinta, (260f * factor).dp, guardado, onVolver, onGuardar, compartir)
+                        Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.S), content = informacion)
+                        Column(Modifier.padding(horizontal = Adaptable.Margen), content = zonas)
+                    }
                     barra()
                 }
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    FichaCartel(event, tinta, 260.dp, guardado, onVolver, onGuardar, compartir)
-                    Column(Modifier.padding(horizontal = MedidasComprador.MargenH).padding(top = 16.dp, bottom = 8.dp), content = informacion)
-                    Column(Modifier.padding(horizontal = MedidasComprador.MargenH), content = zonas)
-                }
-                barra()
             }
         }
     }
@@ -247,8 +262,8 @@ private fun FichaCartel(
                 ),
             ),
         )
-        BotonCartel(Icons.AutoMirrored.Outlined.ArrowBack, "Volver", onVolver, Modifier.align(Alignment.TopStart).padding(8.dp))
-        Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        BotonCartel(Icons.AutoMirrored.Outlined.ArrowBack, "Volver", onVolver, Modifier.align(Alignment.TopStart).padding(Esp.S))
+        Row(Modifier.align(Alignment.TopEnd).padding(Esp.S), horizontalArrangement = Arrangement.spacedBy(Esp.Mini)) {
             BotonCartel(Icons.Outlined.Share, "Compartir", onCompartir)
             BotonCartel(
                 if (guardado) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
@@ -257,15 +272,13 @@ private fun FichaCartel(
                 tinta = if (guardado) Marca.DoradoSuave else Marca.Tinta,
             )
         }
+        // El título empieza en el mismo margen que el resto de la ficha (16 dp), no 4 dp más adentro.
         Text(
             event.title,
-            modifier = Modifier.align(Alignment.BottomStart).padding(20.dp).semantics { heading() },
-            fontFamily = Fuentes.Titulos,
-            fontSize = 30.sp,
-            lineHeight = 32.sp,
-            fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.BottomStart).padding(Adaptable.Margen).semantics { heading() },
+            style = Tipo.Titulo,
             color = Marca.Tinta,
-            maxLines = 3,
+            maxLines = 4,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -280,7 +293,7 @@ private fun BotonCartel(
     modifier: Modifier = Modifier,
     tinta: Color = Marca.Tinta,
 ) {
-    IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
+    IconButton(onClick = onClick, modifier = modifier.size(Alto.Toque)) {
         Box(Modifier.size(44.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
             Icon(icono, contentDescription = descripcion, tint = tinta)
         }
@@ -298,7 +311,7 @@ private fun FichaInformacion(
     onArtista: (String) -> Unit,
 ) {
     val ctx = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Esp.Mini / 2)) {
         val cuando = diaYHora(event.startsAt)
         if (cuando.isNotEmpty()) {
             FilaInfo(
@@ -313,33 +326,34 @@ private fun FichaInformacion(
             FilaInfo(
                 icono = Icons.Outlined.LocationOn,
                 titulo = event.venueName ?: event.city.orEmpty(),
-                detalle = listOfNotNull(event.venueAddress, event.city.takeIf { event.venueName != null })
-                    .distinct().joinToString(", ").takeIf { it.isNotBlank() },
+                // Sin repetir la ciudad que la dirección ya trae al final («…, Monterrey, N. L., Monterrey», C-m5).
+                detalle = direccionSinRepetir(event.venueAddress, event.city.takeIf { event.venueName != null }),
                 accion = "Cómo llegar",
                 onAccion = { comoLlegar(ctx, event) },
             )
         }
         // «Con: Artista A, Artista B»: cada nombre abre su página.
         if (event.artists.isNotEmpty()) {
-            FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Con:", color = Marca.TintaSuave, fontSize = 14.sp, modifier = Modifier.align(Alignment.CenterVertically))
+            FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(Esp.Mini / 2)) {
+                Text("Con:", color = Marca.TintaSuave, style = Tipo.Secundario, modifier = Modifier.align(Alignment.CenterVertically))
                 event.artists.forEachIndexed { i, a ->
-                    TextButton(onClick = { onArtista(a.slug) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    TextButton(onClick = { onArtista(a.slug) }, modifier = Modifier.heightIn(min = Alto.Toque)) {
                         Text(
                             if (i < event.artists.lastIndex) "${a.name}," else a.name,
                             color = Marca.DoradoSuave,
-                            fontWeight = FontWeight.SemiBold,
+                            style = Tipo.Cuerpo.seminegrita(),
                         )
                     }
                 }
             }
         }
-        event.ageSummary?.let { Text(it, color = Marca.TintaSuave, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) }
+        event.ageSummary?.let { Text(it, color = Marca.TintaSuave, style = Tipo.Secundario, modifier = Modifier.padding(vertical = Esp.Mini)) }
         event.boxOfficeHours?.let { horas ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Taquilla: $horas", color = Marca.TintaSuave, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
+            // Con letra grande el enlace baja debajo del horario en vez de apretarlo (FlowRow).
+            FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                Text("Taquilla: $horas", color = Marca.TintaSuave, style = Tipo.Secundario, modifier = Modifier.align(Alignment.CenterVertically))
                 // Puntos de venta: se enseña solo si existen. Al volver a haber puntos, hayPuntosVenta = true lo regresa.
-                if (hayPuntosVenta) TextButton(onClick = onPuntosVenta) { Text("Puntos de venta", color = Marca.DoradoSuave) }
+                if (hayPuntosVenta) TextButton(onClick = onPuntosVenta, modifier = Modifier.heightIn(min = Alto.Toque)) { Text("Puntos de venta", color = Marca.DoradoSuave, style = Tipo.Secundario) }
             }
         }
         event.supportWhatsapp?.let { wa ->
@@ -348,13 +362,17 @@ private fun FichaInformacion(
                     val c = event.startsAt?.take(16)?.replace('T', ' ')
                     abrirEnlace(ctx, whatsappUrl(wa, event.title, c))
                 },
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = Alto.Toque),
                 contentPadding = PaddingValues(horizontal = 0.dp),
-            ) { Text("Dudas por WhatsApp", color = Marca.DoradoSuave) }
+            ) { Text("Dudas por WhatsApp", color = Marca.DoradoSuave, style = Tipo.Cuerpo) }
         }
     }
 }
 
+/**
+ * Una fila de la ficha («Sáb 14 dic · 20:00» con «Añadir al calendario»). Con letra grande la acción baja
+ * debajo del texto y las dos líneas se pueden partir en más renglones: la fecha y la dirección no se cortan.
+ */
 @Composable
 private fun FilaInfo(
     icono: androidx.compose.ui.graphics.vector.ImageVector,
@@ -363,15 +381,29 @@ private fun FilaInfo(
     accion: String,
     onAccion: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icono, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(titulo, color = Marca.Tinta, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, style = Tnum, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (detalle != null) Text(detalle, color = Marca.TintaSuave, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val grande = letraGrande()
+    val texto: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            Text(titulo, color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita().tnum(), maxLines = 4, overflow = TextOverflow.Ellipsis)
+            if (detalle != null) Text(detalle, color = Marca.TintaSuave, style = Tipo.Secundario, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
-        TextButton(onClick = onAccion, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(accion, color = Marca.DoradoSuave, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+    val boton: @Composable () -> Unit = {
+        TextButton(onClick = onAccion, modifier = Modifier.heightIn(min = Alto.Toque), contentPadding = PaddingValues(horizontal = if (grande) 0.dp else Esp.S + Esp.Mini)) {
+            Text(accion, color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita())
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = Esp.Mini), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icono, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(Esp.S + Esp.Mini))
+        if (grande) {
+            Column(Modifier.weight(1f)) {
+                texto(Modifier.fillMaxWidth())
+                boton()
+            }
+        } else {
+            texto(Modifier.weight(1f))
+            boton()
         }
     }
 }
@@ -412,6 +444,13 @@ private fun comoLlegar(ctx: Context, event: CatalogEvent) {
 
 /* ── Zonas: niveles, de la más barata a la más cara ── */
 
+/**
+ * Los niveles llegan cerrados, cada uno con su resumen («Nivel 300 · 20 secciones · desde $982.80»), y se
+ * abren con un toque. Un nivel con muchas secciones al mismo precio se abre como rejilla de números (301,
+ * 302…) y no como veinte filas iguales. La zona más barata ya viene elegida, así que no hace falta abrir nada
+ * para comprar. No hay mapa del recinto: la API no manda el plano, así que no se inventa uno.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SeccionZonas(
     niveles: List<NivelZonas>,
@@ -425,12 +464,10 @@ private fun SeccionZonas(
         "Elige tu zona",
         modifier = Modifier.semantics { heading() },
         color = Marca.Tinta,
-        fontFamily = Fuentes.Titulos,
-        fontSize = 20.sp,
-        fontWeight = FontWeight.Bold,
+        style = Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold),
     )
-    Text("Los precios ya incluyen cargos e impuestos.", color = Marca.TintaSuave, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Text("Los precios ya incluyen cargos e impuestos.", color = Marca.TintaSuave, style = Tipo.Secundario, modifier = Modifier.padding(top = 2.dp, bottom = Esp.S + Esp.Mini))
+    Column(verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
         niveles.forEach { nivel ->
             key(nivel.nombre) {
                 if (nivel.esUnaZona) {
@@ -447,10 +484,14 @@ private fun SeccionZonas(
                     ) {
                         EncabezadoNivel(nivel, abierto, elegidaAqui) { onAbrir(nivel.nombre) }
                         AnimatedVisibility(abierto) {
-                            Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                nivel.zonas.forEach { z ->
-                                    key(z.oferta.id) {
-                                        FilaZona(z, seleccionada?.id == z.oferta.id, edadEvento, mostrarNivel = false) { onElegir(z.oferta) }
+                            if (nivel.comoRejilla) {
+                                RejillaDeSecciones(nivel, seleccionada, onElegir)
+                            } else {
+                                Column(Modifier.padding(start = Esp.S, end = Esp.S, bottom = Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                                    nivel.zonas.forEach { z ->
+                                        key(z.oferta.id) {
+                                            FilaZona(z, seleccionada?.id == z.oferta.id, edadEvento, mostrarNivel = false) { onElegir(z.oferta) }
+                                        }
                                     }
                                 }
                             }
@@ -462,38 +503,76 @@ private fun SeccionZonas(
     }
 }
 
+/** Fila de resumen del nivel: el nombre, cuántas secciones hay y desde cuánto; con un toque se abre. */
 @Composable
 private fun EncabezadoNivel(nivel: NivelZonas, abierto: Boolean, elegida: ZonaVista?, onClick: () -> Unit) {
-    val resumen = when {
-        nivel.agotado -> "Agotado"
-        elegida != null -> "Elegiste: ${elegida.rotulo}"
-        nivel.desde == nivel.hasta -> "${nivel.zonas.count { !it.oferta.agotada }} zonas · ${precio(nivel.desde)}"
-        else -> "${nivel.zonas.count { !it.oferta.agotada }} zonas · desde ${precio(nivel.desde)}"
-    }
+    val resumen = resumenNivel(nivel)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(role = Role.Button, onClickLabel = if (abierto) "Cerrar ${nivel.nombre}" else "Ver zonas de ${nivel.nombre}", onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .semantics(mergeDescendants = true) { contentDescription = "${nivel.nombre}. $resumen" }
+            .clickable(role = Role.Button, onClickLabel = if (abierto) "Cerrar ${nivel.nombre}" else "Ver las secciones de ${nivel.nombre}", onClick = onClick)
+            .padding(horizontal = Esp.M, vertical = Esp.S + Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(nivel.nombre, color = Marca.Tinta, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(nivel.nombre, color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 resumen,
-                color = if (elegida != null) Marca.DoradoSuave else if (nivel.agotado) Marca.Aviso else Marca.TintaSuave,
-                fontSize = 13.sp,
-                style = Tnum,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                color = if (nivel.agotado) Marca.Aviso else Marca.TintaSuave,
+                style = Tipo.Secundario.tnum(),
+                maxLines = 2,
             )
+            if (elegida != null) {
+                Text("Elegiste: ${elegida.rotulo}", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita(), maxLines = 2)
+            }
         }
         Icon(
             if (abierto) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
             contentDescription = null,
             tint = Marca.DoradoSuave,
         )
+    }
+}
+
+/** Las secciones de un nivel con precio parejo, como números de 48 dp: se elige con un toque, sin lista larga. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RejillaDeSecciones(nivel: NivelZonas, seleccionada: OfferCard?, onElegir: (OfferCard) -> Unit) {
+    Column(Modifier.padding(start = Esp.M, end = Esp.M, bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+        Text(
+            "Todas cuestan ${precio(nivel.desde)}. Elige tu sección:",
+            color = Marca.TintaSuave,
+            style = Tipo.Secundario.tnum(),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+            nivel.zonas.forEach { z ->
+                key(z.oferta.id) {
+                    val elegida = seleccionada?.id == z.oferta.id
+                    val agotada = z.oferta.agotada
+                    val forma = RoundedCornerShape(12.dp)
+                    Box(
+                        Modifier
+                            .defaultMinSize(minWidth = 56.dp, minHeight = Alto.Toque)
+                            .clip(forma)
+                            .background(if (elegida) Marca.Dorado else Color(0xFF1A1A1A))
+                            .border(1.dp, if (elegida) Marca.Dorado else MedidasComprador.BordeChip, forma)
+                            .selectable(selected = elegida, enabled = !agotada, role = Role.RadioButton, onClick = { onElegir(z.oferta) })
+                            .semantics { contentDescription = "Sección ${etiquetaRejilla(z)}" + if (agotada) ", agotada" else "" }
+                            .padding(horizontal = Esp.S + Esp.Mini),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            etiquetaRejilla(z),
+                            color = if (elegida) Marca.Negro else if (agotada) Marca.Borde else Marca.Tinta,
+                            style = Tipo.Cuerpo.seminegrita().tnum(),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -507,12 +586,12 @@ private fun FilaZona(z: ZonaVista, elegida: Boolean, edadEvento: Int, mostrarNiv
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = Alto.Fila)
             .clip(forma)
             .background(if (elegida) Marca.Dorado.copy(alpha = 0.14f) else if (mostrarNivel) FondoTarjeta else Color(0xFF1A1A1A))
             .border(if (elegida) 2.dp else 1.dp, if (elegida) Marca.Dorado else if (mostrarNivel) MedidasComprador.BordeTarjeta else Color.Transparent, forma)
             .selectable(selected = elegida, enabled = !agotada, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S + Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
@@ -524,33 +603,31 @@ private fun FilaZona(z: ZonaVista, elegida: Boolean, edadEvento: Int, mostrarNiv
                 Box(Modifier.size(22.dp).border(1.5.dp, if (agotada) Marca.Borde else MedidasComprador.BordeChip, CircleShape))
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Esp.S + Esp.Mini))
         Column(Modifier.weight(1f)) {
             Text(
                 if (mostrarNivel) z.nivel else z.rotulo,
                 color = if (agotada) Marca.TintaSuave else Marca.Tinta,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
-                maxLines = 1,
+                style = Tipo.Cuerpo.seminegrita(),
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
             val extra = buildList {
                 if (z.visibilidadLimitada) add("Visibilidad limitada")
                 if (o.minAge != null && o.minAge > edadEvento) add("Mayores de ${o.minAge} años")
             }
-            if (extra.isNotEmpty()) Text(extra.joinToString(" · "), fontSize = 12.sp, color = Marca.Aviso)
+            if (extra.isNotEmpty()) Text(extra.joinToString(" · "), style = Tipo.Etiqueta, color = Marca.Aviso)
             if (!agotada && o.buyerTypePrices.isNotEmpty()) {
-                Text(resumenPreciosPorTipo(o.buyerTypePrices) { precio(it) }, fontSize = 12.sp, color = Marca.DoradoSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(resumenPreciosPorTipo(o.buyerTypePrices) { precio(it) }, style = Tipo.Etiqueta, color = Marca.DoradoSuave, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(Esp.S))
+        // El precio no lleva maxLines ni elipsis y se mide antes que el nombre: nunca se corta.
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 precio(o.allInPrice),
-                style = Tnum,
+                style = Tipo.Cuerpo.tnum().negrita(),
                 color = if (agotada) Marca.TintaSuave else Marca.DoradoSuave,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
             )
             if (disp != null) {
                 Insignia(
@@ -589,27 +666,23 @@ private fun SeccionBoletos(
         "Tus boletos",
         modifier = Modifier.semantics { heading() },
         color = Marca.Tinta,
-        fontFamily = Fuentes.Titulos,
-        fontSize = 20.sp,
-        fontWeight = FontWeight.Bold,
+        style = Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold),
     )
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = Esp.S + Esp.Mini), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Cantidad", color = Marca.Tinta, fontSize = 15.sp)
+            Text("Cantidad", color = Marca.Tinta, style = Tipo.Cuerpo)
             Text(
                 if (cantidad >= tope) "Máximo $tope por compra" else "Hasta $tope por compra",
                 color = Marca.TintaSuave,
-                fontSize = 12.sp,
+                style = Tipo.Etiqueta,
             )
         }
         BotonPaso(Icons.Filled.Remove, "Quitar un boleto", habilitado = cantidad > 1) { onCantidad(cantidad - 1) }
         Text(
             "$cantidad",
-            modifier = Modifier.width(48.dp).semantics { contentDescription = "${FormatoEquipo.boletos(cantidad)}" },
+            modifier = Modifier.widthIn(min = Alto.Toque).semantics { contentDescription = "${FormatoEquipo.boletos(cantidad)}" },
             color = Marca.Tinta,
-            fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
-            style = Tnum,
+            style = Tipo.Subtitulo.tnum().negrita(),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         BotonPaso(Icons.Filled.Add, "Agregar un boleto", habilitado = cantidad < tope) { onCantidad(cantidad + 1) }
@@ -617,34 +690,27 @@ private fun SeccionBoletos(
     if (oferta != null && oferta.buyerTypePrices.isNotEmpty()) {
         Text(
             "Hay precio con descuento para algunos boletos. Eliges cuántos al pagar.",
-            fontSize = 12.sp,
+            style = Tipo.Etiqueta,
             color = Marca.TintaSuave,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = Esp.S),
         )
     }
-    Spacer(Modifier.height(16.dp))
-    Text("¿Dónde te sientas?", color = Marca.Tinta, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp))
+    Spacer(Modifier.height(Esp.M))
+    Text("¿Dónde te sientas?", color = Marca.Tinta, style = Tipo.Cuerpo, modifier = Modifier.padding(bottom = Esp.S))
     Segmentado(listOf("Mejor lugar", "Lugar libre en la zona"), if (mejorLugar) 0 else 1, { onModo(it == 0) })
     Text(
         if (mejorLugar) "Te damos los mejores asientos que queden en la zona." else "Entras a la zona y te sientas donde haya lugar.",
         color = Marca.TintaSuave,
-        fontSize = 12.sp,
-        modifier = Modifier.padding(top = 6.dp),
+        style = Tipo.Etiqueta,
+        modifier = Modifier.padding(top = Esp.S),
     )
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Esp.S))
     if (verCodigo || codigo.isNotBlank() || pideCodigo) {
-        OutlinedTextField(
-            value = codigo,
-            onValueChange = onCodigo,
-            label = { Text("Código de preventa") },
-            singleLine = true,
-            shape = RoundedCornerShape(MedidasComprador.RadioBoton),
-            modifier = Modifier.fillMaxWidth().heightIn(min = MedidasComprador.AltoCampo),
-            colors = btFieldColors(),
-        )
+        // El campo de la base común: Archivo, 56 dp, etiqueta que sube y borde de la piel (no el de Material suelto).
+        CampoBT(valor = codigo, onCambio = onCodigo, etiqueta = "Código de preventa")
     } else {
-        TextButton(onClick = { verCodigo = true }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 0.dp)) {
-            Text("¿Tienes un código de preventa?", color = Marca.DoradoSuave)
+        TextButton(onClick = { verCodigo = true }, modifier = Modifier.heightIn(min = Alto.Toque), contentPadding = PaddingValues(horizontal = 0.dp)) {
+            Text("¿Tienes un código de preventa?", color = Marca.DoradoSuave, style = Tipo.Cuerpo)
         }
     }
 }
@@ -652,7 +718,7 @@ private fun SeccionBoletos(
 /** Botón − o + de 44 dp visibles (48 táctiles); apagado cuando ya no hay a dónde ir. */
 @Composable
 private fun BotonPaso(icono: androidx.compose.ui.graphics.vector.ImageVector, descripcion: String, habilitado: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = habilitado, modifier = Modifier.size(48.dp)) {
+    IconButton(onClick = onClick, enabled = habilitado, modifier = Modifier.size(Alto.Toque)) {
         Box(
             Modifier
                 .size(44.dp)
@@ -669,12 +735,12 @@ private fun BotonPaso(icono: androidx.compose.ui.graphics.vector.ImageVector, de
 @Composable
 private fun AvisoAgotado(onEspera: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FondoTarjeta).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FondoTarjeta).padding(Esp.M),
+        verticalArrangement = Arrangement.spacedBy(Esp.S),
     ) {
-        Text("Agotado", fontWeight = FontWeight.Bold, color = Marca.Tinta, fontSize = 17.sp)
-        Text("Únete a la lista de espera y te avisamos si se libera un boleto.", color = Marca.TintaSuave, fontSize = 14.sp)
-        Spacer(Modifier.height(4.dp))
+        Text("Agotado", style = Tipo.Cuerpo.negrita(), color = Marca.Tinta)
+        Text("Únete a la lista de espera y te avisamos si se libera un boleto.", color = Marca.TintaSuave, style = Tipo.Secundario)
+        Spacer(Modifier.height(Esp.Mini))
         BotonPrimario("Lista de espera", onEspera, Modifier.fillMaxWidth())
     }
 }
@@ -686,12 +752,12 @@ private fun TarjetaReventa(onReventa: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .border(BorderStroke(1.dp, MedidasComprador.BordeTarjeta), RoundedCornerShape(14.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(Esp.M),
+        verticalArrangement = Arrangement.spacedBy(Esp.S),
     ) {
-        Text("¿Prefieres un boleto de reventa?", color = Marca.Tinta, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Text("Boletos de otros compradores, verificados, con QR nuevo al comprar.", fontSize = 13.sp, color = Marca.TintaSuave)
-        Spacer(Modifier.height(4.dp))
+        Text("¿Prefieres un boleto de reventa?", color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita())
+        Text("Boletos de otros compradores, verificados, con QR nuevo al comprar.", style = Tipo.Secundario, color = Marca.TintaSuave)
+        Spacer(Modifier.height(Esp.Mini))
         BotonSecundario("Ver boletos en reventa", onReventa, Modifier.fillMaxWidth())
     }
 }
@@ -700,7 +766,9 @@ private fun TarjetaReventa(onReventa: () -> Unit) {
 
 /**
  * Siempre a la vista: qué se compra, el desglose (se abre con un toque, antes de pagar) y el único botón
- * principal de la pantalla.
+ * principal de la pantalla. Con letra grande el resumen y el enlace del desglose se apilan; y el desglose
+ * abierto nunca pasa de la cuarta parte de la pantalla (si no cabe, se desplaza por dentro), para no comerse
+ * el 58 % del alto con el teléfono horizontal (capataz r2, C-m9).
  */
 @Composable
 private fun BarraCompra(
@@ -713,37 +781,54 @@ private fun BarraCompra(
     onComprar: () -> Unit,
 ) {
     var verDesglose by remember { mutableStateOf(false) }
+    val grande = letraGrande()
+    val altoPantalla = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val topeDesglose = (altoPantalla * 0.25f).dp.coerceAtLeast(96.dp)
+    val enlace: @Composable () -> Unit = {
+        Text(if (verDesglose) "Ocultar desglose" else "Ver desglose", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita())
+        Icon(
+            if (verDesglose) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+            contentDescription = null,
+            tint = Marca.DoradoSuave,
+            modifier = Modifier.size(20.dp),
+        )
+    }
     Column(Modifier.fillMaxWidth().background(MedidasComprador.FondoBarra)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(MedidasComprador.BordeBarra))
-        Column(Modifier.padding(horizontal = MedidasComprador.MargenH).padding(top = 4.dp, bottom = 12.dp)) {
-            Row(
+        Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.Mini, bottom = Esp.S + Esp.Mini)) {
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = Alto.Toque)
                     .clickable(role = Role.Button, onClickLabel = if (verDesglose) "Ocultar el desglose" else "Ver el desglose", onClick = { verDesglose = !verDesglose }),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Text(resumen, color = Marca.Tinta, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (verDesglose) "Ocultar desglose" else "Ver desglose", color = Marca.DoradoSuave, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Icon(
-                    if (verDesglose) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-                    contentDescription = null,
-                    tint = Marca.DoradoSuave,
-                    modifier = Modifier.size(20.dp),
-                )
+                if (grande) {
+                    Text(resumen, color = Marca.Tinta, style = Tipo.Secundario, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Row(Modifier.heightIn(min = Alto.Toque), verticalAlignment = Alignment.CenterVertically) { enlace() }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(resumen, color = Marca.Tinta, style = Tipo.Secundario, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.width(Esp.S))
+                        enlace()
+                    }
+                }
             }
             AnimatedVisibility(verDesglose) {
-                Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    Modifier.padding(bottom = Esp.S).heightIn(max = topeDesglose).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Esp.Mini),
+                ) {
                     lineas.forEachIndexed { i, (rotulo, valor) ->
                         val ultima = i == lineas.lastIndex && lineas.size > 1
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(rotulo, color = if (ultima) Marca.Tinta else Marca.TintaSuave, fontSize = 13.sp, fontWeight = if (ultima) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
-                            Text(valor, color = Marca.Tinta, fontSize = 13.sp, fontWeight = if (ultima) FontWeight.Bold else FontWeight.Normal, style = Tnum)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                            Text(rotulo, color = if (ultima) Marca.Tinta else Marca.TintaSuave, style = if (ultima) Tipo.Secundario.negrita() else Tipo.Secundario, modifier = Modifier.weight(1f))
+                            Text(valor, color = Marca.Tinta, style = (if (ultima) Tipo.Secundario.negrita() else Tipo.Secundario).tnum())
                         }
                     }
                 }
             }
-            error?.let { Text(it, color = Marca.Peligro, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp)) }
+            error?.let { Text(it, color = Marca.Peligro, style = Tipo.Secundario, modifier = Modifier.padding(bottom = Esp.S)) }
             BotonPrimario(texto, onComprar, Modifier.fillMaxWidth(), enabled = habilitado, cargando = false)
         }
     }

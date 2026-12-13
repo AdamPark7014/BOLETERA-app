@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -40,9 +39,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.drawscope.inset
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.data.Wallet
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.BarraTitulo
 import mx.boletera.mobile.ui.comprador.BoletoDeEvento
 import mx.boletera.mobile.ui.comprador.BotonPrimario
@@ -52,14 +53,23 @@ import mx.boletera.mobile.ui.comprador.GrupoBoletos
 import mx.boletera.mobile.ui.comprador.MedidasComprador
 import mx.boletera.mobile.ui.comprador.MensajeEstado
 import mx.boletera.mobile.ui.comprador.Segmentado
-import mx.boletera.mobile.ui.comprador.Tnum
+import mx.boletera.mobile.ui.comprador.ContenidoCentrado
+import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.VisualEvento
 import mx.boletera.mobile.ui.comprador.agruparBoletos
 import mx.boletera.mobile.ui.comprador.diaYHora
 import mx.boletera.mobile.ui.comprador.diaYMes
 import mx.boletera.mobile.ui.comprador.horaDe
-import mx.boletera.mobile.ui.comprador.numerosDeBoleto
+import mx.boletera.mobile.ui.comprador.etiquetaBoleto
+import mx.boletera.mobile.ui.comprador.filasEnColumnas
 import mx.boletera.mobile.ui.comprador.recintoCorto
+import mx.boletera.mobile.ui.comun.Alto
+import mx.boletera.mobile.ui.comun.CampoBT
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.tnum
 
 private val FondoTarjeta = MedidasComprador.FondoTarjeta
 
@@ -95,16 +105,19 @@ fun WalletScreen(
     val visibles = if (segmento == 0) proximos else pasados
     val hayBoletos = grupos.isNotEmpty()
 
-    Box(Modifier.fillMaxSize().background(Marca.Fondo), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-            BarraTitulo("Boletos")
+    BoxWithConstraints(Modifier.fillMaxSize().background(Marca.Fondo), contentAlignment = Alignment.TopCenter) {
+        // Mismo margen y mismo tope de ancho que Inicio y Buscar; en tableta los eventos van en dos o tres columnas.
+        val columnas = Adaptable.columnasLista(minOf(maxWidth, Adaptable.AnchoContenido).value)
+        val pantallaBaja = maxHeight < 480.dp
+        Column(Modifier.widthIn(max = Adaptable.AnchoContenido).fillMaxSize()) {
+            BarraTitulo("Boletos", compacto = pantallaBaja)
             if (!estado.sincronizada && hayBoletos) BannerSinSenal()
             if (hayBoletos) {
                 Segmentado(
                     listOf("Próximos", "Pasados"),
                     segmento,
                     { segmento = it },
-                    Modifier.padding(horizontal = MedidasComprador.MargenH, vertical = 10.dp),
+                    Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
                 )
             }
             PullToRefreshBox(
@@ -114,8 +127,8 @@ fun WalletScreen(
             ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = MedidasComprador.MargenH, end = MedidasComprador.MargenH, top = 4.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(start = Adaptable.Margen, end = Adaptable.Margen, top = Esp.Mini, bottom = Esp.L),
+                    verticalArrangement = Arrangement.spacedBy(Esp.M),
                 ) {
                     estado.error?.let {
                         item(key = "error") {
@@ -127,7 +140,7 @@ fun WalletScreen(
                             )
                         }
                     }
-                    estado.aviso?.let { item(key = "aviso") { Text(it, fontSize = 13.sp, color = Marca.Aviso) } }
+                    estado.aviso?.let { item(key = "aviso") { Text(it, style = Tipo.Secundario, color = Marca.Aviso) } }
 
                     when {
                         !hayBoletos && estado.cargando -> item(key = "cargando") { EsqueletoFilas(3) }
@@ -144,7 +157,11 @@ fun WalletScreen(
                                 MensajeEstado(titulo = "Todavía no hay boletos pasados", detalle = "Cuando termine un evento suyo, lo verás aquí.")
                             }
                         }
-                        else -> items(visibles, key = { (if (it.pasado) "a-" else "p-") + it.evento.id }) { g ->
+                        else -> filasEnColumnas(
+                            visibles, columnas,
+                            clave = { (if (it.pasado) "a-" else "p-") + it.evento.id },
+                            prefijo = "grupo", separacion = Esp.M, margen = 0.dp, aireVertical = 0.dp,
+                        ) { g ->
                             GrupoDeBoletos(
                                 grupo = g,
                                 visual = visual(g.evento.id),
@@ -181,16 +198,16 @@ fun WalletScreen(
 private fun BannerSinSenal() {
     Row(
         Modifier
-            .padding(horizontal = MedidasComprador.MargenH, vertical = 6.dp)
+            .padding(horizontal = Adaptable.Margen, vertical = Esp.S)
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(Marca.Aviso.copy(alpha = 0.14f))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S + Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = Marca.Aviso, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text("Sin señal · tus boletos siguen funcionando", color = Marca.Tinta, fontSize = 13.sp)
+        Spacer(Modifier.width(Esp.S + Esp.Mini))
+        Text("Sin señal · tus boletos siguen funcionando", color = Marca.Tinta, style = Tipo.Secundario)
     }
 }
 
@@ -202,30 +219,33 @@ private fun TarjetaSinCuenta(onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .drawBehind {
-                drawRoundRect(
-                    color = borde,
-                    cornerRadius = CornerRadius(16.dp.toPx()),
-                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 8.dp.toPx()))),
-                )
+                // El trazo se centra en el borde: se mete medio grosor para que el punteado no se salga del margen (C-m6).
+                val grosor = 1.5.dp.toPx()
+                inset(grosor / 2) {
+                    drawRoundRect(
+                        color = borde,
+                        cornerRadius = CornerRadius(16.dp.toPx()),
+                        style = Stroke(width = grosor, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 8.dp.toPx()))),
+                    )
+                }
             }
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = Esp.M + 2.dp, vertical = Esp.S + Esp.Mini + 2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text("¿Compraste sin cuenta?", color = Marca.Tinta, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text("¿Compraste sin cuenta?", color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita())
         Text(
             "Si pagaste como invitado, agrega tus boletos con el código del correo de tu orden.",
             color = Marca.TintaSuave,
-            fontSize = 13.sp,
+            style = Tipo.Secundario,
         )
         Text(
             "Agregar con código de orden",
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = Alto.Toque)
                 .clickable(role = Role.Button, onClick = onClick)
                 .wrapContentHeight(Alignment.CenterVertically),
             color = Marca.DoradoSuave,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = Tipo.Secundario.seminegrita(),
         )
     }
 }
@@ -233,9 +253,9 @@ private fun TarjetaSinCuenta(onClick: () -> Unit) {
 @Composable
 private fun SinBoletos(onVerCartelera: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = Esp.XL),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini),
     ) {
         Box(
             Modifier.size(72.dp).background(Marca.Dorado.copy(alpha = 0.16f), RoundedCornerShape(24.dp)),
@@ -243,14 +263,14 @@ private fun SinBoletos(onVerCartelera: () -> Unit) {
         ) {
             Icon(Icons.Outlined.ConfirmationNumber, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(34.dp))
         }
-        Text("Aún no tienes boletos", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
+        Text("Aún no tienes boletos", style = Tipo.Subtitulo, color = Marca.Tinta, textAlign = TextAlign.Center)
         Text(
             "Cuando compres, tus boletos aparecen aquí. El QR abre la puerta aunque no tengas internet.",
-            fontSize = 14.sp,
+            style = Tipo.Secundario,
             color = Marca.TintaSuave,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Esp.Mini))
         BotonPrimario("Ver cartelera", onVerCartelera, Modifier.fillMaxWidth())
     }
 }
@@ -259,25 +279,22 @@ private fun SinBoletos(onVerCartelera: () -> Unit) {
 private fun AgregarOrden(cargando: Boolean, onAgregar: (String) -> Unit) {
     var texto by remember { mutableStateOf("") }
     Column(
-        Modifier.padding(horizontal = MedidasComprador.MargenH).padding(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.padding(horizontal = Adaptable.Margen).padding(bottom = Esp.XL),
+        verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini),
     ) {
-        Text("Agregar con código de orden", fontFamily = Fuentes.Titulos, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta)
+        Text("Agregar con código de orden", color = Marca.Tinta, style = Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold))
         Text(
             "Si compraste sin cuenta, el código viene en el correo de tu orden. Al agregarlo, el boleto queda en este teléfono.",
-            fontSize = 14.sp,
+            style = Tipo.Secundario,
             color = Marca.TintaSuave,
         )
-        OutlinedTextField(
-            value = texto,
-            onValueChange = { texto = it.trim() },
-            label = { Text("Código de orden") },
-            placeholder = { Text("BLT-XXXXXX") },
-            singleLine = true,
-            shape = RoundedCornerShape(MedidasComprador.RadioBoton),
-            modifier = Modifier.fillMaxWidth().heightIn(min = MedidasComprador.AltoCampo),
-            colors = btFieldColors(),
-            keyboardOptions = KeyboardOptions(
+        // El campo de la base común (Archivo, 56 dp, borde de la piel), no el de Material suelto.
+        CampoBT(
+            valor = texto,
+            onCambio = { texto = it.trim() },
+            etiqueta = "Código de orden",
+            ayuda = "Ejemplo: BLT-XXXXXX",
+            teclado = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
                 autoCorrectEnabled = false,
                 imeAction = ImeAction.Done,
@@ -295,7 +312,8 @@ private fun AgregarOrden(cargando: Boolean, onAgregar: (String) -> Unit) {
 
 /**
  * Un evento, todos sus boletos: arriba el cartel con la fecha y los datos del evento; abajo una fila por
- * boleto con su número corto y «Mostrar QR». Con varios boletos se asoman dos tarjetas detrás, como en Wallet.
+ * boleto («Boleto 1», «Boleto 2»…) y «Mostrar QR». Con letra grande el texto crece hacia abajo: ningún renglón
+ * se corta y los botones bajan debajo de lo que explican.
  */
 @Composable
 private fun GrupoDeBoletos(
@@ -308,7 +326,7 @@ private fun GrupoDeBoletos(
     val ev = grupo.evento
     val fecha = diaYMes(ev.startsAt)
     var menu by remember { mutableStateOf(false) }
-    val numeros = remember(grupo.boletos) { numerosDeBoleto(grupo.boletos.map { it.boleto.code }) }
+    val grande = letraGrande()
     val primero = grupo.boletos.firstOrNull { it.boleto.esUtilizable } ?: grupo.boletos.first()
     val varios = grupo.boletos.size > 1
     val resumen = buildString {
@@ -317,151 +335,150 @@ private fun GrupoDeBoletos(
         if (!primero.boleto.esUtilizable) append(" ${etiquetaEstado(primero.boleto.status)}.")
     }
     val forma = RoundedCornerShape(18.dp)
-    Box(Modifier.fillMaxWidth().padding(bottom = if (varios) 10.dp else 0.dp)) {
-        if (varios) {
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.86f).height(40.dp).offset(y = 10.dp)
-                    .clip(RoundedCornerShape(14.dp)).background(Color(0xFF0F0F0F)).border(1.dp, Marca.Borde, RoundedCornerShape(14.dp)),
-            )
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.93f).height(40.dp).offset(y = 5.dp)
-                    .clip(RoundedCornerShape(14.dp)).background(Color(0xFF111111)).border(1.dp, Marca.Borde, RoundedCornerShape(14.dp)),
-            )
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .alpha(if (grupo.pasado) 0.88f else 1f)
-                .clip(forma)
-                .background(FondoTarjeta)
-                .border(1.dp, Marca.Borde, forma)
-                .clickable(role = Role.Button, onClickLabel = "Mostrar el código QR", onClick = { onAbrir(primero) })
-                .semantics(mergeDescendants = true) { contentDescription = resumen },
-        ) {
-            Box {
-                Row(Modifier.height(IntrinsicSize.Min).heightIn(min = 104.dp)) {
-                    Box(Modifier.width(92.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        CartelEvento(visual.imagen, visual.tinta, Modifier.matchParentSize(), anchoPx = 360)
-                        // Velo fuerte detrás de la fecha: se lee sobre cualquier cartel, claro u oscuro.
-                        Box(
-                            Modifier.matchParentSize().background(
-                                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Black.copy(alpha = 0.78f))),
-                            ),
-                        )
-                        if (fecha != null) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    fecha.first,
-                                    style = Tnum,
-                                    fontFamily = Fuentes.Titulos,
-                                    fontSize = 32.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                )
-                                Text(
-                                    fecha.second,
-                                    fontSize = 12.sp,
-                                    letterSpacing = 1.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                )
-                            }
-                        }
-                    }
-                    Perforacion()
-                    Column(
-                        Modifier.weight(1f).padding(start = 4.dp, end = 44.dp, top = 12.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                    ) {
-                        Text(
-                            ev.title,
-                            fontFamily = Fuentes.Titulos,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Marca.Tinta,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        // Una sola línea: «20:00 · Arena CDMX». El día ya está en la fecha de la izquierda.
-                        Text(
-                            listOfNotNull(horaDe(ev.startsAt).takeIf { it.isNotEmpty() }, recintoCorto(ev.venue)).joinToString(" · "),
-                            style = Tnum,
-                            fontSize = 13.sp,
-                            color = Marca.TintaSuave,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (varios) {
-                            Text("${grupo.boletos.size} boletos", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Marca.DoradoSuave)
-                        }
-                    }
-                }
-                Box(Modifier.align(Alignment.TopEnd)) {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = "Más opciones del boleto", tint = Marca.TintaSuave)
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Color(0xFF1C1C1C)) {
-                        DropdownMenuItem(
-                            text = { Text("Reenviar al correo", color = Marca.Tinta) },
-                            onClick = { menu = false; onReenviar() },
-                        )
-                        if (!grupo.boletos.first().cartera.publicId.startsWith("mine:")) {
-                            DropdownMenuItem(
-                                text = { Text("Quitar de este teléfono", color = Marca.Tinta) },
-                                onClick = { menu = false; onOlvidar() },
+    // Sin tarjetas asomadas detrás: los dos arcos finos bajo el grupo parecían un defecto de dibujo (C-m6).
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (grupo.pasado) 0.88f else 1f)
+            .clip(forma)
+            .background(FondoTarjeta)
+            .border(1.dp, Marca.Borde, forma)
+            .clickable(role = Role.Button, onClickLabel = "Mostrar el código QR", onClick = { onAbrir(primero) })
+            .semantics(mergeDescendants = true) { contentDescription = resumen },
+    ) {
+        Box {
+            Row(Modifier.height(IntrinsicSize.Min).heightIn(min = 104.dp)) {
+                Box(Modifier.width(92.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    CartelEvento(visual.imagen, visual.tinta, Modifier.matchParentSize(), anchoPx = 360)
+                    // Velo fuerte detrás de la fecha: se lee sobre cualquier cartel, claro u oscuro.
+                    Box(
+                        Modifier.matchParentSize().background(
+                            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Black.copy(alpha = 0.78f))),
+                        ),
+                    )
+                    if (fecha != null) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                fecha.first,
+                                style = Tipo.Titulo.tnum(),
+                                color = Color.White,
+                                maxLines = 1,
+                            )
+                            Text(
+                                fecha.second,
+                                style = Tipo.Etiqueta.negrita().copy(letterSpacing = 1.5.sp),
+                                color = Color.White,
+                                maxLines = 1,
                             )
                         }
                     }
                 }
+                Perforacion()
+                Column(
+                    Modifier.weight(1f).padding(start = Esp.Mini, end = 44.dp, top = Esp.S + Esp.Mini, bottom = Esp.S + Esp.Mini),
+                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                ) {
+                    Text(
+                        ev.title,
+                        style = Tipo.Cuerpo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold),
+                        color = Marca.Tinta,
+                        maxLines = if (grande) 4 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    // «20:00 · Arena CDMX»: el día ya está en la fecha de la izquierda. Con letra grande baja a otro renglón.
+                    Text(
+                        listOfNotNull(horaDe(ev.startsAt).takeIf { it.isNotEmpty() }, recintoCorto(ev.venue)).joinToString(" · "),
+                        style = Tipo.Secundario.tnum(),
+                        color = Marca.TintaSuave,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (varios) {
+                        Text("${grupo.boletos.size} boletos", style = Tipo.Secundario.seminegrita(), color = Marca.DoradoSuave)
+                    }
+                }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Marca.Borde))
-            grupo.boletos.forEachIndexed { i, b ->
-                FilaBoleto(b, numeros[i], grupo.pasado) { onAbrir(b) }
+            Box(Modifier.align(Alignment.TopEnd)) {
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Outlined.MoreVert, contentDescription = "Más opciones del boleto", tint = Marca.TintaSuave)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Color(0xFF1C1C1C)) {
+                    DropdownMenuItem(
+                        text = { Text("Reenviar al correo", color = Marca.Tinta, style = Tipo.Cuerpo) },
+                        onClick = { menu = false; onReenviar() },
+                    )
+                    if (!grupo.boletos.first().cartera.publicId.startsWith("mine:")) {
+                        DropdownMenuItem(
+                            text = { Text("Quitar de este teléfono", color = Marca.Tinta, style = Tipo.Cuerpo) },
+                            onClick = { menu = false; onOlvidar() },
+                        )
+                    }
+                }
             }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Marca.Borde))
+        grupo.boletos.forEachIndexed { i, b ->
+            FilaBoleto(b, if (varios) etiquetaBoleto(i + 1, grupo.boletos.size) else null, grupo.pasado, grande) { onAbrir(b) }
         }
     }
 }
 
-/** Un boleto: su número corto, dónde es, y el botón que abre el QR. */
+/**
+ * Un boleto: «Boleto 1 de 2» (si hay varios), dónde es, y el botón que abre el QR. Con letra grande el botón
+ * baja debajo del texto y ocupa el ancho; con letra normal va a la derecha.
+ */
 @Composable
-private fun FilaBoleto(b: BoletoDeEvento, numero: String, pasado: Boolean, onClick: () -> Unit) {
+private fun FilaBoleto(b: BoletoDeEvento, etiqueta: String?, pasado: Boolean, grande: Boolean, onClick: () -> Unit) {
     val t = b.boleto
-    Row(
+    val mostrarQr = t.esUtilizable && !pasado
+    val descripcion = if (etiqueta != null) "Mostrar el código QR del ${etiqueta.lowercase()}" else "Mostrar el código QR"
+    val boton: @Composable (Modifier) -> Unit = { m ->
+        Row(
+            m
+                .heightIn(min = 40.dp)
+                .clip(RoundedCornerShape(MedidasComprador.RadioChip))
+                .background(Marca.Dorado.copy(alpha = 0.2f))
+                .padding(horizontal = Esp.S + Esp.Mini),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Mostrar QR", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita(), maxLines = 1)
+        }
+    }
+    val datos: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            if (etiqueta != null) Text(etiqueta, style = Tipo.Etiqueta, color = Marca.TintaSuave)
+            Text(t.ubicacion, style = Tipo.Secundario.seminegrita(), color = Marca.Tinta, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (!t.esUtilizable) Text(etiquetaEstado(t.status), color = Marca.Aviso, style = Tipo.Etiqueta.seminegrita())
+        }
+    }
+    Column(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clickable(role = Role.Button, onClickLabel = "Mostrar el código QR del boleto $numero", onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(role = Role.Button, onClickLabel = descripcion, onClick = onClick)
+            .padding(horizontal = Esp.M, vertical = Esp.S),
     ) {
-        Text(numero, fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Marca.TintaSuave)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(t.ubicacion, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Marca.Tinta, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!t.esUtilizable) Text(etiquetaEstado(t.status), color = Marca.Aviso, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        }
-        t.buyerType?.let {
-            EtiquetaTipo(it)
-            Spacer(Modifier.width(8.dp))
-        }
-        if (t.esUtilizable && !pasado) {
-            Row(
-                Modifier
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(MedidasComprador.RadioChip))
-                    .background(Marca.Dorado.copy(alpha = 0.2f))
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Mostrar QR", color = Marca.DoradoSuave, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (grande) {
+            datos(Modifier.fillMaxWidth())
+            t.buyerType?.let { Box(Modifier.padding(top = Esp.Mini)) { EtiquetaTipo(it) } }
+            if (mostrarQr) boton(Modifier.fillMaxWidth().padding(top = Esp.S))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                datos(Modifier.weight(1f))
+                t.buyerType?.let {
+                    EtiquetaTipo(it)
+                    Spacer(Modifier.width(Esp.S))
+                }
+                if (mostrarQr) boton(Modifier)
             }
         }
     }
 }
 
-/** Línea punteada vertical con muescas arriba y abajo, como el corte de un boleto. */
+/** Línea punteada vertical con muesca arriba y abajo, como el corte de un boleto. */
 @Composable
 private fun Perforacion() {
     Canvas(Modifier.width(14.dp).fillMaxHeight()) {
@@ -473,8 +490,9 @@ private fun Perforacion() {
             strokeWidth = 2.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx())),
         )
-        // Muesca de arriba: del color de la pantalla. Abajo el corte ya no toca el borde (siguen las filas).
+        // Las dos muescas del corte, del color de la pantalla: una en cada extremo de la línea.
         drawCircle(Marca.Fondo, radius = 7.dp.toPx(), center = Offset(centro, 0f))
+        drawCircle(Marca.Fondo, radius = 7.dp.toPx(), center = Offset(centro, size.height))
     }
 }
 
@@ -484,9 +502,8 @@ internal fun EtiquetaTipo(tipo: String) {
     Surface(shape = RoundedCornerShape(6.dp), color = Marca.Dorado.copy(alpha = 0.18f)) {
         Text(
             tipo,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = Esp.S, vertical = 2.dp),
+            style = Tipo.Etiqueta.seminegrita(),
             color = Marca.DoradoSuave,
         )
     }

@@ -2,7 +2,6 @@ package mx.boletera.mobile.ui.admin
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -60,7 +59,8 @@ internal fun lineasDeComparacion(d: HoyAdmin): List<LineaComparacion> {
             }
             ayer.ventas > 0.0 ->
                 l += LineaComparacion("Ayer a esta hora llevaba ${FormatoEquipo.pesos(ayer.ventas)}", Tono.NEUTRO)
-            else -> l += LineaComparacion("Ayer a esta hora no había ventas", Tono.NEUTRO)
+            // Con hoy también en cero «ayer no había ventas» solo repite el cero: se calla.
+            d.ventasHoy > 0.0 -> l += LineaComparacion("Ayer a esta hora no había ventas", Tono.NEUTRO)
         }
     }
     val semana = d.semanaPasada
@@ -220,12 +220,16 @@ private fun EncabezadoHoy(hoy: Carga<HoyAdmin>, nombre: String?, organizacion: S
     }
 }
 
+/** ¿Todavía no se vende nada hoy? Entonces la tarjeta no repite ceros ni dibuja 24 barras vacías. */
+internal fun sinVentasHoy(d: HoyAdmin): Boolean = d.ventasHoy <= 0.0 && d.ordenesHoy == 0 && !d.hayVentasEnLaGrafica
+
 /** La tarjeta negra: «Vendido hoy» (toca para ver esas órdenes), boletos, comparación a la misma hora y las 24 horas. */
 @Composable
 private fun TarjetaVendidoHoy(d: HoyAdmin, onClick: () -> Unit) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(Radio.Tarjeta)
     val apagado = piel.sobreDestacado.copy(alpha = 0.72f)
+    val sinVentas = sinVentasHoy(d)
     Column(
         Modifier
             .fillMaxWidth()
@@ -239,18 +243,25 @@ private fun TarjetaVendidoHoy(d: HoyAdmin, onClick: () -> Unit) {
             Verlo("Ver órdenes", OroHoy)
         }
         Cifra(FormatoEquipo.pesos(d.ventasHoy), 48.sp, Color.White, Modifier.padding(top = Esp.Mini))
-        Texto(
-            "${FormatoEquipo.boletos(d.boletosHoy)} · ${cuantos(d.ordenesHoy, "orden", "órdenes")}",
-            color = piel.sobreDestacado,
-            peso = FontWeight.Medium,
-            tabular = true,
-            modifier = Modifier.padding(top = Esp.Mini),
-        )
-        Spacer(Modifier.height(Esp.S))
-        if (d.ventasHoy <= 0.0) {
-            Texto("Todavía no hay ventas hoy", color = apagado, tam = 14.sp)
+        if (sinVentas) {
+            // Una frase en lugar de «0 boletos · 0 órdenes» y una gráfica vacía.
+            Texto(
+                "Todavía no hay ventas hoy. En cuanto entre la primera orden la verás aquí.",
+                color = piel.sobreDestacado,
+                modifier = Modifier.padding(top = Esp.Mini),
+            )
+        } else {
+            Texto(
+                "${FormatoEquipo.boletos(d.boletosHoy)} · ${cuantos(d.ordenesHoy, "orden", "órdenes")}",
+                color = piel.sobreDestacado,
+                peso = FontWeight.Medium,
+                tabular = true,
+                modifier = Modifier.padding(top = Esp.Mini),
+            )
         }
-        lineasDeComparacion(d).forEachIndexed { i, l ->
+        val lineas = lineasDeComparacion(d)
+        if (lineas.isNotEmpty()) Spacer(Modifier.height(Esp.S))
+        lineas.forEachIndexed { i, l ->
             Texto(
                 l.texto,
                 color = when (l.tono) {
@@ -264,25 +275,32 @@ private fun TarjetaVendidoHoy(d: HoyAdmin, onClick: () -> Unit) {
                 modifier = Modifier.padding(top = if (i == 0) 0.dp else 2.dp),
             )
         }
-        Spacer(Modifier.height(Esp.M))
-        BarrasPorHora(
-            valores = d.ventasPorHora,
-            horaActual = d.horaActual,
-            color = OroHoy,
-            pista = piel.sobreDestacado.copy(alpha = 0.22f),
-            modifier = Modifier.height(64.dp),
-        )
-        Spacer(Modifier.height(Esp.S))
-        // El eje es fijo: 24 horas, de la medianoche a las 11 de la noche.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf("12 a. m.", "6 a. m.", "12 p. m.", "6 p. m.", "11 p. m.").forEach {
-                Texto(it, color = apagado, tam = 12.sp, maxLineas = 1)
+        if (!sinVentas) {
+            Spacer(Modifier.height(Esp.M))
+            BarrasPorHora(
+                valores = d.ventasPorHora,
+                horaActual = d.horaActual,
+                color = OroHoy,
+                pista = piel.sobreDestacado.copy(alpha = 0.22f),
+                modifier = Modifier.height(64.dp),
+            )
+            Spacer(Modifier.height(Esp.S))
+            // El eje es fijo: 24 horas, de la medianoche a las 11 de la noche.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                listOf("12 a. m.", "6 a. m.", "12 p. m.", "6 p. m.", "11 p. m.").forEach {
+                    Texto(it, color = apagado, tam = 12.sp, maxLineas = 1)
+                }
             }
         }
     }
 }
 
-/** Alerta ámbar: el evento que más se atrasó, y cuántos más van igual. Dice «Ver» para que se sepa que se toca. */
+/** Lo que dice la alerta: sin «va en 67 %.» huérfano (los números se quedan pegados a su palabra). */
+internal fun textoDeAlerta(real: Int, esperado: Int, otras: Int): String =
+    "Lleva $real\u00A0% vendido y por la fecha debería ir en\u00A0$esperado\u00A0%." +
+        if (otras > 0) " Y $otras\u00A0más van igual." else ""
+
+/** Aviso del evento que más se atrasó, y cuántos más van igual. Dice «Ver» para que se sepa que se toca. */
 @Composable
 private fun AlertaDeRitmo(peor: EventoVista?, ritmo: RitmoEvento, otras: Int, onAbrir: (String) -> Unit) {
     val piel = LocalPiel.current
@@ -290,34 +308,34 @@ private fun AlertaDeRitmo(peor: EventoVista?, ritmo: RitmoEvento, otras: Int, on
     val titulo = peor?.titulo ?: ritmo.titulo
     val real = peor?.porcentaje ?: FormatoEquipo.porcentaje(ritmo.ritmoReal * 100.0)
     val esperado = FormatoEquipo.porcentaje(ritmo.ritmoEsperado * 100.0)
+    val tinta = colorDeTextoSobreTinte(piel.aviso, piel.oscura)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(forma)
-            .background(piel.aviso.copy(alpha = 0.14f), forma)
-            .border(1.dp, piel.aviso, forma)
+            // Un fondo suave del color del aviso y nada más: el borde grueso la hacía pesada para un aviso.
+            .background(piel.aviso.copy(alpha = 0.12f), forma)
             .clickable(role = Role.Button) { onAbrir(ritmo.id) }
             .heightIn(min = 72.dp)
             .padding(Esp.M),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = colorDeTextoSobreTinte(piel.aviso, piel.oscura), modifier = Modifier.size(28.dp))
+        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = tinta, modifier = Modifier.size(28.dp))
         Spacer(Modifier.width(Esp.S + 4.dp))
         Column(Modifier.weight(1f)) {
             Texto(
-                if (ritmo.riesgo == mx.boletera.mobile.data.Riesgo.CRITICO) "$titulo va muy atrasado" else "$titulo va atrasado",
+                sinHuerfano(if (ritmo.riesgo == mx.boletera.mobile.data.Riesgo.CRITICO) "$titulo va muy atrasado" else "$titulo va atrasado"),
                 peso = FontWeight.Bold,
                 maxLineas = 2,
             )
             Texto(
-                "Lleva ${FormatoEquipo.pctTexto(real)} vendido y por la fecha debería ir en ${FormatoEquipo.pctTexto(esperado)}." +
-                    if (otras > 0) " Y $otras más van igual." else "",
+                textoDeAlerta(real, esperado, otras),
                 tam = 14.sp,
                 tabular = true,
             )
         }
         Spacer(Modifier.width(Esp.S))
-        Verlo("Ver", colorDeTextoSobreTinte(piel.aviso, piel.oscura))
+        Verlo("Ver", tinta)
     }
 }
 
@@ -354,11 +372,6 @@ private fun ProximosEventos(
                 )
             }
         } else {
-            Texto(
-                "La raya en la barra es hasta dónde debería ir por la fecha.",
-                tam = 14.sp,
-                color = piel.tintaSuave,
-            )
             lista.take(5).forEach { e ->
                 TarjetaEvento(e, ahora, mostrarLugar = false) { onAbrir(e.id) }
             }

@@ -19,7 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material3.*
@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,13 +50,22 @@ import kotlinx.coroutines.delay
 import mx.boletera.mobile.crypto.RotatingTicketCode
 import mx.boletera.mobile.data.WalletEvent
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.CartelEvento
+import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.MedidasComprador
-import mx.boletera.mobile.ui.comprador.Tnum
+import mx.boletera.mobile.ui.comprador.escalaDeLetra
 import mx.boletera.mobile.ui.comprador.VisualEvento
 import mx.boletera.mobile.ui.comprador.celdasBoleto
 import mx.boletera.mobile.ui.comprador.diaYHora
+import mx.boletera.mobile.ui.comprador.etiquetaBoleto
 import mx.boletera.mobile.ui.comprador.recintoCorto
+import mx.boletera.mobile.ui.comun.Alto
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.tnum
 
 private val Papel = Color(0xFFF5F2EB)
 private val TintaPapel = Color(0xFF111111)
@@ -111,47 +119,84 @@ fun TicketScreen(
 
     val pager = rememberPagerState(initialPage = indiceInicial.coerceIn(0, (boletos.size - 1).coerceAtLeast(0))) { boletos.size }
     val actual = boletos.getOrNull(pager.currentPage) ?: boletos.firstOrNull() ?: return
+    val escala = escalaDeLetra()
+    // Con letra ampliada las acciones van dentro de la página, tras el QR: nada fijo le quita lugar al código.
+    val accionesEnPagina = Adaptable.accionesEnPagina(escala)
+    val acciones: @Composable (WalletTicket) -> Unit = { b ->
+        BarraAcciones(b, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier)
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Marca.Fondo)) {
         val horizontal = maxWidth > maxHeight
         if (horizontal) {
-            Row(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(0.5f).fillMaxHeight()) {
-                    BarraSuperior(pager.currentPage + 1, boletos.size, onVolver, onReenviar, resendBusy)
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                        EncabezadoBoleto(evento, visual, actual, titularFallback, sincronizada, redondeoInferior = true)
-                    }
-                    Mensajes(aviso, error)
-                    BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
-                HorizontalPager(state = pager, modifier = Modifier.weight(0.5f).fillMaxHeight(), key = { boletos[it].id }) { i ->
-                    val b = boletos[i]
-                    BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                        if (b.esUtilizable) {
-                            val lado = minOf(maxWidth, maxHeight - 64.dp).coerceIn(140.dp, 300.dp)
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                BloqueQr(evento, b, lado, tintaTexto = Marca.Tinta)
-                                Text(b.code, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = Marca.TintaSuave)
+            ContenidoCentrado {
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(0.5f).fillMaxHeight()) {
+                        BarraSuperior(pager.currentPage + 1, boletos.size, onVolver, onReenviar, resendBusy)
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen)) {
+                            EncabezadoBoleto(evento, visual, actual, titularFallback, sincronizada, redondeoInferior = true)
+                            if (accionesEnPagina) {
+                                Spacer(Modifier.height(Esp.S + Esp.Mini))
+                                acciones(actual)
+                                Mensajes(aviso, error)
+                                Spacer(Modifier.height(Esp.S + Esp.Mini))
                             }
-                        } else {
-                            EstadoNoUtilizable(b.status, b.ubicacion, Modifier.clip(RoundedCornerShape(22.dp)).background(Papel))
+                        }
+                        if (!accionesEnPagina) {
+                            Mensajes(aviso, error)
+                            BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S))
+                        }
+                    }
+                    HorizontalPager(state = pager, modifier = Modifier.weight(0.5f).fillMaxHeight(), key = { boletos[it].id }) { i ->
+                        val b = boletos[i]
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val alto = maxHeight
+                            val ancho = maxWidth
+                            Column(
+                                Modifier.fillMaxWidth().heightIn(min = alto).verticalScroll(rememberScrollState()).padding(Esp.M),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                if (b.esUtilizable) {
+                                    // El QR nunca baja de 140 dp; el código y la cuenta atrás van debajo y, si no caben, se desplaza.
+                                    val lado = minOf(ancho - Esp.XL, alto - (96f * escala.coerceAtLeast(1f)).dp).coerceIn(140.dp, 300.dp)
+                                    BloqueQr(evento, b, lado, tintaTexto = Marca.Tinta)
+                                    Spacer(Modifier.height(Esp.S))
+                                    CodigoBoleto(b.code, Marca.TintaSuave)
+                                } else {
+                                    EstadoNoUtilizable(b.status, b.ubicacion, Modifier.clip(RoundedCornerShape(22.dp)).background(Papel))
+                                }
+                            }
                         }
                     }
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize()) {
-                BarraSuperior(pager.currentPage + 1, boletos.size, onVolver, onReenviar, resendBusy)
-                HorizontalPager(
-                    state = pager,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    pageSpacing = 12.dp,
-                    key = { boletos[it].id },
-                ) { i ->
-                    PaginaRetrato(evento, boletos[i], visual, sincronizada, titularFallback)
+            // En tableta vertical la página se centra con tope de ancho (640 dp): el QR no se queda perdido en un mar de papel.
+            ContenidoCentrado(maximo = Adaptable.AnchoForma) {
+                Column(Modifier.fillMaxSize()) {
+                    BarraSuperior(pager.currentPage + 1, boletos.size, onVolver, onReenviar, resendBusy)
+                    HorizontalPager(
+                        state = pager,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        pageSpacing = Esp.S + Esp.Mini,
+                        key = { boletos[it].id },
+                    ) { i ->
+                        PaginaRetrato(
+                            evento, boletos[i], visual, sincronizada, titularFallback,
+                            enPagina = if (accionesEnPagina) {
+                                {
+                                    acciones(boletos[i])
+                                    Mensajes(aviso, error)
+                                }
+                            } else null,
+                        )
+                    }
+                    if (!accionesEnPagina) {
+                        Mensajes(aviso, error)
+                        BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + 2.dp))
+                    }
                 }
-                Mensajes(aviso, error)
-                BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier.padding(horizontal = MedidasComprador.MargenH, vertical = 10.dp))
             }
         }
     }
@@ -161,22 +206,24 @@ fun TicketScreen(
 
 @Composable
 private fun BarraSuperior(indice: Int, total: Int, onVolver: () -> Unit, onReenviar: (() -> Unit)?, resendBusy: Boolean) {
-    var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onVolver, modifier = Modifier.size(48.dp)) {
+    // La flecha cae en el margen de siempre (16 dp menos los 16 dp de aire del botón), igual que en TopBarBT.
+    Row(
+        Modifier.fillMaxWidth().padding(start = Adaptable.Margen - 16.dp, end = Adaptable.Margen - 12.dp, top = Esp.Mini, bottom = Esp.Mini),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onVolver, modifier = Modifier.size(Alto.Toque)) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = Marca.Tinta)
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                if (total > 1) "Boleto $indice de $total" else "Tu boleto",
-                style = Tnum,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                etiquetaBoleto(indice, total),
+                style = Tipo.Cuerpo.seminegrita().tnum(),
                 color = Marca.Tinta,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )
             if (total > 1) {
-                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.padding(top = Esp.Mini), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(total) { i ->
                         Box(
                             Modifier
@@ -187,16 +234,14 @@ private fun BarraSuperior(indice: Int, total: Int, onVolver: () -> Unit, onReenv
                 }
             }
         }
-        Box(Modifier.size(48.dp)) {
+        // Una sola opción: va como botón a la vista y no escondida en un menú de tres puntos (C-m8).
+        Box(Modifier.size(Alto.Toque)) {
             if (onReenviar != null) {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Más opciones", tint = Marca.Tinta)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (resendBusy) "Enviando…" else "Reenviar a mi correo") },
-                        enabled = !resendBusy,
-                        onClick = { menu = false; onReenviar() },
+                IconButton(onClick = onReenviar, enabled = !resendBusy, modifier = Modifier.size(Alto.Toque)) {
+                    Icon(
+                        Icons.Outlined.Email,
+                        contentDescription = if (resendBusy) "Enviando a tu correo" else "Reenviar a mi correo",
+                        tint = if (resendBusy) Marca.Borde else Marca.Tinta,
                     )
                 }
             }
@@ -213,42 +258,84 @@ private fun PaginaRetrato(
     visual: VisualEvento,
     sincronizada: Boolean,
     titularFallback: String?,
+    /** Con letra ampliada: las acciones y los avisos entran a la página, después de la tarjeta. */
+    enPagina: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     // Con letra grande las partes de texto crecen y el QR cede: nunca baja de 160 dp (se lee en la puerta).
     val escala = maxOf(1f, LocalDensity.current.fontScale)
+    val qrPrimero = enPagina != null && boleto.esUtilizable
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val reservado = (RESERVADO_RETRATO * escala).dp
-        val lado = minOf(maxWidth - 80.dp, maxHeight - reservado).coerceIn(160.dp, 300.dp)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MedidasComprador.MargenH)) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Papel)) {
-                EncabezadoCartel(evento, visual, tamano = 26)
-                if (boleto.esUtilizable) {
-                    CeldasBoleto(boleto)
-                    CortePunteado()
-                    Column(
-                        Modifier.fillMaxWidth().padding(start = MedidasComprador.MargenH, end = MedidasComprador.MargenH, top = 6.dp, bottom = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BloqueQr(evento, boleto, lado)
-                        LineaTitular(boleto, titularFallback, sincronizada)
-                        Text(boleto.code, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = SuavePapel)
-                    }
-                } else {
-                    EstadoNoUtilizable(boleto.status, boleto.ubicacion)
+        val lado = if (qrPrimero) {
+            // QR arriba, sin nada encima: ocupa el ancho disponible (hasta 300 dp) y deja ver la cuenta atrás y el código.
+            minOf(maxWidth - Esp.XXL - Esp.M, maxHeight - (150f * escala).dp).coerceIn(160.dp, 300.dp)
+        } else {
+            minOf(maxWidth - 80.dp, maxHeight - reservado).coerceIn(160.dp, 300.dp)
+        }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen)) {
+            if (qrPrimero) {
+                // Letra grande: primero el QR con su cuenta atrás y su código, y debajo los datos del boleto.
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Papel).padding(vertical = Esp.M),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Esp.S),
+                ) {
+                    BloqueQr(evento, boleto, lado)
+                    CodigoBoleto(boleto.code, SuavePapel)
                 }
+                Spacer(Modifier.height(Esp.S + Esp.Mini))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Papel)) {
+                    EncabezadoCartel(evento, visual, grande = true)
+                    CeldasBoleto(boleto)
+                    Box(Modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen).padding(bottom = Esp.S + Esp.Mini)) {
+                        LineaTitular(boleto, titularFallback, sincronizada)
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Papel)) {
+                    EncabezadoCartel(evento, visual, grande = true)
+                    if (boleto.esUtilizable) {
+                        CeldasBoleto(boleto)
+                        CortePunteado()
+                        Column(
+                            Modifier.fillMaxWidth().padding(start = Adaptable.Margen, end = Adaptable.Margen, top = 6.dp, bottom = Esp.S + Esp.Mini),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            BloqueQr(evento, boleto, lado)
+                            // El código va pegado al QR (se lee en la puerta), antes que el titular.
+                            CodigoBoleto(boleto.code, SuavePapel)
+                            LineaTitular(boleto, titularFallback, sincronizada)
+                        }
+                    } else {
+                        EstadoNoUtilizable(boleto.status, boleto.ubicacion)
+                    }
+                }
+            }
+            if (enPagina != null) {
+                Spacer(Modifier.height(Esp.S + Esp.Mini))
+                enPagina()
             }
             Text(
                 "Una captura no sirve: el código cambia cada ${RotatingTicketCode.ROTATION_SECONDS} s.",
-                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().padding(vertical = Esp.S + Esp.Mini),
+                style = Tipo.Etiqueta,
                 color = Color(0xFF9A9388),
                 textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
+}
+
+/** El código del boleto, en Archivo con cifras parejas y un poco de aire entre letras: se lee o se teclea en la puerta. */
+@Composable
+private fun CodigoBoleto(codigo: String, color: Color) {
+    Text(
+        codigo,
+        style = Tipo.Secundario.tnum().seminegrita().copy(letterSpacing = 0.8.sp),
+        color = color,
+        textAlign = TextAlign.Center,
+    )
 }
 
 /** Alto, en dp, de todo lo que rodea al QR en la tarjeta (cartel, celdas, corte, cuenta atrás, titular, código, pie). */
@@ -257,7 +344,7 @@ private const val RESERVADO_RETRATO = 330f
 /* ── Piezas de la tarjeta ── */
 
 @Composable
-private fun EncabezadoCartel(evento: WalletEvent, visual: VisualEvento, tamano: Int) {
+private fun EncabezadoCartel(evento: WalletEvent, visual: VisualEvento, grande: Boolean) {
     Box(Modifier.fillMaxWidth()) {
         CartelEvento(visual.imagen, visual.tinta, Modifier.matchParentSize(), anchoPx = 900)
         Box(
@@ -265,23 +352,20 @@ private fun EncabezadoCartel(evento: WalletEvent, visual: VisualEvento, tamano: 
                 Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.40f), Color.Black.copy(alpha = 0.72f))),
             ),
         )
-        Column(Modifier.padding(horizontal = MedidasComprador.MargenH, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 evento.title,
-                fontFamily = Fuentes.Titulos,
-                fontWeight = FontWeight.Bold,
-                fontSize = tamano.sp,
-                lineHeight = (tamano + 2).sp,
+                // 24 sp en la tarjeta ancha y 20 sp en la de dos columnas: del lado de la escala, no de un número suelto.
+                style = if (grande) Tipo.Grande.copy(fontFamily = Fuentes.Titulos) else Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold),
                 color = Color(0xFFF5F2EB),
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 listOfNotNull(diaYHora(evento.startsAt).takeIf { it.isNotEmpty() }, recintoCorto(evento.venue)).joinToString(" · "),
-                style = Tnum,
-                fontSize = 13.sp,
+                style = Tipo.Secundario.tnum(),
                 color = Color(0xFFEDE3D3),
-                maxLines = 1,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -289,22 +373,24 @@ private fun EncabezadoCartel(evento: WalletEvent, visual: VisualEvento, tamano: 
 }
 
 /** Zona, fila y asiento (los que existan) en grande. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CeldasBoleto(boleto: WalletTicket) {
     val celdas = celdasBoleto(boleto.section, boleto.row, boleto.seatNumber, boleto.gate, boleto.buyerType)
-    Row(Modifier.fillMaxWidth().padding(horizontal = MedidasComprador.MargenH, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Con letra grande las celdas (Zona, Fila, Asiento) bajan a otro renglón en vez de apretarse y cortarse.
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
+        horizontalArrangement = Arrangement.spacedBy(Esp.M),
+        verticalArrangement = Arrangement.spacedBy(Esp.S),
+    ) {
         celdas.forEach { (etiqueta, valor) ->
-            Column(Modifier.weight(1f)) {
-                Text(etiqueta, fontSize = 12.sp, color = SuavePapel)
+            Column {
+                Text(etiqueta, style = Tipo.Etiqueta, color = SuavePapel)
                 Text(
                     valor,
                     modifier = Modifier.padding(top = 2.dp),
-                    style = Tnum,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = Tipo.Subtitulo.tnum().negrita(),
                     color = TintaPapel,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -323,11 +409,9 @@ private fun LineaTitular(boleto: WalletTicket, titularFallback: String?, sincron
     )
     Text(
         (listOfNotNull(titular) + extras + (if (sincronizada) "funciona sin señal" else "sin conexión, copia guardada")).joinToString(" · "),
-        fontSize = 13.sp,
+        style = Tipo.Secundario,
         color = if (sincronizada) SuavePapel else Color(0xFF8A5A00),
         textAlign = TextAlign.Center,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -342,10 +426,10 @@ private fun EncabezadoBoleto(
     redondeoInferior: Boolean,
 ) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (redondeoInferior) 22.dp else 0.dp)).background(Papel)) {
-        EncabezadoCartel(evento, visual, tamano = 22)
+        EncabezadoCartel(evento, visual, grande = false)
         if (boleto.esUtilizable) {
             CeldasBoleto(boleto)
-            Box(Modifier.fillMaxWidth().padding(horizontal = MedidasComprador.MargenH).padding(bottom = 12.dp)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen).padding(bottom = Esp.S + Esp.Mini)) {
                 LineaTitular(boleto, titularFallback, sincronizada)
             }
         } else {
@@ -358,6 +442,7 @@ private fun EncabezadoBoleto(
  * El QR blanco con su cuenta atrás. Lleva su propio reloj (cada 200 ms): solo se redibuja este bloque,
  * no la pantalla entera.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BloqueQr(evento: WalletEvent, boleto: WalletTicket, lado: Dp, tintaTexto: Color = Color(0xFF3D362D)) {
     var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -376,7 +461,7 @@ private fun BloqueQr(evento: WalletEvent, boleto: WalletTicket, lado: Dp, tintaT
         targetValue = restanteMs / (RotatingTicketCode.ROTATION_SECONDS * 1000f),
         label = "cuenta-atras",
     )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Esp.S)) {
         Box(Modifier.size(lado).background(Color.White, RoundedCornerShape(8.dp)).padding(8.dp)) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
@@ -387,7 +472,11 @@ private fun BloqueQr(evento: WalletEvent, boleto: WalletTicket, lado: Dp, tintaT
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // La barra y el texto en un renglón; con letra grande el texto baja y la barra queda encima (FlowRow).
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Esp.S + 2.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(Esp.Mini),
+        ) {
             LinearProgressIndicator(
                 progress = { progreso },
                 modifier = Modifier.width(120.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
@@ -398,8 +487,7 @@ private fun BloqueQr(evento: WalletEvent, boleto: WalletTicket, lado: Dp, tintaT
             )
             Text(
                 "Cambia en ${(restanteMs / 1000) + 1} s",
-                style = Tnum,
-                fontSize = 14.sp,
+                style = Tipo.Secundario.tnum(),
                 color = tintaTexto,
             )
         }
@@ -426,10 +514,10 @@ private fun CortePunteado() {
 @Composable
 private fun Mensajes(aviso: String?, error: String?) {
     aviso?.let {
-        Text(it, color = Marca.Exito, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = MedidasComprador.MargenH, vertical = 4.dp), maxLines = 2)
+        Text(it, color = Marca.Exito, style = Tipo.Secundario, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen, vertical = Esp.Mini))
     }
     error?.let {
-        Text(it, color = Marca.Peligro, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = MedidasComprador.MargenH, vertical = 4.dp), maxLines = 2)
+        Text(it, color = Marca.Peligro, style = Tipo.Secundario, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen, vertical = Esp.Mini))
     }
 }
 
@@ -448,19 +536,42 @@ private fun BarraAcciones(
     onDescargarPdf: ((WalletTicket) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Accion("Transferir", Icons.AutoMirrored.Outlined.ArrowForward, boleto.esUtilizable, Modifier.weight(1f)) { onTransferir(boleto) }
-        Accion("Vender", Icons.Outlined.Sell, boleto.esUtilizable, Modifier.weight(1f)) { onVender(boleto) }
+    val renglones = Adaptable.renglonesDeAcciones(escalaDeLetra())
+    val transferir: @Composable (Modifier) -> Unit = { m ->
+        Accion("Transferir", Icons.AutoMirrored.Outlined.ArrowForward, boleto.esUtilizable, m) { onTransferir(boleto) }
+    }
+    val vender: @Composable (Modifier) -> Unit = { m ->
+        Accion("Vender", Icons.Outlined.Sell, boleto.esUtilizable, m) { onVender(boleto) }
+    }
+    val pdf: @Composable (Modifier) -> Unit = { m ->
         Accion(
             if (pdfBusy) "…" else "PDF",
             Icons.Outlined.FileDownload,
             onDescargarPdf != null && !pdfBusy,
-            Modifier.weight(1f),
+            m,
             descripcion = "Descargar PDF",
         ) { onDescargarPdf?.invoke(boleto) }
     }
+    when (renglones) {
+        // Letra normal: las tres en un renglón.
+        1 -> Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S + 2.dp)) {
+            transferir(Modifier.weight(1f)); vender(Modifier.weight(1f)); pdf(Modifier.weight(1f))
+        }
+        // Letra ampliada: Transferir y Vender arriba, PDF a lo ancho debajo. Ningún texto se parte.
+        2 -> Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                transferir(Modifier.weight(1f)); vender(Modifier.weight(1f))
+            }
+            pdf(Modifier.fillMaxWidth())
+        }
+        // Letra muy grande: una por renglón, a lo ancho.
+        else -> Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+            transferir(Modifier.fillMaxWidth()); vender(Modifier.fillMaxWidth()); pdf(Modifier.fillMaxWidth())
+        }
+    }
 }
 
+/** Botón de acción de Mi boleto: alto mínimo de 56 dp (crece con la letra), ícono y texto en hasta dos renglones. */
 @Composable
 private fun Accion(
     texto: String,
@@ -472,20 +583,20 @@ private fun Accion(
 ) {
     Row(
         modifier
-            .height(MedidasComprador.AltoBoton)
+            .heightIn(min = Alto.Boton)
             .alpha(if (habilitada) 1f else 0.4f)
             .clip(RoundedCornerShape(MedidasComprador.RadioBoton))
             .background(Color(0xFF111111))
             .border(1.dp, Marca.Dorado.copy(alpha = 0.6f), RoundedCornerShape(MedidasComprador.RadioBoton))
             .semantics(mergeDescendants = true) { contentDescription = descripcion }
             .clickable(enabled = habilitada, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = Esp.S + 2.dp, vertical = Esp.S),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icono, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
-        Text(texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Marca.Tinta, maxLines = 1)
+        Text(texto, style = Tipo.Secundario.seminegrita(), color = Marca.Tinta, textAlign = TextAlign.Center)
     }
 }
 
@@ -499,12 +610,12 @@ private fun EstadoNoUtilizable(status: String, ubicacion: String, modifier: Modi
         else -> "No disponible" to "Este boleto no está activo ($status)."
     }
     Column(
-        modifier.fillMaxWidth().padding(24.dp),
+        modifier.fillMaxWidth().padding(Esp.L),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(titulo, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TintaPapel)
-        Text(detalle, fontSize = 14.sp, color = SuavePapel, textAlign = TextAlign.Center)
-        Text(ubicacion, fontSize = 14.sp, color = SuavePapel)
+        Text(titulo, style = Tipo.Subtitulo.negrita(), color = TintaPapel)
+        Text(detalle, style = Tipo.Secundario, color = SuavePapel, textAlign = TextAlign.Center)
+        Text(ubicacion, style = Tipo.Secundario, color = SuavePapel)
     }
 }

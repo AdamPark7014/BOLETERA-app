@@ -2,9 +2,11 @@ package mx.boletera.mobile.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.net.URLEncoder
 import java.text.Normalizer
 
@@ -238,9 +240,25 @@ private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 /** Cuánto vive en memoria lo que se compara contra otros días: cambia poco y cada lectura pesa en el servidor. */
 private const val VIGENCIA_COMPARATIVOS_MS = 5 * 60 * 1000L
 
-class AdminApi(private val api: ApiClient) {
+class AdminApi(
+    private val api: ApiClient,
+    /** Solo en depuración: un estado a forzar en cada lectura (ver [EstadoSimulado]); en la tienda siempre es null. */
+    private val simulado: () -> EstadoSimulado? = { null },
+) {
 
     private var comparativosGuardados: Triple<Long, Corte?, Corte?>? = null
+
+    /** Si se pidió simular un estado, lo provoca como lo haría la red real; si no, no hace nada. */
+    private suspend fun simular() {
+        when (simulado()) {
+            null -> Unit
+            EstadoSimulado.CARGANDO -> awaitCancellation()
+            EstadoSimulado.SIN_SENAL -> throw IOException("Sin señal (simulado)")
+            EstadoSimulado.SESION_VENCIDA -> throw ApiException(401, "Sesión vencida (simulada)")
+            EstadoSimulado.SIN_PERMISO -> throw ApiException(403, "Sin permiso (simulado)")
+            EstadoSimulado.ERROR -> throw ApiException(500, "Error del servidor (simulado)")
+        }
+    }
 
     /**
      * Ventas y boletos de hoy y su comparación contra ayer y contra el mismo día de la semana pasada,
@@ -248,6 +266,7 @@ class AdminApi(private val api: ApiClient) {
      * guardadas 5 minutos). Si una comparación falla, Hoy se enseña igual, sin ella.
      */
     suspend fun hoy(ahora: Long = System.currentTimeMillis()): HoyAdmin = coroutineScope {
+        simular()
         val base = async { parseHoyAdmin(api.get(rutaEjecutivo(FormatoEquipo.inicioDelDiaMxMs(ahora), ahora)), ahora) }
         val guardado = comparativosGuardados
         val comparativos = if (guardado != null && ahora - guardado.first in 0 until VIGENCIA_COMPARATIVOS_MS) {
@@ -288,25 +307,35 @@ class AdminApi(private val api: ApiClient) {
 
     /** Avance y riesgo de los eventos que aún no empiezan (`metrics/events/sales-pace`). */
     suspend fun ritmo(ahora: Long = System.currentTimeMillis()): List<RitmoEvento> {
+        simular()
         val desde = FormatoEquipo.inicioDelDiaMx(ahora)
         return parseRitmo(api.get("metrics/events/sales-pace?from=${enc(desde)}"))
     }
 
-    suspend fun eventos(): List<EventoLista> = parseEventos(api.get("promoter/events"))
+    suspend fun eventos(): List<EventoLista> {
+        simular()
+        return parseEventos(api.get("promoter/events"))
+    }
 
-    suspend fun resumen(eventId: String): ResumenEvento =
-        parseResumen(api.get("promoter/events/${enc(eventId)}/summary"))
+    suspend fun resumen(eventId: String): ResumenEvento {
+        simular()
+        return parseResumen(api.get("promoter/events/${enc(eventId)}/summary"))
+    }
 
     /**
      * Una página de órdenes con filtros. El servidor filtra y pagina; lo que un servidor viejo no entiende
      * se filtra aquí (ver [aplicarFiltrosLocales]).
      */
     suspend fun ordenes(filtro: FiltroOrdenes, cursor: String? = null): PaginaOrdenes {
+        simular()
         val pagina = parsePaginaOrdenes(api.get(rutaOrdenes(filtro, cursor)))
         return pagina.copy(ordenes = aplicarFiltrosLocales(pagina.ordenes, filtro, pagina.aplicados))
     }
 
-    suspend fun orden(id: String): OrdenDetalle = parseOrdenDetalle(api.get("admin/orders/${enc(id)}"))
+    suspend fun orden(id: String): OrdenDetalle {
+        simular()
+        return parseOrdenDetalle(api.get("admin/orders/${enc(id)}"))
+    }
 
     /** Manda otra vez el correo con los boletos al comprador. */
     suspend fun reenviarBoletos(id: String) {

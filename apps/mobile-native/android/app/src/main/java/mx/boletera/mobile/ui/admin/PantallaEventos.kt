@@ -1,17 +1,16 @@
 package mx.boletera.mobile.ui.admin
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,6 +73,8 @@ internal fun EventosPantalla(
     ritmo: List<RitmoEvento>,
     lista: LazyListState,
     onAbrir: (String) -> Unit,
+    /** El evento abierto en el panel de al lado (tableta): su tarjeta lleva el borde marcado. */
+    elegido: String? = null,
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
@@ -115,11 +116,9 @@ internal fun EventosPantalla(
                                         etiqueta = "Buscar evento o sede",
                                         teclado = KeyboardOptions(imeAction = ImeAction.Search),
                                         acciones = KeyboardActions(onSearch = {}),
+                                        iconoInicial = Icons.Outlined.Search,
                                     )
-                                    Row(
-                                        Modifier.horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(Esp.S),
-                                    ) {
+                                    FilaDeChips {
                                         VistaEventos.entries.forEachIndexed { i, v ->
                                             ChipFiltro(v.etiqueta, activo = i == vistaIdx, onClick = { vistaIdx = i })
                                         }
@@ -143,7 +142,10 @@ internal fun EventosPantalla(
                             val buscados = if (q.isEmpty()) todos else todos.filter {
                                 sinAcentosEquipo(it.titulo).contains(q) || sinAcentosEquipo(it.lugar).contains(q)
                             }
-                            val (proximos, pasados) = separarPorFecha(buscados, ahora, { it.empieza }, { it.terminado })
+                            val (proximosYBorradores, pasados) = separarPorFecha(buscados, ahora, { it.empieza }, { it.terminado })
+                            // Un borrador no está a la venta: va aparte y no se mezcla con los eventos que sí corren.
+                            val borradores = proximosYBorradores.filter { it.estado == "DRAFT" }
+                            val proximos = proximosYBorradores.filter { it.estado != "DRAFT" }
                             val verProximos = when (vista) {
                                 VistaEventos.TODOS, VistaEventos.PROXIMOS -> proximos
                                 VistaEventos.ATRASADOS -> proximos.filter {
@@ -151,8 +153,9 @@ internal fun EventosPantalla(
                                 }
                                 VistaEventos.PASADOS -> emptyList()
                             }
+                            val verBorradores = if (vista == VistaEventos.TODOS || vista == VistaEventos.PROXIMOS) borradores else emptyList()
                             val verPasados = if (vista == VistaEventos.TODOS || vista == VistaEventos.PASADOS) pasados else emptyList()
-                            if (verProximos.isEmpty() && verPasados.isEmpty()) {
+                            if (verProximos.isEmpty() && verBorradores.isEmpty() && verPasados.isEmpty()) {
                                 item {
                                     Carta {
                                         EstadoVacio(
@@ -165,16 +168,23 @@ internal fun EventosPantalla(
                                     }
                                 }
                             }
-                            if (verProximos.isNotEmpty()) {
-                                item(key = "t-proximos") { Encabezado("Próximos · ${verProximos.size}") }
-                                items(verProximos, key = { it.id }) { ev ->
-                                    TarjetaEvento(ev, ahora, mostrarLugar = true) { onAbrir(ev.id) }
+                            // Con muchos eventos, un encabezado por «próximos 7 días» y por mes: 32 tarjetas seguidas no se leen.
+                            agruparProximos(verProximos, ahora).forEach { g ->
+                                item(key = "t-${g.titulo}") { Encabezado("${g.titulo} · ${g.eventos.size}") }
+                                items(g.eventos, key = { it.id }) { ev ->
+                                    TarjetaEvento(ev, ahora, mostrarLugar = true, resaltada = ev.id == elegido) { onAbrir(ev.id) }
+                                }
+                            }
+                            if (verBorradores.isNotEmpty()) {
+                                item(key = "t-borradores") { Encabezado("Borradores · ${verBorradores.size}") }
+                                items(verBorradores, key = { it.id }) { ev ->
+                                    TarjetaEvento(ev, ahora, mostrarLugar = true, resaltada = ev.id == elegido) { onAbrir(ev.id) }
                                 }
                             }
                             if (verPasados.isNotEmpty()) {
                                 item(key = "t-pasados") { Encabezado("Pasados · ${verPasados.size}") }
                                 items(verPasados, key = { it.id }) { ev ->
-                                    TarjetaEvento(ev, ahora, mostrarLugar = true) { onAbrir(ev.id) }
+                                    TarjetaEvento(ev, ahora, mostrarLugar = true, resaltada = ev.id == elegido) { onAbrir(ev.id) }
                                 }
                             }
                         }
@@ -200,3 +210,34 @@ private fun Encabezado(texto: String) {
 internal fun cuandoDeEvento(empieza: String?, ahora: Long): String =
     listOf(FormatoEquipo.fechaEvento(empieza), FormatoEquipo.cuandoEmpieza(empieza, ahora))
         .filter { it.isNotBlank() }.joinToString(" · ")
+
+/** Un grupo de la lista de eventos: «Próximos 7 días», «Enero 2027»… */
+internal data class GrupoDeEventos(val titulo: String, val eventos: List<EventoVista>)
+
+/** Hasta cuántos eventos caben en una sola lista sin encabezados por periodo. */
+internal const val EVENTOS_SIN_GRUPOS = 6
+
+/** Los primeros días que se agrupan juntos. */
+internal const val DIAS_DE_LA_SEMANA = 7
+
+/**
+ * Agrupa los eventos que vienen (ya en orden de fecha) en «Próximos 7 días» y un grupo por mes; los que no
+ * traen fecha van al final. Con pocos eventos no se agrupa: un solo grupo «Próximos».
+ */
+internal fun agruparProximos(lista: List<EventoVista>, ahora: Long): List<GrupoDeEventos> {
+    if (lista.isEmpty()) return emptyList()
+    if (lista.size <= EVENTOS_SIN_GRUPOS) return listOf(GrupoDeEventos("Próximos", lista))
+    val grupos = LinkedHashMap<String, MutableList<EventoVista>>()
+    val sinFecha = mutableListOf<EventoVista>()
+    for (e in lista) {
+        val dias = FormatoEquipo.diasDeCalendarioHasta(e.empieza, ahora)
+        val clave = when {
+            dias == null -> null
+            dias < DIAS_DE_LA_SEMANA -> "Próximos 7 días"
+            else -> FormatoEquipo.mesYAnio(e.empieza)
+        }
+        if (clave == null) sinFecha += e else grupos.getOrPut(clave) { mutableListOf() } += e
+    }
+    val resultado = grupos.map { (titulo, eventos) -> GrupoDeEventos(titulo, eventos) }
+    return if (sinFecha.isEmpty()) resultado else resultado + GrupoDeEventos("Sin fecha", sinFecha)
+}

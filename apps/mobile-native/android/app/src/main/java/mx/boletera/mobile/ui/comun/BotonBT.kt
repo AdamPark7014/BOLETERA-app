@@ -77,7 +77,9 @@ fun BotonBT(
                 Icon(icono, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(Esp.S))
             }
-            Text(texto, style = Tipo.Cuerpo.seminegrita(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Con letra grande el texto baja a un segundo renglón y el botón crece (alto mínimo, no fijo):
+            // nunca se corta un precio ni un verbo (capataz r2, G-01).
+            Text(texto, style = Tipo.Cuerpo.seminegrita(), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 

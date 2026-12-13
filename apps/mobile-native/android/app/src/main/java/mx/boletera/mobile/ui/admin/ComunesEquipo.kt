@@ -9,6 +9,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +35,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -515,7 +520,8 @@ internal fun BarrasPorHora(
             }
             drawRoundRect(
                 color = when {
-                    futura -> pista.copy(alpha = 0.45f)
+                    // Las horas que faltan van más tenues que las pasadas sin venta, nunca más claras.
+                    futura -> pista.copy(alpha = pista.alpha * 0.45f)
                     v > 0.0 -> color
                     else -> pista
                 },
@@ -569,6 +575,37 @@ internal fun Anillo(
 }
 
 // ───────────────────────── Filtros ─────────────────────────
+
+/**
+ * Deja que un hijo se salga `margen` por cada lado del contenedor que lo acolcha: así una fila que se desplaza
+ * llega a la orilla de la pantalla (los chips no quedan cortados contra el margen) y arranca alineada al margen.
+ */
+internal fun Modifier.sangrarHorizontal(margen: Dp): Modifier = layout { medible, restricciones ->
+    val extra = (margen * 2).roundToPx()
+    val colocable = medible.measure(
+        restricciones.copy(
+            minWidth = restricciones.minWidth + extra,
+            maxWidth = if (restricciones.hasBoundedWidth) restricciones.maxWidth + extra else restricciones.maxWidth,
+        ),
+    )
+    layout(restricciones.maxWidth.coerceAtMost(colocable.width - extra), colocable.height) {
+        colocable.place(-extra / 2, 0)
+    }
+}
+
+/** Una fila de chips que se desplaza de lado y llega a la orilla de la pantalla. */
+@Composable
+internal fun FilaDeChips(modifier: Modifier = Modifier, contenido: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier
+            .sangrarHorizontal(Esp.Margen)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Esp.Margen),
+        horizontalArrangement = Arrangement.spacedBy(Esp.S),
+        verticalAlignment = Alignment.CenterVertically,
+        content = contenido,
+    )
+}
 
 /** Chip de filtro de 48 dp de alto: apagado dice qué se puede filtrar; prendido dice el valor elegido. */
 @Composable
@@ -704,7 +741,7 @@ internal fun AvisoDeActualizacion(error: ErrorEquipo, actualizadoMs: Long) {
     val hora = FormatoEquipo.horaLocal(actualizadoMs)
     val texto = when (error) {
         is ErrorEquipo.SinSenal -> "Sin señal. Mostrando lo último de las $hora."
-        is ErrorEquipo.SinPermiso -> error.mensaje
+        is ErrorEquipo.SinPermiso, is ErrorEquipo.SinSesion -> error.mensaje
         else -> "No se pudo actualizar. Mostrando lo último de las $hora."
     }
     Row(
@@ -733,49 +770,129 @@ internal data class DestinoEquipo(
     val iconoInactivo: Color = color,
 )
 
+/** Hasta cuánto crece la letra de la barra de abajo (el patrón de Material): más grande ya no cabe en una línea. */
+internal const val TOPE_LETRA_BARRA = 1.3f
+
+/** La escala de letra que usa la barra de navegación: la del sistema, con tope. */
+internal fun escalaDeLetraEnBarra(fontScale: Float): Float = fontScale.coerceAtMost(TOPE_LETRA_BARRA)
+
+/** Pone la letra del contenido con el tope de la barra, sin tocar las medidas en dp. */
+@Composable
+private fun conLetraAcotada(contenido: @Composable () -> Unit) {
+    val densidad = LocalDensity.current
+    val acotada = remember(densidad.density, densidad.fontScale) {
+        Density(densidad.density, escalaDeLetraEnBarra(densidad.fontScale))
+    }
+    CompositionLocalProvider(LocalDensity provides acotada, content = contenido)
+}
+
+@Composable
+private fun IconoDeDestino(d: DestinoEquipo, activo: Boolean) {
+    Box(
+        Modifier
+            .size(width = 64.dp, height = 32.dp)
+            .background(if (activo) d.color else Color.Transparent, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            d.icono,
+            contentDescription = null,
+            tint = if (activo) d.sobreColor else d.iconoInactivo,
+        )
+    }
+}
+
+@Composable
+private fun EtiquetaDeDestino(d: DestinoEquipo, activo: Boolean) {
+    // Una sola línea: con letra grande se acorta con «…» y nunca se parte a media palabra («Órdene / s»).
+    Text(
+        d.etiqueta,
+        fontSize = 12.sp,
+        fontFamily = Fuentes.Texto,
+        fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
 /**
  * Barra de abajo: cada módulo con su color. Solo la pestaña abierta lleva la pastilla de su color con el
  * ícono blanco; las demás son el ícono a color sin fondo, para no competir con el contenido.
+ * La letra tiene tope de 1.3 y las etiquetas van en una línea.
  */
 @Composable
 internal fun BarraEquipo(destinos: List<DestinoEquipo>, seleccionado: Int, alElegir: (Int) -> Unit) {
     val piel = LocalPiel.current
-    NavigationBar(containerColor = piel.superficie, tonalElevation = 0.dp) {
-        destinos.forEachIndexed { i, d ->
-            val activo = i == seleccionado
-            NavigationBarItem(
-                selected = activo,
-                onClick = { alElegir(i) },
-                icon = {
-                    Box(
-                        Modifier
-                            .size(width = 64.dp, height = 32.dp)
-                            .background(if (activo) d.color else Color.Transparent, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            d.icono,
-                            contentDescription = null,
-                            tint = if (activo) d.sobreColor else d.iconoInactivo,
-                        )
-                    }
-                },
-                label = {
-                    Text(
-                        d.etiqueta,
-                        fontSize = 12.sp,
-                        fontFamily = Fuentes.Texto,
-                        fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
-                    )
-                },
-                alwaysShowLabel = true,
-                colors = NavigationBarItemDefaults.colors(
-                    indicatorColor = Color.Transparent,
-                    selectedTextColor = piel.tinta,
-                    unselectedTextColor = piel.tintaSuave,
-                ),
-            )
+    conLetraAcotada {
+        NavigationBar(containerColor = piel.superficie, tonalElevation = 0.dp) {
+            destinos.forEachIndexed { i, d ->
+                val activo = i == seleccionado
+                NavigationBarItem(
+                    selected = activo,
+                    onClick = { alElegir(i) },
+                    icon = { IconoDeDestino(d, activo) },
+                    label = { EtiquetaDeDestino(d, activo) },
+                    alwaysShowLabel = true,
+                    colors = NavigationBarItemDefaults.colors(
+                        indicatorColor = Color.Transparent,
+                        selectedTextColor = piel.tinta,
+                        unselectedTextColor = piel.tintaSuave,
+                    ),
+                )
+            }
         }
+    }
+}
+
+/**
+ * La misma navegación en tableta y en teléfono acostado: un riel a la izquierda en lugar de la barra de abajo,
+ * que en horizontal se comía una cuarta parte de la altura. Los márgenes del sistema los pone quien lo coloca.
+ */
+@Composable
+internal fun RielEquipo(destinos: List<DestinoEquipo>, seleccionado: Int, alElegir: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val piel = LocalPiel.current
+    conLetraAcotada {
+        NavigationRail(
+            modifier = modifier,
+            containerColor = piel.superficie,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+        ) {
+            Spacer(Modifier.height(Esp.S))
+            destinos.forEachIndexed { i, d ->
+                val activo = i == seleccionado
+                NavigationRailItem(
+                    selected = activo,
+                    onClick = { alElegir(i) },
+                    icon = { IconoDeDestino(d, activo) },
+                    label = { EtiquetaDeDestino(d, activo) },
+                    alwaysShowLabel = true,
+                    colors = NavigationRailItemDefaults.colors(
+                        indicatorColor = Color.Transparent,
+                        selectedTextColor = piel.tinta,
+                        unselectedTextColor = piel.tintaSuave,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Pantalla de «tu sesión venció»: se queda a la vista (en lugar de sacarte de golpe) y dice qué hacer.
+ * El botón cierra la sesión local y lleva a Entrar.
+ */
+@Composable
+internal fun SesionVencida(onEntrar: () -> Unit, modifier: Modifier = Modifier) {
+    val piel = LocalPiel.current
+    Box(modifier.fillMaxSize().background(piel.fondo), contentAlignment = Alignment.Center) {
+        EstadoVacio(
+            icono = Icons.Outlined.Lock,
+            titulo = "Tu sesión venció",
+            frase = "Por seguridad hay que volver a entrar con tu correo y tu contraseña.",
+            color = piel.aviso,
+            acciones = { BotonBT("Entrar de nuevo", onEntrar, anchoCompleto = false) },
+        )
     }
 }
 
