@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 12-12-2026, 18:30 · claude-code · recorrido en local y barra de compra en el teléfono
+
+- Adam: «Prende localhost y enséñame cómo se ve todo». Tienda en :3040, admin en :3001 y API en :4000 prendidos;
+  capturas en `C:\dev\datos\proyectos-claude\black-ticket\recorrido-2026-12-12` (script
+  `C:\dev\scripts\capataz\_bt-recorrido.mjs <carpeta>`).
+- Teléfono: la barra fija de compra tapaba medio mapa. Sin zona ni asientos elegidos ya solo muestra el botón
+  (`codeToggleIdle`); el código de preventa aparece al elegir. «Vista 3D» ya no se parte en dos renglones.
+- Verificaciones en verde. Sin desplegar.
+
 ## 12-12-2026, 17:40 · claude-code · colores de zona, carga más rápida y lista de zonas corta
 
 - Adam: «estén en grises los asientos que estén libres y los asientos ocupados estén en el color de la zona que el mapa

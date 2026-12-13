@@ -1265,7 +1265,9 @@ export function EventPurchaseClient({
             ) : (
               <button
                 type="button"
-                className={styles.codeToggle}
+                // En el teléfono la barra de abajo tapaba medio mapa: sin zona ni asientos elegidos
+                // solo queda el botón; el código aparece al elegir.
+                className={`${styles.codeToggle} ${!summary ? styles.codeToggleIdle : ''}`}
                 onClick={() => {
                   setCodeOpen(true);
                   requestAnimationFrame(() => codeInputRef.current?.focus());
