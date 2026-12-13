@@ -95,6 +95,14 @@ dependencies {
     // Tarjeta: abre la URL del banco en Custom Tab (Chrome Custom Tabs).
     implementation("androidx.browser:browser:1.8.0")
 
+    // Puerta: cámara a pantalla completa y lectura del QR en el propio teléfono.
+    // El modelo de ML Kit va dentro del APK (no el de Play Services): la puerta
+    // debe leer aunque el teléfono no tenga Google Play o esté sin señal.
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
     testImplementation("junit:junit:4.13.2")
     // org.json real en pruebas locales: el de Android es un stub que devuelve vacío.
     testImplementation("org.json:json:20240303")

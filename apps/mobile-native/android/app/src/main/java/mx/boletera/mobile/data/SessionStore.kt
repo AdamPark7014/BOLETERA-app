@@ -33,6 +33,22 @@ class SessionStore(context: Context) {
     fun userName(): String? = prefs.getString(KEY_NAME, null)
     fun userId(): String? = prefs.getString(KEY_USER_ID, null)
     fun isLoggedIn(): Boolean = !accessToken().isNullOrBlank()
+    fun userRole(): String? = prefs.getString(KEY_ROLE, null)
+    fun organizationId(): String? = prefs.getString(KEY_ORG_ID, null)?.takeIf { it.isNotBlank() }
+    fun organizationName(): String? = prefs.getString(KEY_ORG_NAME, null)?.takeIf { it.isNotBlank() }
+    fun userPhone(): String? = prefs.getString(KEY_PHONE, null)?.takeIf { it.isNotBlank() }
+
+    /** Interfaz abierta ahora: la del rol, o la que la cuenta eligió en su perfil. */
+    fun perfilActivo(): Perfil {
+        val role = userRole()
+        val elegido = prefs.getString(KEY_PERFIL, null)
+            ?.let { runCatching { Perfil.valueOf(it) }.getOrNull() }
+        return elegido?.takeIf { it in perfilesDisponibles(role) } ?: perfilDe(role)
+    }
+
+    fun elegirPerfil(perfil: Perfil) {
+        prefs.edit().putString(KEY_PERFIL, perfil.name).apply()
+    }
 
     fun guestSessionId(): String? = prefs.getString(KEY_GUEST, null)?.takeIf { it.isNotBlank() }
 
@@ -47,6 +63,11 @@ class SessionStore(context: Context) {
 
     fun logout() {
         prefs.edit()
+            .remove(KEY_ROLE)
+            .remove(KEY_ORG_ID)
+            .remove(KEY_ORG_NAME)
+            .remove(KEY_PHONE)
+            .remove(KEY_PERFIL)
             .remove(KEY_ACCESS)
             .remove(KEY_USER_ID)
             .remove(KEY_EMAIL)
@@ -94,19 +115,66 @@ class SessionStore(context: Context) {
         val body = JSONObject()
             .put("email", email.trim())
             .put("password", password)
-        val raw = api.post("auth/login", body, auth = false)
+        guardarRespuestaDeAcceso(api.post("auth/login", body, auth = false))
+    }
+
+    /** Alta de comprador. Responde igual que login: la cuenta queda abierta. */
+    suspend fun register(
+        api: ApiClient,
+        firstName: String,
+        lastName: String,
+        email: String,
+        phone: String,
+        password: String,
+        marketingOptIn: Boolean,
+    ) {
+        val body = JSONObject()
+            .put("firstName", firstName.trim())
+            .put("lastName", lastName.trim())
+            .put("email", email.trim())
+            .put("phone", phone.filter { it.isDigit() })
+            .put("password", password)
+            .put("acceptTerms", true)
+            .put("marketingOptIn", marketingOptIn)
+        guardarRespuestaDeAcceso(api.post("auth/register", body, auth = false))
+    }
+
+    /**
+     * Relee la cuenta: si un admin cambió el rol, la app abre la interfaz nueva
+     * sin cerrar sesión. 401 = el token ya no vale (rol cambiado o baja): fuera.
+     */
+    suspend fun refrescarCuenta(api: ApiClient) {
+        val raw = try {
+            api.get("auth/me")
+        } catch (e: ApiException) {
+            if (e.code == 401) logout()
+            throw e
+        }
+        val u = JSONObject(raw)
+        guardarUsuario(u)
+    }
+
+    private fun guardarRespuestaDeAcceso(raw: String) {
         val o = JSONObject(raw)
         val token = o.getString("accessToken")
         val user = o.getJSONObject("user")
+        prefs.edit().putString(KEY_ACCESS, token).remove(KEY_PERFIL).apply()
+        guardarUsuario(user)
+    }
+
+    private fun guardarUsuario(user: JSONObject) {
         val first = user.optString("firstName").orEmpty()
         val last = user.optString("lastName").orEmpty()
         val name = listOf(first, last).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
-        saveLogin(
-            accessToken = token,
-            userId = user.getString("id"),
-            email = user.getString("email"),
-            name = name,
-        )
+        prefs.edit()
+            .putString(KEY_USER_ID, user.getString("id"))
+            .putString(KEY_EMAIL, user.getString("email"))
+            .putString(KEY_NAME, name)
+            .putString(KEY_ROLE, user.optString("role").ifBlank { "CUSTOMER" })
+            .putString(KEY_ORG_ID, user.optString("organizationId").takeUnless { user.isNull("organizationId") })
+            .putString(KEY_ORG_NAME, user.optString("organizationName").takeUnless { user.isNull("organizationName") })
+            .putString(KEY_PHONE, user.optString("phone").takeUnless { user.isNull("phone") })
+            .apply()
     }
 
     private fun queueKey(eventId: String) = "queuePass:$eventId"
@@ -118,5 +186,10 @@ class SessionStore(context: Context) {
         const val KEY_NAME = "userName"
         const val KEY_GUEST = "guestSessionId"
         const val KEY_GUEST_EXP = "guestExpiresAt"
+        const val KEY_ROLE = "userRole"
+        const val KEY_ORG_ID = "organizationId"
+        const val KEY_ORG_NAME = "organizationName"
+        const val KEY_PHONE = "userPhone"
+        const val KEY_PERFIL = "perfilElegido"
     }
 }

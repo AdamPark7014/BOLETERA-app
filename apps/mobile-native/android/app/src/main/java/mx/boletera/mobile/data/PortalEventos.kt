@@ -1,0 +1,212 @@
+package mx.boletera.mobile.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/*
+ * Forma de lo que responde el portal del promotor (`apps/api/src/modules/promoter-portal`).
+ * Lo leen igual el admin (con el bloque `internal`) y el promotor (sin él), así que vive aquí
+ * una sola vez. Solo se parsea lo que el servicio realmente manda.
+ */
+
+/** Un evento de `GET /promoter/events`. */
+data class EventoLista(
+    val id: String,
+    val titulo: String,
+    val estado: String,
+    val empieza: String?,
+    val sede: String?,
+    val ciudad: String?,
+    val capacidad: Int,
+    val vendidos: Int,
+) {
+    /** 0 a 1, para la barra de avance. */
+    val avance: Float
+        get() = if (capacidad <= 0) 0f else (vendidos.toFloat() / capacidad).coerceIn(0f, 1f)
+
+    val porcentaje: Int
+        get() = FormatoEquipo.porcentaje(vendidos, capacidad)
+
+    /** Ya pasó o se canceló: no cuenta como «próximo». */
+    val terminado: Boolean
+        get() = estado == "COMPLETED" || estado == "CANCELLED"
+
+    /** «Auditorio Nacional · CDMX». */
+    val lugar: String
+        get() = listOfNotNull(sede, ciudad).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+data class ZonaResumen(
+    val id: String,
+    val nombre: String,
+    val precio: Double,
+    val capacidad: Int,
+    val vendidos: Int,
+    val retenidos: Int,
+    val disponibles: Int,
+    val ingreso: Double,
+) {
+    val avance: Float
+        get() = if (capacidad <= 0) 0f else (vendidos.toFloat() / capacidad).coerceIn(0f, 1f)
+}
+
+/** Ventas de un día (día de México, «2026-12-12»). */
+data class DiaVenta(val dia: String, val ordenes: Int, val boletos: Int, val ingreso: Double)
+
+data class TotalesEvento(
+    val capacidad: Int,
+    val vendidos: Int,
+    val retenidos: Int,
+    val disponibles: Int,
+    val ordenes: Int,
+    /** Subtotal de órdenes pagadas menos descuentos: lo que es de los boletos. */
+    val ingresoBoletos: Double,
+    /** Lo vendido a precio de lista, incluida la taquilla. */
+    val valorVendido: Double,
+    /** Boletos escaneados en la puerta. */
+    val adentro: Int,
+    val adentroUltimaHora: Int,
+) {
+    val porcentajeVendido: Int
+        get() = FormatoEquipo.porcentaje(vendidos, capacidad)
+}
+
+/** Lo que solo ve el equipo de la boletera (el API no lo manda al promotor). */
+data class InternoEvento(
+    val cobrado: Double,
+    val cargosPorServicio: Double,
+    val comision: Double,
+    val impuestos: Double,
+    val descuentos: Double,
+    val ingresoBoletos: Double,
+    val margenNuestro: Double,
+    val netoPromotor: Double,
+)
+
+data class ResumenEvento(
+    val id: String,
+    val titulo: String,
+    val slug: String?,
+    val estado: String,
+    val empieza: String?,
+    val sede: String?,
+    val ciudad: String?,
+    val totales: TotalesEvento,
+    val zonas: List<ZonaResumen>,
+    val dias: List<DiaVenta>,
+    val interno: InternoEvento?,
+) {
+    val lugar: String
+        get() = listOfNotNull(sede, ciudad).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+/** Texto del estado del evento, en palabras de la operación. */
+fun etiquetaEstadoEvento(estado: String): String = when (estado) {
+    "DRAFT" -> "Borrador"
+    "SCHEDULED" -> "En venta"
+    "LIVE" -> "En vivo"
+    "COMPLETED" -> "Terminado"
+    "CANCELLED" -> "Cancelado"
+    "RESCHEDULED" -> "Reprogramado"
+    else -> "Sin estado"
+}
+
+/** `GET /promoter/events` → arreglo de eventos (el API manda hasta 200, por fecha). */
+internal fun parseEventos(raw: String): List<EventoLista> {
+    val arr = JSONArray(raw)
+    return (0 until arr.length()).map { i ->
+        val o = arr.getJSONObject(i)
+        val venue = o.optJSONObject("venue")
+        EventoLista(
+            id = o.getString("id"),
+            titulo = o.optString("title"),
+            estado = o.optString("status"),
+            empieza = o.optStringOrNull("startsAt"),
+            sede = venue?.optStringOrNull("name"),
+            ciudad = venue?.optStringOrNull("city"),
+            capacidad = o.optInt("capacity", 0),
+            vendidos = o.optInt("sold", 0),
+        )
+    }
+}
+
+/** `GET /promoter/events/:id/summary`. `internal` solo viene para el equipo, nunca para el promotor. */
+internal fun parseResumen(raw: String): ResumenEvento {
+    val o = JSONObject(raw)
+    val ev = o.getJSONObject("event")
+    val venue = ev.optJSONObject("venue")
+    val t = o.getJSONObject("totals")
+    val zonasArr = o.optJSONArray("zones") ?: JSONArray()
+    val diasArr = o.optJSONArray("daily") ?: JSONArray()
+    val interno = o.optJSONObject("internal")
+    return ResumenEvento(
+        id = ev.getString("id"),
+        titulo = ev.optString("title"),
+        slug = ev.optStringOrNull("slug"),
+        estado = ev.optString("status"),
+        empieza = ev.optStringOrNull("startsAt"),
+        sede = venue?.optStringOrNull("name"),
+        ciudad = venue?.optStringOrNull("city"),
+        totales = TotalesEvento(
+            capacidad = t.optInt("capacity"),
+            vendidos = t.optInt("sold"),
+            retenidos = t.optInt("held"),
+            disponibles = t.optInt("available"),
+            ordenes = t.optInt("orders"),
+            ingresoBoletos = t.optDouble("ticketRevenue", 0.0),
+            valorVendido = t.optDouble("soldValue", 0.0),
+            adentro = t.optInt("checkedIn"),
+            adentroUltimaHora = t.optInt("checkedInLastHour"),
+        ),
+        zonas = (0 until zonasArr.length()).map { i ->
+            val z = zonasArr.getJSONObject(i)
+            ZonaResumen(
+                id = z.optString("offerId"),
+                nombre = z.optString("name"),
+                precio = z.optDouble("price", 0.0),
+                capacidad = z.optInt("capacity"),
+                vendidos = z.optInt("sold"),
+                retenidos = z.optInt("held"),
+                disponibles = z.optInt("available"),
+                ingreso = z.optDouble("revenue", 0.0),
+            )
+        },
+        dias = (0 until diasArr.length()).map { i ->
+            val d = diasArr.getJSONObject(i)
+            DiaVenta(
+                dia = d.optString("day"),
+                ordenes = d.optInt("orders"),
+                boletos = d.optInt("tickets"),
+                ingreso = d.optDouble("revenue", 0.0),
+            )
+        },
+        interno = interno?.let {
+            InternoEvento(
+                cobrado = it.optDouble("collected", 0.0),
+                cargosPorServicio = it.optDouble("serviceFees", 0.0),
+                comision = it.optDouble("commission", 0.0),
+                impuestos = it.optDouble("tax", 0.0),
+                descuentos = it.optDouble("discounts", 0.0),
+                ingresoBoletos = it.optDouble("ticketRevenue", 0.0),
+                margenNuestro = it.optDouble("ourMargin", 0.0),
+                netoPromotor = it.optDouble("promoterNet", 0.0),
+            )
+        },
+    )
+}
+
+private const val SEIS_HORAS_MS = 6 * 60 * 60 * 1000L
+
+/**
+ * Separa «próximos» (no terminados y que empezaron hace menos de 6 h o aún no empiezan)
+ * de «pasados». Sin fecha entendible cuenta como próximo para no esconderlo.
+ */
+internal fun separarProximos(lista: List<EventoLista>, ahora: Long): Pair<List<EventoLista>, List<EventoLista>> {
+    val (proximos, pasados) = lista.partition { e ->
+        val ms = FormatoEquipo.parseInstante(e.empieza)
+        !e.terminado && (ms == null || ms >= ahora - SEIS_HORAS_MS)
+    }
+    // Los próximos, del más cercano al más lejano; los pasados, del más reciente al más viejo.
+    return proximos.sortedBy { FormatoEquipo.parseInstante(it.empieza) ?: Long.MAX_VALUE } to
+        pasados.sortedByDescending { FormatoEquipo.parseInstante(it.empieza) ?: 0L }
+}

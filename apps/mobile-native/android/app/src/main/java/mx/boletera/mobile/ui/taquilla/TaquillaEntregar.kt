@@ -1,0 +1,178 @@
+package mx.boletera.mobile.ui.taquilla
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import mx.boletera.mobile.data.*
+import mx.boletera.mobile.ui.LocalPiel
+
+/** Entregar: buscar una orden (folio, correo o nombre) y marcarla como entregada. */
+@Composable
+internal fun EntregarScreen(vm: TaquillaViewModel) {
+    val piel = LocalPiel.current
+    val foco = LocalFocusManager.current
+    val puedeBuscar = vm.consulta.trim().length >= 2
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedTextField(
+                value = vm.consulta,
+                onValueChange = { vm.consulta = it },
+                modifier = Modifier.weight(1f).heightIn(min = AlturaBoton),
+                placeholder = { Texto("Folio, correo o nombre", color = piel.tintaSuave) },
+                singleLine = true,
+                textStyle = TextStyle(color = piel.tinta, fontSize = 18.sp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    foco.clearFocus()
+                    vm.buscarOrdenes()
+                }),
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = ColorEntregar,
+                    unfocusedBorderColor = piel.borde,
+                    cursorColor = ColorEntregar,
+                    focusedContainerColor = piel.superficie,
+                    unfocusedContainerColor = piel.superficie,
+                ),
+            )
+            Box(
+                Modifier
+                    .size(AlturaBoton)
+                    .background(if (puedeBuscar) ColorEntregar else ColorEntregar.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+                    .tocable("Buscar", puedeBuscar) {
+                        foco.clearFocus()
+                        vm.buscarOrdenes()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.Search, contentDescription = "Buscar", tint = piel.sobreAcento, modifier = Modifier.size(30.dp))
+            }
+        }
+
+        when (val r = vm.ordenes) {
+            null -> EstadoVacio(
+                Icons.Outlined.Inventory2,
+                "Busca la orden del cliente",
+                "Escribe su folio, su correo o su nombre para entregarle sus boletos.",
+                ColorEntregar,
+            )
+            CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando…")
+            is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::buscarOrdenes)
+            is CargaPersonal.Listo -> {
+                if (r.datos.isEmpty()) {
+                    EstadoVacio(
+                        Icons.Outlined.Search,
+                        "No encontramos esa orden",
+                        "Revisa el folio o el correo, o prueba con el nombre.",
+                        ColorEntregar,
+                    )
+                } else {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(r.datos, key = { it.orderId }) { orden -> TarjetaDeOrden(orden) { vm.pedirEntrega(orden) } }
+                        item { Spacer(Modifier.height(12.dp)) }
+                    }
+                }
+            }
+        }
+    }
+
+    vm.ordenPorEntregar?.let { orden -> HojaDeEntrega(vm, orden) }
+}
+
+@Composable
+private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit) {
+    val piel = LocalPiel.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(piel.superficie, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Texto(orden.comprador, tamano = 20.sp, peso = FontWeight.Bold, maxLineas = 2)
+                Texto("Folio ${orden.folio}", color = piel.tintaSuave)
+            }
+            Monto(dinero(orden.total), tamano = 24.sp, color = piel.acento)
+        }
+        Spacer(Modifier.height(4.dp))
+        Texto(orden.funcion, color = piel.tintaSuave, maxLineas = 2)
+        Texto(
+            "${orden.boletos.size} ${if (orden.boletos.size == 1) "boleto" else "boletos"}" +
+                orden.boletos.mapNotNull { it.lugar.takeIf { l -> l != "GA" } }.take(4)
+                    .let { if (it.isEmpty()) "" else " · " + it.joinToString(", ") },
+            color = piel.tintaSuave,
+            maxLineas = 2,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (orden.entregada) {
+            Pastilla("Entregada · ${horaCorta(orden.entregadaEn)}".trimEnd(' ', '·'), piel.exito, conPunto = true)
+        } else {
+            BotonGrande("Entregar boletos", onEntregar, fondo = ColorEntregar, tinta = piel.sobreAcento)
+        }
+    }
+}
+
+@Composable
+private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
+    val piel = LocalPiel.current
+    HojaInferior(onCerrar = vm::cancelarEntrega) {
+        Texto("¿Entregar estos boletos?", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+        Texto(orden.comprador, tamano = 20.sp, peso = FontWeight.SemiBold)
+        Texto("Folio ${orden.folio} · ${orden.funcion}", color = piel.tintaSuave)
+        Spacer(Modifier.height(12.dp))
+        orden.boletos.forEach { b ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Texto(if (b.lugar == "GA") "Entrada general" else b.lugar, modifier = Modifier.weight(1f))
+                Texto(b.codigo, color = piel.tintaSuave)
+            }
+        }
+        if (orden.boletos.isEmpty()) Texto("Esta orden no trae boletos.", color = piel.aviso)
+        Texto(
+            "Pide una identificación o el correo con el que compró antes de entregar.",
+            color = piel.aviso,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        vm.errorEntrega?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(top = 8.dp)) }
+        Spacer(Modifier.height(16.dp))
+        BotonGrande(
+            "Sí, entregar",
+            onClick = vm::confirmarEntrega,
+            fondo = ColorEntregar,
+            tinta = piel.sobreAcento,
+            cargando = vm.entregando,
+            alto = AlturaBotonPrincipal,
+        )
+        Spacer(Modifier.height(10.dp))
+        BotonContorno("Cancelar", vm::cancelarEntrega, habilitado = !vm.entregando)
+    }
+}

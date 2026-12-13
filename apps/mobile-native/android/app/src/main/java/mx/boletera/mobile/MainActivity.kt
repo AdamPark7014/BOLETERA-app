@@ -34,7 +34,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.*
+import mx.boletera.mobile.ui.admin.AdminApp
+import mx.boletera.mobile.ui.promotor.PromotorApp
+import mx.boletera.mobile.ui.puerta.PuertaApp
+import mx.boletera.mobile.ui.taquilla.TaquillaApp
 import org.json.JSONArray
+import org.json.JSONObject
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,7 +54,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             BoleteraTheme {
                 Surface(color = Marca.Fondo) {
-                    BoleteraApp(initialIntent = intent)
+                    RaizApp(initialIntent = intent)
                 }
             }
         }
@@ -61,10 +73,54 @@ private sealed class Tab(val route: String, val label: String, val icon: ImageVe
     data object Cuenta : Tab("cuenta", "Cuenta", Icons.Outlined.Person)
 }
 
+/**
+ * Una sola app y un solo login. Sin cuenta solo se ve Entrar / Crear cuenta; con cuenta,
+ * el rol (o la interfaz que eligió en su perfil) decide qué app completa se abre.
+ */
 @Composable
-private fun BoleteraApp(initialIntent: Intent?) {
+private fun RaizApp(initialIntent: Intent?) {
     val ctx = LocalContext.current.applicationContext
     val vm: AppViewModel = viewModel(factory = AppViewModel.Factory(ctx))
+    val sesion by vm.sesion.collectAsState()
+    val authUi by vm.authUi.collectAsState()
+    var registrando by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(sesion.logueado) { if (sesion.logueado) vm.refrescarCuenta() }
+
+    if (!sesion.logueado) {
+        TemaDePerfil(Perfil.COMPRADOR) {
+            if (registrando) {
+                BackHandler { registrando = false }
+                RegistroScreen(
+                    ui = authUi,
+                    onCrear = vm::crearCuenta,
+                    onVolver = { registrando = false; vm.limpiarAuth() },
+                )
+            } else {
+                LoginScreen(
+                    ui = authUi,
+                    onEntrar = vm::entrar,
+                    onOlvide = vm::olvideContrasena,
+                    onCrearCuenta = { registrando = true; vm.limpiarAuth() },
+                )
+            }
+        }
+        return
+    }
+
+    TemaDePerfil(sesion.perfil) {
+        when (sesion.perfil) {
+            Perfil.COMPRADOR -> BoleteraApp(initialIntent = initialIntent, vm = vm)
+            Perfil.ADMIN -> AdminApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
+            Perfil.PROMOTOR -> PromotorApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
+            Perfil.TAQUILLA -> TaquillaApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
+            Perfil.PUERTA -> PuertaApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
+        }
+    }
+}
+
+@Composable
+private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val nav = rememberNavController()
     val tabs = listOf(Tab.Boletos, Tab.Cartelera, Tab.Reventa, Tab.Cuenta)
     val backStack by nav.currentBackStackEntryAsState()
@@ -293,17 +349,22 @@ private fun BoleteraApp(initialIntent: Intent?) {
             }
             composable(Tab.Cuenta.route) {
                 val acc by vm.cuenta.collectAsState()
-                AccountScreen(
-                    loggedIn = vm.session.isLoggedIn(),
-                    email = vm.session.userEmail(),
-                    name = vm.session.userName(),
-                    busy = acc.busy,
-                    error = acc.error,
-                    aviso = acc.aviso,
-                    onLogin = { e, p -> vm.login(e, p) },
-                    onLogout = vm::logout,
-                    onPuntosVenta = { nav.navigate("puntos") },
-                )
+                PerfilEquipoScreen(
+                    nombre = vm.session.userName(),
+                    correo = vm.session.userEmail(),
+                    rol = nombreDeRol(vm.session.userRole()),
+                    organizacion = vm.session.organizationName(),
+                    perfilActual = Perfil.COMPRADOR,
+                    disponibles = perfilesDisponibles(vm.session.userRole()),
+                    onCambiar = vm::cambiarPerfil,
+                    onSalir = vm::logout,
+                ) {
+                    Spacer(Modifier.height(16.dp))
+                    // Igual que el pie de la web: dónde comprar en persona.
+                    TextButton(onClick = { nav.navigate("puntos") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Puntos de venta", color = Marca.Dorado, fontSize = 16.sp)
+                    }
+                }
             }
             composable("puntos") {
                 val pts by vm.puntos.collectAsState()
@@ -427,6 +488,7 @@ data class TicketUiState(
     val error: String? = null,
 )
 
+data class SesionUi(val logueado: Boolean, val perfil: Perfil)
 data class AccountState(val busy: Boolean = false, val error: String? = null, val aviso: String? = null)
 data class PuntosState(
     val ciudades: List<CiudadPuntos> = emptyList(),
@@ -438,7 +500,7 @@ data class WaitlistState(val claim: WaitlistClaim? = null, val cargando: Boolean
 class AppViewModel(context: android.content.Context) : ViewModel() {
     private val appContext = context.applicationContext
     val session = SessionStore(appContext)
-    private val api = ApiClient(session)
+    val api = ApiClient(session)
     private val buyer = BuyerApi(api, session)
     private val walletRepo = WalletRepository(appContext)
 
@@ -462,6 +524,92 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     val puntos: StateFlow<PuntosState> = _puntos
     private val _artista = MutableStateFlow(ArtistState())
     val artista: StateFlow<ArtistState> = _artista
+    private val _sesion = MutableStateFlow(SesionUi(session.isLoggedIn(), session.perfilActivo()))
+    val sesion: StateFlow<SesionUi> = _sesion
+    private val _authUi = MutableStateFlow(AuthUi())
+    val authUi: StateFlow<AuthUi> = _authUi
+
+    private fun publicarSesion() {
+        _sesion.value = SesionUi(session.isLoggedIn(), session.perfilActivo())
+    }
+
+    fun limpiarAuth() { _authUi.value = AuthUi() }
+
+    fun entrar(correo: String, contrasena: String) {
+        viewModelScope.launch {
+            _authUi.value = AuthUi(busy = true)
+            try {
+                session.login(api, correo, contrasena)
+                _authUi.value = AuthUi()
+                publicarSesion()
+                bootstrap()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _authUi.value = AuthUi(error = mensajeDeAcceso(e))
+            }
+        }
+    }
+
+    fun crearCuenta(nombre: String, apellido: String, correo: String, celular: String, contrasena: String, preventas: Boolean) {
+        viewModelScope.launch {
+            _authUi.value = AuthUi(busy = true)
+            try {
+                session.register(api, nombre, apellido, correo, celular, contrasena, preventas)
+                _authUi.value = AuthUi()
+                publicarSesion()
+                bootstrap()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _authUi.value = AuthUi(
+                    error = if (e is ApiException && e.code == 409) "Ese correo ya tiene cuenta. Entra con tu contraseña."
+                    else mensajeDeAcceso(e),
+                )
+            }
+        }
+    }
+
+    fun olvideContrasena(correo: String) {
+        if (!ReglasRegistro.correoValido(correo)) {
+            _authUi.value = AuthUi(error = "Escribe tu correo arriba y vuelve a tocar «¿Olvidaste tu contraseña?».")
+            return
+        }
+        viewModelScope.launch {
+            _authUi.value = AuthUi(busy = true)
+            runCatching { api.post("auth/forgot-password", JSONObject().put("email", correo.trim()), auth = false) }
+            // Misma respuesta exista o no la cuenta: no revela qué correos están registrados.
+            _authUi.value = AuthUi(aviso = "Si ese correo tiene cuenta, te mandamos un enlace para crear otra contraseña.")
+        }
+    }
+
+    /** Relee el rol: si cambió, la interfaz cambia sola. Un 401 devuelve a Entrar. */
+    fun refrescarCuenta() {
+        viewModelScope.launch {
+            try {
+                session.refrescarCuenta(api)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Sin señal: se queda con lo guardado.
+            }
+            publicarSesion()
+        }
+    }
+
+    fun cambiarPerfil(perfil: Perfil) {
+        session.elegirPerfil(perfil)
+        publicarSesion()
+        if (perfil == Perfil.COMPRADOR) bootstrap()
+    }
+
+    private fun mensajeDeAcceso(e: Exception): String = when {
+        e is ApiException && e.code == 401 -> "Correo o contraseña incorrectos."
+        e is ApiException && e.code == 400 -> e.message
+        e is ApiException -> e.message
+        else -> "No hay conexión. Revisa tu señal e inténtalo de nuevo."
+    }
+
     private var artistaJob: Job? = null
     private var quoteJob: Job? = null
 
@@ -1019,8 +1167,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
 
     fun logout() {
         session.logout()
-        _cuenta.value = AccountState(aviso = "Sesión cerrada. Tus boletos guardados siguen en el teléfono.")
-        cargarCartera()
+        _cuenta.value = AccountState()
+        _authUi.value = AuthUi(aviso = "Cerraste sesión. Tus boletos guardados siguen en el teléfono.")
+        publicarSesion()
     }
 
     fun unirseEspera(eventId: String, offerId: String?, onOk: () -> Unit) {
