@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # Levanta el API REAL de Black Ticket dentro del runner de macOS de GitHub, para que el simulador de iPhone/iPad
-# vea los mismos datos que la app de verdad (no datos inventados): Postgres y Redis locales, migraciones del repo,
-# seed demo del repo y el API compilado escuchando en http://localhost:4001 (la dirección que la app trae de fábrica).
+# vea el servidor de verdad (no pantallas inventadas): Postgres y Redis locales, migraciones del repo, una siembra de
+# PRUEBA y el API compilado escuchando en http://localhost:4001 (la dirección que la app trae de fábrica).
 #
 # Uso (lo llama .github/workflows/ios-capturas.yml, una etapa por paso):
+#   api-ci.sh clave      inventa la contraseña de las cuentas de prueba, la enmascara y la deja en BT_CLAVE
 #   api-ci.sh bd         instala y arranca Postgres 16 y Redis (sin contraseña: solo escuchan en 127.0.0.1)
-#   api-ci.sh preparar   genera Prisma, compila los paquetes y el API, aplica migraciones y siembra la demo
+#   api-ci.sh preparar   genera Prisma, compila los paquetes y el API, aplica migraciones y siembra
 #   api-ci.sh arrancar   arranca el API en segundo plano y espera a que responda
-#   api-ci.sh verificar  inicia sesión con las cinco cuentas demo (comprador, admin, promotor, taquilla, scanner)
+#   api-ci.sh verificar  inicia sesión con las cinco cuentas (comprador, admin, promotor, taquilla, scanner)
 #
 # Endpoints públicos y organización: el API resuelve la organización por el Host (`tenant.service.ts`); con
-# `localhost` cae en «demo-boletera», la del seed. La app llama a `localhost:4001`, así que NO hace falta mandar
-# `x-tenant-host`.
+# `localhost` cae en «demo-boletera», la que crea la siembra. La app llama a `localhost:4001`, así que NO hace falta
+# mandar `x-tenant-host`.
 #
-# Credenciales: ninguna vive en el repo por este flujo. Los secretos del API (JWT, QR, interno) se inventan aquí con
-# `openssl rand` y mueren con el runner; Postgres entra por `trust` en loopback. La contraseña de las cuentas demo ya
-# vive en el seed del repo y se LEE de ahí al correr (se enmascara en el log y va a las pruebas por BT_CLAVE).
+# Credenciales y seeders (regla de Adam, 13-12-2026): el seed con las cuentas demo REALES vive fuera de GitHub
+# (`packages/database/scripts/seed.ts` está en .gitignore) y este flujo NO lo usa. La siembra de CI es
+# `packages/database/scripts/seed-ci.ts`: solo el motor, con datos obviamente falsos (@ci.example.com, nombres
+# genéricos) y sin ninguna contraseña escrita. La contraseña se inventa aquí con `openssl rand`, se enmascara en el
+# log y muere con el runner; los secretos del API (JWT, QR, interno) también. Nada de esto toca producción ni el
+# servidor: es la base desechable de esta máquina virtual.
 set -euo pipefail
 
 RAIZ="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/../../../.." && pwd)}"
@@ -109,15 +113,16 @@ etapa_preparar() {
   pnpm --filter @boletera/database exec prisma migrate deploy
   fin
 
-  # El seed imprime un resumen con las cuentas: se manda a un archivo que NO se sube y, si falla, solo se muestran
-  # las líneas de error (el log de Actions de un repo público lo ve cualquiera).
-  aviso "Sembrar la demo (packages/database/scripts/seed.ts)"
-  if ! (cd packages/database && node --import tsx scripts/seed.ts) > "$TRABAJO/seed.log" 2>&1; then
-    echo "::error::El seed falló. Líneas de error:"
-    grep -iE "error|exception|unique|violat" "$TRABAJO/seed.log" | head -20 || true
+  # La siembra de CI (solo motor, datos falsos). La contraseña viene de la etapa `clave`; el seed se niega a correr
+  # si falta o si DATABASE_URL no apunta a esta máquina. Su salida va a un archivo que NO se sube.
+  aviso "Sembrar los datos de prueba (packages/database/scripts/seed-ci.ts)"
+  : "${BT_CLAVE:?falta BT_CLAVE: corre antes la etapa clave}"
+  if ! (cd packages/database && CI_SEED_PASSWORD="$BT_CLAVE" node --import tsx scripts/seed-ci.ts) > "$TRABAJO/seed.log" 2>&1; then
+    echo "::error::La siembra falló. Líneas de error:"
+    grep -iE "error|exception|unique|violat|falta|se niega" "$TRABAJO/seed.log" | head -20 || true
     exit 1
   fi
-  echo "Seed terminado ($(wc -l < "$TRABAJO/seed.log" | tr -d ' ') líneas de resumen, no se muestran)."
+  tail -n 1 "$TRABAJO/seed.log"
   fin
 }
 
@@ -146,28 +151,27 @@ etapa_arrancar() {
   exit 1
 }
 
-# La contraseña demo se lee del seed del repo (la única copia que ya existe), se enmascara y se guarda para el
-# resto del trabajo en BT_CLAVE.
-leer_clave_demo() {
+# Contraseña de las cuentas de prueba: nace aquí, se enmascara y se guarda para el resto del trabajo en BT_CLAVE
+# (GITHUB_ENV). No existe en ningún archivo del repo.
+etapa_clave() {
   local clave
-  clave="$(grep -oE "bcrypt\.hash\('[^']+'" "$RAIZ/packages/database/scripts/seed.ts" | head -1 | sed -E "s/bcrypt\.hash\('([^']+)'/\1/")"
-  if [ -z "$clave" ]; then
-    echo "::error::No se encontró la contraseña de las cuentas demo en el seed (¿cambió bcrypt.hash(...)?)"
-    exit 1
-  fi
+  clave="$(openssl rand -hex 12)"
   echo "::add-mask::$clave"
-  if [ -n "${GITHUB_ENV:-}" ]; then echo "BT_CLAVE=$clave" >> "$GITHUB_ENV"; fi
-  BT_CLAVE="$clave"
+  if [ -n "${GITHUB_ENV:-}" ]; then
+    echo "BT_CLAVE=$clave" >> "$GITHUB_ENV"
+  fi
+  echo "Contraseña de prueba generada (${#clave} caracteres, enmascarada)."
 }
 
 etapa_verificar() {
-  leer_clave_demo
-  aviso "Iniciar sesión con las cinco cuentas demo"
+  : "${BT_CLAVE:?falta BT_CLAVE: corre antes la etapa clave}"
+  local dominio="${CI_SEED_DOMINIO:-ci.example.com}"
+  aviso "Iniciar sesión con las cinco cuentas de prueba"
   local fallo=0
   for rol in comprador admin promotor taquilla scanner; do
     local salida="$TRABAJO/login-$rol.json"
     local cuerpo
-    cuerpo="$(printf '{"email":"%s@demo.boletera.com","password":"%s"}' "$rol" "$BT_CLAVE")"
+    cuerpo="$(printf '{"email":"%s@%s","password":"%s"}' "$rol" "$dominio" "$BT_CLAVE")"
     local codigo
     codigo="$(curl -sS -m 30 -o "$salida" -w '%{http_code}' -H 'content-type: application/json' \
       -d "$cuerpo" "http://127.0.0.1:${API_PUERTO}/api/v1/auth/login" || echo 000)"
@@ -182,16 +186,17 @@ etapa_verificar() {
   done
   fin
   if [ "$fallo" -ne 0 ]; then
-    echo "::error::Alguna cuenta demo no pudo entrar al API. Últimas líneas del API:"
+    echo "::error::Alguna cuenta de prueba no pudo entrar al API. Últimas líneas del API:"
     tail -n 30 "$LOGS/api.log" || true
     exit 1
   fi
 }
 
 case "${1:-}" in
+  clave) etapa_clave ;;
   bd) etapa_bd ;;
   preparar) etapa_preparar ;;
   arrancar) etapa_arrancar ;;
   verificar) etapa_verificar ;;
-  *) echo "Uso: api-ci.sh bd|preparar|arrancar|verificar" >&2; exit 2 ;;
+  *) echo "Uso: api-ci.sh clave|bd|preparar|arrancar|verificar" >&2; exit 2 ;;
 esac

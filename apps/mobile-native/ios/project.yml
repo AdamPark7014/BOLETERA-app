@@ -96,7 +96,7 @@ targets:
     sources:
       - path: BlackTicketUITests
         excludes:
-          - "**/.gitkeep"
+          - '**/.gitkeep'
     dependencies:
       - target: BlackTicket
     settings:

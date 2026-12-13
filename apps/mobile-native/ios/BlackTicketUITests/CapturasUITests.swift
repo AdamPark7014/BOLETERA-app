@@ -4,16 +4,18 @@ import XCTest
 /// Recorre la app de Black Ticket en el simulador y guarda las capturas que revisa el capataz.
 ///
 /// Lo lanza `.github/workflows/ios-capturas.yml` (macOS de GitHub, sin Mac propio). La app corre CONTRA EL API REAL,
-/// que el flujo levanta en el mismo runner con una base nueva y el seed demo del repo: nada de datos inventados aquí.
+/// que el flujo levanta en el mismo runner con una base nueva y el seed de CI del repo (`packages/database/scripts/seed-ci.ts`,
+/// datos de prueba obviamente falsos): ninguna pantalla se inventa aquí.
 ///
 /// Entradas por variables de entorno (el flujo las pasa como `TEST_RUNNER_<NOMBRE>`):
-///   BT_CLAVE         contraseña de las cuentas demo (el flujo la lee del seed al correr; NO está en este archivo)
+///   BT_CLAVE         contraseña de las cuentas de prueba (la inventa el flujo al correr; NO está en este archivo)
+///   BT_DOMINIO       dominio de los correos de prueba (por omisión `ci.example.com`, el mismo del seed de CI)
 ///   BT_SHOT_DIR      carpeta donde se escriben los PNG y los volcados de depuración
 ///   BT_VARIANTE      sufijo del nombre de cada captura, p. ej. `iphone16pro-vertical`
 ///   BT_ORIENTACION   `horizontal` para el teléfono o la tableta acostados
 ///   BT_LETRA_GRANDE  `1` para lanzar la app con la letra grande de accesibilidad
 ///
-/// Cada captura se llama `<perfil>-<pantalla>-<variante>.png`. Las cuentas son `<rol>@demo.boletera.com`.
+/// Cada captura se llama `<perfil>-<pantalla>-<variante>.png`. Las cuentas son `<rol>@<BT_DOMINIO>`.
 ///
 /// REGLAS (de Adam): NO compra, NO cobra, NO registra cuentas, NO entrega boletos, NO cierra turno, NO transfiere ni
 /// revende, NO admite a nadie en la puerta. Solo navega, abre hojas y las cancela. La única escritura es la que hace
@@ -35,6 +37,12 @@ final class CapturasUITests: XCTestCase {
     private var pasosDeDepuracion = 0
 
     private static let entorno = ProcessInfo.processInfo.environment
+
+    /// Correo de una cuenta de prueba del seed de CI: `<rol>@<dominio>`.
+    private static func correo(_ rol: String) -> String {
+        let dominio = (entorno["BT_DOMINIO"] ?? "").isEmpty ? "ci.example.com" : entorno["BT_DOMINIO"]!
+        return "\(rol)@\(dominio)"
+    }
     private let variante: String = CapturasUITests.entorno["BT_VARIANTE"] ?? "iphone-vertical"
     private let horizontal: Bool = CapturasUITests.entorno["BT_ORIENTACION"] == "horizontal"
     private let letraGrande: Bool = CapturasUITests.entorno["BT_LETRA_GRANDE"] == "1"
@@ -298,7 +306,7 @@ final class CapturasUITests: XCTestCase {
             if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)
                 pausa(1.2)
-                campo.typeText("comprador@demo.boletera.com")
+                campo.typeText(Self.correo("comprador"))
                 capturar("entregar-teclado")
                 cerrarTeclado()
                 // La lupa o «Buscar» solo CONSULTA órdenes; «Entregar boletos» no se toca.
@@ -477,12 +485,12 @@ final class CapturasUITests: XCTestCase {
         despejarAlertas()
     }
 
-    /// Escribe la cuenta demo y la contraseña (Return en la contraseña manda el formulario) y espera a que se vaya
+    /// Escribe la cuenta de prueba y la contraseña (Return en la contraseña manda el formulario) y espera a que se vaya
     /// la pantalla Entrar. La contraseña llega por `BT_CLAVE`; nunca vive en este archivo.
     private func entrar(rol: String) -> Bool {
         let clave = Self.entorno["BT_CLAVE"] ?? ""
         guard !clave.isEmpty else {
-            XCTFail("Falta BT_CLAVE (la contraseña de las cuentas demo la pasa el flujo)")
+            XCTFail("Falta BT_CLAVE (la contraseña de las cuentas de prueba la pasa el flujo)")
             return false
         }
         let correo = app.textFields.firstMatch
@@ -493,7 +501,7 @@ final class CapturasUITests: XCTestCase {
         }
         tocar(correo)
         pausa(0.6)
-        correo.typeText("\(rol)@demo.boletera.com")
+        correo.typeText(Self.correo(rol))
         let campoClave = app.secureTextFields.firstMatch
         guard campoClave.waitForExistence(timeout: 8) else {
             volcar("sin-campo-contrasena")

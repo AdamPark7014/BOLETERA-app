@@ -6,10 +6,11 @@ name: iOS · capturas del simulador (capataz)
 # Qué hace, en este orden:
 #   1. Compila la app y las pruebas de interfaz (`BlackTicketUITests`, XCUITest) para el simulador.
 #   2. Levanta dentro del mismo runner el API REAL del repo: Postgres 16 y Redis locales, las migraciones de
-#      `packages/database`, el seed demo (`packages/database/scripts/seed.ts`) y `apps/api` compilado en
-#      http://localhost:4001 (la dirección que la app trae de fábrica). Así la app ve datos reales, no inventados.
-#   3. Una prueba de UI entra con cada cuenta demo (comprador, admin, promotor, taquilla y scanner @demo.boletera.com)
-#      y recorre las pantallas principales de su perfil. NO compra, NO cobra, NO registra cuentas: solo navega y abre
+#      `packages/database`, una siembra de PRUEBA (`packages/database/scripts/seed-ci.ts`: motor con datos
+#      obviamente falsos, sin contraseñas escritas) y `apps/api` compilado en http://localhost:4001 (la dirección que
+#      la app trae de fábrica). Así la app habla con el servidor de verdad, sin pantallas inventadas.
+#   3. Una prueba de UI entra con cada cuenta de prueba (comprador, admin, promotor, taquilla y scanner, correos
+#      @ci.example.com) y recorre las pantallas principales de su perfil. NO compra, NO cobra, NO registra cuentas: solo navega y abre
 #      y cancela hojas. En la puerta usa el modo de pruebas sin cámara (`demo:pase|rechazo|aviso`, solo en DEBUG).
 #   4. Repite en iPhone 16 Pro vertical y horizontal, con letra grande, en iPad (11" o 13") vertical y horizontal, y
 #      el admin en modo oscuro.
@@ -18,8 +19,9 @@ name: iOS · capturas del simulador (capataz)
 # Se lanza SOLO a mano:  gh workflow run ios-capturas.yml --ref main
 #   (entradas opcionales: `grupos` e `perfiles`, para repetir solo una parte mientras se afina).
 #
-# Credenciales: ninguna va en este archivo. Los secretos del API se inventan en el runner (`openssl rand`) y la
-# contraseña de las cuentas demo se LEE del seed del repo al correr (ver `scripts/api-ci.sh`).
+# Credenciales: ninguna va en este archivo ni en el repo. Los secretos del API y la contraseña de las cuentas de
+# prueba se inventan en el runner (`openssl rand`), se enmascaran en el log y mueren con la máquina. El seed con las
+# cuentas demo reales vive fuera de GitHub (regla de seeders, 13-12-2026) y este flujo no lo usa (ver `scripts/api-ci.sh`).
 
 on:
   workflow_dispatch:
@@ -167,16 +169,19 @@ jobs:
           set -euo pipefail
           pnpm install --frozen-lockfile --filter "@boletera/api..." --filter "@boletera/database..."
 
+      - name: Inventar la contraseña de las cuentas de prueba
+        run: bash "$IOS_DIR/scripts/api-ci.sh" clave
+
       - name: Postgres y Redis
         run: bash "$IOS_DIR/scripts/api-ci.sh" bd
 
-      - name: Compilar el API, migrar y sembrar la demo
+      - name: Compilar el API, migrar y sembrar los datos de prueba
         run: bash "$IOS_DIR/scripts/api-ci.sh" preparar
 
       - name: Arrancar el API
         run: bash "$IOS_DIR/scripts/api-ci.sh" arrancar
 
-      - name: Comprobar las cinco cuentas demo contra el API
+      - name: Comprobar las cinco cuentas de prueba contra el API
         run: bash "$IOS_DIR/scripts/api-ci.sh" verificar
 
       - name: Instalar XcodeGen y generar el proyecto
