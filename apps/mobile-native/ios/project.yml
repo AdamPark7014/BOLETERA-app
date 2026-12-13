@@ -87,6 +87,27 @@ targets:
         TEST_HOST: '$(BUILT_PRODUCTS_DIR)/BlackTicket.app/BlackTicket'
         BUNDLE_LOADER: '$(TEST_HOST)'
 
+  # Pruebas de interfaz (XCUITest): recorren la app en el simulador y sacan las capturas del capataz
+  # (`.github/workflows/ios-capturas.yml`). Corren la app como proceso aparte, contra el API real que el flujo
+  # levanta en el runner. No entran en el archivado ni en `xcodebuild build`: el esquema las construye solo en `test`.
+  BlackTicketUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: BlackTicketUITests
+        excludes:
+          - "**/.gitkeep"
+    dependencies:
+      - target: BlackTicket
+    settings:
+      base:
+        TEST_TARGET_NAME: BlackTicket
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: mx.boletera.mobile.uitests
+        TARGETED_DEVICE_FAMILY: '1,2'
+        DEVELOPMENT_TEAM: ''
+        CODE_SIGNING_ALLOWED: NO
+
 # XcodeGen no crea esquemas compartidos por su cuenta, y `xcodebuild -scheme` solo ve los compartidos.
 # Sin este bloque la construcción falla con «scheme BlackTicket not found».
 schemes:
@@ -100,6 +121,7 @@ schemes:
       config: Debug
       targets:
         - BlackTicketTests
+        - BlackTicketUITests
     profile:
       config: Release
     analyze:

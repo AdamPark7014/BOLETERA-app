@@ -1,0 +1,824 @@
+import UIKit
+import XCTest
+
+/// Recorre la app de Black Ticket en el simulador y guarda las capturas que revisa el capataz.
+///
+/// Lo lanza `.github/workflows/ios-capturas.yml` (macOS de GitHub, sin Mac propio). La app corre CONTRA EL API REAL,
+/// que el flujo levanta en el mismo runner con una base nueva y el seed demo del repo: nada de datos inventados aquí.
+///
+/// Entradas por variables de entorno (el flujo las pasa como `TEST_RUNNER_<NOMBRE>`):
+///   BT_CLAVE         contraseña de las cuentas demo (el flujo la lee del seed al correr; NO está en este archivo)
+///   BT_SHOT_DIR      carpeta donde se escriben los PNG y los volcados de depuración
+///   BT_VARIANTE      sufijo del nombre de cada captura, p. ej. `iphone16pro-vertical`
+///   BT_ORIENTACION   `horizontal` para el teléfono o la tableta acostados
+///   BT_LETRA_GRANDE  `1` para lanzar la app con la letra grande de accesibilidad
+///
+/// Cada captura se llama `<perfil>-<pantalla>-<variante>.png`. Las cuentas son `<rol>@demo.boletera.com`.
+///
+/// REGLAS (de Adam): NO compra, NO cobra, NO registra cuentas, NO entrega boletos, NO cierra turno, NO transfiere ni
+/// revende, NO admite a nadie en la puerta. Solo navega, abre hojas y las cancela. La única escritura es la que hace
+/// la propia app al navegar: iniciar sesión y abrir la caja de la taquilla con fondo $0 (base desechable del runner).
+/// `tocar` se niega a pulsar cualquier botón cuya etiqueta suene a una de esas acciones (`Self.prohibidos`).
+///
+/// Todo es TOLERANTE: si algo no aparece se anota en `resumen-<perfil>-<variante>.txt` (con el árbol de accesibilidad
+/// en `debug/`) y el recorrido sigue. Solo falla si la app no arranca o si no se puede entrar con la cuenta.
+@MainActor
+final class CapturasUITests: XCTestCase {
+
+    // MARK: - Estado
+
+    private var app: XCUIApplication!
+    private var perfil = "perfil"
+    private var monitorDeAlertas: NSObjectProtocol?
+    private var capturadas: [String] = []
+    private var omitidas: [String] = []
+    private var pasosDeDepuracion = 0
+
+    private static let entorno = ProcessInfo.processInfo.environment
+    private let variante: String = CapturasUITests.entorno["BT_VARIANTE"] ?? "iphone-vertical"
+    private let horizontal: Bool = CapturasUITests.entorno["BT_ORIENTACION"] == "horizontal"
+    private let letraGrande: Bool = CapturasUITests.entorno["BT_LETRA_GRANDE"] == "1"
+
+    /// Etiquetas que NUNCA se pulsan (guarda de las reglas de arriba). Todo en minúsculas, sin acentos.
+    private static let prohibidos = [
+        "confirmar", "eliminar", "entregar boletos", "entregar boleto", "cerrar turno", "pagar", "comprar",
+        "transferir", "revender", "publicar", "reembols", "admitir", "registrar cobro", "cobro confirmado",
+        "crear cuenta", "enviar", "borrar", "cancelar compra"
+    ]
+
+    /// Botones que aceptan un permiso del sistema (español de México e inglés).
+    private static let botonesPermitir = [
+        "Permitir al usar la app", "Permitir mientras se usa la app", "Permitir una vez", "Permitir",
+        "Aceptar", "OK", "Allow While Using App", "Allow Once", "Allow"
+    ]
+
+    // MARK: - Ciclo de vida
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        continueAfterFailure = false
+        monitorDeAlertas = addUIInterruptionMonitor(withDescription: "Permisos del sistema") { [weak self] alerta in
+            self?.pulsarPermitir(en: alerta) ?? false
+        }
+    }
+
+    override func tearDownWithError() throws {
+        let lista = capturadas.joined(separator: "\n  ")
+        let faltas = omitidas.map { "  - \($0)" }.joined(separator: "\n")
+        escribirTexto(
+            "resumen-\(perfil)-\(variante).txt",
+            "Perfil: \(perfil)\nVariante: \(variante)\nCapturadas (\(capturadas.count)):\n  \(lista)\n"
+                + "Omitidas (\(omitidas.count)):\n\(faltas)\n"
+        )
+        try super.tearDownWithError()
+    }
+
+    // MARK: - Pruebas (una por perfil; el flujo elige cuáles correr con -only-testing)
+
+    /// Antes de entrar: Entrar vacío, con errores de campo, con teclado, «¿Olvidaste…?» y Crear cuenta paso 1.
+    /// No escribe credenciales ni crea nada: son validaciones del propio teléfono.
+    func testAuth() throws {
+        lanzar("auth")
+        guard buscar([app.textFields.firstMatch], timeout: 40) != nil else {
+            volcar("sin-entrar")
+            XCTFail("La app no llegó a la pantalla Entrar")
+            return
+        }
+        capturar("entrar-vacio")
+
+        // «Entrar» con los dos campos vacíos: errores por campo (sin red).
+        if tocarTexto("Entrar", exacto: true) {
+            capturar("entrar-errores")
+        } else {
+            omitir("entrar-errores: no se encontró el botón Entrar")
+        }
+
+        // Teclado abierto en el correo.
+        let correo = app.textFields.firstMatch
+        if correo.exists {
+            tocar(correo)
+            pausa(1.2)
+            capturar("entrar-teclado")
+            cerrarTeclado()
+        }
+
+        // «¿Olvidaste tu contraseña?» con el correo vacío: solo avisa que falta el correo.
+        if tocarTexto("Olvidaste") {
+            capturar("entrar-olvide-aviso")
+        } else {
+            omitir("entrar-olvide-aviso: no se encontró «¿Olvidaste tu contraseña?»")
+        }
+
+        // Crear cuenta, paso 1 vacío. No se llena ni se envía nada.
+        if tocarTexto("Crea tu cuenta") {
+            pausa(1.2)
+            capturar("crear-cuenta-paso1")
+            if tocarTexto("Continuar", exacto: true) {
+                capturar("crear-cuenta-paso1-errores")
+            }
+        } else {
+            omitir("crear-cuenta: no se encontró «Crea tu cuenta»")
+        }
+    }
+
+    func testComprador() throws {
+        guard iniciar(rol: "comprador") else { return }
+        capturar("inicio")
+        desplazar(2)
+        capturar("inicio-desplazado")
+        let pasos = irAlFinal(maximo: 6)
+        capturar("inicio-final", nota: "\(pasos) gestos hasta el final")
+        subirAlInicio()
+
+        // Ficha de un evento (el primero de la lista que se encuentre) y sus zonas.
+        if abrirEvento(["Final Regional", "Noche Indie", "Open Air", "Concierto Demo", "Clásico Regio"]) {
+            capturar("evento")
+            _ = irAlFinal(maximo: 10)
+            capturar("evento-zonas")
+            volver()
+        } else {
+            omitir("evento: no se abrió ninguna ficha desde Inicio")
+            volcar("sin-evento")
+        }
+
+        if irAPestana("Buscar") {
+            capturar("buscar")
+            let campo = campoDeBusqueda()
+            if let campo, campo.exists {
+                tocar(campo)
+                pausa(1.2)
+                capturar("buscar-teclado")
+                campo.typeText("indie\n")
+                pausa(3.5)
+                capturar("buscar-resultados")
+                cerrarTeclado()
+            } else {
+                omitir("buscar-teclado: no se encontró el campo de búsqueda")
+            }
+        } else {
+            omitir("buscar: no se encontró la pestaña Buscar")
+        }
+
+        if irAPestana("Boletos") {
+            capturar("boletos")
+            if abrirPrimerBoleto() {
+                capturar("boleto-qr")
+                _ = irAlFinal(maximo: 3)
+                capturar("boleto-acciones")
+                volver()
+            } else {
+                omitir("boleto-qr: no se abrió ningún boleto (¿la cuenta no tiene?)")
+                volcar("sin-boleto")
+            }
+        } else {
+            omitir("boletos: no se encontró la pestaña Boletos")
+        }
+
+        perfilYCierreDeSesion()
+    }
+
+    func testAdmin() throws {
+        guard iniciar(rol: "admin") else { return }
+        capturar("hoy")
+        desplazar(2)
+        capturar("hoy-desplazado")
+        _ = irAlFinal(maximo: 5)
+        capturar("hoy-final")
+        subirAlInicio()
+
+        if irAPestana("Eventos") {
+            capturar("eventos")
+            if tocarTextoConDesplazamiento("Final Regional") {
+                pausa(2.5)
+                capturar("evento-detalle")
+                _ = irAlFinal(maximo: 8)
+                capturar("evento-detalle-zonas")
+                volver()
+            } else {
+                omitir("evento-detalle: no se encontró «Final Regional» en Eventos")
+                volcar("sin-evento")
+            }
+        } else {
+            omitir("eventos: no se encontró la pestaña Eventos")
+        }
+
+        if irAPestana("Órdenes") || irAPestana("Ordenes") {
+            capturar("ordenes")
+            if let campo = campoDeBusqueda(), campo.exists {
+                tocar(campo)
+                pausa(1.2)
+                capturar("ordenes-teclado")
+                campo.typeText("demo\n")
+                pausa(3.5)
+                cerrarTeclado()
+                capturar("ordenes-resultados")
+                if tocarTexto("SEED-ORD-WEB-001") {
+                    pausa(2.5)
+                    capturar("orden-detalle")
+                    cerrarHoja()
+                } else {
+                    omitir("orden-detalle: no apareció SEED-ORD-WEB-001")
+                    volcar("sin-orden")
+                }
+            } else {
+                omitir("ordenes-teclado: no se encontró el campo de búsqueda")
+            }
+        } else {
+            omitir("ordenes: no se encontró la pestaña Órdenes")
+        }
+
+        perfilYCierreDeSesion()
+    }
+
+    func testPromotor() throws {
+        guard iniciar(rol: "promotor") else { return }
+        capturar("ventas")
+        // Sin eventos asignados la barra trae solo Ventas y Perfil (Entradas se esconde).
+        if irAPestana("Entradas") {
+            capturar("entradas")
+        } else {
+            omitir("entradas: la barra no trae Entradas (el promotor demo no tiene eventos asignados)")
+        }
+        perfilYCierreDeSesion()
+    }
+
+    func testTaquilla() throws {
+        guard iniciar(rol: "taquilla") else { return }
+
+        // Primera vez en el teléfono: la hoja «Abrir caja». Se ve, se prueba el atajo de $500 y se abre con $0
+        // (base desechable del runner) porque sin turno Vender no muestra funciones ni zonas.
+        if buscar([app.staticTexts["ABRIR CAJA"], app.staticTexts["Abrir caja"]], timeout: 20) != nil {
+            capturar("abrir-caja")
+            if tocarTexto("$500", exacto: false) {
+                pausa(0.8)
+                capturar("abrir-caja-500")
+                _ = tocarTexto("$0", exacto: true)
+            }
+            if tocarTexto("Abrir caja", exacto: true) {
+                pausa(4)
+            } else {
+                omitir("abrir-caja: no se encontró el botón «Abrir caja»")
+                volcar("sin-boton-abrir-caja")
+            }
+        } else {
+            omitir("abrir-caja: la hoja no apareció (¿ya había turno?)")
+        }
+
+        capturar("vender-inicio")
+        // Cada zona dice «Quedan N»: se elige la primera que se encuentre.
+        if tocarTextoConDesplazamiento("Quedan", intentos: 3) {
+            pausa(1.5)
+            capturar("vender-zona")
+            _ = irAlFinal(maximo: 12)
+            capturar("vender-cantidad-cobro")
+
+            // Hoja de cobro en efectivo: se mira y se CANCELA. Nunca se confirma.
+            if tocarTexto("Cobrar $") {
+                pausa(2)
+                capturar("cobro-efectivo-hoja")
+                if !tocarTexto("Cancelar", exacto: true) { cerrarHoja() }
+                pausa(1)
+            } else {
+                omitir("cobro-efectivo-hoja: no se encontró el botón «Cobrar $…»")
+            }
+            // Y la de tarjeta.
+            if tocarTexto("Tarjeta", exacto: true), tocarTexto("Cobrar $") {
+                pausa(2)
+                capturar("cobro-tarjeta-hoja")
+                if !tocarTexto("Cancelar", exacto: true) { cerrarHoja() }
+                pausa(1)
+            }
+        } else {
+            omitir("vender-zona: no se encontró ninguna zona con lugares libres")
+            volcar("sin-zona")
+        }
+
+        if irAPestana("Entregar") {
+            capturar("entregar")
+            if let campo = campoDeBusqueda(), campo.exists {
+                tocar(campo)
+                pausa(1.2)
+                campo.typeText("comprador@demo.boletera.com")
+                capturar("entregar-teclado")
+                cerrarTeclado()
+                // La lupa o «Buscar» solo CONSULTA órdenes; «Entregar boletos» no se toca.
+                _ = tocarTexto("Buscar", exacto: true)
+                pausa(3.5)
+                capturar("entregar-resultados")
+            } else {
+                omitir("entregar-teclado: no se encontró el campo de búsqueda")
+            }
+        } else {
+            omitir("entregar: no se encontró la pestaña Entregar")
+        }
+
+        if irAPestana("Corte") {
+            pausa(1.5)
+            capturar("corte")
+            _ = irAlFinal(maximo: 5)
+            capturar("corte-abajo")
+        } else {
+            omitir("corte: no se encontró la pestaña Corte")
+        }
+
+        perfilYCierreDeSesion()
+    }
+
+    func testPuerta() throws {
+        guard iniciar(rol: "scanner") else { return }
+        capturar("elegir-funcion")
+
+        guard tocarTexto("Final Regional") else {
+            omitir("escanear: no se encontró «Final Regional» para elegir la función")
+            volcar("sin-funcion")
+            perfilYCierreDeSesion()
+            return
+        }
+        // Espera al escáner (en el simulador no hay cámara: la app lo explica en pantalla).
+        _ = buscar([app.staticTexts["Apunta al QR del boleto"], app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apunta al QR")).firstMatch], timeout: 25)
+        pausa(1.5)
+        capturar("escanear-entrada")
+
+        if tocarTexto("Salida", exacto: true) {
+            pausa(1)
+            capturar("escanear-salida")
+            _ = tocarTexto("Entrada", exacto: true)
+        }
+
+        // Modo de pruebas sin cámara (`#if DEBUG`): pulsación larga sobre «Apunta al QR…» muestra el campo demo.
+        veredictoDeDemostracion("demo:pase", captura: "veredicto-pase")
+        veredictoDeDemostracion("demo:rechazo", captura: "veredicto-rechazo")
+        veredictoDeDemostracion("demo:aviso", captura: "veredicto-aviso")
+        veredictoDeDemostracion("demo:sinred", captura: "veredicto-sinred")
+
+        if tocarTexto("Ver los últimos escaneos") {
+            pausa(1.5)
+            capturar("historial-hoja")
+            cerrarHoja()
+        }
+
+        if irAPestana("En vivo") {
+            pausa(2)
+            capturar("en-vivo")
+        } else {
+            omitir("en-vivo: no se encontró la pestaña En vivo")
+        }
+
+        if irAPestana("Buscar") {
+            capturar("buscar")
+            if let campo = campoDeBusqueda(), campo.exists {
+                tocar(campo)
+                pausa(1.2)
+                campo.typeText("comprador")
+                pausa(1)
+                capturar("buscar-teclado")
+                cerrarTeclado()
+                // La búsqueda de la puerta es en vivo (escribir ya consulta). Resultados o «Sin resultados»:
+                // JAMÁS se toca «Admitir».
+                pausa(3.5)
+                capturar("buscar-resultados")
+            }
+        } else {
+            omitir("buscar: no se encontró la pestaña Buscar")
+        }
+
+        perfilYCierreDeSesion()
+    }
+
+    // MARK: - Recorridos comunes
+
+    /// Lanza la app sin sesión, entra con la cuenta demo y espera a que salga la interfaz del perfil.
+    private func iniciar(rol: String) -> Bool {
+        lanzar(rol)
+        guard entrar(rol: rol) else { return false }
+        pausa(2.5)
+        despejarAlertas()
+        return true
+    }
+
+    /// Perfil: arriba, abajo, y la hoja de «Cerrar sesión» (se mira y se CANCELA).
+    private func perfilYCierreDeSesion() {
+        guard irAPestana("Perfil") else {
+            omitir("perfil: no se encontró la pestaña Perfil")
+            volcar("sin-perfil")
+            return
+        }
+        pausa(1)
+        capturar("perfil")
+        _ = irAlFinal(maximo: 6)
+        capturar("perfil-abajo")
+        if tocarTexto("Cerrar sesión") {
+            pausa(1.2)
+            capturar("perfil-cerrar-sesion-hoja")
+            if !tocarTexto("Cancelar", exacto: true) { cerrarHoja() }
+        }
+    }
+
+    /// Con el campo demo a la vista: escribe el código, lo manda y captura el veredicto, que luego se cierra.
+    private func veredictoDeDemostracion(_ codigo: String, captura: String) {
+        // El campo demo (`#if DEBUG`) sale con una pulsación larga sobre el texto de ayuda del escáner.
+        var visible = campoDemo()
+        if visible == nil {
+            let ayuda = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apunta al QR")).firstMatch
+            if ayuda.exists {
+                ayuda.press(forDuration: 1.4)
+                pausa(1)
+            }
+            visible = campoDemo()
+        }
+        guard let campo = visible else {
+            omitir("\(captura): no apareció el campo de demostración (¿la app no es DEBUG?)")
+            volcar("sin-campo-demo")
+            return
+        }
+        tocar(campo)
+        pausa(0.6)
+        // Borra lo anterior y escribe el código nuevo.
+        if let actual = campo.value as? String, !actual.isEmpty, !actual.hasPrefix("DEBUG") {
+            campo.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: actual.count))
+        }
+        campo.typeText(codigo)
+        cerrarTeclado()
+        if !tocarTexto("Probar", exacto: false) {
+            omitir("\(captura): no se encontró el botón «Probar»")
+            return
+        }
+        pausa(1.2)
+        capturar(captura)
+        // El veredicto es un botón a pantalla ancha: tocarlo lo cierra. Los de rechazo y aviso no se cierran solos.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        pausa(1.2)
+    }
+
+    private func campoDemo() -> XCUIElement? {
+        let candidatos = [
+            app.textFields.matching(NSPredicate(format: "placeholderValue CONTAINS[c] %@", "demo:pase")).firstMatch,
+            app.textFields.matching(NSPredicate(format: "label CONTAINS[c] %@", "demo:pase")).firstMatch
+        ]
+        return candidatos.first { $0.exists }
+    }
+
+    // MARK: - Arranque y entrada
+
+    private func lanzar(_ nombrePerfil: String) {
+        perfil = nombrePerfil
+        XCUIDevice.shared.orientation = horizontal ? .landscapeLeft : .portrait
+        app = XCUIApplication()
+        var argumentos = ["-BT_REINICIAR_SESION", "1", "-AppleLanguages", "(es-MX)", "-AppleLocale", "es_MX"]
+        if letraGrande {
+            argumentos += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        }
+        app.launchArguments = argumentos
+        app.launchEnvironment["TZ"] = "America/Mexico_City"
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40), "La app no llegó a primer plano")
+        XCUIDevice.shared.orientation = horizontal ? .landscapeLeft : .portrait
+        pausa(1.5)
+        despejarAlertas()
+    }
+
+    /// Escribe la cuenta demo y la contraseña (Return en la contraseña manda el formulario) y espera a que se vaya
+    /// la pantalla Entrar. La contraseña llega por `BT_CLAVE`; nunca vive en este archivo.
+    private func entrar(rol: String) -> Bool {
+        let clave = Self.entorno["BT_CLAVE"] ?? ""
+        guard !clave.isEmpty else {
+            XCTFail("Falta BT_CLAVE (la contraseña de las cuentas demo la pasa el flujo)")
+            return false
+        }
+        let correo = app.textFields.firstMatch
+        guard correo.waitForExistence(timeout: 40) else {
+            volcar("sin-pantalla-entrar")
+            XCTFail("No apareció la pantalla Entrar para \(rol)")
+            return false
+        }
+        tocar(correo)
+        pausa(0.6)
+        correo.typeText("\(rol)@demo.boletera.com")
+        let campoClave = app.secureTextFields.firstMatch
+        guard campoClave.waitForExistence(timeout: 8) else {
+            volcar("sin-campo-contrasena")
+            XCTFail("No apareció el campo de contraseña")
+            return false
+        }
+        tocar(campoClave)
+        pausa(0.6)
+        campoClave.typeText(clave + "\n")
+
+        // La pantalla Entrar se va cuando el API contesta; si se queda, la entrada falló.
+        let limite = Date().addingTimeInterval(60)
+        while Date() < limite {
+            despejarAlertas()
+            if !app.secureTextFields.firstMatch.exists { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        capturar("error-al-entrar")
+        volcar("error-al-entrar")
+        XCTFail("No se pudo entrar como \(rol) (el API no contestó o rechazó la cuenta)")
+        return false
+    }
+
+    // MARK: - Captura
+
+    /// Guarda `<perfil>-<nombre>-<variante>.png` en BT_SHOT_DIR y lo adjunta al resultado.
+    private func capturar(_ nombre: String, nota: String? = nil) {
+        despejarAlertas()
+        esperarSinCarga()
+        pausa(1.2)
+        let pantalla = XCUIScreen.main.screenshot()
+        let etiqueta = "\(perfil)-\(nombre)-\(variante)"
+        let adjunto = XCTAttachment(screenshot: pantalla)
+        adjunto.name = etiqueta
+        adjunto.lifetime = .keepAlways
+        add(adjunto)
+        if let carpeta = carpetaDeSalida() {
+            try? pngEnderezado(pantalla).write(to: carpeta.appendingPathComponent("\(etiqueta).png"))
+        }
+        capturadas.append(nota.map { "\(etiqueta) (\($0))" } ?? etiqueta)
+    }
+
+    /// PNG sin canal alfa y con la orientación bien puesta: con el teléfono acostado, `XCUIScreen` entrega los
+    /// píxeles de la pantalla vertical con la orientación solo como dato; al dibujarla en un lienzo nuevo queda de pie.
+    private func pngEnderezado(_ pantalla: XCUIScreenshot) -> Data {
+        let imagen = pantalla.image
+        let formato = UIGraphicsImageRendererFormat.default()
+        formato.scale = imagen.scale
+        formato.opaque = true
+        let lienzo = UIGraphicsImageRenderer(size: imagen.size, format: formato)
+        let derecha = lienzo.image { _ in
+            imagen.draw(in: CGRect(origin: .zero, size: imagen.size))
+        }
+        return derecha.pngData() ?? pantalla.pngRepresentation
+    }
+
+    private func omitir(_ motivo: String) {
+        omitidas.append(motivo)
+    }
+
+    /// Árbol de accesibilidad de la pantalla actual: dice qué hay de verdad cuando algo no se encuentra.
+    private func volcar(_ nombre: String) {
+        pasosDeDepuracion += 1
+        let archivo = String(format: "debug/%@-%02d-%@-%@.txt", perfil, pasosDeDepuracion, nombre, variante)
+        escribirTexto(archivo, app.debugDescription)
+    }
+
+    private func carpetaDeSalida() -> URL? {
+        guard let ruta = Self.entorno["BT_SHOT_DIR"], !ruta.isEmpty else { return nil }
+        let carpeta = URL(fileURLWithPath: ruta, isDirectory: true)
+        try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        return carpeta
+    }
+
+    private func escribirTexto(_ ruta: String, _ texto: String) {
+        guard let carpeta = carpetaDeSalida() else { return }
+        let destino = carpeta.appendingPathComponent(ruta)
+        try? FileManager.default.createDirectory(at: destino.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? texto.write(to: destino, atomically: true, encoding: .utf8)
+    }
+
+    // MARK: - Navegación
+
+    /// Toca una pestaña por su título. La barra del comprador es la nativa (`tabBars`); las demás son botones con la
+    /// etiqueta del título abajo de la pantalla (si hay varios con ese nombre, el más bajo).
+    private func irAPestana(_ titulo: String) -> Bool {
+        despejarAlertas()
+        let nativa = app.tabBars.buttons[titulo]
+        if nativa.exists {
+            tocar(nativa)
+            pausa(1.2)
+            return true
+        }
+        let boton = elementoMasBajo(app.buttons.matching(NSPredicate(format: "label == %@", titulo)))
+        guard let boton else { return false }
+        tocar(boton)
+        pausa(1.2)
+        return true
+    }
+
+    private func elementoMasBajo(_ consulta: XCUIElementQuery) -> XCUIElement? {
+        var mejor: XCUIElement?
+        var mejorY: CGFloat = -1
+        for elemento in consulta.allElementsBoundByIndex where elemento.exists {
+            let y = elemento.frame.midY
+            if y > mejorY {
+                mejorY = y
+                mejor = elemento
+            }
+        }
+        return mejor
+    }
+
+    /// Toca el primer elemento que muestre `texto` (botón, fila o texto). `exacto` exige igualdad.
+    @discardableResult
+    private func tocarTexto(_ texto: String, exacto: Bool = false, espera: TimeInterval = 6) -> Bool {
+        let predicado = exacto
+            ? NSPredicate(format: "label == %@", texto)
+            : NSPredicate(format: "label CONTAINS[c] %@", texto)
+        let candidatos: [XCUIElement] = [
+            app.buttons.matching(predicado).firstMatch,
+            app.cells.matching(predicado).firstMatch,
+            app.staticTexts.matching(predicado).firstMatch,
+            app.otherElements.matching(predicado).firstMatch
+        ]
+        guard let elemento = buscar(candidatos, timeout: espera) else { return false }
+        guard tocar(elemento) else { return false }
+        pausa(0.9)
+        return true
+    }
+
+    /// Igual, pero desliza hasta `intentos` veces buscando el texto más abajo.
+    private func tocarTextoConDesplazamiento(_ texto: String, intentos: Int = 5) -> Bool {
+        for intento in 0...intentos {
+            if tocarTexto(texto, espera: intento == 0 ? 4 : 1.5) { return true }
+            app.swipeUp()
+            pausa(0.7)
+        }
+        return false
+    }
+
+    /// Abre la ficha de un evento por su título (prueba varios nombres del seed).
+    private func abrirEvento(_ titulos: [String]) -> Bool {
+        for titulo in titulos where tocarTextoConDesplazamiento(titulo, intentos: 4) {
+            pausa(2.5)
+            return true
+        }
+        return false
+    }
+
+    /// Primer boleto de la lista «Boletos»: una fila o una tarjeta con botón.
+    private func abrirPrimerBoleto() -> Bool {
+        pausa(1)
+        let candidatos: [XCUIElement] = [
+            app.cells.firstMatch,
+            app.scrollViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "boleto")).firstMatch,
+            app.scrollViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "evento")).firstMatch,
+            app.scrollViews.buttons.firstMatch
+        ]
+        guard let boleto = buscar(candidatos, timeout: 8) else { return false }
+        guard tocar(boleto) else { return false }
+        pausa(3)
+        return true
+    }
+
+    /// Vuelve de un detalle: botón de atrás o cerrar y, si no hay, el gesto del borde izquierdo.
+    private func volver() {
+        despejarAlertas()
+        for nombre in ["Atrás", "Volver", "Regresar", "Back", "Cerrar", "Listo"] {
+            let boton = app.buttons.matching(NSPredicate(format: "label == %@", nombre)).firstMatch
+            if boton.exists, tocar(boton) {
+                pausa(1.2)
+                return
+            }
+        }
+        let barra = app.navigationBars.buttons.firstMatch
+        if barra.exists, tocar(barra) {
+            pausa(1.2)
+            return
+        }
+        deslizarAtras()
+        pausa(1.2)
+    }
+
+    /// Cierra una hoja inferior: «Cancelar»/«Cerrar» o arrastrándola hacia abajo.
+    private func cerrarHoja() {
+        for nombre in ["Cancelar", "Cerrar", "Listo", "Hecho"] {
+            let boton = app.buttons.matching(NSPredicate(format: "label == %@", nombre)).firstMatch
+            if boton.exists, tocar(boton) {
+                pausa(1)
+                return
+            }
+        }
+        let inicio = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        let fin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        inicio.press(forDuration: 0.05, thenDragTo: fin)
+        pausa(1)
+    }
+
+    private func deslizarAtras() {
+        let inicio = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        let fin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        inicio.press(forDuration: 0.05, thenDragTo: fin)
+    }
+
+    private func campoDeBusqueda() -> XCUIElement? {
+        let candidatos = [app.searchFields.firstMatch, app.textFields.firstMatch]
+        return candidatos.first { $0.exists }
+    }
+
+    private func cerrarTeclado() {
+        guard app.keyboards.count > 0 else { return }
+        for nombre in ["Return", "return", "Intro", "Listo", "Done", "Buscar", "Search", "Ir", "Go", "Siguiente"] {
+            let tecla = app.keyboards.buttons[nombre]
+            if tecla.exists {
+                tecla.tap()
+                pausa(0.8)
+                return
+            }
+        }
+        app.swipeDown()
+        pausa(0.8)
+    }
+
+    // MARK: - Desplazamiento
+
+    private func desplazar(_ veces: Int) {
+        for _ in 0..<veces {
+            app.swipeUp()
+            pausa(0.6)
+        }
+    }
+
+    private func subirAlInicio(_ veces: Int = 6) {
+        for _ in 0..<veces {
+            app.swipeDown()
+            pausa(0.4)
+        }
+    }
+
+    /// Desliza hasta que la pantalla ya no cambia (o hasta `maximo` gestos). Devuelve cuántos gestos movieron algo.
+    @discardableResult
+    private func irAlFinal(maximo: Int) -> Int {
+        var previa = XCUIScreen.main.screenshot().pngRepresentation
+        var movidos = 0
+        for _ in 0..<maximo {
+            app.swipeUp()
+            pausa(0.7)
+            let actual = XCUIScreen.main.screenshot().pngRepresentation
+            if actual == previa { break }
+            previa = actual
+            movidos += 1
+        }
+        return movidos
+    }
+
+    // MARK: - Búsqueda y toques tolerantes
+
+    private func pausa(_ segundos: TimeInterval) {
+        Thread.sleep(forTimeInterval: segundos)
+    }
+
+    /// Primer candidato que exista; consulta cada 0,25 s hasta agotar el tiempo.
+    private func buscar(_ candidatos: [XCUIElement], timeout: TimeInterval) -> XCUIElement? {
+        let limite = Date().addingTimeInterval(timeout)
+        repeat {
+            for candidato in candidatos where candidato.exists {
+                return candidato
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < limite
+        return nil
+    }
+
+    /// Toca un elemento, por su centro si no es «hittable». Se niega a tocar lo que suene a compra, cobro,
+    /// entrega, transferencia, cierre de turno o alta de cuenta (ver `prohibidos`).
+    @discardableResult
+    private func tocar(_ elemento: XCUIElement) -> Bool {
+        let etiqueta = elemento.label.lowercased()
+            .folding(options: .diacriticInsensitive, locale: Locale(identifier: "es_MX"))
+        if let motivo = Self.prohibidos.first(where: { etiqueta.contains($0) }) {
+            omitir("TOQUE NEGADO a «\(elemento.label)» (regla: \(motivo))")
+            return false
+        }
+        if elemento.isHittable {
+            elemento.tap()
+        } else {
+            elemento.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        return true
+    }
+
+    /// Espera (poco) a que se apaguen los indicadores de carga.
+    private func esperarSinCarga(_ segundos: TimeInterval = 8) {
+        let limite = Date().addingTimeInterval(segundos)
+        while Date() < limite {
+            if app.activityIndicators.count == 0 && app.progressIndicators.count == 0 { return }
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+    }
+
+    // MARK: - Alertas del sistema
+
+    private func despejarAlertas() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<3 {
+            let alerta = springboard.alerts.firstMatch
+            guard alerta.exists, pulsarPermitir(en: alerta) else { return }
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+    }
+
+    private func pulsarPermitir(en alerta: XCUIElement) -> Bool {
+        for nombre in Self.botonesPermitir {
+            let boton = alerta.buttons[nombre]
+            if boton.exists {
+                boton.tap()
+                return true
+            }
+        }
+        let cualquiera = alerta.buttons.firstMatch
+        if cualquiera.exists {
+            cualquiera.tap()
+            return true
+        }
+        return false
+    }
+}

@@ -102,6 +102,19 @@ final class SessionStore {
         apiBase: URL = Configuracion.apiBase,
         urlSession: URLSession? = nil
     ) {
+        #if DEBUG
+        // SOLO EN LA VERSIÓN DE PRUEBAS: las pruebas de UI que sacan las capturas del capataz lanzan la app con
+        // `-BT_REINICIAR_SESION 1` para empezar cada perfil sin sesión (el llavero del simulador sobrevive entre
+        // lanzamientos). En una versión de tienda este bloque no existe.
+        if UserDefaults.standard.bool(forKey: "BT_REINICIAR_SESION") {
+            almacen.borrar(Clave.token)
+            almacen.borrar(Clave.usuario)
+            almacen.borrar(Clave.ultimaCuenta)
+            defaults.removeObject(forKey: Clave.perfil)
+            AlmacenCartera(almacen: almacen).borrarTodo()
+            AlmacenCompra(almacen: almacen).borrarTodo()
+        }
+        #endif
         let caja = CajaDeToken()
         self.caja = caja
         self.almacen = almacen

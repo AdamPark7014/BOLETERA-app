@@ -1,0 +1,285 @@
+name: iOS · capturas del simulador (capataz)
+
+# Saca capturas REALES de la app de iPhone y de iPad (sin Mac propio) para que las revise el capataz de diseño.
+# Corre en macOS de GitHub (gratis: el repo es público) y NO usa secretos ni cuentas de Apple: el simulador no firma.
+#
+# Qué hace, en este orden:
+#   1. Compila la app y las pruebas de interfaz (`BlackTicketUITests`, XCUITest) para el simulador.
+#   2. Levanta dentro del mismo runner el API REAL del repo: Postgres 16 y Redis locales, las migraciones de
+#      `packages/database`, el seed demo (`packages/database/scripts/seed.ts`) y `apps/api` compilado en
+#      http://localhost:4001 (la dirección que la app trae de fábrica). Así la app ve datos reales, no inventados.
+#   3. Una prueba de UI entra con cada cuenta demo (comprador, admin, promotor, taquilla y scanner @demo.boletera.com)
+#      y recorre las pantallas principales de su perfil. NO compra, NO cobra, NO registra cuentas: solo navega y abre
+#      y cancela hojas. En la puerta usa el modo de pruebas sin cámara (`demo:pase|rechazo|aviso`, solo en DEBUG).
+#   4. Repite en iPhone 16 Pro vertical y horizontal, con letra grande, en iPad (11" o 13") vertical y horizontal, y
+#      el admin en modo oscuro.
+#   5. Sube las capturas como artefacto (`ios-capturas-boletera`), con nombres `perfil-pantalla-variante.png`.
+#
+# Se lanza SOLO a mano:  gh workflow run ios-capturas.yml --ref main
+#   (entradas opcionales: `grupos` e `perfiles`, para repetir solo una parte mientras se afina).
+#
+# Credenciales: ninguna va en este archivo. Los secretos del API se inventan en el runner (`openssl rand`) y la
+# contraseña de las cuentas demo se LEE del seed del repo al correr (ver `scripts/api-ci.sh`).
+
+on:
+  workflow_dispatch:
+    inputs:
+      grupos:
+        description: 'Grupos separados por coma: iphone-vertical, iphone-horizontal, ipad (vacío = los tres)'
+        required: false
+        default: ''
+        type: string
+      perfiles:
+        description: 'Perfiles separados por coma: auth,comprador,admin,promotor,taquilla,puerta (vacío = todos)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-capturas-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Arma la lista de grupos a correr (uno por máquina, en paralelo).
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matriz: ${{ steps.armar.outputs.matriz }}
+    env:
+      GRUPOS_ENTRADA: ${{ inputs.grupos }}
+    steps:
+      - id: armar
+        run: |
+          set -euo pipefail
+          TODOS="iphone-vertical iphone-horizontal ipad"
+          ELEGIDOS=""
+          if [ -z "${GRUPOS_ENTRADA// /}" ]; then
+            ELEGIDOS="$TODOS"
+          else
+            for g in $(echo "$GRUPOS_ENTRADA" | tr ',' ' '); do
+              case " $TODOS " in
+                *" $g "*) ELEGIDOS="$ELEGIDOS $g" ;;
+                *) echo "::error::Grupo desconocido '$g' (usa: $TODOS)"; exit 1 ;;
+              esac
+            done
+          fi
+          JSON="$(printf '%s\n' $ELEGIDOS | python3 -c 'import json,sys; print(json.dumps({"grupo": [l.strip() for l in sys.stdin if l.strip()]}))')"
+          echo "matriz=$JSON" >> "$GITHUB_OUTPUT"
+          echo "Grupos: $JSON"
+
+  capturas:
+    name: Capturas · ${{ matrix.grupo }}
+    needs: plan
+    runs-on: macos-15
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matriz) }}
+    env:
+      IOS_DIR: ${{ github.workspace }}/apps/mobile-native/ios
+      OUT_DIR: ${{ github.workspace }}/build/capturas
+      LOGS_DIR: ${{ github.workspace }}/build/logs
+      RESULTS_DIR: ${{ github.workspace }}/build/xcresult
+      DERIVED: ${{ github.workspace }}/build/DerivedData
+      PERFILES: ${{ inputs.perfiles }}
+      # Dos grupos corren en máquinas distintas: cada una levanta su propio API en su propio localhost.
+      GRUPO: ${{ matrix.grupo }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # De los Xcode instalados, el estable (sin betas) que trae el SDK de iPhoneOS más nuevo.
+      - name: Elegir el Xcode con el SDK de iOS más nuevo
+        run: |
+          set -euo pipefail
+          best_path=""
+          best_ver=""
+          for X in /Applications/Xcode*.app; do
+            [ -d "$X/Contents/Developer" ] || continue
+            case "$X" in *[Bb]eta*|*_RC*|*[Cc]andidate*) continue ;; esac
+            SDK_VER="$(DEVELOPER_DIR="$X/Contents/Developer" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true)"
+            [ -n "$SDK_VER" ] || continue
+            echo "Xcode en $X: iPhoneOS SDK $SDK_VER"
+            if [ -z "$best_ver" ] || [ "$(printf '%s\n' "$best_ver" "$SDK_VER" | sort -V | tail -n1)" = "$SDK_VER" ]; then
+              best_ver="$SDK_VER"
+              best_path="$X/Contents/Developer"
+            fi
+          done
+          if [ -n "$best_path" ]; then
+            echo "Seleccionando $best_path (SDK $best_ver)"
+            sudo xcode-select -s "$best_path"
+          fi
+          echo "Xcode activo: $(xcode-select -p)"
+          xcodebuild -version
+          sw_vers
+
+      # El runtime del simulador suele venir en la imagen; solo se descarga si no hay ninguno de iOS.
+      - name: Asegurar la plataforma iOS y su runtime de simulador
+        run: |
+          set -uo pipefail
+          sudo xcodebuild -license accept || true
+          sudo xcodebuild -runFirstLaunch || true
+          RUNTIMES="$(xcrun simctl list runtimes available 2>&1 || true)"
+          echo "$RUNTIMES"
+          if ! grep -q '^iOS ' <<<"$RUNTIMES"; then
+            echo "No hay runtime de iOS: descargando la plataforma iOS (hasta 3 intentos)..."
+            n=0
+            until [ $n -ge 3 ]; do
+              echo "Intento $((n+1)) de xcodebuild -downloadPlatform iOS"
+              if xcodebuild -downloadPlatform iOS; then
+                break
+              fi
+              n=$((n+1))
+              sleep 30
+            done
+            RUNTIMES="$(xcrun simctl list runtimes available 2>&1 || true)"
+            echo "$RUNTIMES"
+          fi
+          if ! grep -q '^iOS ' <<<"$RUNTIMES"; then
+            echo "::error::No hay ningun runtime de iOS para el simulador, ni tras intentar descargarlo"
+            exit 1
+          fi
+          echo "::group::Tipos de dispositivo disponibles"
+          xcrun simctl list devicetypes | grep -E 'iPhone|iPad' || true
+          echo "::endgroup::"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Solo lo que el API y el seed necesitan: no se instalan las webs (Next) ni sus paquetes.
+      - name: Instalar dependencias del API y de la base de datos
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --filter "@boletera/api..." --filter "@boletera/database..."
+
+      - name: Postgres y Redis
+        run: bash "$IOS_DIR/scripts/api-ci.sh" bd
+
+      - name: Compilar el API, migrar y sembrar la demo
+        run: bash "$IOS_DIR/scripts/api-ci.sh" preparar
+
+      - name: Arrancar el API
+        run: bash "$IOS_DIR/scripts/api-ci.sh" arrancar
+
+      - name: Comprobar las cinco cuentas demo contra el API
+        run: bash "$IOS_DIR/scripts/api-ci.sh" verificar
+
+      - name: Instalar XcodeGen y generar el proyecto
+        working-directory: apps/mobile-native/ios
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen generate
+          test -d BlackTicket.xcodeproj
+          test -f BlackTicketUITests/CapturasUITests.swift
+          grep -q 'BlackTicketUITests' BlackTicket.xcodeproj/xcshareddata/xcschemes/BlackTicket.xcscheme \
+            || { echo "::error::El esquema BlackTicket no incluye BlackTicketUITests"; exit 1; }
+
+      - name: Sacar las capturas
+        timeout-minutes: 120
+        run: bash "$IOS_DIR/scripts/capturas-ios.sh" "$GRUPO"
+
+      # Medidas, apariencia de «vacío» y repetidas: avisa sin tumbar el trabajo.
+      - name: Revisar lo que salió
+        if: ${{ always() }}
+        run: |
+          set +e
+          shopt -s nullglob
+          {
+            echo "## Capturas · $GRUPO"
+            echo ""
+            echo "| Captura | Medidas |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          N=0
+          for f in "$OUT_DIR"/*.png; do
+            W="$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}')"
+            H="$(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}')"
+            echo "| $(basename "$f") | ${W}x${H} |" >> "$GITHUB_STEP_SUMMARY"
+            case "$f" in
+              *horizontal*) [ "$H" -gt "$W" ] && echo "::warning::$(basename "$f") es horizontal pero mide ${W}x${H} (¿salió girada?)" ;;
+            esac
+            N=$((N+1))
+          done
+          echo "Capturas: $N"
+          REPES="$(cd "$OUT_DIR" 2>/dev/null && shasum -a 256 *.png 2>/dev/null | awk '{c[$1]++; n[$1]=n[$1] " " $2} END {for (h in c) if (c[h] > 1) print n[h]}')"
+          if [ -n "$REPES" ]; then
+            echo "::warning::Capturas idénticas entre sí (¿una navegación no ocurrió?):"
+            echo "$REPES"
+          fi
+          exit 0
+
+      - name: Subir capturas
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-${{ matrix.grupo }}
+          path: build/capturas/
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Los .xcresult y los logs pesan: solo 7 días. El log del API NO lleva contraseñas ni tokens.
+      - name: Subir logs y resultados
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.grupo }}
+          path: |
+            build/logs/
+            build/xcresult/
+            ${{ runner.temp }}/bt-api/logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Junta las capturas de todos los grupos en un solo artefacto, el que se descarga con `gh run download`.
+  reunir:
+    name: Reunir capturas
+    needs: capturas
+    if: ${{ always() && needs.capturas.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: capturas-*
+          path: reunidas
+          merge-multiple: true
+      - name: Resumen
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          N="$(ls reunidas/*.png 2>/dev/null | wc -l | tr -d ' ')"
+          echo "PNG reunidos: $N"
+          {
+            echo "## Capturas de iOS reunidas: $N"
+            echo ""
+            echo "| Perfil | Capturas |"
+            echo "|---|---|"
+            for p in auth comprador admin promotor taquilla puerta; do
+              echo "| $p | $(ls reunidas/$p-*.png 2>/dev/null | wc -l | tr -d ' ') |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$N" -eq 0 ]; then
+            echo "::error::Ningún grupo dejó capturas. Mira los logs de cada grupo."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-capturas-boletera
+          path: reunidas/
+          retention-days: 30
