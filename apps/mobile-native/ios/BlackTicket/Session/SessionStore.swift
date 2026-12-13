@@ -113,6 +113,11 @@ final class SessionStore {
             defaults.removeObject(forKey: Clave.perfil)
             AlmacenCartera(almacen: almacen).borrarTodo()
             AlmacenCompra(almacen: almacen).borrarTodo()
+            // El turno de caja, la terminal y los intentos de taquilla viven en UserDefaults (`taquilla.*`): sin
+            // esto la segunda variante de capturas no vería la hoja «Abrir caja».
+            for llave in defaults.dictionaryRepresentation().keys where llave.hasPrefix("taquilla.") {
+                defaults.removeObject(forKey: llave)
+            }
         }
         #endif
         let caja = CajaDeToken()

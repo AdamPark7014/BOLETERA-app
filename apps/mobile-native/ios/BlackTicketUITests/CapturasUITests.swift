@@ -196,14 +196,15 @@ final class CapturasUITests: XCTestCase {
 
         if irAPestana("Eventos") {
             capturar("eventos")
-            if tocarTextoConDesplazamiento("Concierto de Prueba") {
+            let candidatos = ["Concierto de Prueba", "Noche Indie", "Función de hoy", "Festival de Verano"]
+            if candidatos.contains(where: { tocarTextoConDesplazamiento($0, intentos: 3) }) {
                 pausa(2.5)
                 capturar("evento-detalle")
                 _ = irAlFinal(maximo: 8)
                 capturar("evento-detalle-zonas")
                 volver()
             } else {
-                omitir("evento-detalle: no se encontró «Concierto de Prueba» en Eventos")
+                omitir("evento-detalle: no se encontró ninguna ficha de evento en Eventos")
                 volcar("sin-evento")
             }
         } else {
@@ -280,29 +281,29 @@ final class CapturasUITests: XCTestCase {
             _ = irAlFinal(maximo: 12)
             capturar("vender-cantidad-cobro")
 
-            // Hoja de cobro en efectivo: se mira y se CANCELA. Nunca se confirma.
-            if tocarTexto("Cobrar $") {
-                pausa(2)
+            // Hoja de cobro en efectivo: se mira y se CANCELA. Nunca se confirma. Solo se captura si de verdad
+            // apareció la hoja («Total a cobrar»); si el botón queda tapado por la barra, se anota.
+            if tocarTexto("Cobrar $"), hojaDeCobroVisible() {
                 capturar("cobro-efectivo-hoja")
                 if !tocarTexto("Cancelar", exacto: true) { cerrarHoja() }
                 pausa(1)
             } else {
-                omitir("cobro-efectivo-hoja: no se encontró el botón «Cobrar $…»")
+                omitir("cobro-efectivo-hoja: no se abrió la hoja de cobro (el botón «Cobrar $…» queda tapado por la barra o no respondió)")
+                volcar("sin-cobro-efectivo")
             }
             // Y la de tarjeta.
-            if tocarTexto("Tarjeta", exacto: true) {
+            if irAPestana("Vender"), tocarTexto("Tarjeta", exacto: true) {
                 pausa(0.8)
-                if tocarTexto("Cobrar $") {
-                    pausa(2)
+                if tocarTexto("Cobrar $"), hojaDeCobroVisible() {
                     capturar("cobro-tarjeta-hoja")
                     if !tocarTexto("Cancelar", exacto: true) { cerrarHoja() }
                     pausa(1)
                 } else {
-                    omitir("cobro-tarjeta-hoja: no se encontró el botón «Cobrar $…» con Tarjeta elegida")
+                    omitir("cobro-tarjeta-hoja: no se abrió la hoja de cobro con Tarjeta elegida")
                     volcar("sin-cobro-tarjeta")
                 }
             } else {
-                omitir("cobro-tarjeta-hoja: no se encontró el método Tarjeta")
+                omitir("cobro-tarjeta-hoja: no se encontró el método Tarjeta en Vender")
                 volcar("sin-metodo-tarjeta")
             }
         } else {
@@ -360,6 +361,12 @@ final class CapturasUITests: XCTestCase {
         // existen y dónde quedan respecto a la barra de pestañas.
         volcar("escanear-arbol")
 
+        // Con letra grande un toque abre la hoja «¿Cambiar de función?»: se descarta («Seguir en esta función»).
+        let seguir = app.buttons["Seguir en esta función"]
+        if seguir.waitForExistence(timeout: 1.5) {
+            tocar(seguir)
+            pausa(1)
+        }
         // Los veredictos se piden desde Escanear: se vuelve a esa pestaña por si algo cambió de pantalla.
         _ = irAPestana("Escanear")
         pausa(1)
@@ -621,16 +628,20 @@ final class CapturasUITests: XCTestCase {
     /// etiqueta del título abajo de la pantalla (si hay varios con ese nombre, el más bajo).
     private func irAPestana(_ titulo: String) -> Bool {
         despejarAlertas()
-        for intento in 0..<2 {
-            if let boton = pestana(titulo) {
-                tocar(boton)
-                pausa(1.2)
-                return true
+        var encontrada = false
+        for intento in 0..<3 {
+            guard let boton = pestana(titulo) else {
+                // En iPad, con la búsqueda activa la barra de pestañas se esconde: se sale de la búsqueda y se reintenta.
+                if intento == 0 { salirDeLaBusqueda() }
+                continue
             }
-            // En iPad, con la búsqueda activa la barra de pestañas se esconde: se sale de la búsqueda y se reintenta.
-            if intento == 0 { salirDeLaBusqueda() }
+            encontrada = true
+            tocar(boton)
+            pausa(1.2)
+            // La pestaña queda «Selected»; si el primer toque se perdió (lista en movimiento, teclado) se repite.
+            if let ahora = pestana(titulo), ahora.isSelected { return true }
         }
-        return false
+        return encontrada
     }
 
     private func pestana(_ titulo: String) -> XCUIElement? {
@@ -738,6 +749,11 @@ final class CapturasUITests: XCTestCase {
     }
 
     /// Cierra una hoja inferior: «Cancelar»/«Cerrar» o arrastrándola hacia abajo.
+    /// La hoja de cobro trae «Total a cobrar» (y no existe en ninguna otra pantalla).
+    private func hojaDeCobroVisible() -> Bool {
+        return app.staticTexts["Total a cobrar"].waitForExistence(timeout: 4)
+    }
+
     private func cerrarHoja() {
         for nombre in ["Cancelar", "Cerrar", "Listo", "Hecho"] {
             let boton = app.buttons.matching(NSPredicate(format: "label == %@", nombre)).firstMatch
@@ -860,9 +876,25 @@ final class CapturasUITests: XCTestCase {
         if elemento.isHittable {
             elemento.tap()
         } else {
+            if tapadoPorLaBarra(elemento) {
+                omitir("NO SE PUDO TOCAR «\(elemento.label)»: queda tapado por la barra de pestañas (defecto de la app)")
+                return false
+            }
             elemento.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         return true
+    }
+
+    /// Un elemento que no es «hittable» y cuyo centro cae en la franja de la barra de pestañas (la de «Perfil», que
+    /// todos los perfiles traen) está debajo de ella: tocarlo por coordenadas pulsaría la pestaña de encima.
+    private func tapadoPorLaBarra(_ elemento: XCUIElement) -> Bool {
+        let barra = app.buttons.matching(NSPredicate(format: "label == %@", "Perfil"))
+        guard let perfil = elementoMasBajo(barra), perfil.exists else { return false }
+        let titulosDeBarra = ["Perfil", "Hoy", "Eventos", "Órdenes", "Ordenes", "Ventas", "Entradas", "Vender", "Entregar",
+                              "Corte", "Escanear", "En vivo", "Buscar", "Inicio", "Boletos"]
+        if titulosDeBarra.contains(elemento.label) { return false }
+        let marco = elemento.frame
+        return marco.midY >= perfil.frame.minY && marco.midY <= perfil.frame.maxY + 40
     }
 
     /// Espera (poco) a que se apaguen los indicadores de carga.
