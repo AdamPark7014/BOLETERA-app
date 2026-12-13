@@ -310,9 +310,7 @@
 .searchTriggerText {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .kbd {
@@ -607,9 +605,6 @@
   color: color-mix(in srgb, var(--on-dark-3, #a1a1aa) 95%, transparent);
   text-decoration: none;
   border-radius: var(--bl-radius-sm);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   transition:
     background var(--bl-duration-fast, 120ms) ease,
     color var(--bl-duration-fast, 120ms) ease;
@@ -617,6 +612,7 @@
   &:focus-visible {
     outline: 2px solid var(--shell-focus);
     outline-offset: 2px;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -679,9 +675,7 @@
 
 .navText {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .navBadge {
@@ -746,18 +740,14 @@
     display: block;
     font-size: var(--bl-text-sm);
     font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   span {
     display: block;
     font-size: var(--bl-text-2xs);
     color: var(--shell-sidebar-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -977,10 +967,8 @@
 .crumbCurrent {
   color: var(--bl-text-primary, var(--bl-text-primary));
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   max-width: 28ch;
+  overflow-wrap: anywhere;
 }
 
 .topRight {
@@ -1214,10 +1202,7 @@
   span {
     font-size: var(--bl-text-xs);
     color: var(--bl-text-secondary, var(--bl-text-tertiary));
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    overflow-wrap: anywhere;
   }
 
   &:hover {

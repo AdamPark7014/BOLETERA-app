@@ -417,7 +417,11 @@ function PreciosBody() {
         </p>
       ) : (
         <>
-          <div className={`${styles.kpis} ${local.block}`} aria-label="Resumen de precios">
+          <div
+            className={`${styles.kpis} ${local.block}`}
+            role="group"
+            aria-label="Resumen de precios"
+          >
             <div className={styles.kpi}>
               <p className={styles.kpiLabel}>Zonas evaluadas</p>
               <p className={styles.kpiValue}>{bundleQ.data ? formatNumber(summary.total) : '—'}</p>

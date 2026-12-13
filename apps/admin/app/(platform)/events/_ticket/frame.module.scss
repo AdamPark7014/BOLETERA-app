@@ -262,19 +262,15 @@
 }
 
 .userName {
-  overflow: hidden;
   font-size: 14px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .userRole {
-  overflow: hidden;
   color: var(--text-secondary);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .logout {
@@ -1560,11 +1556,8 @@ button.row:hover {
 
 /* Textos secundarios largos dentro de tablas: dos líneas como máximo. */
 .table .rowMeta {
-  display: -webkit-box;
   max-width: 48ch;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .swatchCell {
@@ -2054,9 +2047,8 @@ button.tabOn {
   }
 }
 
-/* Teléfono y tablet al tacto: cada fila de una tabla es una tarjeta (en tablet, a dos columnas). Con el dedo, dos
-   controles de 44 px en filas pegadas se tocan por error; en tarjeta quedan separados. */
-@media (max-width: 640px), (pointer: coarse) and (max-width: 1180px) {
+/* Teléfono: cada fila de una tabla es una tarjeta. */
+@media (max-width: 640px) {
   /* Tablas: cada fila es una tarjeta; el primer dato es el título y el resto va debajo, en línea. */
   .tableWrap {
     overflow: visible;
@@ -2431,16 +2423,22 @@ button.kpi:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 
-@media (pointer: coarse) and (min-width: 641px) and (max-width: 1180px) {
-  .table tbody {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    align-items: start;
+/* Tablet al tacto: tabla de verdad. La fila mide 52 px: un control de 44 y 8 de aire, para no tocar el de la fila
+   vecina (con filas de 48 quedaban a 4 px). */
+@media (pointer: coarse) and (min-width: 641px) {
+  .table td {
+    height: 52px;
+    padding-block: 4px;
   }
 
-  .table tr {
-    margin-bottom: 0;
+  .table td .rowThumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+  }
+
+  .table td .rowMeta {
+    line-height: 18px;
   }
 }
 
@@ -2452,10 +2450,100 @@ button.kpi:focus-visible {
 }
 
 .zoneOpen:hover {
-  border-color: var(--text-secondary);
+  border-color: var(--text);
+  background: var(--panel);
 }
 
 /* Texto corrido del panel: renglones de lectura cómoda. */
 .quiet {
   max-width: 72ch;
+}
+
+/* Datos largos (nombres de evento de cien letras, correos de empresa): se acomodan en renglones dentro de su
+   columna; nunca empujan la tabla, se enciman ni se cortan con puntos. */
+.table td {
+  overflow-wrap: break-word;
+}
+
+.breakAny {
+  overflow-wrap: anywhere;
+}
+
+.tableFixed {
+  table-layout: fixed;
+}
+
+/* Columnas fijas: menos relleno a los lados y el importe puede bajar la moneda a otro renglón antes que cortarse. */
+.tableFixed th,
+.tableFixed td {
+  padding-inline: 10px;
+}
+
+.tableFixed .num {
+  white-space: normal;
+}
+
+/* Tablet: el folio necesita más ancho para caber en un renglón. */
+@media (min-width: 641px) and (max-width: 1180px) {
+  .tableFixed col:nth-child(1) {
+    width: 23% !important;
+  }
+
+  .tableFixed col:nth-child(2) {
+    width: 31% !important;
+  }
+
+  .tableFixed col:nth-child(3) {
+    width: 21% !important;
+  }
+
+  .tableFixed col:nth-child(5) {
+    width: 15% !important;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Tarjeta de fila: cada dato en su renglón a todo lo ancho; el estado y el total comparten el último. */
+  .table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+
+  .table td,
+  .table td:first-child,
+  .table td:nth-child(odd):not(:first-child),
+  .table td:nth-child(even):last-child {
+    flex: 1 1 100%;
+    min-width: 0;
+    justify-self: auto;
+    text-align: left;
+    font-weight: inherit;
+    overflow-wrap: break-word;
+  }
+
+  .table td.num,
+  .table td.cardEnd {
+    flex: 0 1 auto;
+  }
+
+  .table td.num {
+    margin-left: auto;
+    text-align: right;
+    font-weight: 700;
+  }
+
+  .table col {
+    width: auto !important;
+  }
+}
+
+/* Al tocar, el control responde (en el teléfono no hay hover). */
+@media (pointer: coarse) {
+  .canvas button:active:not(:disabled),
+  .canvas a[class]:active {
+    transform: scale(0.98);
+    filter: brightness(0.86);
+  }
 }

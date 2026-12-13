@@ -192,7 +192,7 @@ export function EventSection({ event, hub, eventId, token, role }: Props) {
         </div>
       </header>
 
-      <div className={styles.kpis} aria-label="Indicadores del evento">
+      <div className={styles.kpis} role="group" aria-label="Indicadores del evento">
         <div className={styles.kpi}>
           <p className={styles.kpiLabel}>Venta bruta</p>
           <p className={styles.kpiValue}>{moneyCompact(gross)}</p>

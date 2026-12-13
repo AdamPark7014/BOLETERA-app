@@ -117,7 +117,7 @@ function OrdersList({
 }) {
   const router = useRouter();
   // De 15 en 15: la primera pantalla enseña lo que se alcanza a leer; el resto está a un toque.
-  const [shown, setShown] = useState(15);
+  const [shown, setShown] = useState(12);
   const [q, setQ] = useState('');
   const [channel, setChannel] = useState('ALL');
   const [status, setStatus] = useState('ALL');
@@ -225,7 +225,7 @@ function OrdersList({
         </p>
       </header>
 
-      <div className={styles.kpis} aria-label="Resumen de órdenes">
+      <div className={styles.kpis} role="group" aria-label="Resumen de órdenes">
         <Link href="/reports" className={styles.kpi}>
           <p className={styles.kpiLabel}>Cobrado en esta lista</p>
           <p className={styles.kpiValue}>
@@ -354,13 +354,19 @@ function OrdersList({
         </div>
       ) : (
         <div className={`${styles.tableWrap} ${bt.block}`} data-scroll-x>
-          <table className={styles.table} aria-label="Órdenes recientes">
+          <table className={`${styles.table} ${styles.tableFixed}`} aria-label="Órdenes recientes">
+            <colgroup>
+              <col style={{ width: '16%' }} />
+              <col style={{ width: '36%' }} />
+              <col style={{ width: '22%' }} />
+              <col style={{ width: '10%' }} />
+              <col style={{ width: '16%' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th scope="col">Folio</th>
                 <th scope="col">Evento</th>
                 <th scope="col">Comprador</th>
-                <th scope="col">Canal</th>
                 <th scope="col">Estado</th>
                 <th scope="col" className={styles.num}>
                   Total
@@ -392,11 +398,11 @@ function OrdersList({
                     <td>{o.eventTitle}</td>
                     <td>
                       <p className={styles.rowTitle}>{o.buyerName || 'Sin nombre'}</p>
-                      <p className={styles.rowMeta}>{o.buyerEmail}</p>
+                      <p className={`${styles.rowMeta} ${styles.breakAny}`}>{o.buyerEmail}</p>
                     </td>
-                    <td>{channelWord(o.channel)}</td>
-                    <td title={meta.hint}>
+                    <td title={meta.hint} className={styles.cardEnd}>
                       <span className={chip}>{meta.label}</span>
+                      <p className={styles.rowMeta}>{channelWord(o.channel)}</p>
                     </td>
                     <td className={styles.num}>
                       <strong
@@ -418,8 +424,8 @@ function OrdersList({
       )}
       {filtered.length > shown ? (
         <div className={bt.actions}>
-          <TicketButton variant="ghost" onClick={() => setShown((n) => n + 15)}>
-            Ver {formatCount(Math.min(15, filtered.length - shown))} más
+          <TicketButton variant="ghost" onClick={() => setShown((n) => n + 12)}>
+            Ver {formatCount(Math.min(12, filtered.length - shown))} más
           </TicketButton>
         </div>
       ) : null}

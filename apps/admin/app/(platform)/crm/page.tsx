@@ -267,7 +267,7 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
         </div>
       ) : (
         <>
-          <div className={styles.kpis} aria-label="Indicadores de clientes">
+          <div className={styles.kpis} role="group" aria-label="Indicadores de clientes">
             <div className={styles.kpi}>
               <p className={styles.kpiLabel}>Clientes</p>
               <p className={styles.kpiValue}>{formatCount(kpis.customers)}</p>

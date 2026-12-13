@@ -228,7 +228,7 @@ function Indicadores({
     // Esqueleto con la misma forma que las cifras: al llegar los datos nada se mueve (capataz, salto de diseño).
     return (
       <>
-        <div className={styles.kpis} aria-label="Cargando cifras" aria-busy="true">
+        <div className={styles.kpis} role="group" aria-label="Cargando cifras" aria-busy="true">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className={`${styles.kpi} ${styles.skeleton}`} aria-hidden="true">
               <p className={styles.kpiLabel}>&nbsp;</p>
@@ -253,7 +253,7 @@ function Indicadores({
   const secondary = keys.slice(4);
   return (
     <>
-      <div className={styles.kpis} aria-label="Indicadores del periodo">
+      <div className={styles.kpis} role="group" aria-label="Indicadores del periodo">
         {primary.map((key) => {
           const kpi = kpis[key]!;
           const delta = kpi.deltaPercent;
