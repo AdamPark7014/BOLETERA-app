@@ -1,0 +1,499 @@
+import Foundation
+
+// Lógica pura de la cartelera y la compra del comprador. Nada aquí toca la red ni la pantalla:
+// se puede probar sin simulador. Los precios y las reglas de negocio siguen viniendo del API.
+// Port de Android: `ui/comprador/Cartelera.kt`, `ui/CatalogScreens.kt`, `ui/CheckoutScreen.kt`.
+
+// MARK: Textos
+
+enum CompraTextos {
+
+    /// «1 boleto», «3 boletos».
+    static func boletos(_ cantidad: Int) -> String {
+        cantidad == 1 ? "1 boleto" : "\(cantidad) boletos"
+    }
+
+    /// «sábado 12 de diciembre» → «Sábado 12 de diciembre».
+    static func primeraMayuscula(_ texto: String) -> String {
+        guard let primera = texto.first else { return texto }
+        return String(primera).uppercased() + String(texto.dropFirst())
+    }
+
+    /// Texto de un error al apartar. Un 403 trae el motivo real en español (fila, venta cerrada) y
+    /// `ApiError` lo esconde detrás del aviso genérico de permisos: aquí se rescata.
+    static func errorAlApartar(_ error: Error) -> String {
+        if let api = error as? ApiError, api.codigo == 403, let motivo = api.mensajeServidor, !motivo.isEmpty {
+            return ApiError.traducir(motivo)
+        }
+        return ApiComprador.mensajeAlApartar(error)
+    }
+
+    /// El servidor dice que el apartado ya no existe (venció o se liberó).
+    static func esApartadoVencido(_ error: Error) -> Bool {
+        guard let api = error as? ApiError else { return false }
+        let texto = ((api.mensajeServidor ?? "") + " " + api.mensaje).lowercased()
+        return texto.contains("holds expired") || texto.contains("hold expired") || texto.contains("apartado venció")
+    }
+
+    /// Nombre del método de pago como lo ve la persona.
+    static func etiquetaMetodo(_ metodo: String) -> String {
+        switch metodo.uppercased() {
+        case "CARD": return "Tarjeta · se abre el banco"
+        case "SPEI": return "Transferencia SPEI"
+        case "OXXO": return "Efectivo en OXXO"
+        default: return metodo
+        }
+    }
+
+    /// Ícono (SF Symbols) del método de pago.
+    static func iconoMetodo(_ metodo: String) -> String {
+        switch metodo.uppercased() {
+        case "CARD": return "creditcard.fill"
+        case "SPEI": return "building.columns.fill"
+        case "OXXO": return "banknote.fill"
+        default: return "creditcard.fill"
+        }
+    }
+}
+
+// MARK: Cartelera
+
+/// Dos tonos de un cartel: debajo de la imagen siempre va su tinta, así la tarjeta nunca se ve vacía.
+struct CarteleraTinta: Equatable {
+    let claro: UInt32
+    let oscuro: UInt32
+}
+
+enum CarteleraLogica {
+
+    static let claveSinCategoria = "OTHER"
+
+    /// Clave de categoría en mayúsculas; sin categoría cuenta como «OTHER» (Otros).
+    static func claveCategoria(_ evento: EventoCatalogo) -> String {
+        let limpia = (evento.category ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return limpia.isEmpty ? claveSinCategoria : limpia
+    }
+
+    /// Ninguna zona se puede comprar. La cartelera del API solo trae zonas disponibles, así que una
+    /// lista vacía también es «agotado».
+    static func estaAgotado(_ evento: EventoCatalogo) -> Bool {
+        evento.offers.isEmpty || evento.offers.allSatisfy { (oferta: Oferta) -> Bool in oferta.agotada }
+    }
+
+    /// «desde $650», o `nil` si está agotado o el API no mandó precio.
+    static func desdeTexto(_ evento: EventoCatalogo) -> String? {
+        guard !estaAgotado(evento), evento.minPriceAllIn > 0 else { return nil }
+        return "desde " + Formato.moneda(evento.minPriceAllIn, centavos: false)
+    }
+
+    /// Categorías que de verdad hay, de la que más eventos tiene a la que menos (empate: por clave).
+    static func categoriasPresentes(_ eventos: [EventoCatalogo]) -> [String] {
+        var cuentas: [String: Int] = [:]
+        for evento in eventos {
+            cuentas[claveCategoria(evento), default: 0] += 1
+        }
+        return cuentas.keys.sorted { (a: String, b: String) -> Bool in
+            let ca = cuentas[a] ?? 0
+            let cb = cuentas[b] ?? 0
+            if ca != cb { return ca > cb }
+            return a < b
+        }
+    }
+
+    /// Eventos de una categoría; `nil` o vacía = todos.
+    static func filtrar(_ eventos: [EventoCatalogo], categoria: String?) -> [EventoCatalogo] {
+        guard let categoria, !categoria.isEmpty else { return eventos }
+        let clave = categoria.uppercased()
+        return eventos.filter { (evento: EventoCatalogo) -> Bool in claveCategoria(evento) == clave }
+    }
+
+    /// El que va grande arriba: el próximo con cartel y boletos; si no, el próximo con boletos; si no, el primero.
+    static func destacado(_ eventos: [EventoCatalogo]) -> EventoCatalogo? {
+        if let conCartel = eventos.first(where: { (e: EventoCatalogo) -> Bool in
+            !estaAgotado(e) && Configuracion.urlImagen(e.image) != nil
+        }) {
+            return conCartel
+        }
+        if let conBoletos = eventos.first(where: { (e: EventoCatalogo) -> Bool in !estaAgotado(e) }) {
+            return conBoletos
+        }
+        return eventos.first
+    }
+
+    /// La lista sin el evento que ya va en grande.
+    static func sinDestacado(_ eventos: [EventoCatalogo], destacado: EventoCatalogo?) -> [EventoCatalogo] {
+        guard let destacado else { return eventos }
+        return eventos.filter { (e: EventoCatalogo) -> Bool in e.id != destacado.id }
+    }
+
+    /// «Recinto · Ciudad», saltando lo que falte.
+    static func lugar(_ evento: EventoCatalogo) -> String {
+        [evento.venueName, evento.city]
+            .compactMap { (valor: String?) -> String? in
+                let limpio = (valor ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                return limpio.isEmpty ? nil : limpio
+            }
+            .joined(separator: " · ")
+    }
+
+    private static let paleta: [CarteleraTinta] = [
+        CarteleraTinta(claro: 0xB8864E, oscuro: 0x140C05),
+        CarteleraTinta(claro: 0x1F3A52, oscuro: 0x0B1622),
+        CarteleraTinta(claro: 0x4A1F2B, oscuro: 0x160A0E),
+        CarteleraTinta(claro: 0x2F5D50, oscuro: 0x0A1714),
+        CarteleraTinta(claro: 0x4B3B73, oscuro: 0x120E1E),
+        CarteleraTinta(claro: 0x8A5A1B, oscuro: 0x1A1006),
+    ]
+
+    /// Tinta del cartel por categoría; sin categoría conocida, una de la paleta según el id (siempre la misma).
+    static func tinta(categoria: String?, id: String) -> CarteleraTinta {
+        switch (categoria ?? "").uppercased() {
+        case "MUSIC": return paleta[0]
+        case "SPORTS": return paleta[1]
+        case "THEATER": return paleta[2]
+        case "FESTIVAL": return paleta[3]
+        case "FAMILY", "CINEMA": return paleta[4]
+        case "COMEDY", "STANDUP": return paleta[5]
+        default:
+            var hash: UInt32 = 5381
+            for escalar in id.unicodeScalars {
+                hash = (hash &* 33) &+ escalar.value
+            }
+            return paleta[Int(hash % UInt32(paleta.count))]
+        }
+    }
+}
+
+// MARK: Zonas y cantidad (ficha del evento)
+
+enum CompraZonas {
+
+    static let maximoPorCompra = 8
+
+    /// Zona elegida al abrir la ficha: la sugerida si se puede comprar; si no, la primera disponible.
+    static func porOmision(_ evento: EventoCatalogo, sugerida: String? = nil) -> Oferta? {
+        if let sugerida,
+           let oferta = evento.offers.first(where: { (o: Oferta) -> Bool in o.id == sugerida && !o.agotada }) {
+            return oferta
+        }
+        return evento.offers.first(where: { (o: Oferta) -> Bool in !o.agotada })
+    }
+
+    /// Tope de boletos por compra: 8, o los que queden si son menos.
+    static func maximoCantidad(_ oferta: Oferta?) -> Int {
+        guard let oferta else { return maximoPorCompra }
+        if let quedan = oferta.remainingQuantity, quedan > 0 {
+            return min(maximoPorCompra, quedan)
+        }
+        return maximoPorCompra
+    }
+
+    /// Deja la cantidad entre 1 y el tope de la zona.
+    static func ajustarCantidad(_ cantidad: Int, oferta: Oferta?) -> Int {
+        min(max(1, cantidad), maximoCantidad(oferta))
+    }
+
+    /// «Mayores de 18 años» cuando la zona pide más edad que el evento.
+    static func avisoEdad(oferta: Oferta, evento: EventoCatalogo) -> String? {
+        guard let edad = oferta.minAge, edad > (evento.eventMinAge ?? 0) else { return nil }
+        return "Mayores de \(edad) años"
+    }
+
+    /// Alguna zona a la venta anuncia precio con descuento por tipo de comprador.
+    static func hayDescuentos(_ evento: EventoCatalogo) -> Bool {
+        evento.offers.contains { (o: Oferta) -> Bool in !o.agotada && !o.buyerTypePrices.isEmpty }
+    }
+
+    /// La venta todavía no abre (la ficha trae `salesStartAt`).
+    static func ventaAunNoAbre(_ evento: EventoCatalogo, ahora: Date = Date()) -> Bool {
+        guard let abre = Formato.fecha(evento.salesStartAt) else { return false }
+        return abre > ahora
+    }
+}
+
+// MARK: Apartado y cuenta atrás
+
+enum CompraReloj {
+
+    /// Menos de 2 minutos: la cuenta atrás se pone roja.
+    static let umbralPorVencer = 120
+
+    /// Segundos que le quedan al apartado; `nil` si el servidor no mandó vencimiento.
+    static func segundosRestantes(expiraEn iso: String?, ahora: Date = Date()) -> Int? {
+        guard let fin = Formato.fecha(iso) else { return nil }
+        let resto = fin.timeIntervalSince(ahora)
+        return max(0, Int(resto.rounded(.up)))
+    }
+
+    static func estaPorVencer(_ segundos: Int) -> Bool { segundos < umbralPorVencer }
+
+    static func haVencido(_ segundos: Int?) -> Bool {
+        guard let segundos else { return false }
+        return segundos <= 0
+    }
+
+    /// «mm:ss» de la cuenta atrás.
+    static func texto(_ segundos: Int) -> String { Formato.minutosSegundos(segundos) }
+}
+
+/// Lo que se apartó, para pasarlo de la ficha al pago.
+struct CompraApartado: Identifiable, Hashable {
+    let evento: EventoCatalogo
+    let oferta: Oferta
+    let cantidad: Int
+    let holdIds: [String]
+    let expiresAt: String?
+    let etiquetasLugares: [String]
+    let config: ConfigPago
+
+    var id: String { holdIds.joined(separator: ",") }
+
+    /// «2 boletos · Platea».
+    var resumen: String {
+        CompraTextos.boletos(cantidad) + " · " + oferta.name
+    }
+
+    /// Los lugares concretos, si el API los dijo.
+    var detalleLugares: String? {
+        etiquetasLugares.isEmpty ? nil : etiquetasLugares.joined(separator: ", ")
+    }
+}
+
+// MARK: Fila virtual
+
+enum CompraFila {
+
+    /// Ya puede apartar: el servidor lo admitió o mandó el pase.
+    static func puedeApartar(_ estado: EstadoFila) -> Bool {
+        if estado.admitted { return true }
+        if let pase = estado.pass, !pase.isEmpty { return true }
+        return false
+    }
+
+    /// Minutos de espera redondeados hacia arriba; `nil` si no hay estimado.
+    static func esperaMinutos(_ segundos: Int) -> Int? {
+        segundos > 0 ? (segundos + 59) / 60 : nil
+    }
+
+    static func textoPosicion(_ estado: EstadoFila) -> String {
+        if let posicion = estado.position {
+            return "Lugar \(Formato.entero(posicion)) de \(Formato.entero(max(estado.total, posicion)))"
+        }
+        if estado.total <= 0 { return "Entrando a la fila…" }
+        return estado.total == 1 ? "1 persona en fila" : "\(Formato.entero(estado.total)) personas en fila"
+    }
+
+    static func textoEspera(_ estado: EstadoFila) -> String? {
+        guard let minutos = esperaMinutos(estado.estimatedWaitSeconds) else { return nil }
+        return "Espera estimada: ~\(minutos) min"
+    }
+
+    /// «La fila abre el sáb 12 dic · 9:00 p. m.»; `nil` si ya abrió o no hay fecha.
+    static func textoApertura(_ opensAt: String?, ahora: Date = Date()) -> String? {
+        guard let abre = Formato.fecha(opensAt), abre > ahora else { return nil }
+        return "La fila abre el " + Formato.fechaHora(opensAt)
+    }
+}
+
+// MARK: Enlaces (Maps, WhatsApp, compartir)
+
+enum CompraEnlaces {
+
+    /// Solo caracteres «sin reservar»: todo lo demás (comas, acentos, «&», «+») se codifica.
+    private static let permitidos = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+    )
+
+    static func codificar(_ texto: String) -> String {
+        texto.addingPercentEncoding(withAllowedCharacters: permitidos) ?? ""
+    }
+
+    static func soloDigitos(_ texto: String?) -> String {
+        (texto ?? "").filter { (c: Character) -> Bool in c.isASCII && c.isNumber }
+    }
+
+    /// `https://www.google.com/maps/search/?api=1&query=<recinto, ciudad>`.
+    static func urlMaps(recinto: String?, ciudad: String?) -> URL? {
+        let partes: [String] = [recinto, ciudad].compactMap { (valor: String?) -> String? in
+            let limpio = (valor ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return limpio.isEmpty ? nil : limpio
+        }
+        guard !partes.isEmpty else { return nil }
+        return URL(string: "https://www.google.com/maps/search/?api=1&query=" + codificar(partes.joined(separator: ", ")))
+    }
+
+    /// Mensaje de partida de WhatsApp: «Hola, tengo una duda sobre «Título» (sáb 12 dic · 9:00 p. m.).»
+    static func textoWhatsapp(titulo: String, inicio: String?) -> String {
+        var texto = "Hola, tengo una duda sobre «\(titulo)»"
+        if Formato.fecha(inicio) != nil {
+            texto += " (\(Formato.fechaHora(inicio)))"
+        }
+        return texto + "."
+    }
+
+    /// `https://wa.me/<dígitos>?text=…`; `nil` si no hay número.
+    static func urlWhatsapp(numero: String?, titulo: String, inicio: String?) -> URL? {
+        let digitos = soloDigitos(numero)
+        guard !digitos.isEmpty else { return nil }
+        return URL(string: "https://wa.me/\(digitos)?text=" + codificar(textoWhatsapp(titulo: titulo, inicio: inicio)))
+    }
+
+    /// Texto que acompaña a la liga al compartir: «Título · sáb 12 dic · 9:00 p. m. · Recinto».
+    static func textoCompartir(_ evento: EventoCatalogo) -> String {
+        var partes: [String] = [evento.title]
+        if Formato.fecha(evento.startsAt) != nil { partes.append(Formato.fechaHora(evento.startsAt)) }
+        if let recinto = evento.venueName, !recinto.isEmpty { partes.append(recinto) }
+        return partes.joined(separator: " · ")
+    }
+}
+
+// MARK: Formulario de pago
+
+enum CompraFormulario {
+
+    struct Errores: Equatable {
+        var nombre: String?
+        var correo: String?
+        var celular: String?
+
+        var esValido: Bool { nombre == nil && correo == nil && celular == nil }
+    }
+
+    static func nombreValido(_ nombre: String) -> Bool {
+        let limpio = nombre.trimmingCharacters(in: .whitespacesAndNewlines)
+        return limpio.count >= 2 && limpio.count <= 120
+    }
+
+    /// Forma básica de correo (el servidor valida de verdad): algo@dominio.ext, sin espacios.
+    static func correoValido(_ correo: String) -> Bool {
+        let limpio = correo.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !limpio.isEmpty, limpio.count <= 255, !limpio.contains(" ") else { return false }
+        let partes = limpio.split(separator: "@", omittingEmptySubsequences: false)
+        guard partes.count == 2, !partes[0].isEmpty else { return false }
+        let dominio = partes[1]
+        guard let punto = dominio.lastIndex(of: ".") else { return false }
+        if punto == dominio.startIndex { return false }
+        return dominio.index(after: punto) != dominio.endIndex
+    }
+
+    /// El celular es opcional; si se escribe, de 10 a 15 dígitos (se aceptan +, espacios y guiones).
+    static func celularValido(_ celular: String) -> Bool {
+        let limpio = celular.trimmingCharacters(in: .whitespacesAndNewlines)
+        if limpio.isEmpty { return true }
+        guard limpio.count <= 32 else { return false }
+        let digitos = CompraEnlaces.soloDigitos(limpio).count
+        return digitos >= 10 && digitos <= 15
+    }
+
+    /// Avisos para mostrar bajo cada campo: solo si ya escribió algo y no sirve.
+    static func validar(nombre: String, correo: String, celular: String) -> Errores {
+        var errores = Errores()
+        let n = nombre.trimmingCharacters(in: .whitespacesAndNewlines)
+        let c = correo.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !n.isEmpty && !nombreValido(n) { errores.nombre = "Escribe tu nombre completo." }
+        if !c.isEmpty && !correoValido(c) { errores.correo = "Revisa tu correo: debe verse como nombre@correo.com." }
+        if !celularValido(celular) { errores.celular = "El celular debe tener 10 dígitos." }
+        return errores
+    }
+
+    /// Hay nombre y correo buenos y el celular, si se escribió, también.
+    static func completo(nombre: String, correo: String, celular: String) -> Bool {
+        nombreValido(nombre) && correoValido(correo) && celularValido(celular)
+    }
+}
+
+// MARK: Métodos de pago y meses sin intereses
+
+enum CompraMetodos {
+
+    static let conocidos: [String] = ["CARD", "SPEI", "OXXO"]
+
+    /// Métodos que la app sabe pedir, sin repetir y en el orden del servidor; sin ninguno, los tres de siempre.
+    static func disponibles(_ metodos: [String]) -> [String] {
+        var vistos = Set<String>()
+        var salida: [String] = []
+        for crudo in metodos {
+            let metodo = crudo.uppercased()
+            if conocidos.contains(metodo) && vistos.insert(metodo).inserted {
+                salida.append(metodo)
+            }
+        }
+        return salida.isEmpty ? conocidos : salida
+    }
+
+    /// Método marcado al abrir el pago: tarjeta si se puede.
+    static func inicial(_ metodos: [String]) -> String {
+        let lista = disponibles(metodos)
+        return lista.contains("CARD") ? "CARD" : (lista.first ?? "CARD")
+    }
+
+    /// Los meses sin intereses solo van con tarjeta y un total que llegue al mínimo del banco.
+    static func muestraMsi(metodo: String, total: Double?, minimo: Double) -> Bool {
+        guard metodo.uppercased() == "CARD", let total else { return false }
+        return total >= minimo
+    }
+
+    /// Mensualidades a mandar al API: solo con tarjeta y más de 1.
+    static func mensualidadesAEnviar(metodo: String, elegidas: Int, total: Double?, minimo: Double) -> Int? {
+        guard muestraMsi(metodo: metodo, total: total, minimo: minimo), elegidas > 1 else { return nil }
+        return elegidas
+    }
+
+    /// «Pagar $1,250.00» o «Generar referencia».
+    static func textoBoton(metodo: String, total: Double?) -> String {
+        if metodo.uppercased() == "CARD" {
+            if let total { return "Pagar " + Formato.moneda(total) }
+            return "Pagar"
+        }
+        return "Generar referencia"
+    }
+}
+
+// MARK: Llave de idempotencia
+
+/// La llave de la orden se crea UNA vez por intento y se reutiliza al reintentar el mismo cobro, así un
+/// doble toque o un reintento sin señal nunca cobra dos veces. Si cambia algo de lo que se paga (método,
+/// tipos, datos), es otro intento y lleva llave nueva.
+struct CompraLlaveIntento {
+    private(set) var llave: String?
+    private(set) var huella: String?
+
+    mutating func llavePara(huella nueva: String, generar: () -> String = { ApiComprador.nuevaLlaveDeOrden() }) -> String {
+        if let llave, huella == nueva { return llave }
+        let creada = generar()
+        self.llave = creada
+        self.huella = nueva
+        return creada
+    }
+
+    mutating func olvidar() {
+        llave = nil
+        huella = nil
+    }
+
+    /// Resumen de lo que se va a cobrar; igual huella = mismo intento.
+    static func calcularHuella(
+        holdIds: [String],
+        metodo: String,
+        mensualidades: Int?,
+        tipos: [LineaTipoComprador],
+        nombre: String,
+        correo: String,
+        celular: String
+    ) -> String {
+        let lugares = holdIds.sorted().joined(separator: ",")
+        let tiposTexto = tipos
+            .map { (t: LineaTipoComprador) -> String in "\(t.buyerTypeId):\(t.offerId):\(t.quantity)" }
+            .joined(separator: ",")
+        let partes: [String] = [
+            lugares,
+            metodo.uppercased(),
+            String(mensualidades ?? 1),
+            tiposTexto,
+            nombre.trimmingCharacters(in: .whitespacesAndNewlines),
+            correo.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+            celular.trimmingCharacters(in: .whitespacesAndNewlines),
+        ]
+        return partes.joined(separator: "|")
+    }
+}

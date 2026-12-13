@@ -1,0 +1,103 @@
+import XCTest
+@testable import BlackTicket
+
+/// Tabla de perfiles: la misma que Android (`PerfilTest.kt`) y que `APP-PERFILES.md`.
+final class PerfilTests: XCTestCase {
+
+    func testCadaRolAbreSuInterfaz() {
+        XCTAssertEqual(perfilDe("CUSTOMER"), .comprador)
+        XCTAssertEqual(perfilDe(nil), .comprador)
+        XCTAssertEqual(perfilDe("ROL_NUEVO"), .comprador)
+        XCTAssertEqual(perfilDe("SUPER_ADMIN"), .admin)
+        XCTAssertEqual(perfilDe("finance"), .admin)
+        XCTAssertEqual(perfilDe("PROMOTER"), .promotor)
+        XCTAssertEqual(perfilDe("TAQUILLA_SUPERVISOR"), .taquilla)
+        XCTAssertEqual(perfilDe("SCANNER"), .puerta)
+    }
+
+    func testLaInterfazInicialSiempreEstaEntreLasDisponibles() {
+        let roles = [
+            "CUSTOMER", "PROMOTER", "VENUE_MANAGER", "ARTIST", "ADMIN", "SUPER_ADMIN", "TAQUILLA",
+            "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN", "SCANNER", "FINANCE", "MARKETING", "SUPPORT",
+            "AUDITOR", "AFFILIATE",
+        ]
+        for rol in roles {
+            XCTAssertEqual(perfilesDisponibles(rol).first, perfilDe(rol), rol)
+        }
+    }
+
+    func testSoloQuienCobraPuedeAbrirTaquilla() {
+        XCTAssertTrue(perfilesDisponibles("ADMIN").contains(.taquilla))
+        XCTAssertFalse(perfilesDisponibles("FINANCE").contains(.taquilla))
+        XCTAssertFalse(perfilesDisponibles("SCANNER").contains(.taquilla))
+        XCTAssertFalse(perfilesDisponibles("PROMOTER").contains(.admin))
+    }
+
+    func testNombresDeRolEnEspanol() {
+        XCTAssertEqual(nombreDeRol("SCANNER"), "Control de acceso")
+        XCTAssertEqual(nombreDeRol(nil), "Comprador")
+        XCTAssertEqual(nombreDeRol("rol-nuevo"), "Comprador")
+    }
+
+    func testCadaPerfilTieneIconoYEtiqueta() {
+        for perfil in Perfil.allCases {
+            XCTAssertFalse(perfil.etiqueta.isEmpty)
+            XCTAssertFalse(perfil.descripcion.isEmpty)
+            XCTAssertFalse(perfil.icono.isEmpty)
+        }
+    }
+}
+
+/// Los colores de cada piel son EXACTAMENTE los de Android (`ui/Temas.kt`).
+final class PielesTests: XCTestCase {
+
+    func testCompradorEsNegroConDorado() {
+        let h = Pieles.comprador.hex
+        XCTAssertEqual(h.fondo, 0x000000)
+        XCTAssertEqual(h.acento, 0xA68A6B)
+        XCTAssertEqual(h.tinta, 0xF5F2EB)
+        XCTAssertTrue(h.oscura)
+    }
+
+    func testAdminEsClaroConTintaNegra() {
+        let h = Pieles.admin.hex
+        XCTAssertEqual(h.fondo, 0xF6F3EE)
+        XCTAssertEqual(h.superficie, 0xFFFFFF)
+        XCTAssertEqual(h.acento, 0x141414)
+        XCTAssertEqual(h.sobreAcento, 0xA68A6B)
+        XCTAssertFalse(h.oscura)
+    }
+
+    func testPromotorEsVerde() {
+        let h = Pieles.promotor.hex
+        XCTAssertEqual(h.fondo, 0xF3F6F2)
+        XCTAssertEqual(h.acento, 0x1E7A55)
+        XCTAssertEqual(h.destacado, 0x0F3D2B)
+        XCTAssertFalse(h.oscura)
+    }
+
+    func testTaquillaEsAmbarOscuro() {
+        let h = Pieles.taquilla.hex
+        XCTAssertEqual(h.fondo, 0x16130F)
+        XCTAssertEqual(h.acento, 0xF2B54A)
+        XCTAssertEqual(h.sobreAcento, 0x1A1205)
+        XCTAssertTrue(h.oscura)
+    }
+
+    func testPuertaEsAzulNocheConVerde() {
+        let h = Pieles.puerta.hex
+        XCTAssertEqual(h.fondo, 0x0B0F14)
+        XCTAssertEqual(h.acento, 0x4ADE80)
+        XCTAssertEqual(h.destacado, 0x15803D)
+        XCTAssertTrue(h.oscura)
+    }
+
+    func testCadaPerfilTieneSuPielYLasCincoSonDistintas() {
+        var fondos = Set<UInt32>()
+        for perfil in Perfil.allCases {
+            fondos.insert(Pieles.de(perfil).hex.fondo)
+        }
+        // Admin y promotor son claros pero no iguales; ninguna piel repite fondo.
+        XCTAssertEqual(fondos.count, Perfil.allCases.count)
+    }
+}

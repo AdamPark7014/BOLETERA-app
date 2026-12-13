@@ -1,0 +1,146 @@
+import Foundation
+
+// Llamadas al API de la taquilla y lo que el teléfono recuerda de la caja.
+// Rutas reales: `apps/api/src/modules/taquilla-pos/taquilla-pos.controller.ts` (prefijo `taquilla`).
+
+/// Turno abierto que recuerda el teléfono: id del turno y fondo con el que empezó.
+struct TaquillaTurnoLocal: Equatable {
+    let sessionId: String
+    let fondo: Double
+}
+
+/// Lo que el teléfono guarda de la caja. NO hay secretos: son identificadores (terminal, turno),
+/// la última función elegida y el intento de cobro en curso. Por eso va en `UserDefaults` y no en el Llavero.
+/// Terminal por organización; turno, función e intento por cuenta (dos cajeros en el mismo teléfono no
+/// comparten turno).
+struct TaquillaAlmacen {
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    private func clave(_ nombre: String, _ id: String) -> String {
+        return "taquilla.\(nombre).\(id)"
+    }
+
+    // Terminal
+
+    func terminal(organizacionId: String) -> TaquillaTerminal? {
+        guard let id = defaults.string(forKey: clave("terminalId", organizacionId)), !id.isEmpty else { return nil }
+        let nombre = defaults.string(forKey: clave("terminalNombre", organizacionId)) ?? "Caja 1"
+        return TaquillaTerminal(id: id, nombre: nombre)
+    }
+
+    func guardarTerminal(_ terminal: TaquillaTerminal, organizacionId: String) {
+        defaults.set(terminal.id, forKey: clave("terminalId", organizacionId))
+        defaults.set(terminal.nombre, forKey: clave("terminalNombre", organizacionId))
+    }
+
+    func borrarTerminal(organizacionId: String) {
+        defaults.removeObject(forKey: clave("terminalId", organizacionId))
+        defaults.removeObject(forKey: clave("terminalNombre", organizacionId))
+    }
+
+    // Turno
+
+    func turno(usuarioId: String) -> TaquillaTurnoLocal? {
+        guard let id = defaults.string(forKey: clave("sessionId", usuarioId)), !id.isEmpty else { return nil }
+        return TaquillaTurnoLocal(sessionId: id, fondo: defaults.double(forKey: clave("fondo", usuarioId)))
+    }
+
+    func guardarTurno(_ turno: TaquillaTurnoLocal, usuarioId: String) {
+        defaults.set(turno.sessionId, forKey: clave("sessionId", usuarioId))
+        defaults.set(turno.fondo, forKey: clave("fondo", usuarioId))
+    }
+
+    func borrarTurno(usuarioId: String) {
+        defaults.removeObject(forKey: clave("sessionId", usuarioId))
+        defaults.removeObject(forKey: clave("fondo", usuarioId))
+    }
+
+    // Última función vendida
+
+    func ultimaFuncion(usuarioId: String) -> String? {
+        return defaults.string(forKey: clave("ultimaFuncion", usuarioId))
+    }
+
+    func guardarUltimaFuncion(_ id: String, usuarioId: String) {
+        defaults.set(id, forKey: clave("ultimaFuncion", usuarioId))
+    }
+
+    // Intento de cobro en curso (sobrevive a cerrar la app a media señal)
+
+    func intento(usuarioId: String) -> TaquillaIntento? {
+        guard let datos = defaults.data(forKey: clave("intento", usuarioId)) else { return nil }
+        return try? JSONDecoder().decode(TaquillaIntento.self, from: datos)
+    }
+
+    func guardarIntento(_ intento: TaquillaIntento, usuarioId: String) {
+        if intento.clientSaleId == nil {
+            defaults.removeObject(forKey: clave("intento", usuarioId))
+            return
+        }
+        if let datos = try? JSONEncoder().encode(intento) {
+            defaults.set(datos, forKey: clave("intento", usuarioId))
+        }
+    }
+}
+
+/// Las llamadas al API. Cada una devuelve el modelo ya leído; los errores son `ApiError` (en español).
+struct TaquillaServicio {
+    let api: ApiClient
+
+    /// `GET taquilla/events` (controlador L113): funciones de la organización del cajero con sus zonas y tipos.
+    func funciones() async throws -> [TaquillaFuncion] {
+        let lista = try await api.get("taquilla/events", como: TaquillaLista<TaquillaFuncion>.self)
+        return TaquillaFuncion.ordenadas(lista.elementos)
+    }
+
+    /// `POST pricing/calculate-cart` (pricing.controller L108): el total real con cargos, IVA y descuentos.
+    func cotizar(eventId: String, offerId: String, cantidad: Int, tipos: [String: Int]) async throws -> TaquillaCotizacion {
+        let cuerpo = TaquillaCuerpos.cotizacion(eventId: eventId, offerId: offerId, cantidad: cantidad, tipos: tipos)
+        return try await api.post("pricing/calculate-cart", json: cuerpo, como: TaquillaCotizacion.self)
+    }
+
+    /// `POST taquilla/terminal/init-org` (controlador L131).
+    func abrirTerminal(organizacionId: String) async throws -> TaquillaTerminal {
+        let cuerpo = TaquillaCuerpos.iniciarTerminal(organizacionId: organizacionId)
+        return try await api.post("taquilla/terminal/init-org", json: cuerpo, como: TaquillaTerminal.self)
+    }
+
+    /// `POST taquilla/session/start` (controlador L85).
+    func abrirTurno(terminalId: String, fondo: Double) async throws -> TaquillaTurnoAbierto {
+        let cuerpo = TaquillaCuerpos.abrirTurno(terminalId: terminalId, fondo: fondo)
+        return try await api.post("taquilla/session/start", json: cuerpo, como: TaquillaTurnoAbierto.self)
+    }
+
+    /// `POST taquilla/checkout` (controlador L120). Un 2xx significa que la orden existe.
+    func cobrar(_ cuerpo: [String: Any]) async throws -> TaquillaCobro {
+        return try await api.post("taquilla/checkout", json: cuerpo, como: TaquillaCobro.self)
+    }
+
+    /// `GET taquilla/session/summary?sessionId=` (controlador L303).
+    func resumen(sessionId: String) async throws -> TaquillaResumen {
+        return try await api.get("taquilla/session/summary", consulta: ["sessionId": sessionId], como: TaquillaResumen.self)
+    }
+
+    /// `POST taquilla/session/end` (controlador L290).
+    func cerrarTurno(sessionId: String, contado: Double, pin: String?) async throws -> TaquillaCierre {
+        let cuerpo = TaquillaCuerpos.cerrarTurno(sessionId: sessionId, contado: contado, pin: pin)
+        return try await api.post("taquilla/session/end", json: cuerpo, como: TaquillaCierre.self)
+    }
+
+    /// `POST taquilla/willcall/lookup` (controlador L191): hasta 20 órdenes.
+    func buscarOrdenes(_ q: String) async throws -> [TaquillaOrden] {
+        let cuerpo = TaquillaCuerpos.buscar(q)
+        let lista = try await api.post("taquilla/willcall/lookup", json: cuerpo, como: TaquillaLista<TaquillaOrden>.self)
+        return lista.elementos
+    }
+
+    /// `POST taquilla/willcall/fulfill` (controlador L197).
+    func entregar(orderId: String, cajeroId: String, terminalId: String?) async throws -> TaquillaEntrega {
+        let cuerpo = TaquillaCuerpos.entregar(orderId: orderId, cajeroId: cajeroId, terminalId: terminalId)
+        return try await api.post("taquilla/willcall/fulfill", json: cuerpo, como: TaquillaEntrega.self)
+    }
+}

@@ -1,0 +1,439 @@
+import Foundation
+
+// Lógica pura de la PUERTA: veredictos, traducción de errores del API a palabras claras,
+// anti-rebote del lector, cuerpos de las peticiones y preferencias del equipo.
+// Nada aquí toca la interfaz ni el reloj del sistema (todo recibe «ahora»), para poder probarlo.
+
+// MARK: Veredicto
+
+enum TipoAvisoPuerta: Equatable {
+    case sinSenal
+    case sesionVencida
+    case sinPermiso
+    case otro
+}
+
+/// El boleto NO pasa y se explica por qué.
+struct RechazoPuerta: Equatable {
+    var titulo: String
+    var detalle: String
+    var consejo: String? = nil
+    var codigoBoleto: String? = nil
+    var yaEntro = false
+    /// Falla que se corrige en la misma pantalla (el nombre escrito no coincide): la hoja no se cierra.
+    var reintentable = false
+}
+
+/// La falla no es del boleto (sin señal, sin permiso, servidor ocupado): no se marcó nada.
+struct AvisoPuerta: Equatable {
+    var titulo: String
+    var detalle: String
+    var tipo: TipoAvisoPuerta
+}
+
+enum ResultadoPuerta: Equatable {
+    /// El servidor dijo que pasa (entrada, salida o reingreso).
+    case pase(AccionPuerta, PuertaBoleto)
+    case rechazo(RechazoPuerta)
+    case aviso(AvisoPuerta)
+
+    /// Cuánto se queda la hoja si nadie la toca: un pase se cierra solo (más tiempo si trae algo que revisar).
+    var segundosVisible: Double {
+        switch self {
+        case .pase(_, let boleto):
+            let hayNota = !(boleto.nota ?? "").isEmpty
+            return hayNota ? 4 : 2.5
+        case .rechazo, .aviso:
+            return 10
+        }
+    }
+
+    /// Lo que lee VoiceOver al aparecer el veredicto.
+    var textoParaVoz: String {
+        switch self {
+        case .pase(let accion, let boleto):
+            return "\(accion.titulo). \(boleto.titular ?? "Sin nombre en el boleto"). \(boleto.lugar)"
+        case .rechazo(let r):
+            return "Rechazado. \(r.titulo). \(r.detalle)"
+        case .aviso(let a):
+            return "\(a.titulo). \(a.detalle)"
+        }
+    }
+}
+
+/// El veredicto que se está enseñando; el `id` distingue un escaneo de otro.
+struct VeredictoPuerta: Identifiable, Equatable {
+    let id: Int
+    let resultado: ResultadoPuerta
+}
+
+// MARK: Cuerpo de un error del API
+
+/// Lee el JSON de un error de Nest con tolerancia: `{ statusCode, code, message, ticketCode, … }`.
+/// Ojo: el campo `error` («Bad Request») NO es el código; el código del API es `code`.
+struct CuerpoErrorPuerta {
+    private let objeto: [String: Any]
+
+    init(_ datos: Data?) {
+        if let datos = datos, !datos.isEmpty,
+           let leido = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any] {
+            self.objeto = leido
+        } else {
+            self.objeto = [:]
+        }
+    }
+
+    var codigo: String? { texto("code") }
+
+    /// `message` puede ser texto o una lista de textos (validaciones).
+    var mensaje: String? {
+        if let m = objeto["message"] as? String, !m.isEmpty { return m }
+        if let lista = objeto["message"] as? [String], let primero = lista.first { return primero }
+        return nil
+    }
+
+    func texto(_ llave: String) -> String? {
+        guard let valor = objeto[llave] as? String else { return nil }
+        let limpio = valor.trimmingCharacters(in: .whitespacesAndNewlines)
+        return limpio.isEmpty ? nil : limpio
+    }
+}
+
+// MARK: Del API a palabras de la puerta
+
+enum InterpretePuerta {
+
+    /// Respuesta 2xx de `scan` o `manual-admit`. Solo un `success: true` del servidor es un PASE.
+    static func resultado(deRespuesta datos: Data) -> ResultadoPuerta {
+        guard let respuesta = try? JSONDecoder().decode(RespuestaEscaneoPuerta.self, from: datos),
+              respuesta.exito else {
+            return .aviso(AvisoPuerta(
+                titulo: "NO SE ENTENDIÓ",
+                detalle: "No se pudo confirmar la respuesta del servidor. Vuelve a escanear el boleto: si ya se marcó, la app te lo dirá.",
+                tipo: .otro
+            ))
+        }
+        return .pase(respuesta.accion, respuesta.boleto)
+    }
+
+    /// Cualquier error de una llamada de escaneo.
+    static func resultado(deError error: Error, ahora: Date = Date(), usuarioId: String? = nil) -> ResultadoPuerta {
+        guard let api = error as? ApiError else {
+            return .aviso(AvisoPuerta(
+                titulo: "NO SE PUDO VALIDAR",
+                detalle: "Algo falló al validar. El boleto no se marcó. Vuelve a escanear.",
+                tipo: .otro
+            ))
+        }
+        return resultado(deApi: api, ahora: ahora, usuarioId: usuarioId)
+    }
+
+    static func resultado(deApi api: ApiError, ahora: Date, usuarioId: String?) -> ResultadoPuerta {
+        if let aviso = avisoDeRed(api) { return aviso }
+        let cuerpo = CuerpoErrorPuerta(api.cuerpo)
+        if let rechazo = rechazoPorCodigo(api, cuerpo, ahora: ahora, usuarioId: usuarioId) { return rechazo }
+        let mensaje = cuerpo.mensaje ?? api.mensajeServidor ?? ""
+        return rechazoPorMensaje(api, mensaje)
+    }
+
+    // MARK: Fallas que no son del boleto
+
+    private static func avisoDeRed(_ api: ApiError) -> ResultadoPuerta? {
+        switch api.codigo {
+        case 401:
+            return .aviso(AvisoPuerta(
+                titulo: "SESIÓN VENCIDA",
+                detalle: "Tu sesión venció. Vuelve a entrar. El boleto no se marcó.",
+                tipo: .sesionVencida
+            ))
+        case 403:
+            return .aviso(AvisoPuerta(
+                titulo: "SIN PERMISO",
+                detalle: "Tu cuenta no tiene permiso para escanear en esta función. El boleto no se marcó.",
+                tipo: .sinPermiso
+            ))
+        case 0:
+            return .aviso(AvisoPuerta(
+                titulo: "SIN SEÑAL",
+                detalle: "Sin señal: no se pudo validar. El boleto no se marcó. Vuelve a escanear.",
+                tipo: .sinSenal
+            ))
+        case 429, 500...599:
+            return .aviso(AvisoPuerta(
+                titulo: "NO SE PUDO VALIDAR",
+                detalle: api.mensaje + " El boleto no se marcó.",
+                tipo: .otro
+            ))
+        default:
+            return nil
+        }
+    }
+
+    // MARK: Rechazos con código del API
+
+    private static func rechazoPorCodigo(
+        _ api: ApiError, _ cuerpo: CuerpoErrorPuerta, ahora: Date, usuarioId: String?
+    ) -> ResultadoPuerta? {
+        let codigo = cuerpo.codigo ?? ""
+        let boleto = cuerpo.texto("ticketCode")
+
+        if codigo == "TICKET_ALREADY_SCANNED" || api.codigo == 409 {
+            let primera = Formato.fecha(cuerpo.texto("firstScanAt"))
+            let detalle = detalleYaEscaneado(
+                primera: primera, ahora: ahora, por: cuerpo.texto("firstScanBy"), usuarioId: usuarioId
+            )
+            return .rechazo(RechazoPuerta(
+                titulo: "YA ENTRÓ",
+                detalle: detalle,
+                consejo: "Posible reventa o copia. Habla con la persona o llama a supervisión.",
+                codigoBoleto: boleto,
+                yaEntro: true
+            ))
+        }
+
+        switch codigo {
+        case "WRONG_EVENT":
+            let otra = cuerpo.texto("ticketEventTitle")
+            let detalle = otra.map { "Es de: \($0)" } ?? "Este boleto es de otra función."
+            return .rechazo(RechazoPuerta(
+                titulo: "OTRA FUNCIÓN",
+                detalle: detalle,
+                consejo: "No se marcó como usado. Indica al portador su fecha o su puerta.",
+                codigoBoleto: boleto
+            ))
+        case "WRONG_GATE":
+            let puerta = cuerpo.texto("correctGateLabel")
+            let detalle = puerta.map { "Pasa por \($0)" } ?? "Este boleto entra por otra puerta."
+            return .rechazo(RechazoPuerta(
+                titulo: "PUERTA INCORRECTA",
+                detalle: detalle,
+                consejo: "No se marcó como usado.",
+                codigoBoleto: boleto
+            ))
+        case "NOT_INSIDE":
+            return .rechazo(RechazoPuerta(
+                titulo: "NO ESTÁ ADENTRO",
+                detalle: "Este boleto no está dentro del recinto: no se puede registrar su salida.",
+                codigoBoleto: boleto
+            ))
+        case "CONFIRMED_NAME_MISMATCH":
+            return .rechazo(RechazoPuerta(
+                titulo: "NO COINCIDE",
+                detalle: "El nombre que escribiste no coincide con el del titular.",
+                consejo: "Pide su identificación y escríbelo como aparece en el boleto.",
+                reintentable: true
+            ))
+        default:
+            return nil
+        }
+    }
+
+    // MARK: Rechazos que el API manda solo como texto (en inglés)
+
+    private static func rechazoPorMensaje(_ api: ApiError, _ mensaje: String) -> ResultadoPuerta {
+        let minusculas = mensaje.lowercased()
+
+        if api.codigo == 404 {
+            if minusculas.contains("función") || minusculas.contains("funcion") {
+                return .aviso(AvisoPuerta(
+                    titulo: "FUNCIÓN NO ENCONTRADA",
+                    detalle: "Esta función ya no existe o no es de tu organización. Elige otra arriba. El boleto no se marcó.",
+                    tipo: .otro
+                ))
+            }
+            return .rechazo(RechazoPuerta(
+                titulo: "BOLETO NO ENCONTRADO",
+                detalle: "Ese código no existe en el sistema.",
+                consejo: "Posible boleto falso o mal escrito."
+            ))
+        }
+        if minusculas.contains("invalid or expired qr") {
+            return .rechazo(RechazoPuerta(
+                titulo: "QR NO VÁLIDO O VENCIDO",
+                detalle: "El código venció o fue alterado.",
+                consejo: "Pide que abra su boleto de nuevo en su app, o que lo descargue otra vez."
+            ))
+        }
+        if minusculas.contains("malformed qr") {
+            return .rechazo(RechazoPuerta(
+                titulo: "NO ES UN BOLETO",
+                detalle: "Ese código no es un boleto de Black Ticket."
+            ))
+        }
+        if minusculas.contains("not valid for entry") {
+            return .rechazo(RechazoPuerta(
+                titulo: "BOLETO NO VÁLIDO",
+                detalle: "El boleto está cancelado, reembolsado o ya se transfirió.",
+                consejo: "Que el portador revise su boleto actual en su app."
+            ))
+        }
+        if minusculas.contains("unknown access zone") || minusculas.contains("is required") {
+            return .aviso(AvisoPuerta(
+                titulo: "REVISA LA PUERTA",
+                detalle: "La app mandó datos incompletos. El boleto no se marcó. Vuelve a escanear.",
+                tipo: .otro
+            ))
+        }
+        return .rechazo(RechazoPuerta(
+            titulo: "NO VÁLIDO",
+            detalle: parecenEspanol(mensaje) ? mensaje : "No se pudo validar este boleto.",
+            consejo: "Puede estar cancelado, reembolsado, transferido o con el QR alterado."
+        ))
+    }
+
+    // MARK: Textos
+
+    /// «Este boleto ya se escaneó a las 9:41 p. m. (hace 5 min), por otro operador.»
+    static func detalleYaEscaneado(primera: Date?, ahora: Date, por: String?, usuarioId: String?) -> String {
+        var texto = "Este boleto ya se escaneó"
+        if let primera = primera {
+            texto += " a las \(Formato.hora(primera)) (\(haceCuanto(desde: primera, hasta: ahora)))"
+        }
+        if let por = por, !por.isEmpty, let yo = usuarioId, !yo.isEmpty {
+            texto += por == yo ? ", por ti" : ", por otro operador"
+        }
+        return texto + "."
+    }
+
+    /// «hace unos segundos», «hace 5 min», «hace 2 h», «hace 3 días».
+    static func haceCuanto(desde: Date, hasta: Date) -> String {
+        let segundos = max(0, Int(hasta.timeIntervalSince(desde)))
+        if segundos < 45 { return "hace unos segundos" }
+        if segundos < 90 * 60 { return "hace \(max(1, (segundos + 30) / 60)) min" }
+        if segundos < 36 * 3600 { return "hace \((segundos + 1800) / 3600) h" }
+        return "hace \((segundos + 43200) / 86400) días"
+    }
+
+    /// Un mensaje del servidor solo se enseña tal cual si ya viene en español.
+    static func parecenEspanol(_ texto: String?) -> Bool {
+        guard let texto = texto, !texto.isEmpty else { return false }
+        let minusculas = texto.lowercased()
+        let pistas = ["á", "é", "í", "ó", "ú", "ñ", "¿", "¡", " el ", " la ", " no ", " de ", "boleto", "función", "puerta", "escribe"]
+        return pistas.contains { (pista: String) -> Bool in minusculas.contains(pista) }
+    }
+}
+
+// MARK: Anti-rebote
+
+/// La cámara lee el mismo QR muchas veces por segundo. El mismo código no se manda de nuevo durante
+/// la ventana (3 s); uno distinto pasa de inmediato. Es una función pura: el reloj entra como parámetro.
+///
+/// «Mismo código» es el mismo boleto: el QR rotativo cambia de firma cada 15 s pero lleva siempre el
+/// mismo `t` (id del boleto), y ese `t` es la clave.
+struct AntirrebotePuerta {
+    let ventana: TimeInterval
+    private var ultimaClave: String?
+    private var desde: TimeInterval = 0
+
+    init(ventana: TimeInterval = 3) {
+        self.ventana = ventana
+    }
+
+    static func clave(de texto: String) -> String {
+        let limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        if limpio.hasPrefix("{"),
+           let datos = limpio.data(using: .utf8),
+           let objeto = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any],
+           let t = objeto["t"] as? String, !t.isEmpty {
+            return "boleto:" + t
+        }
+        return limpio
+    }
+
+    /// `true` si la lectura debe mandarse al API. `ahora` en segundos de un reloj que no retroceda.
+    mutating func permite(_ texto: String, ahora: TimeInterval) -> Bool {
+        let nueva = AntirrebotePuerta.clave(de: texto)
+        if let actual = ultimaClave, actual == nueva, ahora - desde < ventana { return false }
+        ultimaClave = nueva
+        desde = ahora
+        return true
+    }
+
+    /// Tras una falla de señal (o al cambiar de modo o de función) se puede volver a leer de inmediato.
+    mutating func olvidar() {
+        ultimaClave = nil
+    }
+}
+
+// MARK: Cuerpos y rutas
+
+enum CuerpoPuerta {
+    /// El API guarda el canal en la bitácora del escaneo. Solo conoce `MOBILE` para la app: cualquier otro
+    /// texto (por ejemplo «APP») cae en `WEB` (`access.service.ts`, `toSalesChannel`). Android manda lo mismo.
+    static let canal = "MOBILE"
+
+    static let rutaFunciones = "taquilla/events"
+    static let rutaEscaneo = "access/scan"
+
+    /// `POST access/scan`. De la cámara siempre se manda `qrPayload`: el servidor valida la firma
+    /// (un código escrito, `ticketCode`, no lleva firma y solo se usa en la búsqueda manual).
+    static func escaneo(qr: String, eventId: String, modo: ModoPuerta) -> [String: Any] {
+        [
+            "qrPayload": qr.trimmingCharacters(in: .whitespacesAndNewlines),
+            "eventId": eventId,
+            "mode": modo.api,
+            "channel": canal,
+        ]
+    }
+
+    /// `POST access/events/:id/manual-admit`.
+    static func admisionManual(ticketId: String, nombreConfirmado: String, modo: ModoPuerta) -> [String: Any] {
+        [
+            "ticketId": ticketId,
+            "confirmedName": nombreConfirmado.trimmingCharacters(in: .whitespacesAndNewlines),
+            "mode": modo.api,
+            "channel": canal,
+        ]
+    }
+
+    static func rutaEnVivo(_ eventId: String) -> String { "access/events/\(segmento(eventId))/live" }
+    static func rutaBusqueda(_ eventId: String) -> String { "access/events/\(segmento(eventId))/lookup" }
+    static func rutaAdmisionManual(_ eventId: String) -> String { "access/events/\(segmento(eventId))/manual-admit" }
+
+    /// Un id dentro de una ruta: se codifica todo lo que no sea letra, número o `-._~`.
+    static func segmento(_ texto: String) -> String {
+        var permitidos = CharacterSet.alphanumerics
+        permitidos.insert(charactersIn: "-._~")
+        return texto.addingPercentEncoding(withAllowedCharacters: permitidos) ?? texto
+    }
+}
+
+// MARK: Preferencias del equipo (no secretas)
+
+/// Función y modo de esta puerta: identificadores y una palabra, no secretos. Van por cuenta.
+struct PuertaLocal {
+    private let defaults: UserDefaults
+    private let usuarioId: String
+
+    init(usuarioId: String, defaults: UserDefaults = .standard) {
+        self.usuarioId = usuarioId
+        self.defaults = defaults
+    }
+
+    private var claveEvento: String { "puerta.evento.\(usuarioId)" }
+    private var claveModo: String { "puerta.modo.\(usuarioId)" }
+
+    var eventoElegido: String? {
+        let valor = defaults.string(forKey: claveEvento) ?? ""
+        return valor.isEmpty ? nil : valor
+    }
+
+    func guardarEvento(_ id: String?) {
+        if let id = id, !id.isEmpty {
+            defaults.set(id, forKey: claveEvento)
+        } else {
+            defaults.removeObject(forKey: claveEvento)
+        }
+    }
+
+    var modo: ModoPuerta {
+        guard let guardado = defaults.string(forKey: claveModo), let modo = ModoPuerta(rawValue: guardado) else {
+            return .entrada
+        }
+        return modo
+    }
+
+    func guardarModo(_ modo: ModoPuerta) {
+        defaults.set(modo.rawValue, forKey: claveModo)
+    }
+}

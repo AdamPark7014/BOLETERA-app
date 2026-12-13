@@ -1,0 +1,8 @@
+# El proyecto de Xcode se genera con `xcodegen generate` desde project.yml: no se versiona.
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+build/
+DerivedData/
+*.xcresult
+.DS_Store

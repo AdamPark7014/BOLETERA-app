@@ -1,0 +1,111 @@
+import Foundation
+
+/// Error del servidor (o de la red) con mensaje en español para la persona.
+///
+/// Reglas del contrato (`APP-PERFILES.md`): un 403 se muestra como «Tu cuenta no tiene permiso
+/// para esto», nunca como error técnico; un 401 cierra la sesión (lo hace `ApiClient`).
+struct ApiError: Error, LocalizedError, Equatable {
+    /// Código HTTP. 0 = no hubo respuesta (sin señal).
+    let codigo: Int
+    /// Mensaje listo para enseñar.
+    let mensaje: String
+    /// Mensaje tal cual lo mandó el servidor (puede venir en inglés).
+    let mensajeServidor: String?
+    /// `reason` o, si falta, el código de error del cuerpo (`CODE_REQUIRED`, `TICKET_ALREADY_SCANNED`…).
+    let razon: String?
+    /// Campo `code` / `errorCode` / `error` del cuerpo.
+    let codigoError: String?
+    /// Segundos que pidió esperar el servidor (`Retry-After`).
+    let reintentarEnSegundos: Int?
+    /// Cuerpo crudo, por si la pantalla necesita más campos (reto antibots, `firstScanAt`…).
+    let cuerpo: Data?
+
+    var errorDescription: String? { mensaje }
+
+    var esSinSenal: Bool { codigo == 0 }
+    var esNoAutorizado: Bool { codigo == 401 }
+    var esSinPermiso: Bool { codigo == 403 }
+
+    static let sinConexion = ApiError(
+        codigo: 0,
+        mensaje: "Sin conexión. Revisa tu señal e inténtalo de nuevo.",
+        mensajeServidor: nil, razon: nil, codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil
+    )
+
+    static let saturado = ApiError(
+        codigo: 503,
+        mensaje: "El servidor está saturado. Intenta de nuevo en unos segundos.",
+        mensajeServidor: nil, razon: nil, codigoError: nil, reintentarEnSegundos: 2, cuerpo: nil
+    )
+
+    /// Arma el error a partir de la respuesta HTTP.
+    static func desde(codigo: Int, cuerpo: Data?, reintentarEn: Int? = nil) -> ApiError {
+        var servidor: String?
+        var codigoError: String?
+        var razon: String?
+        if let cuerpo, !cuerpo.isEmpty,
+           let objeto = (try? JSONSerialization.jsonObject(with: cuerpo)) as? [String: Any] {
+            if let m = objeto["message"] as? String, !m.isEmpty {
+                servidor = m
+            } else if let lista = objeto["message"] as? [String], let primero = lista.first {
+                servidor = primero
+            }
+            codigoError = (objeto["code"] as? String).flatMap(noVacio)
+                ?? (objeto["errorCode"] as? String).flatMap(noVacio)
+                ?? (objeto["error"] as? String).flatMap(noVacio)
+            razon = (objeto["reason"] as? String).flatMap(noVacio) ?? codigoError
+        }
+        return ApiError(
+            codigo: codigo,
+            mensaje: mensajePara(codigo: codigo, servidor: servidor),
+            mensajeServidor: servidor,
+            razon: razon,
+            codigoError: codigoError,
+            reintentarEnSegundos: reintentarEn,
+            cuerpo: cuerpo
+        )
+    }
+
+    private static func noVacio(_ s: String) -> String? { s.isEmpty ? nil : s }
+
+    /// Mensajes en español. El 403 nunca enseña el texto técnico del servidor.
+    static func mensajePara(codigo: Int, servidor: String?) -> String {
+        switch codigo {
+        case 0: return "Sin conexión. Revisa tu señal e inténtalo de nuevo."
+        case 401: return "Tu sesión venció. Vuelve a entrar."
+        case 403: return "Tu cuenta no tiene permiso para esto."
+        default: break
+        }
+        if let servidor, !servidor.isEmpty {
+            return traducir(servidor)
+        }
+        switch codigo {
+        case 404: return "No encontramos eso."
+        case 409: return "Eso ya no está disponible."
+        case 428: return "Confirma que eres una persona para continuar."
+        case 429: return "Demasiados intentos. Espera un momento."
+        case 503: return "Hay mucha demanda. Espera un momento e inténtalo de nuevo."
+        case 500...599: return "El servidor no responde. Inténtalo en un momento."
+        default: return "No se pudo completar (error \(codigo))."
+        }
+    }
+
+    /// Algunos mensajes del API salen en inglés. Los que la app puede provocar se traducen.
+    static func traducir(_ mensaje: String) -> String {
+        let limpio = mensaje.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let traducido = traducciones[limpio] { return traducido }
+        if limpio.hasPrefix("Ticket already scanned") { return "Este boleto ya se escaneó." }
+        return limpio
+    }
+
+    private static let traducciones: [String: String] = [
+        "Invalid credentials": "Correo o contraseña incorrectos.",
+        "Invalid or expired QR": "Código no válido o vencido.",
+        "Ticket not found": "No encontramos ese boleto.",
+        "Session not found": "No encontramos el turno.",
+        "Terminal not found": "No encontramos la terminal.",
+        "Completed order required": "La orden no está pagada o no es de tu organización.",
+        "Query required": "Escribe algo para buscar.",
+        "Some holds expired or missing": "El apartado venció. Vuelve a elegir tus lugares.",
+    ]
+}

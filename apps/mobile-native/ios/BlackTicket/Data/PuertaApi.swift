@@ -1,0 +1,55 @@
+import Foundation
+
+/// Llamadas de la PUERTA al API. Rutas reales en `apps/api/src/modules/access/access.controller.ts`
+/// (escanear, en vivo, buscar, admitir a mano) y `taquilla-pos.controller.ts:113` (funciones).
+///
+/// El API decide si un boleto pasa; aquí solo se traduce su respuesta. Los métodos de escaneo NUNCA
+/// lanzan: devuelven un `ResultadoPuerta` (un PASE solo sale de un `success: true` del servidor).
+struct PuertaApi {
+    let api: ApiClient
+
+    /// Funciones que se pueden escanear: las mismas que vende la taquilla de la organización de la
+    /// cuenta (`GET taquilla/events`). El rol SCANNER sí puede leer esa ruta; no existe una lista
+    /// propia del escáner bajo `access/`.
+    func funciones() async throws -> [PuertaFuncion] {
+        let datos = try await api.get(CuerpoPuerta.rutaFunciones)
+        let lista = try api.decodificar(ListaFuncionesPuerta.self, de: datos)
+        return PuertaFuncion.paraHoy(lista.funciones)
+    }
+
+    /// `POST access/scan` con el texto crudo que leyó la cámara.
+    func escanear(qr: String, eventId: String, modo: ModoPuerta, usuarioId: String?) async -> ResultadoPuerta {
+        do {
+            let cuerpo = CuerpoPuerta.escaneo(qr: qr, eventId: eventId, modo: modo)
+            let datos = try await api.post(CuerpoPuerta.rutaEscaneo, json: cuerpo)
+            return InterpretePuerta.resultado(deRespuesta: datos)
+        } catch {
+            return InterpretePuerta.resultado(deError: error, ahora: Date(), usuarioId: usuarioId)
+        }
+    }
+
+    /// `GET access/events/:id/live`.
+    func enVivo(eventId: String) async throws -> PuertaEnVivo {
+        try await api.get(CuerpoPuerta.rutaEnVivo(eventId), como: PuertaEnVivo.self)
+    }
+
+    /// `GET access/events/:id/lookup?q=` (mínimo 2 letras; lo exige el servidor).
+    func buscar(eventId: String, consulta: String) async throws -> [PuertaBoletoBuscado] {
+        let q = consulta.trimmingCharacters(in: .whitespacesAndNewlines)
+        let respuesta = try await api.get(CuerpoPuerta.rutaBusqueda(eventId), consulta: ["q": q], como: PuertaBusqueda.self)
+        return respuesta.boletos
+    }
+
+    /// `POST access/events/:id/manual-admit`: admite o registra la salida tras confirmar el nombre.
+    func admitirManual(
+        eventId: String, ticketId: String, nombre: String, modo: ModoPuerta, usuarioId: String?
+    ) async -> ResultadoPuerta {
+        do {
+            let cuerpo = CuerpoPuerta.admisionManual(ticketId: ticketId, nombreConfirmado: nombre, modo: modo)
+            let datos = try await api.post(CuerpoPuerta.rutaAdmisionManual(eventId), json: cuerpo)
+            return InterpretePuerta.resultado(deRespuesta: datos)
+        } catch {
+            return InterpretePuerta.resultado(deError: error, ahora: Date(), usuarioId: usuarioId)
+        }
+    }
+}

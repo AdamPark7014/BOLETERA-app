@@ -1,0 +1,552 @@
+import Foundation
+
+// Lógica pura de la taquilla: dinero, tipos de comprador, cuerpos que se envían, el intento de cobro
+// y los avisos de error. Sin SwiftUI ni red, para poder probarla (`TaquillaTests.swift`).
+// Importes en PESOS (el API de taquilla trabaja en pesos con 2 decimales, no en centavos).
+
+// MARK: Dinero y efectivo
+
+struct TaquillaCambio: Equatable {
+    let total: Double
+    let recibido: Double
+    let cambio: Double
+    let falta: Double
+
+    var suficiente: Bool { return falta <= 0 }
+}
+
+enum TaquillaDinero {
+
+    /// Redondeo a centavos, mitad hacia arriba, sobre la representación decimal («0.145» → 0.15):
+    /// 0.1 + 0.2 no puede acabar en un faltante de caja.
+    static func redondear2(_ n: Double) -> Double {
+        guard n.isFinite else { return 0 }
+        let decimal = NSDecimalNumber(string: String(n), locale: Locale(identifier: "en_US_POSIX"))
+        if decimal.doubleValue.isNaN { return (n * 100).rounded() / 100 }
+        let manejador = NSDecimalNumberHandler(
+            roundingMode: .plain, scale: 2,
+            raiseOnExactness: false, raiseOnOverflow: false,
+            raiseOnUnderflow: false, raiseOnDivideByZero: false
+        )
+        return decimal.rounding(accordingToBehavior: manejador).doubleValue
+    }
+
+    /// «125.5» → 125.5; «7.» → 7; vacío o basura → nil.
+    static func montoDeTexto(_ texto: String) -> Double? {
+        var limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        if limpio.hasSuffix(".") { limpio.removeLast() }
+        if limpio.isEmpty { return nil }
+        guard let valor = Double(limpio), valor.isFinite, valor >= 0 else { return nil }
+        return valor
+    }
+
+    /// Cambio del efectivo. Un campo vacío significa «importe exacto»: pedir que teclee el total otra vez
+    /// cuesta segundos en cada venta.
+    static func calcularCambio(total: Double, recibidoTexto: String) -> TaquillaCambio {
+        let t = redondear2(total)
+        let tecleado: Double? = montoDeTexto(recibidoTexto)
+        let recibido: Double
+        if let tecleado, !recibidoTexto.trimmingCharacters(in: .whitespaces).isEmpty {
+            recibido = redondear2(tecleado)
+        } else {
+            recibido = t
+        }
+        return TaquillaCambio(
+            total: t,
+            recibido: recibido,
+            cambio: redondear2(max(0, recibido - t)),
+            falta: redondear2(max(0, t - recibido))
+        )
+    }
+
+    /// Accesos rápidos: el importe exacto, el siguiente múltiplo de 50, 100, 500 y 1,000 y los billetes
+    /// ($50 $100 $200 $500 $1,000) que alcanzan. De menor a mayor, sin repetir, máximo 6.
+    static func opcionesEfectivoRapido(total: Double) -> [Double] {
+        let monto = redondear2(total)
+        guard monto > 0 else { return [] }
+        var candidatos: [Double] = [monto]
+        for paso in [50.0, 100.0, 500.0, 1000.0] {
+            let siguiente = (monto / paso).rounded(.up) * paso
+            if siguiente > monto { candidatos.append(siguiente) }
+        }
+        for denominacion in [50.0, 100.0, 200.0, 500.0, 1000.0] where denominacion >= monto {
+            candidatos.append(denominacion)
+        }
+        var vistos = Set<Int>()
+        var unicos: [Double] = []
+        for valor in candidatos.sorted() {
+            let centavos = Int((valor * 100).rounded())
+            if vistos.insert(centavos).inserted { unicos.append(valor) }
+        }
+        return Array(unicos.prefix(6))
+    }
+
+    /// Teclado numérico grande: devuelve el texto nuevo al pulsar una tecla («0»–«9», «.», «⌫»).
+    /// Máximo 2 decimales y 7 enteros; sin ceros a la izquierda.
+    static func teclear(_ actual: String, _ tecla: String) -> String {
+        if tecla == "⌫" { return String(actual.dropLast()) }
+        if tecla == "." {
+            if actual.contains(".") { return actual }
+            return actual.isEmpty ? "0." : actual + "."
+        }
+        guard tecla.count == 1, let caracter = tecla.first, caracter.isASCII, caracter.isNumber else {
+            return actual
+        }
+        if let punto = actual.firstIndex(of: ".") {
+            let decimales = actual.distance(from: punto, to: actual.endIndex) - 1
+            return decimales >= 2 ? actual : actual + tecla
+        }
+        if actual.count >= 7 { return actual }
+        if actual == "0" { return tecla }
+        return actual + tecla
+    }
+
+    /// Texto que se pone en el campo al tocar una ficha de billete: «500», «1000», «123.45».
+    static func textoDeMonto(_ n: Double) -> String {
+        let r = redondear2(n)
+        if r == r.rounded() { return String(Int(r)) }
+        return String(r)
+    }
+
+    /// «$500», «$1,000», «$123.45».
+    static func billete(_ n: Double) -> String {
+        return Formato.moneda(redondear2(n), centavos: false)
+    }
+}
+
+// MARK: Tipos de comprador (descuentos)
+
+enum TaquillaTipos {
+
+    /// Cuántos boletos más puede llevar este tipo sin pasar lo apartado ni su máximo por compra.
+    static func maximoParaTipo(cantidad: Int, tipo: TaquillaTipoComprador, seleccion: [String: Int]) -> Int {
+        var enOtros = 0
+        for (id, n) in seleccion where id != tipo.id { enOtros += n }
+        let porApartado = max(0, cantidad - enOtros)
+        if let tope = tipo.maximo { return min(porApartado, tope) }
+        return porApartado
+    }
+
+    /// Mismas reglas que el servidor (`common/buyer-types.ts`), para avisar antes de enviar:
+    /// total de tipos ≤ cantidad, máximo por compra y «necesita al menos un boleto general».
+    /// Devuelve el aviso en español o `nil` si la elección vale. El servidor sigue mandando.
+    static func validar(cantidad: Int, tipos: [TaquillaTipoComprador], seleccion: [String: Int]) -> String? {
+        var elegidos: [String: Int] = [:]
+        for (id, n) in seleccion where n > 0 { elegidos[id] = n }
+        if elegidos.isEmpty { return nil }
+
+        var porId: [String: TaquillaTipoComprador] = [:]
+        for tipo in tipos { porId[tipo.id] = tipo }
+
+        var total = 0
+        for n in elegidos.values { total += n }
+        if total > cantidad {
+            return "Elegiste \(total) boletos con descuento pero apartaste \(cantidad)."
+        }
+        let ids: [String] = elegidos.keys.sorted()
+        for id in ids {
+            let cuantos = elegidos[id] ?? 0
+            guard let tipo = porId[id] else {
+                return "Ese tipo de boleto ya no está disponible. Actualiza las funciones."
+            }
+            if let tope = tipo.maximo, cuantos > tope {
+                let palabra = tope == 1 ? "boleto" : "boletos"
+                return "«\(tipo.nombre)»: máximo \(tope) \(palabra) por compra."
+            }
+        }
+        let generales = cantidad - total
+        if generales <= 0 {
+            for id in ids {
+                if let tipo = porId[id], tipo.requiereGeneral {
+                    return "«\(tipo.nombre)» necesita al menos un boleto general en la misma compra."
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Partidas de la elección (solo cantidades mayores que cero), en orden estable.
+    static func partidas(_ seleccion: [String: Int]) -> [(id: String, cantidad: Int)] {
+        var salida: [(id: String, cantidad: Int)] = []
+        for id in seleccion.keys.sorted() {
+            let n = seleccion[id] ?? 0
+            if n > 0 { salida.append((id: id, cantidad: n)) }
+        }
+        return salida
+    }
+}
+
+// MARK: Forma de pago y venta
+
+/// Formas de cobro que ofrece la app. `CHECK` NO se ofrece: el servicio lo cuenta como `CASH` (service
+/// L240) y el corte esperaría ese dinero en el cajón.
+enum TaquillaMetodoPago: String, CaseIterable, Identifiable {
+    case efectivo = "CASH"
+    case tarjeta = "CARD"
+    /// Cortesía: sin cobro, con el PIN de gerente (service `assertManagerPin`, L220).
+    case cortesia = "COMP"
+
+    var id: String { return rawValue }
+    var api: String { return rawValue }
+
+    var etiqueta: String {
+        switch self {
+        case .efectivo: return "Efectivo"
+        case .tarjeta: return "Tarjeta"
+        case .cortesia: return "Cortesía"
+        }
+    }
+
+    var icono: String {
+        switch self {
+        case .efectivo: return "banknote.fill"
+        case .tarjeta: return "creditcard.fill"
+        case .cortesia: return "gift.fill"
+        }
+    }
+}
+
+/// Qué se está vendiendo ahora. Dos ventas con la misma firma son la misma venta (mismo `clientSaleId`).
+struct TaquillaVenta: Equatable {
+    let eventId: String
+    let offerId: String
+    let cantidad: Int
+    let metodo: TaquillaMetodoPago
+    let tipos: [String: Int]
+
+    /// Identifica la venta completa, con la forma de pago: de ella sale el `clientSaleId`.
+    var firma: String {
+        return "\(firmaCotizacion)|\(metodo.api)"
+    }
+
+    /// Lo que cambia el total: función, zona, cantidad y tipos. La forma de pago no lo cambia.
+    var firmaCotizacion: String {
+        var partes: [String] = []
+        for par in TaquillaTipos.partidas(tipos) { partes.append("\(par.id)=\(par.cantidad)") }
+        let tiposTexto = partes.joined(separator: ",")
+        return "\(eventId)|\(offerId)|\(cantidad)|\(tiposTexto)"
+    }
+}
+
+/// Datos opcionales del comprador (hoja «Datos del comprador»).
+struct TaquillaComprador: Equatable {
+    var nombre = ""
+    var correo = ""
+    var celular = ""
+
+    var estaVacio: Bool {
+        return nombre.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && correo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && celular.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var errorCorreo: String? {
+        let t = correo.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty || TaquillaComprador.correoValido(t) { return nil }
+        return "Revisa el correo: falta la @ o el dominio."
+    }
+
+    var errorCelular: String? {
+        let t = celular.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { return nil }
+        let digitos = TaquillaComprador.soloDigitos(t)
+        if digitos.count >= 10 && digitos.count <= 13 { return nil }
+        return "El celular lleva 10 dígitos."
+    }
+
+    var valido: Bool { return errorCorreo == nil && errorCelular == nil }
+
+    /// Resumen de una línea para el renglón de la venta: «Ana Pérez», o «Sin datos».
+    var resumen: String {
+        let n = nombre.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !n.isEmpty { return n }
+        let c = correo.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !c.isEmpty { return c }
+        let t = celular.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.isEmpty { return t }
+        return "Sin datos"
+    }
+
+    static func correoValido(_ texto: String) -> Bool {
+        if texto.contains(" ") { return false }
+        let partes = texto.split(separator: "@", omittingEmptySubsequences: false)
+        guard partes.count == 2, !partes[0].isEmpty else { return false }
+        let dominio = String(partes[1])
+        return dominio.contains(".") && !dominio.hasPrefix(".") && !dominio.hasSuffix(".")
+    }
+
+    static func soloDigitos(_ texto: String) -> String {
+        return String(texto.filter { $0.isASCII && $0.isNumber })
+    }
+}
+
+// MARK: Intento de cobro (clientSaleId)
+
+/// El `clientSaleId` de la venta en curso. Es el MISMO mientras la venta no cambie, así un doble toque
+/// o un reintento por mala señal devuelve la misma orden y el servidor no cobra dos veces
+/// (`orders.service` L177–L196 reconoce la repetición por `clientSaleId`).
+///
+/// - `terminar()`: la venta se cobró; el siguiente intento es de otra venta.
+/// - `cancelar()`: la persona canceló. Si el último envío quedó incierto (sin señal, 5xx) el id se
+///   conserva: puede que el cobro sí llegara y reutilizarlo evita cobrar doble.
+struct TaquillaIntento: Codable, Equatable {
+    private(set) var firma: String?
+    private(set) var clientSaleId: String?
+    private(set) var incierto: Bool
+
+    init(firma: String? = nil, clientSaleId: String? = nil, incierto: Bool = false) {
+        self.firma = firma
+        self.clientSaleId = clientSaleId
+        self.incierto = incierto
+    }
+
+    /// El id de esta venta; se crea una sola vez por firma.
+    mutating func id(para firma: String, nuevo: () -> String = { UUID().uuidString }) -> String {
+        if let actual = clientSaleId, self.firma == firma { return actual }
+        let creado = nuevo()
+        self.firma = firma
+        self.clientSaleId = creado
+        self.incierto = false
+        return creado
+    }
+
+    /// No se sabe si el servidor llegó a cobrar (sin señal, 5xx, respuesta rara).
+    mutating func marcarIncierto() {
+        if clientSaleId != nil { incierto = true }
+    }
+
+    mutating func terminar() {
+        firma = nil
+        clientSaleId = nil
+        incierto = false
+    }
+
+    mutating func cancelar() {
+        if !incierto { terminar() }
+    }
+}
+
+// MARK: Cuerpos que se envían
+
+enum TaquillaCuerpos {
+
+    static func tiposDeCobro(_ seleccion: [String: Int]) -> [[String: Any]] {
+        var salida: [[String: Any]] = []
+        for par in TaquillaTipos.partidas(seleccion) {
+            salida.append(["buyerTypeId": par.id, "quantity": par.cantidad])
+        }
+        return salida
+    }
+
+    /// `POST pricing/calculate-cart`: en la cotización la zona viaja dentro de cada tipo.
+    static func cotizacion(eventId: String, offerId: String, cantidad: Int, tipos: [String: Int]) -> [String: Any] {
+        var cuerpo: [String: Any] = [
+            "eventId": eventId,
+            "items": [["offerId": offerId, "quantity": cantidad]],
+        ]
+        var lineas: [[String: Any]] = []
+        for par in TaquillaTipos.partidas(tipos) {
+            lineas.append(["buyerTypeId": par.id, "offerId": offerId, "quantity": par.cantidad])
+        }
+        if !lineas.isEmpty { cuerpo["buyerTypes"] = lineas }
+        return cuerpo
+    }
+
+    /// `POST taquilla/terminal/init-org`. Devuelve la terminal READY de la organización y ubicación, o la crea.
+    static func iniciarTerminal(organizacionId: String) -> [String: Any] {
+        return [
+            "organizationId": organizacionId,
+            "locationName": "Mostrador principal",
+            "terminalName": "Caja 1",
+        ]
+    }
+
+    /// `POST taquilla/session/start`. El turno es del cajero del token (el controlador ignora `cashierId`).
+    static func abrirTurno(terminalId: String, fondo: Double) -> [String: Any] {
+        return ["terminalId": terminalId, "openingCash": TaquillaDinero.redondear2(fondo)]
+    }
+
+    /// `POST taquilla/checkout`. Efectivo recibido y cambio solo viajan en cobros en efectivo; la cortesía
+    /// lleva el PIN de gerente y su motivo. `cashierId` va siempre: el corte cuenta las ventas por cajero.
+    static func cobro(
+        terminalId: String,
+        sessionId: String,
+        cajeroId: String?,
+        venta: TaquillaVenta,
+        clientSaleId: String,
+        recibido: Double?,
+        cambio: Double?,
+        comprador: TaquillaComprador,
+        pin: String?,
+        motivo: String?
+    ) -> [String: Any] {
+        var datos: [String: Any] = [
+            "eventId": venta.eventId,
+            "offerId": venta.offerId,
+            "quantity": venta.cantidad,
+            "paymentMethod": venta.metodo.api,
+            "clientSaleId": clientSaleId,
+        ]
+        if let cajeroId, !cajeroId.isEmpty { datos["cashierId"] = cajeroId }
+        if venta.metodo == .efectivo, let recibido {
+            datos["cashReceived"] = TaquillaDinero.redondear2(recibido)
+            datos["changeGiven"] = TaquillaDinero.redondear2(cambio ?? 0)
+        }
+        if venta.metodo == .cortesia {
+            datos["isComp"] = true
+            let razon = (motivo ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !razon.isEmpty { datos["compReason"] = razon }
+            if let pin, !pin.isEmpty { datos["managerPin"] = pin }
+        }
+        let tipos = tiposDeCobro(venta.tipos)
+        if !tipos.isEmpty { datos["buyerTypes"] = tipos }
+
+        let nombre = comprador.nombre.trimmingCharacters(in: .whitespacesAndNewlines)
+        let correo = comprador.correo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let celular = comprador.celular.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !nombre.isEmpty { datos["buyerName"] = nombre }
+        if !correo.isEmpty { datos["buyerEmail"] = correo }
+        if !celular.isEmpty { datos["buyerPhone"] = celular }
+
+        return [
+            "terminalId": terminalId,
+            "sessionId": sessionId,
+            "checkoutData": datos,
+        ]
+    }
+
+    /// `POST taquilla/session/end`. El PIN de gerente solo viaja si se pidió; nunca se guarda.
+    static func cerrarTurno(sessionId: String, contado: Double, pin: String?) -> [String: Any] {
+        var cuerpo: [String: Any] = [
+            "sessionId": sessionId,
+            "closingCashCounted": TaquillaDinero.redondear2(contado),
+        ]
+        if let pin, !pin.isEmpty { cuerpo["managerPin"] = pin }
+        return cuerpo
+    }
+
+    /// `POST taquilla/willcall/lookup`. La organización sale del token, no del cuerpo.
+    static func buscar(_ q: String) -> [String: Any] {
+        return ["q": q.trimmingCharacters(in: .whitespacesAndNewlines)]
+    }
+
+    /// `POST taquilla/willcall/fulfill`. `cashierId` es obligatorio en el DTO.
+    static func entregar(orderId: String, cajeroId: String, terminalId: String?) -> [String: Any] {
+        var cuerpo: [String: Any] = ["orderId": orderId, "cashierId": cajeroId]
+        if let terminalId, !terminalId.isEmpty { cuerpo["terminalId"] = terminalId }
+        return cuerpo
+    }
+}
+
+// MARK: Corte
+
+enum TaquillaCorteLogica {
+
+    /// Contado − esperado, a centavos. Positivo = sobra; negativo = falta.
+    static func diferencia(contado: Double, esperado: Double) -> Double {
+        return TaquillaDinero.redondear2(contado - esperado)
+    }
+
+    /// ¿Este descuadre pide el PIN de gerente? Lo decide el umbral que manda el servidor
+    /// (service L894: `|variance| > threshold`).
+    static func necesitaPin(contado: Double, esperado: Double, umbral: Double) -> Bool {
+        return abs(diferencia(contado: contado, esperado: esperado)) > umbral
+    }
+
+    /// «Cuadra», «Sobran» o «Faltan».
+    static func etiqueta(_ diferencia: Double) -> String {
+        if abs(diferencia) < 0.005 { return "Cuadra" }
+        return diferencia > 0 ? "Sobran" : "Faltan"
+    }
+}
+
+// MARK: Avisos de error en palabras de la operación
+
+enum TaquillaFalloPin: Equatable {
+    case ninguno
+    /// El PIN no coincide («PIN de gerente inválido», 403).
+    case invalido
+    /// La organización no tiene PIN configurado («Configura el PIN de gerente…», 403 en producción).
+    case noConfigurado
+}
+
+enum TaquillaErrores {
+
+    /// Mensajes 403 del servidor que ya vienen en español y se pueden enseñar tal cual
+    /// (service L177, L179, L765, L1243, L1249; controlador L49, L79).
+    private static let mensajes403Seguros: [String] = [
+        "PIN de gerente",
+        "Configura el PIN",
+        "La terminal es de otra",
+        "Esta función no se vende",
+        "El turno es de otra",
+        "Usuario sin organización",
+        "Sin organización válida",
+    ]
+
+    private static let patronEspanol =
+        "[áéíóúñ¿¡]|\\b(el|la|los|las|del|sin|que|para|ya|una|turno|boleto|boletos|orden|caja|función)\\b"
+
+    /// Los mensajes del API a veces vienen en inglés («Session not found»): esos no se enseñan.
+    static func parecenEspanol(_ texto: String?) -> Bool {
+        guard let texto, !texto.isEmpty else { return false }
+        return texto.range(of: patronEspanol, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Texto para la persona. 401 = sesión vencida, 403 = sin permiso (salvo mensajes seguros),
+    /// sin conexión = sin señal; un mensaje del servidor solo si ya está en español.
+    static func aviso(_ error: Error, porOmision: String) -> String {
+        guard let api = error as? ApiError else { return porOmision }
+        switch api.codigo {
+        case 0:
+            return "Sin señal. Revisa tu conexión e inténtalo de nuevo."
+        case 401:
+            return "Tu sesión venció. Vuelve a entrar."
+        case 403:
+            if let servidor = api.mensajeServidor {
+                for prefijo in mensajes403Seguros where servidor.hasPrefix(prefijo) { return servidor }
+            }
+            return "Tu cuenta no tiene permiso para esto."
+        case 429:
+            return "Demasiados intentos. Espera un momento."
+        case 500...599:
+            return "El servidor no responde. Inténtalo en un momento."
+        default:
+            if parecenEspanol(api.mensaje) && !api.mensaje.hasPrefix("HTTP") { return api.mensaje }
+            return porOmision
+        }
+    }
+
+    /// ¿No se sabe si el servidor llegó a procesar la petición? Sin señal (el cliente junta ahí todo
+    /// fallo de red, también un corte a media respuesta), 5xx o respuesta ilegible. Solo en esos
+    /// casos el cobro queda «sin confirmar».
+    static func esIncierto(_ error: Error) -> Bool {
+        guard let api = error as? ApiError else { return true }
+        return api.codigo == 0 || api.codigo >= 500
+    }
+
+    static func esSinSenal(_ error: Error) -> Bool {
+        return (error as? ApiError)?.esSinSenal ?? false
+    }
+
+    static func falloDePin(_ error: Error) -> TaquillaFalloPin {
+        guard let api = error as? ApiError, api.codigo == 403, let servidor = api.mensajeServidor else { return .ninguno }
+        if servidor.range(of: "Configura el PIN", options: .caseInsensitive) != nil { return .noConfigurado }
+        if servidor.range(of: "PIN", options: .caseInsensitive) != nil { return .invalido }
+        return .ninguno
+    }
+
+    /// El servidor ya no conoce el turno («Session not found», 400).
+    static func turnoNoExiste(_ error: Error) -> Bool {
+        guard let api = error as? ApiError, api.codigo == 400 else { return false }
+        return (api.mensajeServidor ?? "").range(of: "Session not found", options: .caseInsensitive) != nil
+    }
+
+    /// El servidor ya no conoce la terminal guardada («Terminal not found», 400).
+    static func terminalNoExiste(_ error: Error) -> Bool {
+        guard let api = error as? ApiError, api.codigo == 400 else { return false }
+        let texto = api.mensajeServidor ?? ""
+        return texto.range(of: "Terminal not found", options: .caseInsensitive) != nil
+            || texto.range(of: "Terminal no encontrada", options: .caseInsensitive) != nil
+    }
+}

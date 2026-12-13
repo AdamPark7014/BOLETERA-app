@@ -1,0 +1,140 @@
+import Observation
+import SwiftUI
+
+/// Hoja «Avisarme si se libera»: pide el correo y apunta a la persona en la lista de espera del evento.
+/// `POST waitlist/join` (público). Un 409 quiere decir que ya estaba apuntada.
+@MainActor
+@Observable
+final class EsperaModelo {
+    var correo = ""
+    private(set) var enviando = false
+    private(set) var error: String?
+    private(set) var listo = false
+
+    func preparar(correoInicial: String?) {
+        if correo.isEmpty, let correoInicial { correo = correoInicial }
+    }
+
+    var correoValido: Bool { CompraFormulario.correoValido(correo) }
+
+    func enviar(api: ApiComprador, evento: EventoCatalogo, oferta: Oferta?, cantidad: Int) async {
+        guard !enviando else { return }
+        guard correoValido else {
+            error = "Revisa tu correo: debe verse como nombre@correo.com."
+            return
+        }
+        enviando = true
+        error = nil
+        defer { enviando = false }
+        do {
+            try await api.unirseAListaDeEspera(
+                eventId: evento.id,
+                correo: correo,
+                offerId: oferta?.id,
+                cantidad: max(1, cantidad)
+            )
+            listo = true
+            Haptica.exito()
+        } catch {
+            if esCancelacion(error) { return }
+            self.error = mensajeDe(error)
+            Haptica.error()
+        }
+    }
+}
+
+@MainActor
+struct EventoListaEsperaHoja: View {
+    @Environment(SessionStore.self) private var sesion
+    @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
+    @State private var modelo = EsperaModelo()
+
+    let evento: EventoCatalogo
+    let oferta: Oferta?
+    let cantidad: Int
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    encabezado
+                    if modelo.listo {
+                        BannerAviso(
+                            texto: "Listo. Te avisamos a \(modelo.correo) si se libera un lugar.",
+                            tipo: .exito
+                        )
+                        BotonPrincipal(titulo: "Cerrar") { cerrar() }
+                    } else {
+                        formulario
+                    }
+                }
+                .padding(20)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(piel.fondo.ignoresSafeArea())
+            .navigationTitle("Lista de espera")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(piel.fondo, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Cerrar") { cerrar() }
+                        .foregroundStyle(piel.acento)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .onAppear { modelo.preparar(correoInicial: sesion.usuario?.email) }
+    }
+
+    private var encabezado: some View {
+        HStack(alignment: .top, spacing: 12) {
+            IconoCuadro(sistema: "bell.badge.fill", color: ColorModulo.ambar, lado: 44)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(evento.title)
+                    .font(Tipografia.texto(18, .bold))
+                    .foregroundStyle(piel.tinta)
+                Text(detalleZona)
+                    .font(Tipografia.texto(14))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+        }
+    }
+
+    private var detalleZona: String {
+        if let oferta {
+            return "Te avisamos por correo si se libera \(CompraTextos.boletos(max(1, cantidad))) en \(oferta.name)."
+        }
+        return "Te avisamos por correo si se libera un boleto."
+    }
+
+    private var formulario: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            CampoBT(
+                titulo: "Tu correo",
+                texto: $modelo.correo,
+                marcador: "nombre@correo.com",
+                teclado: .emailAddress,
+                contenido: .emailAddress,
+                mayusculas: .never,
+                corregir: false,
+                error: modelo.error,
+                alAceptar: { enviar() }
+            )
+            BotonPrincipal(titulo: "Avisarme", icono: "bell.fill", cargando: modelo.enviando) {
+                enviar()
+            }
+            .disabled(!modelo.correoValido)
+            Text("Solo usamos tu correo para avisarte de este evento.")
+                .font(Tipografia.texto(13))
+                .foregroundStyle(piel.tintaSuave)
+        }
+    }
+
+    private func enviar() {
+        Task {
+            await modelo.enviar(api: sesion.comprador, evento: evento, oferta: oferta, cantidad: cantidad)
+        }
+    }
+}

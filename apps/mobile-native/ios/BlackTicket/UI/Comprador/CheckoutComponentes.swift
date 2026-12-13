@@ -1,0 +1,618 @@
+import SwiftUI
+
+// Piezas de la pantalla de pago. Cada una es chica a propósito: SwiftUI compila mejor vistas cortas.
+
+// MARK: Resumen del apartado
+
+/// Qué se está comprando y cuánto tiempo queda para pagar.
+@MainActor
+struct CheckoutResumen: View {
+    @Environment(\.piel) private var piel
+    let modelo: CheckoutModelo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                CarteleraCartel(
+                    url: Configuracion.urlImagen(modelo.apartado.evento.image),
+                    categoria: modelo.apartado.evento.category,
+                    id: modelo.apartado.evento.id
+                )
+                .frame(width: 56, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(modelo.apartado.evento.title)
+                        .font(Tipografia.texto(17, .bold))
+                        .foregroundStyle(piel.tinta)
+                        .lineLimit(2)
+                    Text(Formato.fechaHora(modelo.apartado.evento.startsAt))
+                        .font(Tipografia.texto(13))
+                        .foregroundStyle(piel.tintaSuave)
+                    Text(modelo.apartado.resumen)
+                        .font(Tipografia.texto(14, .semibold))
+                        .foregroundStyle(Marca.doradoSuave)
+                    if let lugares = modelo.apartado.detalleLugares {
+                        Text(lugares)
+                            .font(Tipografia.texto(12))
+                            .foregroundStyle(piel.tintaSuave)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            reloj
+        }
+        .tarjeta(piel)
+    }
+
+    @ViewBuilder
+    private var reloj: some View {
+        if modelo.orden == nil {
+            if modelo.vencido {
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.fill").foregroundStyle(piel.peligro)
+                    Text("Venció")
+                        .font(Tipografia.texto(15, .bold))
+                        .foregroundStyle(piel.peligro)
+                }
+                .accessibilityElement(children: .combine)
+            } else if let segundos = modelo.segundos {
+                HStack(spacing: 8) {
+                    Image(systemName: "timer")
+                        .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : ColorModulo.ambar)
+                    Text("Tu apartado vence en \(CompraReloj.texto(segundos))")
+                        .font(Tipografia.texto(15, .semibold))
+                        .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : piel.tinta)
+                        .monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+// MARK: Formulario
+
+/// Todo lo que se llena antes de pagar.
+@MainActor
+struct CheckoutFormulario: View {
+    @Environment(\.piel) private var piel
+    @Bindable var modelo: CheckoutModelo
+    let alVencer: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            CheckoutResumen(modelo: modelo)
+            if modelo.vencido {
+                vencido
+            }
+            if !modelo.opcionesTipo.isEmpty {
+                CheckoutTipos(modelo: modelo)
+            }
+            CheckoutDatos(modelo: modelo)
+            CheckoutMetodos(modelo: modelo)
+            CheckoutTotal(modelo: modelo)
+            if modelo.apartado.config.demo {
+                BannerAviso(texto: "Modo demostración: no se hace ningún cargo real.", tipo: .info)
+            }
+            if let error = modelo.errorPago {
+                BannerAviso(texto: error, tipo: .error)
+            }
+        }
+    }
+
+    private var vencido: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            BannerAviso(
+                texto: "El apartado venció y los lugares se liberaron. Vuelve al evento para elegir otra vez.",
+                tipo: .aviso
+            )
+            BotonSecundario(titulo: "Volver al evento", icono: "arrow.uturn.backward", color: ColorModulo.ambar) {
+                alVencer()
+            }
+        }
+    }
+}
+
+// MARK: Tipos de boleto
+
+@MainActor
+struct CheckoutTipos: View {
+    @Environment(\.piel) private var piel
+    let modelo: CheckoutModelo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Tipo de boleto")
+                .font(Tipografia.texto(17, .bold))
+                .foregroundStyle(piel.tinta)
+            Text(CheckoutLogica.avisoCantidad(modelo.apartado.cantidad))
+                .font(Tipografia.texto(13))
+                .foregroundStyle(piel.tintaSuave)
+            ForEach(modelo.opcionesTipo, id: \.id) { (opcion: OpcionTipo) in
+                CheckoutTipoFila(modelo: modelo, opcion: opcion)
+            }
+            if let aviso = modelo.avisoTipos {
+                BannerAviso(texto: aviso, tipo: .aviso)
+            }
+            partidas
+        }
+        .tarjeta(piel)
+        .disabled(modelo.vencido)
+    }
+
+    @ViewBuilder
+    private var partidas: some View {
+        if modelo.hayTotal, let cotizacion = modelo.cotizacion {
+            let conTipo: [PartidaCotizacion] = cotizacion.partidasConTipo
+            if !conTipo.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(conTipo, id: \.self) { (partida: PartidaCotizacion) in
+                        Text(CheckoutLogica.lineaPartida(partida))
+                            .font(Tipografia.texto(13, .semibold))
+                            .foregroundStyle(Marca.doradoSuave)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+struct CheckoutTipoFila: View {
+    @Environment(\.piel) private var piel
+    let modelo: CheckoutModelo
+    let opcion: OpcionTipo
+
+    private var cantidad: Int { modelo.cantidadDe(opcion.tipo) }
+    private var tope: Int { modelo.topeDe(opcion.tipo) }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(opcion.tipo.name)
+                        .font(Tipografia.texto(16, .semibold))
+                        .foregroundStyle(piel.tinta)
+                    if opcion.tipo.discountPercent > 0 {
+                        Insignia(texto: "−\(opcion.tipo.discountPercent) %", color: piel.exito, tamano: 11)
+                    }
+                }
+                if let precio = opcion.precio {
+                    Text(Formato.moneda(precio, centavos: false) + " c/u")
+                        .font(Tipografia.texto(13))
+                        .foregroundStyle(piel.tintaSuave)
+                }
+                if let nota = opcion.tipo.doorNote, !nota.isEmpty {
+                    Text("En la puerta: " + nota)
+                        .font(Tipografia.texto(12))
+                        .foregroundStyle(piel.tintaSuave)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                modelo.cambiarTipo(opcion.tipo, delta: -1)
+            } label: {
+                Image(systemName: "minus.circle.fill")
+                    .font(.system(size: 28))
+                    .foregroundStyle(Marca.dorado)
+                    .frame(width: 44, height: 44)
+            }
+            .disabled(cantidad <= 0)
+            .accessibilityLabel("Quitar un boleto \(opcion.tipo.name)")
+            Text("\(cantidad)")
+                .font(Tipografia.cifra(20))
+                .foregroundStyle(piel.tinta)
+                .frame(minWidth: 24)
+            Button {
+                modelo.cambiarTipo(opcion.tipo, delta: 1)
+            } label: {
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 28))
+                    .foregroundStyle(Marca.dorado)
+                    .frame(width: 44, height: 44)
+            }
+            .disabled(cantidad >= tope)
+            .accessibilityLabel("Agregar un boleto \(opcion.tipo.name)")
+        }
+    }
+}
+
+// MARK: Datos de quien compra
+
+@MainActor
+struct CheckoutDatos: View {
+    @Environment(\.piel) private var piel
+    @Bindable var modelo: CheckoutModelo
+
+    var body: some View {
+        let errores: CompraFormulario.Errores = modelo.erroresFormulario
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Tus datos")
+                .font(Tipografia.texto(17, .bold))
+                .foregroundStyle(piel.tinta)
+            CampoBT(
+                titulo: "Nombre completo",
+                texto: $modelo.nombre,
+                marcador: "Nombre y apellido",
+                contenido: .name,
+                mayusculas: .words,
+                error: errores.nombre
+            )
+            CampoBT(
+                titulo: "Correo",
+                texto: $modelo.correo,
+                marcador: "nombre@correo.com",
+                teclado: .emailAddress,
+                contenido: .emailAddress,
+                mayusculas: .never,
+                corregir: false,
+                error: errores.correo
+            )
+            CampoBT(
+                titulo: "Celular (opcional)",
+                texto: $modelo.celular,
+                marcador: "10 dígitos",
+                teclado: .phonePad,
+                contenido: .telephoneNumber,
+                mayusculas: .never,
+                corregir: false,
+                error: errores.celular
+            )
+            Text("Aquí te mandamos tus boletos y el comprobante.")
+                .font(Tipografia.texto(12))
+                .foregroundStyle(piel.tintaSuave)
+        }
+        .tarjeta(piel)
+        .disabled(modelo.vencido)
+    }
+}
+
+// MARK: Método de pago
+
+@MainActor
+struct CheckoutMetodos: View {
+    @Environment(\.piel) private var piel
+    @Bindable var modelo: CheckoutModelo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Método")
+                .font(Tipografia.texto(17, .bold))
+                .foregroundStyle(piel.tinta)
+            ForEach(modelo.metodos, id: \.self) { (clave: String) in
+                CheckoutMetodoFila(clave: clave, activo: modelo.metodo == clave) {
+                    modelo.metodo = clave
+                    if clave != "CARD" { modelo.mensualidades = 1 }
+                }
+            }
+            if modelo.muestraMsi {
+                meses
+            }
+            if modelo.metodo == "CARD" {
+                Text("Te abrimos el banco. Cuando termines, tus boletos aparecen en Mis boletos.")
+                    .font(Tipografia.texto(13))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+        }
+        .tarjeta(piel)
+        .disabled(modelo.vencido)
+    }
+
+    private var meses: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Meses sin intereses")
+                .font(Tipografia.texto(15, .semibold))
+                .foregroundStyle(piel.tinta)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(modelo.apartado.config.plans, id: \.self) { (plan: Int) in
+                        CarteleraChip(
+                            titulo: CheckoutLogica.textoPlan(plan),
+                            icono: "calendar",
+                            color: ColorModulo.azul,
+                            activo: modelo.mensualidades == plan
+                        ) {
+                            modelo.mensualidades = plan
+                        }
+                    }
+                }
+            }
+            Text("Si el banco no los ofrece en este comercio, se cobra de contado.")
+                .font(Tipografia.texto(12))
+                .foregroundStyle(piel.tintaSuave)
+        }
+    }
+}
+
+struct CheckoutMetodoFila: View {
+    @Environment(\.piel) private var piel
+    let clave: String
+    let activo: Bool
+    let accion: () -> Void
+
+    private var color: Color {
+        switch clave.uppercased() {
+        case "CARD": return ColorModulo.azul
+        case "SPEI": return ColorModulo.verde
+        default: return ColorModulo.ambar
+        }
+    }
+
+    var body: some View {
+        Button(action: accion) {
+            HStack(spacing: 12) {
+                IconoCuadro(sistema: CompraTextos.iconoMetodo(clave), color: color, lado: 38)
+                Text(CompraTextos.etiquetaMetodo(clave))
+                    .font(Tipografia.texto(16, .semibold))
+                    .foregroundStyle(piel.tinta)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: activo ? "largecircle.fill.circle" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(Marca.doradoSuave)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 48)
+            .padding(.horizontal, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(activo ? Marca.dorado : piel.borde, lineWidth: activo ? 2 : 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityAddTraits(activo ? AccessibilityTraits.isSelected : AccessibilityTraits())
+    }
+}
+
+// MARK: Total
+
+/// El total sale del servidor. Mientras llega, o si falló, no se inventa ninguno.
+@MainActor
+struct CheckoutTotal: View {
+    @Environment(\.piel) private var piel
+    @Environment(SessionStore.self) private var sesion
+    let modelo: CheckoutModelo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Total")
+                    .font(Tipografia.texto(17, .bold))
+                    .foregroundStyle(piel.tinta)
+                Spacer()
+                cifra
+            }
+            Text("Incluye cargos e IVA")
+                .font(Tipografia.texto(13))
+                .foregroundStyle(piel.tintaSuave)
+            descuento
+            if let error = modelo.errorCotizacion {
+                BannerAviso(texto: error, tipo: .error)
+                BotonSecundario(titulo: "Volver a calcular", icono: "arrow.clockwise", color: ColorModulo.azul) {
+                    Task { await modelo.cotizar(api: sesion.comprador) }
+                }
+            }
+        }
+        .tarjeta(piel)
+    }
+
+    @ViewBuilder
+    private var cifra: some View {
+        if let total = modelo.total {
+            Text(Formato.moneda(total))
+                .font(Tipografia.cifra(28))
+                .foregroundStyle(Marca.doradoSuave)
+        } else if modelo.errorCotizacion == nil && modelo.avisoTipos == nil {
+            HStack(spacing: 8) {
+                ProgressView().tint(piel.acento)
+                Text("Calculando el total…")
+                    .font(Tipografia.texto(14))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+        } else {
+            Text("—")
+                .font(Tipografia.cifra(28))
+                .foregroundStyle(piel.tintaSuave)
+        }
+    }
+
+    @ViewBuilder
+    private var descuento: some View {
+        if modelo.hayTotal, let cotizacion = modelo.cotizacion, cotizacion.discount > 0 {
+            Text("Descuento aplicado: " + Formato.moneda(cotizacion.discount))
+                .font(Tipografia.texto(13, .semibold))
+                .foregroundStyle(piel.exito)
+        }
+    }
+}
+
+// MARK: ¿Ya pagaste?
+
+@MainActor
+struct CheckoutPendiente: View {
+    @Environment(SessionStore.self) private var sesion
+    @Environment(\.piel) private var piel
+    let modelo: CheckoutModelo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                IconoCuadro(sistema: "hourglass", color: ColorModulo.ambar, lado: 42)
+                Text("¿Ya pagaste?")
+                    .font(Tipografia.texto(20, .bold))
+                    .foregroundStyle(piel.tinta)
+            }
+            Text("Si ya terminaste en el banco, revisa tu pago. Si cerraste sin pagar, puedes volver al banco.")
+                .font(Tipografia.texto(14))
+                .foregroundStyle(piel.tintaSuave)
+            if let aviso = modelo.avisoPago {
+                BannerAviso(texto: aviso, tipo: .aviso)
+            }
+            BotonPrincipal(titulo: "Sí, ya pagué", icono: "checkmark.circle.fill") {
+                Task {
+                    await modelo.verificar(
+                        api: sesion.comprador,
+                        intentos: CheckoutLogica.intentosVerificacion,
+                        silencioso: false
+                    )
+                }
+            }
+            if modelo.urlBanco != nil {
+                BotonSecundario(titulo: "Volver al banco", icono: "building.columns.fill", color: ColorModulo.azul) {
+                    modelo.reabrirBanco()
+                }
+            }
+            if let folio = modelo.orden?.publicId {
+                Text("Folio: " + folio)
+                    .font(Tipografia.codigo(12))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+        }
+        .tarjeta(piel)
+    }
+}
+
+// MARK: Referencia SPEI / OXXO
+
+@MainActor
+struct CheckoutReferencia: View {
+    @Environment(SessionStore.self) private var sesion
+    @Environment(\.piel) private var piel
+    let modelo: CheckoutModelo
+    let alTerminar: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                IconoCuadro(sistema: CompraTextos.iconoMetodo(modelo.metodo), color: ColorModulo.verde, lado: 42)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Referencia de pago")
+                        .font(Tipografia.texto(20, .bold))
+                        .foregroundStyle(piel.tinta)
+                    Text(CompraTextos.etiquetaMetodo(modelo.metodo))
+                        .font(Tipografia.texto(13))
+                        .foregroundStyle(piel.tintaSuave)
+                }
+            }
+            ForEach(CheckoutLogica.camposReferencia(modelo.orden?.paymentAction), id: \.id) { (campo: CampoReferencia) in
+                CheckoutCampoCopiable(titulo: campo.titulo, valor: campo.valor)
+            }
+            if let total = modelo.orden?.totalAmount, !total.isEmpty {
+                Text("Monto a pagar: " + total)
+                    .font(Tipografia.texto(14, .semibold))
+                    .foregroundStyle(Marca.doradoSuave)
+            }
+            Text("Paga con esta referencia. Cuando se confirme el pago, tus boletos aparecen en Mis boletos.")
+                .font(Tipografia.texto(13))
+                .foregroundStyle(piel.tintaSuave)
+            if let aviso = modelo.avisoPago {
+                BannerAviso(texto: aviso, tipo: .aviso)
+            }
+            BotonPrincipal(titulo: "Revisar si ya se pagó", icono: "arrow.clockwise") {
+                Task { await modelo.verificar(api: sesion.comprador, intentos: 1, silencioso: false) }
+            }
+            BotonSecundario(titulo: "Cerrar y pagar después", icono: "xmark") {
+                alTerminar()
+            }
+        }
+        .tarjeta(piel)
+    }
+}
+
+/// Un dato que se copia con un toque (referencia, CLABE o concepto).
+struct CheckoutCampoCopiable: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    let valor: String
+    @State private var copiado = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titulo)
+                    .font(Tipografia.texto(12, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                Text(valor)
+                    .font(Tipografia.codigo(17))
+                    .foregroundStyle(piel.tinta)
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                UIPasteboard.general.string = valor
+                copiado = true
+                Haptica.toque(.light)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: copiado ? "checkmark" : "doc.on.doc.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text(copiado ? "Copiado" : "Copiar")
+                        .font(Tipografia.texto(14, .semibold))
+                }
+                .foregroundStyle(copiado ? piel.exito : piel.acento)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+            }
+            .accessibilityLabel("Copiar " + titulo)
+        }
+        .padding(12)
+        .background(piel.fondo, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .task(id: copiado) {
+            guard copiado else { return }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            copiado = false
+        }
+    }
+}
+
+// MARK: Pagado
+
+@MainActor
+struct CheckoutPagado: View {
+    @Environment(SessionStore.self) private var sesion
+    // Opcional: la hoja de la lista de espera (RootView) no lleva `CompradorNavegacion`, y con la versión
+    // no opcional la app se cae al tocar «Ver mis boletos» desde ahí.
+    @Environment(CompradorNavegacion.self) private var nav: CompradorNavegacion?
+    @Environment(\.cerrarHojaCompra) private var cerrarHoja
+    @Environment(\.piel) private var piel
+    let modelo: CheckoutModelo
+    let alTerminar: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 60))
+                .foregroundStyle(piel.exito)
+                .padding(.top, 12)
+                .accessibilityHidden(true)
+            Text("¡Pago confirmado!".uppercased())
+                .font(Tipografia.titulo(30))
+                .foregroundStyle(piel.tinta)
+                .multilineTextAlignment(.center)
+            Text("Tus boletos de «\(modelo.apartado.evento.title)» ya están listos.")
+                .font(Tipografia.texto(16))
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.center)
+            if sesion.usuario == nil {
+                BannerAviso(
+                    texto: "Te enviamos los boletos a \(modelo.correo). Entra con ese correo para verlos aquí.",
+                    tipo: .info
+                )
+            } else {
+                BotonPrincipal(titulo: "Ver mis boletos", icono: "ticket.fill") {
+                    let folio: String? = modelo.orden?.publicId
+                    alTerminar()
+                    nav?.irABoletos(abrirOrden: folio)
+                    cerrarHoja?()
+                }
+            }
+            BotonSecundario(titulo: "Seguir explorando") {
+                alTerminar()
+                cerrarHoja?()
+            }
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+    }
+}

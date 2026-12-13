@@ -1,0 +1,230 @@
+import SwiftUI
+
+/// A dónde se puede ir desde la pestaña Boletos.
+enum RutaBoletos: Hashable {
+    /// Los boletos de un evento (por id de evento).
+    case evento(String)
+    case reventa
+}
+
+/// Pestaña Boletos del comprador: sus eventos, el más próximo primero, y de cada uno sus boletos con QR.
+///
+/// El QR se genera en el teléfono, así que funciona sin señal: si no hay red, se enseña la copia guardada.
+@MainActor
+struct BoletosView: View {
+    @Environment(\.piel) private var piel
+    @Environment(SessionStore.self) private var sesion
+    @Environment(CompradorNavegacion.self) private var nav
+
+    @State private var modelo = BoletosModelo()
+    @State private var ruta: [RutaBoletos] = []
+
+    init() {}
+
+    var body: some View {
+        NavigationStack(path: $ruta) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    EncabezadoPantalla(
+                        titulo: "Boletos",
+                        subtitulo: "Próximos primero · el QR funciona sin señal"
+                    )
+                    avisos
+                    cuerpo
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 28)
+            }
+            .scrollIndicators(.hidden)
+            .refreshable { await cargar(abrirOrden: false) }
+            .background(piel.fondo.ignoresSafeArea())
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(piel.fondo, for: .navigationBar)
+            .toolbarColorScheme(piel.esquema, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        ruta.append(.reventa)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "tag.fill").foregroundStyle(ColorModulo.verde)
+                            Text("Reventa")
+                                .font(Tipografia.texto(15, .semibold))
+                                .foregroundStyle(piel.tinta)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Reventa de boletos")
+                }
+            }
+            .navigationDestination(for: RutaBoletos.self) { destino in
+                switch destino {
+                case .evento(let eventoId):
+                    BoletoDetalleView(modelo: modelo, eventoId: eventoId)
+                case .reventa:
+                    ReventaView()
+                }
+            }
+        }
+        .task(id: nav.versionBoletos) {
+            await cargar(abrirOrden: true)
+        }
+    }
+
+    // MARK: Carga
+
+    private func cargar(abrirOrden: Bool) async {
+        let folio: String? = abrirOrden ? nav.ordenParaAbrir : nil
+        let eventoAbierto: String? = await modelo.cargar(comprador: sesion.comprador, folioAbrir: folio)
+        // El folio ya se intentó: no se vuelve a abrir cada vez que se regresa a la pestaña.
+        if let folio, !Task.isCancelled, nav.ordenParaAbrir == folio {
+            nav.ordenParaAbrir = nil
+        }
+        if let eventoAbierto {
+            ruta = [.evento(eventoAbierto)]
+        }
+    }
+
+    // MARK: Contenido
+
+    @ViewBuilder
+    private var avisos: some View {
+        if let aviso = modelo.avisoCopia {
+            BannerAviso(texto: aviso, tipo: .aviso)
+        }
+        if let problema = modelo.errorRefresco {
+            BannerAviso(texto: "No pudimos actualizar tus boletos. \(problema)", tipo: .error)
+        }
+        if let aviso = modelo.avisoOrden {
+            BannerAviso(texto: aviso, tipo: .aviso)
+        }
+    }
+
+    @ViewBuilder
+    private var cuerpo: some View {
+        switch modelo.estado {
+        case .inicial, .cargando:
+            EstadoCargandoView(texto: "Buscando tus boletos…")
+        case .fallo(let mensaje, let sinSenal):
+            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
+                Task { await cargar(abrirOrden: false) }
+            }
+        case .listo(let carteras):
+            if carteras.isEmpty {
+                EstadoVacioView(
+                    icono: "ticket.fill",
+                    titulo: "Todavía no hay boletos aquí",
+                    detalle: "Cuando compres un boleto lo verás en esta pestaña, con su QR listo para la puerta.",
+                    color: ColorModulo.oro,
+                    accionTitulo: "Ver cartelera",
+                    accion: { nav.pestana = .inicio }
+                )
+            } else {
+                listaDeEventos(carteras)
+            }
+        }
+    }
+
+    private func listaDeEventos(_ carteras: [Wallet]) -> some View {
+        let partes = CompradorBoletosLogica.separar(carteras)
+        return VStack(alignment: .leading, spacing: 12) {
+            ForEach(partes.proximos) { cartera in
+                tarjetaDe(cartera, pasado: false)
+            }
+            if !partes.anteriores.isEmpty {
+                Text("ANTERIORES")
+                    .font(Tipografia.texto(12, .bold))
+                    .foregroundStyle(piel.tintaSuave)
+                    .padding(.top, 8)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(partes.anteriores) { cartera in
+                    tarjetaDe(cartera, pasado: true)
+                }
+            }
+        }
+    }
+
+    private func tarjetaDe(_ cartera: Wallet, pasado: Bool) -> some View {
+        Button {
+            Haptica.toque(.light)
+            ruta.append(.evento(cartera.event.id))
+        } label: {
+            BoletosTarjetaEvento(cartera: cartera, pasado: pasado)
+        }
+        .buttonStyle(EstiloPresionado())
+    }
+}
+
+/// La tarjeta de un evento en la lista: cartel con el día, título, fecha, recinto y cuántos boletos.
+struct BoletosTarjetaEvento: View {
+    @Environment(\.piel) private var piel
+
+    let cartera: Wallet
+    var pasado = false
+
+    var body: some View {
+        HStack(spacing: 14) {
+            cartel
+            VStack(alignment: .leading, spacing: 5) {
+                Text(cartera.event.title)
+                    .font(Tipografia.texto(17, .bold))
+                    .foregroundStyle(piel.tinta)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar").foregroundStyle(ColorModulo.azul)
+                    Text(Formato.fechaHora(cartera.event.startsAt))
+                        .font(Tipografia.texto(13))
+                        .foregroundStyle(piel.tintaSuave)
+                        .lineLimit(1)
+                }
+                if let recinto = cartera.event.venue, !recinto.isEmpty {
+                    HStack(spacing: 6) {
+                        Image(systemName: "mappin.and.ellipse").foregroundStyle(ColorModulo.coral)
+                        Text(recinto)
+                            .font(Tipografia.texto(13))
+                            .foregroundStyle(piel.tintaSuave)
+                            .lineLimit(1)
+                    }
+                }
+                Insignia(
+                    texto: CompradorBoletosLogica.resumenCantidad(cartera),
+                    color: pasado ? ColorModulo.ambar : ColorModulo.oro
+                )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(ColorModulo.oro)
+        }
+        .tarjeta(piel)
+        .opacity(pasado ? 0.78 : 1)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Abre tus boletos de este evento")
+    }
+
+    private var cartel: some View {
+        let fecha: (dia: String, mes: String)? = CompradorBoletosLogica.diaYMes(cartera.event.startsAt)
+        return VStack(spacing: 0) {
+            if let fecha {
+                Text(fecha.dia)
+                    .font(Tipografia.cifra(24, .heavy))
+                    .foregroundStyle(piel.tinta)
+                Text(fecha.mes)
+                    .font(Tipografia.texto(12, .bold))
+                    .foregroundStyle(ColorModulo.oro)
+            } else {
+                Image(systemName: "ticket.fill")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(ColorModulo.oro)
+            }
+        }
+        .frame(width: 58, height: 66)
+        .background(ColorModulo.oro.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}

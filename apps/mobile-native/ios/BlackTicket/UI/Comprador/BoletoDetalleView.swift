@@ -1,0 +1,546 @@
+import SwiftUI
+import UIKit
+
+/// Las hojas inferiores que puede abrir la pantalla de un boleto. Una sola para que nunca haya dos a la vez.
+enum BoletoHoja: Identifiable {
+    case transferir(BoletoResumen)
+    case reventa(BoletoResumen)
+    case reenviar(folio: String, evento: String)
+    case compartir(BoletoArchivo)
+    case mensaje(MensajeHoja)
+
+    var id: String {
+        switch self {
+        case .transferir(let boleto): return "transferir-\(boleto.id)"
+        case .reventa(let boleto): return "reventa-\(boleto.id)"
+        case .reenviar(let folio, _): return "reenviar-\(folio)"
+        case .compartir(let archivo): return "compartir-\(archivo.id.uuidString)"
+        case .mensaje(let mensaje): return "mensaje-\(mensaje.id.uuidString)"
+        }
+    }
+}
+
+/// Los boletos de un evento: carrusel con el QR de cada uno, sus datos y lo que se puede hacer con ellos
+/// (transferir, poner en reventa, reenviar, PDF y folio de la orden).
+///
+/// El QR se genera en el teléfono, así que sirve sin señal. La clave de cada boleto (`signingKey`) solo se
+/// entrega a `CodigoRotativoView`: aquí no se imprime, no se guarda y no aparece en ningún texto.
+@MainActor
+struct BoletoDetalleView: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
+    @Environment(SessionStore.self) private var sesion
+    @Environment(CompradorNavegacion.self) private var nav
+
+    let modelo: BoletosModelo
+    let eventoId: String
+
+    @State private var seleccion: String
+    @State private var extras = BoletoAccionesModelo()
+    @State private var hoja: BoletoHoja?
+    @State private var copiado = false
+    @ScaledMetric(relativeTo: .body) private var alturaCarrusel: CGFloat = 392
+
+    init(modelo: BoletosModelo, eventoId: String, boletoInicial: String? = nil) {
+        self.modelo = modelo
+        self.eventoId = eventoId
+        let ordenados: [WalletTicket] = modelo.cartera(eventoId: eventoId)
+            .map { CompradorBoletosLogica.boletosOrdenados($0) } ?? []
+        _seleccion = State(initialValue: boletoInicial ?? ordenados.first?.id ?? "")
+    }
+
+    // MARK: Datos
+
+    private var cartera: Wallet? { modelo.cartera(eventoId: eventoId) }
+
+    private var boletos: [WalletTicket] {
+        guard let cartera else { return [] }
+        return CompradorBoletosLogica.boletosOrdenados(cartera)
+    }
+
+    private var idsBoletos: [String] { boletos.map { $0.id } }
+
+    private var boletoActual: WalletTicket? {
+        boletos.first { $0.id == seleccion } ?? boletos.first
+    }
+
+    var body: some View {
+        Group {
+            if let cartera {
+                contenido(cartera)
+            } else {
+                EstadoVacioView(
+                    icono: "ticket.fill",
+                    titulo: "Ya no tienes boletos de este evento",
+                    detalle: "Si los transferiste o los pusiste en reventa, ya no aparecen aquí.",
+                    color: ColorModulo.oro,
+                    accionTitulo: "Volver a Boletos",
+                    accion: { cerrar() }
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(piel.fondo.ignoresSafeArea())
+        .navigationTitle(cartera?.event.title ?? "Boletos")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(piel.fondo, for: .navigationBar)
+        .toolbarColorScheme(piel.esquema, for: .navigationBar)
+        .task(id: eventoId) {
+            await extras.cargarPendientes(comprador: sesion.comprador)
+        }
+        .onChange(of: idsBoletos) { _, _ in corregirSeleccion() }
+        .sheet(item: $hoja) { destino in
+            hojaContenido(destino)
+        }
+    }
+
+    // MARK: Contenido
+
+    private func contenido(_ cartera: Wallet) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                cabecera(cartera.event)
+                if let boleto = boletoActual {
+                    avisos(boleto, cartera)
+                }
+                carrusel(cartera)
+                if let boleto = boletoActual {
+                    DatosDelBoleto(
+                        boleto: boleto,
+                        titular: titular(de: boleto),
+                        sincronizada: modelo.sincronizada
+                    )
+                    seccionAcciones(boleto, cartera)
+                    folioDeOrden(boleto)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 28)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func cabecera(_ evento: WalletEvent) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(evento.title.uppercased())
+                .font(Tipografia.titulo(26))
+                .foregroundStyle(piel.tinta)
+                .lineLimit(3)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            let linea = CompradorBoletosLogica.lineaFechaYRecinto(evento)
+            if !linea.isEmpty {
+                Text(linea)
+                    .font(Tipografia.texto(14))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func carrusel(_ cartera: Wallet) -> some View {
+        let lista: [WalletTicket] = boletos
+        let total: Int = lista.count
+        return TabView(selection: $seleccion) {
+            ForEach(Array(lista.enumerated()), id: \.element.id) { posicion, boleto in
+                BoletoPaginaView(
+                    boleto: boleto,
+                    eventId: cartera.event.id,
+                    numero: posicion + 1,
+                    total: total,
+                    espacioInferior: total > 1 ? 26 : 0
+                )
+                .tag(boleto.id)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: total > 1 ? .always : .never))
+        .indexViewStyle(.page(backgroundDisplayMode: .always))
+        .frame(height: alturaCarrusel)
+    }
+
+    // MARK: Avisos
+
+    @ViewBuilder
+    private func avisos(_ boleto: WalletTicket, _ cartera: Wallet) -> some View {
+        if CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt) {
+            BannerAviso(texto: "Este evento ya pasó.", tipo: .info)
+        }
+        if let oferta = ofertaVigente(de: boleto) {
+            VStack(alignment: .leading, spacing: 2) {
+                BannerAviso(
+                    texto: "Ofreciste este boleto a \(oferta.correoDestino). Sigue siendo tuyo y su QR funciona "
+                        + "hasta que lo acepte.",
+                    tipo: .info
+                )
+                BotonTexto(titulo: extras.cancelando ? "Cancelando…" : "Cancelar la transferencia", color: piel.peligro) {
+                    cancelarTransferencia(oferta)
+                }
+                .disabled(extras.cancelando)
+            }
+        } else if permiso(de: boleto) == .recibida {
+            BannerAviso(
+                texto: "Te transfirieron este boleto. Lo puedes usar y ponerlo en reventa, "
+                    + "pero no volver a transferirlo desde la app.",
+                tipo: .info
+            )
+        }
+    }
+
+    // MARK: Acciones
+
+    private func seccionAcciones(_ boleto: WalletTicket, _ cartera: Wallet) -> some View {
+        let activo: Bool = boleto.esUtilizable
+        let permitido: PermisoTransferir = permiso(de: boleto)
+        let resumen = BoletoResumen(id: boleto.id, evento: cartera.event.title, ubicacion: boleto.ubicacion)
+        let yaPaso: Bool = CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt)
+        let folio: String? = boleto.orderPublicId
+        return VStack(spacing: 10) {
+            BotonPrincipal(titulo: "Transferir", icono: "paperplane.fill") {
+                hoja = .transferir(resumen)
+            }
+            .disabled(!activo || permitido != .permitida)
+            BoletoAccionFila(
+                icono: "tag.fill",
+                color: ColorModulo.verde,
+                titulo: "Poner en reventa",
+                detalle: "Véndelo al precio que pongas, dentro del tope del evento"
+            ) {
+                hoja = .reventa(resumen)
+            }
+            .disabled(!activo || yaPaso || estaOfrecido(permitido))
+            if let folio {
+                BoletoAccionFila(
+                    icono: "envelope.fill",
+                    color: ColorModulo.azul,
+                    titulo: "Reenviar boletos",
+                    detalle: "Al correo con el que se compró"
+                ) {
+                    hoja = .reenviar(folio: folio, evento: cartera.event.title)
+                }
+                .disabled(!activo)
+                BoletoAccionFila(
+                    icono: "arrow.down.doc.fill",
+                    color: ColorModulo.coral,
+                    titulo: "Descargar PDF",
+                    detalle: "Para imprimirlo o guardarlo",
+                    ocupado: extras.preparandoPdf
+                ) {
+                    descargarPdf(folio)
+                }
+                .disabled(!activo || extras.preparandoPdf)
+            }
+        }
+    }
+
+    /// Ya tiene una transferencia en espera: el servidor no deja ponerlo en reventa ni ofrecerlo a otra persona.
+    private func estaOfrecido(_ permiso: PermisoTransferir) -> Bool {
+        if case .ofrecida = permiso { return true }
+        return false
+    }
+
+    @ViewBuilder
+    private func folioDeOrden(_ boleto: WalletTicket) -> some View {
+        if let folio = boleto.orderPublicId {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Código de orden")
+                        .font(Tipografia.texto(13, .semibold))
+                        .foregroundStyle(piel.tintaSuave)
+                    Text(folio)
+                        .font(Tipografia.codigo(18))
+                        .foregroundStyle(piel.tinta)
+                        .textSelection(.enabled)
+                }
+                Spacer(minLength: 8)
+                Button {
+                    copiar(folio)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: copiado ? "checkmark.circle.fill" : "doc.on.doc.fill")
+                            .foregroundStyle(copiado ? piel.exito : ColorModulo.oro)
+                        Text(copiado ? "Copiado" : "Copiar")
+                            .font(Tipografia.texto(15, .semibold))
+                            .foregroundStyle(piel.tinta)
+                    }
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(EstiloPresionado())
+                .accessibilityLabel("Copiar el código de orden \(folio)")
+            }
+            .tarjeta(piel)
+        }
+    }
+
+    // MARK: Hojas
+
+    @ViewBuilder
+    private func hojaContenido(_ destino: BoletoHoja) -> some View {
+        switch destino {
+        case .transferir(let boleto):
+            TransferirHoja(boleto: boleto, alTransferir: { alCambiar() })
+        case .reventa(let boleto):
+            ReventaPublicarHoja(boleto: boleto, alPublicar: { alCambiar() })
+        case .reenviar(let folio, let evento):
+            BoletoReenviarHoja(folio: folio, evento: evento)
+        case .compartir(let archivo):
+            HojaCompartir(elementos: [archivo.url])
+                .ignoresSafeArea()
+                .presentationDetents([.medium, .large])
+        case .mensaje(let mensaje):
+            HojaMensajeView(mensaje: mensaje)
+        }
+    }
+
+    // MARK: Lógica de la pantalla
+
+    private func titular(de boleto: WalletTicket) -> String {
+        CompradorBoletosLogica.titular(boleto, respaldo: sesion.usuario?.nombreOCorreo) ?? "Titular de la cuenta"
+    }
+
+    private func permiso(de boleto: WalletTicket) -> PermisoTransferir {
+        CompradorBoletosLogica.permisoTransferir(
+            idBoleto: boleto.id,
+            propiedad: modelo.propiedad,
+            pendientes: extras.pendientes
+        )
+    }
+
+    private func ofertaVigente(de boleto: WalletTicket) -> TransferenciaPendiente? {
+        extras.pendientes.first { $0.ticketId == boleto.id }
+    }
+
+    /// Si el boleto que se veía desaparece de la lista (se transfirió o se vendió), pasa al primero que quede.
+    private func corregirSeleccion() {
+        if !boletos.contains(where: { $0.id == seleccion }) {
+            seleccion = boletos.first?.id ?? ""
+        }
+    }
+
+    /// Después de transferir o poner en reventa: avisa a Boletos y vuelve a pedir la cartera.
+    /// (La vibración de éxito la da la propia hoja al terminar.)
+    private func alCambiar() {
+        nav.boletosCambiaron()
+        Task {
+            await extras.cargarPendientes(comprador: sesion.comprador)
+            _ = await modelo.cargar(comprador: sesion.comprador, folioAbrir: nil)
+        }
+    }
+
+    private func cancelarTransferencia(_ oferta: TransferenciaPendiente) {
+        Task {
+            let problema: String? = await extras.cancelarTransferencia(comprador: sesion.comprador, id: oferta.id)
+            if let problema {
+                Haptica.error()
+                hoja = .mensaje(.error(problema, titulo: "No se pudo cancelar"))
+            } else if !extras.pendientes.contains(where: { $0.id == oferta.id }) {
+                Haptica.exito()
+                nav.boletosCambiaron()
+            }
+        }
+    }
+
+    private func descargarPdf(_ folio: String) {
+        Task {
+            guard let resultado = await extras.prepararPdf(comprador: sesion.comprador, folio: folio) else { return }
+            switch resultado {
+            case .listo(let archivo):
+                hoja = .compartir(archivo)
+            case .fallo(let mensaje):
+                Haptica.error()
+                hoja = .mensaje(.error(mensaje, titulo: "No se pudo descargar el PDF"))
+            }
+        }
+    }
+
+    private func copiar(_ folio: String) {
+        UIPasteboard.general.string = folio
+        Haptica.toque(.light)
+        copiado = true
+        Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            copiado = false
+        }
+    }
+}
+
+// MARK: Datos del boleto
+
+/// Zona, fila y asiento; titular, puerta, tipo y código; y la nota de que el QR se genera en el teléfono.
+struct DatosDelBoleto: View {
+    @Environment(\.piel) private var piel
+
+    let boleto: WalletTicket
+    let titular: String
+    let sincronizada: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            celdas
+            Rectangle().fill(piel.borde).frame(height: 1)
+            fila(icono: "person.fill", color: ColorModulo.azul, titulo: "Titular", valor: titular)
+            fila(
+                icono: "arrow.right.circle.fill",
+                color: ColorModulo.verde,
+                titulo: "Puerta",
+                valor: CompradorBoletosLogica.textoPuerta(boleto.gate)
+            )
+            tipo
+            codigo
+            if boleto.esUtilizable {
+                Rectangle().fill(piel.borde).frame(height: 1)
+                nota
+            }
+        }
+        .tarjeta(piel)
+    }
+
+    private var celdas: some View {
+        let lista: [CeldaBoleto] = CompradorBoletosLogica.celdas(de: boleto)
+        return HStack(alignment: .top, spacing: 10) {
+            ForEach(lista, id: \.etiqueta) { celda in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(celda.etiqueta.uppercased())
+                        .font(Tipografia.texto(11, .bold))
+                        .foregroundStyle(piel.tintaSuave)
+                    Text(celda.valor)
+                        .font(Tipografia.texto(20, .bold))
+                        .foregroundStyle(piel.tinta)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func fila(icono: String, color: Color, titulo: String, valor: String) -> some View {
+        HStack(spacing: 12) {
+            IconoCuadro(sistema: icono, color: color, lado: 34)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(titulo)
+                    .font(Tipografia.texto(12, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                Text(valor)
+                    .font(Tipografia.texto(16, .semibold))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var tipo: some View {
+        HStack(spacing: 12) {
+            IconoCuadro(sistema: "ticket.fill", color: ColorModulo.oro, lado: 34)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Tipo de boleto")
+                    .font(Tipografia.texto(12, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                Text(boleto.ticketType ?? "General")
+                    .font(Tipografia.texto(16, .semibold))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let comprador = boleto.buyerType {
+                Insignia(texto: comprador, color: ColorModulo.morado)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var codigo: some View {
+        HStack(spacing: 12) {
+            IconoCuadro(sistema: "qrcode", color: ColorModulo.turquesa, lado: 34)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Código")
+                    .font(Tipografia.texto(12, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                Text(boleto.code)
+                    .font(Tipografia.codigo(15))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var nota: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "lock.fill").foregroundStyle(ColorModulo.oro)
+                Text("El código se genera en este teléfono. Una captura no sirve: caduca en \(RotatingTicketCode.rotationSeconds) segundos.")
+                    .font(Tipografia.texto(14))
+                    .foregroundStyle(piel.tintaSuave)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: 8) {
+                Image(systemName: sincronizada ? "wifi.slash" : "exclamationmark.circle.fill")
+                    .foregroundStyle(sincronizada ? piel.exito : piel.aviso)
+                Text(sincronizada ? "Funciona sin internet" : "Sin conexión · copia guardada")
+                    .font(Tipografia.texto(14, .semibold))
+                    .foregroundStyle(piel.tinta)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+// MARK: Fila de acción
+
+/// Un renglón tocable de la lista de acciones: ícono de color, título, una línea de apoyo y flecha.
+struct BoletoAccionFila: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.isEnabled) private var habilitado
+
+    let icono: String
+    let color: Color
+    let titulo: String
+    var detalle: String? = nil
+    var ocupado = false
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            HStack(spacing: 12) {
+                IconoCuadro(sistema: icono, color: color, lado: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titulo)
+                        .font(Tipografia.texto(16, .semibold))
+                        .foregroundStyle(piel.tinta)
+                    if let detalle {
+                        Text(detalle)
+                            .font(Tipografia.texto(13))
+                            .foregroundStyle(piel.tintaSuave)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if ocupado {
+                    ProgressView().tint(color)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(color)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(piel.borde, lineWidth: 1)
+            )
+            .opacity(habilitado ? 1 : 0.4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel(titulo)
+    }
+}

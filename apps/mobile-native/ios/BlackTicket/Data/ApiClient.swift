@@ -1,0 +1,196 @@
+import Foundation
+
+/// Guarda el token para que `ApiClient` lo lea desde cualquier hilo sin tocar el actor principal.
+final class CajaDeToken: @unchecked Sendable {
+    private let cerrojo = NSLock()
+    private var guardado: String?
+
+    var valor: String? {
+        get { cerrojo.lock(); defer { cerrojo.unlock() }; return guardado }
+        set { cerrojo.lock(); defer { cerrojo.unlock() }; guardado = newValue }
+    }
+}
+
+/// Cliente HTTP del API. Sin paquetes de terceros: pocas rutas, `URLSession` basta.
+///
+/// - El JWT va en `Authorization: Bearer`.
+/// - Ante un 503 de saturación espera `Retry-After` (2 s por omisión) y reintenta, hasta 4 veces.
+/// - Un 401 con sesión (`auth: true`) avisa a `alNoAutorizado`: la app cierra la sesión.
+/// - Los errores salen como `ApiError` con mensaje en español.
+final class ApiClient: @unchecked Sendable {
+
+    private let sesion: URLSession
+    private let base: URL
+    private let caja: CajaDeToken
+
+    /// Se llama (en cualquier hilo) cuando el servidor responde 401 a una llamada con sesión.
+    var alNoAutorizado: (@Sendable () -> Void)?
+
+    init(base: URL = Configuracion.apiBase, caja: CajaDeToken = CajaDeToken(), sesion: URLSession? = nil) {
+        self.base = base
+        self.caja = caja
+        if let sesion {
+            self.sesion = sesion
+        } else {
+            let config = URLSessionConfiguration.default
+            config.timeoutIntervalForRequest = 15
+            config.timeoutIntervalForResource = 40
+            config.waitsForConnectivity = false
+            config.requestCachePolicy = .reloadIgnoringLocalCacheData
+            self.sesion = URLSession(configuration: config)
+        }
+    }
+
+    /// Hay un token guardado (la persona entró). Las rutas públicas igual se piden sin él.
+    var tieneSesion: Bool { caja.valor != nil }
+
+    // MARK: Llamadas con cuerpo crudo
+
+    /// `bearer`: un token distinto al de la sesión (el `accessToken` de una orden hecha sin cuenta).
+    func get(_ ruta: String, consulta: [String: String?] = [:], auth: Bool = true, bearer: String? = nil) async throws -> Data {
+        try await pedir("GET", ruta, consulta: consulta, cuerpo: nil, auth: auth, idempotencia: nil, bearer: bearer)
+    }
+
+    func post(
+        _ ruta: String,
+        json: [String: Any]? = nil,
+        consulta: [String: String?] = [:],
+        auth: Bool = true,
+        idempotencia: String? = nil
+    ) async throws -> Data {
+        try await pedir("POST", ruta, consulta: consulta, cuerpo: try codificar(json), auth: auth, idempotencia: idempotencia)
+    }
+
+    func patch(_ ruta: String, json: [String: Any]? = nil, auth: Bool = true) async throws -> Data {
+        try await pedir("PATCH", ruta, consulta: [:], cuerpo: try codificar(json), auth: auth, idempotencia: nil)
+    }
+
+    func delete(_ ruta: String, json: [String: Any]? = nil, auth: Bool = true) async throws -> Data {
+        try await pedir("DELETE", ruta, consulta: [:], cuerpo: try codificar(json), auth: auth, idempotencia: nil)
+    }
+
+    // MARK: Llamadas con respuesta decodificada
+
+    func get<T: Decodable>(
+        _ ruta: String,
+        consulta: [String: String?] = [:],
+        auth: Bool = true,
+        como tipo: T.Type
+    ) async throws -> T {
+        let datos = try await get(ruta, consulta: consulta, auth: auth)
+        return try decodificar(tipo, de: datos)
+    }
+
+    func post<T: Decodable>(
+        _ ruta: String,
+        json: [String: Any]? = nil,
+        auth: Bool = true,
+        idempotencia: String? = nil,
+        como tipo: T.Type
+    ) async throws -> T {
+        let datos = try await post(ruta, json: json, auth: auth, idempotencia: idempotencia)
+        return try decodificar(tipo, de: datos)
+    }
+
+    /// Decodifica; si la respuesta no tiene la forma esperada, error entendible (no técnico).
+    func decodificar<T: Decodable>(_ tipo: T.Type, de datos: Data) throws -> T {
+        do {
+            return try JSONDecoder().decode(tipo, from: datos)
+        } catch {
+            throw ApiError(
+                codigo: 502,
+                mensaje: "El servidor respondió algo que la app no entiende. Actualiza la app e inténtalo de nuevo.",
+                mensajeServidor: nil, razon: "RESPUESTA_INVALIDA", codigoError: nil,
+                reintentarEnSegundos: nil, cuerpo: datos
+            )
+        }
+    }
+
+    // MARK: Interno
+
+    private func codificar(_ json: [String: Any]?) throws -> Data? {
+        guard let json else { return nil }
+        return try JSONSerialization.data(withJSONObject: json)
+    }
+
+    private func armarURL(_ ruta: String, _ consulta: [String: String?]) throws -> URL {
+        var texto: String
+        if ruta.lowercased().hasPrefix("http") {
+            texto = ruta
+        } else {
+            let limpia = ruta.drop(while: { $0 == "/" })
+            texto = base.absoluteString.trimmingSlash() + "/" + limpia
+        }
+        guard var partes = URLComponents(string: texto) else { throw ApiError.sinConexion }
+        let extra = consulta
+            .compactMap { clave, valor in valor.map { URLQueryItem(name: clave, value: $0) } }
+            .sorted { $0.name < $1.name }
+        if !extra.isEmpty {
+            partes.queryItems = (partes.queryItems ?? []) + extra
+        }
+        guard let url = partes.url else { throw ApiError.sinConexion }
+        return url
+    }
+
+    private func pedir(
+        _ metodo: String,
+        _ ruta: String,
+        consulta: [String: String?],
+        cuerpo: Data?,
+        auth: Bool,
+        idempotencia: String?,
+        bearer: String? = nil
+    ) async throws -> Data {
+        let url = try armarURL(ruta, consulta)
+        var ultimo503: ApiError?
+        for intento in 1...4 {
+            var peticion = URLRequest(url: url)
+            peticion.httpMethod = metodo
+            peticion.setValue("application/json", forHTTPHeaderField: "Accept")
+            if let cuerpo {
+                peticion.httpBody = cuerpo
+                peticion.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+            }
+            if let bearer, !bearer.isEmpty {
+                peticion.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
+            } else if auth, let token = caja.valor {
+                peticion.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            }
+            if let idempotencia, !idempotencia.isEmpty {
+                peticion.setValue(idempotencia, forHTTPHeaderField: "Idempotency-Key")
+            }
+
+            let resultado: (Data, URLResponse)
+            do {
+                resultado = try await sesion.data(for: peticion)
+            } catch let e as URLError where e.code == .cancelled {
+                throw CancellationError()
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                throw ApiError.sinConexion
+            }
+            guard let http = resultado.1 as? HTTPURLResponse else { throw ApiError.sinConexion }
+            let datos = resultado.0
+            let espera = http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) }
+
+            if http.statusCode == 503 {
+                // Con tope: un `Retry-After` enorme no debe dejar la pantalla dormida.
+                let segundos = min(10, max(1, espera ?? 2))
+                ultimo503 = ApiError.desde(codigo: 503, cuerpo: datos, reintentarEn: segundos)
+                if intento < 4 {
+                    try await Task.sleep(nanoseconds: UInt64(segundos) * 1_000_000_000)
+                    continue
+                }
+                break
+            }
+            if (200..<300).contains(http.statusCode) { return datos }
+
+            let error = ApiError.desde(codigo: http.statusCode, cuerpo: datos, reintentarEn: espera)
+            // Un 401 con el token de una orden suelta no es sesión vencida.
+            if http.statusCode == 401 && auth && bearer == nil { alNoAutorizado?() }
+            throw error
+        }
+        throw ultimo503 ?? ApiError.saturado
+    }
+}

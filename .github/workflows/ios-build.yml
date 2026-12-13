@@ -1,0 +1,227 @@
+name: iOS · compilar y probar (simulador, sin firmar)
+
+# Compila la app de iPhone (apps/mobile-native/ios) y corre sus pruebas en el simulador de un Mac de GitHub.
+# Se lanza SOLO a mano (Actions > «iOS · compilar y probar» > Run workflow): la app se escribió sin un Mac y
+# nunca se había compilado, así que este flujo es la primera vez que Xcode la ve. Cuando salga en verde dos
+# veces seguidas se puede añadir `push`/`pull_request` o meterlo en ci.yml.
+#
+# NO firma, NO sube nada a TestFlight ni a la App Store, NO usa secretos y NO guarda artefactos.
+# El resultado se lee en el resumen del trabajo y en las anotaciones (los errores de Swift salen como
+# `::error` / `::warning`). Para publicar hará falta otro flujo con las llaves de Apple como secretos.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Dirección del API para esta compilación (vacío = http://localhost:4001/api/v1)'
+        required: false
+        default: ''
+        type: string
+      web_base_url:
+        description: 'Dirección de la web pública (vacío = http://localhost:3000)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS · compilar y probar
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      IOS_DIR: ${{ github.workspace }}/apps/mobile-native/ios
+      LOGS_DIR: ${{ github.workspace }}/build/logs
+      RESULT: ${{ github.workspace }}/build/pruebas-ios.xcresult
+      DERIVED: ${{ github.workspace }}/build/DerivedData
+      # Las entradas llegan por variables de entorno (no pegadas dentro del script) para que un valor raro
+      # no se interprete como código.
+      API_BASE_URL_ENTRADA: ${{ inputs.api_base_url }}
+      WEB_BASE_URL_ENTRADA: ${{ inputs.web_base_url }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # De los Xcode instalados, el estable (sin betas) que trae el SDK de iPhoneOS más nuevo.
+      - name: Elegir el Xcode con el SDK de iOS más nuevo
+        run: |
+          set -euo pipefail
+          best_path=""
+          best_ver=""
+          for X in /Applications/Xcode*.app; do
+            [ -d "$X/Contents/Developer" ] || continue
+            case "$X" in *[Bb]eta*|*_RC*|*[Cc]andidate*) continue ;; esac
+            SDK_VER="$(DEVELOPER_DIR="$X/Contents/Developer" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true)"
+            [ -n "$SDK_VER" ] || continue
+            echo "Xcode en $X: iPhoneOS SDK $SDK_VER"
+            if [ -z "$best_ver" ] || [ "$(printf '%s\n' "$best_ver" "$SDK_VER" | sort -V | tail -n1)" = "$SDK_VER" ]; then
+              best_ver="$SDK_VER"
+              best_path="$X/Contents/Developer"
+            fi
+          done
+          if [ -n "$best_path" ]; then
+            echo "Seleccionando $best_path (SDK $best_ver)"
+            sudo xcode-select -s "$best_path"
+          fi
+          echo "Xcode activo: $(xcode-select -p)"
+          xcodebuild -version
+          sw_vers
+
+      # El runtime del simulador suele venir en la imagen; solo se descarga si no hay ninguno de iOS.
+      - name: Asegurar la plataforma iOS y su runtime de simulador
+        run: |
+          set -uo pipefail
+          sudo xcodebuild -license accept || true
+          sudo xcodebuild -runFirstLaunch || true
+          RUNTIMES="$(xcrun simctl list runtimes available 2>&1 || true)"
+          echo "$RUNTIMES"
+          if ! grep -q '^iOS ' <<<"$RUNTIMES"; then
+            echo "No hay runtime de iOS: descargando la plataforma iOS (hasta 3 intentos)..."
+            n=0
+            until [ $n -ge 3 ]; do
+              echo "Intento $((n+1)) de xcodebuild -downloadPlatform iOS"
+              if xcodebuild -downloadPlatform iOS; then
+                break
+              fi
+              n=$((n+1))
+              sleep 30
+            done
+            RUNTIMES="$(xcrun simctl list runtimes available 2>&1 || true)"
+            echo "$RUNTIMES"
+          fi
+          if ! grep -q '^iOS ' <<<"$RUNTIMES"; then
+            echo "::error::No hay ningun runtime de iOS para el simulador, ni tras intentar descargarlo"
+            exit 1
+          fi
+
+      - name: Instalar XcodeGen
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Generar BlackTicket.xcodeproj
+        working-directory: apps/mobile-native/ios
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          test -d BlackTicket.xcodeproj
+          ESQUEMAS=BlackTicket.xcodeproj/xcshareddata/xcschemes
+          test -f "$ESQUEMAS/BlackTicket.xcscheme" || { echo "::error::No existe el esquema compartido BlackTicket"; exit 1; }
+          grep -q 'BlackTicketTests' "$ESQUEMAS/BlackTicket.xcscheme" || { echo "::error::El esquema BlackTicket no incluye BlackTicketTests"; exit 1; }
+          xcodebuild -list -project BlackTicket.xcodeproj || true
+
+      # Direcciones del servidor solo si se pidieron (si no, las del proyecto: localhost).
+      - name: Preparar ajustes de compilación
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/ajustes.txt"
+          if [ -n "${API_BASE_URL_ENTRADA:-}" ]; then echo "API_BASE_URL=$API_BASE_URL_ENTRADA" >> "$RUNNER_TEMP/ajustes.txt"; fi
+          if [ -n "${WEB_BASE_URL_ENTRADA:-}" ]; then echo "WEB_BASE_URL=$WEB_BASE_URL_ENTRADA" >> "$RUNNER_TEMP/ajustes.txt"; fi
+          echo "Ajustes extra:"
+          cat "$RUNNER_TEMP/ajustes.txt"
+
+      # Compilar NO necesita cuenta de Apple ni certificado: con el SDK del simulador y la firma apagada,
+      # xcodebuild revisa todo el Swift igual que lo haría para el iPhone.
+      - name: Compilar para simulador (sin firmar)
+        working-directory: apps/mobile-native/ios
+        run: |
+          set -uo pipefail
+          mkdir -p "$LOGS_DIR"
+          EXTRA=()
+          while IFS= read -r linea; do
+            [ -n "$linea" ] && EXTRA+=("$linea")
+          done < "$RUNNER_TEMP/ajustes.txt"
+          xcodebuild build \
+            -project BlackTicket.xcodeproj \
+            -scheme BlackTicket \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= \
+            DEVELOPMENT_TEAM= \
+            ${EXTRA[@]+"${EXTRA[@]}"} 2>&1 | tee "$LOGS_DIR/compilar-ios.log"
+          exit "${PIPESTATUS[0]}"
+
+      - name: Crear y arrancar el simulador
+        run: |
+          set -euo pipefail
+          UDID="$(python3 "$IOS_DIR/scripts/elegir-simulador.py" BlackTicket-pruebas)"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      # Solo las pruebas unitarias (`BlackTicketTests`), sin firma. La app corre como anfitriona.
+      - name: Correr las pruebas unitarias
+        run: |
+          set -uo pipefail
+          mkdir -p "$LOGS_DIR" "$DERIVED"
+          rm -rf "$RESULT"
+          cd "$IOS_DIR"
+          EXTRA=()
+          while IFS= read -r linea; do
+            [ -n "$linea" ] && EXTRA+=("$linea")
+          done < "$RUNNER_TEMP/ajustes.txt"
+          xcodebuild test \
+            -project BlackTicket.xcodeproj \
+            -scheme BlackTicket \
+            -destination "id=$UDID" \
+            -derivedDataPath "$DERIVED" \
+            -resultBundlePath "$RESULT" \
+            -only-testing:BlackTicketTests \
+            -parallel-testing-enabled NO \
+            -enableCodeCoverage NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= \
+            DEVELOPMENT_TEAM= \
+            ${EXTRA[@]+"${EXTRA[@]}"} 2>&1 | tee "$LOGS_DIR/pruebas-ios.log"
+          exit "${PIPESTATUS[0]}"
+
+      # Cuántas corrieron, cuáles fallaron y por qué, en el resumen y en anotaciones. Nunca falla por sí solo.
+      - name: Resumen de las pruebas
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ -f "$LOGS_DIR/pruebas-ios.log" ]; then
+            python3 "$IOS_DIR/scripts/resumen-pruebas.py" "$LOGS_DIR/pruebas-ios.log" \
+              --minimo 300 \
+              --titulo "Pruebas unitarias de Black Ticket (iOS)" \
+              --markdown "$GITHUB_STEP_SUMMARY"
+          fi
+          {
+            echo "Xcode: $(xcodebuild -version | tr '\n' ' ')"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Los errores de Swift se leen como anotaciones sin abrir el log. GitHub guarda hasta 10 por paso:
+      # van en lotes de 25 líneas. Incluye errores de compilación y fallos de las propias pruebas.
+      - name: Errores de Swift como anotaciones
+        if: failure()
+        continue-on-error: true
+        run: |
+          cd "$LOGS_DIR"
+          cat compilar-ios.log pruebas-ios.log 2>/dev/null \
+            | grep -E "(fatal )?error: " \
+            | sed -E 's#^.*/(BlackTicket[^/]*/)#\1#' | sort -u > errores.txt || true
+          echo "Errores en el log: $(wc -l < errores.txt | tr -d ' ')"
+          split -l 25 errores.txt lote_ || true
+          n=0
+          for f in lote_*; do
+            [ -f "$f" ] || continue
+            n=$((n+1))
+            [ "$n" -gt 10 ] && break
+            body=$(sed -e 's/%/%25/g' -e 's/\r//g' "$f" | awk 'BEGIN{ORS="%0A"} {print}')
+            echo "::error title=Swift ${n}::${body}"
+          done

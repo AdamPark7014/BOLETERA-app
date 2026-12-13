@@ -1,0 +1,161 @@
+import SwiftUI
+
+/// Colores de una piel en hexadecimal `0xRRGGBB`. Aparte de `Piel` para poder probarlos.
+struct PielHex: Equatable {
+    let fondo: UInt32
+    let superficie: UInt32
+    let borde: UInt32
+    let tinta: UInt32
+    let tintaSuave: UInt32
+    let acento: UInt32
+    let sobreAcento: UInt32
+    let destacado: UInt32
+    let sobreDestacado: UInt32
+    let exito: UInt32
+    let aviso: UInt32
+    let peligro: UInt32
+    let oscura: Bool
+}
+
+/// Cada perfil tiene su propia piel, para que nadie confunda la app del público con la del equipo:
+/// comprador oscuro de cine, admin claro de datos, promotor verde, taquilla ámbar con letra grande
+/// y puerta azul noche. Son los colores EXACTOS de Android (`ui/Temas.kt`).
+struct Piel: Equatable {
+    let hex: PielHex
+
+    var fondo: Color { Color(hex: hex.fondo) }
+    var superficie: Color { Color(hex: hex.superficie) }
+    var borde: Color { Color(hex: hex.borde) }
+    var tinta: Color { Color(hex: hex.tinta) }
+    var tintaSuave: Color { Color(hex: hex.tintaSuave) }
+    var acento: Color { Color(hex: hex.acento) }
+    var sobreAcento: Color { Color(hex: hex.sobreAcento) }
+    var destacado: Color { Color(hex: hex.destacado) }
+    var sobreDestacado: Color { Color(hex: hex.sobreDestacado) }
+    var exito: Color { Color(hex: hex.exito) }
+    var aviso: Color { Color(hex: hex.aviso) }
+    var peligro: Color { Color(hex: hex.peligro) }
+    var oscura: Bool { hex.oscura }
+    var esquema: ColorScheme { hex.oscura ? .dark : .light }
+}
+
+enum Pieles {
+    static let comprador = Piel(hex: PielHex(
+        fondo: 0x000000, superficie: 0x141414, borde: 0x2A2A2A,
+        tinta: 0xF5F2EB, tintaSuave: 0xB8B0A4, acento: 0xA68A6B, sobreAcento: 0x000000,
+        destacado: 0x1A1A1A, sobreDestacado: 0xF5F2EB,
+        exito: 0x6FCF97, aviso: 0xE6C07B, peligro: 0xE57373, oscura: true))
+
+    static let admin = Piel(hex: PielHex(
+        fondo: 0xF6F3EE, superficie: 0xFFFFFF, borde: 0xE8E2D8,
+        tinta: 0x141414, tintaSuave: 0x5E564C, acento: 0x141414, sobreAcento: 0xA68A6B,
+        destacado: 0x000000, sobreDestacado: 0xF5F2EB,
+        exito: 0x2F9E6B, aviso: 0xB86E0A, peligro: 0xC0392B, oscura: false))
+
+    static let promotor = Piel(hex: PielHex(
+        fondo: 0xF3F6F2, superficie: 0xFFFFFF, borde: 0xDDE6DF,
+        tinta: 0x14201A, tintaSuave: 0x4F5D55, acento: 0x1E7A55, sobreAcento: 0xFFFFFF,
+        destacado: 0x0F3D2B, sobreDestacado: 0xEAF5EE,
+        exito: 0x1E7A55, aviso: 0xB4791A, peligro: 0xC0392B, oscura: false))
+
+    static let taquilla = Piel(hex: PielHex(
+        fondo: 0x16130F, superficie: 0x221D16, borde: 0x3A3226,
+        tinta: 0xFBF6EE, tintaSuave: 0xD9CDBB, acento: 0xF2B54A, sobreAcento: 0x1A1205,
+        destacado: 0x3A2C14, sobreDestacado: 0xFBF6EE,
+        exito: 0x8EE3B5, aviso: 0xFFD58A, peligro: 0xFF8A80, oscura: true))
+
+    static let puerta = Piel(hex: PielHex(
+        fondo: 0x0B0F14, superficie: 0x151C24, borde: 0x1C242E,
+        tinta: 0xFFFFFF, tintaSuave: 0xC8D2DE, acento: 0x4ADE80, sobreAcento: 0x0B0F14,
+        destacado: 0x15803D, sobreDestacado: 0xFFFFFF,
+        exito: 0x15803D, aviso: 0xB45309, peligro: 0xB91C1C, oscura: true))
+
+    static func de(_ perfil: Perfil) -> Piel {
+        switch perfil {
+        case .comprador: return comprador
+        case .admin: return admin
+        case .promotor: return promotor
+        case .taquilla: return taquilla
+        case .puerta: return puerta
+        }
+    }
+}
+
+extension Color {
+    /// `Color(hex: 0xA68A6B)`.
+    init(hex: UInt32, opacidad: Double = 1) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: opacidad
+        )
+    }
+}
+
+/// Colores de la marca, para pantallas que no dependen de la piel (acceso, comprador).
+enum Marca {
+    static let dorado = Color(hex: 0xA68A6B)
+    static let doradoSuave = Color(hex: 0xC4A882)
+    static let negro = Color(hex: 0x000000)
+}
+
+/// Un color propio por módulo: los íconos de pestaña nunca van en gris.
+enum ColorModulo {
+    static let oro = Color(hex: 0xC4A882)
+    static let azul = Color(hex: 0x3B82F6)
+    static let verde = Color(hex: 0x22A06B)
+    static let ambar = Color(hex: 0xF59E0B)
+    static let coral = Color(hex: 0xEF5B5B)
+    static let morado = Color(hex: 0x8B5CF6)
+    static let turquesa = Color(hex: 0x14B8A6)
+}
+
+// MARK: Entorno
+
+private struct PielKey: EnvironmentKey {
+    static let defaultValue: Piel = Pieles.comprador
+}
+
+private struct ApiKey: EnvironmentKey {
+    static let defaultValue: ApiClient = ApiClient()
+}
+
+extension EnvironmentValues {
+    /// La piel del perfil abierto. Todas las pantallas la leen de aquí.
+    var piel: Piel {
+        get { self[PielKey.self] }
+        set { self[PielKey.self] = newValue }
+    }
+
+    /// El cliente del API de la sesión abierta.
+    var api: ApiClient {
+        get { self[ApiKey.self] }
+        set { self[ApiKey.self] = newValue }
+    }
+}
+
+extension Perfil {
+    /// Ícono (SF Symbols) y color propios de cada interfaz: el mismo en el menú, el perfil y el cambio de interfaz.
+    var icono: String {
+        switch self {
+        case .comprador: return "ticket.fill"
+        case .admin: return "chart.bar.xaxis"
+        case .promotor: return "chart.line.uptrend.xyaxis"
+        case .taquilla: return "creditcard.fill"
+        case .puerta: return "qrcode.viewfinder"
+        }
+    }
+
+    /// Mismos colores que Android (`colorDePerfil`).
+    var color: Color {
+        switch self {
+        case .comprador: return Color(hex: 0xA68A6B)
+        case .admin: return Color(hex: 0x141414)
+        case .promotor: return Color(hex: 0x1E7A55)
+        case .taquilla: return Color(hex: 0xD9901F)
+        case .puerta: return Color(hex: 0x15803D)
+        }
+    }
+}

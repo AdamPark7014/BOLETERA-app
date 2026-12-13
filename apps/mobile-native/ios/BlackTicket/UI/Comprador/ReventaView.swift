@@ -1,0 +1,355 @@
+import SwiftUI
+
+/// Las tres pestañas de Reventa.
+enum ReventaPestana: String, CaseIterable, Identifiable {
+    case comprar
+    case vender
+    case ventas
+
+    var id: String { rawValue }
+
+    var titulo: String {
+        switch self {
+        case .comprar: return "Comprar"
+        case .vender: return "Vender"
+        case .ventas: return "Mis ventas"
+        }
+    }
+}
+
+/// Las hojas inferiores de Reventa. Una sola para que nunca haya dos a la vez.
+enum ReventaHoja: Identifiable {
+    case comprar(ReventaAnuncio)
+    case publicar(BoletoResumen)
+    case mensaje(MensajeHoja)
+
+    var id: String {
+        switch self {
+        case .comprar(let anuncio): return "comprar-\(anuncio.id)"
+        case .publicar(let boleto): return "publicar-\(boleto.id)"
+        case .mensaje(let mensaje): return "mensaje-\(mensaje.id.uuidString)"
+        }
+    }
+}
+
+/// Reventa oficial: comprar boletos que otra persona vende, vender los propios y ver las ventas.
+///
+/// No lleva su propio `NavigationStack`: la empuja la pestaña Boletos (botón «Reventa») o la ficha de un
+/// evento, con `eventId` para ver solo los boletos de ese evento.
+/// Port de Android: `ui/ResaleScreens.kt`.
+@MainActor
+struct ReventaView: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
+    @Environment(SessionStore.self) private var sesion
+    @Environment(CompradorNavegacion.self) private var nav
+
+    let eventId: String?
+    let tituloEvento: String?
+
+    @State private var modelo = ReventaModelo()
+    @State private var pestana: ReventaPestana = .comprar
+    @State private var hoja: ReventaHoja?
+    @State private var porQuitar: ReventaMiVenta?
+    @State private var pagoCompletado = false
+    @State private var ordenPagada: String?
+
+    init(eventId: String? = nil, tituloEvento: String? = nil) {
+        self.eventId = eventId
+        self.tituloEvento = tituloEvento
+    }
+
+    private var subtitulo: String {
+        if let titulo = tituloEvento, !titulo.isEmpty, eventId != nil {
+            return "Solo boletos de \(titulo)"
+        }
+        return "Boletos de otras personas, con QR nuevo al comprar"
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                EncabezadoPantalla(titulo: "Reventa", subtitulo: subtitulo)
+                selector
+                if let problema = modelo.errorRefresco {
+                    BannerAviso(texto: "No pudimos actualizar. \(problema)", tipo: .error)
+                }
+                contenido
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 28)
+        }
+        .scrollIndicators(.hidden)
+        .refreshable { await recargar(pestana) }
+        .background(piel.fondo.ignoresSafeArea())
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(piel.fondo, for: .navigationBar)
+        .toolbarColorScheme(piel.esquema, for: .navigationBar)
+        .task(id: pestana) { await recargar(pestana) }
+        .sheet(item: $hoja, onDismiss: { alCerrarHoja() }) { destino in
+            hojaContenido(destino)
+        }
+        .confirmationDialog(
+            "¿Quitar este boleto de la venta?",
+            isPresented: quitarPresentado,
+            titleVisibility: .visible,
+            presenting: porQuitar
+        ) { venta in
+            Button("Quitar de la venta", role: .destructive) { quitar(venta) }
+            Button("Mejor no", role: .cancel) {}
+        } message: { _ in
+            Text("El boleto regresa a tu lista de boletos.")
+        }
+    }
+
+    private var quitarPresentado: Binding<Bool> {
+        Binding(
+            get: { porQuitar != nil },
+            set: { presentado in
+                if !presentado { porQuitar = nil }
+            }
+        )
+    }
+
+    // MARK: Selector
+
+    private var selector: some View {
+        HStack(spacing: 4) {
+            ForEach(ReventaPestana.allCases) { opcion in
+                let activa: Bool = opcion == pestana
+                Button {
+                    if !activa {
+                        Haptica.toque(.light)
+                        pestana = opcion
+                    }
+                } label: {
+                    Text(opcion.titulo)
+                        .font(Tipografia.texto(14, activa ? .bold : .semibold))
+                        .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(activa ? piel.acento : Color.clear)
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(opcion.titulo)
+                .accessibilityAddTraits(activa ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
+            }
+        }
+        .padding(4)
+        .background(piel.superficie, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(piel.borde, lineWidth: 1)
+        )
+    }
+
+    // MARK: Contenido por pestaña
+
+    @ViewBuilder
+    private var contenido: some View {
+        switch pestana {
+        case .comprar:
+            pestanaComprar
+        case .vender:
+            pestanaVender
+        case .ventas:
+            pestanaVentas
+        }
+    }
+
+    // Comprar
+
+    @ViewBuilder
+    private var pestanaComprar: some View {
+        switch modelo.anuncios {
+        case .inicial, .cargando:
+            EstadoCargandoView(texto: "Buscando boletos en reventa…")
+        case .fallo(let mensaje, let sinSenal):
+            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
+                Task { await recargar(.comprar) }
+            }
+        case .listo(let lista):
+            if lista.isEmpty {
+                EstadoVacioView(
+                    icono: "tag.fill",
+                    titulo: "Nadie está revendiendo ahora",
+                    detalle: eventId != nil
+                        ? "Cuando alguien ponga a la venta un boleto de este evento, lo verás aquí."
+                        : "Cuando alguien ponga un boleto a la venta, lo verás aquí con su precio.",
+                    color: ColorModulo.verde
+                )
+            } else {
+                ForEach(lista) { anuncio in
+                    ReventaTarjetaAnuncio(anuncio: anuncio) {
+                        hoja = .comprar(anuncio)
+                    }
+                }
+            }
+        }
+    }
+
+    // Vender
+
+    @ViewBuilder
+    private var pestanaVender: some View {
+        ReventaClabeTarjeta(modelo: modelo)
+        Text("TUS BOLETOS")
+            .font(Tipografia.texto(12, .bold))
+            .foregroundStyle(piel.tintaSuave)
+            .padding(.top, 6)
+            .accessibilityAddTraits(.isHeader)
+        if let aviso = modelo.avisoVendibles {
+            BannerAviso(texto: aviso, tipo: .aviso)
+        }
+        switch modelo.vendibles {
+        case .inicial, .cargando:
+            EstadoCargandoView(texto: "Buscando tus boletos…")
+        case .fallo(let mensaje, let sinSenal):
+            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
+                Task { await recargar(.vender) }
+            }
+        case .listo(let lista):
+            if lista.isEmpty {
+                EstadoVacioView(
+                    icono: "ticket.fill",
+                    titulo: "No tienes boletos para vender",
+                    detalle: eventId != nil
+                        ? "No tienes boletos vigentes de este evento."
+                        : "Aquí aparecen tus boletos vigentes de eventos que aún no pasan.",
+                    color: ColorModulo.oro
+                )
+            } else {
+                ForEach(lista) { vendible in
+                    ReventaFilaVendible(vendible: vendible) {
+                        hoja = .publicar(vendible.resumen)
+                    }
+                }
+            }
+        }
+    }
+
+    // Mis ventas
+
+    @ViewBuilder
+    private var pestanaVentas: some View {
+        switch modelo.ventas {
+        case .inicial, .cargando:
+            EstadoCargandoView(texto: "Buscando tus ventas…")
+        case .fallo(let mensaje, let sinSenal):
+            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
+                Task { await recargar(.ventas) }
+            }
+        case .listo(let lista):
+            if CompradorBoletosLogica.requiereClabe(ventas: lista, clabeGuardada: clabeGuardada) {
+                BannerAviso(
+                    texto: "Tienes ventas por depositar y todavía no guardas tu CLABE. "
+                        + "Guárdala en la pestaña Vender para recibir tu dinero.",
+                    tipo: .aviso
+                )
+            }
+            if lista.isEmpty {
+                EstadoVacioView(
+                    icono: "dollarsign.circle.fill",
+                    titulo: "Todavía no vendes boletos",
+                    detalle: "Cuando pongas un boleto en venta, lo verás aquí con su estado y su depósito.",
+                    color: ColorModulo.verde
+                )
+            } else {
+                ForEach(lista) { venta in
+                    ReventaTarjetaVenta(
+                        venta: venta,
+                        quitando: modelo.quitando == venta.id,
+                        alQuitar: { porQuitar = venta }
+                    )
+                }
+            }
+        }
+    }
+
+    private var clabeGuardada: Bool {
+        if case .guardada = modelo.clabe { return true }
+        return false
+    }
+
+    // MARK: Hojas
+
+    @ViewBuilder
+    private func hojaContenido(_ destino: ReventaHoja) -> some View {
+        switch destino {
+        case .comprar(let anuncio):
+            ReventaComprarHoja(anuncio: anuncio, alPagarse: { orden in
+                alPagarse(orden)
+            })
+        case .publicar(let boleto):
+            ReventaPublicarHoja(boleto: boleto, alPublicar: { alPublicar() })
+        case .mensaje(let mensaje):
+            HojaMensajeView(mensaje: mensaje)
+        }
+    }
+
+    /// El pago quedó confirmado: Boletos empieza a actualizarse de una vez. Al cerrar la hoja (con el
+    /// «¡Listo!» ya leído) se pasa a Boletos, se abre la orden nueva si se conoce y esta pantalla se quita.
+    private func alPagarse(_ ordenPublicId: String?) {
+        ordenPagada = ordenPublicId
+        pagoCompletado = true
+        nav.boletosCambiaron()
+    }
+
+    private func alPublicar() {
+        nav.boletosCambiaron()
+        Task {
+            await modelo.cargarVendibles(comprador: sesion.comprador, eventId: eventId)
+            await modelo.cargarVentas(comprador: sesion.comprador)
+        }
+    }
+
+    private func alCerrarHoja() {
+        if pagoCompletado {
+            let orden: String? = ordenPagada
+            pagoCompletado = false
+            ordenPagada = nil
+            nav.irABoletos(abrirOrden: orden)
+            cerrar()
+        } else if pestana == .comprar {
+            // Una compra que no se hizo puede haber dejado la lista vieja (otro ya se lo llevó).
+            Task { await recargar(.comprar) }
+        }
+    }
+
+    // MARK: Carga y acciones
+
+    private func recargar(_ cual: ReventaPestana) async {
+        let comprador: ApiComprador = sesion.comprador
+        switch cual {
+        case .comprar:
+            await modelo.cargarAnuncios(comprador: comprador, eventId: eventId, usuarioId: sesion.usuario?.id)
+        case .vender:
+            await modelo.cargarClabe(comprador: comprador)
+            await modelo.cargarVendibles(comprador: comprador, eventId: eventId)
+        case .ventas:
+            await modelo.cargarClabe(comprador: comprador)
+            await modelo.cargarVentas(comprador: comprador)
+        }
+    }
+
+    private func quitar(_ venta: ReventaMiVenta) {
+        Task {
+            let problema: String? = await modelo.quitarDeVenta(comprador: sesion.comprador, id: venta.id)
+            if let problema {
+                Haptica.error()
+                hoja = .mensaje(.error(problema, titulo: "No se pudo quitar"))
+            } else {
+                Haptica.exito()
+                nav.boletosCambiaron()
+            }
+            await modelo.cargarVentas(comprador: sesion.comprador)
+            await modelo.cargarVendibles(comprador: sesion.comprador, eventId: eventId)
+        }
+    }
+}

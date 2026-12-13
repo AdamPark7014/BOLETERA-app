@@ -1,0 +1,94 @@
+import Observation
+import SwiftUI
+
+/// Datos de la pestaña Boletos: la cartera de la cuenta con su copia sin conexión.
+///
+/// Ninguna pantalla imprime ni guarda aparte la clave de los boletos (`signingKey`): solo viaja dentro de
+/// `Wallet` hasta `CodigoRotativoView`.
+@MainActor
+@Observable
+final class BoletosModelo {
+    private(set) var estado: EstadoCarga<[Wallet]> = .inicial
+    /// `false` cuando lo que se ve es la copia guardada en el teléfono.
+    private(set) var sincronizada = true
+    /// Texto de la copia («Sin conexión · se muestran tus copias guardadas»).
+    private(set) var avisoCopia: String?
+    /// Falló una actualización, pero ya había boletos en pantalla: se dejan y se avisa.
+    private(set) var errorRefresco: String?
+    /// La compra recién pagada aún no se pudo abrir.
+    private(set) var avisoOrden: String?
+    /// Qué boletos son de órdenes de la cuenta y de qué folio (para reenviar, PDF y transferir).
+    private(set) var propiedad: PropiedadBoletos = .vacia
+
+    @ObservationIgnored private var generacion = 0
+
+    var carteras: [Wallet] { estado.valor ?? [] }
+
+    /// Los boletos de un evento. Se busca por evento (no por folio) para que la pantalla de detalle
+    /// siga encontrándolos aunque la cartera cambie de «orden» a «cuenta» al recargar.
+    func cartera(eventoId: String) -> Wallet? {
+        carteras.first { $0.event.id == eventoId }
+    }
+
+    /// Pide los boletos. Con `folioAbrir` (una compra recién pagada) también pide esa orden y la suma;
+    /// devuelve el evento que hay que abrir.
+    func cargar(comprador: ApiComprador, folioAbrir: String?) async -> String? {
+        generacion += 1
+        let mia = generacion
+        if estado.valor == nil { estado = .cargando }
+        errorRefresco = nil
+        avisoOrden = nil
+
+        // El folio de cada boleto no viene en `orders/mine/wallet`: sale de `orders/mine`, en paralelo.
+        async let datosOrdenes: Data? = try? await comprador.api.get("orders/mine")
+        do {
+            let resultado: ResultadoCartera = try await comprador.cargarCartera()
+            let datos: Data? = await datosOrdenes
+            guard mia == generacion else { return nil }
+
+            var nueva: PropiedadBoletos = propiedad
+            if resultado.sincronizada, let datos {
+                nueva = OrdenesCuentaParser.leer(datos)
+            }
+            var carteras: [Wallet] = CompradorBoletosLogica.conFolios(resultado.carteras, folios: nueva.folioPorBoleto)
+
+            var abrir: String? = nil
+            if let folio = folioAbrir, !folio.isEmpty {
+                do {
+                    let orden: ResultadoOrden = try await comprador.cargarOrden(publicId: folio)
+                    guard mia == generacion else { return nil }
+                    carteras = CompradorBoletosLogica.fusionar(carteras, con: orden.wallet)
+                    abrir = orden.wallet.event.id
+                    // La orden que se acaba de pagar es de esta cuenta.
+                    for boleto in orden.wallet.tickets {
+                        nueva.propios.insert(boleto.id)
+                        nueva.folioPorBoleto[boleto.id] = folio
+                    }
+                    carteras = CompradorBoletosLogica.conFolios(carteras, folios: nueva.folioPorBoleto)
+                } catch {
+                    if !esCancelacion(error) {
+                        avisoOrden = "Tu compra aún no aparece aquí. Desliza hacia abajo en un momento para actualizar."
+                    }
+                }
+            }
+
+            propiedad = nueva
+            sincronizada = resultado.sincronizada
+            avisoCopia = resultado.aviso
+            estado = .listo(CompradorBoletosLogica.ordenar(carteras))
+            return abrir
+        } catch {
+            guard mia == generacion else { return nil }
+            if esCancelacion(error) {
+                if estado.valor == nil { estado = .inicial }
+                return nil
+            }
+            if estado.valor != nil {
+                errorRefresco = mensajeDe(error)
+            } else {
+                estado = .desde(error)
+            }
+            return nil
+        }
+    }
+}
