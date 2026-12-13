@@ -3,8 +3,24 @@
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-13
 - **Rama:** main
-- **Tarea:** admin por evento con portal del promotor; primeras correcciones del capataz. Bitácora en `BITACORA.md`.
+- **Tarea:** iOS: promotor, taquilla y puerta al nivel de Android (7a68b7e, run verde 49164793891). Bitácora en `BITACORA.md`.
 
+
+## Turno 13-12 15:35 (México) · claude-code · iOS: promotor, taquilla y puerta (paridad con 307a157)
+
+- En main: 7a68b7e. Solo `apps/mobile-native/ios/` (BlackTicket y BlackTicketTests). **Run verde 49164793891: compila y 940
+  pruebas pasan.** Reglas puras nuevas, con pruebas: `Data/ReglasPuerta.swift` (tono y palabras del veredicto, código
+  `BT-XXXXXX`, hora del historial, chip y estado de envío, función y cifras recordadas, medidas del veredicto),
+  `UI/Comun/AdaptableEquipo.swift` (riel desde 600, topes de columna, teclado de 4 filas de 56 a 96 pt, tinta del avatar),
+  `Data/TaquillaApertura.swift` (campo decimal y estados de Abrir caja) y `Data/SesionVencida.swift`.
+- Pantallas: `MarcoConBarra` ahora es adaptable (riel o barra); Abrir caja mide el alto libre y cambia a campo si el
+  teclado no cabe; veredicto de la puerta reescrito (ámbar sin comprobar, ícono, «Toca para cerrar», hoja 0.86 con letra
+  grande); Entrar dice «Tu sesión venció» con el correo y sin «Crea tu cuenta» (`SessionStore.sesionVencidaInfo`).
+- Pruebas existentes: solo cambió una expectativa de `PuertaRonda2Tests` (el código sin señal ahora es `BT-USAR01`, mismo
+  formato que el resto). Nada se debilitó.
+- Quedó igual a propósito: el botón «Abrir caja» (las UITests del otro agente lo buscan) y el aviso verde `avisoDeEntrada`
+  del comprador. `stash@{0}` sigue sin tocar.
+- iOS no se pudo ver en simulador desde aquí: falta la ronda de capturas del capataz (`ios-capturas.yml`).
 
 ## Turno 13-12 13:30 (México) · claude-code · app: Apple/Google, eliminar cuenta, claves de puerta y ronda 3
 

@@ -3,6 +3,21 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 13-12-2026, 15:35 (México) · claude-code · app iOS: promotor, taquilla y puerta al nivel de Android
+
+- Commit 7a68b7e (solo `apps/mobile-native/ios`, sin tocar `BlackTicketUITests/`, `scripts/` ni `ios-capturas.yml`). Sin
+  desplegar ni subir a tiendas. **Run verde 49164793891: compila y 940 pruebas pasan** (antes 886; +54 nuevas).
+  https://github.com/AdamPark7014/BOLETERA-app/actions/runs/49164793891
+- Se llevó a SwiftUI lo que Android hizo en 307a157: Abrir caja (teclado medido o campo decimal, estados abriendo / sin
+  señal / error con Reintentar), avatar con tinta oscura si el blanco no llega a 3:1, PASE sin señal en ámbar con la hora de
+  la lista, aviso con la orden en grande, historial con hora del teléfono y código `BT-XXXXXX`, función y cifras guardadas
+  por cuenta, chip «Sin señal · N por enviar» y un solo estado de envío, letra grande (tope 1.3), topes de ancho en iPad y
+  riel desde 600 pt también en promotor, taquilla y puerta, y sesión vencida del equipo en Entrar.
+- Decisión: el botón de Abrir caja sigue diciendo «Abrir caja» (no «Abrir turno con $X») porque las pruebas de UI del otro
+  agente lo buscan con ese texto.
+- Pendiente: ver todo en simulador y capturar (lo hace `ios-capturas.yml`, otro agente) para la revisión del capataz;
+  nada a TestFlight hasta 10/10.
+
 ## 13-12-2026, 10:55 (México) · claude-code · app Android: comprador y acceso, ronda 2 del capataz (sin commit)
 
 - Qué se hizo: correcciones de código de `REVISION-comprador.md` (r2) en `apps/mobile-native/android`. Nada subido ni
