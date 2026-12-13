@@ -197,14 +197,13 @@ final class CapturasUITests: XCTestCase {
         if irAPestana("Eventos") {
             capturar("eventos")
             let candidatos = ["Concierto de Prueba", "Noche Indie", "Función de hoy", "Festival de Verano"]
-            if candidatos.contains(where: { tocarTextoConDesplazamiento($0, intentos: 3) }) {
-                pausa(2.5)
+            if abrirFichaDeEvento(candidatos) {
                 capturar("evento-detalle")
                 _ = irAlFinal(maximo: 8)
                 capturar("evento-detalle-zonas")
-                volver()
+                cerrarFichaDeEvento()
             } else {
-                omitir("evento-detalle: no se encontró ninguna ficha de evento en Eventos")
+                omitir("evento-detalle: no se abrió la ficha de ningún evento (la lista seguía en movimiento o no hay eventos)")
                 volcar("sin-evento")
             }
         } else {
@@ -732,15 +731,6 @@ final class CapturasUITests: XCTestCase {
     /// Vuelve de un detalle: botón de atrás o cerrar y, si no hay, el gesto del borde izquierdo.
     private func volver() {
         despejarAlertas()
-        // Una hoja (con su asa arriba) se baja arrastrando el asa: «Cerrar» puede ser el de un buscador de detrás.
-        let asa = app.buttons["Asa de la hoja"]
-        if asa.exists {
-            let desde = asa.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            let hasta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
-            desde.press(forDuration: 0.1, thenDragTo: hasta)
-            pausa(1.2)
-            if !asa.exists { return }
-        }
         for nombre in ["Atrás", "Volver", "Regresar", "Back"] {
             let boton = app.buttons.matching(NSPredicate(format: "label == %@", nombre)).firstMatch
             if boton.exists, tocar(boton) {
@@ -769,6 +759,46 @@ final class CapturasUITests: XCTestCase {
     /// La hoja de cobro trae «Total a cobrar» (y no existe en ninguna otra pantalla).
     private func hojaDeCobroVisible() -> Bool {
         return app.staticTexts["Total a cobrar"].waitForExistence(timeout: 4)
+    }
+
+    /// La ficha de un evento de Admin es una hoja con chips «Resumen / Zonas / Días / Dinero» que la lista de atrás no tiene.
+    private var chipResumen: XCUIElement {
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Resumen")).firstMatch
+    }
+
+    private func fichaDeEventoVisible(espera: TimeInterval) -> Bool {
+        if chipResumen.waitForExistence(timeout: espera) { return true }
+        return app.buttons["Cerrar"].exists
+    }
+
+    /// Toca un evento y comprueba que la ficha de verdad se abrió (si el toque cae con la lista aún en movimiento, solo la
+    /// detiene): hasta 2 toques por evento candidato.
+    private func abrirFichaDeEvento(_ candidatos: [String]) -> Bool {
+        for nombre in candidatos {
+            for _ in 0..<2 {
+                guard tocarTextoConDesplazamiento(nombre, intentos: 3) else { break }
+                if fichaDeEventoVisible(espera: 4) {
+                    pausa(1)
+                    return true
+                }
+                pausa(1.5)
+            }
+        }
+        return false
+    }
+
+    /// Cierra la ficha: «Cerrar» (el más bajo) y, si sigue, arrastra su encabezado hacia abajo (hasta 3 veces: grande → medio → fuera).
+    private func cerrarFichaDeEvento() {
+        volver()
+        for _ in 0..<3 {
+            let chip = chipResumen
+            guard chip.exists else { return }
+            let desde = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: app.frame.width / 2, dy: max(chip.frame.minY - 70, 60)))
+            let hasta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97))
+            desde.press(forDuration: 0.1, thenDragTo: hasta)
+            pausa(1.3)
+        }
     }
 
     private func cerrarHoja() {
@@ -894,8 +924,13 @@ final class CapturasUITests: XCTestCase {
             elemento.tap()
         } else {
             if tapadoPorLaBarra(elemento) {
-                omitir("NO SE PUDO TOCAR «\(elemento.label)»: queda tapado por la barra de pestañas (defecto de la app)")
-                return false
+                // Si solo una parte queda bajo la barra, se toca la parte que sí se ve (nunca el centro: caería en la barra).
+                guard let punto = puntoVisibleSobreLaBarra(elemento) else {
+                    omitir("NO SE PUDO TOCAR «\(elemento.label)»: queda tapado por la barra de pestañas (defecto de la app)")
+                    return false
+                }
+                elemento.coordinate(withNormalizedOffset: punto).tap()
+                return true
             }
             elemento.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
@@ -904,6 +939,20 @@ final class CapturasUITests: XCTestCase {
 
     /// Un elemento que no es «hittable» y cuyo centro cae en la franja de la barra de pestañas (la de «Perfil», que
     /// todos los perfiles traen) está debajo de ella: tocarlo por coordenadas pulsaría la pestaña de encima.
+    /// Punto (relativo al elemento) de su parte que se ve por encima de la barra de pestañas, o nil si se ve menos de 16 pt.
+    private func puntoVisibleSobreLaBarra(_ elemento: XCUIElement) -> CGVector? {
+        let barra = app.buttons.matching(NSPredicate(format: "label == %@", "Perfil"))
+        guard let perfil = elementoMasBajo(barra), perfil.exists else { return nil }
+        let marco = elemento.frame
+        guard marco.height > 0 else { return nil }
+        let arribaDeLaBarra = perfil.frame.minY - 12
+        let desde = max(marco.minY, 120)
+        let hasta = min(marco.maxY, arribaDeLaBarra)
+        guard hasta - desde >= 16 else { return nil }
+        let y = (desde + hasta) / 2
+        return CGVector(dx: 0.5, dy: (y - marco.minY) / marco.height)
+    }
+
     private func tapadoPorLaBarra(_ elemento: XCUIElement) -> Bool {
         let barra = app.buttons.matching(NSPredicate(format: "label == %@", "Perfil"))
         guard let perfil = elementoMasBajo(barra), perfil.exists else { return false }
