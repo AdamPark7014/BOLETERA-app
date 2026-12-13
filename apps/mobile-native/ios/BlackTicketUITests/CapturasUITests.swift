@@ -537,8 +537,9 @@ final class CapturasUITests: XCTestCase {
             XCTFail("No apareció el campo de contraseña")
             return false
         }
-        // Con el teléfono acostado el teclado tapa la contraseña: se cierra el del correo antes de tocarla.
-        if horizontal {
+        // Con el teléfono acostado (o con el teclado en pantalla en algunos simuladores) el teclado del correo tapa la
+        // contraseña: se cierra antes de tocarla.
+        if horizontal || !campoClave.isHittable {
             cerrarTeclado()
             pausa(0.8)
         }
