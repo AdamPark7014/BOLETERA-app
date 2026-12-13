@@ -45,11 +45,19 @@ struct EventoBarraAccion: View {
                 if let oferta = modelo.ofertaElegida {
                     CompradorHojaDesglose(
                         zona: CompradorLogica.interpretarZona(oferta).rotulo,
-                        lineas: CompradorLogica.lineasDesglose(oferta, cantidad: modelo.cantidad)
+                        lineas: CompradorLogica.lineasDesglose(oferta, cantidad: modelo.cantidadEfectiva)
                     )
                 }
             }
         }
+    }
+
+    /// «Fila A: 1–3 · Platea 1 · $982.80 por boleto» con asientos elegidos; «Platea 1 · $982.80 por boleto» sin ellos.
+    private func resumenDeCompra(_ oferta: Oferta) -> String {
+        let zona: String = CompradorLogica.interpretarZona(oferta).rotulo
+        let precio: String = Formato.precio(oferta.allInPrice) + " por boleto"
+        if modelo.asientosElegidos.isEmpty { return zona + " · " + precio }
+        return SeleccionAsientos.resumen(modelo.asientosElegidos) + " · " + zona + " · " + precio
     }
 
     @ViewBuilder
@@ -65,8 +73,8 @@ struct EventoBarraAccion: View {
                 titulo: modelo.apartando
                     ? "Apartando…"
                     : CompradorLogica.textoComprar(
-                        cantidad: modelo.cantidad,
-                        total: CompradorLogica.totalVisible(oferta, cantidad: modelo.cantidad)
+                        cantidad: modelo.cantidadEfectiva,
+                        total: CompradorLogica.totalVisible(oferta, cantidad: modelo.cantidadEfectiva)
                     ),
                 icono: "ticket.fill",
                 cargando: modelo.apartando
@@ -80,10 +88,13 @@ struct EventoBarraAccion: View {
                     .multilineTextAlignment(.center)
             } else {
                 disposicion {
-                    Text(CompradorLogica.interpretarZona(oferta).rotulo + " · " + Formato.precio(oferta.allInPrice) + " por boleto")
+                    Text(resumenDeCompra(oferta))
                         .font(Tipografia.cifra(14, .regular))
                         .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
+                        // Con asientos elegidos el resumen va más largo y no se corta (hasta cuatro renglones).
+                        .lineLimit(
+                            Adaptable.esLetraGrande(tamano) ? nil : (modelo.asientosElegidos.isEmpty ? 2 : 4)
+                        )
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button {

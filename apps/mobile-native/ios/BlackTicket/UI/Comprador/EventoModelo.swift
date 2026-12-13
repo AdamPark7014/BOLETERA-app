@@ -46,7 +46,28 @@ final class EventoModelo {
     var irAPago: CompraApartado?
     private(set) var avisoVencido: String?
 
+    // Mapa del recinto (capataz §2o). El dibujo y los gestos viven en `UI/Comprador/Mapa`; aquí solo el estado.
+    /// El mapa leído de la ficha y los estados de sus asientos (estos se piden al acercar el mapa).
+    private(set) var mapaUi = MapaUi()
+    /// Las zonas del mapa unidas a las ofertas del evento (`section.slug == offer.zone`).
+    private(set) var zonasMapa: MapaZonas?
+    /// El pincel del mapa: rutas y letreros ya armados, para que cada cuadro solo pinte.
+    private(set) var pintura: PinturaMapa?
+    /// Asientos que la persona tocó en el mapa (todos de la misma zona).
+    private(set) var asientosElegidos: [AsientoElegido] = []
+    /// «Centra esta zona»: cambia cada vez que la zona se elige desde la lista.
+    private(set) var enfoque: EnfoqueMapa?
+    /// Sube cuando la zona elegida cambió por un toque en el mapa (no en la lista): en dos paneles, la lista se desplaza.
+    private(set) var eleccionDelMapa = 0
+
     @ObservationIgnored private var cargandoEvento = false
+    @ObservationIgnored private var pedidosDeEnfoque = 0
+    @ObservationIgnored private var tareaMapa: Task<Void, Never>?
+    @ObservationIgnored private var tareaAsientos: Task<Void, Never>?
+    /// Las ofertas con las que se armaron las zonas del mapa: si cambian (pago, refresco), se vuelven a unir.
+    @ObservationIgnored private var ofertasDelMapa: [Oferta] = []
+    /// El API de la última carga: sirve para volver a leer los asientos sin que la pantalla lo pida.
+    @ObservationIgnored private var apiVigente: ApiComprador?
 
     init(slug: String, ofertaSugerida: String? = nil) {
         self.slug = slug
@@ -68,6 +89,22 @@ final class EventoModelo {
         return false
     }
 
+    /// Con asientos elegidos en el mapa, la cantidad es la de asientos; si no, la del contador.
+    var cantidadEfectiva: Int {
+        asientosElegidos.isEmpty ? cantidad : asientosElegidos.count
+    }
+
+    /// Tope de asientos (y de boletos) de la zona elegida.
+    var maximoAsientos: Int {
+        CompraZonas.maximoCantidad(ofertaElegida)
+    }
+
+    /// Hay zonas con asientos numerados que se pueden elegir: la ficha lo avisa.
+    var hayAsientosEnMapa: Bool {
+        guard let zonas = zonasMapa else { return false }
+        return zonas.zonas.contains { (z: ZonaMapa) -> Bool in z.elegible && z.seccion.tieneAsientos }
+    }
+
     var puedeApartar: Bool {
         guard case .libre = fila else { return false }
         guard ofertaElegida != nil, !apartando, apartado == nil else { return false }
@@ -86,8 +123,11 @@ final class EventoModelo {
         cargandoEvento = true
         defer { cargandoEvento = false }
         if estado.valor == nil { estado = .cargando }
+        apiVigente = api
         do {
-            let ficha = try await api.evento(slug: slug)
+            let (ficha, datosDelMapa) = try await api.eventoConMapa(slug: slug)
+            // El mapa se prepara antes de enseñar la ficha: así nunca se ve un esqueleto de un evento sin mapa.
+            prepararMapa(evento: ficha, datos: datosDelMapa)
             estado = .listo(ficha)
             avisoRefresco = nil
             acomodarSeleccion(ficha)
@@ -114,15 +154,177 @@ final class EventoModelo {
 
     // MARK: Zonas y cantidad
 
+    /// La zona se eligió en la lista: se centra en el mapa y los asientos de otra zona se sueltan.
     func elegirOferta(_ id: String) {
         ofertaId = id
         cantidad = CompraZonas.ajustarCantidad(cantidad, oferta: ofertaElegida)
+        asientosElegidos = SeleccionAsientos.deZona(asientosElegidos, ofertaId: id)
+        pedidosDeEnfoque += 1
+        enfoque = EnfoqueMapa(ofertaId: id, n: pedidosDeEnfoque)
+        errorApartar = nil
+    }
+
+    /// La zona se tocó en el mapa: ya está centrada, solo se elige (la lista abre su nivel).
+    func elegirDelMapa(_ zona: ZonaMapa) {
+        guard let oferta = zona.oferta else { return }
+        let cambio: Bool = oferta.id != ofertaId
+        ofertaId = oferta.id
+        cantidad = CompraZonas.ajustarCantidad(cantidad, oferta: ofertaElegida)
+        asientosElegidos = SeleccionAsientos.deZona(asientosElegidos, ofertaId: oferta.id)
+        errorApartar = nil
+        if cambio { eleccionDelMapa += 1 }
+    }
+
+    /// Los asientos tocados en el mapa; si son de otra zona, esa zona pasa a ser la elegida.
+    func elegirAsientos(_ lista: [AsientoElegido], zona: ZonaMapa) {
+        asientosElegidos = lista
+        if let oferta = zona.oferta, oferta.id != ofertaId {
+            ofertaId = oferta.id
+            cantidad = CompraZonas.ajustarCantidad(cantidad, oferta: ofertaElegida)
+            eleccionDelMapa += 1
+        }
+        errorApartar = nil
+    }
+
+    func quitarAsiento(_ asiento: AsientoElegido) {
+        asientosElegidos = asientosElegidos.filter { (a: AsientoElegido) -> Bool in a.id != asiento.id }
+        errorApartar = nil
+    }
+
+    func quitarTodosLosAsientos() {
+        asientosElegidos = []
         errorApartar = nil
     }
 
     func cambiarCantidad(_ delta: Int) {
         cantidad = CompraZonas.ajustarCantidad(cantidad + delta, oferta: ofertaElegida)
         errorApartar = nil
+    }
+
+    // MARK: Mapa del recinto
+
+    /// Lo que sale de leer el mapa fuera del hilo principal.
+    private struct MapaListo: @unchecked Sendable {
+        let mapa: MapaRecinto
+        let zonas: MapaZonas
+        let pintura: PinturaMapa
+    }
+
+    /// Lee el mapa que viene en la ficha y lo deja listo para dibujar. Un recinto grande trae 17,600 asientos y hasta
+    /// 6 MB: se lee en otro hilo y la ficha ya se ve mientras tanto. Si es el mismo evento y el mapa ya estaba leído
+    /// (la ficha se recarga al volver del pago), se conserva y solo se vuelven a pedir los estados de asiento.
+    private func prepararMapa(evento: EventoCatalogo, datos: Data?) {
+        let eventId: String = evento.id
+        tareaAsientos?.cancel()
+        if mapaUi.eventId == eventId, mapaUi.fase == .listo {
+            let veiaAsientos: Bool = mapaUi.faseAsientos == .lista || mapaUi.faseAsientos == .sinSenal
+            mapaUi.faseAsientos = .ninguna
+            mapaUi.estados = nil
+            if ofertasDelMapa != evento.offers, let mapa = mapaUi.mapa {
+                armarVistaDelMapa(mapa, ofertas: evento.offers, eventId: eventId)
+            }
+            // Los cupos pudieron cambiar mientras la ficha estaba abierta: si ya se veían asientos, se leen otra vez.
+            if veiaAsientos, let api = apiVigente { cargarAsientos(api: api, forzar: true) }
+            return
+        }
+        tareaMapa?.cancel()
+        guard let datos else {
+            // El evento no trae mapa: se dice de una vez, sin esqueleto, y la lista sigue sirviendo.
+            mapaUi = MapaUi(eventId: eventId, fase: .sinMapa)
+            zonasMapa = nil
+            pintura = nil
+            ofertasDelMapa = []
+            return
+        }
+        mapaUi = MapaUi(eventId: eventId, fase: .cargando)
+        zonasMapa = nil
+        pintura = nil
+        let ofertas: [Oferta] = evento.offers
+        tareaMapa = Task { [weak self] in
+            let leido: MapaListo? = await Task.detached(priority: .userInitiated) { () -> MapaListo? in
+                guard let mapa = parseMapaDeFicha(datos: datos) else { return nil }
+                let zonas = ZonasMapa.construir(mapa, ofertas: ofertas)
+                return MapaListo(mapa: mapa, zonas: zonas, pintura: PinturaMapa(mapa: mapa, zonas: zonas))
+            }.value
+            guard let self, !Task.isCancelled, self.mapaUi.eventId == eventId else { return }
+            if let leido {
+                self.mapaUi = MapaUi(eventId: eventId, fase: .listo, mapa: leido.mapa)
+                self.zonasMapa = leido.zonas
+                self.pintura = leido.pintura
+                self.ofertasDelMapa = ofertas
+            } else {
+                self.mapaUi = MapaUi(eventId: eventId, fase: .sinMapa)
+            }
+        }
+    }
+
+    /// Las ofertas cambiaron (cupo, agotada, precio): las zonas del mapa se vuelven a unir a ellas.
+    private func armarVistaDelMapa(_ mapa: MapaRecinto, ofertas: [Oferta], eventId: String) {
+        tareaMapa?.cancel()
+        tareaMapa = Task { [weak self] in
+            let vista: MapaListo = await Task.detached(priority: .userInitiated) { () -> MapaListo in
+                let zonas = ZonasMapa.construir(mapa, ofertas: ofertas)
+                return MapaListo(mapa: mapa, zonas: zonas, pintura: PinturaMapa(mapa: mapa, zonas: zonas))
+            }.value
+            guard let self, !Task.isCancelled, self.mapaUi.eventId == eventId else { return }
+            self.zonasMapa = vista.zonas
+            self.pintura = vista.pintura
+            self.ofertasDelMapa = ofertas
+        }
+    }
+
+    /// Pide el estado de cada asiento (libre, apartado, ocupado) en páginas de 5,000, solo cuando la persona acerca el
+    /// mapa. Sin señal queda `.sinSenal` y el mapa de zonas sigue sirviendo.
+    func cargarAsientos(api: ApiComprador, forzar: Bool = false) {
+        guard mapaUi.fase == .listo, let mapa = mapaUi.mapa, mapa.tieneAsientos else { return }
+        if !forzar && (mapaUi.faseAsientos == .cargando || mapaUi.faseAsientos == .lista) { return }
+        let eventId: String = mapaUi.eventId
+        tareaAsientos?.cancel()
+        mapaUi.faseAsientos = .cargando
+        tareaAsientos = Task { [weak self] in
+            do {
+                var todos: [String: EstadoAsiento] = [:]
+                var cursor: String?
+                var paginas = 0
+                repeat {
+                    let pagina = try await api.paginaDeAsientos(eventId: eventId, cursor: cursor)
+                    for (id, estado) in pagina.estados { todos[id] = estado }
+                    cursor = pagina.siguiente
+                    paginas += 1
+                    if cursor != nil { try await Task.sleep(nanoseconds: 125_000_000) }
+                } while cursor != nil && paginas < 30
+                let porId: [String: EstadoAsiento] = todos
+                let estados: EstadosAsientos = await Task.detached(priority: .userInitiated) { () -> EstadosAsientos in
+                    EstadosAsientos(mapa: mapa, porId: porId)
+                }.value
+                guard let self, !Task.isCancelled, self.mapaUi.eventId == eventId else { return }
+                self.mapaUi.estados = estados
+                self.mapaUi.faseAsientos = .lista
+                self.soltarAsientosNoLibres(estados)
+            } catch {
+                if esCancelacion(error) || Task.isCancelled { return }
+                guard let self, self.mapaUi.eventId == eventId else { return }
+                self.mapaUi.faseAsientos = .sinSenal
+            }
+        }
+    }
+
+    /// Un asiento que otra persona ya apartó o compró sale de la selección en cuanto se sabe.
+    private func soltarAsientosNoLibres(_ estados: EstadosAsientos) {
+        if asientosElegidos.isEmpty { return }
+        let libres: [AsientoElegido] = asientosElegidos.filter { (a: AsientoElegido) -> Bool in
+            estados.porId[a.id] == .some(.disponible)
+        }
+        if libres.count != asientosElegidos.count { asientosElegidos = libres }
+    }
+
+    /// Vuelve a leer los asientos si ya se habían pedido (después de apartar, soltar o pagar cambian).
+    private func releerAsientosSiYaSeVeian() {
+        guard let api = apiVigente else { return }
+        let fase: FaseAsientos = mapaUi.faseAsientos
+        if fase == .lista || fase == .sinSenal || fase == .cargando {
+            cargarAsientos(api: api, forzar: true)
+        }
     }
 
     // MARK: Fila virtual
@@ -206,9 +408,10 @@ final class EventoModelo {
             let resultado = try await api.apartarConReto(
                 eventId: ficha.id,
                 offerId: zona.id,
-                cantidad: cantidad,
+                cantidad: cantidadEfectiva,
                 codigoAcceso: codigoLimpio.isEmpty ? nil : codigoLimpio,
-                mejorLugar: mejorLugar
+                mejorLugar: mejorLugar,
+                asientos: asientosElegidos.map { (a: AsientoElegido) -> String in a.id }
             )
             if resultado.holdIds.isEmpty {
                 errorApartar = "No pudimos apartar tus lugares. Inténtalo de nuevo."
@@ -230,7 +433,12 @@ final class EventoModelo {
             Haptica.toque(.medium)
         } catch {
             if esCancelacion(error) { return }
-            errorApartar = CompraTextos.errorAlApartar(error)
+            let conAsientos: Bool = !asientosElegidos.isEmpty
+            errorApartar = CompraTextos.errorAlApartar(error, conAsientos: conAsientos)
+            if conAsientos, (error as? ApiError)?.codigo == 409 {
+                // Alguien se adelantó con uno de los asientos: se vuelven a leer los estados y el mapa lo muestra.
+                cargarAsientos(api: api, forzar: true)
+            }
             Haptica.error()
         }
     }
@@ -248,12 +456,16 @@ final class EventoModelo {
     func olvidarApartado() {
         apartado = nil
         irAPago = nil
+        asientosElegidos = []
+        releerAsientosSiYaSeVeian()
     }
 
     func apartadoVencido() {
         apartado = nil
         irAPago = nil
+        asientosElegidos = []
         avisoVencido = "El apartado venció. Elige tus lugares otra vez."
+        releerAsientosSiYaSeVeian()
     }
 
     /// Ya existe la orden: los lugares apartados pasaron a ella y la ficha no los vuelve a ofrecer.
@@ -267,6 +479,8 @@ final class EventoModelo {
         apartado = nil
         irAPago = nil
         errorApartar = nil
+        asientosElegidos = []
+        releerAsientosSiYaSeVeian()
     }
 
     /// Revisa cada segundo si venció el apartado cuando la persona está en la ficha.

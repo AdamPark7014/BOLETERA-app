@@ -28,6 +28,16 @@ enum CompraTextos {
         return ApiComprador.mensajeAlApartar(error)
     }
 
+    /// Alguien se adelantó con uno de los asientos elegidos en el mapa (el servidor responde 409).
+    static let asientoTomado = "Alguien más apartó uno de esos asientos. Mira el mapa y elige otros."
+
+    /// Texto de un error al apartar. Con asientos elegidos, un 409 es «alguien se adelantó»: se dice en español y la
+    /// pantalla vuelve a leer los estados del mapa.
+    static func errorAlApartar(_ error: Error, conAsientos: Bool) -> String {
+        if conAsientos, let api = error as? ApiError, api.codigo == 409 { return asientoTomado }
+        return errorAlApartar(error)
+    }
+
     /// El servidor dice que el apartado ya no existe (venció o se liberó).
     static func esApartadoVencido(_ error: Error) -> Bool {
         guard let api = error as? ApiError else { return false }

@@ -1,0 +1,248 @@
+import SwiftUI
+import UIKit
+
+// Piezas del mapa del recinto: botones, leyenda, avisos y esqueleto. Port de Android: `ui/mapa/MapaPiezas.kt`.
+// Todas usan la piel del comprador (`\.piel`), la escala de `Escala.swift` y objetivos táctiles de 48 pt.
+
+/// Botón redondo del mapa: 48 pt táctiles, 40 pt visibles sobre un velo oscuro.
+struct BotonMapa: View {
+    @Environment(\.piel) private var piel
+    let icono: String
+    let descripcion: String
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            Image(systemName: icono)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Marca.doradoSuave)
+                .frame(width: 40, height: 40)
+                .background(Color(hex: 0x0F0F0F, opacidad: 0.9), in: Circle())
+                .overlay(Circle().stroke(piel.borde, lineWidth: 1))
+                .frame(width: Alto.toque, height: Alto.toque)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel(descripcion)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// «Ver todo»: vuelve al encuadre completo.
+struct ChipVerTodo: View {
+    @Environment(\.piel) private var piel
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            HStack(spacing: Esp.mini + 2) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Marca.doradoSuave)
+                Text("Ver todo")
+                    .font(Tipo.secundarioSemi)
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, Esp.s + Esp.mini)
+            .frame(minHeight: 36)
+            .background(Color(hex: 0x0F0F0F, opacidad: 0.9), in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radio.chip, style: .continuous).stroke(piel.borde, lineWidth: 1))
+            .frame(minHeight: Alto.toque)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel("Ver todo el recinto")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// La leyenda de colores: un cuadro por tramo de precio, más la trama de «Agotada». El color nunca va solo: lleva su precio.
+struct LeyendaMapa: View {
+    @Environment(\.piel) private var piel
+    let tramos: [TramoPrecio]
+    let hayAgotadas: Bool
+    let conAsientos: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.mini) {
+            CompradorFlujo {
+                ForEach(tramos, id: \.indice) { t in
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(Color(hex: t.color))
+                            .frame(width: 12, height: 12)
+                        Text(t.etiqueta)
+                            .font(Tipo.etiqueta)
+                            .monospacedDigit()
+                            .foregroundStyle(piel.tintaSuave)
+                            .lineLimit(1)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Color de \(t.etiqueta)")
+                }
+                if hayAgotadas {
+                    HStack(spacing: 6) {
+                        MuestraRayada().frame(width: 12, height: 12)
+                        Text("Agotada")
+                            .font(Tipo.etiqueta)
+                            .foregroundStyle(piel.tintaSuave)
+                            .lineLimit(1)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Rayado: agotada")
+                }
+            }
+            if conAsientos {
+                Text("Acerca el mapa para ver y elegir tus asientos.")
+                    .font(Tipo.etiqueta)
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Esp.s + Esp.mini)
+        .padding(.vertical, Esp.s)
+    }
+}
+
+/// El cuadrito rayado de «Agotada» en la leyenda.
+private struct MuestraRayada: View {
+    var body: some View {
+        Canvas { contexto, tamano in
+            let marco = CGRect(origin: .zero, size: tamano)
+            let forma = Path(roundedRect: marco, cornerRadius: 3)
+            contexto.fill(forma, with: .color(Color(hex: PaletaMapa.agotada)))
+            var capa = contexto
+            capa.clip(to: forma)
+            var rayas = Path()
+            var x = -tamano.height
+            while x < tamano.width {
+                rayas.move(to: CGPoint(x: x, y: tamano.height))
+                rayas.addLine(to: CGPoint(x: x + tamano.height, y: 0))
+                x += 4
+            }
+            capa.stroke(rayas, with: .color(Color(hex: 0x6A6A6A)), lineWidth: 1.2)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// El recinto sin mapa: se dice con claridad y la lista de zonas sigue siendo el camino.
+struct SinMapaAviso: View {
+    @Environment(\.piel) private var piel
+
+    var body: some View {
+        HStack(spacing: Esp.s + Esp.mini) {
+            Image(systemName: "map")
+                .font(.system(size: 26, weight: .regular))
+                .foregroundStyle(Marca.doradoSuave)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Este recinto no tiene mapa")
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(piel.tinta)
+                Text("Elige tu zona en la lista.")
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(Esp.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Este recinto no tiene mapa. Elige tu zona en la lista.")
+    }
+}
+
+/// Aviso de que no se pudieron leer los asientos: el mapa de zonas sigue funcionando.
+struct AvisoSinSenalAsientos: View {
+    @Environment(\.piel) private var piel
+    let reintentar: () -> Void
+
+    var body: some View {
+        HStack(spacing: Esp.s) {
+            Image(systemName: "wifi.slash")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(piel.aviso)
+                .accessibilityHidden(true)
+            Text("Sin señal. No vimos los asientos.")
+                .font(Tipo.secundario)
+                .foregroundStyle(piel.tinta)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: reintentar) {
+                Text("Reintentar")
+                    .font(Tipo.secundarioSemi)
+                    .foregroundStyle(Marca.doradoSuave)
+                    .padding(.horizontal, Esp.s)
+                    .frame(minHeight: Alto.toque)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(EstiloPresionado())
+        }
+        .padding(.leading, Esp.m)
+        .padding(.trailing, Esp.mini)
+        .background(Color(hex: 0x141414, opacidad: 0.94), in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radio.chip, style: .continuous).stroke(piel.borde, lineWidth: 1))
+    }
+}
+
+/// Esqueleto con la silueta del recinto mientras se lee el mapa: escenario arriba y tres gradas en herradura,
+/// con un brillo que cruza (quieto con «Reducir movimiento»).
+struct EsqueletoMapa: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.accessibilityReduceMotion) private var sinMovimiento
+
+    var body: some View {
+        TimelineView(.animation(paused: sinMovimiento)) { linea in
+            let vuelta = (linea.date.timeIntervalSinceReferenceDate / 1.5).truncatingRemainder(dividingBy: 1)
+            let brillo: Double = sinMovimiento ? 0.35 : -0.3 + 1.6 * vuelta
+            Canvas { contexto, tamano in
+                dibujar(&contexto, tamano: tamano, brillo: brillo)
+            }
+        }
+        .background(Color(hex: 0x080808), in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Cargando el mapa del recinto")
+    }
+
+    private func dibujar(_ contexto: inout GraphicsContext, tamano: CGSize, brillo: Double) {
+        let w = Double(tamano.width)
+        let h = Double(tamano.height)
+        let base = Color(hex: 0x1B1B1B)
+        // Escenario.
+        contexto.fill(
+            Path(roundedRect: CGRect(x: w * 0.33, y: h * 0.07, width: w * 0.34, height: h * 0.09), cornerRadius: 8),
+            with: .color(base)
+        )
+        // Tres gradas en herradura: arcos de -20 a 200 grados (por abajo, abiertos hacia el escenario).
+        let cx = w / 2
+        let cy = h * 0.52
+        for k in 0...2 {
+            let r = min(w, h) * (0.24 + Double(k) * 0.12)
+            var arco = Path()
+            var grados = -20.0
+            while grados <= 200.0 {
+                let a = grados * Double.pi / 180
+                let punto = CGPoint(x: cx + r * cos(a), y: cy + r * sin(a))
+                if grados == -20.0 { arco.move(to: punto) } else { arco.addLine(to: punto) }
+                grados += 4
+            }
+            contexto.stroke(arco, with: .color(base), style: StrokeStyle(lineWidth: min(w, h) * 0.07, lineCap: .butt, lineJoin: .round))
+        }
+        // Brillo.
+        let x = w * brillo
+        contexto.fill(
+            Path(CGRect(origin: .zero, size: tamano)),
+            with: .linearGradient(
+                Gradient(colors: [Color.white.opacity(0), Color.white.opacity(0.07), Color.white.opacity(0)]),
+                startPoint: CGPoint(x: x - w * 0.25, y: 0),
+                endPoint: CGPoint(x: x + w * 0.25, y: h * 0.4)
+            )
+        )
+    }
+}

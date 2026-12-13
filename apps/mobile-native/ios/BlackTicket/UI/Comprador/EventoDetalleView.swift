@@ -77,54 +77,148 @@ struct EsperaPeticion: Identifiable {
 }
 
 /// La ficha ya cargada: encabezado, avisos, datos, artistas, zonas y barra de acción.
+///
+/// Con mapa del recinto hay dos disposiciones (capataz §2o):
+///  - Una columna (teléfono vertical): el mapa va arriba de la lista de zonas, a media pantalla (entre 300 y 480 pt).
+///  - Dos paneles (iPad, teléfono acostado): el mapa a la izquierda, a todo lo alto; a la derecha el cartel
+///    compacto, los datos, las zonas y la barra de compra. Al elegir una zona en el mapa, la lista se desplaza a ella.
+/// Sin mapa del recinto queda la columna de siempre.
 @MainActor
 struct EventoContenido: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
+    @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @Bindable var modelo: EventoModelo
     let evento: EventoCatalogo
     @State private var espera: EsperaPeticion?
+    @State private var medida: CGSize = .zero
 
     private var puedeElegir: Bool {
         if case .libre = modelo.fila { return true }
         return false
     }
 
+    private var hayDisponibles: Bool {
+        evento.offers.contains { (o: Oferta) -> Bool in !o.agotada }
+    }
+
+    /// Dos columnas desde 600 pt de ancho (iPad, también vertical) o con el teléfono acostado.
+    private var dosColumnas: Bool {
+        medida.width >= Adaptable.corteMedia || Adaptable.dosPaneles(ancho: medida.width, alto: medida.height)
+    }
+
+    private var conPanelDeMapa: Bool {
+        dosColumnas && puedeElegir && hayDisponibles && !evento.offers.isEmpty && modelo.mapaUi.fase != .sinMapa
+    }
+
+    /// Una columna: el mapa ocupa media pantalla, entre 300 y 480 pt: se ve el recinto entero y queda lista debajo.
+    private var altoDelMapa: CGFloat {
+        min(max(medida.height * 0.5, 300), 480)
+    }
+
     var body: some View {
+        Group {
+            if conPanelDeMapa {
+                dosPaneles
+            } else {
+                unaColumna
+            }
+        }
+        .background {
+            GeometryReader { (geo: GeometryProxy) in
+                Color.clear
+                    .onAppear { medida = geo.size }
+                    .onChange(of: geo.size) { _, nueva in medida = nueva }
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await modelo.cargar(api: sesion.comprador) }
+        .sheet(item: $espera) { (peticion: EsperaPeticion) in
+            EventoListaEsperaHoja(evento: evento, oferta: peticion.oferta, cantidad: modelo.cantidad)
+        }
+    }
+
+    // MARK: Una columna
+
+    private var unaColumna: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 EventoEncabezado(evento: evento)
-                VStack(alignment: .leading, spacing: 18) {
-                    if let aviso = modelo.avisoRefresco {
-                        BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
-                    }
-                    EventoFilaView(modelo: modelo)
-                    EventoDatos(evento: evento)
-                    EventoArtistas(artistas: evento.artists)
-                    if puedeElegir {
-                        EventoZonasView(
-                            modelo: modelo,
-                            evento: evento,
-                            pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
-                        )
-                    }
-                    EventoReventa(evento: evento)
-                }
-                .padding(.horizontal, Esp.margen)
-                .padding(.top, Esp.s)
-                .padding(.bottom, Esp.l)
+                cuerpo(altoMapa: altoDelMapa)
             }
             // La ficha es una columna centrada de 720 pt: en iPad y en iPhone acostado no se estira de lado a lado.
             .compradorAnchoLegible(Adaptable.anchoPanel)
         }
-        .scrollDismissesKeyboard(.interactively)
-        .refreshable { await modelo.cargar(api: sesion.comprador) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             EventoBarraAccion(modelo: modelo, evento: evento)
         }
-        .sheet(item: $espera) { (peticion: EsperaPeticion) in
-            EventoListaEsperaHoja(evento: evento, oferta: peticion.oferta, cantidad: modelo.cantidad)
+    }
+
+    // MARK: Dos paneles
+
+    private var dosPaneles: some View {
+        HStack(alignment: .top, spacing: 0) {
+            MapaDeFicha(modelo: modelo)
+                .padding(.leading, Esp.margen)
+                .padding(.trailing, Esp.s)
+                .padding(.vertical, Esp.s)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 0) {
+                ScrollViewReader { (lector: ScrollViewProxy) in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            EventoEncabezado(evento: evento, altoCartel: 150)
+                            cuerpo(altoMapa: nil)
+                        }
+                    }
+                    .onChange(of: modelo.eleccionDelMapa) { _, _ in
+                        irALaZona(modelo.ofertaId, lector: lector)
+                    }
+                }
+                EventoBarraAccion(modelo: modelo, evento: evento)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    /// La zona se tocó en el mapa: la lista la trae a la vista (si se eligió en la lista, ya está a la vista).
+    private func irALaZona(_ id: String?, lector: ScrollViewProxy) {
+        guard let id else { return }
+        let animar: Bool = !sinMovimiento
+        Task { @MainActor in
+            // El nivel de la zona se abre con la misma elección: se espera a que exista su fila.
+            try? await Task.sleep(nanoseconds: 260_000_000)
+            if animar {
+                withAnimation(.easeOut(duration: 0.3)) { lector.scrollTo(EventoZonasView.idDeFila(id), anchor: .center) }
+            } else {
+                lector.scrollTo(EventoZonasView.idDeFila(id), anchor: .center)
+            }
+        }
+    }
+
+    // MARK: Lo de debajo del cartel
+
+    private func cuerpo(altoMapa: CGFloat?) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if let aviso = modelo.avisoRefresco {
+                BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
+            }
+            EventoFilaView(modelo: modelo)
+            EventoDatos(evento: evento)
+            EventoArtistas(artistas: evento.artists)
+            if puedeElegir {
+                EventoZonasView(
+                    modelo: modelo,
+                    evento: evento,
+                    altoMapa: altoMapa,
+                    pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
+                )
+            }
+            EventoReventa(evento: evento)
+        }
+        .padding(.horizontal, Esp.margen)
+        .padding(.top, Esp.s)
+        .padding(.bottom, Esp.l)
     }
 }
 
@@ -133,12 +227,14 @@ struct EventoContenido: View {
 struct EventoEncabezado: View {
     @Environment(\.piel) private var piel
     let evento: EventoCatalogo
+    /// Alto del cartel: 250 pt en una columna, 150 pt en dos paneles (el mapa se queda con el resto).
+    var altoCartel: CGFloat = 250
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Color.clear
                 .frame(maxWidth: .infinity)
-                .frame(height: 250)
+                .frame(height: altoCartel)
                 .overlay {
                     CarteleraCartel(url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id)
                 }

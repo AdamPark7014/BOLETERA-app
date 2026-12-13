@@ -27,6 +27,23 @@ struct ApiComprador {
         try await api.get("discovery/events/\(Self.segmento(slug))", auth: false, como: EventoCatalogo.self)
     }
 
+    /// La ficha del evento y, en la misma respuesta, el `seatMap.snapshotData` crudo (hasta 6 MB en un recinto
+    /// grande): así el mapa no pide otra descarga. La ficha se lee aquí, fuera del hilo principal; el mapa se lee
+    /// aparte (`parseMapaDeFicha`) para no frenarla. `datos` va en nil si el evento no trae mapa.
+    func eventoConMapa(slug: String) async throws -> (evento: EventoCatalogo, datos: Data?) {
+        let crudo = try await api.get("discovery/events/\(Self.segmento(slug))", auth: false)
+        let ficha = try api.decodificar(EventoCatalogo.self, de: crudo)
+        return (ficha, fichaTraeMapa(datos: crudo) ? crudo : nil)
+    }
+
+    /// Una página de estados de asiento (`GET inventory/{eventId}/seats`, hasta 5,000 por página).
+    func paginaDeAsientos(eventId: String, cursor: String? = nil, limite: Int = 5000) async throws -> PaginaAsientos {
+        var consulta: [String: String?] = ["limit": String(limite)]
+        if let cursor, !cursor.isEmpty { consulta["cursor"] = cursor }
+        let datos = try await api.get("inventory/\(Self.segmento(eventId))/seats", consulta: consulta, auth: false)
+        return try parsePaginaAsientos(datos)
+    }
+
     /// `GET discovery/artists/{slug}`.
     func artista(slug: String) async throws -> PerfilArtista {
         try await api.get("discovery/artists/\(Self.segmento(slug))", auth: false, como: PerfilArtista.self)
@@ -65,22 +82,28 @@ struct ApiComprador {
         cantidad: Int,
         codigoAcceso: String?,
         mejorLugar: Bool,
-        despeje: String? = nil
+        despeje: String? = nil,
+        asientos: [String] = []
     ) async throws -> ApartadoResultado {
         let invitado = try await asegurarSesionInvitado()
         var cuerpo: [String: Any] = [
             "eventId": eventId,
             "offerId": offerId,
-            "quantity": cantidad,
             "sessionId": invitado,
         ]
-        if mejorLugar { cuerpo["contiguous"] = true }
+        if asientos.isEmpty {
+            cuerpo["quantity"] = cantidad
+            if mejorLugar { cuerpo["contiguous"] = true }
+        } else {
+            // Asientos elegidos en el mapa: el servidor aparta exactamente esos y calcula el precio.
+            cuerpo["seatIds"] = asientos
+        }
         if let codigo = codigoAcceso?.trimmingCharacters(in: .whitespacesAndNewlines), !codigo.isEmpty {
             cuerpo["accessCode"] = codigo
         }
         if let pase = compra.pase(eventId: eventId) { cuerpo["queuePass"] = pase }
         if let despeje, !despeje.isEmpty { cuerpo["clearanceToken"] = despeje }
-        let ruta = mejorLugar ? "inventory/holds/best-available" : "inventory/holds"
+        let ruta = (mejorLugar && asientos.isEmpty) ? "inventory/holds/best-available" : "inventory/holds"
         let datos = try await api.post(ruta, json: cuerpo, auth: api.tieneSesion, idempotencia: UUID().uuidString)
         return try api.decodificar(ApartadoResultado.self, de: datos)
     }
@@ -91,12 +114,13 @@ struct ApiComprador {
         offerId: String,
         cantidad: Int,
         codigoAcceso: String?,
-        mejorLugar: Bool
+        mejorLugar: Bool,
+        asientos: [String] = []
     ) async throws -> ApartadoResultado {
         do {
             return try await apartar(
                 eventId: eventId, offerId: offerId, cantidad: cantidad,
-                codigoAcceso: codigoAcceso, mejorLugar: mejorLugar
+                codigoAcceso: codigoAcceso, mejorLugar: mejorLugar, asientos: asientos
             )
         } catch let error as ApiError where RetoHumano.esRetoRequerido(error) {
             guard let reto = RetoHumano.retoDelCuerpo(error.cuerpo) else { throw error }
@@ -104,7 +128,7 @@ struct ApiComprador {
             let despeje = try await RetoHumano.resolver(api: api, sessionId: invitado, reto: reto)
             return try await apartar(
                 eventId: eventId, offerId: offerId, cantidad: cantidad,
-                codigoAcceso: codigoAcceso, mejorLugar: mejorLugar, despeje: despeje
+                codigoAcceso: codigoAcceso, mejorLugar: mejorLugar, despeje: despeje, asientos: asientos
             )
         }
     }

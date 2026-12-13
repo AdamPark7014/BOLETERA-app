@@ -9,9 +9,14 @@ struct EventoZonasView: View {
     @Environment(\.dynamicTypeSize) private var tamano
     @Bindable var modelo: EventoModelo
     let evento: EventoCatalogo
+    /// Alto del mapa del recinto cuando va arriba de la lista (una columna). `nil`: el mapa va en otro panel y aquí no se pone.
+    var altoMapa: CGFloat? = nil
     let pedirEspera: (Oferta?) -> Void
     @State private var abiertos: Set<String> = []
     @State private var verCodigo = false
+
+    /// Identificador de la fila de una zona: la lista se desplaza a ella cuando se elige en el mapa (dos paneles).
+    nonisolated static func idDeFila(_ ofertaId: String) -> String { "zona-" + ofertaId }
 
     private var niveles: [CompradorNivel] { CompradorLogica.agruparZonas(evento.offers) }
 
@@ -28,6 +33,18 @@ struct EventoZonasView: View {
             if evento.offers.isEmpty {
                 sinZonas
             } else {
+                if hayDisponibles, let altoMapa {
+                    // El recinto va arriba de la lista: se ve dónde está cada zona antes de elegir.
+                    Text(
+                        modelo.mapaUi.fase == .sinMapa
+                            ? "Los precios ya incluyen cargos e impuestos."
+                            : "Toca una zona del mapa o elígela en la lista. Los precios ya incluyen cargos e impuestos."
+                    )
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+                    MapaDeFicha(modelo: modelo, alto: altoMapa)
+                }
                 zonas
                 if CompraZonas.hayDescuentos(evento) {
                     BannerAviso(
@@ -70,6 +87,7 @@ struct EventoZonasView: View {
                 elegir: { modelo.elegirOferta(zona.oferta.id) },
                 avisarme: { pedirEspera(zona.oferta) }
             )
+            .id(Self.idDeFila(zona.oferta.id))
         } else {
             EventoNivelGrupo(
                 nivel: nivel,
@@ -95,6 +113,7 @@ struct EventoZonasView: View {
                             elegir: { modelo.elegirOferta(zona.oferta.id) },
                             avisarme: { pedirEspera(zona.oferta) }
                         )
+                        .id(Self.idDeFila(zona.oferta.id))
                     }
                 }
             }
@@ -152,9 +171,30 @@ struct EventoZonasView: View {
     @ViewBuilder
     private var seleccion: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
-            cantidad
-            modo
+            if modelo.asientosElegidos.isEmpty {
+                cantidad
+                modo
+                pistaDeAsientos
+            } else {
+                EventoAsientosElegidos(
+                    asientos: modelo.asientosElegidos,
+                    tope: CompraZonas.maximoCantidad(modelo.ofertaElegida),
+                    quitar: { (asiento: AsientoElegido) in modelo.quitarAsiento(asiento) },
+                    quitarTodos: { modelo.quitarTodosLosAsientos() }
+                )
+            }
             codigoPreventa
+        }
+    }
+
+    /// Invita a elegir asientos en el mapa cuando alguna zona los tiene numerados.
+    @ViewBuilder
+    private var pistaDeAsientos: some View {
+        if modelo.hayAsientosEnMapa {
+            Text("¿Prefieres elegir tus asientos? Acerca el mapa y tócalos.")
+                .font(Tipo.secundario)
+                .foregroundStyle(Marca.doradoSuave)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -547,8 +587,79 @@ struct EventoRejillaSecciones: View {
                 .contentShape(forma)
         }
         .buttonStyle(EstiloPresionado())
+        .id(EventoZonasView.idDeFila(zona.oferta.id))
         .disabled(agotada)
         .accessibilityLabel("Sección " + etiqueta + (agotada ? ", agotada" : ""))
         .accessibilityAddTraits(elegida ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+    }
+}
+
+// MARK: Asientos elegidos en el mapa
+
+/// Los asientos que la persona tocó en el mapa: cada uno se quita con un toque (48 pt de alto) y hay «Quitar todos».
+struct EventoAsientosElegidos: View {
+    @Environment(\.piel) private var piel
+    let asientos: [AsientoElegido]
+    let tope: Int
+    let quitar: (AsientoElegido) -> Void
+    let quitarTodos: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            HStack(alignment: .center, spacing: Esp.s) {
+                VStack(alignment: .leading, spacing: Esp.mini) {
+                    Text("Tus asientos")
+                        .font(Tipo.cuerpoSemi)
+                        .foregroundStyle(piel.tinta)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("\(asientos.first?.zona ?? "") · \(asientos.count) de \(tope)")
+                        .font(Tipografia.cifra(14, .regular))
+                        .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: quitarTodos) {
+                    Text("Quitar todos")
+                        .font(Tipo.secundarioSemi)
+                        .foregroundStyle(Marca.doradoSuave)
+                        .frame(minHeight: Alto.toque)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(EstiloPresionado())
+                .accessibilityHint("Deja la selección sin asientos")
+            }
+            CompradorFlujo {
+                ForEach(asientos) { (asiento: AsientoElegido) in
+                    ficha(asiento)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tarjeta(piel)
+    }
+
+    private func ficha(_ asiento: AsientoElegido) -> some View {
+        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return Button {
+            quitar(asiento)
+        } label: {
+            HStack(spacing: Esp.mini) {
+                Text(asiento.descripcion)
+                    .font(Tipografia.cifra(14, .semibold))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(1)
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Marca.doradoSuave)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Esp.s + Esp.mini)
+            .frame(minHeight: Alto.toque)
+            .background(piel.acento.opacity(0.14), in: forma)
+            .overlay(forma.stroke(piel.acento, lineWidth: 1))
+            .contentShape(forma)
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel("Quitar " + asiento.descripcion)
     }
 }
