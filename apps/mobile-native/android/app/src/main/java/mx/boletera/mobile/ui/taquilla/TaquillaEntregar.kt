@@ -63,14 +63,43 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
             Box(
                 Modifier
                     .size(AlturaBoton)
-                    .background(if (puedeBuscar) ColorEntregar else ColorEntregar.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+                    .background(if (puedeBuscar) ColorEntregar else piel.superficie, RoundedCornerShape(16.dp))
                     .tocable("Buscar", puedeBuscar) {
                         foco.clearFocus()
                         vm.buscarOrdenes()
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.Search, contentDescription = "Buscar", tint = piel.sobreAcento, modifier = Modifier.size(30.dp))
+                Icon(
+                    Icons.Outlined.Search,
+                    contentDescription = "Buscar",
+                    tint = if (puedeBuscar) piel.sobreAcento else piel.tintaSuave,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+        }
+
+        // Solo lo del evento del turno (lo normal en ventanilla). «Ver todas» abre a cualquier función.
+        val tituloTurno = vm.funcionActual()?.titulo
+        if (!tituloTurno.isNullOrBlank()) {
+            Row(
+                Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp)
+                    .heightIn(min = 48.dp)
+                    .background(if (vm.soloFuncionDelTurno) piel.destacado else piel.superficie, RoundedCornerShape(14.dp))
+                    .tocable(if (vm.soloFuncionDelTurno) "Ver órdenes de todas las funciones" else "Ver solo ${tituloTurno}") {
+                        vm.cambiarFiltroDeEntrega(!vm.soloFuncionDelTurno)
+                    }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Texto(
+                    if (vm.soloFuncionDelTurno) "Solo $tituloTurno · Ver todas" else "Todas las funciones · Solo $tituloTurno",
+                    color = piel.tinta,
+                    peso = FontWeight.SemiBold,
+                    maxLineas = 2,
+                )
             }
         }
 
@@ -84,20 +113,23 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
             CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando…")
             is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::buscarOrdenes)
             is CargaPersonal.Listo -> {
-                if (r.datos.isEmpty()) {
+                val visibles = vm.ordenesVisibles(r.datos)
+                if (visibles.isEmpty()) {
                     EstadoVacio(
                         Icons.Outlined.Search,
-                        "No encontramos esa orden",
-                        "Revisa el folio o el correo, o prueba con el nombre.",
+                        if (r.datos.isEmpty()) "No encontramos esa orden" else "Ninguna es de esta función",
+                        if (r.datos.isEmpty()) "Revisa el folio o el correo, o prueba con el nombre."
+                        else "Hay ${r.datos.size} ${if (r.datos.size == 1) "orden" else "órdenes"} de otras funciones. Toca «Ver todas» para verlas.",
                         ColorEntregar,
                     )
                 } else {
+                    // Las que faltan por entregar van arriba; las ya entregadas quedan al final.
                     LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(r.datos, key = { it.orderId }) { orden -> TarjetaDeOrden(orden) { vm.pedirEntrega(orden) } }
+                        items(visibles, key = { it.orderId }) { orden -> TarjetaDeOrden(orden) { vm.pedirEntrega(orden) } }
                         item { Spacer(Modifier.height(12.dp)) }
                     }
                 }
@@ -126,13 +158,8 @@ private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit) {
         }
         Spacer(Modifier.height(4.dp))
         Texto(orden.funcion, color = piel.tintaSuave, maxLineas = 2)
-        Texto(
-            "${orden.boletos.size} ${if (orden.boletos.size == 1) "boleto" else "boletos"}" +
-                orden.boletos.mapNotNull { it.lugar.takeIf { l -> l != "GA" } }.take(4)
-                    .let { if (it.isEmpty()) "" else " · " + it.joinToString(", ") },
-            color = piel.tintaSuave,
-            maxLineas = 2,
-        )
+        // «2 × Pista General»: lo que se le va a entregar, sin tener que abrir la orden.
+        Texto(resumenDeBoletos(orden.boletos), color = piel.tinta, peso = FontWeight.SemiBold, maxLineas = 3)
         Spacer(Modifier.height(12.dp))
         if (orden.entregada) {
             Pastilla("Entregada · ${horaCorta(orden.entregadaEn)}".trimEnd(' ', '·'), piel.exito, conPunto = true)

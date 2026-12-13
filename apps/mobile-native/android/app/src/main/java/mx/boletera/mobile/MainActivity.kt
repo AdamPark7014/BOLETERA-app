@@ -5,6 +5,10 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import mx.boletera.mobile.ui.comun.Apariencia
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,6 +33,10 @@ import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.*
 import mx.boletera.mobile.ui.comprador.BarraComprador
+import mx.boletera.mobile.ui.comprador.RielComprador
+import mx.boletera.mobile.ui.comprador.boletosDeHoy
+import mx.boletera.mobile.ui.comprador.quitarChip
+import mx.boletera.mobile.ui.comprador.recientesCon
 import mx.boletera.mobile.ui.comprador.BuscarScreen
 import mx.boletera.mobile.ui.comprador.BuscarState
 import mx.boletera.mobile.ui.comprador.FiltroInicio
@@ -50,6 +58,8 @@ import org.json.JSONObject
 import androidx.activity.compose.BackHandler
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -65,7 +75,16 @@ import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Arranque: fondo negro con la «B» dorada; al terminar pasa al tema negro (sin salto gris).
+        installSplashScreen()
         super.onCreate(savedInstanceState)
+        // De borde a borde: el contenido pasa bajo las barras del sistema. El color de las barras y el
+        // de sus íconos los pone `TemaDePerfil` según la piel del perfil que esté abierto.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        Apariencia.iniciar(this)
         setContent {
             BoleteraTheme {
                 Surface(color = Marca.Fondo) {
@@ -150,6 +169,9 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     // Con el teclado abierto (escribiendo en Buscar) la barra se esconde: no se monta sobre las teclas.
     @OptIn(ExperimentalLayoutApi::class)
     val tecladoAbierto = WindowInsets.isImeVisible
+    // Teléfono horizontal: la barra de abajo pasa a un riel de 80 dp (ronda 2 del capataz, n.º 69).
+    val horizontal = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val showBar = tabs.any { route == it.route } && !(tecladoAbierto && route == Tab.Buscar.route)
     // «Ahora» se relee cuando cambia la pantalla o la cartera: basta para la insignia y los filtros.
     val ahora = remember(route, cartera.carteras, catalogo.events) { System.currentTimeMillis() }
@@ -179,17 +201,22 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     Scaffold(
         containerColor = Marca.Fondo,
         bottomBar = {
-            if (showBar) BarraComprador(items = barra, rutaActual = route, onIr = ::irATab)
+            // En vertical, barra abajo; con el teléfono horizontal pasa a un riel a la izquierda (más alto útil).
+            if (showBar && !horizontal) BarraComprador(items = barra, rutaActual = route, onIr = ::irATab)
         },
     ) { pad ->
+        Row(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+        if (showBar && horizontal) RielComprador(items = barra, rutaActual = route, onIr = ::irATab)
         NavHost(
             navController = nav,
             startDestination = Tab.Inicio.route,
-            modifier = Modifier.padding(pad).consumeWindowInsets(pad),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
         ) {
             composable(Tab.Inicio.route) {
                 val ciudad by vm.ciudad.collectAsState()
+                val guardados by vm.guardados.collectAsState()
                 val tarjetas = remember(catalogo.events) { catalogo.events.map { it.aCard() } }
+                val boletosHoy = remember(cartera.carteras, ahora) { boletosDeHoy(cartera.carteras, ahora) }
                 InicioScreen(
                     nombre = vm.session.userName(),
                     correo = vm.session.userEmail(),
@@ -199,7 +226,11 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     ciudad = ciudad,
                     ahora = ahora,
                     onCiudad = vm::elegirCiudad,
-                    onBuscar = { irATab(Tab.Buscar.route) },
+                    // Tocar la barra de Inicio abre Buscar con el teclado listo; el micrófono dicta directo, sin teclado.
+                    onBuscar = {
+                        vm.pedirFocoBuscar()
+                        irATab(Tab.Buscar.route)
+                    },
                     onDictado = { texto ->
                         vm.buscarInteligente(texto)
                         irATab(Tab.Buscar.route)
@@ -207,10 +238,18 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onAbrirEvento = { nav.navigate("evento/${Uri.encode(it.slug)}") },
                     onPerfil = { irATab(Tab.Perfil.route) },
                     onReintentar = vm::buscarEventos,
+                    // «Tu boleto de hoy»: un toque abre el QR del boleto, sin pasar por Boletos.
+                    boletosHoy = boletosHoy,
+                    onAbrirBoleto = { nav.navigate("boleto/${Uri.encode(it.boleto.id)}") },
+                    tieneBoletos = cartera.carteras.any { it.tickets.isNotEmpty() },
+                    onVerBoletos = { irATab(Tab.Boletos.route) },
+                    guardados = guardados,
                 )
             }
             composable(Tab.Buscar.route) {
                 val b by vm.buscar.collectAsState()
+                val enfocar by vm.enfocarBuscar.collectAsState()
+                val recientes by vm.recientes.collectAsState()
                 val proximosEventos = remember(catalogo.events) { catalogo.events.map { it.aCard() } }
                 BuscarScreen(
                     estado = b,
@@ -222,6 +261,11 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onLimpiar = { vm.escribirBusqueda("") },
                     onAbrir = { nav.navigate("evento/${Uri.encode(it.slug)}") },
                     onReintentar = { vm.buscarInteligente(b.consulta) },
+                    enfocar = enfocar,
+                    onEnfoqueUsado = vm::enfoqueBuscarUsado,
+                    recientes = recientes,
+                    onQuitarChip = vm::quitarChipBusqueda,
+                    ahora = ahora,
                 )
             }
             composable(Tab.Boletos.route) {
@@ -262,23 +306,16 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     }
                 } else {
                     val (wallet, boleto) = hallado
+                    // Los boletos de la misma compra se pasan con el dedo (pager): el de la ruta es solo el primero que se ve.
                     val hermanos = remember(wallet, boleto.id) { wallet.tickets.filter { it.esUtilizable || it.id == boleto.id } }
                     val i = hermanos.indexOfFirst { it.id == boleto.id }.coerceAtLeast(0)
-                    fun irAlBoleto(otro: WalletTicket) {
-                        nav.navigate("boleto/${Uri.encode(otro.id)}") {
-                            popUpTo("boleto/{ticketId}") { inclusive = true }
-                        }
-                    }
                     TicketScreen(
                         evento = wallet.event,
-                        boleto = boleto,
+                        boletos = hermanos,
+                        indiceInicial = i,
                         sincronizada = cartera.sincronizada,
                         titularFallback = boleto.holderName ?: vm.session.userName(),
                         visual = visual(wallet.event.id),
-                        indice = i + 1,
-                        total = hermanos.size,
-                        onAnterior = hermanos.getOrNull(i - 1)?.let { prev -> { irAlBoleto(prev) } },
-                        onSiguiente = hermanos.getOrNull(i + 1)?.let { sig -> { irAlBoleto(sig) } },
                         pdfBusy = ticketUi.pdfBusy,
                         resendBusy = ticketUi.resendBusy,
                         aviso = ticketUi.aviso,
@@ -287,9 +324,9 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             nav.popBackStack()
                             vm.cargarCartera()
                         },
-                        onTransferir = { transfer = boleto },
-                        onVender = { nav.navigate("reventa?ticket=${Uri.encode(boleto.id)}") },
-                        onDescargarPdf = { vm.descargarPdf(wallet, boleto) },
+                        onTransferir = { transfer = it },
+                        onVender = { nav.navigate("reventa?ticket=${Uri.encode(it.id)}") },
+                        onDescargarPdf = { vm.descargarPdf(wallet, it) },
                         onReenviar = { vm.reenviarDesdeBoleto(wallet) },
                     )
                 }
@@ -311,6 +348,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             ) { entry ->
                 val slug = entry.arguments?.getString("slug").orEmpty()
                 val det by vm.detalle.collectAsState()
+                val guardados by vm.guardados.collectAsState()
+                val puntosDeVenta by vm.puntos.collectAsState()
                 LaunchedEffect(slug) { vm.cargarEvento(slug) }
                 val ev = det.event
                 if (ev == null && det.cargando) {
@@ -361,6 +400,10 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             onReventa = {
                                 nav.navigate("reventa?evento=${Uri.encode(ev.title)}&eventoId=${Uri.encode(ev.id)}")
                             },
+                            guardado = ev.id in guardados,
+                            onGuardar = { vm.alternarGuardado(ev.id) },
+                            // Mientras el API no traiga puntos de venta, el enlace no se enseña (ver Perfil: mismo criterio).
+                            hayPuntosVenta = puntosDeVenta.ciudades.isNotEmpty(),
                         )
                     }
                 } else {
@@ -471,9 +514,16 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     },
                     aviso = r.aviso,
                     pestanaInicial = if (pestana == "ventas") 2 else null,
+                    // Cada venta lleva el cartel de su evento, sacado de la cartelera por slug o por título.
+                    visualDeVenta = { slug, titulo ->
+                        val e = catalogo.events.firstOrNull { (slug != null && it.slug == slug) || (titulo != null && it.title == titulo) }
+                        VisualEvento(e?.image, tintaDeEvento(e?.category, e?.id ?: titulo.orEmpty()))
+                    },
+                    onQuitarVenta = vm::cancelarReventa,
                 )
             }
             composable(Tab.Perfil.route) {
+                val puntosDeVenta by vm.puntos.collectAsState()
                 PerfilEquipoScreen(
                     nombre = vm.session.userName(),
                     correo = vm.session.userEmail(),
@@ -485,9 +535,13 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onSalir = vm::logout,
                 ) {
                     Spacer(Modifier.height(16.dp))
-                    // Igual que el pie de la web: dónde comprar en persona.
-                    TextButton(onClick = { nav.navigate("puntos") }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Puntos de venta", color = Marca.Dorado, fontSize = 16.sp)
+                    // Igual que el pie de la web: dónde comprar en persona. Mientras `GET discovery/points-of-sale`
+                    // no traiga ciudades, la entrada no se enseña (llevaba a una pantalla vacía). Para regresarla basta
+                    // que el API devuelva puntos: `puntosDeVenta.ciudades` deja de estar vacío y el botón reaparece.
+                    if (puntosDeVenta.ciudades.isNotEmpty()) {
+                        TextButton(onClick = { nav.navigate("puntos") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Puntos de venta", color = Marca.Dorado, fontSize = 16.sp)
+                        }
                     }
                     TextButton(onClick = { nav.navigate("reventa?tab=ventas") }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Mis ventas en reventa", color = Marca.Dorado, fontSize = 16.sp)
@@ -529,6 +583,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onVolver = { nav.popBackStack() },
                 )
             }
+        }
         }
     }
 }
@@ -673,6 +728,54 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         _ciudad.value = ciudad
     }
 
+    /* ── Ronda 2 del comprador: foco de Buscar, recientes, guardados y quitar anuncios ── */
+    private val _enfocarBuscar = MutableStateFlow(false)
+    /** Verdadero solo cuando se llegó a Buscar tocando la barra de Inicio: ahí sí se abre el teclado. */
+    val enfocarBuscar: StateFlow<Boolean> = _enfocarBuscar
+    fun pedirFocoBuscar() { _enfocarBuscar.value = true }
+    fun enfoqueBuscarUsado() { _enfocarBuscar.value = false }
+
+    private val _recientes = MutableStateFlow(
+        prefsComprador.getString("recientes", "").orEmpty().split('\n').filter { it.isNotBlank() },
+    )
+    /** Las últimas búsquedas mandadas, la más nueva primero (máximo 5). */
+    val recientes: StateFlow<List<String>> = _recientes
+    private fun recordarBusqueda(q: String) {
+        val lista = recientesCon(_recientes.value, q)
+        _recientes.value = lista
+        prefsComprador.edit().putString("recientes", lista.joinToString("\n")).apply()
+    }
+
+    /** Quita de la búsqueda lo que decía un chip (la × de «Buscaste:») y vuelve a buscar. */
+    fun quitarChipBusqueda(chip: String) {
+        val nueva = quitarChip(_buscar.value.consulta, chip)
+        if (nueva.isBlank()) escribirBusqueda("") else buscarInteligente(nueva)
+    }
+
+    private val _guardados = MutableStateFlow(prefsComprador.getStringSet("guardados", emptySet()).orEmpty().toSet())
+    /** Eventos con el corazón de la ficha; viven en este teléfono (el API no tiene lista de guardados). */
+    val guardados: StateFlow<Set<String>> = _guardados
+    fun alternarGuardado(eventId: String) {
+        val nuevo = if (eventId in _guardados.value) _guardados.value - eventId else _guardados.value + eventId
+        _guardados.value = nuevo
+        prefsComprador.edit().putStringSet("guardados", nuevo).apply()
+    }
+
+    /** «Quitar anuncio» en Mis ventas: `POST resale/listings/:id/cancel`; el boleto vuelve a ser del vendedor. */
+    fun cancelarReventa(listingId: String) {
+        viewModelScope.launch {
+            try {
+                buyer.cancelResaleListing(listingId)
+                cargarReventa(null, aviso = "Anuncio quitado. El boleto vuelve a ser tuyo.")
+                cargarCartera()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _reventa.value = _reventa.value.copy(error = (e as? ApiException)?.message ?: "No se pudo quitar el anuncio.")
+            }
+        }
+    }
+
     /** Al escribir: resultados sencillos del buscador normal, con pausa de 350 ms entre letras. */
     fun escribirBusqueda(texto: String) {
         buscarJob?.cancel()
@@ -710,6 +813,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     fun buscarInteligente(texto: String) {
         val q = texto.trim()
         if (q.isEmpty()) return
+        recordarBusqueda(q)
         buscarJob?.cancel()
         _buscar.value = _buscar.value.copy(consulta = q, cargando = true, error = null)
         buscarJob = viewModelScope.launch {
@@ -938,6 +1042,8 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     fun bootstrap() {
         cargarCartera()
         buscarEventos()
+        // Para saber si hay puntos de venta que enseñar (Perfil y ficha esconden el enlace si no hay).
+        cargarPuntos()
     }
 
     fun cargarCartera() {

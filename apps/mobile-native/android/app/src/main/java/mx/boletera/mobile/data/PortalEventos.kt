@@ -19,6 +19,8 @@ data class EventoLista(
     val ciudad: String?,
     val capacidad: Int,
     val vendidos: Int,
+    /** Foto del evento (la misma que la cartelera); null si no tiene. */
+    val imagen: String? = null,
 ) {
     /** 0 a 1, para la barra de avance. */
     val avance: Float
@@ -48,6 +50,21 @@ data class ZonaResumen(
 ) {
     val avance: Float
         get() = if (capacidad <= 0) 0f else (vendidos.toFloat() / capacidad).coerceIn(0f, 1f)
+
+    val porcentaje: Int
+        get() = FormatoEquipo.porcentaje(vendidos, capacidad)
+
+    /** «Cielo 302» y «Cielo 313» son del grupo «Cielo»: se quita el número o la clave final. */
+    val grupo: String
+        get() = grupoDeZona(nombre)
+}
+
+private val CLAVE_FINAL = Regex("""\s+[A-Za-z]?\d+[A-Za-z]?$""")
+
+/** El nombre de la zona sin su número de sección («Platino 108» → «Platino»); sin número se queda igual. */
+internal fun grupoDeZona(nombre: String): String {
+    val limpio = nombre.trim().replace(CLAVE_FINAL, "").trim()
+    return limpio.ifBlank { nombre.trim() }
 }
 
 /** Ventas de un día (día de México, «2026-12-12»). */
@@ -91,6 +108,7 @@ data class ResumenEvento(
     val empieza: String?,
     val sede: String?,
     val ciudad: String?,
+    val imagen: String?,
     val totales: TotalesEvento,
     val zonas: List<ZonaResumen>,
     val dias: List<DiaVenta>,
@@ -126,6 +144,7 @@ internal fun parseEventos(raw: String): List<EventoLista> {
             ciudad = venue?.optStringOrNull("city"),
             capacidad = o.optInt("capacity", 0),
             vendidos = o.optInt("sold", 0),
+            imagen = o.optStringOrNull("image"),
         )
     }
 }
@@ -147,6 +166,7 @@ internal fun parseResumen(raw: String): ResumenEvento {
         empieza = ev.optStringOrNull("startsAt"),
         sede = venue?.optStringOrNull("name"),
         ciudad = venue?.optStringOrNull("city"),
+        imagen = ev.optStringOrNull("image"),
         totales = TotalesEvento(
             capacidad = t.optInt("capacity"),
             vendidos = t.optInt("sold"),
@@ -200,13 +220,21 @@ private const val SEIS_HORAS_MS = 6 * 60 * 60 * 1000L
 /**
  * Separa «próximos» (no terminados y que empezaron hace menos de 6 h o aún no empiezan)
  * de «pasados». Sin fecha entendible cuenta como próximo para no esconderlo.
+ * Los próximos van del más cercano al más lejano; los pasados, del más reciente al más viejo.
  */
-internal fun separarProximos(lista: List<EventoLista>, ahora: Long): Pair<List<EventoLista>, List<EventoLista>> {
+internal fun <T> separarPorFecha(
+    lista: List<T>,
+    ahora: Long,
+    empieza: (T) -> String?,
+    terminado: (T) -> Boolean,
+): Pair<List<T>, List<T>> {
     val (proximos, pasados) = lista.partition { e ->
-        val ms = FormatoEquipo.parseInstante(e.empieza)
-        !e.terminado && (ms == null || ms >= ahora - SEIS_HORAS_MS)
+        val ms = FormatoEquipo.parseInstante(empieza(e))
+        !terminado(e) && (ms == null || ms >= ahora - SEIS_HORAS_MS)
     }
-    // Los próximos, del más cercano al más lejano; los pasados, del más reciente al más viejo.
-    return proximos.sortedBy { FormatoEquipo.parseInstante(it.empieza) ?: Long.MAX_VALUE } to
-        pasados.sortedByDescending { FormatoEquipo.parseInstante(it.empieza) ?: 0L }
+    return proximos.sortedBy { FormatoEquipo.parseInstante(empieza(it)) ?: Long.MAX_VALUE } to
+        pasados.sortedByDescending { FormatoEquipo.parseInstante(empieza(it)) ?: 0L }
 }
+
+internal fun separarProximos(lista: List<EventoLista>, ahora: Long): Pair<List<EventoLista>, List<EventoLista>> =
+    separarPorFecha(lista, ahora, { it.empieza }, { it.terminado })

@@ -8,8 +8,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.*
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,10 +25,12 @@ import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.PromotorApi
 import mx.boletera.mobile.data.ResumenEvento
+import mx.boletera.mobile.data.ZonaResumen
 import mx.boletera.mobile.data.clasificarError
 import mx.boletera.mobile.data.eventShareUrl
 import mx.boletera.mobile.data.nombreArchivoVentas
-import mx.boletera.mobile.ui.Fuentes
+import mx.boletera.mobile.data.ritmoPromotor
+import mx.boletera.mobile.data.zonasOrdenadas
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.admin.Anillo
 import mx.boletera.mobile.ui.admin.BarraAvance
@@ -37,16 +40,24 @@ import mx.boletera.mobile.ui.admin.Carta
 import mx.boletera.mobile.ui.admin.Cifra
 import mx.boletera.mobile.ui.admin.Divisor
 import mx.boletera.mobile.ui.admin.Esqueleto
+import mx.boletera.mobile.ui.admin.FilaDato
 import mx.boletera.mobile.ui.admin.PullTodo
 import mx.boletera.mobile.ui.admin.Texto
+import mx.boletera.mobile.ui.admin.TituloSeccion
 import mx.boletera.mobile.ui.admin.VentasPorDia
+import mx.boletera.mobile.ui.admin.notaDeDinero
 import mx.boletera.mobile.ui.compartirTexto
+import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Radio
 
-private val VerdeClaro = Color(0xFF6FE0A8)
+/** Cuántas zonas se ven sin abrir la lista completa. */
+private const val ZONAS_VISIBLES = 5
 
 /**
- * Ventas del evento: avance de venta, ingreso, cada zona, ventas por día y los botones
- * «Ventas en Excel» y «Compartir». Se refresca solo cada 30 s y al jalar.
+ * Ventas del evento: avance de venta, ritmo, cada zona (la que más deja primero), ventas por día y los
+ * botones «Ventas en Excel» y «Compartir», cada uno de la mitad del ancho. Se refresca solo cada 30 s y al jalar.
  */
 @Composable
 internal fun VentasPantalla(
@@ -66,17 +77,18 @@ internal fun VentasPantalla(
                 .fillMaxSize()
                 .background(piel.fondo)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = Esp.Margen)
+                .padding(bottom = Esp.L),
+            verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             CargaVista(
                 carga = resumen,
                 alReintentar = { scope.launch { resumen.cargar(conIndicador = true) } },
                 esqueleto = {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Esqueleto(Modifier.fillMaxWidth().height(230.dp), RoundedCornerShape(24.dp), oscuro = true)
-                        Esqueleto(Modifier.fillMaxWidth().height(56.dp), RoundedCornerShape(16.dp))
-                        Esqueleto(Modifier.fillMaxWidth().height(150.dp), RoundedCornerShape(20.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+                        Esqueleto(Modifier.fillMaxWidth().height(232.dp), RoundedCornerShape(Radio.Tarjeta), oscuro = true)
+                        Esqueleto(Modifier.fillMaxWidth().height(56.dp), RoundedCornerShape(Radio.Boton))
+                        Esqueleto(Modifier.fillMaxWidth().height(152.dp), RoundedCornerShape(Radio.Tarjeta))
                     }
                 },
             ) { r -> ContenidoVentas(r, promotor, snackbar) }
@@ -88,124 +100,186 @@ internal fun VentasPantalla(
 private fun ContenidoVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: SnackbarHostState) {
     val piel = LocalPiel.current
     val t = r.totales
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val apagado = piel.sobreDestacado.copy(alpha = 0.78f)
+    Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
         // Tarjeta verde oscuro: anillo de % vendido, vendidos y aforo, ingreso
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(piel.destacado, RoundedCornerShape(24.dp))
-                .padding(20.dp),
+                .background(piel.destacado, RoundedCornerShape(Radio.Tarjeta))
+                .padding(Esp.L),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Anillo(
                     progreso = if (t.capacidad > 0) t.vendidos.toFloat() / t.capacidad else 0f,
-                    color = VerdeClaro,
+                    color = MentaPromotor,
                     pista = Color.White.copy(alpha = 0.16f),
-                    modifier = Modifier.size(116.dp),
+                    modifier = Modifier.size(120.dp),
                     grosor = 12.dp,
-                ) { Cifra("${t.porcentajeVendido} %", 28.sp, Color.White) }
-                Spacer(Modifier.width(18.dp))
+                ) { Cifra(FormatoEquipo.pctTexto(t.porcentajeVendido), 24.sp, Color.White) }
+                Spacer(Modifier.width(Esp.L - Esp.S))
                 Column(Modifier.weight(1f)) {
-                    Texto("Vendidos", color = piel.sobreDestacado.copy(alpha = 0.8f), tam = 14.sp)
-                    Cifra(FormatoEquipo.entero(t.vendidos), 38.sp, Color.White)
+                    Texto("Boletos vendidos", color = apagado, tam = 14.sp)
+                    Cifra(FormatoEquipo.entero(t.vendidos), 48.sp, Color.White)
                     Texto(
-                        "de ${FormatoEquipo.entero(t.capacidad)} boletos",
+                        "de ${FormatoEquipo.entero(t.capacidad)} del aforo",
                         color = piel.sobreDestacado,
                         tam = 14.sp,
                         tabular = true,
                     )
                     Texto(
                         "Disponibles ${FormatoEquipo.entero(t.disponibles)}",
-                        color = piel.sobreDestacado.copy(alpha = 0.8f),
-                        tam = 13.sp,
+                        color = apagado,
+                        tam = 14.sp,
                         tabular = true,
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Esp.M))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.16f)))
-            Spacer(Modifier.height(14.dp))
-            Texto("Ingreso de boletos", color = piel.sobreDestacado.copy(alpha = 0.8f), tam = 14.sp)
-            Cifra(FormatoEquipo.pesos(t.ingresoBoletos), 34.sp, Color.White)
+            Spacer(Modifier.height(Esp.M - 2.dp))
+            Texto("Ingreso de boletos", color = apagado, tam = 14.sp)
+            Cifra(if (t.ordenes == 0) "Sin órdenes" else FormatoEquipo.pesos(t.ingresoBoletos), 28.sp, Color.White)
+            notaDeDinero(r)?.let {
+                Texto(it, color = apagado, tam = 14.sp, modifier = Modifier.padding(top = Esp.Mini))
+            }
         }
+
+        RitmoDeVenta(r)
 
         AccionesDeVentas(r, promotor, snackbar)
 
-        // Por zona
-        Texto("Por zona", peso = FontWeight.SemiBold, tam = 17.sp)
-        if (r.zonas.isEmpty()) {
-            Carta { Texto("Este evento todavía no tiene zonas a la venta.", color = piel.tintaSuave) }
-        } else {
-            Carta {
-                r.zonas.forEachIndexed { i, z ->
-                    if (i > 0) Divisor(Modifier.padding(vertical = 12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Texto(z.nombre, peso = FontWeight.SemiBold, tam = 16.sp, maxLineas = 1)
-                            Texto(
-                                "${FormatoEquipo.pesos(z.precio)} c/u",
-                                color = piel.tintaSuave,
-                                tam = 13.sp,
-                                tabular = true,
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Texto(FormatoEquipo.pesos(z.ingreso), peso = FontWeight.Bold, tabular = true, maxLineas = 1)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    BarraAvance(z.avance, VerdePromotor)
-                    Spacer(Modifier.height(4.dp))
-                    Texto(
-                        "${FormatoEquipo.entero(z.vendidos)} de ${FormatoEquipo.entero(z.capacidad)} · " +
-                            "${FormatoEquipo.porcentaje(z.vendidos, z.capacidad)} %",
-                        color = piel.tintaSuave,
-                        tam = 12.sp,
-                        tabular = true,
-                    )
-                }
-            }
-        }
+        // Por zona: la que más deja, primero.
+        TituloSeccion("Por zona")
+        PorZona(r)
 
-        // Por día
-        Texto("Ventas por día", peso = FontWeight.SemiBold, tam = 17.sp)
+        TituloSeccion("Ventas por día")
         VentasPorDia(r, VerdePromotor)
-        Spacer(Modifier.height(8.dp))
     }
 }
 
-/** «Ventas en Excel» (baja el CSV a Descargas) y «Compartir» (el enlace público del evento). */
+/**
+ * Cómo va la venta: hoy contra ayer (en boletos, sin porcentaje: hoy todavía no termina), el promedio de la
+ * semana y, si sigue así, en cuántos días se acaba lo que falta.
+ */
+@Composable
+private fun RitmoDeVenta(r: ResumenEvento) {
+    val piel = LocalPiel.current
+    val ritmo = remember(r) { ritmoPromotor(r, System.currentTimeMillis()) }
+    val ahora = System.currentTimeMillis()
+    val cuando = FormatoEquipo.cuandoEmpieza(r.empieza, ahora)
+    Carta {
+        Texto("Ritmo de venta", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
+        FilaDato("Hoy, hasta ahora", FormatoEquipo.boletos(ritmo.boletosHoy), fuerte = true)
+        FilaDato("Ayer, todo el día", FormatoEquipo.boletos(ritmo.boletosAyer))
+        FilaDato(
+            "Promedio de los últimos 7 días",
+            if (ritmo.promedioSemana > 0.0) "${FormatoEquipo.entero(Math.round(ritmo.promedioSemana).toInt())} al día" else "Sin ventas",
+        )
+        if (ritmo.diasParaAgotar != null) {
+            Divisor()
+            Texto(
+                "Si sigue este ritmo, lo que falta se vende en ${cuantos(ritmo.diasParaAgotar, "día", "días")}" +
+                    (if (cuando.isNotBlank()) " (el evento es $cuando)." else "."),
+                tam = 14.sp,
+                color = piel.tintaSuave,
+                modifier = Modifier.padding(top = Esp.S),
+            )
+        }
+    }
+}
+
+private fun cuantos(n: Int, uno: String, varios: String) = if (n == 1) "1 $uno" else "$n $varios"
+
+@Composable
+private fun PorZona(r: ResumenEvento) {
+    val piel = LocalPiel.current
+    if (r.zonas.isEmpty()) {
+        Carta { Texto("Este evento todavía no tiene zonas a la venta.", color = piel.tintaSuave) }
+        return
+    }
+    val ordenadas = remember(r) { zonasOrdenadas(r.zonas) }
+    var todas by rememberSaveable(r.id) { mutableStateOf(false) }
+    val visibles = if (todas) ordenadas else ordenadas.take(ZONAS_VISIBLES)
+    Carta {
+        visibles.forEachIndexed { i, z ->
+            if (i > 0) Divisor(Modifier.padding(vertical = Esp.S + 4.dp))
+            FilaZona(z)
+        }
+        if (ordenadas.size > ZONAS_VISIBLES) {
+            Spacer(Modifier.height(Esp.S))
+            BotonBT(
+                if (todas) "Ver menos" else "Ver las ${ordenadas.size} zonas",
+                { todas = !todas },
+                estilo = EstiloBoton.Texto,
+            )
+        }
+    }
+}
+
+/** Una zona en dos renglones y su barra: nombre y %, barra, y «vendidos de aforo» con lo que dejó. */
+@Composable
+private fun FilaZona(z: ZonaResumen) {
+    val piel = LocalPiel.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Texto(z.nombre, Modifier.weight(1f).padding(end = Esp.S), peso = FontWeight.SemiBold, maxLineas = 1)
+        Texto(FormatoEquipo.pctTexto(z.porcentaje), peso = FontWeight.Bold, tabular = true, maxLineas = 1)
+    }
+    Spacer(Modifier.height(Esp.S))
+    BarraAvance(z.avance, VerdePromotor)
+    Spacer(Modifier.height(Esp.Mini))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Texto(
+            "${FormatoEquipo.entero(z.vendidos)} de ${FormatoEquipo.entero(z.capacidad)}",
+            color = piel.tintaSuave,
+            tam = 14.sp,
+            tabular = true,
+            maxLineas = 1,
+        )
+        Texto(
+            if (z.vendidos > 0 && z.ingreso <= 0.0) "Sin órdenes" else if (z.vendidos == 0) "–" else FormatoEquipo.pesos(z.ingreso),
+            color = piel.tintaSuave,
+            tam = 14.sp,
+            tabular = true,
+            maxLineas = 1,
+        )
+    }
+}
+
+/**
+ * «Ventas en Excel» (baja el CSV y abre la hoja de compartir: sirve en cualquier Android) y «Compartir»
+ * (el enlace público del evento). Los dos miden lo mismo.
+ */
 @Composable
 private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: SnackbarHostState) {
-    val piel = LocalPiel.current
     val contexto = LocalContext.current
     val scope = rememberCoroutineScope()
     var bajando by remember(r.id) { mutableStateOf(false) }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        Button(
-            onClick = {
-                if (bajando) return@Button
+    Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + 4.dp), modifier = Modifier.fillMaxWidth()) {
+        BotonBT(
+            "Ventas en Excel",
+            {
+                if (bajando) return@BotonBT
                 bajando = true
                 scope.launch {
                     try {
                         val bytes = promotor.ventasCsv(r.id)
-                        val archivo = guardarCsvEnDescargas(
+                        val archivo = guardarCsv(
                             contexto,
                             nombreArchivoVentas(r.slug ?: r.titulo, System.currentTimeMillis()),
                             bytes,
                         )
-                        val abrir = archivo.uri
-                        val res = snackbar.showSnackbar(
-                            message = "Listo: ${archivo.nombre} quedó en ${archivo.dondeQuedo}.",
-                            actionLabel = if (abrir != null) "Abrir" else null,
-                            duration = SnackbarDuration.Long,
-                        )
-                        if (res == SnackbarResult.ActionPerformed && abrir != null && !abrirCsv(contexto, abrir)) {
-                            snackbar.showSnackbar("No hay una app para abrir hojas de cálculo. Búscalo en Descargas.")
+                        bajando = false
+                        if (!compartirCsv(contexto, archivo)) {
+                            snackbar.showSnackbar("No hay una app para mandar el archivo. Quedó en ${archivo.dondeQuedo}.")
+                        } else if (archivo.dondeQuedo == "la carpeta Descargas") {
+                            snackbar.showSnackbar("${archivo.nombre} también quedó en Descargas.")
                         }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {
+                        bajando = false
                         val error = clasificarError(e)
                         snackbar.showSnackbar(
                             if (error is ErrorEquipo.SinSenal) "Sin señal. No se pudo bajar el archivo."
@@ -216,33 +290,24 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
                     }
                 }
             },
-            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = piel.acento, contentColor = piel.sobreAcento),
-        ) {
-            if (bajando) {
-                CircularProgressIndicator(Modifier.size(20.dp), color = piel.sobreAcento, strokeWidth = 2.dp)
-            } else {
-                Icon(Icons.Outlined.Download, contentDescription = null)
-            }
-            Spacer(Modifier.width(8.dp))
-            Text("Ventas en Excel", fontSize = 15.sp, fontFamily = Fuentes.Texto, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-        OutlinedButton(
-            onClick = {
+            Modifier.weight(1f),
+            icono = Icons.Outlined.Download,
+            cargando = bajando,
+            anchoCompleto = false,
+        )
+        BotonBT(
+            "Compartir",
+            {
                 val slug = r.slug
                 val cuando = FormatoEquipo.fechaEvento(r.empieza)
                 val texto = listOf(r.titulo, cuando, r.lugar).filter { it.isNotBlank() }.joinToString(" · ") +
                     (if (slug != null) "\n" + eventShareUrl(BuildConfig.WEB_BASE_URL, slug) else "")
                 compartirTexto(contexto, r.titulo, texto)
             },
-            modifier = Modifier.heightIn(min = 56.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = piel.tinta),
-        ) {
-            Icon(Icons.Outlined.Share, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Compartir", fontSize = 15.sp, fontFamily = Fuentes.Texto, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
+            Modifier.weight(1f),
+            estilo = EstiloBoton.Secundario,
+            icono = Icons.Outlined.Share,
+            anchoCompleto = false,
+        )
     }
 }

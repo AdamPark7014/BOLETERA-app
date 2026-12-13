@@ -3,6 +3,31 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 13-12-2026, 04:10 (México) · claude-code · app Android: taquilla y puerta, ronda 2 del capataz
+
+- Adam: arreglar lo que el capataz tachó en TAQUILLA y PUERTA de la app nativa (`REVISION-taquilla-puerta.md`, ronda 1).
+  Sin desplegar y sin commit (los hace la sesión que dirige). Android compila, 208 pruebas unitarias en verde; API 29
+  pruebas del módulo `access` en verde.
+- Taquilla: hoja «Retomaste el turno de …» (seguir o cerrar y abrir nuevo, ámbar si pasa de 12 h); dos paneles desde
+  840 dp, riel en teléfono acostado, barra de cobro anclada en vertical (`[− N +] [Efectivo|Tarjeta|Mixto] [Cobrar $X]`);
+  zonas por nivel con fichas y buscador de sección; desglose «$780 + cargo + IVA»; abrir turno con botón fijo y atajos
+  $0/$500/$1,000; cobro mixto, cortesía y código con PIN de gerente, retiro de efectivo y conteo por denominaciones;
+  entregar filtrado a la función del turno y «2 × lugar»; sonido y vibración con interruptor (tonos generados).
+- Puerta: lista del evento al teléfono, validación sin señal (lista descargada + duplicados locales), cola de escaneos
+  que se sincroniza al volver la señal (`data/PuertaSinRed.kt`), marco de lectura centrado con línea animada,
+  Entrada/Salida junto al pulgar con confirmación al cambiar de función, rechazo que no se cierra solo, destello,
+  historial de 20 escaneos, botón rojo desactivado para «Ya entró»/«Revendido», admisión manual con nombre precargado y
+  «Vi su identificación», En vivo con comas de millar, Elegir función con «Hoy / En curso».
+- API: `access.service.ts` compara el nombre de la admisión manual sin acentos (`access.names.ts` + prueba).
+- Límite honesto: sin señal NO se verifica la firma del QR, porque `GET access/events/:id/manifest` no entrega la clave
+  por boleto (el secreto maestro no sale del servidor). Se valida pertenencia, estado y duplicados, y la pantalla lo dice.
+  Si Adam autoriza entregar la clave por boleto, el validador ya la usa (`ValidadorLocal`, ventana actual y anterior).
+- Pendiente: impresión de corte/comprobante (no hay API de impresora desde Android), referencia de tarjeta (el API no
+  tiene campo; se guarda solo en el teléfono), hora de entrada de un boleto usado (el lookup no trae `usedAt`),
+  `getEventManifest` sin filtro por organización (anotado, no tocado), iOS, y la revisión a ojo del capataz.
+- Trampa del día: el emulador 5554 lo usan a la vez varias sesiones y la laptop se queda sin RAM; un guion que haga
+  `pm clear` o escriba texto pisa a otra sesión. Antes de capturar, revisar que no corra ningún `_bt-*.mjs`.
+
 ## 13-12-2026, 03:15 (México) · claude-code · capataz ronda 7 (web)
 
 - Adam: «debes de llegar a diez de diez en todo» y «haz el capataz aún más riguroso para que quede impecable».

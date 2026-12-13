@@ -19,7 +19,16 @@ import java.util.UUID
 sealed interface Cotizacion {
     data object Nada : Cotizacion
     data object Calculando : Cotizacion
-    data class Lista(val total: Double, val descuento: Double) : Cotizacion
+    data class Lista(
+        val total: Double,
+        val descuento: Double,
+        val subtotal: Double = total,
+        val cargos: Double = 0.0,
+        val impuestos: Double = 0.0,
+    ) : Cotizacion {
+        /** «$780.00 + cargo $120.00 + IVA $82.80»: de dónde sale el total. */
+        fun desglose(): String = desgloseDeTotal(subtotal, cargos, impuestos, descuento)
+    }
     data class Falla(val mensaje: String) : Cotizacion
 }
 
@@ -28,7 +37,7 @@ sealed interface Cotizacion {
  * no pierde la venta a medias ni el turno.
  */
 class TaquillaViewModel(
-    contexto: Context,
+    private val contexto: Context,
     apiClient: ApiClient,
     private val session: SessionStore,
 ) : ViewModel() {
@@ -53,7 +62,12 @@ class TaquillaViewModel(
         private set
     var errorAbrir by mutableStateOf<String?>(null)
         private set
-    var turnoRetomado by mutableStateOf(false)
+    /** Se llena cuando el servidor devolvió un turno que ya estaba abierto: hay que decírselo a la persona. */
+    var retomado by mutableStateOf<RetomadoInfo?>(null)
+        private set
+
+    /** «Cerrar y abrir uno nuevo» desde el aviso: la raíz lleva a Corte y abre el cierre. */
+    var cerrarRetomadoPendiente by mutableStateOf(false)
         private set
 
     /** Resultado del último corte: se enseña hasta que la persona lo cierra. */
@@ -77,6 +91,27 @@ class TaquillaViewModel(
     var cotizacion by mutableStateOf<Cotizacion>(Cotizacion.Nada)
         private set
 
+    /** Pago mixto: lo que tecleó la persona como efectivo (el resto va a la tarjeta). */
+    var efectivoMixtoTexto by mutableStateOf("")
+        private set
+
+    /** Cortesía autorizada por el gerente (motivo y PIN); null = venta normal. */
+    var cortesia by mutableStateOf<CortesiaAutorizada?>(null)
+        private set
+
+    /** Código de descuento ya autorizado y comprobado contra la cotización. */
+    var codigoPromo by mutableStateOf("")
+        private set
+    var hojaAutorizar by mutableStateOf<TipoAutorizacion?>(null)
+        private set
+    var verificandoPin by mutableStateOf(false)
+        private set
+    var errorAutorizar by mutableStateOf<String?>(null)
+        private set
+
+    /** Últimos 4 dígitos o número de autorización de la terminal. Solo queda en el teléfono (el API no lo guarda). */
+    var referenciaTarjeta by mutableStateOf("")
+
     var hojaCobro by mutableStateOf(false)
         private set
     var cobrando by mutableStateOf(false)
@@ -98,6 +133,9 @@ class TaquillaViewModel(
         private set
     var ordenPorEntregar by mutableStateOf<PosOrden?>(null)
         private set
+    /** Entregar solo lo del evento del turno (con «Ver todas» se abre a todo). */
+    var soloFuncionDelTurno by mutableStateOf(true)
+        private set
     var entregando by mutableStateOf(false)
         private set
     var errorEntrega by mutableStateOf<String?>(null)
@@ -115,6 +153,12 @@ class TaquillaViewModel(
     var errorCierre by mutableStateOf<String?>(null)
         private set
     var pedirPin by mutableStateOf(false)
+        private set
+    var hojaRetiro by mutableStateOf(false)
+        private set
+    var retirando by mutableStateOf(false)
+        private set
+    var errorRetiro by mutableStateOf<String?>(null)
         private set
 
     init {
@@ -146,9 +190,9 @@ class TaquillaViewModel(
                 val t = local.terminal(org) ?: api.abrirTerminal(org).also { local.guardarTerminal(org, it) }
                 terminal = t
                 val abierto = api.abrirTurno(t.id, userId, fondo)
-                val nuevo = PosTurnoLocal(abierto.sessionId, abierto.fondo)
+                val nuevo = PosTurnoLocal(abierto.sessionId, abierto.fondo, abierto.inicio)
                 local.guardarTurno(userId, nuevo)
-                turnoRetomado = abierto.retomado
+                retomado = if (abierto.retomado) RetomadoInfo(abierto.inicio, abierto.fondo) else null
                 cierreMostrado = null
                 turno = nuevo
                 cargarFunciones()
@@ -164,6 +208,21 @@ class TaquillaViewModel(
 
     fun limpiarErrorAbrir() {
         errorAbrir = null
+    }
+
+    /** «Seguir con este turno»: el aviso se cierra y la caja sigue como estaba. */
+    fun seguirConTurnoRetomado() {
+        retomado = null
+    }
+
+    /** «Cerrar ese turno y abrir uno nuevo»: se pasa al corte con el cierre (y su PIN) listo. */
+    fun cerrarTurnoRetomado() {
+        retomado = null
+        cerrarRetomadoPendiente = true
+    }
+
+    fun cierreRetomadoAtendido() {
+        cerrarRetomadoPendiente = false
     }
 
     // ───────────── Funciones ─────────────
@@ -211,6 +270,7 @@ class TaquillaViewModel(
         zonaId = vendibles.singleOrNull()?.id
         cantidad = 1
         tipos = emptyMap()
+        limpiarExtrasDeVenta()
         cotizar()
     }
 
@@ -219,7 +279,18 @@ class TaquillaViewModel(
         zonaId = id
         tipos = emptyMap()
         recortarCantidad()
+        // El código de descuento valía para la zona anterior: se vuelve a pedir.
+        codigoPromo = ""
         cotizar()
+    }
+
+    /** Cortesía, código y efectivo del mixto son de UNA venta: no pasan a la siguiente. */
+    private fun limpiarExtrasDeVenta() {
+        cortesia = null
+        codigoPromo = ""
+        efectivoMixtoTexto = ""
+        referenciaTarjeta = ""
+        errorAutorizar = null
     }
 
     fun cambiarCantidad(delta: Int) {
@@ -259,7 +330,99 @@ class TaquillaViewModel(
 
     fun elegirMetodo(m: MetodoPago) {
         metodo = m
+        if (m != MetodoPago.MIXTO) efectivoMixtoTexto = ""
     }
+
+    fun cambiarEfectivoMixto(texto: String) {
+        efectivoMixtoTexto = texto
+    }
+
+    // ───────────── Cortesía y código de descuento (piden PIN de gerente) ─────────────
+
+    fun pedirAutorizacion(tipo: TipoAutorizacion) {
+        errorAutorizar = null
+        hojaAutorizar = tipo
+    }
+
+    fun cancelarAutorizacion() {
+        if (verificandoPin) return
+        hojaAutorizar = null
+        errorAutorizar = null
+    }
+
+    fun quitarCortesia() {
+        cortesia = null
+    }
+
+    fun quitarCodigo() {
+        codigoPromo = ""
+        cotizar()
+    }
+
+    /** Comprueba el PIN en el servidor y, si es del gerente, deja la cortesía lista. */
+    fun autorizarCortesia(pin: String, motivo: String) {
+        verificarPinYSeguir(pin) {
+            cortesia = CortesiaAutorizada(motivo.trim().ifBlank { "house" }, pin)
+            hojaAutorizar = null
+        }
+    }
+
+    /** PIN del gerente y después el código: solo se queda si el servidor lo acepta y da descuento. */
+    fun autorizarCodigo(pin: String, codigo: String) {
+        val f = funcionId ?: return
+        val z = zonaId ?: return
+        val limpio = codigo.trim().uppercase()
+        if (limpio.isBlank()) {
+            errorAutorizar = "Escribe el código de descuento."
+            return
+        }
+        verificarPinYSeguir(pin) {
+            val q = api.cotizar(f, z, cantidad, tipos, limpio)
+            if (redondear2(q.discount) <= 0.004) {
+                errorAutorizar = "Ese código no da descuento en esta venta."
+            } else {
+                codigoPromo = limpio
+                cotizacion = cotizacionDe(q)
+                hojaAutorizar = null
+            }
+        }
+    }
+
+    private fun verificarPinYSeguir(pin: String, siguiente: suspend () -> Unit) {
+        if (verificandoPin) return
+        val org = organizationId
+        if (org.isNullOrBlank() || pin.isBlank()) {
+            errorAutorizar = "Escribe el PIN del gerente."
+            return
+        }
+        verificandoPin = true
+        errorAutorizar = null
+        viewModelScope.launch {
+            try {
+                api.verificarPin(org, pin)
+                siguiente()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                errorAutorizar = when {
+                    e.code == 403 -> "PIN de gerente incorrecto."
+                    else -> avisoDe(e, "No se pudo comprobar. Inténtalo de nuevo.").mensaje
+                }
+            } catch (e: Throwable) {
+                errorAutorizar = avisoDe(e, "No se pudo comprobar. Inténtalo de nuevo.").mensaje
+            } finally {
+                verificandoPin = false
+            }
+        }
+    }
+
+    private fun cotizacionDe(q: CartQuote) = Cotizacion.Lista(
+        total = redondear2(q.total),
+        descuento = redondear2(q.discount),
+        subtotal = redondear2(q.subtotal),
+        cargos = redondear2(q.fees),
+        impuestos = redondear2(q.taxes),
+    )
 
     /** Aviso en español si la elección de descuentos no vale (el servidor sigue mandando). */
     fun avisoDeTipos(): String? {
@@ -286,8 +449,8 @@ class TaquillaViewModel(
         cotizarJob = viewModelScope.launch {
             delay(180) // si toca varias veces el +, solo se pregunta la última
             try {
-                val q = api.cotizar(f, z, n, seleccion)
-                cotizacion = Cotizacion.Lista(redondear2(q.total), redondear2(q.discount))
+                val q = api.cotizar(f, z, n, seleccion, codigoPromo)
+                cotizacion = cotizacionDe(q)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -302,7 +465,33 @@ class TaquillaViewModel(
     fun ventaActual(): PosVenta? {
         val f = funcionId ?: return null
         val z = zonaId ?: return null
-        return PosVenta(f, z, cantidad, metodo, tipos)
+        val total = totalVenta()
+        val efectivo = if (metodo == MetodoPago.MIXTO && total != null) efectivoDeMixto(total, efectivoMixtoTexto) else null
+        val c = cortesia
+        return PosVenta(
+            eventId = f,
+            offerId = z,
+            cantidad = cantidad,
+            metodo = metodo,
+            tipos = tipos,
+            efectivoMixto = efectivo,
+            cortesia = c != null,
+            motivoCortesia = c?.motivo.orEmpty(),
+            pinGerente = c?.pin.orEmpty(),
+            codigoPromo = if (c == null) codigoPromo else "",
+        )
+    }
+
+    /** ¿Se puede cobrar así? Mixto necesita las dos partes; si no, se dice qué falta. */
+    fun faltaParaCobrar(): String? {
+        val total = totalVenta() ?: return null
+        if (cortesia != null) return null
+        if (metodo == MetodoPago.MIXTO) {
+            val efectivo = efectivoDeMixto(total, efectivoMixtoTexto)
+            if (efectivo <= 0.004) return "Escribe cuánto paga en efectivo."
+            if (efectivo >= total - 0.004) return "Si todo es efectivo, elige Efectivo."
+        }
+        return null
     }
 
     fun abrirCobro() {
@@ -328,9 +517,20 @@ class TaquillaViewModel(
         val total = totalVenta() ?: return
         val t = terminal ?: return
         val s = turno ?: return
-        val cambio = if (venta.metodo == MetodoPago.EFECTIVO) calcularCambio(total, recibidoTexto) else null
+        // Efectivo: contra el total. Mixto: contra la parte que se paga en efectivo. Tarjeta y cortesía: sin cambio.
+        val aCobrarEnEfectivo = when {
+            venta.cortesia -> null
+            venta.metodo == MetodoPago.EFECTIVO -> total
+            venta.metodo == MetodoPago.MIXTO -> venta.efectivoMixto
+            else -> null
+        }
+        val cambio = aCobrarEnEfectivo?.let { calcularCambio(it, recibidoTexto) }
         if (cambio != null && !cambio.suficiente) {
-            errorCobro = "Falta ${dinero(cambio.falta)} para cubrir el total."
+            errorCobro = "Falta ${dinero(cambio.falta)} para cubrir el efectivo."
+            return
+        }
+        faltaParaCobrar()?.let {
+            errorCobro = it
             return
         }
         val firma = venta.firma()
@@ -338,6 +538,7 @@ class TaquillaViewModel(
             ?: UUID.randomUUID().toString().also { intento = firma to it }
         cobrando = true
         errorCobro = null
+        val referencia = referenciaTarjeta.trim()
         viewModelScope.launch {
             try {
                 val cobro = api.cobrar(
@@ -348,20 +549,31 @@ class TaquillaViewModel(
                     clientSaleId = clientSaleId,
                     recibido = cambio?.recibido,
                     cambio = cambio?.cambio,
+                    total = total,
                 )
                 intento = null
-                // El cambio se calcula con el total que cobró el servidor, no con el estimado.
-                val cambioFinal = if (venta.metodo == MetodoPago.EFECTIVO) {
-                    calcularCambio(cobro.total, cambio?.recibido?.toString().orEmpty())
-                } else null
+                // El cambio se calcula con lo que cobró el servidor, no con el estimado.
+                val cambioFinal = when {
+                    venta.cortesia -> null
+                    venta.metodo == MetodoPago.EFECTIVO -> calcularCambio(cobro.total, cambio?.recibido?.toString().orEmpty())
+                    venta.metodo == MetodoPago.MIXTO -> cambio
+                    else -> null
+                }
+                if (referencia.isNotBlank() && venta.metodo != MetodoPago.EFECTIVO && !venta.cortesia) {
+                    local.guardarReferencia(cobro.orderId, referencia)
+                }
                 exito = ExitoVenta(
                     cobro = cobro,
                     metodo = venta.metodo,
                     recibido = cambioFinal?.recibido,
                     cambio = cambioFinal?.cambio,
                     totalCambioDistinto = cobro.total > 0 && Math.abs(cobro.total - total) > 0.009,
+                    cortesia = venta.cortesia,
+                    efectivoMixto = venta.efectivoMixto,
+                    referencia = referencia.takeIf { it.isNotBlank() && venta.metodo != MetodoPago.EFECTIVO && !venta.cortesia },
                 )
                 hojaCobro = false
+                Retroalimentacion.cobroListo(contexto)
                 cargarFunciones()
             } catch (e: CancellationException) {
                 throw e
@@ -370,6 +582,7 @@ class TaquillaViewModel(
                 errorCobro = if (err.sinSenal) {
                     "Sin señal. No sabemos si llegó el cobro: toca «Cobrar» otra vez, no se cobra doble."
                 } else err.mensaje
+                Retroalimentacion.fallo(contexto)
             } finally {
                 cobrando = false
             }
@@ -381,6 +594,7 @@ class TaquillaViewModel(
         exito = null
         cantidad = 1
         tipos = emptyMap()
+        limpiarExtrasDeVenta()
         recortarCantidad()
         cotizar()
     }
@@ -401,6 +615,16 @@ class TaquillaViewModel(
                 ordenes = CargaPersonal.Falla(avisoDe(e, "No se pudo buscar. Inténtalo de nuevo."))
             }
         }
+    }
+
+    fun cambiarFiltroDeEntrega(soloLaDelTurno: Boolean) {
+        soloFuncionDelTurno = soloLaDelTurno
+    }
+
+    /** Órdenes a mostrar: del evento del turno si el filtro está puesto; sin entregar primero. */
+    fun ordenesVisibles(todas: List<PosOrden>): List<PosOrden> {
+        val filtradas = if (soloFuncionDelTurno) ordenesDeLaFuncion(todas, funcionActual()?.titulo) else todas
+        return ordenesSinEntregarPrimero(filtradas)
     }
 
     fun pedirEntrega(orden: PosOrden) {
@@ -462,6 +686,46 @@ class TaquillaViewModel(
         }
     }
 
+    /** Referencia de tarjeta que tecleó la persona en esta venta (solo vive en este teléfono). */
+    fun referenciaDe(orderId: String): String? = local.referencia(orderId)
+
+    fun abrirRetiro() {
+        errorRetiro = null
+        hojaRetiro = true
+    }
+
+    fun cancelarRetiro() {
+        if (retirando) return
+        hojaRetiro = false
+        errorRetiro = null
+    }
+
+    /** Saca efectivo de la caja a media jornada. Siempre con el PIN del gerente; el corte se actualiza solo. */
+    fun retirar(monto: Double, nota: String, pin: String) {
+        val s = turno ?: return
+        if (retirando) return
+        if (pin.isBlank()) {
+            errorRetiro = "Escribe el PIN del gerente."
+            return
+        }
+        retirando = true
+        errorRetiro = null
+        viewModelScope.launch {
+            try {
+                resumen = CargaPersonal.Listo(api.retirar(s.sessionId, userId, monto, nota, pin))
+                hojaRetiro = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                errorRetiro = if (e.code == 403) "PIN de gerente incorrecto." else avisoDe(e, "No se pudo registrar el retiro.").mensaje
+            } catch (e: Throwable) {
+                errorRetiro = avisoDe(e, "No se pudo registrar el retiro.").mensaje
+            } finally {
+                retirando = false
+            }
+        }
+    }
+
     fun abrirCierre() {
         errorCierre = null
         pedirPin = false
@@ -498,6 +762,7 @@ class TaquillaViewModel(
                 cotizacion = Cotizacion.Nada
                 zonaId = null
                 funcionId = null
+                limpiarExtrasDeVenta()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
@@ -544,4 +809,16 @@ data class ExitoVenta(
     val cambio: Double?,
     /** El servidor cobró distinto a lo estimado: se avisa para revisar el cambio. */
     val totalCambioDistinto: Boolean,
+    val cortesia: Boolean = false,
+    /** Mixto: la parte que se cobró en efectivo (el resto fue con tarjeta). */
+    val efectivoMixto: Double? = null,
+    /** Referencia que tecleó la persona (últimos 4 o autorización); no viaja al servidor. */
+    val referencia: String? = null,
 )
+
+/** Lo que se le dice a la persona cuando el servidor le devolvió un turno que ya estaba abierto. */
+data class RetomadoInfo(val inicio: String?, val fondo: Double)
+
+data class CortesiaAutorizada(val motivo: String, val pin: String)
+
+enum class TipoAutorizacion { CORTESIA, CODIGO }

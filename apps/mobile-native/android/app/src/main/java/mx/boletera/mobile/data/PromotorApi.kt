@@ -36,3 +36,32 @@ fun nombreArchivoVentas(slug: String?, ahora: Long): String {
     val fecha = FormatoEquipo.fechaIsoDelDiaMx(ahora)
     return "ventas-$limpio-$fecha.csv"
 }
+
+/**
+ * El ritmo de venta de un evento para el promotor, calculado de las ventas por día que ya manda el API
+ * (no hay otra llamada). Hoy y ayer son boletos por orden del día de México; hoy es parcial y por eso NO
+ * se compara en porcentaje contra un ayer completo: se enseñan los dos números y el promedio.
+ */
+data class RitmoPromotor(
+    val boletosHoy: Int,
+    val boletosAyer: Int,
+    /** Boletos por día en los 7 días anteriores a hoy (los días sin venta cuentan cero). */
+    val promedioSemana: Double,
+    /** Días que tardaría en vender lo que falta si sigue el promedio; null si no hay promedio o no falta nada. */
+    val diasParaAgotar: Int?,
+)
+
+fun ritmoPromotor(r: ResumenEvento, ahora: Long): RitmoPromotor {
+    val hoy = FormatoEquipo.fechaIsoDelDiaMx(ahora)
+    val ayer = FormatoEquipo.fechaIsoDelDiaMx(FormatoEquipo.mismaHoraHaceMx(ahora, 1))
+    val semana = (1..7).map { FormatoEquipo.fechaIsoDelDiaMx(FormatoEquipo.mismaHoraHaceMx(ahora, it)) }.toSet()
+    val porDia = r.dias.associateBy { it.dia.take(10) }
+    val promedio = semana.sumOf { porDia[it]?.boletos ?: 0 } / 7.0
+    val faltan = r.totales.disponibles
+    val dias = if (promedio > 0.0 && faltan > 0) Math.ceil(faltan / promedio).toInt() else null
+    return RitmoPromotor(porDia[hoy]?.boletos ?: 0, porDia[ayer]?.boletos ?: 0, promedio, dias)
+}
+
+/** Las zonas del promotor: lo que más dinero deja primero; a igualdad, las más vendidas. */
+fun zonasOrdenadas(zonas: List<ZonaResumen>): List<ZonaResumen> =
+    zonas.sortedWith(compareByDescending<ZonaResumen> { it.ingreso }.thenByDescending { it.vendidos }.thenBy { it.nombre })

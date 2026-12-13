@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Archivos que la app comparte con otras apps (el CSV de ventas del promotor). Solo esta carpeta del caché. -->
+<paths>
+    <cache-path name="exportes" path="exportes/" />
+</paths>

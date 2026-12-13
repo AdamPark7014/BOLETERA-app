@@ -8,6 +8,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -17,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,21 +43,29 @@ internal fun CorteScreen(vm: TaquillaViewModel) {
         is CargaPersonal.Listo -> ResumenDelTurno(vm, r.datos)
     }
     if (vm.hojaCierre) (vm.resumen as? CargaPersonal.Listo)?.datos?.let { HojaDeCierre(vm, it) }
+    if (vm.hojaRetiro) HojaDeRetiro(vm)
 }
 
 @Composable
 private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen) {
     val piel = LocalPiel.current
+    val inicio = r.inicio ?: vm.turno?.inicio
+    val largo = turnoDemasiadoLargo(inicio)
+    // En tablet el corte no se estira de lado a lado: ancho máximo y centrado.
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
         Modifier
-            .fillMaxSize()
+            .widthIn(max = 720.dp)
+            .fillMaxHeight()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // «Turno desde las 11:22» si es de hoy; con fecha si no. Ámbar cuando lleva más de 12 horas.
             Texto(
-                "Turno desde las ${horaCorta(r.inicio).ifBlank { "—" }}",
-                color = piel.tintaSuave,
+                etiquetaDeTurno(inicio) + if (largo) " · más de $HORAS_TURNO_LARGO h" else "",
+                color = if (largo || !esDeHoyEnMexico(inicio)) piel.aviso else piel.tintaSuave,
+                peso = if (largo) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.weight(1f),
             )
             Box(
@@ -103,7 +112,7 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Texto(v.folio, peso = FontWeight.SemiBold)
+                        Texto(v.folio, peso = FontWeight.SemiBold, maxLineas = 1)
                         Texto(
                             listOfNotNull(
                                 horaCorta(v.creada).takeIf { it.isNotBlank() },
@@ -114,9 +123,10 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen) {
                                     v.metodo == "CASH" -> "Efectivo"
                                     else -> null
                                 },
+                                vm.referenciaDe(v.orderId)?.let { "ref. $it" },
                             ).joinToString(" · "),
                             color = piel.tintaSuave,
-                            maxLineas = 1,
+                            maxLineas = 2,
                         )
                     }
                     Monto(dinero(v.total), tamano = 22.sp)
@@ -125,24 +135,31 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen) {
         }
 
         Spacer(Modifier.height(20.dp))
+        // «Retirar efectivo» saca dinero de la caja a media jornada (pide el PIN del gerente).
+        BotonContorno("Retirar efectivo de la caja", onClick = vm::abrirRetiro, icono = Icons.Outlined.Savings, color = ColorCorte)
+        Spacer(Modifier.height(10.dp))
+        // Verde sólido y con letra oscura: es una acción principal, no se debe ver apagada.
         BotonGrande(
             "Cerrar turno",
             onClick = vm::abrirCierre,
-            fondo = piel.destacado,
-            tinta = piel.acento,
+            fondo = ColorCorte,
+            tinta = piel.sobreAcento,
             alto = AlturaBotonPrincipal,
         )
         Spacer(Modifier.height(12.dp))
     }
+    }
 }
 
-/** Cierre: cuenta el efectivo, ve la diferencia y, si es grande, el PIN del gerente. */
+/** Cierre: cuenta el efectivo (en un total o por billetes y monedas), ve la diferencia y, si es grande, el PIN del gerente. */
 @Composable
 private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
     val piel = LocalPiel.current
     var contadoTexto by rememberSaveable { mutableStateOf("") }
     var pin by rememberSaveable { mutableStateOf("") }
-    val contado = montoDeTexto(contadoTexto)
+    var porBilletes by rememberSaveable { mutableStateOf(false) }
+    val conteo = remember { mutableStateMapOf<Double, Int>() }
+    val contado = if (porBilletes) totalDeDenominaciones(conteo).takeIf { conteo.values.any { it > 0 } } else montoDeTexto(contadoTexto)
     val diferencia = if (contado == null) 0.0 else redondear2(contado - r.efectivoEsperado)
     val pidePin = contado != null && vm.cierreNecesitaPin(contado)
     val listo = contado != null && (!pidePin || pin.isNotBlank())
@@ -150,9 +167,39 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
     HojaInferior(onCerrar = vm::cancelarCierre) {
         Texto("Cerrar turno", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
         FilaMonto("Debe haber en caja", dinero(r.efectivoEsperado))
-        FilaMonto("Efectivo contado", if (contadoTexto.isEmpty()) "$0" else "$" + contadoTexto, color = piel.acento, grande = true)
-        Spacer(Modifier.height(8.dp))
-        TecladoNumerico(onTecla = { contadoTexto = teclear(contadoTexto, it) })
+        FilaMonto(
+            "Efectivo contado",
+            if (porBilletes) dinero(contado ?: 0.0) else montoTecleado(contadoTexto),
+            color = piel.acento,
+            grande = true,
+        )
+        Spacer(Modifier.height(6.dp))
+        BotonContorno(
+            if (porBilletes) "Teclear el total" else "Contar por billetes y monedas",
+            onClick = { porBilletes = !porBilletes },
+            color = ColorCorte,
+        )
+        Spacer(Modifier.height(10.dp))
+        if (porBilletes) {
+            DENOMINACIONES.forEach { valor ->
+                val n = conteo[valor] ?: 0
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Monto(billete(valor), tamano = 26.sp, color = piel.tinta, modifier = Modifier.weight(1f))
+                    Contador(
+                        valor = n,
+                        onMenos = { conteo[valor] = maxOf(0, n - 1) },
+                        onMas = { conteo[valor] = n + 1 },
+                        puedeBajar = n > 0,
+                        puedeSubir = n < 999,
+                        compacto = true,
+                        color = ColorCorte,
+                        modifier = Modifier.width(190.dp),
+                    )
+                }
+            }
+        } else {
+            TecladoNumerico(onTecla = { contadoTexto = teclear(contadoTexto, it) }, alturaTecla = 56.dp)
+        }
 
         if (contado != null) {
             Spacer(Modifier.height(12.dp))
@@ -166,22 +213,7 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
             Spacer(Modifier.height(8.dp))
             Texto("Con esta diferencia el cierre pide el PIN de tu gerente.", color = piel.aviso)
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = pin,
-                onValueChange = { pin = it.filter(Char::isDigit).take(8) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = AlturaBoton),
-                placeholder = { Texto("PIN de gerente", color = piel.tintaSuave) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                textStyle = TextStyle(color = piel.tinta, fontSize = 22.sp),
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ColorCorte,
-                    unfocusedBorderColor = piel.borde,
-                    cursorColor = ColorCorte,
-                ),
-            )
+            CampoPin(pin) { pin = it }
         }
         vm.errorCierre?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(top = 10.dp)) }
         Spacer(Modifier.height(14.dp))
@@ -196,5 +228,62 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
         )
         Spacer(Modifier.height(10.dp))
         BotonContorno("Cancelar", vm::cancelarCierre, habilitado = !vm.cerrando)
+    }
+}
+
+@Composable
+private fun CampoPin(pin: String, onCambio: (String) -> Unit) {
+    val piel = LocalPiel.current
+    OutlinedTextField(
+        value = pin,
+        onValueChange = { onCambio(it.filter(Char::isDigit).take(8)) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = AlturaBoton),
+        placeholder = { Texto("PIN de gerente", color = piel.tintaSuave) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        textStyle = TextStyle(color = piel.tinta, fontSize = 22.sp),
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = ColorCorte,
+            unfocusedBorderColor = piel.borde,
+            cursorColor = ColorCorte,
+        ),
+    )
+}
+
+/** Retiro de efectivo a media jornada (por ejemplo, llevar billetes grandes a resguardo). Siempre con PIN. */
+@Composable
+private fun HojaDeRetiro(vm: TaquillaViewModel) {
+    val piel = LocalPiel.current
+    var montoTexto by rememberSaveable { mutableStateOf("") }
+    var nota by rememberSaveable { mutableStateOf("") }
+    var pin by rememberSaveable { mutableStateOf("") }
+    val monto = montoDeTexto(montoTexto)
+    val listo = monto != null && monto > 0 && pin.isNotBlank()
+
+    HojaInferior(onCerrar = vm::cancelarRetiro) {
+        Texto("Retirar efectivo", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+        Texto("Queda en el corte del turno y baja el efectivo que debe haber en caja.", color = piel.tintaSuave)
+        Spacer(Modifier.height(8.dp))
+        FilaMonto("Monto a retirar", montoTecleado(montoTexto), color = piel.acento, grande = true)
+        TecladoNumerico(onTecla = { montoTexto = teclear(montoTexto, it) }, alturaTecla = 56.dp)
+        Spacer(Modifier.height(10.dp))
+        CampoDeAutorizacion(nota, { nota = it.take(80) }, "Nota (opcional)", KeyboardType.Text)
+        Spacer(Modifier.height(10.dp))
+        CampoPin(pin) { pin = it }
+        vm.errorRetiro?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(top = 10.dp)) }
+        Spacer(Modifier.height(14.dp))
+        BotonGrande(
+            "Registrar retiro",
+            onClick = { monto?.let { vm.retirar(it, nota, pin) } },
+            habilitado = listo,
+            cargando = vm.retirando,
+            fondo = ColorCorte,
+            tinta = piel.sobreAcento,
+            alto = AlturaBotonPrincipal,
+        )
+        Spacer(Modifier.height(10.dp))
+        BotonContorno("Cancelar", vm::cancelarRetiro, habilitado = !vm.retirando)
     }
 }

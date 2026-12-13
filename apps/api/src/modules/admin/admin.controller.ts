@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -12,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PermissionKey } from '@boletera/shared';
+import { OrderStatus, SalesChannel } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequirePermissions } from '../auth/permissions.decorator';
 import { PermissionsGuard } from '../auth/permissions.guard';
@@ -48,10 +50,42 @@ export class AdminController {
     return this.admin.platformOverview(req.user.organizationId!);
   }
 
+  /**
+   * Lista de órdenes con filtros (la app móvil y el buscador de soporte). Sin parámetros responde
+   * lo mismo que antes: las 50 más recientes. `status` y `channel` deben ser valores del enum.
+   */
   @Get('orders')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
-  orders(@Request() req: { user: { organizationId?: string } }) {
-    return this.admin.listOrders(req.user.organizationId!);
+  orders(
+    @Request() req: { user: { organizationId?: string } },
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+    @Query('channel') channel?: string,
+    @Query('eventId') eventId?: string,
+    @Query('offerId') offerId?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string
+  ) {
+    if (status && !(status in OrderStatus)) {
+      throw new BadRequestException('status inválido');
+    }
+    if (channel && !(channel in SalesChannel)) {
+      throw new BadRequestException('channel inválido');
+    }
+    const parsedLimit = limit ? Number.parseInt(limit, 10) : undefined;
+    return this.admin.listOrders(req.user.organizationId!, {
+      search,
+      status: status as OrderStatus | undefined,
+      channel: channel as SalesChannel | undefined,
+      eventId,
+      offerId,
+      from,
+      to,
+      cursor,
+      limit: Number.isFinite(parsedLimit) ? parsedLimit : undefined,
+    });
   }
 
   @Get('orders/:id')

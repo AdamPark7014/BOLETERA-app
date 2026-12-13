@@ -28,6 +28,8 @@ import mx.boletera.mobile.ui.admin.Esqueleto
 import mx.boletera.mobile.ui.admin.EstadoVacio
 import mx.boletera.mobile.ui.admin.PullTodo
 import mx.boletera.mobile.ui.admin.Texto
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Radio
 
 /**
  * Entradas: cuántas personas ya pasaron por la puerta y cuántas entraron en la última hora.
@@ -47,16 +49,17 @@ internal fun EntradasPantalla(resumen: Carga<ResumenEvento>) {
                 .fillMaxSize()
                 .background(piel.fondo)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = Esp.Margen)
+                .padding(bottom = Esp.L),
+            verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             CargaVista(
                 carga = resumen,
                 alReintentar = { scope.launch { resumen.cargar(conIndicador = true) } },
                 esqueleto = {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Esqueleto(Modifier.fillMaxWidth().height(250.dp), RoundedCornerShape(24.dp), oscuro = true)
-                        Esqueleto(Modifier.fillMaxWidth().height(96.dp), RoundedCornerShape(20.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+                        Esqueleto(Modifier.fillMaxWidth().height(264.dp), RoundedCornerShape(Radio.Tarjeta), oscuro = true)
+                        Esqueleto(Modifier.fillMaxWidth().height(96.dp), RoundedCornerShape(Radio.Tarjeta))
                     }
                 },
             ) { r -> ContenidoEntradas(r) }
@@ -74,23 +77,23 @@ private fun ContenidoEntradas(r: ResumenEvento) {
                 icono = Icons.Outlined.ConfirmationNumber,
                 titulo = "Todavía no hay boletos vendidos",
                 frase = "Cuando se venda el primero, aquí verás cuántas personas van entrando.",
-                color = AzulEntradas,
+                color = VerdePromotor,
             )
         }
         return
     }
     val porEntrar = (t.vendidos - t.adentro).coerceAtLeast(0)
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(piel.destacado, RoundedCornerShape(24.dp))
-                .padding(vertical = 24.dp, horizontal = 20.dp),
+                .background(piel.destacado, RoundedCornerShape(Radio.Tarjeta))
+                .padding(vertical = Esp.L, horizontal = Esp.L),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Anillo(
                 progreso = t.adentro.toFloat() / t.vendidos,
-                color = Color(0xFF7CC0F5),
+                color = MentaPromotor,
                 pista = Color.White.copy(alpha = 0.16f),
                 modifier = Modifier.size(176.dp),
                 grosor = 14.dp,
@@ -100,31 +103,21 @@ private fun ContenidoEntradas(r: ResumenEvento) {
                     Texto("personas dentro", color = piel.sobreDestacado, tam = 14.sp)
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(Esp.M))
             Texto(
-                "${FormatoEquipo.porcentaje(t.adentro, t.vendidos)} % de los ${FormatoEquipo.entero(t.vendidos)} boletos vendidos",
+                "${FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(t.adentro, t.vendidos))} de los ${FormatoEquipo.entero(t.vendidos)} boletos vendidos",
                 color = piel.sobreDestacado,
                 tam = 14.sp,
                 tabular = true,
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Dato("Última hora", "+${FormatoEquipo.entero(t.adentroUltimaHora)}", AzulEntradas, Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
+            Dato("Última hora", "+${FormatoEquipo.entero(t.adentroUltimaHora)}", VerdePromotor, Modifier.weight(1f))
             Dato("Por entrar", FormatoEquipo.entero(porEntrar), piel.tinta, Modifier.weight(1f))
         }
         if (t.adentro == 0) {
-            Texto(
-                "Todavía no entra nadie. Verás aquí el conteo conforme escaneen los boletos en la puerta.",
-                color = piel.tintaSuave,
-                tam = 14.sp,
-            )
-        } else {
-            Texto(
-                "Cuenta los boletos ya escaneados en la puerta. Se actualiza solo cada 30 segundos.",
-                color = piel.tintaSuave,
-                tam = 13.sp,
-            )
+            Texto("Todavía no entra nadie.", color = piel.tintaSuave, tam = 14.sp)
         }
     }
 }
@@ -134,6 +127,6 @@ private fun Dato(etiqueta: String, valor: String, color: Color, modifier: Modifi
     val piel = LocalPiel.current
     Carta(modifier = modifier) {
         Texto(etiqueta, color = piel.tintaSuave, tam = 14.sp)
-        Cifra(valor, 36.sp, color, peso = FontWeight.Bold)
+        Cifra(valor, 28.sp, color, peso = FontWeight.Bold)
     }
 }

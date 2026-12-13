@@ -176,6 +176,91 @@ class PromotorApiTest {
     }
 
     @Test
+    fun hoyMananaYEnNDiasSeCuentanPorFechaDeMexicoNoPorBloquesDe24Horas() {
+        // 12-dic 21:00 en México (13-dic 03:00 UTC).
+        val noche = FormatoEquipo.parseInstante("2026-12-13T03:00:00.000Z")!!
+        // El evento es hoy 12-dic a las 20:00 de México (02:00 UTC del 13): «hoy», no «ayer» ni «en 0 días».
+        assertEquals("hoy", FormatoEquipo.cuandoEmpieza("2026-12-13T02:00:00.000Z", noche))
+        // Mañana 13-dic a las 20:00 de México: faltan 23 horas pero es «mañana».
+        assertEquals("mañana", FormatoEquipo.cuandoEmpieza("2026-12-14T02:00:00.000Z", noche))
+        assertEquals("en 2 días", FormatoEquipo.cuandoEmpieza("2026-12-15T02:00:00.000Z", noche))
+        // De madrugada (01:00 en México del 12-dic) el evento de las 20:00 del mismo día ya es «hoy».
+        val madrugada = FormatoEquipo.parseInstante("2026-12-12T07:00:00.000Z")!!
+        assertEquals("hoy", FormatoEquipo.cuandoEmpieza("2026-12-13T02:00:00.000Z", madrugada))
+        assertEquals("ayer", FormatoEquipo.cuandoEmpieza("2026-12-12T02:00:00.000Z", noche))
+        assertEquals("hace 3 días", FormatoEquipo.cuandoEmpieza(-3))
+        assertEquals("", FormatoEquipo.cuandoEmpieza(null, noche))
+    }
+
+    @Test
+    fun elDineroLlevaCentavosSoloCuandoLosHay() {
+        assertEquals("$1,600", FormatoEquipo.pesos(1600.0))
+        assertEquals("$1,234.50", FormatoEquipo.pesos(1234.5))
+        assertEquals("$0", FormatoEquipo.pesos(0.0))
+        assertEquals("$1,600.00", FormatoEquipo.pesos(1600.0, 2))
+    }
+
+    @Test
+    fun laFechaYElDiaDeLaSemanaSonLosDeMexico() {
+        val noche = FormatoEquipo.parseInstante("2026-12-13T03:00:00.000Z")!!
+        assertEquals("sábado", FormatoEquipo.nombreDiaMx(noche))
+        assertEquals("sábado 12 de diciembre", FormatoEquipo.fechaLargaMx(noche))
+        // Hace 7 días a esta hora: otro sábado, 5 de diciembre.
+        assertEquals("2026-12-05", FormatoEquipo.fechaIsoDelDiaMx(FormatoEquipo.mismaHoraHaceMx(noche, 7)))
+    }
+
+    @Test
+    fun laZonaSeAgrupaSinSuNumeroDeSeccion() {
+        assertEquals("Cielo", grupoDeZona("Cielo 302"))
+        assertEquals("Platino", grupoDeZona("Platino 108"))
+        assertEquals("Palco A", grupoDeZona("Palco A 12"))
+        assertEquals("General", grupoDeZona("General"))
+        // Si todo el nombre es el número, se queda tal cual.
+        assertEquals("100", grupoDeZona("100"))
+    }
+
+    @Test
+    fun elRitmoDelPromotorCuentaHoyAyerYElPromedioDeLaSemana() {
+        // 12-dic 21:00 en México.
+        val ahora = FormatoEquipo.parseInstante("2026-12-13T03:00:00.000Z")!!
+        fun dia(d: String, b: Int) = DiaVenta(d, 1, b, b * 500.0)
+        val dias = listOf(
+            dia("2026-12-04", 999), // fuera de la ventana de 7 días
+            dia("2026-12-06", 14), dia("2026-12-10", 21), dia("2026-12-11", 7), dia("2026-12-12", 30),
+        )
+        val r = resumenConDias(dias, disponibles = 70)
+        val ritmo = ritmoPromotor(r, ahora)
+        assertEquals(30, ritmo.boletosHoy)
+        assertEquals(7, ritmo.boletosAyer)
+        // 14 + 21 + 7 = 42 en los 7 días anteriores a hoy: 6 al día.
+        assertEquals(6.0, ritmo.promedioSemana, 0.001)
+        // Faltan 70: a 6 por día son 12 días.
+        assertEquals(12, ritmo.diasParaAgotar)
+    }
+
+    @Test
+    fun sinVentasNoHayProyeccion() {
+        val ahora = FormatoEquipo.parseInstante("2026-12-13T03:00:00.000Z")!!
+        val ritmo = ritmoPromotor(resumenConDias(emptyList(), disponibles = 100), ahora)
+        assertEquals(0, ritmo.boletosHoy)
+        assertNull(ritmo.diasParaAgotar)
+        // Agotado: tampoco.
+        assertNull(ritmoPromotor(resumenConDias(listOf(DiaVenta("2026-12-11", 1, 10, 0.0)), disponibles = 0), ahora).diasParaAgotar)
+    }
+
+    @Test
+    fun lasZonasVanDeLaQueMasDejaALaQueMenos() {
+        val z = { id: String, n: String, v: Int, ing: Double -> ZonaResumen(id, n, 100.0, 100, v, 0, 100 - v, ing) }
+        val orden = zonasOrdenadas(listOf(z("a", "Barata", 90, 900.0), z("b", "Cara", 10, 5000.0), z("c", "Cortesía", 50, 0.0), z("d", "Otra", 20, 0.0)))
+        assertEquals(listOf("b", "a", "c", "d"), orden.map { it.id })
+    }
+
+    private fun resumenConDias(dias: List<DiaVenta>, disponibles: Int) = ResumenEvento(
+        "e1", "Rock", "rock", "SCHEDULED", "2026-12-20T02:00:00.000Z", null, null, null,
+        TotalesEvento(1000, 1000 - disponibles, 0, disponibles, 10, 0.0, 0.0, 0, 0), emptyList(), dias, null,
+    )
+
+    @Test
     fun hoyEmpiezaALasCeroHorasDeMexico() {
         // 12-dic-2026 20:32 UTC = 14:32 en México: el día arrancó a las 06:00 UTC.
         val ahora = FormatoEquipo.parseInstante("2026-12-12T20:32:00.000Z")!!

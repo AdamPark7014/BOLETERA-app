@@ -60,21 +60,37 @@ object FormatoEquipo {
     private fun formato(patron: String, zona: TimeZone): SimpleDateFormat =
         SimpleDateFormat(patron, LOCALE).also { it.timeZone = zona }
 
-    /** «$48,250» o, con decimales, «$1,234.50». Siempre pesos mexicanos. */
-    fun pesos(valor: Double, decimales: Int = 0): String {
+    /**
+     * Una sola regla para el dinero en toda la interfaz del equipo: «$1,600» si son pesos exactos y
+     * «$1,234.50» si lleva centavos. Pasar `decimales` fuerza esa cantidad (solo para columnas contables).
+     * Siempre pesos mexicanos.
+     */
+    fun pesos(valor: Double, decimales: Int? = null): String {
+        val centavos = decimales ?: if (Math.abs(valor * 100.0 - Math.round(valor * 100.0)) < 1e-6 &&
+            Math.round(valor * 100.0) % 100L == 0L
+        ) 0 else 2
         val f = NumberFormat.getCurrencyInstance(LOCALE)
         f.currency = Currency.getInstance("MXN")
-        f.minimumFractionDigits = decimales
-        f.maximumFractionDigits = decimales
+        f.minimumFractionDigits = centavos
+        f.maximumFractionDigits = centavos
         return f.format(valor)
     }
 
     /** «1,234». */
     fun entero(n: Int): String = NumberFormat.getIntegerInstance(LOCALE).format(n)
 
-    /** Porcentaje entero de `parte` sobre `total`; 0 si no hay total. */
+    /**
+     * LA función de porcentaje de la app: entero redondeado (nunca truncado), 0 si no hay total.
+     * Hoy, Eventos y el detalle la usan igual, así un mismo evento no sale 43 % en una pestaña y 44 % en otra.
+     */
     fun porcentaje(parte: Int, total: Int): Int =
-        if (total <= 0) 0 else (parte * 100.0 / total).roundToInt()
+        if (total <= 0) 0 else porcentaje(parte * 100.0 / total)
+
+    /** El mismo redondeo para un porcentaje que ya viene calculado (0 a 100). */
+    fun porcentaje(pct: Double): Int = if (pct.isNaN()) 0 else pct.roundToInt().coerceIn(0, 100)
+
+    /** «42 %» con el espacio fino de la maqueta. */
+    fun pctTexto(pct: Int): String = "$pct %"
 
     /** «▲ 12 %» o «▼ 8 %»; null cuando no hay con qué comparar. */
     fun variacion(pct: Double?): String? {
@@ -106,15 +122,39 @@ object FormatoEquipo {
             .format(ms)
 
     /** Las 00:00 de hoy en la Ciudad de México, en ISO UTC. */
-    fun inicioDelDiaMx(ahora: Long): String {
+    fun inicioDelDiaMx(ahora: Long): String = isoUtc(inicioDelDiaMxMs(ahora))
+
+    /** Las 00:00 en la Ciudad de México de hace `diasAtras` días (0 = hoy), en milisegundos. */
+    fun inicioDelDiaMxMs(ahora: Long, diasAtras: Int = 0): Long {
         val c = Calendar.getInstance(zona())
         c.timeInMillis = ahora
+        c.add(Calendar.DAY_OF_YEAR, -diasAtras)
         c.set(Calendar.HOUR_OF_DAY, 0)
         c.set(Calendar.MINUTE, 0)
         c.set(Calendar.SECOND, 0)
         c.set(Calendar.MILLISECOND, 0)
-        return isoUtc(c.timeInMillis)
+        return c.timeInMillis
     }
+
+    /** El mismo instante de hace `diasAtras` días en la Ciudad de México («ayer a esta hora»). */
+    fun mismaHoraHaceMx(ahora: Long, diasAtras: Int): Long {
+        val c = Calendar.getInstance(zona())
+        c.timeInMillis = ahora
+        c.add(Calendar.DAY_OF_YEAR, -diasAtras)
+        return c.timeInMillis
+    }
+
+    /** Número de día del calendario de México: dos instantes del mismo día dan el mismo número. */
+    fun diaDelCalendarioMx(ms: Long): Long = Math.floorDiv(ms + zona().getOffset(ms), 86_400_000L)
+
+    /** «sábado»: el nombre del día de la semana en México. */
+    fun nombreDiaMx(ms: Long): String = formato("EEEE", zona()).format(ms)
+
+    /** «domingo 13 de diciembre»: la fecha de hoy para el encabezado. */
+    fun fechaLargaMx(ms: Long): String = formato("EEEE d 'de' MMMM", zona()).format(ms)
+
+    /** «dom 13 dic · 11:05»: cuándo pasó algo (una orden) en hora de México; vacío si no hay fecha. */
+    fun fechaHora(iso: String?): String = fechaEvento(iso)
 
     /** «2026-12-12»: el día en la Ciudad de México (no el de UTC). */
     fun fechaIsoDelDiaMx(ms: Long): String = formato("yyyy-MM-dd", zona()).format(ms)
@@ -156,10 +196,25 @@ object FormatoEquipo {
         return sinPuntos(formato("EEE d MMM", utc).format(fecha))
     }
 
-    /** «hoy», «mañana» o «en 3 días». */
+    /** «hoy», «mañana» o «en 3 días» a partir de días de calendario ya contados. */
     fun cuandoEmpieza(dias: Int): String = when {
-        dias <= 0 -> "hoy"
+        dias == 0 -> "hoy"
         dias == 1 -> "mañana"
+        dias == -1 -> "ayer"
+        dias < -1 -> "hace ${-dias} días"
         else -> "en $dias días"
     }
+
+    /**
+     * Días de calendario de México entre `ahora` y el inicio del evento (0 = hoy, 1 = mañana).
+     * Se restan fechas, no bloques de 24 h: un evento de hoy a las 20:00 es «hoy» desde las 00:01.
+     */
+    fun diasDeCalendarioHasta(iso: String?, ahora: Long): Int? {
+        val ms = parseInstante(iso) ?: return null
+        return (diaDelCalendarioMx(ms) - diaDelCalendarioMx(ahora)).toInt()
+    }
+
+    /** «hoy», «mañana», «en 2 días» según el calendario de México; vacío si no hay fecha. */
+    fun cuandoEmpieza(iso: String?, ahora: Long): String =
+        diasDeCalendarioHasta(iso, ahora)?.let { cuandoEmpieza(it) } ?: ""
 }

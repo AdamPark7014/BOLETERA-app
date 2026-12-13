@@ -1,28 +1,45 @@
 package mx.boletera.mobile.ui.promotor
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormatoEquipo
@@ -32,6 +49,7 @@ import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
+import mx.boletera.mobile.ui.CifraPerfil
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
@@ -39,31 +57,42 @@ import mx.boletera.mobile.ui.admin.BarraEquipo
 import mx.boletera.mobile.ui.admin.Carga
 import mx.boletera.mobile.ui.admin.Cifra
 import mx.boletera.mobile.ui.admin.DestinoEquipo
-import mx.boletera.mobile.ui.admin.Divisor
 import mx.boletera.mobile.ui.admin.Esqueleto
 import mx.boletera.mobile.ui.admin.EstadoCarga
 import mx.boletera.mobile.ui.admin.EstadoError
-import mx.boletera.mobile.ui.admin.EstadoVacio
-import mx.boletera.mobile.ui.admin.IconosDeBarrasOscuros
+import mx.boletera.mobile.ui.admin.MiniaturaEvento
+import mx.boletera.mobile.ui.admin.PullTodo
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.rememberCarga
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
+import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.comun.TopBarBT
+import mx.boletera.mobile.ui.comun.escribirCorreo
 
 private const val REFRESCO_MS = 30_000L
 
-internal val VerdePromotor = Color(0xFF1E7A55)
-internal val AzulEntradas = Color(0xFF1F7FD1)
+/** Cada cuánto se vuelve a leer la lista de eventos del promotor. */
+private const val REFRESCO_EVENTOS_MS = 60_000L
 
-private val DESTINOS = listOf(
-    DestinoEquipo("Ventas", Icons.AutoMirrored.Outlined.ShowChart, VerdePromotor),
-    DestinoEquipo("Entradas", Icons.Outlined.Groups, AzulEntradas),
-    DestinoEquipo("Perfil", Icons.Outlined.Person, Color(0xFFC4572E)),
-)
+/** A quién le escribe un promotor sin acceso o con dudas. */
+internal const val CORREO_DE_SOPORTE = "soporte@boletera.com"
+
+/** El verde del perfil: pestañas, botones, barras y anillos. Un solo verde en toda la interfaz. */
+internal val VerdePromotor = Color(0xFF1E7A55)
+
+/** El verde claro que se lee sobre la tarjeta verde oscuro (anillo y cifras). */
+internal val MentaPromotor = Color(0xFF6FE0A8)
+
+private const val PESTANA_VENTAS = 0
+private const val PESTANA_ENTRADAS = 1
+private const val PESTANA_PERFIL = 2
 
 /**
  * Interfaz del promotor: Ventas · Entradas · Perfil. Solo ve los eventos que el equipo le dio
- * y nunca el cargo por servicio ni la comisión (el API no se los manda).
+ * y nunca el cargo por servicio ni la comisión (el API no se los manda). Sin eventos hay una sola
+ * pantalla de inicio (y Perfil), no dos pestañas que dicen lo mismo.
  * Es pantalla completa y maneja sus propios márgenes del sistema: no la metas dentro de otro
  * Scaffold con padding.
  */
@@ -87,17 +116,31 @@ private fun PromotorRaiz(
     onSalir: () -> Unit,
 ) {
     val piel = LocalPiel.current
-    IconosDeBarrasOscuros(oscuros = !piel.oscura)
     val promotor = remember(api) { PromotorApi(api) }
     val alSinSesion = {
         session.logout()
         onSalir()
     }
-    var pestana by rememberSaveable { mutableIntStateOf(0) }
+    var pestana by rememberSaveable { mutableIntStateOf(PESTANA_VENTAS) }
     var elegido by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
-    val eventos = rememberCarga("eventos", 0L, alSinSesion) { promotor.eventos() }
-    val scope = rememberCoroutineScope()
+    // Se vuelve a preguntar cada minuto: si el equipo le da acceso o cambia un evento, se entera solo.
+    val eventos = rememberCarga("eventos", REFRESCO_EVENTOS_MS, alSinSesion) { promotor.eventos() }
+    val estadoEventos = eventos.estado
+    val sinEventos = (estadoEventos is EstadoCarga.Listo && estadoEventos.dato.isEmpty()) || estadoEventos is EstadoCarga.Fallo
+    val lista = (estadoEventos as? EstadoCarga.Listo)?.dato.orEmpty()
+
+    // Sin eventos solo hay Ventas (la pantalla de inicio) y Perfil; si estaba en Entradas, vuelve a Ventas.
+    val visibles = if (sinEventos) listOf(PESTANA_VENTAS, PESTANA_PERFIL) else listOf(PESTANA_VENTAS, PESTANA_ENTRADAS, PESTANA_PERFIL)
+    val pestanaActual = if (pestana in visibles) pestana else PESTANA_VENTAS
+    val destinos = listOf(
+        DestinoEquipo("Ventas", Icons.AutoMirrored.Outlined.ShowChart, VerdePromotor, iconoInactivo = piel.tintaSuave),
+        DestinoEquipo("Entradas", Icons.Outlined.Groups, VerdePromotor, iconoInactivo = piel.tintaSuave),
+        DestinoEquipo("Perfil", Icons.Outlined.Person, VerdePromotor, iconoInactivo = piel.tintaSuave),
+    )
+
+    val primerNombre = session.userName()?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
+    val saludo = if (primerNombre != null) "Hola, $primerNombre" else null
 
     Scaffold(
         containerColor = piel.fondo,
@@ -107,14 +150,16 @@ private fun PromotorRaiz(
                     datos,
                     containerColor = piel.destacado,
                     contentColor = piel.sobreDestacado,
-                    actionColor = Color(0xFF6FE0A8),
+                    actionColor = MentaPromotor,
                 )
             }
         },
-        bottomBar = { BarraEquipo(DESTINOS, pestana) { pestana = it } },
+        bottomBar = {
+            BarraEquipo(visibles.map { destinos[it] }, visibles.indexOf(pestanaActual)) { pestana = visibles[it] }
+        },
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
-            if (pestana == 2) {
+        Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+            if (pestanaActual == PESTANA_PERFIL) {
                 PerfilEquipoScreen(
                     nombre = session.userName(),
                     correo = session.userEmail(),
@@ -124,47 +169,163 @@ private fun PromotorRaiz(
                     disponibles = perfilesDisponibles(session.userRole()),
                     onCambiar = onCambiarPerfil,
                     onSalir = onSalir,
+                    cifras = listOf(
+                        CifraPerfil(if (estadoEventos is EstadoCarga.Listo) FormatoEquipo.entero(lista.size) else "–", "Eventos"),
+                        CifraPerfil(if (estadoEventos is EstadoCarga.Listo) FormatoEquipo.entero(lista.sumOf { it.vendidos }) else "–", "Boletos vendidos"),
+                        CifraPerfil(
+                            if (estadoEventos is EstadoCarga.Listo && lista.isNotEmpty()) {
+                                FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(lista.sumOf { it.vendidos }, lista.sumOf { it.capacidad }))
+                            } else "–",
+                            "Del aforo vendido",
+                        ),
+                    ),
                 )
             } else {
-                when (val e = eventos.estado) {
-                    EstadoCarga.Cargando -> Column(
-                        Modifier.fillMaxSize().background(piel.fondo).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Esqueleto(Modifier.fillMaxWidth().height(64.dp), RoundedCornerShape(16.dp))
-                        Esqueleto(Modifier.fillMaxWidth().height(200.dp), RoundedCornerShape(24.dp), oscuro = true)
-                        Esqueleto(Modifier.fillMaxWidth().height(140.dp), RoundedCornerShape(20.dp))
-                    }
-                    is EstadoCarga.Fallo -> Column(
-                        Modifier.fillMaxSize().background(piel.fondo).verticalScroll(rememberScrollState()),
-                    ) {
-                        EstadoError(e.error, alReintentar = { scope.launch { eventos.cargar(conIndicador = true) } })
-                    }
-                    is EstadoCarga.Listo -> {
-                        if (e.dato.isEmpty()) {
-                            Column(Modifier.fillMaxSize().background(piel.fondo).verticalScroll(rememberScrollState())) {
-                                EstadoVacio(
-                                    icono = Icons.Outlined.Event,
-                                    titulo = "Aún no tienes eventos",
-                                    frase = "Cuando el equipo de Black Ticket te dé acceso a uno, aquí verás sus ventas y entradas.",
-                                    color = VerdePromotor,
+                Column(Modifier.fillMaxSize().background(piel.fondo)) {
+                    TopBarBT(
+                        titulo = if (pestanaActual == PESTANA_ENTRADAS) "Entradas" else "Ventas",
+                        subtitulo = saludo,
+                    )
+                    when (val e = estadoEventos) {
+                        EstadoCarga.Cargando -> Column(
+                            Modifier.fillMaxSize().padding(horizontal = Esp.Margen, vertical = Esp.S),
+                            verticalArrangement = Arrangement.spacedBy(Esp.M),
+                        ) {
+                            Esqueleto(Modifier.fillMaxWidth().height(72.dp), RoundedCornerShape(Radio.Tarjeta))
+                            Esqueleto(Modifier.fillMaxWidth().height(192.dp), RoundedCornerShape(Radio.Tarjeta), oscuro = true)
+                            Esqueleto(Modifier.fillMaxWidth().height(144.dp), RoundedCornerShape(Radio.Tarjeta))
+                        }
+                        is EstadoCarga.Fallo -> SinEventos(
+                            eventos = eventos,
+                            error = e.error.mensaje,
+                            nombre = session.userName(),
+                            correo = session.userEmail(),
+                        )
+                        is EstadoCarga.Listo -> {
+                            if (e.dato.isEmpty()) {
+                                SinEventos(eventos, error = null, nombre = session.userName(), correo = session.userEmail())
+                            } else {
+                                ConEvento(
+                                    lista = e.dato,
+                                    elegido = elegido,
+                                    alElegir = { elegido = it },
+                                    pestana = pestanaActual,
+                                    promotor = promotor,
+                                    snackbar = snackbar,
+                                    alSinSesion = alSinSesion,
                                 )
                             }
-                        } else {
-                            ConEvento(
-                                lista = e.dato,
-                                elegido = elegido,
-                                alElegir = { elegido = it },
-                                pestana = pestana,
-                                promotor = promotor,
-                                snackbar = snackbar,
-                                alSinSesion = alSinSesion,
-                            )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Sin eventos todavía: una sola pantalla con salida. Se jala para actualizar, hay un botón «Actualizar»
+ * y otro para escribirle a Black Ticket con el mensaje ya redactado.
+ */
+@Composable
+private fun SinEventos(eventos: Carga<List<EventoLista>>, error: String?, nombre: String?, correo: String?) {
+    val piel = LocalPiel.current
+    val contexto = LocalContext.current
+    val scope = rememberCoroutineScope()
+    PullTodo(
+        refrescando = eventos.refrescando,
+        alJalar = { scope.launch { eventos.cargar(conIndicador = true) } },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val alto = maxHeight
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = alto)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Esp.L, vertical = Esp.L),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                IlustracionBoleto(Modifier.size(width = 208.dp, height = 144.dp))
+                Spacer(Modifier.height(Esp.L))
+                Cifra(
+                    if (error == null) "Aún no tienes eventos" else "No pudimos cargar tus eventos",
+                    28.sp,
+                    piel.tinta,
+                    maxLineas = 2,
+                    peso = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(Esp.S))
+                Texto(
+                    error ?: "Cuando el equipo de Black Ticket te dé acceso a uno, aquí verás sus ventas y sus entradas.",
+                    color = piel.tintaSuave,
+                    alineacion = TextAlign.Center,
+                )
+                Spacer(Modifier.height(Esp.L))
+                BotonBT("Actualizar", { scope.launch { eventos.cargar(conIndicador = true) } }, cargando = eventos.refrescando)
+                Spacer(Modifier.height(Esp.S))
+                BotonBT(
+                    "Escribir a Black Ticket",
+                    {
+                        val quien = listOfNotNull(nombre?.takeIf { it.isNotBlank() }, correo?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                        escribirCorreo(
+                            contexto,
+                            CORREO_DE_SOPORTE,
+                            "Acceso de promotor a mis eventos",
+                            "Hola, entré a la app de promotor y todavía no veo ningún evento." +
+                                (if (quien.isNotBlank()) "\nMi cuenta: $quien" else "") +
+                                "\n¿Me pueden dar acceso?",
+                        )
+                    },
+                    estilo = EstiloBoton.Secundario,
+                )
+            }
+        }
+    }
+}
+
+/** Un boleto con muescas en verde: ilustración del estado vacío (dibujada, sin imágenes). */
+@Composable
+private fun IlustracionBoleto(modifier: Modifier = Modifier) {
+    Canvas(modifier.clearAndSetSemantics { }) {
+        val ancho = size.width
+        val alto = size.height
+        // Halo suave detrás.
+        drawCircle(VerdePromotor.copy(alpha = 0.10f), radius = alto * 0.62f, center = Offset(ancho / 2f, alto / 2f))
+        val cuerpo = Rect(ancho * 0.06f, alto * 0.14f, ancho * 0.94f, alto * 0.86f)
+        val radioEsquina = alto * 0.12f
+        val radioMuesca = alto * 0.11f
+        val base = Path().apply { addRoundRect(RoundRect(cuerpo, CornerRadius(radioEsquina))) }
+        val muescaIzq = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(cuerpo.left, cuerpo.center.y), radioMuesca)) }
+        val muescaDer = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(cuerpo.right, cuerpo.center.y), radioMuesca)) }
+        val boleto = Path.combine(PathOperation.Difference, Path.combine(PathOperation.Difference, base, muescaIzq), muescaDer)
+        drawPath(boleto, VerdePromotor)
+        // Línea de corte punteada.
+        val xCorte = cuerpo.left + cuerpo.width * 0.70f
+        drawLine(
+            color = MentaPromotor,
+            start = Offset(xCorte, cuerpo.top + alto * 0.08f),
+            end = Offset(xCorte, cuerpo.bottom - alto * 0.08f),
+            strokeWidth = 2.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
+        )
+        // Renglones del boleto.
+        val izq = cuerpo.left + cuerpo.width * 0.10f
+        val barra = { y: Float, largo: Float, a: Float ->
+            drawRoundRect(
+                color = Color.White.copy(alpha = a),
+                topLeft = Offset(izq, y),
+                size = Size(cuerpo.width * largo, alto * 0.07f),
+                cornerRadius = CornerRadius(alto * 0.035f),
+            )
+        }
+        barra(cuerpo.top + cuerpo.height * 0.24f, 0.40f, 0.95f)
+        barra(cuerpo.top + cuerpo.height * 0.44f, 0.30f, 0.55f)
+        barra(cuerpo.top + cuerpo.height * 0.64f, 0.36f, 0.55f)
+        // Estrella-contraseña del talón.
+        drawCircle(MentaPromotor, radius = alto * 0.11f, center = Offset(cuerpo.right - cuerpo.width * 0.15f, cuerpo.center.y), style = Stroke(width = 3.dp.toPx()))
     }
 }
 
@@ -192,9 +353,9 @@ private fun ConEvento(
     val resumen = rememberCarga(actual.id, REFRESCO_MS, alSinSesion) { promotor.resumen(actual.id) }
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        SelectorEvento(actual, puedeCambiar = lista.size > 1) { hoja = true }
+        SelectorEvento(actual, indice = lista.indexOf(actual) + 1, total = lista.size) { hoja = true }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (pestana == 0) {
+            if (pestana == PESTANA_VENTAS) {
                 VentasPantalla(resumen, promotor, snackbar)
             } else {
                 EntradasPantalla(resumen)
@@ -203,36 +364,41 @@ private fun ConEvento(
     }
 
     if (hoja) {
+        val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val alcance = rememberCoroutineScope()
         ModalBottomSheet(
             onDismissRequest = { hoja = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = estado,
             containerColor = piel.superficie,
+            contentColor = piel.tinta,
+            shape = RoundedCornerShape(topStart = Radio.Hoja, topEnd = Radio.Hoja),
         ) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-            ) {
-                Cifra("ELIGE UN EVENTO", 24.sp, piel.tinta, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), FontWeight.SemiBold)
-                lista.forEachIndexed { i, e ->
-                    if (i > 0) Divisor(Modifier.padding(horizontal = 20.dp))
+            Cifra("Elige un evento", 24.sp, piel.tinta, Modifier.padding(horizontal = Esp.Margen, vertical = Esp.S), FontWeight.SemiBold)
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = Esp.L)) {
+                items(lista, key = { it.id }) { e ->
                     val activo = e.id == actual.id
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .clickable(role = Role.Button) {
-                                alElegir(e.id)
-                                hoja = false
+                                alcance.launch { estado.hide() }.invokeOnCompletion {
+                                    alElegir(e.id)
+                                    hoja = false
+                                }
                             }
-                            .heightIn(min = 64.dp)
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                            .heightIn(min = 72.dp)
+                            .padding(horizontal = Esp.Margen, vertical = Esp.S),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        MiniaturaEvento(e.imagen, e.titulo, tam = 48.dp, color = VerdePromotor)
+                        Spacer(Modifier.width(Esp.M))
                         Column(Modifier.weight(1f)) {
-                            Texto(e.titulo, peso = FontWeight.SemiBold, tam = 16.sp, maxLineas = 1)
+                            Texto(e.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
                             Texto(
-                                listOf(FormatoEquipo.fechaEvento(e.empieza), "${e.porcentaje} % vendido")
+                                listOf(FormatoEquipo.fechaEvento(e.empieza), "${FormatoEquipo.pctTexto(e.porcentaje)} vendido")
                                     .filter { it.isNotBlank() }.joinToString(" · "),
                                 color = piel.tintaSuave,
-                                tam = 13.sp,
+                                tam = 14.sp,
                                 maxLineas = 1,
                                 tabular = true,
                             )
@@ -247,28 +413,42 @@ private fun ConEvento(
     }
 }
 
-/** Lo que va arriba en Ventas y Entradas: qué evento estás viendo y cómo cambiarlo. */
+/**
+ * El evento que estás viendo, con su arte, su fecha y «1 de 3 eventos». Toda la tarjeta se toca para
+ * cambiar de evento (con un solo evento no hay a dónde cambiar y no se toca).
+ */
 @Composable
-private fun SelectorEvento(evento: EventoLista, puedeCambiar: Boolean, onClick: () -> Unit) {
+private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, onClick: () -> Unit) {
     val piel = LocalPiel.current
+    val puedeCambiar = total > 1
+    val forma = RoundedCornerShape(Radio.Tarjeta)
+    val ahora = System.currentTimeMillis()
+    val cuando = listOf(FormatoEquipo.fechaEvento(evento.empieza), FormatoEquipo.cuandoEmpieza(evento.empieza, ahora))
+        .filter { it.isNotBlank() }.joinToString(" · ")
     Row(
         Modifier
+            .padding(horizontal = Esp.Margen, vertical = Esp.S)
             .fillMaxWidth()
-            .background(piel.superficie)
-            .then(if (puedeCambiar) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 64.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .clip(forma)
+            .background(piel.superficie, forma)
+            .border(1.dp, piel.borde, forma)
+            .then(if (puedeCambiar) Modifier.clickable(role = Role.Button, onClickLabel = "Cambiar de evento", onClick = onClick) else Modifier)
+            .heightIn(min = 72.dp)
+            .padding(Esp.S + 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        MiniaturaEvento(evento.imagen, evento.titulo, tam = 48.dp, color = VerdePromotor)
+        Spacer(Modifier.width(Esp.M))
         Column(Modifier.weight(1f)) {
-            Texto(if (puedeCambiar) "Evento · toca para cambiar" else "Tu evento", color = piel.tintaSuave, tam = 12.sp)
-            Texto(evento.titulo, peso = FontWeight.Bold, tam = 18.sp, maxLineas = 1)
-            val cuando = FormatoEquipo.fechaEvento(evento.empieza)
-            if (cuando.isNotBlank()) Texto(cuando, color = piel.tintaSuave, tam = 13.sp, maxLineas = 1)
+            Texto(evento.titulo, peso = FontWeight.Bold, maxLineas = 2)
+            if (cuando.isNotBlank()) Texto(cuando, color = piel.tintaSuave, tam = 14.sp, maxLineas = 1)
+            if (puedeCambiar) {
+                Texto("$indice de $total eventos", color = VerdePromotor, tam = 14.sp, peso = FontWeight.SemiBold, tabular = true)
+            }
         }
         if (puedeCambiar) {
+            Spacer(Modifier.width(Esp.S))
             Icon(Icons.Outlined.UnfoldMore, contentDescription = null, tint = VerdePromotor)
         }
     }
-    Divisor()
 }

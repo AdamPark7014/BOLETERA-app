@@ -1,4 +1,4 @@
-import { OrderStatus, Prisma, type RefundReason } from '@prisma/client';
+import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@prisma/client';
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,7 +11,11 @@ export interface AdminOrderListParams {
   /** Folio (`publicId`), id interno, correo del comprador o nombre. */
   search?: string;
   status?: OrderStatus;
+  /** Canal de venta (WEB, TAQUILLA, MOBILE…). */
+  channel?: SalesChannel;
   eventId?: string;
+  /** Solo órdenes con al menos una partida de esta oferta (zona). */
+  offerId?: string;
   /** ISO 8601. Acota `createdAt`; es lo que hace eficiente la búsqueda por nombre. */
   from?: string;
   to?: string;
@@ -330,7 +334,9 @@ export class AdminService {
 
     const where: Prisma.OrderWhereInput = { organizationId: orgId };
     if (params.status) where.status = params.status;
+    if (params.channel) where.channel = params.channel;
     if (params.eventId) where.eventId = params.eventId;
+    if (params.offerId) where.items = { some: { offerId: params.offerId } };
 
     const createdAt: Prisma.DateTimeFilter = {};
     if (params.from) {
@@ -457,7 +463,9 @@ export class AdminService {
       filters: {
         search: search ?? null,
         status: params.status ?? null,
+        channel: params.channel ?? null,
         eventId: params.eventId ?? null,
+        offerId: params.offerId ?? null,
         from: createdAt.gte ?? null,
         to: createdAt.lte ?? null,
       },

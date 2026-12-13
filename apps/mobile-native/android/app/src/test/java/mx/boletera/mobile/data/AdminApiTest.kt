@@ -31,16 +31,46 @@ class AdminApiTest {
     """.trimIndent()
 
     @Test
-    fun hoyLeeVentasBoletosYComparacion() {
+    fun hoyLeeVentasBoletosYOrdenesSinUsarLaComparacionDelApi() {
         val h = parseHoyAdmin(executive)
         assertEquals(48250.0, h.ventasHoy, 0.001)
-        assertEquals(43000.0, h.ventasAyer, 0.001)
-        assertEquals(12.21, h.variacionVentas!!, 0.001)
         assertEquals(127, h.boletosHoy)
-        assertEquals(0, h.boletosAyer)
-        // Ayer sin boletos: el API manda null y la pantalla no inventa un porcentaje.
-        assertNull(h.variacionBoletos)
         assertEquals(61, h.ordenesHoy)
+        // El previousValue del API compara contra un día completo: no se usa. Las comparaciones salen de AdminApi.hoy().
+        assertNull(h.ayer)
+        assertNull(h.semanaPasada)
+    }
+
+    @Test
+    fun laVariacionSoloCuentaContraLaMismaHoraYNoInventaPorcentajes() {
+        // 14:00, hoy $1,000 y ayer a esta hora $800: +25 %.
+        assertEquals(25.0, variacionDeHoy(1000.0, 800.0, 14)!!, 0.001)
+        assertEquals(-50.0, variacionDeHoy(400.0, 800.0, 14)!!, 0.001)
+        // Sin con qué comparar: nada de «infinito» ni de «+100 %».
+        assertNull(variacionDeHoy(1000.0, 0.0, 14))
+        // Hoy en $0 de madrugada: -100 % a la 1 a. m. no dice nada.
+        assertNull(variacionDeHoy(0.0, 800.0, 1))
+        assertNull(variacionDeHoy(0.0, 800.0, 11))
+        // Pasado el mediodía sí es una señal.
+        assertEquals(-100.0, variacionDeHoy(0.0, 800.0, 15)!!, 0.001)
+    }
+
+    @Test
+    fun elComparativoLlevaSuNombreYSuVariacion() {
+        val hoy = HoyAdmin(1000.0, 10, 5, List(24) { 0.0 }, 14)
+        val c = armarComparativo("ayer", Corte(800.0, 8), hoy)
+        assertEquals("ayer", c.nombre)
+        assertEquals(800.0, c.ventas, 0.001)
+        assertEquals(25.0, c.variacionVentas!!, 0.001)
+        assertEquals(25.0, c.variacionBoletos!!, 0.001)
+        assertNull(armarComparativo("ayer", Corte(0.0, 0), hoy).variacionVentas)
+    }
+
+    @Test
+    fun elCorteLeeSoloElValorDelPeriodoPedido() {
+        val c = parseCorte(executive)
+        assertEquals(48250.0, c.ventas, 0.001)
+        assertEquals(127, c.boletos)
     }
 
     @Test
@@ -66,7 +96,6 @@ class AdminApiTest {
         """.trimIndent()
         val h = parseHoyAdmin(vacio, ahora = 1_800_000_000_000L)
         assertEquals(0.0, h.ventasHoy, 0.0)
-        assertNull(h.variacionVentas)
         assertFalse(h.hayVentasEnLaGrafica)
     }
 
@@ -119,35 +148,147 @@ class AdminApiTest {
     }
 
     @Test
-    fun ordenesLeeFilasYBoletos() {
-        val raw = """
-            [
-              {"orderId":"o1","publicId":"RCP-8XK2","buyerName":"Ana López","buyerEmail":"ana@correo.com","total":1380,
-               "eventTitle":"Rock en el Zócalo","eventStartsAt":"2026-12-20T02:00:00.000Z","channel":"WEB",
-               "pickedUpAt":null,"pickedUpBy":null,
-               "tickets":[{"code":"T-1","status":"SOLD","seatInfo":"GA"},{"code":"T-2","status":"USED","seatInfo":"A-3-12"}]},
-              {"orderId":"o2","publicId":"RCP-77","buyerName":null,"buyerEmail":"luis@correo.com","total":690.5,
-               "eventTitle":"Jazz","eventStartsAt":"2026-12-25T02:00:00.000Z","channel":"TAQUILLA",
-               "pickedUpAt":"2026-12-12T18:00:00.000Z","pickedUpBy":"u1","tickets":[]}
-            ]
-        """.trimIndent()
-        val o = parseOrdenes(raw)
-        assertEquals(2, o.size)
-        assertEquals("Ana López", o[0].titulo)
-        assertEquals("RCP-8XK2", o[0].folio)
-        assertEquals(1380.0, o[0].total, 0.001)
-        assertNull(o[0].entregadaEn)
-        assertEquals(2, o[0].boletos.size)
-        assertEquals("Ya entró", etiquetaEstadoBoleto(o[0].boletos[1].estado))
-        assertEquals("A-3-12", o[0].boletos[1].lugar)
-        // Sin nombre, la fila se titula con el correo.
-        assertEquals("luis@correo.com", o[1].titulo)
-        assertNotNull(o[1].entregadaEn)
-        assertEquals("Taquilla", etiquetaCanal(o[1].canal))
+    fun elSemaforoDiceLoMismoEnPalabras() {
+        assertEquals("Al corriente", Riesgo.AL_CORRIENTE.etiqueta)
+        assertEquals("Vigilar", Riesgo.VIGILAR.etiqueta)
+        assertEquals("Atrasado", Riesgo.EN_RIESGO.etiqueta)
+        assertEquals("Muy atrasado", Riesgo.CRITICO.etiqueta)
     }
 
     @Test
-    fun ordenesSinResultadosEsListaVacia() {
-        assertTrue(parseOrdenes("[]").isEmpty())
+    fun losPuntosDeAtrasoSeRedondeanComoElResto() {
+        val r = parseRitmo(salesPace)
+        // 55 % esperado contra 32 % real: 23 puntos.
+        assertEquals(23, r[0].puntosDeAtraso)
+        // Va por delante: no hay atraso.
+        assertEquals(0, r[1].puntosDeAtraso)
+    }
+
+    // ───── Órdenes ─────
+
+    private val paginaOrdenes = """
+        {
+          "data":[
+            {"id":"o1","publicId":"ORD-001","status":"COMPLETED","channel":"WEB","buyerEmail":"ana@correo.com","buyerName":"Ana López",
+             "createdAt":"2026-12-12T18:30:00.000Z","event":{"id":"e1","title":"Final Regional","slug":"final"},
+             "ticketCount":2,"refundCount":0,"expectedAmount":"1380.00","payment":{"status":"COMPLETED","gateway":"STRIPE"}},
+            {"id":"o2","publicId":"ORD-002","status":"PENDING","channel":"TAQUILLA","buyerEmail":"luis@correo.com","buyerName":null,
+             "createdAt":"2026-12-11T10:00:00.000Z","event":{"id":"e2","title":"Jazz","slug":"jazz"},
+             "ticketCount":1,"refundCount":0,"expectedAmount":"690.50","payment":null}
+          ],
+          "nextCursor":"o2","hasMore":true,"limit":50,
+          "filters":{"search":null,"status":"COMPLETED","eventId":null,"from":null,"to":null}
+        }
+    """.trimIndent()
+
+    @Test
+    fun laPaginaDeOrdenesLeeFilasCursorYFiltrosQueElServidorAplico() {
+        val p = parsePaginaOrdenes(paginaOrdenes)
+        assertEquals(2, p.ordenes.size)
+        assertEquals("Ana López", p.ordenes[0].titulo)
+        assertEquals("ORD-001", p.ordenes[0].folio)
+        assertEquals(1380.0, p.ordenes[0].total, 0.001)
+        assertEquals("Final Regional", p.ordenes[0].evento)
+        assertEquals("e1", p.ordenes[0].eventoId)
+        // Sin nombre, la fila se titula con el correo.
+        assertEquals("luis@correo.com", p.ordenes[1].titulo)
+        assertEquals("Taquilla", etiquetaCanal(p.ordenes[1].canal))
+        assertEquals(690.5, p.ordenes[1].total, 0.001)
+        assertTrue(p.hayMas)
+        assertEquals("o2", p.siguiente)
+        // El servidor dijo que filtró por estado y por nada más.
+        assertEquals(setOf("estado"), p.aplicados)
+    }
+
+    @Test
+    fun unServidorViejoQueNoDevuelveFiltrosDejaQueElTelefonoFiltre() {
+        val sinEco = paginaOrdenes.replace(Regex("\"filters\":\\{[^}]*\\}"), "\"filters\":{}")
+        val p = parsePaginaOrdenes(sinEco)
+        assertTrue(p.aplicados.isEmpty())
+        val soloCompletadas = aplicarFiltrosLocales(p.ordenes, FiltroOrdenes(estado = "COMPLETED"), p.aplicados)
+        assertEquals(listOf("o1"), soloCompletadas.map { it.id })
+        val deJazz = aplicarFiltrosLocales(p.ordenes, FiltroOrdenes(eventoId = "e2"), p.aplicados)
+        assertEquals(listOf("o2"), deJazz.map { it.id })
+        val porCanal = aplicarFiltrosLocales(p.ordenes, FiltroOrdenes(canal = "TAQUILLA"), p.aplicados)
+        assertEquals(listOf("o2"), porCanal.map { it.id })
+        // La búsqueda por texto ignora acentos y mayúsculas, y mira folio, nombre y correo.
+        assertEquals(listOf("o1"), aplicarFiltrosLocales(p.ordenes, FiltroOrdenes(texto = "lopez"), p.aplicados).map { it.id })
+        assertEquals(listOf("o2"), aplicarFiltrosLocales(p.ordenes, FiltroOrdenes(texto = "ORD-002"), p.aplicados).map { it.id })
+        assertEquals(listOf("o2"), aplicarFiltrosLocales(p.ordenes, FiltroOrdenes(texto = "luis@"), p.aplicados).map { it.id })
+    }
+
+    @Test
+    fun loQueElServidorYaFiltroNoSeVuelveAFiltrarEnElTelefono() {
+        val p = parsePaginaOrdenes(paginaOrdenes)
+        // «estado» está en los aplicados: no se toca la lista aunque el filtro sea distinto de lo que llegó.
+        val lista = aplicarFiltrosLocales(p.ordenes, FiltroOrdenes(estado = "COMPLETED"), p.aplicados)
+        assertEquals(2, lista.size)
+    }
+
+    @Test
+    fun laFechaDeLaOrdenFiltraPorDiaDeMexico() {
+        val p = parsePaginaOrdenes(paginaOrdenes.replace("\"status\":\"COMPLETED\",\"eventId\"", "\"x\":null,\"eventId\""))
+        val medianocheMx = FormatoEquipo.parseInstante("2026-12-12T06:00:00.000Z")!!
+        val deHoy = aplicarFiltrosLocales(p.ordenes, FiltroOrdenes(desdeMs = medianocheMx), emptySet())
+        assertEquals(listOf("o1"), deHoy.map { it.id })
+    }
+
+    @Test
+    fun laRutaDeOrdenesLlevaSoloLosFiltrosPuestos() {
+        assertEquals("admin/orders?limit=50", rutaOrdenes(FiltroOrdenes(), null))
+        val f = FiltroOrdenes(texto = "ana lópez", estado = "COMPLETED", canal = "WEB", eventoId = "e1", zonaId = "z9", desdeMs = 0L)
+        val ruta = rutaOrdenes(f, "o2")
+        assertTrue(ruta, ruta.contains("search=ana+l%C3%B3pez"))
+        assertTrue(ruta.contains("status=COMPLETED"))
+        assertTrue(ruta.contains("channel=WEB"))
+        assertTrue(ruta.contains("eventId=e1"))
+        assertTrue(ruta.contains("offerId=z9"))
+        assertTrue(ruta.contains("from=1970-01-01T00%3A00%3A00.000Z"))
+        assertTrue(ruta.contains("cursor=o2"))
+        assertFalse(ruta.contains("to="))
+        assertTrue(f.hayFiltros)
+        assertFalse(FiltroOrdenes().hayFiltros)
+    }
+
+    @Test
+    fun elDetalleDeLaOrdenLeePagoFechaBoletosYReembolsos() {
+        val raw = """
+            {"id":"o1","publicId":"ORD-001","status":"PARTIALLY_REFUNDED","channel":"WEB","paymentMethod":"CARD",
+             "buyerName":"Ana López","buyerEmail":"ana@correo.com","buyerPhone":"+52 55 1234 5678",
+             "createdAt":"2026-12-12T18:30:00.000Z","completedAt":"2026-12-12T18:31:00.000Z",
+             "subtotal":"1200.00","fees":"180.00","discountAmount":"20.00","totalAmount":"1360.00",
+             "event":{"id":"e1","title":"Final Regional","slug":"final"},
+             "items":[{"quantity":2,"tickets":[
+                {"code":"T-1","status":"SOLD","section":"Platino","row":"A","seatNumber":"3"},
+                {"code":"T-2","status":"USED","section":null,"row":null,"seatNumber":null}]}],
+             "payment":{"status":"COMPLETED"},
+             "refunds":[{"status":"COMPLETED","amount":"680.00"},{"status":"PENDING","amount":"100.00"}]}
+        """.trimIndent()
+        val d = parseOrdenDetalle(raw)
+        assertEquals("ORD-001", d.folio)
+        assertEquals("Tarjeta", etiquetaMetodoPago(d.metodo))
+        assertEquals("Reembolso parcial", etiquetaEstadoOrden(d.estado))
+        assertEquals("+52 55 1234 5678", d.telefono)
+        assertEquals(2, d.boletosComprados)
+        assertEquals(2, d.boletos.size)
+        assertEquals("Sección Platino · Fila A · Asiento 3", d.boletos[0].lugar)
+        assertEquals("GA", d.boletos[1].lugar)
+        assertEquals("Ya entró", etiquetaEstadoBoleto(d.boletos[1].estado))
+        assertEquals(1360.0, d.total, 0.001)
+        assertEquals(180.0, d.cargos, 0.001)
+        assertEquals(20.0, d.descuento, 0.001)
+        // Solo cuenta lo ya reembolsado, no la solicitud pendiente.
+        assertEquals(680.0, d.reembolsado, 0.001)
+    }
+
+    @Test
+    fun lasEtiquetasDeEstadoYMetodoEstanEnEspanolSencillo() {
+        assertEquals("Completada", etiquetaEstadoOrden("COMPLETED"))
+        assertEquals("Pendiente de pago", etiquetaEstadoOrden("PENDING"))
+        assertEquals("Por reembolsar", etiquetaEstadoOrden("PENDING_REFUND"))
+        assertEquals("Transferencia", etiquetaMetodoPago("BANK_TRANSFER"))
+        assertEquals("Sin dato", etiquetaMetodoPago(null))
+        assertTrue(ESTADOS_DE_ORDEN.all { etiquetaEstadoOrden(it) != "Sin estado" })
+        assertTrue(CANALES_DE_ORDEN.all { etiquetaCanal(it).isNotBlank() })
     }
 }

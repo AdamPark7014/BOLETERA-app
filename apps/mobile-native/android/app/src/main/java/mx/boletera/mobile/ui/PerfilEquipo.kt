@@ -1,32 +1,79 @@
 package mx.boletera.mobile.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PointOfSale
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.ShowChart
-import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.Perfil
+import mx.boletera.mobile.data.SessionStore
+import mx.boletera.mobile.ui.comun.Apariencia
+import mx.boletera.mobile.ui.comun.AvatarBT
+import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.CampoBT
+import mx.boletera.mobile.ui.comun.ConfirmacionBT
+import mx.boletera.mobile.ui.comun.DatosFila
+import mx.boletera.mobile.ui.comun.EleccionBT
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.comun.Legal
+import mx.boletera.mobile.ui.comun.ModoApariencia
+import mx.boletera.mobile.ui.comun.OpcionHoja
+import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.TopBarBT
+import mx.boletera.mobile.ui.comun.abrirEnNavegador
+import mx.boletera.mobile.ui.comun.abrirWhatsApp
+import mx.boletera.mobile.ui.comun.escribirCorreo
+import mx.boletera.mobile.ui.comun.inicialesDe
+import mx.boletera.mobile.ui.comun.tnum
 
 /** Ícono y color propios de cada interfaz: el mismo en el menú, el perfil y el cambio de interfaz. */
 fun iconoDePerfil(p: Perfil): ImageVector = when (p) {
@@ -37,9 +84,10 @@ fun iconoDePerfil(p: Perfil): ImageVector = when (p) {
     Perfil.PUERTA -> Icons.Outlined.QrCodeScanner
 }
 
-fun colorDePerfil(p: Perfil): Color = when (p) {
+/** `oscuro = true` pide el tono para fondo oscuro: el Admin pasa de tinta negra a dorado. */
+fun colorDePerfil(p: Perfil, oscuro: Boolean = false): Color = when (p) {
     Perfil.COMPRADOR -> Color(0xFFA68A6B)
-    Perfil.ADMIN -> Color(0xFF141414)
+    Perfil.ADMIN -> if (oscuro) Color(0xFFA68A6B) else Color(0xFF141414)
     Perfil.PROMOTOR -> Color(0xFF1E7A55)
     Perfil.TAQUILLA -> Color(0xFFD9901F)
     Perfil.PUERTA -> Color(0xFF15803D)
@@ -53,10 +101,30 @@ private fun descripcion(p: Perfil): String = when (p) {
     Perfil.PUERTA -> "Escanear boletos en el acceso"
 }
 
+/** Una cifra del encabezado del perfil: «12» / «Boletos vendidos». Cada perfil pasa las suyas (hasta tres). */
+data class CifraPerfil(val valor: String, val etiqueta: String)
+
+/** Grupo de filas propio de un perfil (por ejemplo «Compras» en el comprador). Va después de «Cambiar de interfaz». */
+data class GrupoPerfil(val titulo: String?, val filas: List<DatosFila>)
+
 /**
- * Perfil del equipo: quién eres, de qué organización y a qué interfaz puedes pasar.
- * Lo comparten admin, promotor, taquilla y puerta para que cambiar de interfaz
- * sea siempre el mismo gesto.
+ * Perfil: lo comparten los cinco perfiles para que se vea y se sienta igual.
+ *
+ * De arriba abajo: título «Perfil», encabezado alineado a la izquierda (avatar con iniciales del
+ * NOMBRE, nombre a 24 sp, correo; el equipo ve además su rol en español, el comprador no), las
+ * tres cifras del perfil, «Cambiar de interfaz», los grupos propios del perfil, Mi cuenta
+ * (celular y Apariencia), Ayuda, Legal con «Eliminar mi cuenta», «Cerrar sesión» y la versión.
+ *
+ * Qué pasa con cada acción:
+ *  - Cerrar sesión pide confirmación en una hoja inferior.
+ *  - Eliminar mi cuenta son dos pasos (explicación, luego escribir ELIMINAR). El API aún no tiene un
+ *    endpoint para que la persona se dé de baja sola, así que el segundo paso abre un correo ya escrito
+ *    a soporte. PENDIENTE del API: `DELETE /auth/me`; cuando exista, se cambia solo `eliminarCuenta`.
+ *  - Apariencia (Automática / Clara / Oscura) solo cambia algo en el Admin, que es el único con piel
+ *    clara y oscura; en los demás perfiles la fila lo dice («Siempre oscura» / «Siempre clara»).
+ *
+ * Compatibilidad: los parámetros nuevos traen valor por omisión; las llamadas viejas siguen compilando.
+ * `extra` se dibuja entre los grupos propios y Mi cuenta (úsalo solo para casos raros; prefiere `gruposExtra`).
  */
 @Composable
 fun PerfilEquipoScreen(
@@ -68,88 +136,300 @@ fun PerfilEquipoScreen(
     disponibles: List<Perfil>,
     onCambiar: (Perfil) -> Unit,
     onSalir: () -> Unit,
+    cifras: List<CifraPerfil> = emptyList(),
+    gruposExtra: List<GrupoPerfil> = emptyList(),
+    conTitulo: Boolean = true,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     val piel = LocalPiel.current
-    val iniciales = (nombre ?: correo ?: "?")
-        .split(' ', '@').filter { it.isNotBlank() }.take(2)
-        .joinToString("") { it.first().uppercase() }
+    val contexto = LocalContext.current
+    val celular = remember { runCatching { SessionStore(contexto.applicationContext).userPhone() }.getOrNull() }
+    var verSalir by rememberSaveable { mutableStateOf(false) }
+    var verApariencia by rememberSaveable { mutableStateOf(false) }
+    var pasoEliminar by rememberSaveable { mutableIntStateOf(0) }
+    var confirmacion by rememberSaveable { mutableStateOf("") }
+
+    val esComprador = perfilActual == Perfil.COMPRADOR
+    val colorAvatar = colorDePerfil(perfilActual, piel.oscura)
+    val variantes = Pieles.tieneVariantes(perfilActual)
+
     Column(
         Modifier
             .fillMaxSize()
             .background(piel.fondo)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            .verticalScroll(rememberScrollState()),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(72.dp).background(colorDePerfil(perfilActual), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(iniciales, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(nombre ?: "Sin nombre", color = piel.tinta, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(rol, color = piel.tintaSuave, fontSize = 16.sp)
-                organizacion?.let { Text(it, color = piel.tintaSuave, fontSize = 15.sp) }
-            }
-        }
-        correo?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, color = piel.tintaSuave, fontSize = 15.sp)
+        if (conTitulo) {
+            TopBarBT("Perfil")
+        } else {
+            Spacer(Modifier.height(Esp.M))
         }
 
-        if (disponibles.size > 1) {
-            Spacer(Modifier.height(28.dp))
-            Text("Cambiar de interfaz", color = piel.tinta, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(12.dp))
-            disponibles.forEach { p ->
-                val activo = p == perfilActual
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp)
-                        .background(piel.superficie, RoundedCornerShape(16.dp))
-                        .border(
-                            if (activo) 2.dp else 1.dp,
-                            if (activo) colorDePerfil(p) else piel.borde,
-                            RoundedCornerShape(16.dp),
-                        )
-                        .clickable(role = Role.Button, enabled = !activo) { onCambiar(p) }
-                        .heightIn(min = 64.dp)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.size(40.dp).background(colorDePerfil(p), RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(iconoDePerfil(p), contentDescription = null, tint = Color.White)
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(p.etiqueta, color = piel.tinta, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text(descripcion(p), color = piel.tintaSuave, fontSize = 14.sp)
-                    }
-                    if (activo) {
-                        Icon(Icons.Outlined.CheckCircle, contentDescription = "Abierta", tint = colorDePerfil(p))
-                    }
+        Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen)) {
+            /* Encabezado, alineado a la izquierda. */
+            Spacer(Modifier.height(Esp.M))
+            AvatarBT(inicialesDe(nombre, correo), colorAvatar)
+            Spacer(Modifier.height(Esp.M))
+            Text(
+                nombre?.takeIf { it.isNotBlank() } ?: "Tu cuenta",
+                style = Tipo.Grande,
+                color = piel.tinta,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            correo?.let {
+                Text(it, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            // El comprador no ve su rol ni la organización (eso es del equipo).
+            if (!esComprador) {
+                val linea = listOfNotNull(rol.takeIf { it.isNotBlank() }, organizacion?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                if (linea.isNotEmpty()) {
+                    Text(
+                        linea,
+                        style = Tipo.Secundario,
+                        color = piel.tintaSuave,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = Esp.Mini),
+                    )
                 }
             }
-        }
 
-        extra()
-        Spacer(Modifier.height(28.dp))
-        OutlinedButton(
-            onClick = onSalir,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = piel.tinta),
-        ) {
-            Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Cerrar sesión", fontSize = 16.sp)
+            /* Tres cifras que llena cada perfil. */
+            if (cifras.isNotEmpty()) {
+                Spacer(Modifier.height(Esp.L))
+                CifrasDelPerfil(cifras.take(3))
+            }
+
+            /* Cambiar de interfaz. */
+            if (disponibles.size > 1) {
+                Spacer(Modifier.height(Esp.L))
+                GrupoBT(
+                    titulo = "Cambiar de interfaz",
+                    filas = disponibles.map { p ->
+                        val activo = p == perfilActual
+                        DatosFila(
+                            titulo = p.etiqueta,
+                            subtitulo = descripcion(p),
+                            icono = iconoDePerfil(p),
+                            colorIcono = colorDePerfil(p, piel.oscura),
+                            marcada = activo,
+                            chevron = !activo,
+                            onClick = if (activo) null else ({ onCambiar(p) }),
+                        )
+                    },
+                )
+            }
+
+            gruposExtra.forEach { g ->
+                Spacer(Modifier.height(Esp.L))
+                GrupoBT(titulo = g.titulo, filas = g.filas)
+            }
+            Column { extra() }
+
+            /* Mi cuenta (con Apariencia). */
+            Spacer(Modifier.height(Esp.L))
+            GrupoBT(
+                titulo = "Mi cuenta",
+                filas = buildList {
+                    celular?.let { add(DatosFila("Celular", Icons.Outlined.PhoneAndroid, valor = formatoCelular(it), chevron = false)) }
+                    add(
+                        DatosFila(
+                            titulo = "Apariencia",
+                            icono = Icons.Outlined.DarkMode,
+                            valor = if (variantes) Apariencia.modo.etiqueta else if (piel.oscura) "Siempre oscura" else "Siempre clara",
+                            chevron = variantes,
+                            onClick = if (variantes) ({ verApariencia = true }) else null,
+                        ),
+                    )
+                },
+            )
+
+            /* Ayuda. */
+            Spacer(Modifier.height(Esp.L))
+            GrupoBT(
+                titulo = "Ayuda",
+                filas = buildList {
+                    if (BuildConfig.SOPORTE_WHATSAPP.isNotBlank()) {
+                        add(
+                            DatosFila(
+                                "Escribir por WhatsApp", Icons.Outlined.Chat, subtitulo = "Te respondemos en el día",
+                                onClick = {
+                                    abrirWhatsApp(
+                                        contexto, BuildConfig.SOPORTE_WHATSAPP,
+                                        "Hola, necesito ayuda con mi cuenta de Black Ticket${correo?.let { " ($it)" }.orEmpty()}.",
+                                    )
+                                },
+                            ),
+                        )
+                    }
+                    add(
+                        DatosFila(
+                            "Escribir a soporte", Icons.Outlined.MailOutline, subtitulo = "Te respondemos por correo",
+                            onClick = {
+                                escribirCorreo(
+                                    contexto, BuildConfig.SOPORTE_EMAIL, "Ayuda con Black Ticket",
+                                    "Hola, necesito ayuda con mi cuenta${correo?.let { " ($it)" }.orEmpty()}.\n\n",
+                                )
+                            },
+                        ),
+                    )
+                },
+            )
+
+            /* Legal. */
+            Spacer(Modifier.height(Esp.L))
+            GrupoBT(
+                titulo = "Legal",
+                filas = listOf(
+                    DatosFila(
+                        "Términos de uso", Icons.Outlined.Description,
+                        onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) },
+                    ),
+                    DatosFila(
+                        "Aviso de privacidad", Icons.Outlined.PrivacyTip,
+                        onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) },
+                    ),
+                    DatosFila(
+                        "Eliminar mi cuenta", Icons.Outlined.DeleteOutline, peligro = true, chevron = false,
+                        onClick = { confirmacion = ""; pasoEliminar = 1 },
+                    ),
+                ),
+            )
+
+            Spacer(Modifier.height(Esp.L))
+            BotonBT(
+                texto = "Cerrar sesión",
+                onClick = { verSalir = true },
+                estilo = EstiloBoton.Secundario,
+                icono = Icons.AutoMirrored.Outlined.Logout,
+            )
+            Spacer(Modifier.height(Esp.M))
+            Text(
+                "Black Ticket · versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                style = Tipo.Etiqueta,
+                color = piel.tintaSuave,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(Esp.L))
+        }
+    }
+
+    if (verSalir) {
+        ConfirmacionBT(
+            titulo = "¿Cerrar sesión?",
+            mensaje = "Saldrás de tu cuenta en este teléfono. Para volver a entrar necesitas tu correo y tu contraseña.",
+            textoAccion = "Cerrar sesión",
+            onConfirmar = { verSalir = false; onSalir() },
+            onCancelar = { verSalir = false },
+        )
+    }
+
+    if (verApariencia) {
+        EleccionBT(
+            titulo = "Apariencia",
+            opciones = ModoApariencia.entries.map {
+                OpcionHoja(
+                    titulo = it.etiqueta,
+                    detalle = when (it) {
+                        ModoApariencia.AUTOMATICO -> "Sigue el modo de tu teléfono"
+                        ModoApariencia.CLARO -> "Fondo claro, como de día"
+                        ModoApariencia.OSCURO -> "Fondo oscuro, para el evento de noche"
+                    },
+                    elegida = it == Apariencia.modo,
+                    clave = it.clave,
+                )
+            },
+            onElegir = { Apariencia.elegir(contexto, ModoApariencia.deClave(it.clave)) },
+            onCerrar = { verApariencia = false },
+        )
+    }
+
+    when (pasoEliminar) {
+        1 -> ConfirmacionBT(
+            titulo = "¿Eliminar tu cuenta?",
+            mensaje = "Pierdes el acceso a tus boletos, tu historial y tus datos. No se puede deshacer.",
+            textoAccion = "Continuar",
+            peligro = true,
+            onConfirmar = { pasoEliminar = 2 },
+            onCancelar = { pasoEliminar = 0 },
+        )
+
+        2 -> ConfirmacionBT(
+            titulo = "Confirma la baja",
+            mensaje = "Escribe ELIMINAR para pedirla. Se abre un correo a soporte con tu solicitud y te avisamos por correo cuando tu cuenta quede eliminada.",
+            textoAccion = "Pedir la baja",
+            peligro = true,
+            accionHabilitada = confirmacion.trim().equals("ELIMINAR", ignoreCase = true),
+            onConfirmar = {
+                pasoEliminar = 0
+                eliminarCuenta(contexto, nombre, correo)
+            },
+            onCancelar = { pasoEliminar = 0 },
+            contenido = {
+                CampoBT(confirmacion, { confirmacion = it }, "Escribe ELIMINAR")
+            },
+        )
+    }
+}
+
+/**
+ * Pedir la baja de la cuenta. Hoy abre un correo prellenado a soporte porque el API todavía no
+ * tiene un endpoint de baja (pendiente del API: `DELETE /auth/me` con la contraseña o un código).
+ */
+private fun eliminarCuenta(contexto: android.content.Context, nombre: String?, correo: String?) {
+    escribirCorreo(
+        contexto,
+        BuildConfig.SOPORTE_EMAIL,
+        "Baja de mi cuenta de Black Ticket",
+        buildString {
+            append("Quiero eliminar mi cuenta de Black Ticket y mis datos.\n\n")
+            append("Correo de la cuenta: ").append(correo ?: "(sin correo)").append('\n')
+            nombre?.takeIf { it.isNotBlank() }?.let { append("Nombre: ").append(it).append('\n') }
+            append("\nEntiendo que no se puede deshacer.")
+        },
+    )
+}
+
+/** «+525512345678» → «+52 551 234 5678». Si no tiene 10 dígitos al final, se deja tal cual. */
+internal fun formatoCelular(crudo: String): String {
+    val d = crudo.filter { it.isDigit() }
+    val nacional = if (d.length >= 10) d.takeLast(10) else return crudo
+    return "+52 ${nacional.substring(0, 3)} ${nacional.substring(3, 6)} ${nacional.substring(6)}"
+}
+
+/** Hasta tres cifras en una tarjeta, con filetes verticales entre ellas. */
+@Composable
+private fun CifrasDelPerfil(cifras: List<CifraPerfil>) {
+    val piel = LocalPiel.current
+    val forma = RoundedCornerShape(Radio.Tarjeta)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clip(forma)
+            .background(piel.superficie)
+            .border(BorderStroke(1.dp, piel.borde), forma),
+    ) {
+        cifras.forEachIndexed { i, c ->
+            if (i > 0) {
+                Box(Modifier.width(1.dp).fillMaxSize().background(piel.borde))
+            }
+            Column(
+                Modifier.weight(1f).padding(vertical = Esp.M, horizontal = Esp.S),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Esp.Mini),
+            ) {
+                Text(c.valor, style = Tipo.Grande.tnum(), color = piel.tinta, maxLines = 1)
+                Text(
+                    c.etiqueta,
+                    style = Tipo.Etiqueta,
+                    color = piel.tintaSuave,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+            }
         }
     }
 }

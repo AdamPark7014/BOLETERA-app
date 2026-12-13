@@ -34,7 +34,16 @@ internal fun parseCatalogEvent(o: JSONObject): CatalogEvent {
         genre = o.optStringOrNull("genre"),
         salesStartAt = o.optStringOrNull("salesStartAt"),
         allowResale = o.optBoolean("allowResale", true),
+        venueLat = venue?.optDoubleOrNull("latitude"),
+        venueLng = venue?.optDoubleOrNull("longitude"),
     )
+}
+
+/** Número o null: un `null` de JSON no se vuelve 0 ni NaN. */
+internal fun JSONObject.optDoubleOrNull(key: String): Double? {
+    if (!has(key) || isNull(key)) return null
+    val v = optDouble(key)
+    return if (v.isNaN()) null else v
 }
 
 internal fun parseOfferCard(of: JSONObject): OfferCard = OfferCard(
@@ -48,4 +57,15 @@ internal fun parseOfferCard(of: JSONObject): OfferCard = OfferCard(
     isAvailable = of.optBoolean("isAvailable", true),
     minAge = of.optIntOrNull("minAge"),
     buyerTypePrices = parseBuyerTypePrices(of.optJSONArray("buyerTypePrices")),
+    desglose = of.optJSONObject("priceBreakdown")?.let { b ->
+        val total = b.optDoubleOrNull("total") ?: return@let null
+        DesgloseOferta(
+            base = b.optDoubleOrNull("base") ?: 0.0,
+            fees = b.optDoubleOrNull("fees") ?: 0.0,
+            taxes = b.optDoubleOrNull("taxes") ?: 0.0,
+            total = total,
+        )
+    },
+    maxPerOrder = of.optIntOrNull("maxPerOrder")?.takeIf { it > 0 },
+    minPerOrder = of.optIntOrNull("minPerOrder")?.takeIf { it > 0 },
 )

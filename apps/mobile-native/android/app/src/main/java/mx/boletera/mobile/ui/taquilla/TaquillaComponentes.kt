@@ -27,6 +27,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -69,6 +73,7 @@ internal fun Monto(
         textAlign = alineacion,
         style = NumerosTabulares,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -92,10 +97,15 @@ internal fun Texto(
         fontFamily = Fuentes.Texto,
         textAlign = alineacion,
         maxLines = maxLineas,
+        overflow = if (maxLineas == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
     )
 }
 
-/** Botón de acción: ≥ 64 dp de alto, esquinas redondas, letra grande. */
+/**
+ * Botón de acción: ≥ 64 dp de alto, esquinas redondas, letra grande.
+ * Apagado no es «transparente»: es un fondo liso con letra clara (≥ 7:1) para que se lea «Elige una zona»
+ * desde lejos. Con letra al 200 % el texto baja a dos renglones y el botón crece (heightIn).
+ */
 @Composable
 internal fun BotonGrande(
     texto: String,
@@ -107,13 +117,19 @@ internal fun BotonGrande(
     alto: Dp = AlturaBoton,
     cargando: Boolean = false,
     icono: ImageVector? = null,
+    /** Cuando no se puede tocar, un color propio (rojo para «Ya entró», por ejemplo). Sin él, un gris cálido legible. */
+    apagadoFondo: Color? = null,
+    apagadoTinta: Color? = null,
 ) {
+    val piel = LocalPiel.current
     val activo = habilitado && !cargando
+    val fondoApagado = apagadoFondo ?: lerp(piel.fondo, piel.tintaSuave, 0.2f)
+    val tintaApagada = apagadoTinta ?: piel.tintaSuave
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = alto)
-            .background(if (habilitado) fondo else fondo.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+            .background(if (habilitado) fondo else fondoApagado, RoundedCornerShape(18.dp))
             .clickable(enabled = activo, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -122,16 +138,18 @@ internal fun BotonGrande(
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 if (icono != null) {
-                    Icon(icono, contentDescription = null, tint = tinta, modifier = Modifier.size(28.dp))
+                    Icon(icono, contentDescription = null, tint = if (habilitado) tinta else tintaApagada, modifier = Modifier.size(28.dp))
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(
                     texto,
-                    color = if (habilitado) tinta else tinta.copy(alpha = 0.6f),
+                    color = if (habilitado) tinta else tintaApagada,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = Fuentes.Texto,
                     textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -169,6 +187,8 @@ internal fun BotonContorno(
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = Fuentes.Texto,
                 textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
@@ -183,10 +203,11 @@ internal fun BotonRedondo(
     onClick: () -> Unit,
     habilitado: Boolean = true,
     color: Color = LocalPiel.current.acento,
+    tamano: Dp = AlturaBoton,
 ) {
     Box(
         Modifier
-            .size(AlturaBoton)
+            .size(tamano)
             .background(if (habilitado) color.copy(alpha = 0.18f) else Color.Transparent, CircleShape)
             .border(2.dp, if (habilitado) color else color.copy(alpha = 0.3f), CircleShape)
             .clickable(enabled = habilitado, role = Role.Button, onClickLabel = descripcion, onClick = onClick),
@@ -195,13 +216,16 @@ internal fun BotonRedondo(
         Text(
             simbolo,
             color = if (habilitado) color else color.copy(alpha = 0.4f),
-            fontSize = 32.sp,
+            fontSize = if (tamano < AlturaBoton) 26.sp else 32.sp,
             fontWeight = FontWeight.Bold,
         )
     }
 }
 
-/** Contador − número + (cantidad de boletos, boletos con descuento). */
+/**
+ * Contador − número + (cantidad de boletos, boletos con descuento).
+ * `compacto`: botones de 48 dp y número de 32 sp, para la barra de abajo del teléfono y las filas de descuentos.
+ */
 @Composable
 internal fun Contador(
     valor: Int,
@@ -212,17 +236,25 @@ internal fun Contador(
     modifier: Modifier = Modifier,
     color: Color = LocalPiel.current.acento,
     tamanoNumero: TextUnit = 44.sp,
+    compacto: Boolean = false,
 ) {
+    val boton = if (compacto) 48.dp else AlturaBoton
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        BotonRedondo("−", "Quitar uno", onMenos, puedeBajar, color)
-        Monto(valor.toString(), color = LocalPiel.current.tinta, tamano = tamanoNumero, alineacion = TextAlign.Center, modifier = Modifier.widthIn(min = 72.dp))
-        BotonRedondo("+", "Agregar uno", onMas, puedeSubir, color)
+        BotonRedondo("−", "Quitar uno", onMenos, puedeBajar, color, boton)
+        Monto(
+            valor.toString(),
+            color = LocalPiel.current.tinta,
+            tamano = if (compacto) 32.sp else tamanoNumero,
+            alineacion = TextAlign.Center,
+            modifier = Modifier.widthIn(min = if (compacto) 44.dp else 72.dp),
+        )
+        BotonRedondo("+", "Agregar uno", onMas, puedeSubir, color, boton)
     }
 }
 
 /** Teclado numérico grande (fondo de caja, efectivo contado). Teclas: 0-9, punto y borrar. */
 @Composable
-internal fun TecladoNumerico(onTecla: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun TecladoNumerico(onTecla: (String) -> Unit, modifier: Modifier = Modifier, alturaTecla: Dp = AlturaBoton) {
     val piel = LocalPiel.current
     val filas = listOf(
         listOf("1", "2", "3"),
@@ -237,7 +269,7 @@ internal fun TecladoNumerico(onTecla: (String) -> Unit, modifier: Modifier = Mod
                     Box(
                         Modifier
                             .weight(1f)
-                            .height(AlturaBoton)
+                            .heightIn(min = alturaTecla)
                             .background(piel.superficie, RoundedCornerShape(16.dp))
                             .border(1.dp, piel.borde, RoundedCornerShape(16.dp))
                             .clickable(role = Role.Button, onClickLabel = if (tecla == "⌫") "Borrar" else tecla) { onTecla(tecla) },
@@ -264,7 +296,15 @@ internal fun Pastilla(texto: String, color: Color, modifier: Modifier = Modifier
             Box(Modifier.size(10.dp).background(color, CircleShape))
             Spacer(Modifier.width(8.dp))
         }
-        Text(texto, color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = Fuentes.Texto, maxLines = 1)
+        Text(
+            texto,
+            color = color,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = Fuentes.Texto,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -351,7 +391,8 @@ internal fun FilaMonto(
     grande: Boolean = false,
 ) {
     Row(modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Texto(etiqueta, modifier = Modifier.weight(1f), color = LocalPiel.current.tintaSuave, tamano = if (grande) 18.sp else 16.sp)
+        Texto(etiqueta, modifier = Modifier.weight(1f), color = LocalPiel.current.tintaSuave, tamano = if (grande) 18.sp else 16.sp, maxLineas = 2)
+        Spacer(Modifier.width(8.dp))
         Monto(monto, color = color, tamano = if (grande) 30.sp else 22.sp)
     }
 }
@@ -390,4 +431,58 @@ private fun hayRed(ctx: Context): Boolean {
     val red = cm.activeNetwork ?: return false
     val caps = cm.getNetworkCapabilities(red) ?: return false
     return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+}
+
+
+/**
+ * Selector de dos o tres opciones pegadas (Efectivo | Tarjeta | Mixto). La elegida lleva fondo de acento
+ * y una marca ✓ además del color: no se distingue solo por el tono. Cada opción ≥ 56 dp de alto.
+ */
+@Composable
+internal fun SelectorSegmentado(
+    opciones: List<Pair<String, ImageVector>>,
+    elegida: Int,
+    onElegir: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    conIconos: Boolean = true,
+    alto: Dp = 56.dp,
+) {
+    val piel = LocalPiel.current
+    val forma = RoundedCornerShape(16.dp)
+    Row(
+        modifier
+            .background(piel.superficie, forma)
+            .border(1.dp, piel.borde, forma)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        opciones.forEachIndexed { i, (texto, icono) ->
+            val activa = i == elegida
+            Row(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = alto)
+                    .background(if (activa) piel.acento else Color.Transparent, RoundedCornerShape(13.dp))
+                    .semantics { selected = activa }
+                    .clickable(role = Role.RadioButton, onClickLabel = texto) { onElegir(i) }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                if (conIconos) {
+                    Icon(icono, contentDescription = null, tint = if (activa) piel.sobreAcento else piel.tintaSuave, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    texto,
+                    color = if (activa) piel.sobreAcento else piel.tinta,
+                    fontSize = 16.sp,
+                    fontWeight = if (activa) FontWeight.Bold else FontWeight.SemiBold,
+                    fontFamily = Fuentes.Texto,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }

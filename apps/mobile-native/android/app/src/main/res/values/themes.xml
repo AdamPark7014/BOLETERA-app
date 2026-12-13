@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Boletera" parent="android:Theme.Material.NoActionBar" />
+    <!-- Tema base: negro y de borde a borde. Cada perfil pinta su propia piel encima (TemaDePerfil). -->
+    <style name="Theme.Boletera" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bt_negro</item>
+        <item name="android:colorBackground">@color/bt_negro</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Arranque: fondo negro y la «B» dorada sin círculo; al terminar pasa a Theme.Boletera (negro). -->
+    <style name="Theme.Boletera.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/bt_negro</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_b</item>
+        <item name="postSplashScreenTheme">@style/Theme.Boletera</item>
+    </style>
 </resources>

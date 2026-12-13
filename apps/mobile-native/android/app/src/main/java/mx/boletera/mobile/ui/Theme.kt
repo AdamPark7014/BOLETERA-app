@@ -42,5 +42,5 @@ private val BtDark = darkColorScheme(
 
 @Composable
 fun BoleteraTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = BtDark, content = content)
+    MaterialTheme(colorScheme = BtDark, typography = TipografiaMarca, content = content)
 }

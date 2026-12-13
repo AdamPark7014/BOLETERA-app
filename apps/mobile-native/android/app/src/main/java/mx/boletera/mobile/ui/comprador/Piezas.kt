@@ -11,7 +11,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Home
@@ -27,6 +29,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -117,16 +122,17 @@ fun rememberDictado(onTexto: (String) -> Unit, noDisponible: () -> Unit): () -> 
     }
 }
 
-/* ── Barra inferior: Inicio · Buscar · Boletos · Perfil, cada una con su color ── */
+/* ── Barra inferior: Inicio · Buscar · Boletos · Perfil, toda en dorado ── */
 
-/** Tinta propia de cada módulo cuando no está activo. Activo = dorado. */
+/**
+ * Colores de la barra (ronda 2 del capataz, n.º 23): activo dorado claro con indicador dorado y los
+ * inactivos en gris cálido. Sin colores por módulo: la jerarquía es activo contra inactivo.
+ */
 object TintasBarra {
     val Fondo = Color(0xFF0D0D0D)
-    val Activo = Marca.Dorado
-    val Inicio = Color(0xFF8CC8A4)
-    val Buscar = Color(0xFF7FB4E0)
-    val Boletos = Marca.DoradoSuave
-    val Perfil = Color(0xFFE0937A)
+    val Activo = Marca.DoradoSuave          // #C4A882
+    val Inactivo = Color(0xFF8A8378)
+    val Indicador = Activo.copy(alpha = 0.16f)
 }
 
 class ItemBarra(
@@ -134,18 +140,53 @@ class ItemBarra(
     val etiqueta: String,
     val icono: ImageVector,
     val iconoActivo: ImageVector,
-    val tinta: Color,
     val insignia: Int = 0,
 )
 
 fun itemsBarra(boletosProximos: Int): List<ItemBarra> = listOf(
-    ItemBarra("inicio", "Inicio", Icons.Outlined.Home, Icons.Filled.Home, TintasBarra.Inicio),
-    ItemBarra("buscar", "Buscar", Icons.Outlined.Search, Icons.Filled.Search, TintasBarra.Buscar),
-    ItemBarra(
-        "boletos", "Boletos", Icons.Outlined.ConfirmationNumber, Icons.Filled.ConfirmationNumber,
-        TintasBarra.Boletos, boletosProximos,
-    ),
-    ItemBarra("perfil", "Perfil", Icons.Outlined.Person, Icons.Filled.Person, TintasBarra.Perfil),
+    ItemBarra("inicio", "Inicio", Icons.Outlined.Home, Icons.Filled.Home),
+    ItemBarra("buscar", "Buscar", Icons.Outlined.Search, Icons.Filled.Search),
+    ItemBarra("boletos", "Boletos", Icons.Outlined.ConfirmationNumber, Icons.Filled.ConfirmationNumber, boletosProximos),
+    ItemBarra("perfil", "Perfil", Icons.Outlined.Person, Icons.Filled.Person),
+)
+
+@Composable
+private fun IconoDeBarra(item: ItemBarra, activo: Boolean) {
+    BadgedBox(
+        badge = {
+            if (item.insignia > 0) {
+                // Crema con aro del color de la barra: se distingue del ícono dorado que tapa.
+                Badge(
+                    containerColor = Marca.Tinta,
+                    contentColor = Marca.Negro,
+                    modifier = Modifier
+                        .offset(x = 2.dp)
+                        .border(1.5.dp, TintasBarra.Fondo, CircleShape),
+                ) {
+                    Text(
+                        if (item.insignia > 9) "9+" else item.insignia.toString(),
+                        style = Tnum,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        },
+    ) {
+        Icon(
+            if (activo) item.iconoActivo else item.icono,
+            contentDescription = if (item.insignia > 0) "${item.etiqueta}, ${item.insignia} próximos" else item.etiqueta,
+        )
+    }
+}
+
+@Composable
+private fun coloresDeBarra() = NavigationBarItemDefaults.colors(
+    selectedIconColor = TintasBarra.Activo,
+    selectedTextColor = TintasBarra.Activo,
+    unselectedIconColor = TintasBarra.Inactivo,
+    unselectedTextColor = TintasBarra.Inactivo,
+    indicatorColor = TintasBarra.Indicador,
 )
 
 @Composable
@@ -156,45 +197,41 @@ fun BarraComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) ->
             NavigationBarItem(
                 selected = activo,
                 onClick = { onIr(item.ruta) },
-                icon = {
-                    BadgedBox(
-                        badge = {
-                            if (item.insignia > 0) {
-                                // Crema con aro del color de la barra: se distingue del ícono dorado que tapa.
-                                Badge(
-                                    containerColor = Marca.Tinta,
-                                    contentColor = Marca.Negro,
-                                    modifier = Modifier
-                                        .offset(x = 2.dp)
-                                        .border(1.5.dp, TintasBarra.Fondo, CircleShape),
-                                ) {
-                                    Text(
-                                        if (item.insignia > 9) "9+" else item.insignia.toString(),
-                                        style = Tnum,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
-                        },
-                    ) {
-                        Icon(
-                            if (activo) item.iconoActivo else item.icono,
-                            contentDescription = if (item.insignia > 0) {
-                                "${item.etiqueta}, ${item.insignia} próximos"
-                            } else item.etiqueta,
-                        )
-                    }
-                },
+                icon = { IconoDeBarra(item, activo) },
                 label = { Text(item.etiqueta, fontSize = 12.sp, fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Medium) },
-                colors = NavigationBarItemDefaults.colors(
+                colors = coloresDeBarra(),
+            )
+        }
+    }
+}
+
+/** Con el teléfono horizontal la barra pasa a un riel de 80 dp a la izquierda: no se come el alto. */
+@Composable
+fun RielComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) -> Unit) {
+    NavigationRail(
+        modifier = Modifier.width(80.dp),
+        containerColor = TintasBarra.Fondo,
+        contentColor = Marca.Tinta,
+        header = {},
+    ) {
+        Spacer(Modifier.weight(1f))
+        items.forEach { item ->
+            val activo = rutaActual == item.ruta
+            NavigationRailItem(
+                selected = activo,
+                onClick = { onIr(item.ruta) },
+                icon = { IconoDeBarra(item, activo) },
+                label = { Text(item.etiqueta, fontSize = 12.sp, fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Medium) },
+                alwaysShowLabel = true,
+                colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = TintasBarra.Activo,
                     selectedTextColor = TintasBarra.Activo,
-                    unselectedIconColor = item.tinta,
-                    unselectedTextColor = item.tinta,
-                    indicatorColor = TintasBarra.Activo.copy(alpha = 0.22f),
+                    unselectedIconColor = TintasBarra.Inactivo,
+                    unselectedTextColor = TintasBarra.Inactivo,
+                    indicatorColor = TintasBarra.Indicador,
                 ),
             )
         }
+        Spacer(Modifier.weight(1f))
     }
 }

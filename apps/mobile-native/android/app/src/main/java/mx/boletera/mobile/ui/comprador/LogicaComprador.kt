@@ -1,0 +1,335 @@
+package mx.boletera.mobile.ui.comprador
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.OfferCard
+import mx.boletera.mobile.data.Wallet
+import mx.boletera.mobile.data.WalletEvent
+import mx.boletera.mobile.data.WalletTicket
+import java.text.Normalizer
+import java.util.Calendar
+import java.util.TimeZone
+
+/**
+ * Lógica de pantalla del comprador que no necesita Compose: precios, zonas por nivel, carriles de
+ * Inicio, filtros de Buscar y boletos agrupados por evento. Vive aparte para probarla en la JVM.
+ * (Ronda 2 del capataz: números 29, 33 a 38, 39 a 41, 45, 47, 49 y 50 del informe.)
+ */
+
+private val ZONA_MEXICO: TimeZone = TimeZone.getTimeZone("America/Mexico_City")
+private const val DIA_MS = 24L * 60 * 60 * 1000
+
+private fun sinAcentos(s: String): String =
+    Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+/* ── Precios: un solo formateador para toda la interfaz del comprador ── */
+
+/** «$983», «$982.80», «$1,965.60»: sin centavos cuando son .00. */
+fun precio(valor: Double): String {
+    val centavos = Math.round(valor * 100)
+    return FormatoEquipo.pesos(valor, if (centavos % 100L == 0L) 0 else 2)
+}
+
+/* ── Lugar ── */
+
+/** «Arena Ciudad de México» → «Arena CDMX»: cabe en una línea de tarjeta. */
+fun recintoCorto(recinto: String?): String? =
+    recinto?.trim()?.takeIf { it.isNotEmpty() }?.replace("Ciudad de México", "CDMX", ignoreCase = true)
+
+/** «Arena CDMX · desde $983», «Arena CDMX · Agotado» o solo lo que haya. */
+fun lugarYPrecio(e: EventoCard): String = listOfNotNull(
+    recintoCorto(e.recinto) ?: e.ciudad?.takeIf { it.isNotBlank() },
+    if (e.agotado) "Agotado" else e.precioDesde?.let { "desde ${precio(it)}" },
+).joinToString(" · ")
+
+/* ── Saludo ── */
+
+private val PALABRAS_DE_ROL = setOf(
+    "comprador", "compradora", "cliente", "usuario", "usuaria", "admin", "administrador", "administradora",
+    "promotor", "promotora", "taquilla", "taquillero", "scanner", "puerta", "demo", "invitado", "invitada",
+    "customer", "user",
+)
+
+/** El primer nombre de la persona; null cuando lo que hay es un rol («Comprador», «Admin»), nunca el nombre. */
+fun nombreParaSaludo(nombre: String?): String? {
+    val n = nombre?.trim()?.split(' ')?.firstOrNull { it.isNotBlank() } ?: return null
+    return if (sinAcentos(n).lowercase() in PALABRAS_DE_ROL) null else n
+}
+
+/** «Hola, Ana» con nombre; si no hay nombre real, un saludo que no inventa uno. */
+fun saludo(nombre: String?): String =
+    nombreParaSaludo(nombre)?.let { "Hola, $it" } ?: "Hola, ¿qué vemos hoy?"
+
+/* ── Etiquetas de urgencia del cartel ── */
+
+/**
+ * Lo que apura al comprador: la venta que abre pronto, que ya se agotó, que es hoy o mañana o esta semana.
+ * Null cuando no hay nada que apurar (el evento está lejos).
+ */
+fun etiquetaUrgencia(e: EventoCard, ahora: Long): String? {
+    etiquetaVenta(e.ventaAbre, ahora)?.let { return it }
+    if (e.agotado) return "Agotado"
+    val ms = FormatoEquipo.parseInstante(e.inicio) ?: return null
+    if (eventoYaPaso(e.inicio, ahora)) return null
+    val hoy = FormatoEquipo.fechaIsoDelDiaMx(ahora)
+    val dia = FormatoEquipo.fechaIsoDelDiaMx(ms)
+    return when {
+        dia == hoy -> "Hoy ${horaDe(e.inicio)}"
+        dia == FormatoEquipo.fechaIsoDelDiaMx(ahora + DIA_MS) -> "Mañana ${horaDe(e.inicio)}"
+        esDeEstaSemana(e.inicio, ahora) -> "Esta semana"
+        else -> null
+    }
+}
+
+/* ── Inicio: destacados y carriles distintos ── */
+
+/** Hasta `max` eventos para el carrusel grande: con cartel y boletos primero, en el orden de fechas. */
+fun elegirDestacados(eventos: List<EventoCard>, max: Int = 5): List<EventoCard> {
+    val conCartel = eventos.filter { !it.agotado && !it.imagen.isNullOrBlank() }
+    val base = if (conCartel.size >= 3) conCartel else conCartel + eventos.filter { it !in conCartel && !it.agotado }
+    return base.ifEmpty { eventos }.take(max)
+}
+
+data class Carril(val clave: String, val titulo: String, val eventos: List<EventoCard>)
+
+/**
+ * Carriles de Inicio sin repetir nada: cada evento sale en un solo lugar. `yaMostrados` son los
+ * destacados del carrusel grande. Orden: esta semana, preventas, una por categoría (con 2 o más
+ * eventos) y lo que sobre en «Más para ti».
+ */
+fun armarCarriles(eventos: List<EventoCard>, ahora: Long, yaMostrados: Set<String>): List<Carril> {
+    val vistos = yaMostrados.toMutableSet()
+    val carriles = mutableListOf<Carril>()
+    fun tomar(clave: String, titulo: String, minimo: Int = 1, pred: (EventoCard) -> Boolean) {
+        val lista = eventos.filter { it.id !in vistos && pred(it) }
+        if (lista.size >= minimo) {
+            carriles += Carril(clave, titulo, lista)
+            vistos += lista.map { it.id }
+        }
+    }
+    tomar("semana", "Esta semana") { esDeEstaSemana(it.inicio, ahora) }
+    tomar("preventa", "Preventas") { etiquetaVenta(it.ventaAbre, ahora) != null }
+    for (cat in Categorias.presentes(eventos)) {
+        tomar("cat-$cat", Categorias.etiqueta(cat), minimo = 2) { it.categoria.equals(cat, ignoreCase = true) }
+    }
+    tomar("mas", if (carriles.isEmpty()) "Próximos eventos" else "Más para ti") { true }
+    return carriles
+}
+
+/* ── Buscar: filtros de fecha, precio y ciudad ── */
+
+enum class FiltroFecha(val etiqueta: String) {
+    CUALQUIERA("Cualquier fecha"), HOY("Hoy"), SEMANA("Esta semana"), FIN_DE_SEMANA("Este fin de semana"), MES("Este mes"),
+}
+
+enum class FiltroPrecio(val etiqueta: String, val minimo: Double?, val maximo: Double?) {
+    CUALQUIERA("Cualquier precio", null, null),
+    HASTA_500("Hasta \$500", null, 500.0),
+    DE_500_A_1000("De \$500 a \$1,000", 500.0, 1000.0),
+    MAS_DE_1000("Más de \$1,000", 1000.0, null),
+}
+
+data class FiltrosBusqueda(
+    val fecha: FiltroFecha = FiltroFecha.CUALQUIERA,
+    val precio: FiltroPrecio = FiltroPrecio.CUALQUIERA,
+    val ciudad: String? = null,
+) {
+    val activos: Int
+        get() = listOf(fecha != FiltroFecha.CUALQUIERA, precio != FiltroPrecio.CUALQUIERA, ciudad != null).count { it }
+}
+
+private fun diaDeSemanaMx(ms: Long): Int =
+    Calendar.getInstance(ZONA_MEXICO).also { it.timeInMillis = ms }.get(Calendar.DAY_OF_WEEK)
+
+private fun mesMx(ms: Long): String = FormatoEquipo.fechaIsoDelDiaMx(ms).take(7)
+
+fun aplicarFiltrosBusqueda(eventos: List<EventoCard>, f: FiltrosBusqueda, ahora: Long): List<EventoCard> =
+    eventos.filter { e ->
+        val ms = FormatoEquipo.parseInstante(e.inicio)
+        val fechaOk = when (f.fecha) {
+            FiltroFecha.CUALQUIERA -> true
+            FiltroFecha.HOY -> ms != null && !eventoYaPaso(e.inicio, ahora) &&
+                FormatoEquipo.fechaIsoDelDiaMx(ms) == FormatoEquipo.fechaIsoDelDiaMx(ahora)
+            FiltroFecha.SEMANA -> esDeEstaSemana(e.inicio, ahora)
+            FiltroFecha.FIN_DE_SEMANA -> ms != null && esDeEstaSemana(e.inicio, ahora) &&
+                diaDeSemanaMx(ms) in listOf(Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY)
+            FiltroFecha.MES -> ms != null && !eventoYaPaso(e.inicio, ahora) && mesMx(ms) == mesMx(ahora)
+        }
+        val p = e.precioDesde
+        val precioOk = f.precio == FiltroPrecio.CUALQUIERA ||
+            (p != null && (f.precio.minimo == null || p >= f.precio.minimo) && (f.precio.maximo == null || p <= f.precio.maximo))
+        val ciudadOk = f.ciudad == null || mismaCiudad(e.ciudad, f.ciudad)
+        fechaOk && precioOk && ciudadOk
+    }
+
+/**
+ * Quita de la búsqueda lo que dice un chip («Rock», «sábado 12»). Si el texto del chip no está tal cual
+ * en lo escrito, se limpia toda la búsqueda: es lo único que no deja un resultado engañoso.
+ */
+fun quitarChip(consulta: String, chip: String): String {
+    val c = consulta.trim()
+    val q = chip.trim()
+    val i = if (q.isEmpty()) -1 else c.indexOf(q, ignoreCase = true)
+    if (i < 0) return ""
+    return (c.substring(0, i) + " " + c.substring(i + q.length))
+        .replace(Regex("\\s+"), " ").trim().trim(',', ' ')
+}
+
+/** Búsquedas recientes: la última arriba, sin repetir y con tope. */
+fun recientesCon(lista: List<String>, nueva: String, maximo: Int = 5): List<String> =
+    (listOf(nueva.trim()) + lista).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(maximo)
+
+/* ── Ficha: zonas por nivel, sin claves internas ── */
+
+data class ZonaVista(
+    val oferta: OfferCard,
+    val nivel: String,
+    /** Lo que distingue la zona dentro del nivel («301», «108»); vacío si el nivel es una sola zona. */
+    val detalle: String,
+    val visibilidadLimitada: Boolean,
+) {
+    /** «Zona 301», «Pista General»: lo que se lee en la fila. */
+    val rotulo: String
+        get() = when {
+            detalle.isBlank() -> nivel
+            detalle.matches(Regex("\\d+[A-Za-z]?")) -> "Zona $detalle"
+            else -> detalle
+        }
+}
+
+data class NivelZonas(val nombre: String, val zonas: List<ZonaVista>) {
+    private val vendibles get() = zonas.filter { !it.oferta.agotada }
+    val agotado: Boolean get() = vendibles.isEmpty()
+    val desde: Double get() = (vendibles.ifEmpty { zonas }).minOf { it.oferta.allInPrice }
+    val hasta: Double get() = (vendibles.ifEmpty { zonas }).maxOf { it.oferta.allInPrice }
+    /** Un nivel con una sola zona sin detalle se pinta como una fila y no como carpeta. */
+    val esUnaZona: Boolean get() = zonas.size == 1 && zonas[0].detalle.isBlank()
+}
+
+/**
+ * Lee el nombre que manda el API («Nivel 300 · 301 · Visibilidad limitada», «Platea Preferente 108»,
+ * «Pista General») y lo parte en nivel y zona. La clave interna (`zone`, «vl-n300-301») no se usa.
+ */
+fun interpretarZona(o: OfferCard): ZonaVista {
+    val partes = o.name.split('·').map { it.trim() }.filter { it.isNotEmpty() }
+    val limitada = partes.any { sinAcentos(it).lowercase().contains("visibilidad limitada") }
+    val nucleo = partes.filterNot { sinAcentos(it).lowercase().contains("visibilidad limitada") }
+    val (nivel, detalle) = when {
+        nucleo.isEmpty() -> o.name.trim().ifEmpty { "Zona" } to ""
+        nucleo.size >= 2 -> nucleo[0] to nucleo.drop(1).joinToString(" · ")
+        else -> {
+            val m = Regex("^(.*?)\\s+(\\d+[A-Za-z]?)$").find(nucleo[0])
+            if (m != null && m.groupValues[1].isNotBlank()) m.groupValues[1] to m.groupValues[2] else nucleo[0] to ""
+        }
+    }
+    return ZonaVista(o, nivel, detalle, limitada)
+}
+
+/** Niveles del más barato al más caro; dentro de cada uno, las zonas por precio y luego por número. */
+fun agruparZonas(ofertas: List<OfferCard>): List<NivelZonas> =
+    ofertas.map { interpretarZona(it) }
+        .groupBy { it.nivel }
+        .map { (nivel, zonas) ->
+            NivelZonas(
+                nivel,
+                zonas.sortedWith(
+                    compareBy<ZonaVista> { it.oferta.allInPrice }
+                        .thenBy { it.detalle.filter { c -> c.isDigit() }.toIntOrNull() ?: Int.MAX_VALUE }
+                        .thenBy { it.detalle },
+                ),
+            )
+        }
+        .sortedWith(compareBy<NivelZonas> { it.agotado }.thenBy { it.desde }.thenBy { it.nombre })
+
+/** «Agotada» o «Últimos 12»; null cuando hay de sobra (no se enseñan cifras grandes). */
+fun etiquetaDisponibilidad(o: OfferCard): String? {
+    if (o.agotada) return "Agotada"
+    val resta = o.remainingQuantity ?: return null
+    return if (resta <= 20) "Últimos $resta" else null
+}
+
+/** Tope de boletos por compra: 8, lo que pida la zona y lo que quede. */
+fun maximoBoletos(o: OfferCard?): Int =
+    listOfNotNull(8, o?.maxPerOrder, o?.remainingQuantity).min().coerceAtLeast(1)
+
+/** «Comprar · 2 boletos · $1,965.60»: el único botón principal de la ficha. */
+fun textoComprar(cantidad: Int, total: Double): String =
+    "Comprar · ${FormatoEquipo.boletos(cantidad)} · ${precio(total)}"
+
+/** Líneas del desglose de la compra: lo que se paga, de qué se compone y el total. */
+fun lineasDesglose(o: OfferCard, cantidad: Int): List<Pair<String, String>> {
+    val d = o.desglose
+    val total = (d?.total ?: o.allInPrice) * cantidad
+    if (d == null) return listOf("${FormatoEquipo.boletos(cantidad)} × ${precio(o.allInPrice)}" to precio(total))
+    return buildList {
+        add("${FormatoEquipo.boletos(cantidad)} × ${precio(d.base)}" to precio(d.base * cantidad))
+        if (d.fees > 0) add("Cargo por servicio" to precio(d.fees * cantidad))
+        if (d.taxes > 0) add("IVA" to precio(d.taxes * cantidad))
+        add("Total" to precio(total))
+    }
+}
+
+/* ── Boletos: agrupados por evento, como en Wallet ── */
+
+data class BoletoDeEvento(val cartera: Wallet, val boleto: WalletTicket)
+
+data class GrupoBoletos(val evento: WalletEvent, val boletos: List<BoletoDeEvento>, val pasado: Boolean)
+
+/**
+ * Un grupo por evento (aunque los boletos vengan de la cuenta y de una orden guardada) y sin repetir
+ * ningún boleto. Próximos por fecha ascendente y pasados al final, los más recientes primero.
+ */
+fun agruparBoletos(carteras: List<Wallet>, ahora: Long): List<GrupoBoletos> {
+    val vistos = HashSet<String>()
+    val porEvento = LinkedHashMap<String, MutableList<BoletoDeEvento>>()
+    val eventos = LinkedHashMap<String, WalletEvent>()
+    for (w in carteras) for (t in w.tickets) {
+        if (!vistos.add(t.id)) continue
+        eventos.putIfAbsent(w.event.id, w.event)
+        porEvento.getOrPut(w.event.id) { mutableListOf() } += BoletoDeEvento(w, t)
+    }
+    val grupos = porEvento.map { (id, lista) ->
+        val ev = eventos.getValue(id)
+        GrupoBoletos(ev, lista, eventoYaPaso(ev.startsAt, ahora))
+    }
+    return grupos.filter { !it.pasado }.sortedBy { it.evento.startsAt ?: "9999" } +
+        grupos.filter { it.pasado }.sortedByDescending { it.evento.startsAt ?: "" }
+}
+
+/** Boletos vigentes cuyo evento es hoy (día de México) y todavía no termina: el atajo de Inicio. */
+fun boletosDeHoy(carteras: List<Wallet>, ahora: Long): List<BoletoDeEvento> {
+    val hoy = FormatoEquipo.fechaIsoDelDiaMx(ahora)
+    return agruparBoletos(carteras, ahora).filter { g ->
+        !g.pasado && FormatoEquipo.parseInstante(g.evento.startsAt)?.let { FormatoEquipo.fechaIsoDelDiaMx(it) == hoy } == true
+    }.flatMap { g -> g.boletos.filter { it.boleto.esUtilizable } }
+}
+
+/**
+ * «#D899» para cada boleto, sacado de su código («BLT-D899F81A…»). Crece de 4 en 4 caracteres hasta que
+ * ningún boleto del grupo se parezca a otro.
+ */
+fun numerosDeBoleto(codigos: List<String>): List<String> {
+    fun corto(c: String, n: Int) = "#" + c.substringAfter('-').take(n).uppercase()
+    var n = 4
+    while (n < 12 && codigos.map { corto(it, n) }.distinct().size < codigos.distinct().size) n += 2
+    return codigos.map { corto(it, n) }
+}
+
+/* ── Contraste (WCAG): para comprobar que lo que se dibuja se lee ── */
+
+private fun luminanciaRelativa(c: Color): Double {
+    fun canal(v: Int): Double {
+        val x = v / 255.0
+        return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4)
+    }
+    val argb = c.toArgb()
+    return 0.2126 * canal((argb shr 16) and 0xFF) + 0.7152 * canal((argb shr 8) and 0xFF) + 0.0722 * canal(argb and 0xFF)
+}
+
+/** Razón de contraste entre dos colores, de 1 (iguales) a 21 (negro contra blanco). */
+fun contrasteRelativo(a: Color, b: Color): Double {
+    val la = luminanciaRelativa(a)
+    val lb = luminanciaRelativa(b)
+    return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+}

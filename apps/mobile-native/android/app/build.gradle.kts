@@ -22,6 +22,18 @@ android {
             "API_BASE_URL",
             "\"${project.findProperty("API_BASE_URL") ?: "http://10.0.2.2:4001/api/v1"}\"",
         )
+        // Ayuda del Perfil: WhatsApp (solo dígitos con lada de país; vacío = sin fila de WhatsApp) y correo de
+        // soporte. Se cambian con -PSOPORTE_WHATSAPP=52… y -PSOPORTE_EMAIL=… sin tocar código.
+        buildConfigField(
+            "String",
+            "SOPORTE_WHATSAPP",
+            "\"${project.findProperty("SOPORTE_WHATSAPP") ?: ""}\"",
+        )
+        buildConfigField(
+            "String",
+            "SOPORTE_EMAIL",
+            "\"${project.findProperty("SOPORTE_EMAIL") ?: "soporte@dominio.mx"}\"",
+        )
         // Origen de la web pública: el botón «Compartir» manda la ficha del evento.
         buildConfigField(
             "String",
@@ -68,6 +80,8 @@ dependencies {
     androidTestImplementation(composeBom)
 
     implementation("androidx.core:core-ktx:1.17.0")
+    // Arranque: fondo negro y la «B» dorada (Android 12+ nativo, y la misma pantalla en versiones viejas).
+    implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0")

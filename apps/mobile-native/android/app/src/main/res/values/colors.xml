@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Negro de la marca: ventana, arranque y tema base. Un solo negro para que no haya salto gris. -->
+    <color name="bt_negro">#000000</color>
+    <!-- Dorado de la «B» del arranque (mismo tono suave del login). -->
+    <color name="bt_dorado">#C4A882</color>
+</resources>

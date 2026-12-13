@@ -1,9 +1,5 @@
 package mx.boletera.mobile.ui.admin
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.os.Build
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -12,26 +8,34 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -40,23 +44,33 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
+import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.clasificarError
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comprador.urlImagen
+import mx.boletera.mobile.ui.comun.Alto
+import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Radio
 
 /*
  * Piezas comunes de las interfaces del equipo (admin y promotor): estados de carga,
  * texto con cifras tabulares, tarjetas, barras y gráficas pequeñas. Todo es `internal`
  * y toma sus colores de `LocalPiel`, así cada perfil se ve con su propia piel.
+ * Medidas: espaciado de `Esp`, esquinas de `Radio` y táctil de `Alto` (ui/comun/Escala.kt);
+ * letra de la escala de siete tamaños (12, 14, 16, 20, 24, 28 y 48).
  */
 
 // ───────────────────────── Carga con refresco ─────────────────────────
@@ -119,6 +133,7 @@ internal class Carga<T>(
 /**
  * Crea la [Carga] y la mantiene fresca: carga al abrir, cada `refrescoMs` mientras la app
  * está a la vista (0 = solo al abrir y al volver a la app) y se detiene en segundo plano.
+ * Con `activa = false` no pide nada (la pantalla no se ve) y al volver a activarse carga de nuevo.
  * Cambiar `clave` empieza de cero (otro evento, otra búsqueda).
  */
 @Composable
@@ -126,13 +141,15 @@ internal fun <T> rememberCarga(
     clave: Any?,
     refrescoMs: Long,
     alSinSesion: () -> Unit,
+    activa: Boolean = true,
     traer: suspend () -> T,
 ): Carga<T> {
     val traerActual by rememberUpdatedState(traer)
     val sinSesionActual by rememberUpdatedState(alSinSesion)
     val carga = remember(clave) { Carga({ traerActual() }, { sinSesionActual() }) }
     val dueno = LocalLifecycleOwner.current
-    LaunchedEffect(carga, refrescoMs) {
+    LaunchedEffect(carga, refrescoMs, activa) {
+        if (!activa) return@LaunchedEffect
         dueno.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 carga.cargar()
@@ -159,7 +176,7 @@ internal fun <T> CargaVista(
     when (val e = carga.estado) {
         EstadoCarga.Cargando -> esqueleto()
         is EstadoCarga.Fallo -> EstadoError(e.error, alReintentar)
-        is EstadoCarga.Listo -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        is EstadoCarga.Listo -> Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
             e.aviso?.let { AvisoDeActualizacion(it, e.actualizadoMs) }
             contenido(e.dato)
         }
@@ -190,6 +207,7 @@ internal fun Cifra(
     color: Color,
     modifier: Modifier = Modifier,
     peso: FontWeight = FontWeight.Bold,
+    maxLineas: Int = 1,
 ) {
     Text(
         texto,
@@ -200,8 +218,8 @@ internal fun Cifra(
         fontWeight = peso,
         fontFamily = Fuentes.Titulos,
         style = TextStyle(fontFeatureSettings = "tnum"),
-        maxLines = 1,
-        overflow = TextOverflow.Clip,
+        maxLines = maxLineas,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -210,7 +228,7 @@ internal fun Cifra(
 internal fun Texto(
     texto: String,
     modifier: Modifier = Modifier,
-    tam: TextUnit = 15.sp,
+    tam: TextUnit = 16.sp,
     color: Color = LocalPiel.current.tinta,
     peso: FontWeight = FontWeight.Normal,
     maxLineas: Int = Int.MAX_VALUE,
@@ -222,6 +240,7 @@ internal fun Texto(
         modifier = modifier,
         color = color,
         fontSize = tam,
+        lineHeight = tam * 1.4f,
         fontWeight = peso,
         fontFamily = Fuentes.Texto,
         style = if (tabular) TextStyle(fontFeatureSettings = "tnum") else TextStyle.Default,
@@ -231,32 +250,57 @@ internal fun Texto(
     )
 }
 
-/** Píldora pequeña con el estado de algo («En venta», «Entregada»). */
+/**
+ * El color del texto de una píldora cuyo fondo es `color` al 14 %: más oscuro (o más claro, en piel
+ * oscura) que el color para llegar a 4.5:1 de contraste. El verde #2F9E6B pelón daba 2.6:1.
+ */
+internal fun colorDeTextoSobreTinte(color: Color, pielOscura: Boolean): Color =
+    if (pielOscura) lerp(color, Color.White, 0.30f) else lerp(color, Color.Black, 0.45f)
+
+/** Píldora pequeña con el estado de algo («En venta», «Completada»). Texto de 12 sp con contraste de 4.5:1. */
 @Composable
-internal fun Etiquetita(texto: String, color: Color, modifier: Modifier = Modifier) {
+internal fun Etiquetita(texto: String, color: Color, modifier: Modifier = Modifier, sobreOscuro: Boolean = false) {
+    val piel = LocalPiel.current
+    // `sobreOscuro`: la píldora va dentro de una tarjeta negra (aunque la piel sea clara): tinte más fuerte y texto claro.
     Text(
         texto,
         modifier = modifier
-            .background(color.copy(alpha = 0.14f), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        color = color,
+            .background(color.copy(alpha = if (sobreOscuro) 0.30f else 0.14f), RoundedCornerShape(50))
+            .padding(horizontal = Esp.S + 4.dp, vertical = Esp.Mini),
+        color = colorDeTextoSobreTinte(color, piel.oscura || sobreOscuro),
         fontSize = 12.sp,
+        lineHeight = 16.sp,
         fontWeight = FontWeight.SemiBold,
         fontFamily = Fuentes.Texto,
         maxLines = 1,
     )
 }
 
+/** El semáforo del ritmo de venta en palabras: «Al corriente», «Vigilar», «Atrasado». Mismo código en todas las pestañas. */
+@Composable
+internal fun colorDeRiesgo(riesgo: Riesgo): Color {
+    val piel = LocalPiel.current
+    return when (riesgo) {
+        Riesgo.AL_CORRIENTE -> piel.exito
+        Riesgo.VIGILAR -> piel.aviso
+        Riesgo.EN_RIESGO, Riesgo.CRITICO -> piel.peligro
+    }
+}
+
+@Composable
+internal fun EtiquetaDeRiesgo(riesgo: Riesgo, modifier: Modifier = Modifier, sobreOscuro: Boolean = false) =
+    Etiquetita(riesgo.etiqueta, colorDeRiesgo(riesgo), modifier, sobreOscuro)
+
 // ───────────────────────── Contenedores ─────────────────────────
 
 @Composable
 internal fun Carta(
     modifier: Modifier = Modifier,
-    relleno: PaddingValues = PaddingValues(16.dp),
+    relleno: PaddingValues = PaddingValues(Esp.M),
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val piel = LocalPiel.current
-    val forma = RoundedCornerShape(20.dp)
+    val forma = RoundedCornerShape(Radio.Tarjeta)
     Column(
         modifier
             .fillMaxWidth()
@@ -272,15 +316,15 @@ internal fun Divisor(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(LocalPiel.current.borde))
 }
 
-/** Título de sección sobre el fondo («Próximos eventos»). */
+/** Título de sección sobre el fondo («Próximos eventos»). Un solo estilo en todas las pantallas. */
 @Composable
 internal fun TituloSeccion(texto: String, modifier: Modifier = Modifier, derecha: (@Composable () -> Unit)? = null) {
     Row(
-        modifier.fillMaxWidth().padding(top = 4.dp),
+        modifier.fillMaxWidth().padding(top = Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Cifra(texto.uppercase(), 22.sp, LocalPiel.current.tinta, peso = FontWeight.SemiBold)
+        Cifra(texto, 24.sp, LocalPiel.current.tinta, Modifier.weight(1f, fill = false), peso = FontWeight.SemiBold)
         derecha?.invoke()
     }
 }
@@ -301,19 +345,57 @@ internal fun FilaDato(
     ) {
         Texto(
             etiqueta,
-            Modifier.weight(1f).padding(end = 12.dp),
-            tam = if (fuerte) 16.sp else 15.sp,
+            Modifier.weight(1f).padding(end = Esp.M),
             color = if (fuerte) LocalPiel.current.tinta else LocalPiel.current.tintaSuave,
             peso = if (fuerte) FontWeight.SemiBold else FontWeight.Normal,
         )
         Texto(
             valor,
-            tam = if (fuerte) 17.sp else 15.sp,
             color = colorValor,
             peso = if (fuerte) FontWeight.Bold else FontWeight.Medium,
             maxLineas = 1,
             tabular = true,
         )
+    }
+}
+
+/** «Ver ›» al final de una tarjeta o fila tocable: dice que se puede entrar. */
+@Composable
+internal fun Verlo(texto: String, color: Color, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Texto(texto, tam = 14.sp, color = color, peso = FontWeight.SemiBold)
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+    }
+}
+
+// ───────────────────────── Miniaturas ─────────────────────────
+
+/** La foto del evento en cuadrito; si no hay o no carga, el cuadrito morado con su inicial. */
+@Composable
+internal fun MiniaturaEvento(
+    url: String?,
+    titulo: String,
+    modifier: Modifier = Modifier,
+    tam: Dp = 56.dp,
+    color: Color = MoradoEventos,
+) {
+    val final = remember(url) { urlImagen(url, BuildConfig.WEB_BASE_URL, 240) }
+    Box(
+        modifier
+            .size(tam)
+            .clip(RoundedCornerShape(12.dp))
+            .background(color.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Cifra(titulo.trim().take(1).uppercase().ifBlank { "·" }, 24.sp, colorDeTextoSobreTinte(color, LocalPiel.current.oscura))
+        if (final != null) {
+            AsyncImage(
+                model = final,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
@@ -337,7 +419,38 @@ internal fun BarraAvance(
     }
 }
 
-/** Barras verticales pequeñas (ventas por hora o por día). El valor más alto llena el alto. */
+/**
+ * La barra de avance de un evento a todo el ancho, con una marca donde «debería ir» por la fecha.
+ * El ancho de la pista no depende de ningún texto: todas las filas miden igual y se pueden comparar.
+ */
+@Composable
+internal fun BarraRitmo(
+    avance: Float,
+    esperado: Float?,
+    color: Color,
+    modifier: Modifier = Modifier,
+    alto: Dp = 8.dp,
+) {
+    val piel = LocalPiel.current
+    val marca = piel.tinta
+    Box(modifier.fillMaxWidth().height(alto + 8.dp), contentAlignment = Alignment.CenterStart) {
+        BarraAvance(avance, color, alto = alto)
+        if (esperado != null && esperado > 0f && esperado < 1f) {
+            Canvas(Modifier.matchParentSize()) {
+                val x = size.width * esperado.coerceIn(0f, 1f)
+                drawLine(
+                    color = marca,
+                    start = Offset(x, 0f),
+                    end = Offset(x, size.height),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+    }
+}
+
+/** Barras verticales pequeñas (ventas por día). El valor más alto llena el alto. */
 @Composable
 internal fun MiniBarras(
     valores: List<Double>,
@@ -364,6 +477,48 @@ internal fun MiniBarras(
             }
             drawRoundRect(
                 color = tono,
+                topLeft = Offset(x, size.height - alto),
+                size = Size(ancho, alto),
+                cornerRadius = CornerRadius(ancho.coerceAtMost(4.dp.toPx()) / 2f),
+            )
+        }
+    }
+}
+
+/**
+ * Las ventas de hoy hora por hora en un eje fijo de 24 horas: cada hora tiene su lugar desde las 12 a. m.
+ * hasta las 11 p. m., así a la 1 a. m. se ven dos barras chicas a la izquierda y no dos barras gigantes que
+ * parecen una barra de progreso partida. Las horas que faltan por llegar van como puntos tenues.
+ */
+@Composable
+internal fun BarrasPorHora(
+    valores: List<Double>,
+    horaActual: Int,
+    color: Color,
+    pista: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier.fillMaxWidth()) {
+        val horas = 24
+        val espacio = 3.dp.toPx()
+        val ancho = ((size.width - espacio * (horas - 1)) / horas).coerceAtLeast(1f)
+        val tope = valores.take(horaActual + 1).maxOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        val minimo = 4.dp.toPx()
+        for (h in 0 until horas) {
+            val x = h * (ancho + espacio)
+            val v = valores.getOrElse(h) { 0.0 }
+            val futura = h > horaActual
+            val alto = when {
+                futura -> minimo
+                tope > 0.0 && v > 0.0 -> (size.height * (v / tope)).toFloat().coerceAtLeast(minimo * 2)
+                else -> minimo
+            }
+            drawRoundRect(
+                color = when {
+                    futura -> pista.copy(alpha = 0.45f)
+                    v > 0.0 -> color
+                    else -> pista
+                },
                 topLeft = Offset(x, size.height - alto),
                 size = Size(ancho, alto),
                 cornerRadius = CornerRadius(ancho.coerceAtMost(4.dp.toPx()) / 2f),
@@ -413,6 +568,48 @@ internal fun Anillo(
     }
 }
 
+// ───────────────────────── Filtros ─────────────────────────
+
+/** Chip de filtro de 48 dp de alto: apagado dice qué se puede filtrar; prendido dice el valor elegido. */
+@Composable
+internal fun ChipFiltro(
+    texto: String,
+    activo: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = LocalPiel.current.tinta,
+    desplegable: Boolean = false,
+) {
+    val piel = LocalPiel.current
+    val forma = RoundedCornerShape(Radio.Chip)
+    Row(
+        modifier
+            .heightIn(min = Alto.Toque)
+            .clip(forma)
+            .background(if (activo) color else piel.superficie, forma)
+            .border(1.dp, if (activo) color else piel.borde, forma)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Esp.M),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Texto(
+            texto,
+            tam = 14.sp,
+            peso = FontWeight.SemiBold,
+            color = if (activo) (if (piel.oscura) piel.fondo else Color.White) else piel.tinta,
+            maxLineas = 1,
+        )
+        if (desplegable) {
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (activo) (if (piel.oscura) piel.fondo else Color.White) else piel.tintaSuave,
+                modifier = Modifier.size(20.dp).padding(start = Esp.Mini),
+            )
+        }
+    }
+}
+
 // ───────────────────────── Estados ─────────────────────────
 
 /** Bloque gris que late mientras llega la información. */
@@ -429,11 +626,14 @@ internal fun Esqueleto(
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
         label = "alfa",
     )
-    val base = if (oscuro) Color(0xFF2B2B2B) else LocalPiel.current.borde
+    val base = if (oscuro) LocalPiel.current.destacado else LocalPiel.current.borde
     Box(modifier.background(base.copy(alpha = alfa), forma))
 }
 
-/** Pantalla o sección vacía con una frase que dice qué hacer. */
+/**
+ * Pantalla o sección vacía con una frase que dice qué hacer. Con `acciones` lleva botones debajo
+ * (nada de callejón sin salida: «Actualizar», «Escribir a Black Ticket»).
+ */
 @Composable
 internal fun EstadoVacio(
     icono: ImageVector,
@@ -441,19 +641,24 @@ internal fun EstadoVacio(
     frase: String,
     modifier: Modifier = Modifier,
     color: Color = LocalPiel.current.acento,
+    acciones: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val piel = LocalPiel.current
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
+        modifier.fillMaxWidth().padding(horizontal = Esp.L, vertical = Esp.XL),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),
     ) {
         Box(
-            Modifier.size(64.dp).background(color.copy(alpha = 0.12f), RoundedCornerShape(20.dp)),
+            Modifier.size(64.dp).background(color.copy(alpha = 0.12f), RoundedCornerShape(Radio.Tarjeta)),
             contentAlignment = Alignment.Center,
         ) { Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(32.dp)) }
-        Texto(titulo, tam = 18.sp, peso = FontWeight.SemiBold, alineacion = TextAlign.Center)
+        Texto(titulo, tam = 20.sp, peso = FontWeight.SemiBold, alineacion = TextAlign.Center)
         Texto(frase, color = piel.tintaSuave, alineacion = TextAlign.Center)
+        if (acciones != null) {
+            Spacer(Modifier.height(Esp.Mini))
+            acciones()
+        }
     }
 }
 
@@ -463,12 +668,12 @@ internal fun EstadoError(error: ErrorEquipo, alReintentar: (() -> Unit)?, modifi
     val piel = LocalPiel.current
     val sinPermiso = error is ErrorEquipo.SinPermiso
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
+        modifier.fillMaxWidth().padding(horizontal = Esp.L, vertical = Esp.XL),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),
     ) {
         Box(
-            Modifier.size(64.dp).background(piel.aviso.copy(alpha = 0.14f), RoundedCornerShape(20.dp)),
+            Modifier.size(64.dp).background(piel.aviso.copy(alpha = 0.14f), RoundedCornerShape(Radio.Tarjeta)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -478,7 +683,7 @@ internal fun EstadoError(error: ErrorEquipo, alReintentar: (() -> Unit)?, modifi
                 modifier = Modifier.size(32.dp),
             )
         }
-        Texto(error.mensaje, tam = 17.sp, peso = FontWeight.SemiBold, alineacion = TextAlign.Center)
+        Texto(error.mensaje, tam = 16.sp, peso = FontWeight.SemiBold, alineacion = TextAlign.Center)
         if (sinPermiso) {
             Texto(
                 "Si crees que es un error, avisa a quien administra tu cuenta.",
@@ -487,16 +692,7 @@ internal fun EstadoError(error: ErrorEquipo, alReintentar: (() -> Unit)?, modifi
             )
         }
         if (!sinPermiso && alReintentar != null) {
-            Button(
-                onClick = alReintentar,
-                modifier = Modifier.heightIn(min = 52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = piel.acento, contentColor = piel.sobreAcento),
-            ) {
-                Icon(Icons.Outlined.Refresh, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Reintentar", fontSize = 16.sp, fontFamily = Fuentes.Texto)
-            }
+            BotonBT("Reintentar", alReintentar, anchoCompleto = false)
         }
     }
 }
@@ -514,12 +710,12 @@ internal fun AvisoDeActualizacion(error: ErrorEquipo, actualizadoMs: Long) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(piel.aviso.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .background(piel.aviso.copy(alpha = 0.14f), RoundedCornerShape(Radio.Campo))
+            .padding(horizontal = Esp.M, vertical = Esp.S + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = piel.aviso, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(Esp.S + 2.dp))
         Texto(texto, tam = 14.sp, color = piel.tinta)
     }
 }
@@ -533,15 +729,13 @@ internal data class DestinoEquipo(
     val icono: ImageVector,
     val color: Color,
     val sobreColor: Color = Color.White,
-    /** Fondo de la pastilla cuando la pestaña no está abierta. */
-    val fondoSuave: Color = color.copy(alpha = 0.12f),
     /** Color del ícono cuando la pestaña no está abierta. */
     val iconoInactivo: Color = color,
 )
 
 /**
- * Barra de abajo: cada módulo con su color. La pestaña abierta lleva el color lleno y
- * las demás un fondo suave del mismo color, para que se reconozcan sin leer.
+ * Barra de abajo: cada módulo con su color. Solo la pestaña abierta lleva la pastilla de su color con el
+ * ícono blanco; las demás son el ícono a color sin fondo, para no competir con el contenido.
  */
 @Composable
 internal fun BarraEquipo(destinos: List<DestinoEquipo>, seleccionado: Int, alElegir: (Int) -> Unit) {
@@ -555,14 +749,15 @@ internal fun BarraEquipo(destinos: List<DestinoEquipo>, seleccionado: Int, alEle
                 icon = {
                     Box(
                         Modifier
-                            .size(width = 60.dp, height = 34.dp)
-                            .background(
-                                if (activo) d.color else d.fondoSuave,
-                                RoundedCornerShape(17.dp),
-                            ),
+                            .size(width = 64.dp, height = 32.dp)
+                            .background(if (activo) d.color else Color.Transparent, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(d.icono, contentDescription = null, tint = if (activo) d.sobreColor else d.iconoInactivo)
+                        Icon(
+                            d.icono,
+                            contentDescription = null,
+                            tint = if (activo) d.sobreColor else d.iconoInactivo,
+                        )
                     }
                 },
                 label = {
@@ -587,34 +782,18 @@ internal fun BarraEquipo(destinos: List<DestinoEquipo>, seleccionado: Int, alEle
 /** Plural sencillo: «1 evento», «3 eventos». */
 internal fun cuantos(n: Int, uno: String, varios: String): String = if (n == 1) "1 $uno" else "$n $varios"
 
-private fun Context.actividad(): Activity? {
-    var c: Context? = this
-    while (c is ContextWrapper) {
-        if (c is Activity) return c
-        c = c.baseContext
+/** Un botón de ícono a 48 dp con su descripción (la descripción es lo que lee el lector de pantalla). */
+@Composable
+internal fun BotonDeIcono(icono: ImageVector, descripcion: String, onClick: () -> Unit, color: Color = LocalPiel.current.tinta) {
+    IconButton(onClick = onClick, modifier = Modifier.size(Alto.Toque).semantics { contentDescription = descripcion }) {
+        Icon(icono, contentDescription = null, tint = color)
     }
-    return null
 }
 
-/**
- * Pone oscuros los íconos de la barra de estado y de navegación mientras la interfaz es clara
- * (admin y promotor). Desde Android 15 las barras son transparentes y dejan ver el fondo de la
- * app: sin esto los íconos blancos se pierden sobre el fondo claro. Al salir devuelve lo que había.
- */
+/** Compone la píldora sobre su fondo para medir contraste en las pruebas. */
+internal fun tintaCompuesta(color: Color, fondo: Color, alfa: Float = 0.14f): Color = color.copy(alpha = alfa).compositeOver(fondo)
+
+/** Botón de acción secundaria con ícono que usan Hoy y las hojas. Atajo de [BotonBT]. */
 @Composable
-internal fun IconosDeBarrasOscuros(oscuros: Boolean) {
-    val vista = LocalView.current
-    if (vista.isInEditMode || Build.VERSION.SDK_INT < 35) return
-    DisposableEffect(oscuros) {
-        val ventana = vista.context.actividad()?.window
-        val control = ventana?.let { WindowCompat.getInsetsController(it, vista) }
-        val estadoPrevio = control?.isAppearanceLightStatusBars
-        val navegacionPrevia = control?.isAppearanceLightNavigationBars
-        control?.isAppearanceLightStatusBars = oscuros
-        control?.isAppearanceLightNavigationBars = oscuros
-        onDispose {
-            if (estadoPrevio != null) control.isAppearanceLightStatusBars = estadoPrevio
-            if (navegacionPrevia != null) control.isAppearanceLightNavigationBars = navegacionPrevia
-        }
-    }
-}
+internal fun BotonSecundario(texto: String, icono: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, peligro: Boolean = false) =
+    BotonBT(texto, onClick, modifier, estilo = EstiloBoton.Secundario, icono = icono, peligro = peligro)

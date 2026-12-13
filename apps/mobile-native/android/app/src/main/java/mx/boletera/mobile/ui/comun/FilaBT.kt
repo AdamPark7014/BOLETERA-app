@@ -1,0 +1,196 @@
+package mx.boletera.mobile.ui.comun
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import mx.boletera.mobile.ui.LocalPiel
+
+/** Datos de una fila de lista; `GrupoBT` las dibuja con su divisor. */
+data class DatosFila(
+    val titulo: String,
+    val icono: ImageVector? = null,
+    val subtitulo: String? = null,
+    val valor: String? = null,
+    val chevron: Boolean = true,
+    val peligro: Boolean = false,
+    /** Color del círculo del ícono. `null` = círculo de tinta de la piel. */
+    val colorIcono: Color? = null,
+    /** Fila elegida o abierta: lleva una palomita a la derecha en lugar del chevron. */
+    val marcada: Boolean = false,
+    val onClick: (() -> Unit)? = null,
+)
+
+/**
+ * Fila de lista de 56 dp (o más si lleva subtítulo): ícono en círculo de tinta, título, valor
+ * opcional a la derecha, chevron y divisor. Toda la fila es la zona táctil.
+ *
+ * Sin `onClick` es solo informativa (se ve igual pero sin chevron ni respuesta al toque).
+ * El divisor empieza donde empieza el texto, no en el borde: así se lee como lista de iOS y Android.
+ */
+@Composable
+fun FilaBT(
+    titulo: String,
+    modifier: Modifier = Modifier,
+    icono: ImageVector? = null,
+    subtitulo: String? = null,
+    valor: String? = null,
+    chevron: Boolean = true,
+    peligro: Boolean = false,
+    divisor: Boolean = true,
+    colorIcono: Color? = null,
+    marcada: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    val piel = LocalPiel.current
+    val colorTexto = if (peligro) piel.peligro else piel.tinta
+    val sangriaIcono = if (icono != null) 36.dp + Esp.M else 0.dp
+    Box(modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = if (subtitulo != null) 72.dp else Alto.Fila)
+                .then(
+                    if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier,
+                )
+                .padding(horizontal = Esp.M, vertical = Esp.S),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icono != null) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .background(colorIcono ?: (if (peligro) piel.peligro else piel.tinta).copy(alpha = 0.10f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        icono,
+                        contentDescription = null,
+                        tint = when {
+                            colorIcono != null -> Color.White
+                            peligro -> piel.peligro
+                            else -> piel.tinta
+                        },
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.width(Esp.M))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(titulo, style = Tipo.Cuerpo, color = colorTexto, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (subtitulo != null) {
+                    Text(subtitulo, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (valor != null) {
+                Spacer(Modifier.width(Esp.S))
+                Text(
+                    valor,
+                    style = Tipo.Secundario,
+                    color = piel.tintaSuave,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(0.7f, fill = false),
+                )
+            }
+            if (marcada) {
+                Spacer(Modifier.width(Esp.S))
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = "Abierta",
+                    tint = piel.tinta,
+                    modifier = Modifier.size(24.dp),
+                )
+            } else if (chevron && onClick != null) {
+                Spacer(Modifier.width(Esp.S))
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = piel.tintaSuave,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        if (divisor) {
+            HorizontalDivider(
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = Esp.M + sangriaIcono),
+                thickness = 1.dp,
+                color = piel.borde,
+            )
+        }
+    }
+}
+
+/**
+ * Grupo de filas dentro de una tarjeta, con encabezado de 12 sp encima.
+ * Dibuja el divisor entre filas y lo quita en la última.
+ */
+@Composable
+fun GrupoBT(
+    filas: List<DatosFila>,
+    modifier: Modifier = Modifier,
+    titulo: String? = null,
+) {
+    if (filas.isEmpty()) return
+    val piel = LocalPiel.current
+    val forma = RoundedCornerShape(Radio.Tarjeta)
+    Column(modifier.fillMaxWidth()) {
+        if (titulo != null) {
+            Text(
+                titulo.uppercase(),
+                style = Tipo.Etiqueta,
+                color = piel.tintaSuave,
+                modifier = Modifier.padding(start = Esp.M, bottom = Esp.S),
+            )
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(forma)
+                .background(piel.superficie)
+                .border(BorderStroke(1.dp, piel.borde), forma),
+        ) {
+            filas.forEachIndexed { i, f ->
+                FilaBT(
+                    titulo = f.titulo,
+                    icono = f.icono,
+                    subtitulo = f.subtitulo,
+                    valor = f.valor,
+                    chevron = f.chevron,
+                    peligro = f.peligro,
+                    colorIcono = f.colorIcono,
+                    marcada = f.marcada,
+                    divisor = i < filas.lastIndex,
+                    onClick = f.onClick,
+                )
+            }
+        }
+    }
+}

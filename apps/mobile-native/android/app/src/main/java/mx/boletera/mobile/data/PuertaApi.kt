@@ -48,7 +48,14 @@ data class PuertaBoleto(
 
 sealed class ResultadoPuerta {
     /** El boleto pasa (entrada, salida o reingreso). */
-    data class Pase(val accion: AccionPuerta, val boleto: PuertaBoleto) : ResultadoPuerta()
+    data class Pase(
+        val accion: AccionPuerta,
+        val boleto: PuertaBoleto,
+        /** Se validó en el teléfono con la lista descargada (no hubo señal). */
+        val sinRed: Boolean = false,
+        /** Sin señal, ¿se comprobó la firma del QR? Hoy no: la lista no trae la clave del boleto. */
+        val firmaVerificada: Boolean = false,
+    ) : ResultadoPuerta()
 
     /** El boleto NO pasa y se explica por qué, en palabras. */
     data class Rechazo(
@@ -57,6 +64,7 @@ sealed class ResultadoPuerta {
         val consejo: String? = null,
         val codigo: String? = null,
         val yaEntro: Boolean = false,
+        val sinRed: Boolean = false,
     ) : ResultadoPuerta()
 
     /** La falla no es del boleto (sin señal, sin permiso): se puede volver a intentar. */
@@ -284,6 +292,21 @@ data class PuertaBoletoBuscado(
             return if (partes.isEmpty()) "Entrada general" else partes.joinToString(" · ")
         }
 
+    /** ¿Este boleto puede pasar en el modo dado? Entrada: solo si no se ha usado. Salida: solo si ya entró. */
+    fun puedePasar(modo: ModoPuerta): Boolean = when (estado.uppercase()) {
+        "SOLD" -> modo == ModoPuerta.ENTRADA
+        "USED" -> modo == ModoPuerta.SALIDA
+        else -> false
+    }
+
+    /** Texto del botón cuando NO puede pasar: dice por qué en una palabra. */
+    fun motivoDeBloqueo(modo: ModoPuerta): String = when (estado.uppercase()) {
+        "USED" -> if (modo == ModoPuerta.ENTRADA) "Ya entró" else "Registrar salida"
+        "RESOLD" -> "Revendido: no pasa"
+        "SOLD" -> if (modo == ModoPuerta.SALIDA) "Todavía no entra" else "Dejar pasar"
+        else -> "No válido"
+    }
+
     /** Estado del boleto en palabras de la puerta. */
     val estadoLegible: String
         get() = when (estado.uppercase()) {
@@ -330,6 +353,17 @@ class PuertaApi(private val api: ApiClient) {
         } catch (e: java.io.IOException) {
             interpretarErrorEscaneo(e)
         }
+
+    /** Una página de la lista del evento para validar sin señal (hasta 2,000 boletos por página). */
+    suspend fun paginaDeLista(eventId: String, cursor: String?): PaginaManifiesto {
+        val qs = StringBuilder("limit=2000")
+        if (!cursor.isNullOrBlank()) qs.append("&cursor=").append(urlSegura(cursor))
+        return parsePaginaManifiesto(api.get("access/events/${urlSegura(eventId)}/manifest?$qs"))
+    }
+
+    /** Manda al servidor lo escaneado sin señal. Un lote por llamada (máximo 500). */
+    suspend fun sincronizar(lote: List<EscaneoLocal>): ResultadoSync =
+        parseResultadoSync(api.post("access/scans/sync", cuerpoDeSincronizacion(lote)))
 
     suspend fun enVivo(eventId: String): PuertaEnVivo =
         parsePuertaEnVivo(api.get("access/events/${urlSegura(eventId)}/live"))

@@ -1,51 +1,96 @@
 package mx.boletera.mobile.ui.admin
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.HoyAdmin
 import mx.boletera.mobile.data.RitmoEvento
-import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.eventosEnAlerta
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comun.Alto
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Radio
 
-private val OroHoy = Marca.Dorado
+private val OroHoy = Marca.DoradoSuave
+
+/** Si una línea de comparación es buena noticia, mala o solo un dato. */
+internal enum class Tono { SUBE, BAJA, NEUTRO }
+
+internal data class LineaComparacion(val texto: String, val tono: Tono)
 
 /**
- * Hoy: lo primero que ve el admin. Lo vendido hoy en grande, una alerta si algún evento
- * va abajo de su meta y los próximos eventos con su avance. Se refresca solo cada 30 s.
+ * Lo que dice la tarjeta negra debajo de la cifra, siempre contra otro día A ESTA MISMA HORA y rotulado así.
+ * Sin porcentaje cuando no hay con qué comparar o cuando hoy va en $0 de madrugada.
+ */
+internal fun lineasDeComparacion(d: HoyAdmin): List<LineaComparacion> {
+    val l = mutableListOf<LineaComparacion>()
+    val ayer = d.ayer
+    if (ayer != null) {
+        val v = ayer.variacionVentas
+        when {
+            v != null -> {
+                l += LineaComparacion("${FormatoEquipo.variacion(v)} vs. ayer a esta hora", if (v >= 0) Tono.SUBE else Tono.BAJA)
+                l += LineaComparacion("Ayer a esta hora: ${FormatoEquipo.pesos(ayer.ventas)}", Tono.NEUTRO)
+            }
+            ayer.ventas > 0.0 ->
+                l += LineaComparacion("Ayer a esta hora llevaba ${FormatoEquipo.pesos(ayer.ventas)}", Tono.NEUTRO)
+            else -> l += LineaComparacion("Ayer a esta hora no había ventas", Tono.NEUTRO)
+        }
+    }
+    val semana = d.semanaPasada
+    if (semana != null) {
+        val v = semana.variacionVentas
+        if (v != null) {
+            l += LineaComparacion("${FormatoEquipo.variacion(v)} vs. ${semana.nombre} a esta hora", if (v >= 0) Tono.SUBE else Tono.BAJA)
+        } else if (semana.ventas > 0.0) {
+            l += LineaComparacion("${semana.nombre.replaceFirstChar { it.uppercase() }} a esta hora: ${FormatoEquipo.pesos(semana.ventas)}", Tono.NEUTRO)
+        }
+    }
+    return l
+}
+
+/**
+ * Hoy: lo primero que ve el admin. Lo vendido hoy en grande (toca para ver esas órdenes), una alerta si algún
+ * evento va atrasado y los próximos eventos con su avance. Se refresca solo cada 30 s.
  */
 @Composable
 internal fun HoyPantalla(
     hoy: Carga<HoyAdmin>,
     ritmo: Carga<List<RitmoEvento>>,
+    eventos: List<EventoLista>,
+    scroll: ScrollState,
     nombre: String?,
     organizacion: String?,
     onAbrirEvento: (String) -> Unit,
     onVerEventos: () -> Unit,
+    onVerOrdenesDeHoy: () -> Unit,
+    onBuscar: () -> Unit,
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
@@ -65,11 +110,12 @@ internal fun HoyPantalla(
             Modifier
                 .fillMaxSize()
                 .background(piel.fondo)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .verticalScroll(scroll)
+                .padding(horizontal = Esp.Margen)
+                .padding(top = Esp.M, bottom = Esp.L),
+            verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
-            EncabezadoHoy(hoy, nombre, organizacion)
+            EncabezadoHoy(hoy, nombre, organizacion, onBuscar)
 
             val falloHoy = hoy.estado as? EstadoCarga.Fallo
             val falloRitmo = ritmo.estado as? EstadoCarga.Fallo
@@ -91,173 +137,199 @@ internal fun HoyPantalla(
                     carga = hoy,
                     alReintentar = { scope.launch { hoy.cargar(conIndicador = true) } },
                     esqueleto = { EsqueletoHero() },
-                ) { d -> TarjetaVendidoHoy(d) }
+                ) { d -> TarjetaVendidoHoy(d, onVerOrdenesDeHoy) }
 
                 CargaVista(
                     carga = ritmo,
                     alReintentar = { scope.launch { ritmo.cargar(conIndicador = true) } },
                     esqueleto = { EsqueletoProximos() },
                 ) { lista ->
+                    val ahora = System.currentTimeMillis()
+                    val vistos = eventosDeRitmo(lista.filter { !it.terminado }, eventos)
                     val alertas = eventosEnAlerta(lista)
-                    if (alertas.isNotEmpty()) AlertaDeRitmo(alertas, onAbrirEvento)
-                    ProximosEventos(lista.filter { !it.terminado }, onAbrirEvento, onVerEventos)
+                    if (alertas.isNotEmpty()) {
+                        val peor = alertas.first()
+                        AlertaDeRitmo(
+                            peor = vistos.firstOrNull { it.id == peor.id },
+                            ritmo = peor,
+                            otras = alertas.size - 1,
+                            onAbrir = onAbrirEvento,
+                        )
+                    }
+                    ProximosEventos(vistos, ahora, onAbrirEvento, onVerEventos)
                 }
             }
         }
     }
 }
 
+/** El logo de la marca: la B dorada de la pantalla de entrada sobre negro. */
 @Composable
-private fun EncabezadoHoy(hoy: Carga<HoyAdmin>, nombre: String?, organizacion: String?) {
+private fun LogoMarca() {
+    Box(
+        Modifier.size(48.dp).background(Color(0xFF000000), RoundedCornerShape(Radio.Campo)),
+        contentAlignment = Alignment.Center,
+    ) { Cifra("B", 28.sp, Marca.DoradoSuave, peso = FontWeight.ExtraBold) }
+}
+
+@Composable
+private fun EncabezadoHoy(hoy: Carga<HoyAdmin>, nombre: String?, organizacion: String?, onBuscar: () -> Unit) {
     val piel = LocalPiel.current
     val primerNombre = nombre?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
+    val fecha = FormatoEquipo.fechaLargaMx(System.currentTimeMillis())
+    // Con letra grande la fecha y la empresa van en dos renglones: así no queda un «·» colgando al final.
+    val letraGrande = LocalDensity.current.fontScale > 1.15f
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        LogoMarca()
+        Spacer(Modifier.width(Esp.S + 4.dp))
         Column(Modifier.weight(1f)) {
             Cifra(
-                if (primerNombre != null) "HOLA, ${primerNombre.uppercase()}" else "HOY",
+                if (primerNombre != null) "Hola, $primerNombre" else "Hoy",
                 28.sp,
                 piel.tinta,
                 peso = FontWeight.SemiBold,
             )
-            organizacion?.let { Texto(it, color = piel.tintaSuave, tam = 14.sp, maxLineas = 1) }
-        }
-        val e = hoy.estado
-        if (e is EstadoCarga.Listo) {
-            val sinSenal = e.aviso != null
-            val color = if (sinSenal) piel.aviso else piel.exito
-            Row(
-                Modifier
-                    .background(color.copy(alpha = 0.14f), RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(8.dp).background(color, CircleShape))
-                Spacer(Modifier.width(6.dp))
-                Texto(
-                    if (sinSenal) "Sin señal · ${FormatoEquipo.horaLocal(e.actualizadoMs)}"
-                    else "En vivo · ${FormatoEquipo.horaLocal(e.actualizadoMs)}",
-                    tam = 12.sp,
-                    color = color,
-                    peso = FontWeight.SemiBold,
-                    tabular = true,
-                )
+            val partes = listOfNotNull(fecha.replaceFirstChar { it.uppercase() }, organizacion)
+            if (letraGrande) {
+                partes.forEach { Texto(it, color = piel.tintaSuave, tam = 14.sp, maxLineas = 2) }
+            } else {
+                Texto(partes.joinToString(" · "), color = piel.tintaSuave, tam = 14.sp, maxLineas = 2)
             }
+        }
+        BotonDeIcono(Icons.Outlined.Search, "Buscar una orden, boleto o persona", onBuscar)
+    }
+    val e = hoy.estado
+    if (e is EstadoCarga.Listo) {
+        val sinSenal = e.aviso != null
+        val color = if (sinSenal) piel.aviso else piel.exito
+        Row(
+            Modifier.background(color.copy(alpha = 0.14f), RoundedCornerShape(50)).padding(horizontal = Esp.S + 4.dp, vertical = Esp.Mini),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(8.dp).background(color, CircleShape))
+            Spacer(Modifier.width(Esp.S - 2.dp))
+            Texto(
+                if (sinSenal) "Sin señal · ${FormatoEquipo.horaLocal(e.actualizadoMs)}"
+                else "En vivo · ${FormatoEquipo.horaLocal(e.actualizadoMs)}",
+                tam = 12.sp,
+                color = colorDeTextoSobreTinte(color, piel.oscura),
+                peso = FontWeight.SemiBold,
+                tabular = true,
+            )
         }
     }
 }
 
-/** La tarjeta negra: «Vendido hoy», boletos, comparación con ayer y las ventas hora por hora. */
+/** La tarjeta negra: «Vendido hoy» (toca para ver esas órdenes), boletos, comparación a la misma hora y las 24 horas. */
 @Composable
-private fun TarjetaVendidoHoy(d: HoyAdmin) {
+private fun TarjetaVendidoHoy(d: HoyAdmin, onClick: () -> Unit) {
     val piel = LocalPiel.current
-    val sube = (d.variacionVentas ?: 0.0) >= 0.0
-    val colorVariacion = if (sube) Marca.Exito else Marca.Peligro
+    val forma = RoundedCornerShape(Radio.Tarjeta)
+    val apagado = piel.sobreDestacado.copy(alpha = 0.72f)
     Column(
         Modifier
             .fillMaxWidth()
-            .background(piel.destacado, RoundedCornerShape(24.dp))
-            .padding(20.dp),
+            .clip(forma)
+            .background(piel.destacado, forma)
+            .clickable(role = Role.Button, onClickLabel = "Ver las órdenes de hoy", onClick = onClick)
+            .padding(Esp.L),
     ) {
-        Texto("Vendido hoy", color = OroHoy, tam = 14.sp, peso = FontWeight.SemiBold)
-        Cifra(FormatoEquipo.pesos(d.ventasHoy), 46.sp, Color.White, Modifier.padding(top = 2.dp))
-        Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Texto("Vendido hoy", color = OroHoy, tam = 14.sp, peso = FontWeight.SemiBold)
+            Verlo("Ver órdenes", OroHoy)
+        }
+        Cifra(FormatoEquipo.pesos(d.ventasHoy), 48.sp, Color.White, Modifier.padding(top = Esp.Mini))
+        Texto(
+            "${FormatoEquipo.boletos(d.boletosHoy)} · ${cuantos(d.ordenesHoy, "orden", "órdenes")}",
+            color = piel.sobreDestacado,
+            peso = FontWeight.Medium,
+            tabular = true,
+            modifier = Modifier.padding(top = Esp.Mini),
+        )
+        Spacer(Modifier.height(Esp.S))
+        if (d.ventasHoy <= 0.0) {
+            Texto("Todavía no hay ventas hoy", color = apagado, tam = 14.sp)
+        }
+        lineasDeComparacion(d).forEachIndexed { i, l ->
             Texto(
-                FormatoEquipo.boletos(d.boletosHoy),
-                color = piel.sobreDestacado,
-                peso = FontWeight.Medium,
+                l.texto,
+                color = when (l.tono) {
+                    Tono.SUBE -> Marca.Exito
+                    Tono.BAJA -> Marca.Peligro
+                    Tono.NEUTRO -> apagado
+                },
+                peso = if (l.tono == Tono.NEUTRO) FontWeight.Normal else FontWeight.SemiBold,
+                tam = 14.sp,
                 tabular = true,
-            )
-            Spacer(Modifier.width(10.dp))
-            val variacion = FormatoEquipo.variacion(d.variacionVentas)
-            if (variacion != null) {
-                Texto(
-                    "$variacion vs. ayer",
-                    color = colorVariacion,
-                    peso = FontWeight.SemiBold,
-                    tam = 14.sp,
-                    tabular = true,
-                )
-            } else {
-                Texto("Ayer sin ventas", color = Marca.TintaSuave, tam = 14.sp)
-            }
-        }
-        if (d.ventasAyer > 0.0) {
-            Texto(
-                "Ayer, día completo: ${FormatoEquipo.pesos(d.ventasAyer)}",
-                color = Marca.TintaSuave,
-                tam = 13.sp,
-                tabular = true,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = if (i == 0) 0.dp else 2.dp),
             )
         }
-        Spacer(Modifier.height(18.dp))
-        val horas = d.ventasPorHora.take((d.horaActual + 1).coerceIn(1, 24))
-        Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
-            MiniBarras(
-                valores = horas,
-                color = OroHoy,
-                pista = Color(0xFF2B2B2B),
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (!d.hayVentasEnLaGrafica) {
-                Texto("Todavía no hay ventas hoy", color = Marca.TintaSuave, tam = 13.sp, alineacion = TextAlign.Center)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(Esp.M))
+        BarrasPorHora(
+            valores = d.ventasPorHora,
+            horaActual = d.horaActual,
+            color = OroHoy,
+            pista = piel.sobreDestacado.copy(alpha = 0.22f),
+            modifier = Modifier.height(64.dp),
+        )
+        Spacer(Modifier.height(Esp.S))
+        // El eje es fijo: 24 horas, de la medianoche a las 11 de la noche.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Texto("12 a. m.", color = Marca.TintaSuave, tam = 12.sp)
-            Texto("ahora", color = Marca.TintaSuave, tam = 12.sp)
+            listOf("12 a. m.", "6 a. m.", "12 p. m.", "6 p. m.", "11 p. m.").forEach {
+                Texto(it, color = apagado, tam = 12.sp, maxLineas = 1)
+            }
         }
     }
 }
 
-/** Alerta ámbar: el evento que más se atrasó, y cuántos más van igual. */
+/** Alerta ámbar: el evento que más se atrasó, y cuántos más van igual. Dice «Ver» para que se sepa que se toca. */
 @Composable
-private fun AlertaDeRitmo(alertas: List<RitmoEvento>, onAbrir: (String) -> Unit) {
+private fun AlertaDeRitmo(peor: EventoVista?, ritmo: RitmoEvento, otras: Int, onAbrir: (String) -> Unit) {
     val piel = LocalPiel.current
-    val peor = alertas.first()
-    val forma = RoundedCornerShape(18.dp)
+    val forma = RoundedCornerShape(Radio.Tarjeta)
+    val titulo = peor?.titulo ?: ritmo.titulo
+    val real = peor?.porcentaje ?: FormatoEquipo.porcentaje(ritmo.ritmoReal * 100.0)
+    val esperado = FormatoEquipo.porcentaje(ritmo.ritmoEsperado * 100.0)
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Color(0xFFFFF1D6), forma)
+            .clip(forma)
+            .background(piel.aviso.copy(alpha = 0.14f), forma)
             .border(1.dp, piel.aviso, forma)
-            .clickable(role = Role.Button) { onAbrir(peor.id) }
+            .clickable(role = Role.Button) { onAbrir(ritmo.id) }
             .heightIn(min = 72.dp)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(Esp.M),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = piel.aviso, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.width(12.dp))
+        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = colorDeTextoSobreTinte(piel.aviso, piel.oscura), modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(Esp.S + 4.dp))
         Column(Modifier.weight(1f)) {
             Texto(
-                if (peor.riesgo == Riesgo.CRITICO) "${peor.titulo} va muy abajo de su meta"
-                else "${peor.titulo} va abajo de su meta",
+                if (ritmo.riesgo == mx.boletera.mobile.data.Riesgo.CRITICO) "$titulo va muy atrasado" else "$titulo va atrasado",
                 peso = FontWeight.Bold,
-                color = Color(0xFF3D2A00),
                 maxLineas = 2,
             )
             Texto(
-                "Lleva ${(peor.ritmoReal * 100).toInt()} % del aforo vendido y por la fecha " +
-                    "debería ir en ${(peor.ritmoEsperado * 100).toInt()} %." +
-                    if (alertas.size > 1) " Y ${alertas.size - 1} más van igual." else "",
+                "Lleva ${FormatoEquipo.pctTexto(real)} vendido y por la fecha debería ir en ${FormatoEquipo.pctTexto(esperado)}." +
+                    if (otras > 0) " Y $otras más van igual." else "",
                 tam = 14.sp,
-                color = Color(0xFF5A4000),
                 tabular = true,
             )
         }
+        Spacer(Modifier.width(Esp.S))
+        Verlo("Ver", colorDeTextoSobreTinte(piel.aviso, piel.oscura))
     }
 }
 
 @Composable
 private fun ProximosEventos(
-    lista: List<RitmoEvento>,
+    lista: List<EventoVista>,
+    ahora: Long,
     onAbrir: (String) -> Unit,
     onVerTodos: () -> Unit,
 ) {
     val piel = LocalPiel.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
         TituloSeccion("Próximos eventos") {
             if (lista.isNotEmpty()) {
                 Texto(
@@ -266,9 +338,9 @@ private fun ProximosEventos(
                     peso = FontWeight.SemiBold,
                     modifier = Modifier
                         .clickable(role = Role.Button, onClick = onVerTodos)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = Alto.Toque)
                         .wrapContentHeight(Alignment.CenterVertically)
-                        .padding(horizontal = 4.dp),
+                        .padding(horizontal = Esp.Mini),
                 )
             }
         }
@@ -278,63 +350,31 @@ private fun ProximosEventos(
                     icono = Icons.Outlined.Event,
                     titulo = "Sin eventos próximos",
                     frase = "Cuando publiques uno, aquí verás cómo va su venta.",
-                    color = Color(0xFF7A4FD0),
+                    color = MoradoEventos,
                 )
             }
         } else {
-            Carta(relleno = PaddingValues(vertical = 4.dp)) {
-                lista.take(5).forEachIndexed { i, e ->
-                    if (i > 0) Divisor(Modifier.padding(horizontal = 16.dp))
-                    FilaRitmo(e) { onAbrir(e.id) }
-                }
+            Texto(
+                "La raya en la barra es hasta dónde debería ir por la fecha.",
+                tam = 14.sp,
+                color = piel.tintaSuave,
+            )
+            lista.take(5).forEach { e ->
+                TarjetaEvento(e, ahora, mostrarLugar = false) { onAbrir(e.id) }
             }
         }
-    }
-}
-
-@Composable
-private fun FilaRitmo(e: RitmoEvento, onClick: () -> Unit) {
-    val piel = LocalPiel.current
-    val color = when (e.riesgo) {
-        Riesgo.AL_CORRIENTE -> piel.exito
-        Riesgo.VIGILAR -> piel.aviso
-        Riesgo.EN_RIESGO, Riesgo.CRITICO -> piel.peligro
-    }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 76.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Texto(e.titulo, tam = 16.sp, peso = FontWeight.SemiBold, maxLineas = 1)
-                Texto(
-                    listOf(FormatoEquipo.fechaEvento(e.empieza), FormatoEquipo.cuandoEmpieza(e.diasParaEvento))
-                        .filter { it.isNotBlank() }.joinToString(" · "),
-                    tam = 13.sp,
-                    color = piel.tintaSuave,
-                    maxLineas = 1,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Cifra("${e.ocupacionPct.toInt()} %", 22.sp, color)
-        }
-        BarraAvance(e.avance, color)
     }
 }
 
 @Composable
 private fun EsqueletoHero() {
-    Esqueleto(Modifier.fillMaxWidth().height(220.dp), RoundedCornerShape(24.dp), oscuro = true)
+    Esqueleto(Modifier.fillMaxWidth().height(256.dp), RoundedCornerShape(Radio.Tarjeta), oscuro = true)
 }
 
 @Composable
 private fun EsqueletoProximos() {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Esqueleto(Modifier.width(180.dp).height(24.dp))
-        repeat(3) { Esqueleto(Modifier.fillMaxWidth().height(76.dp), RoundedCornerShape(16.dp)) }
+    Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+        Esqueleto(Modifier.width(184.dp).height(24.dp))
+        repeat(3) { Esqueleto(Modifier.fillMaxWidth().height(128.dp), RoundedCornerShape(Radio.Tarjeta)) }
     }
 }

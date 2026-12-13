@@ -23,7 +23,8 @@
             android:exported="true"
             android:label="@string/app_name"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Boletera">
+            android:theme="@style/Theme.Boletera.Splash"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -45,5 +46,15 @@
                 <data android:scheme="http" android:host="10.0.2.2" android:port="3000" android:pathPrefix="/espera/" />
             </intent-filter>
         </activity>
+        <!-- Comparte archivos generados (CSV de ventas) con una URI temporal; no abre carpetas de la app. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

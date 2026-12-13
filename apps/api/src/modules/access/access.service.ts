@@ -16,6 +16,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
 import { ticketTypeLabel } from '../../common/buyer-types';
 import { requireTicketQrSecret } from '../auth/jwt-secret';
+import { doorNamesMatch } from './access.names';
 import {
   SCAN_REASON_ENTRY,
   SCAN_REASON_EXIT,
@@ -359,9 +360,8 @@ export class AccessService {
     });
     if (!ticket) throw new NotFoundException('Ticket not found');
 
-    const expected = (ticket.buyerName ?? '').trim().toLowerCase();
-    const got = params.confirmedName.trim().toLowerCase();
-    if (!expected || expected !== got) {
+    // Sin acentos ni mayúsculas: «José Pérez» y «JOSE PEREZ» son la misma persona (ver access.names.ts).
+    if (!doorNamesMatch(ticket.buyerName, params.confirmedName)) {
       throw new BadRequestException({
         statusCode: 400,
         code: 'CONFIRMED_NAME_MISMATCH',

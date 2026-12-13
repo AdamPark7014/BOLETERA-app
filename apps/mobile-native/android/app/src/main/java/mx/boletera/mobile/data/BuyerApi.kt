@@ -37,6 +37,9 @@ data class CatalogEvent(
     val salesStartAt: String? = null,
     /** El organizador permite revender boletos de este evento. */
     val allowResale: Boolean = true,
+    /** Coordenadas del recinto (si el API las manda): «Cómo llegar» abre el mapa en el punto exacto. */
+    val venueLat: Double? = null,
+    val venueLng: Double? = null,
 )
 
 data class OfferCard(
@@ -51,10 +54,18 @@ data class OfferCard(
     val minAge: Int? = null,
     /** Precio final por tipo de comprador en esta zona («Niño $630»). */
     val buyerTypePrices: List<BuyerTypePrice> = emptyList(),
+    /** Cómo se arma el precio final de un boleto: base, cargos e impuestos (solo viene en la ficha). */
+    val desglose: DesgloseOferta? = null,
+    /** Tope y mínimo de boletos por compra en esta zona (solo viene en la ficha). */
+    val maxPerOrder: Int? = null,
+    val minPerOrder: Int? = null,
 ) {
     val agotada: Boolean
         get() = !isAvailable || (remainingQuantity != null && remainingQuantity <= 0)
 }
+
+/** Un boleto, de lo que cuesta a lo que se paga: `total` ya trae cargos e impuestos. */
+data class DesgloseOferta(val base: Double, val fees: Double, val taxes: Double, val total: Double)
 
 data class HoldResult(
     val holdIds: List<String>,
@@ -405,6 +416,11 @@ class BuyerApi(
         return SellerClabe(clabe = o.optStringOrNull("clabe"))
     }
 
+    /** Quita un anuncio propio de la reventa (`POST resale/listings/:id/cancel`); el boleto vuelve a ser suyo. */
+    suspend fun cancelResaleListing(listingId: String) {
+        api.post("resale/listings/${java.net.URLEncoder.encode(listingId, "UTF-8")}/cancel", JSONObject())
+    }
+
     suspend fun createResaleListing(ticketId: String, askingPrice: Double): JSONObject {
         val body = JSONObject()
             .put("ticketId", ticketId)
@@ -575,6 +591,46 @@ fun parseResaleListings(raw: String): List<ResaleListing> {
             ).joinToString(" · ").ifBlank { o.optStringOrNull("seatLabel") },
             status = o.optStringOrNull("status"),
             eventId = ticket?.optStringOrNull("eventId") ?: o.optStringOrNull("eventId"),
+        )
+    }
+}
+
+/** Una venta propia de `GET resale/mine`, lista para pintar como tarjeta de boleto. */
+data class VentaReventa(
+    val id: String,
+    /** Estado crudo del anuncio (ACTIVE, SOLD…); la pantalla lo dice en español con `etiquetaAnuncio`. */
+    val estado: String,
+    val estadoPago: String?,
+    /** Lo que cuesta el boleto en reventa, o lo depositado cuando ya se vendió. */
+    val precio: Double,
+    val eventoTitulo: String?,
+    val eventoSlug: String?,
+    val eventoInicio: String?,
+    val lugar: String?,
+)
+
+/** `GET resale/mine`: arreglo pelón de anuncios con `event`, `seat` y `payout`. */
+fun parseVentasReventa(arr: JSONArray?): List<VentaReventa> {
+    if (arr == null) return emptyList()
+    return (0 until arr.length()).mapNotNull { i ->
+        val o = arr.optJSONObject(i) ?: return@mapNotNull null
+        val id = o.optStringOrNull("id") ?: return@mapNotNull null
+        val payout = o.optJSONObject("payout")
+        val evento = o.optJSONObject("event")
+        val precio = when {
+            payout != null && payout.has("amount") -> payout.optDouble("amount", 0.0)
+            o.has("askingPrice") -> o.optDouble("askingPrice", 0.0)
+            else -> o.optDouble("sellerPayout", 0.0)
+        }
+        VentaReventa(
+            id = id,
+            estado = o.optString("status", ""),
+            estadoPago = payout?.optStringOrNull("status") ?: o.optStringOrNull("payoutStatus"),
+            precio = if (precio.isNaN()) 0.0 else precio,
+            eventoTitulo = evento?.optStringOrNull("title") ?: o.optStringOrNull("eventTitle"),
+            eventoSlug = evento?.optStringOrNull("slug"),
+            eventoInicio = evento?.optStringOrNull("startsAt"),
+            lugar = o.optStringOrNull("seat"),
         )
     }
 }

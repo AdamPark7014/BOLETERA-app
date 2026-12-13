@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Inventory2
@@ -17,17 +18,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import mx.boletera.mobile.data.ApiClient
-import mx.boletera.mobile.data.Perfil
-import mx.boletera.mobile.data.SessionStore
-import mx.boletera.mobile.data.nombreDeRol
-import mx.boletera.mobile.data.perfilesDisponibles
+import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
@@ -42,6 +41,28 @@ private enum class PestanaTaquilla(val etiqueta: String, val icono: ImageVector,
     VENDER("Vender", Icons.Outlined.PointOfSale, ColorVender),
     ENTREGAR("Entregar", Icons.Outlined.Inventory2, ColorEntregar),
     CORTE("Corte", Icons.Outlined.ReceiptLong, ColorCorte),
+}
+
+/**
+ * Cómo se acomoda la pantalla según el aparato. Se calcula una vez aquí y baja a las pantallas.
+ *  - teléfono vertical: una columna y barra de cobro anclada abajo;
+ *  - teléfono horizontal (alto < 480 dp): encabezado de una fila de 56 dp y riel lateral en lugar de pestañas;
+ *  - tablet o ventana ≥ 840 dp: dos paneles (zonas a la izquierda, carrito y cobro a la derecha).
+ */
+internal data class Disposicion(
+    val anchoDp: Int,
+    val altoDp: Int,
+    val letraGrande: Boolean,
+) {
+    val apaisado: Boolean get() = altoDp < 480
+    val dosPaneles: Boolean get() = anchoDp >= 840 || (apaisado && anchoDp >= 560)
+    val usarRiel: Boolean get() = anchoDp >= 840 || apaisado
+}
+
+@Composable
+internal fun rememberDisposicion(): Disposicion {
+    val cfg = LocalConfiguration.current
+    return Disposicion(cfg.screenWidthDp, cfg.screenHeightDp, cfg.fontScale > 1.15f)
 }
 
 /**
@@ -61,6 +82,7 @@ fun TaquillaApp(
         factory = TaquillaViewModel.Factory(contexto, api, session),
     )
     val piel = LocalPiel.current
+    val disp = rememberDisposicion()
     var verPerfil by rememberSaveable { mutableStateOf(false) }
     var pestanaNombre by rememberSaveable { mutableStateOf(PestanaTaquilla.VENDER.name) }
     val pestana = PestanaTaquilla.valueOf(pestanaNombre)
@@ -72,7 +94,20 @@ fun TaquillaApp(
 
     val hayTurno = vm.turno != null
     val cobroTerminado = vm.exito != null
-    val mostrarBarra = hayTurno && !verPerfil && !cobroTerminado && vm.cierreMostrado == null
+    val mostrarNavegacion = hayTurno && !verPerfil && !cobroTerminado && vm.cierreMostrado == null
+
+    // «Cerrar ese turno y abrir uno nuevo» (desde el aviso de turno retomado): al corte, con el cierre abierto.
+    LaunchedEffect(vm.cerrarRetomadoPendiente) {
+        if (vm.cerrarRetomadoPendiente) {
+            verPerfil = false
+            pestanaNombre = PestanaTaquilla.CORTE.name
+            vm.cargarResumen()
+            vm.abrirCierre()
+            vm.cierreRetomadoAtendido()
+        }
+    }
+    // El perfil enseña las cifras del turno: se piden al abrirlo.
+    LaunchedEffect(verPerfil) { if (verPerfil && hayTurno) vm.cargarResumen() }
 
     Scaffold(
         containerColor = piel.fondo,
@@ -82,36 +117,63 @@ fun TaquillaApp(
                 enLinea = enLinea,
                 iniciales = iniciales(session.userName() ?: session.userEmail()),
                 verPerfil = verPerfil,
+                compacta = disp.apaisado,
                 onPerfil = { verPerfil = !verPerfil },
             )
         },
         bottomBar = {
-            if (mostrarBarra) {
+            if (mostrarNavegacion && !disp.usarRiel) {
                 BarraPestanas(pestana) { pestanaNombre = it.name }
             }
         },
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
-            val rol = session.userRole()
-            when {
-                verPerfil -> PerfilEquipoScreen(
-                    nombre = session.userName(),
-                    correo = session.userEmail(),
-                    rol = nombreDeRol(rol),
-                    organizacion = session.organizationName(),
-                    perfilActual = Perfil.TAQUILLA,
-                    disponibles = perfilesDisponibles(rol),
-                    onCambiar = onCambiarPerfil,
-                    onSalir = onSalir,
-                )
-                vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
-                !hayTurno -> AbrirTurnoScreen(vm)
-                else -> when (pestana) {
-                    PestanaTaquilla.VENDER -> VenderScreen(vm, enLinea)
-                    PestanaTaquilla.ENTREGAR -> EntregarScreen(vm)
-                    PestanaTaquilla.CORTE -> CorteScreen(vm)
+        Row(Modifier.padding(pad).fillMaxSize()) {
+            if (mostrarNavegacion && disp.usarRiel) {
+                RielPestanas(pestana) { pestanaNombre = it.name }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                val rol = session.userRole()
+                when {
+                    verPerfil -> PerfilEquipoScreen(
+                        nombre = session.userName(),
+                        correo = session.userEmail(),
+                        rol = nombreDeRol(rol),
+                        organizacion = session.organizationName(),
+                        perfilActual = Perfil.TAQUILLA,
+                        disponibles = perfilesDisponibles(rol),
+                        onCambiar = onCambiarPerfil,
+                        onSalir = onSalir,
+                        extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
+                    )
+                    vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
+                    !hayTurno -> AbrirTurnoScreen(vm)
+                    else -> when (pestana) {
+                        PestanaTaquilla.VENDER -> VenderScreen(vm, enLinea, disp)
+                        PestanaTaquilla.ENTREGAR -> EntregarScreen(vm)
+                        PestanaTaquilla.CORTE -> CorteScreen(vm)
+                    }
                 }
             }
+        }
+    }
+
+    if (hayTurno && !verPerfil) {
+        vm.retomado?.let { HojaTurnoRetomado(vm, it) }
+    }
+}
+
+/** Cifras del turno para el Perfil: desde cuándo, cuántas ventas y cuánto. */
+private fun cifrasDelTurno(vm: TaquillaViewModel): List<Pair<String, String>> {
+    val r = (vm.resumen as? CargaPersonal.Listo)?.datos
+    val inicio = r?.inicio ?: vm.turno?.inicio
+    return buildList {
+        if (vm.turno != null) {
+            add("Turno" to etiquetaDeTurno(inicio).removePrefix("Turno desde ").ifBlank { "abierto" })
+        }
+        if (r != null) {
+            add("Ventas" to r.transacciones.toString())
+            add("Total vendido" to dinero(r.ventaTotal))
+            add("Efectivo en caja" to dinero(r.efectivoEsperado))
         }
     }
 }
@@ -126,12 +188,17 @@ internal fun tituloDeCaja(terminal: String?, nombre: String?, hayTurno: Boolean)
 internal fun iniciales(nombre: String?): String =
     (nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
 
+/**
+ * Encabezado de UNA fila: marca de Black Ticket, título de la caja y el avatar. El aviso «Sin señal» solo
+ * sale cuando falta la señal (en línea es lo normal y no necesita decirse). Alto mínimo 56 dp.
+ */
 @Composable
 private fun Cabecera(
     titulo: String,
     enLinea: Boolean,
     iniciales: String,
     verPerfil: Boolean,
+    compacta: Boolean,
     onPerfil: () -> Unit,
 ) {
     val piel = LocalPiel.current
@@ -140,7 +207,8 @@ private fun Cabecera(
             .fillMaxWidth()
             .background(piel.superficie)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = if (compacta) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (verPerfil) {
@@ -151,30 +219,42 @@ private fun Cabecera(
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = piel.tinta)
             }
             Spacer(Modifier.width(8.dp))
+        } else {
+            MarcaBT()
+            Spacer(Modifier.width(12.dp))
         }
-        Column(Modifier.weight(1f)) {
-            Text(
-                titulo,
-                color = piel.tinta,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = Fuentes.Texto,
-                maxLines = 1,
-            )
-            Spacer(Modifier.height(4.dp))
-            if (enLinea) Pastilla("En línea", piel.exito, conPunto = true)
-            else Pastilla("Sin señal", piel.aviso, conPunto = true)
+        Text(
+            titulo,
+            color = piel.tinta,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = Fuentes.Texto,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (!enLinea) {
+            Spacer(Modifier.width(8.dp))
+            Pastilla("Sin señal", piel.aviso, conPunto = true)
         }
         if (!verPerfil) {
             Spacer(Modifier.width(12.dp))
+            // Letra de la tinta oscura de la piel sobre el ámbar del perfil: 7:1, se lee con luz de calle.
             Box(
                 Modifier
-                    .size(56.dp)
+                    .size(48.dp)
                     .background(colorDePerfil(Perfil.TAQUILLA), CircleShape)
                     .clickable(role = Role.Button, onClickLabel = "Abrir perfil", onClick = onPerfil),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(iniciales, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    iniciales,
+                    color = piel.sobreAcento,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = Fuentes.Texto,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -200,6 +280,8 @@ private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -
                         fontWeight = if (activa) FontWeight.Bold else FontWeight.Medium,
                         fontFamily = Fuentes.Texto,
                         color = if (activa) p.color else piel.tintaSuave,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
@@ -211,6 +293,84 @@ private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -
                 ),
                 modifier = Modifier.heightIn(min = 72.dp),
             )
+        }
+    }
+}
+
+/** Riel lateral para el teléfono acostado y las tablets: las tres pestañas sin gastar alto. */
+@Composable
+private fun RielPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -> Unit) {
+    val piel = LocalPiel.current
+    NavigationRail(containerColor = piel.superficie, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
+        Spacer(Modifier.weight(1f))
+        PestanaTaquilla.entries.forEach { p ->
+            val activa = p == actual
+            NavigationRailItem(
+                selected = activa,
+                onClick = { onElegir(p) },
+                icon = { Icon(p.icono, contentDescription = p.etiqueta, tint = p.color, modifier = Modifier.size(28.dp)) },
+                label = {
+                    Text(
+                        p.etiqueta,
+                        fontSize = 16.sp,
+                        fontWeight = if (activa) FontWeight.Bold else FontWeight.Medium,
+                        fontFamily = Fuentes.Texto,
+                        color = if (activa) p.color else piel.tintaSuave,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = p.color,
+                    unselectedIconColor = p.color,
+                    selectedTextColor = p.color,
+                    unselectedTextColor = piel.tintaSuave,
+                    indicatorColor = p.color.copy(alpha = 0.18f),
+                ),
+                modifier = Modifier.heightIn(min = 64.dp),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+/**
+ * El servidor devolvió un turno que ya estaba abierto: se dice con fecha y hora, nunca en silencio.
+ * Si lleva más de 12 horas se pinta en ámbar y se sugiere cerrarlo. Cerrar usa el mismo corte con PIN.
+ */
+@Composable
+private fun HojaTurnoRetomado(vm: TaquillaViewModel, info: RetomadoInfo) {
+    val piel = LocalPiel.current
+    val largo = turnoDemasiadoLargo(info.inicio)
+    val cuando = if (esDeHoyEnMexico(info.inicio)) "las ${horaCorta(info.inicio)}" else fechaHoraTurno(info.inicio)
+    HojaInferior(onCerrar = vm::seguirConTurnoRetomado) {
+        Texto(
+            if (info.inicio == null) "Retomaste un turno abierto" else "Retomaste el turno de $cuando",
+            tamano = 22.sp,
+            peso = FontWeight.Bold,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+        Texto(
+            "Ya tenías una caja abierta con ${dinero(info.fondo)} de fondo. Lo que vendas se suma a ese corte.",
+            color = piel.tintaSuave,
+        )
+        if (largo) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().background(piel.aviso.copy(alpha = 0.16f), RoundedCornerShape(14.dp)).padding(12.dp),
+            ) {
+                Texto("Lleva más de $HORAS_TURNO_LARGO horas abierto. Conviene cerrarlo y empezar uno nuevo.", color = piel.aviso, peso = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (largo) {
+            BotonGrande("Cerrar ese turno y abrir uno nuevo", onClick = vm::cerrarTurnoRetomado, alto = AlturaBotonPrincipal)
+            Spacer(Modifier.height(10.dp))
+            BotonContorno("Seguir con este turno", vm::seguirConTurnoRetomado)
+        } else {
+            BotonGrande("Seguir con este turno", onClick = vm::seguirConTurnoRetomado, alto = AlturaBotonPrincipal)
+            Spacer(Modifier.height(10.dp))
+            BotonContorno("Cerrar ese turno y abrir uno nuevo", vm::cerrarTurnoRetomado)
         }
     }
 }

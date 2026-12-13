@@ -258,14 +258,15 @@ class CarteleraTest {
     }
 
     @Test
-    fun cadaModuloDeLaBarraTieneSuTintaYSeLeeSobreElFondo() {
-        val tintas = listOf(TintasBarra.Inicio, TintasBarra.Buscar, TintasBarra.Boletos, TintasBarra.Perfil)
-        assertEquals("Cuatro tintas distintas, nunca grises iguales", 4, tintas.distinctBy { it.toArgb() }.size)
-        tintas.forEach { t ->
-            assertTrue("Contraste ${contraste(t, TintasBarra.Fondo)} < 3:1", contraste(t, TintasBarra.Fondo) >= 3.0)
-        }
-        assertTrue(contraste(TintasBarra.Activo, TintasBarra.Fondo) >= 3.0)
-        assertNotEquals(TintasBarra.Activo.toArgb(), TintasBarra.Buscar.toArgb())
+    fun laBarraEsDoradaConElActivoClaroYElInactivoGrisSobreElFondo() {
+        // Ronda 2 del capataz (n.º 23): sin colores por módulo; activo #C4A882, inactivo #8A8378.
+        assertEquals(0xFFC4A882.toInt(), TintasBarra.Activo.toArgb())
+        assertEquals(0xFF8A8378.toInt(), TintasBarra.Inactivo.toArgb())
+        assertNotEquals("Activo e inactivo no pueden ser iguales", TintasBarra.Activo.toArgb(), TintasBarra.Inactivo.toArgb())
+        assertTrue("Activo ${contraste(TintasBarra.Activo, TintasBarra.Fondo)} < 3:1", contraste(TintasBarra.Activo, TintasBarra.Fondo) >= 3.0)
+        assertTrue("Inactivo ${contraste(TintasBarra.Inactivo, TintasBarra.Fondo)} < 3:1", contraste(TintasBarra.Inactivo, TintasBarra.Fondo) >= 3.0)
+        // El activo se distingue del inactivo por algo más que el color: el indicador dorado.
+        assertTrue(TintasBarra.Indicador.alpha > 0f)
     }
 
     @Test

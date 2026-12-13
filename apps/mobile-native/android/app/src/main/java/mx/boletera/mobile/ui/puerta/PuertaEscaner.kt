@@ -5,10 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,17 +16,28 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -46,6 +53,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -65,9 +79,12 @@ import com.google.mlkit.vision.common.InputImage
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.ui.taquilla.AjustesDeEquipo
 import mx.boletera.mobile.ui.taquilla.AlturaBoton
 import mx.boletera.mobile.ui.taquilla.BotonContorno
 import mx.boletera.mobile.ui.taquilla.BotonGrande
+import mx.boletera.mobile.ui.taquilla.Disposicion
 import mx.boletera.mobile.ui.taquilla.Monto
 import mx.boletera.mobile.ui.taquilla.Pastilla
 import mx.boletera.mobile.ui.taquilla.Texto
@@ -93,11 +110,18 @@ private fun tienePermisoCamara(ctx: Context): Boolean =
     ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
 /**
- * Pestaña Escanear: cámara a pantalla completa con marco de esquinas, linterna y contador.
- * `cabecera` es la franja de arriba (función, aforo, perfil) que se dibuja encima de la cámara.
+ * Pestaña Escanear: cámara a pantalla completa. El marco de lectura va CENTRADO en el espacio libre entre la franja de
+ * arriba y los controles de abajo (no en la pantalla entera), con una línea que sube y baja para mostrar que está
+ * leyendo, y el resto de la cámara oscurecido. Los controles (Entrada/Salida, linterna, historial, sonido) quedan junto
+ * al pulgar. En teléfono acostado pasan a una columna a la derecha.
  */
 @Composable
-internal fun EscanerScreen(vm: PuertaViewModel, cabecera: @Composable () -> Unit) {
+internal fun EscanerScreen(
+    vm: PuertaViewModel,
+    disp: Disposicion,
+    onHistorial: () -> Unit,
+    cabecera: @Composable () -> Unit,
+) {
     val ctx = LocalContext.current
     val permiso by rememberPermisoCamara()
     var pidioPermiso by rememberSaveable { mutableStateOf(false) }
@@ -122,64 +146,198 @@ internal fun EscanerScreen(vm: PuertaViewModel, cabecera: @Composable () -> Unit
         return
     }
 
-    val color = when (val r = vm.veredicto?.resultado) {
+    val color = when (vm.veredicto?.resultado) {
         is ResultadoPuerta.Pase -> Color(0xFF4ADE80)
         is ResultadoPuerta.Rechazo -> Color(0xFFFF6B6B)
         is ResultadoPuerta.Aviso -> Color(0xFFFFB347)
         null -> Color.White
     }
+    // Solo en la versión de pruebas: una pulsación larga sobre la ayuda muestra el campo de códigos de demostración.
+    var demo by rememberSaveable { mutableStateOf(false) }
+    var libre by remember { mutableStateOf(Rect.Zero) }
+    var origen by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onGloballyPositioned { origen = it.positionInWindow() },
+    ) {
         CamaraQr(
             linterna = linterna,
             onLectura = vm::leido,
             onLinternaDisponible = { tieneLinterna = it },
             modifier = Modifier.fillMaxSize(),
         )
-        MarcoDeEsquinas(color = color, modifier = Modifier.fillMaxSize())
+        MarcoDeLectura(color = color, libre = libre.translate(-origen.x, -origen.y), modifier = Modifier.fillMaxSize())
 
-        // Franja de arriba sobre la cámara, con degradado para que se lea.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))),
-        ) { cabecera() }
-
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        val centro: @Composable BoxScope.() -> Unit = {
             if (vm.validando) {
-                Pastilla("Validando…", Color.White, conPunto = true)
-                Spacer(Modifier.height(12.dp))
-            } else {
-                Texto(
-                    if (vm.modo == ModoPuerta.ENTRADA) "Apunta al QR del boleto" else "Apunta al QR para registrar la salida",
-                    color = Color.White,
-                    tamano = 18.sp,
-                    alineacion = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
-                Spacer(Modifier.height(12.dp))
+                Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) { Pastilla("Validando…", Color.White, conPunto = true) }
             }
-            if (tieneLinterna) {
-                Box(
-                    Modifier
-                        .size(AlturaBoton)
-                        .background(if (linterna) Color(0xFFFFD58A) else Color(0x99000000), CircleShape)
-                        .border(2.dp, Color.White.copy(alpha = 0.8f), CircleShape)
-                        .clickable(role = Role.Switch, onClickLabel = if (linterna) "Apagar linterna" else "Encender linterna") { linterna = !linterna },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        if (linterna) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
-                        contentDescription = "Linterna",
-                        tint = if (linterna) Color(0xFF1A1205) else Color.White,
-                        modifier = Modifier.size(32.dp),
+            Texto(
+                if (vm.modo == ModoPuerta.ENTRADA) "Apunta al QR del boleto" else "Apunta al QR para registrar la salida",
+                color = Color.White,
+                tamano = 18.sp,
+                alineacion = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .then(
+                        if (BuildConfig.DEBUG) {
+                            Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { demo = !demo }) }
+                        } else {
+                            Modifier
+                        },
                     )
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+        }
+
+        if (disp.apaisado) {
+            Row(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))) { cabecera() }
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { libre = it.boundsInWindow() },
+                        content = centro,
+                    )
+                }
+                Column(
+                    Modifier
+                        .width(264.dp)
+                        .fillMaxHeight()
+                        .background(Color(0x99000000))
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(12.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                ) {
+                    ControlesDeEscaner(vm, disp, linterna, tieneLinterna, { linterna = !linterna }, onHistorial, lateral = true, demo = demo)
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))) { cabecera() }
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { libre = it.boundsInWindow() },
+                    content = centro,
+                )
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ControlesDeEscaner(vm, disp, linterna, tieneLinterna, { linterna = !linterna }, onHistorial, lateral = false, demo = demo)
                 }
             }
         }
+    }
+}
+
+/**
+ * Entrada/Salida, linterna, historial y sonido: lo que se toca con el pulgar, abajo (o a la derecha si el teléfono
+ * está acostado). En la versión de pruebas añade un campo para teclear códigos de demostración (nunca en release).
+ */
+@Composable
+private fun ControlesDeEscaner(
+    vm: PuertaViewModel,
+    disp: Disposicion,
+    linterna: Boolean,
+    tieneLinterna: Boolean,
+    onLinterna: () -> Unit,
+    onHistorial: () -> Unit,
+    lateral: Boolean,
+    demo: Boolean,
+) {
+    val ctx = LocalContext.current
+    val sonido = AjustesDeEquipo.sonido
+    LaunchedEffect(Unit) { AjustesDeEquipo.cargar(ctx) }
+
+    val botones: @Composable RowScope.() -> Unit = {
+        if (tieneLinterna) {
+            BotonCircular(
+                icono = if (linterna) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
+                descripcion = if (linterna) "Apagar linterna" else "Encender linterna",
+                activo = linterna,
+                onClick = onLinterna,
+            )
+        }
+        BotonCircular(Icons.Outlined.History, "Ver los últimos escaneos", activo = false, onClick = onHistorial)
+        BotonCircular(
+            icono = if (sonido) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
+            descripcion = if (sonido) "Silenciar los sonidos" else "Activar los sonidos",
+            activo = false,
+            onClick = { AjustesDeEquipo.cambiarSonido(ctx, !sonido) },
+        )
+    }
+
+    if (lateral || disp.letraGrande) {
+        InterruptorDeModo(vm, Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), content = botones)
+    } else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InterruptorDeModo(vm, Modifier.weight(1f))
+            botones()
+        }
+    }
+    if (BuildConfig.DEBUG && demo) CampoDeDemostracion(vm)
+}
+
+@Composable
+private fun BotonCircular(icono: androidx.compose.ui.graphics.vector.ImageVector, descripcion: String, activo: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(AlturaBoton)
+            .background(if (activo) Color(0xFFFFD58A) else Color(0x99000000), CircleShape)
+            .border(2.dp, Color.White.copy(alpha = 0.8f), CircleShape)
+            .clickable(role = Role.Button, onClickLabel = descripcion, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icono, contentDescription = descripcion, tint = if (activo) Color(0xFF1A1205) else Color.White, modifier = Modifier.size(30.dp))
+    }
+}
+
+/**
+ * SOLO EN DEBUG (una pulsación larga sobre «Apunta al QR…» lo muestra): teclear «demo:pase», «demo:rechazo», «demo:aviso» o «demo:sinred» enseña ese veredicto sin cámara;
+ * cualquier otro texto entra por el mismo camino que un QR leído (el código escrito del boleto). En release este
+ * composable no se compila al flujo: `BuildConfig.DEBUG` es falso y no se llama.
+ */
+@Composable
+private fun CampoDeDemostracion(vm: PuertaViewModel) {
+    var texto by rememberSaveable { mutableStateOf("") }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Color(0xCC000000), RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.text.BasicTextField(
+            value = texto,
+            onValueChange = { texto = it.take(60) },
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically),
+            decorationBox = { campo ->
+                if (texto.isEmpty()) Text("DEBUG · demo:pase / demo:rechazo / código", color = Color(0xFFD0D0D0), fontSize = 16.sp, maxLines = 1)
+                campo()
+            },
+        )
+        Box(
+            Modifier
+                .heightIn(min = 48.dp)
+                .background(Color(0xFF4ADE80), RoundedCornerShape(10.dp))
+                .clickable(role = Role.Button, onClickLabel = "Probar el código de demostración") {
+                    if (!vm.leidoDeDemostracion(texto)) vm.leido(texto)
+                }
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text("Probar", color = Color(0xFF052E16), fontSize = 16.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -223,31 +381,61 @@ private fun abrirAjustesDeLaApp(ctx: Context) {
     runCatching { ctx.startActivity(intento) }
 }
 
-/** Marco con esquinas en un cuadrado centrado y el resto de la cámara oscurecido. */
+/**
+ * Marco con esquinas centrado en `libre` (el espacio entre la franja de arriba y los controles), la cámara
+ * oscurecida alrededor y una línea que sube y baja. Con las animaciones apagadas en el teléfono, la línea queda quieta.
+ */
 @Composable
-private fun MarcoDeEsquinas(color: Color, modifier: Modifier = Modifier) {
+private fun MarcoDeLectura(color: Color, libre: Rect, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val sinMovimiento = remember {
+        runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+    }
+    val transicion = rememberInfiniteTransition(label = "linea")
+    val avance by transicion.animateFloat(
+        initialValue = 0.08f,
+        targetValue = 0.92f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Reverse),
+        label = "avance",
+    )
     Canvas(modifier) {
-        val lado = minOf(size.width, size.height) * 0.68f
-        val izquierda = (size.width - lado) / 2f
-        val arriba = (size.height - lado) / 2f - size.height * 0.04f
+        val zona = if (libre.width > 1f && libre.height > 1f) libre else Rect(0f, 0f, size.width, size.height)
+        // Deja sitio al texto de ayuda de abajo: el cuadrado nunca lo tapa.
+        val lado = minOf(zona.width, zona.height - 56.dp.toPx()) * 0.82f
+        val izquierda = zona.left + (zona.width - lado) / 2f
+        val arriba = zona.top + (zona.height - 56.dp.toPx() - lado) / 2f + 4.dp.toPx()
         val radio = 28.dp.toPx()
 
         val hueco = Path().apply {
             addRoundRect(androidx.compose.ui.geometry.RoundRect(izquierda, arriba, izquierda + lado, arriba + lado, CornerRadius(radio)))
         }
         clipPath(hueco, clipOp = ClipOp.Difference) {
-            drawRect(Color(0x66000000))
+            drawRect(Color(0x99000000))
         }
+
+        // Línea de lectura: un degradado horizontal que sube y baja dentro del marco.
+        val y = arriba + lado * (if (sinMovimiento) 0.5f else avance)
+        drawLine(
+            brush = Brush.horizontalGradient(
+                listOf(Color.Transparent, color.copy(alpha = 0.95f), Color.Transparent),
+                startX = izquierda,
+                endX = izquierda + lado,
+            ),
+            start = Offset(izquierda + 16.dp.toPx(), y),
+            end = Offset(izquierda + lado - 16.dp.toPx(), y),
+            strokeWidth = 4.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
 
         val largo = lado * 0.20f
         val grosor = 7.dp.toPx()
         val trazo = Stroke(width = grosor, cap = StrokeCap.Round)
-        fun esquina(x: Float, y: Float, dx: Float, dy: Float) {
+        fun esquina(x: Float, yy: Float, dx: Float, dy: Float) {
             val p = Path().apply {
-                moveTo(x, y + dy * largo)
-                lineTo(x, y + dy * radio)
-                quadraticBezierTo(x, y, x + dx * radio, y)
-                lineTo(x + dx * largo, y)
+                moveTo(x, yy + dy * largo)
+                lineTo(x, yy + dy * radio)
+                quadraticBezierTo(x, yy, x + dx * radio, yy)
+                lineTo(x + dx * largo, yy)
             }
             drawPath(p, color, style = trazo)
         }
@@ -341,31 +529,3 @@ private class AnalizadorQr(
             .addOnCompleteListener { imageProxy.close() }
     }
 }
-
-// ───────────────────────── Vibración ─────────────────────────
-
-/** Pase = un toque corto; rechazo = tres largos; aviso = dos cortos. Se distinguen sin mirar. */
-internal fun vibrarVeredicto(ctx: Context, r: ResultadoPuerta) {
-    val vibrador = vibradorDe(ctx) ?: return
-    val patron = when (r) {
-        is ResultadoPuerta.Pase -> longArrayOf(0, 90)
-        is ResultadoPuerta.Rechazo -> longArrayOf(0, 260, 120, 260, 120, 420)
-        is ResultadoPuerta.Aviso -> longArrayOf(0, 120, 100, 120)
-    }
-    runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrador.vibrate(VibrationEffect.createWaveform(patron, -1))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrador.vibrate(patron, -1)
-        }
-    }
-}
-
-private fun vibradorDe(ctx: Context): Vibrator? =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        (ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
-    } else {
-        @Suppress("DEPRECATION")
-        ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-    }

@@ -239,7 +239,13 @@ data class PosFuncion(
 
 data class PosTerminal(val id: String, val nombre: String)
 
-data class PosTurnoAbierto(val sessionId: String, val fondo: Double, val retomado: Boolean)
+data class PosTurnoAbierto(
+    val sessionId: String,
+    val fondo: Double,
+    val retomado: Boolean,
+    /** Cuándo se abrió el turno en el servidor (ISO). En un turno retomado es el de hace horas o días. */
+    val inicio: String? = null,
+)
 
 data class PosCobro(
     val orderId: String,
@@ -304,6 +310,9 @@ data class PosOrden(
 enum class MetodoPago(val api: String, val etiqueta: String) {
     EFECTIVO("CASH", "Efectivo"),
     TARJETA("CARD", "Tarjeta"),
+
+    /** Parte en efectivo y parte con tarjeta: el API lo recibe como CASH con `paymentParts`. */
+    MIXTO("CASH", "Mixto"),
 }
 
 /** Qué se está vendiendo ahora (para saber si un reintento es la misma venta). */
@@ -313,11 +322,20 @@ data class PosVenta(
     val cantidad: Int,
     val metodo: MetodoPago,
     val tipos: Map<String, Int>,
+    /** Pago mixto: lo que se paga en efectivo (el resto va en tarjeta). */
+    val efectivoMixto: Double? = null,
+    /** Cortesía: total en cero, con motivo y PIN de gerente. */
+    val cortesia: Boolean = false,
+    val motivoCortesia: String = "",
+    val pinGerente: String = "",
+    /** Código de descuento ya autorizado por el gerente. */
+    val codigoPromo: String = "",
 ) {
     /** Dos ventas con la misma firma son la misma venta: reutilizan su `clientSaleId`. */
     fun firma(): String =
-        "$eventId|$offerId|$cantidad|${metodo.api}|" +
-            tipos.filterValues { it > 0 }.toSortedMap().entries.joinToString(",") { "${it.key}=${it.value}" }
+        "$eventId|$offerId|$cantidad|${metodo.name}|" +
+            tipos.filterValues { it > 0 }.toSortedMap().entries.joinToString(",") { "${it.key}=${it.value}" } +
+            "|mx=${efectivoMixto ?: ""}|c=$cortesia|p=$codigoPromo"
 }
 
 // ───────────────────────── Lectura de respuestas ─────────────────────────
@@ -371,6 +389,7 @@ internal fun parsePosTurno(raw: String): PosTurnoAbierto {
         sessionId = o.getString("sessionId"),
         fondo = o.optDouble("openingCash", 0.0).let { if (it.isNaN()) 0.0 else it },
         retomado = o.optBoolean("resumed", false),
+        inicio = o.optStringOrNull("startedAt"),
     )
 }
 
@@ -468,7 +487,11 @@ internal fun tiposDeCobroJson(tipos: Map<String, Int>): JSONArray = JSONArray().
     }
 }
 
-/** Cuerpo de `POST taquilla/checkout`. El efectivo recibido y el cambio solo viajan en cobros en efectivo. */
+/**
+ * Cuerpo de `POST taquilla/checkout`. El efectivo recibido y el cambio solo viajan en cobros con efectivo.
+ * Mixto: `paymentMethod` CASH y `paymentParts` con lo de efectivo y lo de tarjeta (igual que la taquilla web).
+ * Cortesía: `isComp`, motivo y PIN de gerente; no lleva partes ni efectivo.
+ */
 internal fun cuerpoDeCobro(
     terminalId: String,
     sessionId: String,
@@ -477,17 +500,36 @@ internal fun cuerpoDeCobro(
     clientSaleId: String,
     recibido: Double?,
     cambio: Double?,
+    total: Double? = null,
 ): JSONObject {
     val datos = JSONObject()
         .put("eventId", venta.eventId)
         .put("offerId", venta.offerId)
         .put("quantity", venta.cantidad)
-        .put("paymentMethod", venta.metodo.api)
+        .put("paymentMethod", if (venta.cortesia) "COMP" else venta.metodo.api)
         .put("clientSaleId", clientSaleId)
     if (!cashierId.isNullOrBlank()) datos.put("cashierId", cashierId)
-    if (venta.metodo == MetodoPago.EFECTIVO && recibido != null) {
-        datos.put("cashReceived", recibido)
-        datos.put("changeGiven", cambio ?: 0.0)
+    if (venta.cortesia) {
+        datos.put("isComp", true)
+        datos.put("compReason", venta.motivoCortesia.trim().ifBlank { "house" })
+        datos.put("managerPin", venta.pinGerente)
+    } else {
+        val usaEfectivo = venta.metodo == MetodoPago.EFECTIVO || venta.metodo == MetodoPago.MIXTO
+        if (usaEfectivo && recibido != null) {
+            datos.put("cashReceived", recibido)
+            datos.put("changeGiven", cambio ?: 0.0)
+        }
+        if (venta.metodo == MetodoPago.MIXTO && total != null) {
+            val efectivo = redondear2((venta.efectivoMixto ?: 0.0).coerceIn(0.0, total))
+            val tarjeta = redondear2(total - efectivo)
+            datos.put(
+                "paymentParts",
+                JSONArray()
+                    .put(JSONObject().put("method", "CASH").put("amount", efectivo))
+                    .put(JSONObject().put("method", "CARD").put("amount", tarjeta)),
+            )
+        }
+        if (venta.codigoPromo.isNotBlank()) datos.put("discountCode", venta.codigoPromo.trim())
     }
     val tipos = tiposDeCobroJson(venta.tipos)
     if (tipos.length() > 0) datos.put("buyerTypes", tipos)
@@ -504,8 +546,17 @@ class TaquillaApi(private val api: ApiClient) {
     suspend fun funciones(): List<PosFuncion> = funcionesParaHoy(parsePosFunciones(api.get("taquilla/events")))
 
     /** Total real (cargos, IVA y descuentos) que cobrará el servidor, como en la taquilla web. */
-    suspend fun cotizar(eventId: String, offerId: String, cantidad: Int, tipos: Map<String, Int>): CartQuote =
-        parseCartQuote(api.post("pricing/calculate-cart", cartQuoteBody(eventId, offerId, cantidad, tipos)))
+    suspend fun cotizar(
+        eventId: String,
+        offerId: String,
+        cantidad: Int,
+        tipos: Map<String, Int>,
+        codigoPromo: String = "",
+    ): CartQuote {
+        val cuerpo = cartQuoteBody(eventId, offerId, cantidad, tipos)
+        if (codigoPromo.isNotBlank()) cuerpo.put("promotionCode", codigoPromo.trim())
+        return parseCartQuote(api.post("pricing/calculate-cart", cuerpo))
+    }
 
     /** Una vez por teléfono: el API reutiliza la terminal de la organización si ya existe. */
     suspend fun abrirTerminal(organizationId: String): PosTerminal = parsePosTerminal(
@@ -532,8 +583,9 @@ class TaquillaApi(private val api: ApiClient) {
         clientSaleId: String,
         recibido: Double?,
         cambio: Double?,
+        total: Double? = null,
     ): PosCobro {
-        val cuerpo = cuerpoDeCobro(terminalId, sessionId, cashierId, venta, clientSaleId, recibido, cambio)
+        val cuerpo = cuerpoDeCobro(terminalId, sessionId, cashierId, venta, clientSaleId, recibido, cambio, total)
         val cobro = parsePosCobro(api.post("taquilla/checkout", cuerpo))
         // Si el servidor no repite lo recibido, se conserva lo que se tecleó en pantalla.
         return cobro.copy(recibido = cobro.recibido ?: recibido, cambio = cobro.cambio ?: cambio)
@@ -555,6 +607,25 @@ class TaquillaApi(private val api: ApiClient) {
         return parsePosOrdenes(api.post("taquilla/willcall/lookup", cuerpo))
     }
 
+    /** Retiro de efectivo a media jornada. Siempre pide el PIN del gerente. Devuelve el corte al día. */
+    suspend fun retirar(sessionId: String, cashierId: String?, monto: Double, nota: String, pin: String): PosResumen {
+        val cuerpo = JSONObject()
+            .put("sessionId", sessionId)
+            .put("amount", monto)
+            .put("managerPin", pin)
+        if (!cashierId.isNullOrBlank()) cuerpo.put("cashierId", cashierId)
+        if (nota.isNotBlank()) cuerpo.put("note", nota.trim())
+        return parsePosResumen(api.post("taquilla/session/cash-drop", cuerpo))
+    }
+
+    /** ¿El PIN es del gerente de la organización? Para cortesías y códigos de descuento. */
+    suspend fun verificarPin(organizationId: String, pin: String) {
+        api.post(
+            "taquilla/manager-pin/verify",
+            JSONObject().put("organizationId", organizationId).put("pin", pin),
+        )
+    }
+
     suspend fun entregar(orderId: String, cashierId: String, terminalId: String?) {
         val cuerpo = JSONObject().put("orderId", orderId).put("cashierId", cashierId)
         if (!terminalId.isNullOrBlank()) cuerpo.put("terminalId", terminalId)
@@ -566,7 +637,7 @@ internal fun urlSegura(texto: String): String = java.net.URLEncoder.encode(texto
 
 // ───────────────────────── Lo que guarda el teléfono (sin secretos) ─────────────────────────
 
-data class PosTurnoLocal(val sessionId: String, val fondo: Double)
+data class PosTurnoLocal(val sessionId: String, val fondo: Double, val inicio: String? = null)
 
 /**
  * Terminal y turno de este teléfono. Son identificadores, no secretos: van en SharedPreferences normales.
@@ -589,17 +660,215 @@ class TaquillaLocal(context: Context) {
 
     fun turno(userId: String): PosTurnoLocal? {
         val id = prefs.getString("sessionId:$userId", null)?.takeIf { it.isNotBlank() } ?: return null
-        return PosTurnoLocal(id, prefs.getFloat("fondo:$userId", 0f).toDouble())
+        return PosTurnoLocal(
+            id,
+            prefs.getFloat("fondo:$userId", 0f).toDouble(),
+            prefs.getString("inicio:$userId", null)?.takeIf { it.isNotBlank() },
+        )
     }
 
     fun guardarTurno(userId: String, turno: PosTurnoLocal) {
         prefs.edit()
             .putString("sessionId:$userId", turno.sessionId)
             .putFloat("fondo:$userId", turno.fondo.toFloat())
+            .apply { if (turno.inicio != null) putString("inicio:$userId", turno.inicio) else remove("inicio:$userId") }
             .apply()
     }
 
     fun borrarTurno(userId: String) {
-        prefs.edit().remove("sessionId:$userId").remove("fondo:$userId").apply()
+        prefs.edit().remove("sessionId:$userId").remove("fondo:$userId").remove("inicio:$userId").apply()
+    }
+
+    /** Referencia de tarjeta (últimos 4 o autorización) por orden: solo en este teléfono, el API no la guarda. */
+    fun guardarReferencia(orderId: String, referencia: String) {
+        prefs.edit().putString("ref:$orderId", referencia.take(24)).apply()
+    }
+
+    fun referencia(orderId: String): String? = prefs.getString("ref:$orderId", null)?.takeIf { it.isNotBlank() }
+}
+
+// ───────────────────────── Etiqueta del turno ─────────────────────────
+
+/** Un turno con más de 12 h abierto casi seguro se quedó de otro día: se pinta en ámbar. */
+const val HORAS_TURNO_LARGO = 12
+
+/** «vie 11 dic 11:22»: fecha y hora de México (el día completo, para turnos que no son de hoy). */
+fun fechaHoraTurno(iso: String?): String = fechaCorta(iso).replace(" · ", " ")
+
+/** ¿La fecha ISO cae en el mismo día de México que `ahoraMs`? */
+fun esDeHoyEnMexico(iso: String?, ahoraMs: Long = System.currentTimeMillis()): Boolean {
+    val ms = milisDeIso(iso) ?: return true
+    val f = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("America/Mexico_City") }
+    return f.format(java.util.Date(ms)) == f.format(java.util.Date(ahoraMs))
+}
+
+/** «Turno desde las 11:22» si es de hoy; «Turno desde vie 11 dic 11:22» si no. */
+fun etiquetaDeTurno(iso: String?, ahoraMs: Long = System.currentTimeMillis()): String {
+    if (milisDeIso(iso) == null) return "Turno abierto"
+    return if (esDeHoyEnMexico(iso, ahoraMs)) "Turno desde las ${horaCorta(iso)}" else "Turno desde ${fechaHoraTurno(iso)}"
+}
+
+fun turnoDemasiadoLargo(iso: String?, ahoraMs: Long = System.currentTimeMillis()): Boolean {
+    val ms = milisDeIso(iso) ?: return false
+    return ahoraMs - ms > HORAS_TURNO_LARGO * 3600_000L
+}
+
+// ───────────────────────── Zonas por nivel ─────────────────────────
+
+/** Texto sin acentos ni mayúsculas, para comparar lo que teclea la persona con lo que dice el API. */
+fun sinAcentos(texto: String): String =
+    java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase(Locale.ROOT)
+        .trim()
+
+/** Una zona partida en su nivel («Cielo») y su sección («301»). */
+data class ZonaPartida(val nivel: String, val seccion: String?)
+
+private val SECCION_CORTA = Regex("^[0-9]{1,4}[A-Za-z]?$|^[A-Za-z]$")
+private val NUMERO_AL_FINAL = Regex("^(.*?)[\\s]+([0-9]{1,4}[A-Za-z]?)$")
+
+/**
+ * «Cielo 301» → Cielo / 301 · «Nivel 300 · 310» → Nivel 300 / 310 · «Palcos primeros · Centro» → Palcos primeros / Centro
+ * «Platea 101 · Visibilidad limitada» → Platea · Visibilidad limitada / 101 · «Pista General» → Pista General / —.
+ */
+fun partirZona(nombre: String): ZonaPartida {
+    val limpio = nombre.trim()
+    val i = limpio.indexOf(" · ")
+    if (i > 0) {
+        val izq = limpio.substring(0, i).trim()
+        val der = limpio.substring(i + 3).trim()
+        if (SECCION_CORTA.matches(der)) return ZonaPartida(izq, der)
+        NUMERO_AL_FINAL.matchEntire(izq)?.let { m ->
+            return ZonaPartida("${m.groupValues[1].trim()} · $der", m.groupValues[2])
+        }
+        return ZonaPartida(izq, der)
+    }
+    NUMERO_AL_FINAL.matchEntire(limpio)?.let { m ->
+        return ZonaPartida(m.groupValues[1].trim(), m.groupValues[2])
+    }
+    return ZonaPartida(limpio, null)
+}
+
+/** Las zonas de un mismo nivel y precio: «Cielo $780 · 6 secciones». */
+data class NivelDeZonas(
+    val clave: String,
+    val nombre: String,
+    val precio: Double,
+    val zonas: List<PosOferta>,
+) {
+    val libres: Int? get() = if (zonas.any { it.libres == null }) null else zonas.sumOf { it.libres ?: 0 }
+    val agotado: Boolean get() = zonas.all { it.agotada }
+
+    /** Una sola zona: el chip la elige directo. */
+    val esUnaZona: Boolean get() = zonas.size == 1
+
+    fun etiqueta(precioTexto: String): String =
+        if (zonas.size == 1) "$nombre $precioTexto" else "$nombre $precioTexto · ${zonas.size} secciones"
+}
+
+/** Niveles ordenados de más caro a más barato (el VIP no se pierde al fondo de la lista). */
+fun agruparPorNivel(ofertas: List<PosOferta>): List<NivelDeZonas> =
+    ofertas
+        .groupBy { partirZona(it.nombre).nivel to it.precio }
+        .map { (k, zonas) ->
+            NivelDeZonas(
+                clave = "${k.first}|${k.second}",
+                nombre = k.first,
+                precio = k.second,
+                zonas = zonas.sortedWith(compareBy({ seccionOrdenable(it.nombre) }, { it.nombre })),
+            )
+        }
+        .sortedWith(compareByDescending<NivelDeZonas> { it.precio }.thenBy { it.nombre.lowercase() })
+
+private fun seccionOrdenable(nombre: String): String {
+    val s = partirZona(nombre).seccion ?: return nombre
+    return if (s.all { it.isDigit() }) s.padStart(6, '0') else s
+}
+
+/** Zonas cuyo nombre contiene lo escrito («305» encuentra «Nivel 300 · 305»). */
+fun buscarZonas(ofertas: List<PosOferta>, consulta: String): List<PosOferta> {
+    val q = sinAcentos(consulta)
+    if (q.isEmpty()) return emptyList()
+    return ofertas.filter { sinAcentos(it.nombre).contains(q) }
+}
+
+// ───────────────────────── Boletos de una orden ─────────────────────────
+
+/** «2 × Pista General, Platea 104-C-3»: iguales juntos. */
+fun resumenDeBoletos(boletos: List<PosBoletoOrden>): String {
+    if (boletos.isEmpty()) return "Sin boletos"
+    val conteo = LinkedHashMap<String, Int>()
+    for (b in boletos) {
+        val lugar = if (b.lugar == "GA") "Entrada general" else b.lugar
+        conteo[lugar] = (conteo[lugar] ?: 0) + 1
+    }
+    return conteo.entries.joinToString(", ") { (lugar, n) -> if (n > 1) "$n × $lugar" else lugar }
+}
+
+/** Primero las órdenes sin entregar; entre iguales, el orden que dio el servidor (las más nuevas arriba). */
+fun ordenesSinEntregarPrimero(ordenes: List<PosOrden>): List<PosOrden> =
+    ordenes.withIndex().sortedWith(compareBy({ it.value.entregada }, { it.index })).map { it.value }
+
+/** Solo las del evento indicado (por título: el API no manda el id en la búsqueda de entregas). */
+fun ordenesDeLaFuncion(ordenes: List<PosOrden>, titulo: String?): List<PosOrden> =
+    if (titulo.isNullOrBlank()) ordenes else ordenes.filter { sinAcentos(it.funcion) == sinAcentos(titulo) }
+
+// ───────────────────────── Desglose del total ─────────────────────────
+
+/** «$780.00 + cargo $120.00 + IVA $82.80». Las partes en cero no se nombran. */
+fun desgloseDeTotal(subtotal: Double, cargos: Double, impuestos: Double, descuento: Double = 0.0): String {
+    val partes = mutableListOf(dinero(subtotal))
+    if (cargos > 0.004) partes += "cargo ${dinero(cargos)}"
+    if (impuestos > 0.004) partes += "IVA ${dinero(impuestos)}"
+    val base = partes.joinToString(" + ")
+    return if (descuento > 0.004) "$base − descuento ${dinero(descuento)}" else base
+}
+
+/** Efectivo del mixto: lo tecleado, acotado entre 0 y el total. Vacío = 0. */
+fun efectivoDeMixto(total: Double, tecleado: String): Double =
+    redondear2((montoDeTexto(tecleado) ?: 0.0).coerceIn(0.0, maxOf(0.0, total)))
+
+// ───────────────────────── Denominaciones del corte ─────────────────────────
+
+/** Billetes y monedas que se cuentan al cerrar. */
+val DENOMINACIONES: List<Double> = listOf(1000.0, 500.0, 200.0, 100.0, 50.0, 20.0, 10.0, 5.0, 2.0, 1.0)
+
+fun totalDeDenominaciones(conteo: Map<Double, Int>): Double =
+    redondear2(conteo.entries.sumOf { (valor, n) -> valor * n.coerceAtLeast(0) })
+
+// ───────────────────────── Momento de una función ─────────────────────────
+
+/** Cuánto dura «en curso» una función después de su hora de inicio (un concierto o partido típico). */
+const val HORAS_FUNCION_EN_CURSO = 6
+
+enum class MomentoFuncion(val etiqueta: String?) {
+    EN_CURSO("En curso"),
+    HOY("Hoy"),
+    PROXIMA(null),
+    PASADA(null),
+}
+
+/** «En curso» si ya empezó hace menos de 6 h; «Hoy» si es del día de hoy en México; si no, próxima o pasada. */
+fun momentoDeFuncion(inicioIso: String?, ahoraMs: Long = System.currentTimeMillis()): MomentoFuncion {
+    val ms = milisDeIso(inicioIso) ?: return MomentoFuncion.PROXIMA
+    return when {
+        ms <= ahoraMs && ahoraMs - ms <= HORAS_FUNCION_EN_CURSO * 3600_000L -> MomentoFuncion.EN_CURSO
+        esDeHoyEnMexico(inicioIso, ahoraMs) -> MomentoFuncion.HOY
+        ms > ahoraMs -> MomentoFuncion.PROXIMA
+        else -> MomentoFuncion.PASADA
     }
 }
+
+/** En curso primero, luego hoy, luego las próximas por fecha y al final las pasadas. */
+fun ordenarFuncionesParaElegir(funciones: List<PosFuncion>, ahoraMs: Long = System.currentTimeMillis()): List<PosFuncion> =
+    funciones.sortedWith(
+        compareBy<PosFuncion> {
+            when (momentoDeFuncion(it.inicio, ahoraMs)) {
+                MomentoFuncion.EN_CURSO -> 0
+                MomentoFuncion.HOY -> 1
+                MomentoFuncion.PROXIMA -> 2
+                MomentoFuncion.PASADA -> 3
+            }
+        }.thenBy { milisDeIso(it.inicio) ?: Long.MAX_VALUE },
+    )

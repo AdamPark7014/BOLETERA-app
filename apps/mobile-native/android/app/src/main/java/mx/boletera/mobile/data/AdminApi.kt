@@ -1,8 +1,12 @@
 package mx.boletera.mobile.data
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.text.Normalizer
 
 /*
  * Llamadas de la interfaz de admin. Cada forma de respuesta se leyó del servicio real:
@@ -10,33 +14,48 @@ import java.net.URLEncoder
  *  - GET  metrics/events/sales-pace    → metrics.service.ts `salesPace()` (events[])
  *  - GET  promoter/events              → promoter-portal.service.ts `listEvents()`
  *  - GET  promoter/events/:id/summary  → promoter-portal.service.ts `summary()`
- *  - POST taquilla/willcall/lookup     → taquilla-pos.service.ts `willcallLookup()`
+ *  - GET  admin/orders                 → admin.service.ts `listOrders()` (sobre paginado con filtros)
+ *  - GET  admin/orders/:id             → admin.service.ts `getOrder()`
+ *  - POST admin/orders/:id/resend-email y /refund
  */
 
-/** Ventas de hoy (de las 00:00 de México a ahora) contra el día anterior completo. */
+/**
+ * Lo vendido en un corte de otro día, hasta la misma hora de hoy. «Ayer a esta hora» o «el sábado
+ * pasado a esta hora»: se compara medio día contra medio día, nunca contra un día completo.
+ */
+data class Comparativo(
+    /** «ayer» o «el sábado pasado»: se escribe después de «vs.». */
+    val nombre: String,
+    val ventas: Double,
+    val boletos: Int,
+    /** Cambio en %; null cuando no hay con qué comparar o es muy temprano para que diga algo. */
+    val variacionVentas: Double?,
+    val variacionBoletos: Double?,
+)
+
+/** Ventas de hoy (de las 00:00 de México a ahora) y su comparación a la misma hora. */
 data class HoyAdmin(
     val ventasHoy: Double,
-    val ventasAyer: Double,
-    /** Cambio contra ayer en %; null cuando ayer no hubo ventas. */
-    val variacionVentas: Double?,
     val boletosHoy: Int,
-    val boletosAyer: Int,
-    val variacionBoletos: Double?,
     val ordenesHoy: Int,
     /** 24 cifras, una por hora del día de México (0 a 23). */
     val ventasPorHora: List<Double>,
     /** Hora de México en que se armó la respuesta: la gráfica llega hasta aquí. */
     val horaActual: Int,
+    /** Ayer hasta esta misma hora; null si no se pudo leer. */
+    val ayer: Comparativo? = null,
+    /** El mismo día de la semana pasada hasta esta misma hora; null si no se pudo leer. */
+    val semanaPasada: Comparativo? = null,
 ) {
     val hayVentasEnLaGrafica: Boolean
         get() = ventasPorHora.any { it > 0.0 }
 }
 
 enum class Riesgo(val etiqueta: String) {
-    AL_CORRIENTE("Va bien"),
+    AL_CORRIENTE("Al corriente"),
     VIGILAR("Vigilar"),
-    EN_RIESGO("Va abajo de su meta"),
-    CRITICO("Muy abajo de su meta"),
+    EN_RIESGO("Atrasado"),
+    CRITICO("Muy atrasado"),
 }
 
 /** Una fila de `events/sales-pace`: qué tan avanzada va la venta de un evento. */
@@ -45,6 +64,7 @@ data class RitmoEvento(
     val titulo: String,
     val estado: String,
     val empieza: String?,
+    /** Bloques de 24 h que le faltan: sirve para el riesgo, NO para decir «hoy» o «mañana» (eso es de calendario). */
     val diasParaEvento: Int,
     val capacidad: Int,
     val vendidos: Int,
@@ -65,27 +85,49 @@ data class RitmoEvento(
 
     val terminado: Boolean
         get() = estado == "COMPLETED" || estado == "CANCELLED"
+
+    /** Puntos de aforo que lleva de atraso contra el ritmo esperado (positivo = atrasado). */
+    val puntosDeAtraso: Int
+        get() = FormatoEquipo.porcentaje(((ritmoEsperado - ritmoReal) * 100.0).coerceAtLeast(0.0))
 }
 
 data class TicketOrden(val codigo: String, val estado: String, val lugar: String)
 
-/** Una orden de `willcall/lookup` (solo órdenes completadas, hasta 20). */
-data class OrdenBuscada(
-    val id: String,
-    val folio: String,
-    val comprador: String?,
-    val correo: String?,
-    val total: Double,
-    val evento: String,
-    val empieza: String?,
-    val canal: String?,
-    /** Cuándo se entregaron los boletos en taquilla; null si no se han entregado ahí. */
-    val entregadaEn: String?,
-    val boletos: List<TicketOrden>,
-) {
-    /** Lo que se enseña como título de la fila: nombre, o el correo si no hay nombre. */
-    val titulo: String
-        get() = comprador?.takeIf { it.isNotBlank() } ?: correo ?: folio
+/** Estado de la orden en palabras de la operación. */
+fun etiquetaEstadoOrden(estado: String): String = when (estado) {
+    "COMPLETED" -> "Completada"
+    "PENDING" -> "Pendiente de pago"
+    "FAILED" -> "Pago fallido"
+    "REFUNDED" -> "Reembolsada"
+    "PARTIALLY_REFUNDED" -> "Reembolso parcial"
+    "PENDING_REFUND" -> "Por reembolsar"
+    "CANCELLED" -> "Cancelada"
+    else -> "Sin estado"
+}
+
+/** Los estados que sirven de filtro, en el orden en que se enseñan. */
+val ESTADOS_DE_ORDEN: List<String> =
+    listOf("COMPLETED", "PENDING", "REFUNDED", "PARTIALLY_REFUNDED", "PENDING_REFUND", "CANCELLED", "FAILED")
+
+/** Los canales que sirven de filtro. */
+val CANALES_DE_ORDEN: List<String> =
+    listOf("WEB", "MOBILE", "TAQUILLA", "PROMOTER", "COURTESY", "ADMIN", "PHONE", "CORPORATE", "INVITATION", "AFFILIATE", "VIP", "RESALE", "API")
+
+/** Método de pago en palabras. */
+fun etiquetaMetodoPago(metodo: String?): String = when (metodo) {
+    "CARD" -> "Tarjeta"
+    "BANK_TRANSFER" -> "Transferencia"
+    "SPEI" -> "SPEI"
+    "PAYPAL" -> "PayPal"
+    "APPLE_PAY" -> "Apple Pay"
+    "GOOGLE_PAY" -> "Google Pay"
+    "CRYPTO" -> "Cripto"
+    "LOCAL_PAYMENT" -> "Pago local"
+    "CASH" -> "Efectivo"
+    "OXXO" -> "OXXO"
+    "CLIP" -> "Clip"
+    null, "" -> "Sin dato"
+    else -> metodo
 }
 
 /** Estado del boleto en palabras de la operación. */
@@ -118,16 +160,130 @@ fun etiquetaCanal(canal: String?): String = when (canal) {
     else -> canal.orEmpty()
 }
 
+/** Una fila de `GET admin/orders`. */
+data class OrdenAdmin(
+    val id: String,
+    val folio: String,
+    val estado: String,
+    val canal: String?,
+    val comprador: String?,
+    val correo: String?,
+    /** Cuándo se creó (ISO). */
+    val creada: String?,
+    val eventoId: String?,
+    val evento: String,
+    val boletos: Int,
+    val total: Double,
+    val reembolsos: Int,
+) {
+    /** Lo que se enseña como título de la fila: nombre, o el correo si no hay nombre. */
+    val titulo: String
+        get() = comprador?.takeIf { it.isNotBlank() } ?: correo ?: folio
+}
+
+/** Lo que filtra la lista de órdenes. Todo es opcional; sin nada son «Últimas órdenes». */
+data class FiltroOrdenes(
+    val texto: String = "",
+    val estado: String? = null,
+    val canal: String? = null,
+    val eventoId: String? = null,
+    /** Zona (oferta): solo órdenes con al menos una partida de ella. */
+    val zonaId: String? = null,
+    val desdeMs: Long? = null,
+    val hastaMs: Long? = null,
+) {
+    val hayFiltros: Boolean
+        get() = texto.isNotBlank() || estado != null || canal != null || eventoId != null ||
+            zonaId != null || desdeMs != null || hastaMs != null
+}
+
+/**
+ * Una página de órdenes. `aplicados` son los filtros que el servidor dijo haber aplicado: los demás se
+ * aplican en el teléfono (un servidor viejo que no entiende los filtros devuelve las últimas 50 sin filtrar).
+ */
+data class PaginaOrdenes(
+    val ordenes: List<OrdenAdmin>,
+    val siguiente: String?,
+    val hayMas: Boolean,
+    val aplicados: Set<String>,
+)
+
+/** El detalle de una orden (`GET admin/orders/:id`). */
+data class OrdenDetalle(
+    val id: String,
+    val folio: String,
+    val estado: String,
+    val canal: String?,
+    val metodo: String?,
+    val comprador: String?,
+    val correo: String?,
+    val telefono: String?,
+    val creada: String?,
+    val completada: String?,
+    val evento: String,
+    val boletosComprados: Int,
+    val boletos: List<TicketOrden>,
+    val subtotal: Double,
+    val cargos: Double,
+    val descuento: Double,
+    val total: Double,
+    val reembolsado: Double,
+) {
+    val titulo: String
+        get() = comprador?.takeIf { it.isNotBlank() } ?: correo ?: folio
+}
+
 private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+/** Cuánto vive en memoria lo que se compara contra otros días: cambia poco y cada lectura pesa en el servidor. */
+private const val VIGENCIA_COMPARATIVOS_MS = 5 * 60 * 1000L
 
 class AdminApi(private val api: ApiClient) {
 
-    /** Ventas y boletos de hoy contra ayer (`metrics/executive`). */
-    suspend fun hoy(ahora: Long = System.currentTimeMillis()): HoyAdmin {
-        val desde = FormatoEquipo.inicioDelDiaMx(ahora)
-        val hasta = FormatoEquipo.isoUtc(ahora)
-        val raw = api.get("metrics/executive?from=${enc(desde)}&to=${enc(hasta)}")
-        return parseHoyAdmin(raw, ahora)
+    private var comparativosGuardados: Triple<Long, Corte?, Corte?>? = null
+
+    /**
+     * Ventas y boletos de hoy y su comparación contra ayer y contra el mismo día de la semana pasada,
+     * los dos hasta la misma hora de hoy (`metrics/executive` leído tres veces, las dos de comparación
+     * guardadas 5 minutos). Si una comparación falla, Hoy se enseña igual, sin ella.
+     */
+    suspend fun hoy(ahora: Long = System.currentTimeMillis()): HoyAdmin = coroutineScope {
+        val base = async { parseHoyAdmin(api.get(rutaEjecutivo(FormatoEquipo.inicioDelDiaMxMs(ahora), ahora)), ahora) }
+        val guardado = comparativosGuardados
+        val comparativos = if (guardado != null && ahora - guardado.first in 0 until VIGENCIA_COMPARATIVOS_MS) {
+            guardado
+        } else {
+            val ayer = async { leerCorte(ahora, 1) }
+            val semana = async { leerCorte(ahora, 7) }
+            Triple(ahora, ayer.await(), semana.await()).also {
+                // Un fallo no se guarda: el siguiente refresco lo vuelve a intentar.
+                if (it.second != null || it.third != null) comparativosGuardados = it
+            }
+        }
+        val hoy = base.await()
+        hoy.copy(
+            ayer = comparativos.second?.let { armarComparativo("ayer", it, hoy) },
+            semanaPasada = comparativos.third?.let { armarComparativo("el ${FormatoEquipo.nombreDiaMx(FormatoEquipo.mismaHoraHaceMx(ahora, 7))} pasado", it, hoy) },
+        )
+    }
+
+    private fun rutaEjecutivo(desdeMs: Long, hastaMs: Long): String =
+        "metrics/executive?from=${enc(FormatoEquipo.isoUtc(desdeMs))}&to=${enc(FormatoEquipo.isoUtc(hastaMs))}"
+
+    /** Lo vendido hace `diasAtras` días, de las 00:00 a esta misma hora; null si no se pudo leer. */
+    private suspend fun leerCorte(ahora: Long, diasAtras: Int): Corte? = try {
+        parseCorte(
+            api.get(
+                rutaEjecutivo(
+                    FormatoEquipo.inicioDelDiaMxMs(ahora, diasAtras),
+                    FormatoEquipo.mismaHoraHaceMx(ahora, diasAtras),
+                ),
+            ),
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        null
     }
 
     /** Avance y riesgo de los eventos que aún no empiezan (`metrics/events/sales-pace`). */
@@ -141,23 +297,76 @@ class AdminApi(private val api: ApiClient) {
     suspend fun resumen(eventId: String): ResumenEvento =
         parseResumen(api.get("promoter/events/${enc(eventId)}/summary"))
 
-    /** Busca por correo, folio o nombre del comprador. El API acota por organización. */
-    suspend fun buscarOrdenes(q: String): List<OrdenBuscada> {
-        val body = JSONObject().put("q", q.trim())
-        return parseOrdenes(api.post("taquilla/willcall/lookup", body))
+    /**
+     * Una página de órdenes con filtros. El servidor filtra y pagina; lo que un servidor viejo no entiende
+     * se filtra aquí (ver [aplicarFiltrosLocales]).
+     */
+    suspend fun ordenes(filtro: FiltroOrdenes, cursor: String? = null): PaginaOrdenes {
+        val pagina = parsePaginaOrdenes(api.get(rutaOrdenes(filtro, cursor)))
+        return pagina.copy(ordenes = aplicarFiltrosLocales(pagina.ordenes, filtro, pagina.aplicados))
+    }
+
+    suspend fun orden(id: String): OrdenDetalle = parseOrdenDetalle(api.get("admin/orders/${enc(id)}"))
+
+    /** Manda otra vez el correo con los boletos al comprador. */
+    suspend fun reenviarBoletos(id: String) {
+        api.post("admin/orders/${enc(id)}/resend-email", JSONObject())
+    }
+
+    /**
+     * Registra el reembolso completo de la orden. El dinero se devuelve después, en el portal de pagos:
+     * aquí solo se deja la solicitud (igual que el panel web).
+     */
+    suspend fun solicitarReembolso(id: String) {
+        val body = JSONObject()
+            .put("reason", "CUSTOMER_REQUEST")
+            .put("notes", "Solicitado desde la app del equipo")
+        api.post("admin/orders/${enc(id)}/refund", body)
     }
 }
 
-private fun JSONObject.variacion(nombre: String): Double? {
-    val k = optJSONObject(nombre) ?: return null
-    if (!k.has("deltaPercent") || k.isNull("deltaPercent")) return null
-    return k.optDouble("deltaPercent").takeUnless { it.isNaN() }
+// ───────────────────────── Hoy ─────────────────────────
+
+internal data class Corte(val ventas: Double, val boletos: Int)
+
+/** Hasta qué hora de la mañana un «hoy $0» no se compara en %: -100 % a la 1 a. m. no dice nada. */
+private const val HORA_DESDE_QUE_SE_COMPARA = 12
+
+/**
+ * Cambio de hoy contra otro día a la misma hora, en %. null si no hay con qué comparar (el otro día
+ * va en $0) o si hoy va en $0 de madrugada, cuando todavía nadie tuvo tiempo de vender.
+ */
+internal fun variacionDeHoy(hoy: Double, antes: Double, hora: Int): Double? {
+    if (antes <= 0.0) return null
+    if (hoy <= 0.0 && hora < HORA_DESDE_QUE_SE_COMPARA) return null
+    return (hoy - antes) / antes * 100.0
 }
+
+internal fun armarComparativo(nombre: String, corte: Corte, hoy: HoyAdmin): Comparativo = Comparativo(
+    nombre = nombre,
+    ventas = corte.ventas,
+    boletos = corte.boletos,
+    variacionVentas = variacionDeHoy(hoy.ventasHoy, corte.ventas, hoy.horaActual),
+    variacionBoletos = variacionDeHoy(hoy.boletosHoy.toDouble(), corte.boletos.toDouble(), hoy.horaActual),
+)
 
 private fun JSONObject.valorDe(nombre: String, campo: String): Double =
     optJSONObject(nombre)?.optDouble(campo, 0.0) ?: 0.0
 
-/** `metrics/executive`: `kpis.{grossRevenue,ticketsSold,ordersCompleted}` y la serie `revenue` por hora. */
+/** `metrics/executive` de un corte: solo el valor del periodo pedido (`value`), nunca su comparación del API. */
+internal fun parseCorte(raw: String): Corte {
+    val kpis = JSONObject(raw).getJSONObject("kpis")
+    return Corte(
+        ventas = kpis.valorDe("grossRevenue", "value"),
+        boletos = kpis.valorDe("ticketsSold", "value").toInt(),
+    )
+}
+
+/**
+ * `metrics/executive`: `kpis.{grossRevenue,ticketsSold,ordersCompleted}` y la serie `revenue` por hora.
+ * El `previousValue` del API NO se usa: compara contra un día completo anterior (mínimo 24 h), no contra
+ * la misma hora. Las comparaciones salen de [AdminApi.hoy].
+ */
 internal fun parseHoyAdmin(raw: String, ahora: Long = System.currentTimeMillis()): HoyAdmin {
     val o = JSONObject(raw)
     val kpis = o.getJSONObject("kpis")
@@ -180,11 +389,7 @@ internal fun parseHoyAdmin(raw: String, ahora: Long = System.currentTimeMillis()
     val referencia = FormatoEquipo.parseInstante(o.optStringOrNull("generatedAt")) ?: ahora
     return HoyAdmin(
         ventasHoy = kpis.valorDe("grossRevenue", "value"),
-        ventasAyer = kpis.valorDe("grossRevenue", "previousValue"),
-        variacionVentas = kpis.variacion("grossRevenue"),
         boletosHoy = kpis.valorDe("ticketsSold", "value").toInt(),
-        boletosAyer = kpis.valorDe("ticketsSold", "previousValue").toInt(),
-        variacionBoletos = kpis.variacion("ticketsSold"),
         ordenesHoy = kpis.valorDe("ordersCompleted", "value").toInt(),
         ventasPorHora = porHora.toList(),
         horaActual = FormatoEquipo.horaDelDiaMx(referencia),
@@ -231,30 +436,145 @@ internal fun eventosEnAlerta(lista: List<RitmoEvento>): List<RitmoEvento> =
                 .thenBy { it.ritmoReal - it.ritmoEsperado },
         )
 
-/** `taquilla/willcall/lookup` → arreglo de órdenes (sin envoltura). */
-internal fun parseOrdenes(raw: String): List<OrdenBuscada> {
-    val arr = JSONArray(raw)
-    return (0 until arr.length()).map { i ->
+// ───────────────────────── Órdenes ─────────────────────────
+
+/** La URL de la lista con los filtros que el servidor sabe aplicar. */
+internal fun rutaOrdenes(f: FiltroOrdenes, cursor: String?, limite: Int = 50): String {
+    val q = mutableListOf("limit=$limite")
+    f.texto.trim().takeIf { it.isNotEmpty() }?.let { q += "search=${enc(it)}" }
+    f.estado?.let { q += "status=${enc(it)}" }
+    f.canal?.let { q += "channel=${enc(it)}" }
+    f.eventoId?.let { q += "eventId=${enc(it)}" }
+    f.zonaId?.let { q += "offerId=${enc(it)}" }
+    f.desdeMs?.let { q += "from=${enc(FormatoEquipo.isoUtc(it))}" }
+    f.hastaMs?.let { q += "to=${enc(FormatoEquipo.isoUtc(it))}" }
+    cursor?.let { q += "cursor=${enc(it)}" }
+    return "admin/orders?" + q.joinToString("&")
+}
+
+/** `GET admin/orders` → `{ data, nextCursor, hasMore, filters }`. Un arreglo pelón (servidor muy viejo) también se acepta. */
+internal fun parsePaginaOrdenes(raw: String): PaginaOrdenes {
+    val tope = raw.trimStart()
+    val arr: JSONArray
+    var siguiente: String? = null
+    var hayMas = false
+    val aplicados = mutableSetOf<String>()
+    if (tope.startsWith("[")) {
+        arr = JSONArray(raw)
+    } else {
+        val o = JSONObject(raw)
+        arr = o.optJSONArray("data") ?: JSONArray()
+        siguiente = o.optStringOrNull("nextCursor")
+        hayMas = o.optBoolean("hasMore", false) && siguiente != null
+        val eco = o.optJSONObject("filters")
+        if (eco != null) {
+            fun hay(k: String) = eco.has(k) && !eco.isNull(k)
+            if (hay("search")) aplicados += "texto"
+            if (hay("status")) aplicados += "estado"
+            if (hay("channel")) aplicados += "canal"
+            if (hay("eventId")) aplicados += "evento"
+            if (hay("offerId")) aplicados += "zona"
+            if (hay("from")) aplicados += "desde"
+            if (hay("to")) aplicados += "hasta"
+        }
+    }
+    val filas = (0 until arr.length()).map { i ->
         val o = arr.getJSONObject(i)
-        val boletos = o.optJSONArray("tickets") ?: JSONArray()
-        OrdenBuscada(
-            id = o.optString("orderId"),
+        val ev = o.optJSONObject("event")
+        OrdenAdmin(
+            id = o.optString("id"),
             folio = o.optString("publicId"),
+            estado = o.optString("status"),
+            canal = o.optStringOrNull("channel"),
             comprador = o.optStringOrNull("buyerName"),
             correo = o.optStringOrNull("buyerEmail"),
-            total = o.optDouble("total", 0.0),
-            evento = o.optString("eventTitle"),
-            empieza = o.optStringOrNull("eventStartsAt"),
-            canal = o.optStringOrNull("channel"),
-            entregadaEn = o.optStringOrNull("pickedUpAt"),
-            boletos = (0 until boletos.length()).map { j ->
-                val t = boletos.getJSONObject(j)
-                TicketOrden(
-                    codigo = t.optString("code"),
-                    estado = t.optString("status"),
-                    lugar = t.optString("seatInfo").ifBlank { "GA" },
-                )
-            },
+            creada = o.optStringOrNull("createdAt"),
+            eventoId = ev?.optStringOrNull("id"),
+            evento = ev?.optString("title").orEmpty(),
+            boletos = o.optInt("ticketCount"),
+            total = o.optString("expectedAmount").toDoubleOrNull() ?: o.optDouble("total", 0.0),
+            reembolsos = o.optInt("refundCount"),
         )
     }
+    return PaginaOrdenes(filas, siguiente, hayMas, aplicados)
+}
+
+private fun sinAcentosEquipo(s: String): String =
+    Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+/**
+ * Aplica en el teléfono los filtros que el servidor no dijo haber aplicado. Con un servidor al día no
+ * hace nada (todos vienen en `aplicados`). La zona no se puede filtrar aquí: la fila no trae sus partidas.
+ */
+internal fun aplicarFiltrosLocales(lista: List<OrdenAdmin>, f: FiltroOrdenes, aplicados: Set<String>): List<OrdenAdmin> {
+    var r = lista
+    if (f.estado != null && "estado" !in aplicados) r = r.filter { it.estado == f.estado }
+    if (f.canal != null && "canal" !in aplicados) r = r.filter { it.canal == f.canal }
+    if (f.eventoId != null && "evento" !in aplicados) r = r.filter { it.eventoId == f.eventoId }
+    if (f.desdeMs != null && "desde" !in aplicados) {
+        r = r.filter { (FormatoEquipo.parseInstante(it.creada) ?: Long.MIN_VALUE) >= f.desdeMs }
+    }
+    if (f.hastaMs != null && "hasta" !in aplicados) {
+        r = r.filter { (FormatoEquipo.parseInstante(it.creada) ?: Long.MAX_VALUE) <= f.hastaMs }
+    }
+    val q = sinAcentosEquipo(f.texto.trim())
+    if (q.isNotEmpty() && "texto" !in aplicados) {
+        r = r.filter { o ->
+            listOfNotNull(o.folio, o.correo, o.comprador).any { sinAcentosEquipo(it).contains(q) }
+        }
+    }
+    return r
+}
+
+/** `GET admin/orders/:id`: la orden con sus partidas, boletos y pago. */
+internal fun parseOrdenDetalle(raw: String): OrdenDetalle {
+    val o = JSONObject(raw)
+    val partidas = o.optJSONArray("items") ?: JSONArray()
+    val boletos = mutableListOf<TicketOrden>()
+    var comprados = 0
+    for (i in 0 until partidas.length()) {
+        val p = partidas.getJSONObject(i)
+        comprados += p.optInt("quantity")
+        val ts = p.optJSONArray("tickets") ?: continue
+        for (j in 0 until ts.length()) {
+            val t = ts.getJSONObject(j)
+            val lugar = listOfNotNull(
+                t.optStringOrNull("section")?.let { "Sección $it" },
+                t.optStringOrNull("row")?.let { "Fila $it" },
+                t.optStringOrNull("seatNumber")?.let { "Asiento $it" },
+            ).joinToString(" · ")
+            boletos += TicketOrden(
+                codigo = t.optString("code"),
+                estado = t.optString("status"),
+                lugar = lugar.ifBlank { "GA" },
+            )
+        }
+    }
+    val reembolsos = o.optJSONArray("refunds") ?: JSONArray()
+    var reembolsado = 0.0
+    for (i in 0 until reembolsos.length()) {
+        val r = reembolsos.getJSONObject(i)
+        if (r.optString("status") == "COMPLETED") reembolsado += r.optString("amount").toDoubleOrNull() ?: 0.0
+    }
+    fun dinero(k: String) = o.optString(k).toDoubleOrNull() ?: 0.0
+    return OrdenDetalle(
+        id = o.optString("id"),
+        folio = o.optString("publicId"),
+        estado = o.optString("status"),
+        canal = o.optStringOrNull("channel"),
+        metodo = o.optStringOrNull("paymentMethod"),
+        comprador = o.optStringOrNull("buyerName"),
+        correo = o.optStringOrNull("buyerEmail"),
+        telefono = o.optStringOrNull("buyerPhone"),
+        creada = o.optStringOrNull("createdAt"),
+        completada = o.optStringOrNull("completedAt"),
+        evento = o.optJSONObject("event")?.optString("title").orEmpty(),
+        boletosComprados = comprados,
+        boletos = boletos,
+        subtotal = dinero("subtotal"),
+        cargos = dinero("fees"),
+        descuento = dinero("discountAmount"),
+        total = dinero("totalAmount"),
+        reembolsado = reembolsado,
+    )
 }

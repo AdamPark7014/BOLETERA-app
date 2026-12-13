@@ -28,13 +28,13 @@ import mx.boletera.mobile.data.CartQuote
 import mx.boletera.mobile.data.CreatedOrder
 import mx.boletera.mobile.data.PaymentConfig
 import mx.boletera.mobile.data.maximoParaTipo
+import mx.boletera.mobile.ui.comprador.BarraTitulo
+import mx.boletera.mobile.ui.comprador.BotonPrimario
+import mx.boletera.mobile.ui.comprador.MedidasComprador
 import mx.boletera.mobile.ui.comprador.Tnum
+import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.data.validarTipos
-import java.text.NumberFormat
 import java.time.Instant
-import java.util.Locale
-
-private val mxn = NumberFormat.getCurrencyInstance(Locale("es", "MX"))
 
 @Composable
 fun CheckoutScreen(
@@ -98,23 +98,22 @@ fun CheckoutScreen(
         }
     }
 
+    Column(Modifier.fillMaxSize().background(Marca.Fondo)) {
+    BarraTitulo("Pago", subtitulo = eventTitle, onVolver = onVolver)
     Column(
         Modifier
-            .fillMaxSize()
-            .background(Marca.Fondo)
+            .weight(1f)
+            .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(horizontal = MedidasComprador.MargenH, vertical = 12.dp),
     ) {
-        TextButton(onClick = onVolver) { Text("‹ Volver", color = Marca.TintaSuave) }
-        Text("Pago", fontFamily = Fuentes.Titulos, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta)
-        Text(eventTitle, color = Marca.TintaSuave, fontSize = 14.sp)
         Text(seatSummary, color = Marca.Tinta, fontSize = 14.sp)
         Spacer(Modifier.height(8.dp))
         Surface(shape = RoundedCornerShape(12.dp), color = Marca.Carbon, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Total", color = Marca.TintaSuave, fontSize = 12.sp)
-                    Text(mxn.format(estimatedTotal), style = Tnum, fontWeight = FontWeight.Bold, color = Marca.Tinta, fontSize = 20.sp)
+                    Text(precio(estimatedTotal), style = Tnum, fontWeight = FontWeight.Bold, color = Marca.Tinta, fontSize = 20.sp)
                     Text(
                         if (cotizando) "Calculando el total…" else "Incluye cargos e IVA",
                         color = Marca.TintaSuave,
@@ -124,7 +123,7 @@ fun CheckoutScreen(
                         Spacer(Modifier.height(4.dp))
                         partidas.forEach { p ->
                             Text(
-                                "${p.quantity} × ${p.buyerTypeName ?: "Con descuento"} · ${mxn.format(p.unitTotal)} c/u",
+                                "${p.quantity} × ${p.buyerTypeName ?: "Con descuento"} · ${precio(p.unitTotal)} c/u",
                                 color = Marca.DoradoSuave,
                                 fontSize = 12.sp,
                             )
@@ -172,7 +171,7 @@ fun CheckoutScreen(
                                 color = Marca.Tinta,
                             )
                             opcion.allInPrice?.let {
-                                Text("${mxn.format(it)} c/u", fontSize = 12.sp, color = Marca.DoradoSuave)
+                                Text("${precio(it)} c/u", fontSize = 12.sp, color = Marca.DoradoSuave)
                             }
                             tipo.maxPerOrder?.let {
                                 Text("Máximo $it por compra", fontSize = 11.sp, color = Marca.TintaSuave)
@@ -224,11 +223,11 @@ fun CheckoutScreen(
         }
 
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth(), colors = btFieldColors(), singleLine = true)
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") }, shape = RoundedCornerShape(MedidasComprador.RadioBoton), modifier = Modifier.fillMaxWidth().heightIn(min = MedidasComprador.AltoCampo), colors = btFieldColors(), singleLine = true)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Correo") }, modifier = Modifier.fillMaxWidth(), colors = btFieldColors(), singleLine = true)
+        OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Correo") }, shape = RoundedCornerShape(MedidasComprador.RadioBoton), modifier = Modifier.fillMaxWidth().heightIn(min = MedidasComprador.AltoCampo), colors = btFieldColors(), singleLine = true)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Teléfono (opcional)") }, modifier = Modifier.fillMaxWidth(), colors = btFieldColors(), singleLine = true)
+        OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Teléfono (opcional)") }, shape = RoundedCornerShape(MedidasComprador.RadioBoton), modifier = Modifier.fillMaxWidth().heightIn(min = MedidasComprador.AltoCampo), colors = btFieldColors(), singleLine = true)
 
         Spacer(Modifier.height(16.dp))
         Text("Método", fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
@@ -312,9 +311,16 @@ fun CheckoutScreen(
         }
 
         Spacer(Modifier.height(16.dp))
-        Button(
+        BotonPrimario(
+            texto = when {
+                busy -> "Procesando…"
+                cotizando -> "Calculando el total…"
+                expired -> "El apartado venció"
+                method == "CARD" -> "Pagar ${precio(estimatedTotal)}"
+                else -> "Generar referencia"
+            },
             onClick = {
-                if (locked || busy || expired || cotizando || avisoTipos != null || cotizacionFallida) return@Button
+                if (locked || busy || expired || cotizando || avisoTipos != null || cotizacionFallida) return@BotonPrimario
                 locked = true
                 onPagar(
                     name,
@@ -325,23 +331,12 @@ fun CheckoutScreen(
                 )
                 locked = false
             },
+            modifier = Modifier.fillMaxWidth(),
             enabled = !busy && !expired && !cotizando && avisoTipos == null && !cotizacionFallida &&
                 name.isNotBlank() && email.contains("@"),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Marca.Dorado, contentColor = Marca.Negro),
-        ) {
-            Text(
-                when {
-                    busy -> "Procesando…"
-                    cotizando -> "Calculando el total…"
-                    expired -> "El apartado venció"
-                    method == "CARD" -> "Pagar ${mxn.format(estimatedTotal)}"
-                    else -> "Generar referencia"
-                },
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        )
         Spacer(Modifier.height(40.dp))
+    }
     }
 }
 
