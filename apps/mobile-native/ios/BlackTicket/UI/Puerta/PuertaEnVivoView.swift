@@ -50,15 +50,15 @@ struct PuertaEnVivoView: View {
                 }
                 AnilloEnVivoPuerta(datos: datos)
                 CifrasEnVivoPuerta(datos: datos, dentro: modelo.dentro ?? datos.dentro)
+                EnvioEnVivoPuerta(modelo: modelo)
                 GraficaEnVivoPuerta(datos: datos)
                 PuertasEnVivoPuerta(datos: datos)
                 pieActualizado(datos)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
-            // En el iPad el contenido no se estira de lado a lado: queda centrado y legible.
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
+            // En el iPad el contenido no se estira de lado a lado: queda centrado y legible (600 pt).
+            .columnaCentrada()
         }
         .refreshable { await modelo.refrescarEnVivo() }
     }
@@ -183,6 +183,41 @@ private struct CifrasEnVivoPuerta: View {
             CifraPuerta(valor: datos.salieron, titulo: "Salieron", icono: "rectangle.portrait.and.arrow.right.fill", color: ColoresPuerta.marcoAviso)
             CifraPuerta(valor: datos.ultimosDiezMin, titulo: "Últimos 10 min", icono: "clock.fill", color: ColoresPuerta.escanear)
         }
+    }
+}
+
+// MARK: Envío de lo escaneado sin señal
+
+/// UN solo estado de envío («Todo enviado», «3 por enviar cuando vuelva la señal»…): el mismo texto del Perfil y del
+/// chip del encabezado (`ReglasPuerta.estadoDeSincronizacion`). Ámbar si falta algo, verde si todo llegó.
+@MainActor
+private struct EnvioEnVivoPuerta: View {
+    let modelo: PuertaModelo
+    @Environment(\.piel) var piel
+
+    private var color: Color {
+        modelo.pendientes > 0 || modelo.sincronizando ? ColoresPuerta.marcoAviso : ColoresPuerta.escanear
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: modelo.hayRed ? "arrow.triangle.2.circlepath.icloud" : "icloud.slash")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(color)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Envío")
+                    .font(Tipografia.texto(15, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                Text(modelo.estadoDeEnvio)
+                    .font(Tipo.cuerpoNegrita)
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .tarjeta(piel)
+        .accessibilityElement(children: .combine)
     }
 }
 

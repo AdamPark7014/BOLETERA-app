@@ -183,11 +183,12 @@ struct PuertaEscanerView: View {
     }
 
     private var colorMarco: Color {
-        guard let resultado = modelo.veredicto?.resultado else { return ColoresPuerta.marcoNeutro }
-        switch resultado {
-        case .pase: return ColoresPuerta.marcoPase
-        case .rechazo: return ColoresPuerta.marcoRechazo
-        case .aviso: return ColoresPuerta.marcoAviso
+        // El marco lleva el mismo tono que el veredicto (y el destello): un pase sin poder comprobar el código va ámbar.
+        guard let veredicto = modelo.veredicto else { return ColoresPuerta.marcoNeutro }
+        switch veredicto.tono {
+        case .verde: return ColoresPuerta.marcoPase
+        case .rojo: return ColoresPuerta.marcoRechazo
+        case .ambar: return ColoresPuerta.marcoAviso
         }
     }
 
@@ -202,7 +203,16 @@ struct PuertaEscanerView: View {
             }
             .padding(.horizontal, Esp.margen)
             .padding(.vertical, Esp.s)
-            BandaSinRedPuertaView(modelo: modelo)
+            // Sin señal, el chip dice lo mismo que diría la banda («Sin señal · 3 por enviar»): se enseña una sola vez.
+            // Con señal la banda trae el botón de sincronizar y el avance de la lista.
+            if !modelo.hayRed, let chip = modelo.chip {
+                ChipSenalPuertaView(chip: chip)
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.bottom, Esp.s)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                BandaSinRedPuertaView(modelo: modelo)
+            }
         }
         .background(
             LinearGradient(
@@ -491,7 +501,8 @@ struct MarcoLecturaPuerta: View {
     /// El cuadrado de lectura: centrado en la zona libre (entre la cabecera y los controles) y nunca más grande que ella.
     static func cuadro(en zona: CGRect) -> CGRect {
         let disponible = max(0, min(zona.width, zona.height - reservadoAbajo))
-        let lado = disponible * 0.82
+        // En un iPad el marco no se estira a 700 pt: nunca pasa de 480 (`MedidasEquipo.escanerMax`).
+        let lado = min(disponible * 0.82, MedidasEquipo.escanerMax)
         let x = zona.minX + (zona.width - lado) / 2
         let y = zona.minY + (zona.height - reservadoAbajo - lado) / 2 + 4
         return CGRect(x: x, y: y, width: lado, height: lado)

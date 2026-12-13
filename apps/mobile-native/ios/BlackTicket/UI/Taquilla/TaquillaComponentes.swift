@@ -248,11 +248,16 @@ struct TaquillaContador: View {
 }
 
 /// Teclado numérico grande para importes: 1–9, punto, 0 y borrar. Escribe en `texto`
-/// con las reglas de `TaquillaDinero.teclear` (2 decimales, sin ceros a la izquierda).
+/// con las reglas de `TaquillaDinero.teclear` (2 decimales, 7 enteros, sin ceros a la izquierda).
+///
+/// En un iPad no se estira de lado a lado: nunca pasa de 480 pt y va centrado (`MedidasEquipo.tecladoMax`). Las teclas
+/// no crecen más de 1.3 veces con la letra del sistema. `alturaTecla` es el alto mínimo de cada tecla: 64 pt por
+/// omisión; la hoja de abrir caja lo mide para que las 4 filas quepan sin cortarse (de 56 a 96 pt).
 @MainActor
 struct TaquillaTeclado: View {
     @Environment(\.piel) private var piel
     @Binding var texto: String
+    var alturaTecla: CGFloat = 64
 
     private let filas: [[String]] = [
         ["1", "2", "3"],
@@ -262,15 +267,18 @@ struct TaquillaTeclado: View {
     ]
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: ReglasTeclado.separacion) {
             ForEach(filas, id: \.self) { fila in
-                HStack(spacing: 8) {
+                HStack(spacing: ReglasTeclado.separacion) {
                     ForEach(fila, id: \.self) { simbolo in
                         tecla(simbolo)
                     }
                 }
             }
         }
+        .frame(maxWidth: MedidasEquipo.tecladoMax)
+        .frame(maxWidth: .infinity)
+        .letraAcotada()
         .sensoryFeedback(.selection, trigger: texto)
     }
 
@@ -294,7 +302,7 @@ struct TaquillaTeclado: View {
                 }
             }
             .foregroundStyle(piel.tinta)
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .frame(maxWidth: .infinity, minHeight: alturaTecla)
             .background(piel.superficie, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(piel.borde, lineWidth: 1)

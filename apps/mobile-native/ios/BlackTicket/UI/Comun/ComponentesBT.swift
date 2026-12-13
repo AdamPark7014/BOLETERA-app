@@ -298,16 +298,25 @@ func inicialesDe(nombre: String?, correo: String? = nil) -> String {
     return letra.map { String($0).uppercased() } ?? "?"
 }
 
-/// Círculo con las iniciales. `color` es el del perfil; el texto va en blanco.
+/// Círculo con las iniciales. `color` es el del perfil; el texto va en blanco, o en tinta oscura (`TintaAvatar.oscura`)
+/// cuando el blanco no llega a 3:1 sobre ese color (ámbar de la taquilla, verde claro de la puerta). La letra no crece
+/// con Dynamic Type: el círculo mide lo mismo siempre.
 struct AvatarBT: View {
     let iniciales: String
     let color: Color
     var tamano: CGFloat = 80
 
+    private var tinta: Color {
+        if let fondo = color.hexSRGB, avatarUsaTintaOscura(fondo: fondo) {
+            return Color(hex: TintaAvatar.oscura)
+        }
+        return Color.white
+    }
+
     var body: some View {
         Text(iniciales)
             .font(.custom(Tipografia.Familia.bold, fixedSize: tamano * 0.35))
-            .foregroundStyle(Color.white)
+            .foregroundStyle(tinta)
             .frame(width: tamano, height: tamano)
             .background(color, in: Circle())
             .accessibilityHidden(true)

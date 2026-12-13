@@ -62,6 +62,8 @@ struct TaquillaVenderView: View {
                 }
             }
             .padding(16)
+            // En iPad de pie no se estira de lado a lado: una columna centrada de 600 pt.
+            .columnaCentrada()
         }
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await modelo.cargar() }

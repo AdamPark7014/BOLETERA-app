@@ -504,13 +504,14 @@ struct TaquillaExitoView: View {
                     .foregroundStyle(piel.exito)
                     .padding(.top, 24)
                     .accessibilityHidden(true)
+                // Las cifras grandes son de tamaño fijo: ya son enormes y con la letra del sistema se saldrían de la hoja.
                 Text(metodo == .cortesia ? "CORTESÍA" : "COBRADO")
-                    .font(Tipografia.titulo(34))
+                    .font(Tipografia.fijo(34, .heavy, condensada: true))
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
                 if metodo != .cortesia {
                     Text(Formato.moneda(total))
-                        .font(Tipografia.cifra(56))
+                        .font(Tipografia.fijo(56).monospacedDigit())
                         .foregroundStyle(piel.tinta)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
@@ -522,6 +523,8 @@ struct TaquillaExitoView: View {
                 detalle
             }
             .padding(16)
+            // En iPad el contenido no se estira de lado a lado: queda centrado y legible (600 pt).
+            .columnaCentrada()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             TaquillaBarraInferior {
@@ -540,7 +543,7 @@ struct TaquillaExitoView: View {
                     .font(Tipografia.texto(19, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 Text(Formato.moneda(c))
-                    .font(Tipografia.cifra(68))
+                    .font(Tipografia.fijo(68).monospacedDigit())
                     .foregroundStyle(piel.exito)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)

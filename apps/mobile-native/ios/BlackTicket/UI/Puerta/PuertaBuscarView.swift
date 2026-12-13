@@ -103,8 +103,7 @@ struct PuertaBuscarView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
+                .columnaCentrada()
             }
             .scrollDismissesKeyboard(.interactively)
         }

@@ -89,6 +89,9 @@ struct EntrarView: View {
     @State private var tocoClave = false
     @State private var avisoOlvide: String?
 
+    /// La persona del equipo cuya sesión venció; `nil` en la pantalla de siempre.
+    private var vencida: SesionVencidaInfo? { sesion.sesionVencidaInfo }
+
     private var errCorreo: String? {
         if let avisoOlvide { return avisoOlvide }
         return tocoCorreo ? ValidadorRegistro.errorCorreo(correo) : nil
@@ -121,7 +124,12 @@ struct EntrarView: View {
         }
         .navigationBarHidden(true)
         .onAppear {
-            if let aviso = sesion.avisoDeEntrada { modelo.aviso = aviso }
+            if let vencida {
+                // Sesión vencida de alguien del equipo: su correo ya puesto y el texto de su interfaz (no un aviso verde).
+                if correo.isEmpty, let c = vencida.correo { correo = c }
+            } else if let aviso = sesion.avisoDeEntrada {
+                modelo.aviso = aviso
+            }
         }
         // El mensaje del servidor es del intento anterior: en cuanto se corrige algo, deja de verse.
         .onChange(of: correo) { _, _ in limpiarMensajes() }
@@ -134,14 +142,14 @@ struct EntrarView: View {
     private var cabecera: some View {
         VStack(alignment: .leading, spacing: 0) {
             LogoMarca().padding(.top, Esp.xl)
-            Text("Tu lugar\nte espera")
-                .font(Tipo.display)
+            Text(vencida == nil ? "Tu lugar\nte espera" : TextosSesionVencida.titulo)
+                .font(vencida == nil ? Tipo.display : Tipo.titulo)
                 .foregroundStyle(piel.tinta)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Esp.m)
                 .accessibilityAddTraits(.isHeader)
             ZonaMensaje(
-                intro: "Entra para ver y mostrar tus boletos.",
+                intro: vencida.map { TextosSesionVencida.texto(perfil: $0.perfil) } ?? "Entra para ver y mostrar tus boletos.",
                 error: modelo.error, aviso: modelo.aviso
             )
             .padding(.top, Esp.s)
@@ -151,10 +159,21 @@ struct EntrarView: View {
     /// Apple y Google arriba, luego el formulario y el botón Entrar.
     private var accesos: some View {
         VStack(alignment: .leading, spacing: 0) {
-            BloqueSocialView(modelo: modelo)
+            bloqueSocial
             formulario.padding(.top, Esp.s)
             BotonBT(titulo: "Entrar", cargando: modelo.ocupado, accion: entrar)
                 .padding(.top, Esp.l)
+        }
+    }
+
+    /// Apple y Google. Con la sesión vencida, solo el proveedor con el que había entrado (y nada si entró con correo).
+    @ViewBuilder private var bloqueSocial: some View {
+        if let vencida {
+            if let proveedor = vencida.proveedorSocial {
+                BloqueSocialView(modelo: modelo, solo: proveedor)
+            }
+        } else {
+            BloqueSocialView(modelo: modelo)
         }
     }
 
@@ -211,7 +230,12 @@ struct EntrarView: View {
         }
     }
 
-    private var pie: some View {
+    /// «¿Primera vez? Crea tu cuenta»: no se le ofrece a quien ya tiene cuenta y solo venció su sesión.
+    @ViewBuilder private var pie: some View {
+        if vencida == nil { pieCrearCuenta }
+    }
+
+    private var pieCrearCuenta: some View {
         HStack(spacing: Esp.mini) {
             Spacer()
             Text("¿Primera vez?").font(Tipo.secundario).foregroundStyle(piel.tintaSuave)

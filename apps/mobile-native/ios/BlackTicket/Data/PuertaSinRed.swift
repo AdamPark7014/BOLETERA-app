@@ -642,9 +642,10 @@ final class ValidadorLocal {
         return false
     }
 
-    /// Sin señal no hay nombre ni asiento: solo se sabe el id del boleto.
+    /// Sin señal no hay nombre ni asiento: solo se sabe el id del boleto, que se enseña con el mismo formato de siempre
+    /// (`BT-` y las últimas 6 letras o números), no con otro distinto.
     private func boletoSinDatos(_ ticketId: String) -> PuertaBoleto {
-        PuertaBoleto(codigo: String(ticketId.suffix(8)))
+        PuertaBoleto(codigo: ReglasPuerta.codigoLegible(ticketId))
     }
 }
 

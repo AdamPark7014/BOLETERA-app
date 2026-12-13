@@ -151,6 +151,8 @@ struct PerfilEquipoView<Extra: View>: View {
                     .padding(.bottom, Esp.l)
             }
             .padding(.horizontal, Esp.margen)
+            // En iPad el perfil es un formulario centrado, no una tabla de punta a punta (640 pt).
+            .columnaCentrada(maximo: MedidasEquipo.perfilMax)
         }
         .scrollIndicators(.hidden)
         .background(piel.fondo.ignoresSafeArea())

@@ -75,12 +75,37 @@ struct VeredictoPuerta: Identifiable, Equatable {
     var validadoEnTelefono = false
     /// Sin señal, ¿se comprobó la firma del QR? Sí cuando la lista trae la clave del boleto (solo el día del evento).
     var firmaVerificada = false
+    /// Cuándo se bajó la lista con la que se validó sin señal (ms desde 1970); `nil` si no se sabe o hubo señal.
+    var listaMs: Int64? = nil
 
     /// Validado sin señal: un pase hecho en el teléfono o un rechazo que salió de la lista del teléfono.
     var sinRed: Bool {
         if validadoEnTelefono { return true }
         if case .rechazo(let rechazo) = resultado { return rechazo.sinRed }
         return false
+    }
+
+    /// Cómo se enseña un PASE (palabra, «SIN SEÑAL», tono y explicación); `nil` si el veredicto no es un pase.
+    var presentacionDePase: PresentacionPase? {
+        guard case .pase(let accion, _) = resultado else { return nil }
+        return ReglasPuerta.presentacionDePase(
+            accion: accion, sinRed: sinRed, firmaVerificada: firmaVerificada, listaMs: listaMs
+        )
+    }
+
+    /// El tono del veredicto completo: un pase sin poder comprobar el código nunca es verde completo.
+    var tono: TonoVeredicto {
+        ReglasPuerta.tono(de: resultado, sinRed: sinRed, firmaVerificada: firmaVerificada, listaMs: listaMs)
+    }
+
+    /// Cuánto se queda en pantalla si nadie lo toca (ver `ReglasPuerta.segundosVisible`); un rechazo no se cierra solo.
+    var segundosVisible: Double? {
+        ReglasPuerta.segundosVisible(de: resultado, sinRed: sinRed, firmaVerificada: firmaVerificada)
+    }
+
+    /// Lo que enseña el renglón del historial de este veredicto.
+    var renglon: RenglonHistorial {
+        ReglasPuerta.renglonDeHistorial(resultado, sinRed: sinRed, firmaVerificada: firmaVerificada, listaMs: listaMs)
     }
 
     /// Lo que lee VoiceOver: el resultado y, si fue sin señal, que se validó en el teléfono (y si se comprobó la firma).
@@ -465,10 +490,46 @@ struct PuertaLocal {
         defaults.set(modo.rawValue, forKey: claveModo)
     }
 
-    /// Eliminar la cuenta: la función y el modo que tenía esta persona.
+    // MARK: Función con nombre y cifras (para trabajar sin señal y sobrevivir a girar o cerrar la app)
+
+    private var claveFuncion: String { "puerta.funcion.\(usuarioId)" }
+    private static let prefijoCifras = "puerta.cont."
+
+    /// Las cifras llevan el id de la función en medio y el de la cuenta al final: `puerta.cont.<función>.<cuenta>`. Así
+    /// `LimpiezaLocal.esDeLaPersona` las reconoce y se van al eliminar la cuenta.
+    private func claveCifras(_ eventId: String) -> String { "\(Self.prefijoCifras)\(eventId).\(usuarioId)" }
+
+    /// La función elegida con su nombre, para decirla aunque no haya señal para volver a pedirla.
+    var funcionRecordada: FuncionRecordada? {
+        FuncionRecordada.deLinea(defaults.string(forKey: claveFuncion))
+    }
+
+    func guardarFuncionRecordada(_ funcion: FuncionRecordada?) {
+        if let funcion = funcion {
+            defaults.set(funcion.enLinea(), forKey: claveFuncion)
+        } else {
+            defaults.removeObject(forKey: claveFuncion)
+        }
+    }
+
+    /// Las cifras de esa función (escaneos, entradas, salidas, rechazos y dentro); en ceros si no hay nada guardado.
+    func contadores(evento eventId: String) -> ContadoresPuerta {
+        ContadoresPuerta.deLinea(defaults.string(forKey: claveCifras(eventId)))
+    }
+
+    func guardarContadores(_ cifras: ContadoresPuerta, evento eventId: String) {
+        defaults.set(cifras.enLinea(), forKey: claveCifras(eventId))
+    }
+
+    /// Eliminar la cuenta: la función, el modo, su nombre y las cifras de cada función que tenía esta persona.
     func olvidar() {
         defaults.removeObject(forKey: claveEvento)
         defaults.removeObject(forKey: claveModo)
+        defaults.removeObject(forKey: claveFuncion)
+        let sufijo = "." + usuarioId
+        for llave in defaults.dictionaryRepresentation().keys where llave.hasPrefix(Self.prefijoCifras) && llave.hasSuffix(sufijo) {
+            defaults.removeObject(forKey: llave)
+        }
     }
 
     /// Lo mismo, sin tener la estructura a la mano: `PuertaLocal.olvidar(usuarioId: id)`.

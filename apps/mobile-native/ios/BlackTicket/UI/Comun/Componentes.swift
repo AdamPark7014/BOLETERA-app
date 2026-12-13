@@ -437,7 +437,19 @@ struct BarraPestanas: View {
     }
 }
 
-/// Marco común de una interfaz de equipo: el contenido arriba y la barra inferior fija.
+/// Lo que mide la ventana donde vive una interfaz de equipo (sin el teclado: que se abra no cambia el acomodo).
+private struct VentanaEquipoClave: PreferenceKey {
+    static let defaultValue = CGSize.zero
+
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        let siguiente = nextValue()
+        if siguiente.width > 0 { value = siguiente }
+    }
+}
+
+/// Marco común de una interfaz de equipo (Promotor, Taquilla y Puerta). Con menos de 600 pt de ancho y el aparato de pie,
+/// el contenido arriba y la barra inferior fija; desde 600 pt (iPad) o con el aparato acostado, un riel a la izquierda con
+/// los mismos destinos (`MedidasEquipo.usaRiel`). La letra de la barra y del riel no crece más de 1.3 veces.
 struct MarcoConBarra<Contenido: View>: View {
     @Environment(\.piel) private var piel
     let items: [ItemPestana]
@@ -446,13 +458,39 @@ struct MarcoConBarra<Contenido: View>: View {
     var tamanoTexto: CGFloat = 11
     var tamanoIcono: CGFloat = 22
     @ViewBuilder var contenido: () -> Contenido
+    /// Hasta que se mide, se supone un teléfono de pie: el primer cuadro nunca queda vacío.
+    @State private var ventana = CGSize(width: 390, height: 844)
+
+    private var conRiel: Bool {
+        MedidasEquipo.usaRiel(ancho: ventana.width, alto: ventana.height)
+    }
 
     var body: some View {
-        contenido()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(piel.fondo.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                BarraPestanas(items: items, seleccion: $seleccion, alto: alto, tamanoTexto: tamanoTexto, tamanoIcono: tamanoIcono)
+        HStack(spacing: 0) {
+            if conRiel {
+                AdminRielNavegacion(items: items, seleccion: $seleccion)
             }
+            contenido()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if !conRiel {
+                        BarraPestanas(
+                            items: items, seleccion: $seleccion, alto: alto, tamanoTexto: tamanoTexto, tamanoIcono: tamanoIcono
+                        )
+                        .letraAcotada()
+                    }
+                }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(piel.fondo.ignoresSafeArea())
+        .background(
+            GeometryReader { (geo: GeometryProxy) in
+                Color.clear.preference(key: VentanaEquipoClave.self, value: geo.size)
+            }
+            .ignoresSafeArea(.keyboard)
+        )
+        .onPreferenceChange(VentanaEquipoClave.self) { (nueva: CGSize) in
+            if nueva.width > 0 && nueva != ventana { ventana = nueva }
+        }
     }
 }

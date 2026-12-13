@@ -200,6 +200,8 @@ struct InterruptorBT: View {
 struct AjustesEquipoView: View {
     @Environment(\.piel) private var piel
     @State private var ajustes = AjustesEquipo.compartidos
+    /// Lo que dice debajo de «Sonido»: la taquilla cobra y escanea; la puerta solo escanea.
+    var detalleDeSonido = "Tonos al cobrar y al escanear"
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
@@ -209,7 +211,7 @@ struct AjustesEquipoView: View {
                 .padding(.horizontal, Esp.mini)
             VStack(spacing: 0) {
                 InterruptorBT(
-                    titulo: "Sonido", detalle: "Tonos al cobrar y al escanear",
+                    titulo: "Sonido", detalle: detalleDeSonido,
                     activo: Binding(
                         get: { ajustes.sonido },
                         set: { nuevo in

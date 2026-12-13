@@ -57,6 +57,8 @@ struct PromotorSelectorEvento: View {
         .padding(.vertical, 10)
         .frame(minHeight: 64)
         .contentShape(Rectangle())
+        // Centrado con el resto del contenido (720 pt); el fondo y el separador siguen de lado a lado.
+        .columnaCentrada(maximo: MedidasEquipo.promotorMax, alineacion: .center)
     }
 
     private var encabezado: String {

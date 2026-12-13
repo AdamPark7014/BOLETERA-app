@@ -111,10 +111,8 @@ struct PuertaContenedorView: View {
                     cifras: cifrasDePerfil,
                     gruposExtra: gruposDePerfil,
                     antesDeCerrarSesion: { await modelo.salirDeLaPuerta() },
-                    extra: { AjustesEquipoView() }
+                    extra: { AjustesEquipoView(detalleDeSonido: "Un tono al escanear: pasa, rechazo o aviso") }
                 )
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
                 .toolbar(.hidden, for: .navigationBar)
             }
         }
@@ -132,14 +130,14 @@ struct PuertaContenedorView: View {
         ]
     }
 
-    /// La función, las salidas y lo que falta por sincronizar; y el cambio de función, que pide confirmación.
+    /// La función, las salidas y UN solo estado de envío (el mismo de En vivo y del encabezado); y el cambio de función,
+    /// que pide confirmación.
     private var gruposDePerfil: [GrupoPerfil] {
         let pendientes = modelo.pendientes
-        let sinSincronizar = DatosFila(
-            titulo: "Sin sincronizar",
+        let envio = DatosFila(
+            titulo: "Envío",
             icono: "arrow.triangle.2.circlepath",
-            subtitulo: pendientes > 0 ? "Escaneos hechos sin señal que aún no llegan al servidor" : nil,
-            valor: Formato.entero(pendientes),
+            subtitulo: modelo.estadoDeEnvio,
             chevron: false,
             colorIcono: pendientes > 0 ? ColoresPuerta.marcoAviso : ColoresPuerta.enVivo
         )
@@ -165,7 +163,7 @@ struct PuertaContenedorView: View {
             accion: { modelo.confirmandoCambioFuncion = true }
         )
         return [
-            GrupoPerfil(titulo: "Esta puerta", filas: [funcion, salidas, sinSincronizar]),
+            GrupoPerfil(titulo: "Esta puerta", filas: [funcion, salidas, envio]),
             GrupoPerfil(titulo: nil, filas: [cambiar]),
         ]
     }

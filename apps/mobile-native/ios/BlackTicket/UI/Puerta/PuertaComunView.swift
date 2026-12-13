@@ -18,6 +18,15 @@ enum ColoresPuerta {
     static let fondoRechazo = Color(hex: 0x9B1111)
     static let fondoAviso = Color(hex: 0x8A3D06)
 
+    /// El color de un tono de veredicto, para chips y renglones sobre fondo oscuro (nunca solo color: llevan palabra).
+    static func color(_ tono: TonoVeredicto) -> Color {
+        switch tono {
+        case .verde: return escanear
+        case .ambar: return marcoAviso
+        case .rojo: return marcoRechazo
+        }
+    }
+
     /// Los mismos tres tonos, claros: el destello de pantalla completa.
     static let destelloPase = Color(hex: 0x4ADE80)
     static let destelloRechazo = Color(hex: 0xFF4D4D)
@@ -33,6 +42,7 @@ struct BarraFuncionPuerta: View {
     let modelo: PuertaModelo
     var sobreCamara = false
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     private var titulo: String {
         if let funcion = modelo.funcionActual { return funcion.titulo }
@@ -41,7 +51,11 @@ struct BarraFuncionPuerta: View {
         return modelo.eventoId != nil ? "Función elegida" : "Elegir función"
     }
 
-    private var detalle: String { modelo.funcionActual?.detalle ?? "" }
+    /// Con letra grande el nombre baja a dos renglones y se quitan la fecha y la sede: el nombre completo se lee.
+    private var escalaDeLetra: CGFloat { Adaptable.escalaDeLetra(tamanoDeLetra) }
+    private var detalle: String {
+        ReglasFuncion.conDetalle(escalaDeLetra: escalaDeLetra) ? (modelo.funcionActual?.detalle ?? "") : ""
+    }
 
     private var fondo: Color {
         sobreCamara ? Color.black.opacity(0.6) : piel.superficie
@@ -56,7 +70,7 @@ struct BarraFuncionPuerta: View {
                     Text(titulo)
                         .font(Tipo.cuerpoNegrita)
                         .foregroundStyle(piel.tinta)
-                        .lineLimit(1)
+                        .lineLimit(ReglasFuncion.lineasDeNombre(escalaDeLetra: escalaDeLetra))
                         .truncationMode(.tail)
                     if !detalle.isEmpty {
                         Text(detalle)
@@ -176,6 +190,12 @@ struct BandaSinRedPuertaView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Sin señal dice lo mismo que el chip del encabezado («Sin señal · 3 por enviar»): un solo texto, no dos versiones.
+    private func texto(_ banda: BandaSinRedPuerta) -> String {
+        guard !modelo.hayRed, let chip = modelo.chip else { return banda.texto }
+        return modelo.lista.tieneLista ? chip.texto : chip.texto + ": no se puede validar"
+    }
+
     private func color(_ banda: BandaSinRedPuerta) -> Color {
         switch banda {
         case .validandoEnTelefono, .porSincronizar: return ColoresPuerta.marcoAviso
@@ -198,7 +218,7 @@ struct BandaSinRedPuertaView: View {
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(tinte)
                 .accessibilityHidden(true)
-            Text(banda.texto)
+            Text(texto(banda))
                 .font(Tipo.cuerpoSemi)
                 .foregroundStyle(piel.tinta)
                 .lineLimit(2)
@@ -234,6 +254,32 @@ struct BandaSinRedPuertaView: View {
     }
 }
 
+// MARK: Chip de señal
+
+/// «Sin señal · 3 por enviar»: la pastilla del encabezado. Solo sale cuando hay algo que decir; lleva palabra y punto
+/// de color, no solo color. Es el mismo texto de la banda y de En vivo (`ReglasPuerta.chipDeSenal`).
+@MainActor
+struct ChipSenalPuertaView: View {
+    let chip: ChipSenal
+
+    var body: some View {
+        let color = ColoresPuerta.color(chip.tono)
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 10, height: 10).accessibilityHidden(true)
+            Text(chip.texto)
+                .font(Tipo.secundarioSemi)
+                .foregroundStyle(Color.white)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color.black.opacity(0.6), in: Capsule())
+        .overlay(Capsule().stroke(color.opacity(0.9), lineWidth: 1.5))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 // MARK: Cabecera de En vivo y Buscar
 
 @MainActor
@@ -256,6 +302,7 @@ struct CabeceraPuerta: View {
             }
         }
         .padding(.bottom, Esp.s + 4)
+        .columnaCentrada()
     }
 }
 
@@ -283,8 +330,7 @@ struct ListaFuncionesPuertaView: View {
             estado
         }
         .padding(Esp.margen)
-        .frame(maxWidth: 720, alignment: .leading)
-        .frame(maxWidth: .infinity)
+        .columnaCentrada()
     }
 
     @ViewBuilder private var estado: some View {
@@ -388,8 +434,9 @@ struct ListaHistorialPuertaView: View {
                     .foregroundStyle(piel.tintaSuave)
                     .padding(.vertical, Esp.m)
             }
+            let ahora = PuertaSinRed.ahoraMs()
             ForEach(modelo.historial.registros) { registro in
-                FilaHistorialPuertaView(registro: registro)
+                FilaHistorialPuertaView(registro: registro, ahoraMs: ahora)
             }
         }
     }
@@ -398,37 +445,15 @@ struct ListaHistorialPuertaView: View {
 @MainActor
 private struct FilaHistorialPuertaView: View {
     let registro: RegistroEscaneoPuerta
+    /// «Ahora» de la lista: una fila de otro día lleva la fecha además de la hora.
+    let ahoraMs: Int64
     @Environment(\.piel) var piel
 
-    private var color: Color {
-        switch registro.resultado {
-        case .pase: return ColoresPuerta.escanear
-        case .rechazo: return ColoresPuerta.marcoRechazo
-        case .aviso: return ColoresPuerta.marcoAviso
-        }
-    }
+    private var renglon: RenglonHistorial { registro.renglon }
+    private var color: Color { ColoresPuerta.color(renglon.tono) }
 
-    private var titulo: String {
-        switch registro.resultado {
-        case .pase(let accion, _): return accion.titulo
-        case .rechazo(let r): return r.titulo
-        case .aviso(let a): return a.titulo
-        }
-    }
-
-    private var detalle: String {
-        switch registro.resultado {
-        case .pase(_, let boleto):
-            if let titular = boleto.titular { return titular }
-            return registro.sinRed ? "Boleto \(boleto.codigo) · sin señal" : boleto.lugar
-        case .rechazo(let r): return r.detalle
-        case .aviso(let a): return a.detalle
-        }
-    }
-
-    private var hora: String {
-        Formato.hora(Date(timeIntervalSince1970: Double(registro.ms) / 1000))
-    }
+    /// La hora del teléfono; con fecha si fue otro día.
+    private var hora: String { ReglasPuerta.horaDeHistorial(registro.ms, ahoraMs: ahoraMs) }
 
     var body: some View {
         HStack(spacing: Esp.m - 4) {
@@ -437,25 +462,34 @@ private struct FilaHistorialPuertaView: View {
                 .frame(width: 14, height: 14)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(titulo)
+                Text(renglon.titulo)
                     .font(Tipo.cuerpoNegrita)
                     .foregroundStyle(color)
-                    .lineLimit(1)
-                Text(detalle)
-                    .font(Tipo.secundario)
-                    .foregroundStyle(piel.tintaSuave)
                     .lineLimit(2)
+                Text(renglon.principal)
+                    .font(Tipo.cuerpo)
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(2)
+                if let apoyo = renglon.apoyo {
+                    Text(apoyo)
+                        .font(Tipo.secundario)
+                        .foregroundStyle(piel.tintaSuave)
+                        .lineLimit(2)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(hora)
                 .font(Tipo.secundarioSemi)
                 .foregroundStyle(piel.tinta)
-                .lineLimit(1)
+                .lineLimit(2)
+                .multilineTextAlignment(.trailing)
         }
         .frame(minHeight: Alto.fila)
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(hora). \(titulo). \(detalle)")
+        .accessibilityLabel(
+            "\(hora). \(renglon.titulo). \(renglon.principal)" + (renglon.apoyo.map { ". " + $0 } ?? "")
+        )
     }
 }
 

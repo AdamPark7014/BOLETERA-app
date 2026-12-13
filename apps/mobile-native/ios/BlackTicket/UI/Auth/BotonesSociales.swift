@@ -107,19 +107,25 @@ struct BloqueSocialView: View {
     let modelo: AuthModelo
     /// `false` cuando el bloque va debajo del formulario (el separador va ARRIBA de los botones).
     var separadorAbajo = true
+    /// Solo este proveedor: con la sesión vencida se le ofrece a la persona únicamente aquel con el que había entrado.
+    var solo: ProveedorSocial? = nil
 
     private var disponibilidad: DisponibilidadSocial { DisponibilidadSocial.compartida }
 
+    private func muestra(_ proveedor: ProveedorSocial) -> Bool {
+        return disponibilidad.disponible(proveedor) && (solo == nil || solo == proveedor)
+    }
+
     var body: some View {
-        if disponibilidad.hayAlguno {
+        if muestra(.apple) || muestra(.google) {
             VStack(spacing: Esp.s) {
                 if !separadorAbajo { SeparadorO() }
-                if disponibilidad.apple {
+                if muestra(.apple) {
                     BotonAppleSistema { tocar(.apple) }
                         .frame(height: Alto.boton)
                         .accessibilityLabel("Continuar con Apple")
                 }
-                if disponibilidad.google {
+                if muestra(.google) {
                     BotonGoogle(titulo: "Continuar con Google", cargando: modelo.ocupadoSocial == .google) {
                         tocar(.google)
                     }

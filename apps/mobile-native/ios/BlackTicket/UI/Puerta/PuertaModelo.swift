@@ -58,7 +58,8 @@ final class PuertaModelo {
 
     var enVivo: EstadoCarga<PuertaEnVivo> = .inicial
     var avisoEnVivo: String?
-    /// Aforo dentro: lo último del servidor, ajustado al instante con cada entrada o salida.
+    /// Aforo dentro: lo último del servidor, ajustado al instante con cada entrada o salida. Se guarda con las demás
+    /// cifras: sin señal o al reabrir la app sigue diciendo lo último que se supo.
     var dentro: Int?
 
     // MARK: Buscar
@@ -75,9 +76,16 @@ final class PuertaModelo {
     @ObservationIgnored private var puertaApi: PuertaApi?
     @ObservationIgnored private var local: PuertaLocal?
     @ObservationIgnored private var usuarioId = ""
+    /// La función elegida con su nombre, guardada en el teléfono: sin señal (o mientras baja la lista de funciones) la
+    /// puerta sigue diciendo cuál es en vez de «Función elegida».
+    private var recordada: FuncionRecordada?
     @ObservationIgnored private var antirrebote = AntirrebotePuerta()
     @ObservationIgnored private var contadorVeredictos = 0
     @ObservationIgnored private var contadorBusquedas = 0
+    #if DEBUG
+    /// Solo para `demo:sinred`: los códigos que ya «entraron» sin señal en esta sesión de demostración.
+    @ObservationIgnored private var demoSinRedEscaneados: Set<String> = []
+    #endif
     @ObservationIgnored private var motor: MotorSinRedPuerta?
     @ObservationIgnored private var trabajoDeLista: Task<Void, Never>?
     /// Espera la hora `expiresAt` de las claves y las borra aunque nadie toque la pantalla.
@@ -89,6 +97,19 @@ final class PuertaModelo {
 
     /// El aviso callado de la banda: la lista bajó sin claves de firma y esto dice por qué. `nil` = nada que decir.
     var avisoClaves: String? { lista.avisoDeClaves }
+
+    /// El chip de señal del encabezado («Sin señal · 3 por enviar»); `nil` = nada que decir. Un solo origen para el
+    /// encabezado, la banda, En vivo y el Perfil.
+    var chip: ChipSenal? {
+        ReglasPuerta.chipDeSenal(
+            hayRed: hayRed, pendientes: pendientes, sincronizando: sincronizando, hayLista: lista.tieneLista
+        )
+    }
+
+    /// El estado del envío para Perfil y En vivo: «Todo enviado», «3 por enviar cuando vuelva la señal»…
+    var estadoDeEnvio: String {
+        ReglasPuerta.estadoDeSincronizacion(hayRed: hayRed, pendientes: pendientes, sincronizando: sincronizando)
+    }
 
     // MARK: Arranque
 
@@ -106,6 +127,9 @@ final class PuertaModelo {
         self.local = guardado
         self.eventoId = guardado.eventoElegido
         self.modo = guardado.modo
+        self.recordada = guardado.funcionRecordada
+        // Las cifras de la función se leen del teléfono: girar la pantalla, cambiar de perfil o cerrar la app no las pierde.
+        if let evento = guardado.eventoElegido { cargarCifras(guardado.contadores(evento: evento)) }
         self.configurado = true
         // Claves vencidas de cualquier cuenta o función se van al abrir la puerta.
         let ahora = PuertaSinRed.ahoraMs()
@@ -117,9 +141,40 @@ final class PuertaModelo {
 
     // MARK: Funciones
 
+    /// La función elegida: de la lista que bajó o, si no hay (sin señal), la que el teléfono recuerda.
     var funcionActual: PuertaFuncion? {
-        guard let id = eventoId, let lista = funciones.valor else { return nil }
-        return lista.first(where: { (f: PuertaFuncion) -> Bool in f.id == id })
+        guard let id = eventoId else { return nil }
+        if let lista = funciones.valor, let f = lista.first(where: { (f: PuertaFuncion) -> Bool in f.id == id }) { return f }
+        if let r = recordada, r.id == id { return r.comoFuncion }
+        return nil
+    }
+
+    /// Guarda el nombre de la función elegida para poder enseñarlo sin señal.
+    private func recordarFuncion() {
+        guard let id = eventoId, let lista = funciones.valor,
+              let f = lista.first(where: { (f: PuertaFuncion) -> Bool in f.id == id }) else { return }
+        let nueva = FuncionRecordada(f)
+        if nueva != recordada {
+            recordada = nueva
+            local?.guardarFuncionRecordada(nueva)
+        }
+    }
+
+    private func cargarCifras(_ c: ContadoresPuerta) {
+        resumen = ResumenSesionPuerta(c)
+        dentro = c.dentro
+    }
+
+    /// Guarda las cifras de esta función: un solo lugar, el teléfono.
+    private func guardarCifras() {
+        guard let evento = eventoId else { return }
+        local?.guardarContadores(
+            ContadoresPuerta(
+                escaneos: resumen.escaneos, entradas: resumen.entradas, salidas: resumen.salidas,
+                rechazos: resumen.rechazos, dentro: dentro
+            ),
+            evento: evento
+        )
     }
 
     func cargarFunciones() async {
@@ -132,6 +187,8 @@ final class PuertaModelo {
             // La función guardada pudo terminar o cambiar de organización: si ya no está, se vuelve a elegir.
             if let id = eventoId, !lista.contains(where: { (f: PuertaFuncion) -> Bool in f.id == id }) {
                 elegirFuncion(nil)
+            } else {
+                recordarFuncion()
             }
             // Con una sola función no hay nada que elegir.
             if eventoId == nil, lista.count == 1, let unica = lista.first {
@@ -155,9 +212,20 @@ final class PuertaModelo {
         vigilante = nil
         eventoId = id
         local?.guardarEvento(id)
+        if id == nil {
+            recordada = nil
+            local?.guardarFuncionRecordada(nil)
+        } else {
+            recordarFuncion()
+            if recordada?.id != id { recordada = nil }
+        }
         enVivo = .inicial
         avisoEnVivo = nil
-        dentro = nil
+        // Cada función tiene sus cifras; las de la anterior se quedan guardadas con ella.
+        if previa != id {
+            cargarCifras(id.flatMap { (nuevo: String) -> ContadoresPuerta? in local?.contadores(evento: nuevo) } ?? .cero)
+            historial = HistorialPuerta()
+        }
         busqueda = nil
         buscando = false
         consulta = ""
@@ -249,7 +317,8 @@ final class PuertaModelo {
             resultado,
             ajustaAforo: evento == eventoId,
             validadoEnTelefono: enElTelefono != nil,
-            firmaVerificada: enElTelefono?.firmaVerificada ?? false
+            firmaVerificada: enElTelefono?.firmaVerificada ?? false,
+            listaMs: enElTelefono != nil ? motor?.meta?.descargadoMs : nil
         )
     }
 
@@ -271,24 +340,30 @@ final class PuertaModelo {
         _ resultado: ResultadoPuerta,
         ajustaAforo: Bool = true,
         validadoEnTelefono: Bool = false,
-        firmaVerificada: Bool = false
+        firmaVerificada: Bool = false,
+        listaMs: Int64? = nil
     ) {
         if ajustaAforo, case .pase(let accion, _) = resultado { ajustarDentro(accion) }
-        resumen.contar(resultado)
+        // Un veredicto que llega de una función que ya se cerró no suma a las cifras de la función nueva.
+        if ajustaAforo { resumen.contar(resultado) }
         contadorVeredictos += 1
         let nuevo = VeredictoPuerta(
             id: contadorVeredictos,
             resultado: resultado,
             validadoEnTelefono: validadoEnTelefono,
-            firmaVerificada: firmaVerificada
+            firmaVerificada: firmaVerificada,
+            listaMs: listaMs
         )
         veredicto = nuevo
         historial.agregar(RegistroEscaneoPuerta(
             id: nuevo.id,
             ms: PuertaSinRed.ahoraMs(),
             resultado: resultado,
-            sinRed: nuevo.sinRed
+            sinRed: nuevo.sinRed,
+            firmaVerificada: firmaVerificada,
+            listaMs: listaMs
         ))
+        if ajustaAforo { guardarCifras() }
         retroalimentar(resultado)
         UIAccessibility.post(notification: .announcement, argument: nuevo.textoParaVoz)
     }
@@ -298,11 +373,8 @@ final class PuertaModelo {
     }
 
     private func ajustarDentro(_ accion: AccionPuerta) {
-        guard let actual = dentro else { return }
-        switch accion {
-        case .salida: dentro = max(0, actual - 1)
-        case .entrada, .reingreso: dentro = actual + 1
-        }
+        let ajuste = accion == .salida ? -1 : 1
+        dentro = ReglasPuerta.aforoDentro(servidor: dentro, recordado: nil, ajusteLocal: ajuste)
     }
 
     /// Un sonido y una vibración distintos por resultado: se reconocen sin mirar la pantalla. Respetan los
@@ -331,6 +403,7 @@ final class PuertaModelo {
         guard t.hasPrefix("demo:") else { return false }
         let resultado: ResultadoPuerta
         var enTelefono = false
+        var listaMs: Int64?
         switch String(t.dropFirst(5)) {
         case "pase":
             resultado = .pase(.entrada, PuertaBoleto(
@@ -353,12 +426,27 @@ final class PuertaModelo {
                 tipo: .sinSenal
             ))
         case "sinred":
-            resultado = .pase(.entrada, PuertaBoleto(codigo: "cm4x9k2p7"))
+            // El mismo boleto dos veces sin señal: la segunda dice que ya entró, igual que el teléfono de verdad.
+            let codigo = ReglasPuerta.codigoLegible("cm4x9k2p7")
             enTelefono = true
+            listaMs = PuertaSinRed.ahoraMs() - 12 * 60_000
+            if demoSinRedEscaneados.contains(codigo) {
+                resultado = .rechazo(RechazoPuerta(
+                    titulo: "YA ENTRÓ",
+                    detalle: "Este boleto ya entró, en este teléfono.",
+                    consejo: "Posible reventa o copia. Habla con la persona o llama a supervisión.",
+                    codigoBoleto: codigo,
+                    yaEntro: true,
+                    sinRed: true
+                ))
+            } else {
+                demoSinRedEscaneados.insert(codigo)
+                resultado = .pase(.entrada, PuertaBoleto(codigo: codigo))
+            }
         default:
             return false
         }
-        mostrar(resultado, validadoEnTelefono: enTelefono)
+        mostrar(resultado, validadoEnTelefono: enTelefono, listaMs: listaMs)
         return true
     }
     #endif
@@ -374,6 +462,7 @@ final class PuertaModelo {
             enVivo = .listo(datos)
             avisoEnVivo = nil
             dentro = datos.dentro
+            guardarCifras()
         } catch {
             if esCancelacion(error) { return }
             guard evento == eventoId else { return }

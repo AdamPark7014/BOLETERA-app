@@ -12,6 +12,15 @@ struct RegistroEscaneoPuerta: Identifiable, Equatable {
     let resultado: ResultadoPuerta
     /// Se validó en el teléfono con la lista descargada.
     let sinRed: Bool
+    /// Sin señal, ¿se comprobó la firma del QR? Si no, un PASE sale ámbar y no verde.
+    var firmaVerificada = false
+    /// Cuándo se bajó la lista con la que se validó sin señal (ms desde 1970).
+    var listaMs: Int64? = nil
+
+    /// Lo que enseña el renglón: nombre o lugar, código con un solo formato y señal.
+    var renglon: RenglonHistorial {
+        ReglasPuerta.renglonDeHistorial(resultado, sinRed: sinRed, firmaVerificada: firmaVerificada, listaMs: listaMs)
+    }
 }
 
 /// Los últimos 20 escaneos, el más nuevo primero: sirve para revisar un veredicto que se pasó de largo.
@@ -42,6 +51,14 @@ struct ResumenSesionPuerta: Equatable {
     var rechazos = 0
 
     init() {}
+
+    /// Las cifras que el teléfono guardó de esta función.
+    init(_ guardadas: ContadoresPuerta) {
+        escaneos = guardadas.escaneos
+        entradas = guardadas.entradas
+        salidas = guardadas.salidas
+        rechazos = guardadas.rechazos
+    }
 
     mutating func contar(_ resultado: ResultadoPuerta) {
         switch resultado {

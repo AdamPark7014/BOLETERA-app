@@ -22,6 +22,8 @@ struct TaquillaEntregarView: View {
                     resultados
                 }
                 .padding(16)
+                // En iPad no se estira de lado a lado: una columna centrada de 600 pt.
+                .columnaCentrada()
             }
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await modelo.actualizar() }
@@ -295,6 +297,7 @@ struct TaquillaEntregaHoja: View {
                 }
             }
             .padding(16)
+            .columnaCentrada()
         }
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {

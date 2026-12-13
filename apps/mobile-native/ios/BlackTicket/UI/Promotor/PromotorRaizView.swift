@@ -110,6 +110,7 @@ struct PromotorMarcoEventos<Contenido: View>: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 8)
+                .columnaCentrada(maximo: MedidasEquipo.promotorMax)
             cuerpo
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -202,10 +203,34 @@ struct PromotorSinEventosView: View {
     let detalle: String
     var actualizando = false
     let alActualizar: () -> Void
+    /// Teléfono acostado: poca altura, así que la ilustración va al lado del texto y no encima.
+    @Environment(\.verticalSizeClass) private var altoClase
+
+    private var apaisado: Bool { altoClase == .compact }
 
     var body: some View {
+        Group {
+            if apaisado {
+                HStack(alignment: .center, spacing: Esp.l) {
+                    ilustracion
+                    textos
+                }
+            } else {
+                VStack(spacing: 16) {
+                    ilustracion
+                    textos
+                }
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, apaisado ? 16 : 32)
+        .columnaCentrada(maximo: apaisado ? MedidasEquipo.promotorMax : 520, alineacion: .center)
+    }
+
+    /// Título, qué pasa y las dos salidas, una debajo de la otra: con letra grande cada botón ocupa su renglón entero y
+    /// su texto baja de línea en vez de cortarse.
+    private var textos: some View {
         VStack(spacing: 16) {
-            ilustracion
             Text(titulo)
                 .font(Tipografia.texto(20, .bold))
                 .foregroundStyle(piel.tinta)
@@ -225,10 +250,6 @@ struct PromotorSinEventosView: View {
             }
             .padding(.top, 4)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 32)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
     }
 
     private func escribir() {

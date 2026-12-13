@@ -82,6 +82,9 @@ final class SessionStore {
     private(set) var perfilElegido: Perfil?
     /// Aviso para la pantalla de Entrar tras cerrarse la sesión sola («Tu sesión venció»).
     var avisoDeEntrada: String?
+    /// Quién era la persona del equipo (taquilla, puerta, promotor, admin) cuya sesión venció: la pantalla de Entrar dice
+    /// «Tu sesión venció», trae su correo y no ofrece «Crea tu cuenta». `nil` para un comprador y tras un cierre voluntario.
+    private(set) var sesionVencidaInfo: SesionVencidaInfo?
     /// Aviso de una sola vez tras entrar (por ejemplo, «Tu cuenta ahora entra con Google»). `RootView` lo muestra.
     var avisoUnico: AvisoUnico?
 
@@ -123,6 +126,7 @@ final class SessionStore {
             for llave in defaults.dictionaryRepresentation().keys where llave.hasPrefix("taquilla.") {
                 defaults.removeObject(forKey: llave)
             }
+            AlmacenSesionVencida(defaults: defaults).limpiar()
         }
         #endif
         let caja = CajaDeToken()
@@ -137,9 +141,12 @@ final class SessionStore {
             caja.valor = token
             self.usuario = u
             self.perfilElegido = defaults.string(forKey: Clave.perfil).flatMap { Perfil(rawValue: $0) }
+            AlmacenSesionVencida(defaults: defaults).limpiar()
         } else {
             almacen.borrar(Clave.token)
             almacen.borrar(Clave.usuario)
+            // Si la app se cerró con la sesión vencida, al abrirla sigue diciendo «Tu sesión venció».
+            self.sesionVencidaInfo = AlmacenSesionVencida(defaults: defaults).leer()
         }
         self.api.alNoAutorizado = { [weak self] in
             Task { @MainActor [weak self] in self?.sesionVencida() }
@@ -244,13 +251,32 @@ final class SessionStore {
     /// Cierre voluntario: se van la sesión y las claves de firma de los boletos (son de esta cuenta).
     func cerrarSesion() {
         salir(borrarBoletos: true)
+        olvidarSesionVencida()
     }
 
     /// Un 401 no borra los boletos guardados: si es la misma cuenta, al volver a entrar siguen ahí.
+    ///
+    /// Si era alguien del equipo se anota ANTES de cerrar quién era (perfil, correo y método, nada secreto): así la pantalla
+    /// de Entrar dice «Tu sesión venció» con su correo ya puesto. El turno de caja y la cola de la puerta no se tocan: viven
+    /// aparte y siguen en el teléfono.
     private func sesionVencida() {
         guard estaAutenticado else { return }
+        let almacenVencida = AlmacenSesionVencida(defaults: defaults)
+        let perfil = perfilActivo
+        let correo = usuario?.email
+        let metodo = metodoDeAcceso
         salir(borrarBoletos: false)
         avisoDeEntrada = "Tu sesión venció. Vuelve a entrar."
+        if almacenVencida.marcar(perfil: perfil, correo: correo, metodo: metodo) {
+            sesionVencidaInfo = almacenVencida.leer()
+        } else {
+            sesionVencidaInfo = nil
+        }
+    }
+
+    private func olvidarSesionVencida() {
+        AlmacenSesionVencida(defaults: defaults).limpiar()
+        sesionVencidaInfo = nil
     }
 
     /// La baja ya se hizo en el servidor (`DELETE /auth/me` dio 200): borra TODO lo de esta cuenta en el teléfono (boletos,
@@ -271,6 +297,7 @@ final class SessionStore {
         defaults.removeObject(forKey: Clave.metodo)
         perfilElegido = nil
         avisoUnico = nil
+        olvidarSesionVencida()
         avisoDeEntrada = "Tu cuenta se eliminó."
         usuario = nil
     }
@@ -309,6 +336,7 @@ final class SessionStore {
         defaults.removeObject(forKey: Clave.perfil)
         defaults.set(metodo, forKey: Clave.metodo)
         avisoDeEntrada = nil
+        olvidarSesionVencida()
         asignar(acceso.user)
     }
 
