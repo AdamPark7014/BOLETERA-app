@@ -386,8 +386,26 @@ export function AdminFrame({ children }: { children: ReactNode }) {
               ) : null}
             </header>
             {/* Teléfono: las pantallas del módulo actual quedan a un toque, sin abrir «Más». */}
-            {subTabs.length > 1 ? (
-              <nav className={styles.subTabs} aria-label="Pantallas de este módulo" data-scroll-x>
+            {subTabs.length > 4 ? (
+              /* Módulo con muchas pantallas: un selector nativo (un toque y eliges) en vez de una tira que se desliza. */
+              <label className={styles.subPick}>
+                <span>Pantalla</span>
+                <select
+                  value={active ?? ''}
+                  onChange={(e) => {
+                    const next = subTabs.find((item) => item.id === e.target.value);
+                    if (next) router.push(next.href);
+                  }}
+                >
+                  {subTabs.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : subTabs.length > 1 ? (
+              <nav className={styles.subTabs} aria-label="Pantallas de este módulo">
                 {subTabs.map((item) => (
                   <Link
                     key={item.id}

@@ -49,7 +49,7 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
             fill
             priority
             fetchPriority="high"
-            sizes="(max-width: 1200px) 240vw, 140vw"
+            sizes="(max-width: 720px) 400vw, (max-width: 1200px) 240vw, (max-width: 1920px) 140vw, 1920px"
             className={styles.heroImg}
           />
         ) : (
@@ -60,7 +60,11 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
       <div className={styles.heroCopy}>
         <p className={styles.heroBrand}>Black Ticket</p>
         {scarce ? <span className={styles.badge}>{scarce}</span> : null}
-        <h1 className={styles.heroTitle} id="hero-title">
+        <h1
+          className={styles.heroTitle}
+          id="hero-title"
+          data-long={event.title.length > 24 || undefined}
+        >
           {event.title}
         </h1>
         <p className={styles.heroLine}>

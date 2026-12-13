@@ -104,6 +104,7 @@ function BuscarInner() {
           <p className={styles.sub}>Describe lo que buscas con tus palabras.</p>
           <div className={styles.box}>
             <SearchBox
+              ariaLabel="Buscar con tus palabras"
               initialQuery={q}
               initialCity={city}
               cities={cities}

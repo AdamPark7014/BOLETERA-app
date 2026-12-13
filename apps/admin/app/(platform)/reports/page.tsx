@@ -65,6 +65,13 @@ function ReportesBody() {
   const [sales, setSales] = useState<SalesRow[] | null>(null);
   const [salesNote, setSalesNote] = useState<string | null>(null);
   const [venues, setVenues] = useState<EgressOverviewVenue[] | null>(null);
+  // Los recintos sin pasillos dibujados no tienen nada que calcular: van juntos en un solo aviso, no un renglón vacío cada uno.
+  const sinRutas = (venues ?? []).filter(
+    (v) => v.seatsWithPath === 0 && v.clearanceMinutes == null
+  );
+  const conRutas = (venues ?? []).filter(
+    (v) => !(v.seatsWithPath === 0 && v.clearanceMinutes == null)
+  );
   const [egressNote, setEgressNote] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -297,7 +304,17 @@ function ReportesBody() {
         {venues && venues.length === 0 ? (
           <p className={styles.quiet}>Ningún recinto tiene plano con rutas de salida todavía.</p>
         ) : null}
-        {venues && venues.length > 0 ? (
+        {sinRutas.length > 0 ? (
+          <p className={styles.quiet}>
+            Falta dibujar pasillos y escaleras en{' '}
+            {sinRutas.length === 1 ? 'un recinto' : `${sinRutas.length} recintos`} para calcular su
+            salida: {sinRutas.map((v) => v.venueName).join(', ')}.{' '}
+            <Link href="/venues" className={styles.panelLink}>
+              Abrir recintos
+            </Link>
+          </p>
+        ) : null}
+        {conRutas.length > 0 ? (
           <div
             className={styles.tableWrap}
             data-scroll-x
@@ -320,7 +337,7 @@ function ReportesBody() {
                 </tr>
               </thead>
               <tbody>
-                {venues.map((venue) => (
+                {conRutas.map((venue) => (
                   <tr key={venue.venueId}>
                     <td>
                       <strong>{venue.venueName}</strong>

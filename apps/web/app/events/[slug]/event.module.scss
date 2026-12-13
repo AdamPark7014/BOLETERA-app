@@ -156,6 +156,10 @@
   line-height: 0.95;
   text-wrap: balance;
   overflow-wrap: anywhere;
+
+  &[data-long] {
+    text-transform: none;
+  }
 }
 
 .heroLine {

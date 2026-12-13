@@ -66,6 +66,8 @@ type SearchBoxProps = {
   initialCity?: string;
   cities?: string[];
   compact?: boolean;
+  /** Nombre del buscador para lectores de pantalla; cámbialo si hay dos en la misma página. */
+  ariaLabel?: string;
   onSearch?: (q: string, city: string) => void;
 };
 
@@ -74,6 +76,7 @@ export function SearchBox({
   initialCity = '',
   cities = [],
   compact = false,
+  ariaLabel = 'Buscar eventos',
   onSearch,
 }: SearchBoxProps) {
   const router = useRouter();
@@ -242,6 +245,7 @@ export function SearchBox({
     <form
       className={styles.search}
       role="search"
+      aria-label={ariaLabel}
       data-compact={compact || undefined}
       onSubmit={(e) => {
         e.preventDefault();

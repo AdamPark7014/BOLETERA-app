@@ -116,6 +116,8 @@ function OrdersList({
   hasMore: boolean;
 }) {
   const router = useRouter();
+  // De 15 en 15: la primera pantalla enseña lo que se alcanza a leer; el resto está a un toque.
+  const [shown, setShown] = useState(15);
   const [q, setQ] = useState('');
   const [channel, setChannel] = useState('ALL');
   const [status, setStatus] = useState('ALL');
@@ -300,7 +302,7 @@ function OrdersList({
         </div>
         <div className={bt.actions}>
           <p className={styles.tertiary} role="status">
-            {formatCount(filtered.length)} de {formatCount(orders.length)}
+            {formatCount(Math.min(shown, filtered.length))} de {formatCount(filtered.length)}
           </p>
           {filtering ? (
             <TicketButton
@@ -366,7 +368,7 @@ function OrdersList({
               </tr>
             </thead>
             <tbody>
-              {filtered.map((o) => {
+              {filtered.slice(0, shown).map((o) => {
                 const meta = orderStatusMeta(o.status);
                 const urgent = NEEDS_ACTION.has(o.status);
                 const chip = urgent
@@ -414,6 +416,13 @@ function OrdersList({
           </table>
         </div>
       )}
+      {filtered.length > shown ? (
+        <div className={bt.actions}>
+          <TicketButton variant="ghost" onClick={() => setShown((n) => n + 15)}>
+            Ver {formatCount(Math.min(15, filtered.length - shown))} más
+          </TicketButton>
+        </div>
+      ) : null}
     </section>
   );
 }

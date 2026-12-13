@@ -28,7 +28,7 @@
 }
 
 .name {
-  font-size: $bt-body-sm-size;
+  font-size: var(--param-name-size, #{$bt-body-sm-size});
   line-height: $bt-body-sm-line;
   font-weight: $bt-weight-medium;
   color: $bt-text;

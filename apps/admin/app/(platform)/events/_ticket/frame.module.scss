@@ -622,7 +622,7 @@ button.row:hover {
 
 .figure {
   color: var(--text);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -751,7 +751,7 @@ button.row:hover {
 .kpiValue {
   margin: 0;
   font-family: var(--font-display), Archivo, sans-serif;
-  font-size: clamp(30px, 3.4vw, 40px);
+  font-size: 30px;
   font-stretch: var(--headline-stretch, 72%);
   font-variant-numeric: tabular-nums;
   font-weight: 900;
@@ -2117,7 +2117,8 @@ button.tabOn {
   }
 }
 
-.subTabs {
+.subTabs,
+.subPick {
   display: none;
 }
 
@@ -2125,14 +2126,10 @@ button.tabOn {
   .subTabs {
     display: flex;
     gap: 8px;
+    /* (hasta cuatro pantallas; con más se usa el selector .subPick) */
+    /* Las secciones hermanas se acomodan en renglones: nada se desliza de lado ni queda escondido a la derecha. */
+    flex-wrap: wrap;
     padding: 12px 16px 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .subTabs::-webkit-scrollbar {
-    display: none;
   }
 
   .subTab,
@@ -2365,5 +2362,119 @@ button.kpi:focus-visible {
   .table tr:has(> :nth-child(6)) td {
     padding-block: 4px;
     line-height: 1.35;
+  }
+
+  /* Fila de 45 px (canon de panel: 32 a 48): relleno de 4, miniatura y controles de 36. */
+  .table td {
+    padding-block: 4px;
+  }
+
+  .table td .rowThumb {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+  }
+
+  .table td .rowToggle,
+  .table td .panelLinkButton,
+  .table.table td button,
+  .table.table td select {
+    min-height: 36px;
+    height: 36px;
+  }
+
+  .table td .rowTitle,
+  .table td .rowMeta {
+    line-height: 18px;
+  }
+}
+
+/* Tablet al tacto: la fila mide 48 justos; el control de 44 cabe porque la celda no lleva relleno arriba ni abajo. */
+@media (pointer: coarse) and (min-width: 641px) {
+  .table td {
+    height: 48px;
+    padding-block: 0;
+  }
+
+  .table td .rowThumb {
+    width: 40px;
+    height: 40px;
+  }
+
+  .table tr:not(:has(> :nth-child(6))) td .rowMeta {
+    display: inline;
+    margin-left: 8px;
+  }
+
+  .table tr:not(:has(> :nth-child(6))) td .rowTitle,
+  .table tr:not(:has(> :nth-child(6))) td .cellLink {
+    display: inline;
+  }
+
+  .table td .rowTitle,
+  .table td .rowMeta {
+    line-height: 18px;
+  }
+}
+
+/* La pantalla actual también responde al pasar el mouse. */
+.navCurrent:hover,
+.subCurrent:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* Bloque plegado: información de consulta que no hace falta en la primera pantalla. */
+.fold {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.fold > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fold > summary:hover {
+  background: var(--card);
+}
+
+.fold > summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.fold[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+@media (max-width: 900px) {
+  .subPick {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+
+  .subPick select {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid #77777e;
+    border-radius: 12px;
+    background: var(--surface-1, #111113);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
   }
 }

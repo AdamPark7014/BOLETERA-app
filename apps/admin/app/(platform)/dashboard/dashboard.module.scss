@@ -432,21 +432,32 @@
 }
 
 @media (max-width: 640px) {
-  /* Teléfono: las alertas pasan de lado, una a la vez; la tarjeta ya no ocupa toda la pantalla. */
+  /* Teléfono: las alertas van una debajo de otra, compactas (la explicación en dos renglones); nada se desliza de lado. */
   .alerts {
+    flex-direction: column;
     flex-wrap: nowrap;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .alerts::-webkit-scrollbar {
-    display: none;
   }
 
   .alerts > li {
-    flex: 0 0 86%;
-    scroll-snap-align: start;
+    flex: none;
+    gap: 4px;
+    padding: 12px;
+  }
+
+  .alerts > li > p:nth-of-type(3) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* Ventas recientes: las cuatro últimas; el resto está en «Ver órdenes». */
+  .activity > li:nth-child(n + 5) {
+    display: none;
+  }
+
+  .bars {
+    height: 132px;
   }
 }

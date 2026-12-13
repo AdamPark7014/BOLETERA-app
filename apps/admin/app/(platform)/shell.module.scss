@@ -755,6 +755,9 @@
     display: block;
     font-size: var(--bl-text-2xs);
     color: var(--shell-sidebar-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

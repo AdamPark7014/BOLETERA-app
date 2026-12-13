@@ -68,8 +68,8 @@ function ShellUserMenuComponent({ linkProps, onOpenShortcuts }: ShellUserMenuPro
         >
           <Avatar name={displayName} size="sm" decorative />
           <span className={styles.userTriggerMeta}>
-            <strong>{displayName}</strong>
-            <span>{roleLabel(role)}</span>
+            <strong title={displayName}>{displayName}</strong>
+            <span title={roleLabel(role)}>{roleLabel(role)}</span>
           </span>
           <ShellIcon name="chevronDown" size={14} />
         </button>

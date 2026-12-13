@@ -209,7 +209,11 @@ export function EventStage({
           {stock.soldOut || stock.label.startsWith('Últimos') ? (
             <span className={styles.badge}>{stock.soldOut ? 'Agotado' : 'Últimos lugares'}</span>
           ) : null}
-          <h1 className={styles.heroTitle} id="evento-title">
+          <h1
+            className={styles.heroTitle}
+            id="evento-title"
+            data-long={title.length > 24 || undefined}
+          >
             {title}
           </h1>
           <p className={styles.heroLine}>

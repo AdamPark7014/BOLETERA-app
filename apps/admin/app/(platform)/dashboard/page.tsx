@@ -599,28 +599,21 @@ function Ritmo({ data }: { data: DashboardData }) {
         <p className={styles.quiet}>No hay eventos activos en este periodo.</p>
       ) : null}
       {summary.rows.length > 0 ? (
-        <div className={own.paceTable} role="table" aria-label="Ritmo de venta">
-          <div className={own.paceHead} role="row">
-            <span role="columnheader">EVENTO</span>
-            <span role="columnheader">VENDIDO</span>
-            <span role="columnheader" className={own.right}>
-              ESTADO
-            </span>
+        <div className={own.paceTable}>
+          <div className={own.paceHead}>
+            <span>EVENTO</span>
+            <span>VENDIDO</span>
+            <span className={own.right}>ESTADO</span>
           </div>
           {summary.rows.map((row) => {
             const pct = Math.min(100, Math.max(0, row.occupancyPercent));
             return (
-              <Link
-                key={row.eventId}
-                href={`/events/${row.eventId}`}
-                className={own.paceRow}
-                role="row"
-              >
-                <span role="cell" className={own.paceMain}>
+              <Link key={row.eventId} href={`/events/${row.eventId}`} className={own.paceRow}>
+                <span className={own.paceMain}>
                   <span className={styles.rowTitle}>{row.title}</span>
                   <span className={styles.rowMeta}>{daysLabel(row.daysUntilEvent)}</span>
                 </span>
-                <span role="cell" className={own.paceBar}>
+                <span className={own.paceBar}>
                   <span className={styles.bar} style={{ flex: 1, height: 6 }}>
                     <span
                       className={styles.barFill}
@@ -631,7 +624,7 @@ function Ritmo({ data }: { data: DashboardData }) {
                     {formatCount(row.ticketsSold)} / {formatCount(row.totalCapacity)}
                   </span>
                 </span>
-                <span role="cell" className={own.right}>
+                <span className={own.right}>
                   {/* Solo se marca lo que va atrasado; «en ritmo» no aporta. */}
                   {row.riskLevel !== 'on_track' ? (
                     <span className={riskChip(row.riskLevel)}>{riskLabel(row.riskLevel)}</span>

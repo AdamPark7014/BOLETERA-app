@@ -283,7 +283,7 @@ function EquipoBody() {
                             {dirty ? (
                               <span className={frame.chipGold}>Sin guardar</span>
                             ) : caps.length === 0 ? (
-                              <span className={frame.chip}>Sin acceso al panel</span>
+                              <span className={frame.chip}>No entra al panel</span>
                             ) : (
                               <span className={frame.chipOk}>
                                 {caps.length} {caps.length === 1 ? 'permiso' : 'permisos'}
@@ -303,10 +303,8 @@ function EquipoBody() {
         {/* La guía de roles entra cuando ya está la lista de personas: así no la empuja hacia abajo al cargar
             (capataz, salto de diseño en Equipo, 12-12-2026). */}
         {session.status !== 'loading' && (!canAssign || people || peopleError) ? (
-          <>
-            <h2 className={frame.panelTitle} style={{ marginTop: 12 }}>
-              Qué puede hacer cada rol
-            </h2>
+          <details className={frame.fold}>
+            <summary>Qué puede hacer cada rol</summary>
             <div className={frame.tableWrap} data-scroll-x>
               <table className={frame.table}>
                 <thead>
@@ -341,7 +339,7 @@ function EquipoBody() {
                 </tbody>
               </table>
             </div>
-          </>
+          </details>
         ) : null}
       </div>
       {saveError ? (

@@ -62,6 +62,16 @@
   }
 }
 
+/* La portada va enmarcada, igual que la del evento: con margen, esquinas y un borde que marca dónde termina la foto
+   sobre el fondo negro. En monitores 2K y ultrawide no se estira: queda centrada. */
+.hero {
+  width: calc(100% - 32px);
+  max-width: 1888px;
+  margin: 16px auto 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 20px;
+}
+
 .heroMedia {
   position: absolute;
   inset: 0;
@@ -82,15 +92,29 @@
   object-fit: cover;
 }
 
+/* El velo solo va donde hay letra: media foto a la izquierda en escritorio y la parte de abajo en el teléfono.
+   El resto de la foto queda limpia. */
 .heroShade {
   position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.45) 48%, rgba(0, 0, 0, 0.1) 78%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.75) 100%);
+  inset: 0 auto 0 0;
+  width: 50%;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.86) 0%,
+    rgba(0, 0, 0, 0.5) 55%,
+    rgba(0, 0, 0, 0) 100%
+  );
 
   @include bt.phone {
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.92) 100%);
+    inset: auto 0 0 0;
+    width: auto;
+    height: 62%;
+    background: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0.78) 55%,
+      rgba(0, 0, 0, 0.9) 100%
+    );
   }
 }
 
@@ -136,6 +160,12 @@
   line-height: 0.95;
   max-width: 16ch;
   overflow-wrap: anywhere;
+
+  /* Un título largo en mayúsculas se lee peor: va con mayúscula inicial. */
+  &[data-long] {
+    text-transform: none;
+    max-width: 22ch;
+  }
 }
 
 .heroLine {
@@ -389,6 +419,7 @@
   position: relative;
   display: block;
   aspect-ratio: 3 / 4;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 14px;
   background: #0b0907;
   overflow: hidden;
