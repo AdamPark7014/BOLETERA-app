@@ -53,9 +53,10 @@ function Rail({ id, title, events }: { id: string; title: string; events: CardEv
         </Link>
       </div>
       <ul className={styles.rail} data-scroll-x aria-label={title}>
-        {events.map((event) => (
+        {events.map((event, i) => (
           <li key={event.id} className={styles.railItem}>
-            <EventCard event={event} />
+            {/* Las primeras de la fila cargan de una vez: la que asoma a medias no se queda en negro. */}
+            <EventCard event={event} eager={i < 6} />
           </li>
         ))}
       </ul>

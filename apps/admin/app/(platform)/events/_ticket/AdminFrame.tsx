@@ -286,7 +286,9 @@ export function AdminFrame({ children }: { children: ReactNode }) {
                 <span className={styles.userName} title={email ?? undefined}>
                   {displayName ?? 'Sesión activa'}
                 </span>
-                <span className={styles.userRole}>{roleName(role)}</span>
+                <span className={styles.userRole} title={roleName(role)}>
+                  {roleName(role)}
+                </span>
               </div>
               <button type="button" className={styles.logout} onClick={() => void salir()}>
                 Salir
@@ -386,25 +388,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
               ) : null}
             </header>
             {/* Teléfono: las pantallas del módulo actual quedan a un toque, sin abrir «Más». */}
-            {subTabs.length > 4 ? (
-              /* Módulo con muchas pantallas: un selector nativo (un toque y eliges) en vez de una tira que se desliza. */
-              <label className={styles.subPick}>
-                <span>Pantalla</span>
-                <select
-                  value={active ?? ''}
-                  onChange={(e) => {
-                    const next = subTabs.find((item) => item.id === e.target.value);
-                    if (next) router.push(next.href);
-                  }}
-                >
-                  {subTabs.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : subTabs.length > 1 ? (
+            {subTabs.length > 1 ? (
               <nav className={styles.subTabs} aria-label="Pantallas de este módulo">
                 {subTabs.map((item) => (
                   <Link

@@ -270,8 +270,11 @@
 }
 
 .userRole {
+  overflow: hidden;
   color: var(--text-secondary);
   font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .logout {
@@ -1145,7 +1148,7 @@ button.row:hover {
 }
 
 .canvas :global([data-param]) > section > div:first-child > p:last-child {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.2;
   text-align: left;
@@ -2049,7 +2052,11 @@ button.tabOn {
   .kpiNote {
     flex-basis: 100%;
   }
+}
 
+/* Teléfono y tablet al tacto: cada fila de una tabla es una tarjeta (en tablet, a dos columnas). Con el dedo, dos
+   controles de 44 px en filas pegadas se tocan por error; en tarjeta quedan separados. */
+@media (max-width: 640px), (pointer: coarse) and (max-width: 1180px) {
   /* Tablas: cada fila es una tarjeta; el primer dato es el título y el resto va debajo, en línea. */
   .tableWrap {
     overflow: visible;
@@ -2117,8 +2124,7 @@ button.tabOn {
   }
 }
 
-.subTabs,
-.subPick {
+.subTabs {
   display: none;
 }
 
@@ -2126,7 +2132,6 @@ button.tabOn {
   .subTabs {
     display: flex;
     gap: 8px;
-    /* (hasta cuatro pantallas; con más se usa el selector .subPick) */
     /* Las secciones hermanas se acomodan en renglones: nada se desliza de lado ni queda escondido a la derecha. */
     flex-wrap: wrap;
     padding: 12px 16px 0;
@@ -2389,34 +2394,6 @@ button.kpi:focus-visible {
   }
 }
 
-/* Tablet al tacto: la fila mide 48 justos; el control de 44 cabe porque la celda no lleva relleno arriba ni abajo. */
-@media (pointer: coarse) and (min-width: 641px) {
-  .table td {
-    height: 48px;
-    padding-block: 0;
-  }
-
-  .table td .rowThumb {
-    width: 40px;
-    height: 40px;
-  }
-
-  .table tr:not(:has(> :nth-child(6))) td .rowMeta {
-    display: inline;
-    margin-left: 8px;
-  }
-
-  .table tr:not(:has(> :nth-child(6))) td .rowTitle,
-  .table tr:not(:has(> :nth-child(6))) td .cellLink {
-    display: inline;
-  }
-
-  .table td .rowTitle,
-  .table td .rowMeta {
-    line-height: 18px;
-  }
-}
-
 /* La pantalla actual también responde al pasar el mouse. */
 .navCurrent:hover,
 .subCurrent:hover {
@@ -2454,27 +2431,31 @@ button.kpi:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 
-@media (max-width: 900px) {
-  .subPick {
-    display: flex;
-    align-items: center;
+@media (pointer: coarse) and (min-width: 641px) and (max-width: 1180px) {
+  .table tbody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    padding: 12px 16px 0;
-    color: var(--text-secondary);
-    font-size: 14px;
+    align-items: start;
   }
 
-  .subPick select {
-    flex: 1;
-    min-width: 0;
-    min-height: 44px;
-    padding: 0 12px;
-    border: 1px solid #77777e;
-    border-radius: 12px;
-    background: var(--surface-1, #111113);
-    color: var(--text);
-    font: inherit;
-    font-size: 16px;
-    font-weight: 600;
+  .table tr {
+    margin-bottom: 0;
   }
+}
+
+/* Con ratón ninguna fila baja de 36 px (canon de panel: 32 a 48). */
+@media (pointer: fine) and (min-width: 1181px) {
+  .table td {
+    height: 36px;
+  }
+}
+
+.zoneOpen:hover {
+  border-color: var(--text-secondary);
+}
+
+/* Texto corrido del panel: renglones de lectura cómoda. */
+.quiet {
+  max-width: 72ch;
 }

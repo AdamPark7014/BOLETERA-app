@@ -66,6 +66,11 @@
   cursor: pointer;
 }
 
+.trigger:hover {
+  border-color: var(--text-secondary);
+  background: var(--card);
+}
+
 .stepper button {
   width: 44px;
   height: 44px;

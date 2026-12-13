@@ -26,7 +26,7 @@ export type CardEvent = {
 };
 
 /** Tarjeta única de cartelera: póster 3:4, fecha en bloque, título a 2 líneas. */
-export function EventCard({ event }: { event: CardEvent }) {
+export function EventCard({ event, eager = false }: { event: CardEvent; eager?: boolean }) {
   const price = advertisedPrice(event);
   const status = eventStatusLabel(event.offers);
   // Las fotos de Unsplash se piden grandes: la tarjeta es vertical y recorta una portada horizontal.
@@ -42,6 +42,7 @@ export function EventCard({ event }: { event: CardEvent }) {
             src={img}
             alt=""
             fill
+            loading={eager ? 'eager' : 'lazy'}
             sizes="(max-width: 720px) 150vw, 1200px"
             className={styles.cardImg}
           />

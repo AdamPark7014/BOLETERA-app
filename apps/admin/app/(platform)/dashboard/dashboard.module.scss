@@ -458,6 +458,38 @@
   }
 
   .bars {
-    height: 132px;
+    height: 96px;
+  }
+
+  .alerts:not([data-all]) > li:nth-child(n + 3) {
+    display: none;
+  }
+
+  .moreAlerts {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Ritmo de venta: los cuatro eventos más próximos; el resto está en «Ver eventos». */
+  .paceTable > a:nth-of-type(n + 5) {
+    display: none;
+  }
+}
+
+@media (min-width: 641px) {
+  .moreAlerts {
+    display: none;
   }
 }

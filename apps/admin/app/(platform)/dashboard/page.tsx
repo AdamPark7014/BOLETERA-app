@@ -508,6 +508,8 @@ function Canales({ data }: { data: DashboardData }) {
 
 function Alertas({ data }: { data: DashboardData }) {
   const [filter, setFilter] = useState<AlertFilter>('all');
+  // En el teléfono se enseñan dos alertas; el resto, a un toque.
+  const [all, setAll] = useState(false);
   const payload = data.alerts.data;
   const alerts = useMemo(() => filterAlerts(payload?.alerts, filter, 8), [payload?.alerts, filter]);
   const counts = payload?.countsBySeverity;
@@ -551,7 +553,7 @@ function Alertas({ data }: { data: DashboardData }) {
         </p>
       ) : null}
       {alerts.length > 0 ? (
-        <ul className={own.alerts} data-scroll-x>
+        <ul className={own.alerts} data-all={all || undefined}>
           {alerts.map((alert) => (
             <li
               key={alert.id}
@@ -574,6 +576,11 @@ function Alertas({ data }: { data: DashboardData }) {
             </li>
           ))}
         </ul>
+      ) : null}
+      {alerts.length > 2 && !all ? (
+        <button type="button" className={own.moreAlerts} onClick={() => setAll(true)}>
+          Ver las {formatCount(alerts.length)} alertas
+        </button>
       ) : null}
     </>
   );

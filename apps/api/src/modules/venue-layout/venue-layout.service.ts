@@ -1022,8 +1022,8 @@ export class VenueLayoutService {
       })
       .join('|');
     const hit = this.egressOverviewCache.get(organizationId);
-    // Además vence a los 5 minutos, por si un guardado de butacas no movió la fecha del plano.
-    if (hit && hit.key === key && Date.now() - hit.at < 5 * 60_000) return hit.value;
+    // Además vence a los 30 minutos, por si un guardado de butacas no movió la fecha del plano.
+    if (hit && hit.key === key && Date.now() - hit.at < 30 * 60_000) return hit.value;
     const value = await this.computeEgressOverview(organizationId);
     this.egressOverviewCache.set(organizationId, { key, at: Date.now(), value });
     return value;
