@@ -56,7 +56,7 @@ export default function LoginPage() {
       // (`lib/use-session` y `components/Session`) leen el token solo al montar
       // y envuelven también /login. Con navegación de cliente seguían en
       // "sin sesión" y el shell devolvía al usuario al login sin mensaje.
-      window.location.assign('/dashboard');
+      window.location.assign(user.role === 'PROMOTER' ? '/promotor' : '/dashboard');
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401

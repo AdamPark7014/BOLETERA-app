@@ -3,6 +3,21 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 12-12-2026, 20:30 · claude-code · admin por evento, portal del promotor y primeras correcciones del capataz
+
+- Adam: «si se loguea se le crea obviamente por evento a cada manager o promotor… un usuario y contraseña… solo debe de
+  venir la información que a él le importa, solo de su evento… no creo que necesites más de 5 módulos… No, obviamente
+  la información de nuestro margen». Hecho en local, NO desplegado.
+- Cada evento del admin tiene «Ventas y margen» (vendido, por zona, por día, cobrado, cargo por servicio, comisión y
+  neto al promotor) y «Promotores» (crear usuario con contraseña que se muestra una vez, contraseña nueva, quitar).
+- El promotor entra por el mismo login y cae en `/promotor`: Resumen, Ventas, Zonas, Aforo y entradas, Reportes (CSV).
+  Probado con una cuenta de demo: ve su evento, otro evento da 404 y las pantallas del admin 403.
+- Revisión de seguridad en frío: el promotor podía emitir cortesías en cualquier evento; cerrado. También cortesías
+  fuera del dinero, cuentas de otro tipo no se pueden tomar, CSV sin fórmulas, altas simultáneas.
+- Menú sin módulos de relleno, favicon con la «B» del logo, portadas del admin que daban 404.
+- Capataz completo: tienda y admin en 0/10 por bloqueos (textos encimados, portadas 404). Corregidos los bloqueos
+  vistos; falta re-auditar y seguir las rondas hasta 10/10. La taquilla no se midió porque no estaba prendida.
+
 ## 12-12-2026, 18:30 · claude-code · recorrido en local y barra de compra en el teléfono
 
 - Adam: «Prende localhost y enséñame cómo se ve todo». Tienda en :3040, admin en :3001 y API en :4000 prendidos;

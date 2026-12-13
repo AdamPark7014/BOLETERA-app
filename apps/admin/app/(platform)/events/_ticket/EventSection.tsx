@@ -1,5 +1,6 @@
 'use client';
 
+import { WEB_URL, publicAsset } from '@/lib/web-url';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { StageArt, formatTicketAmount } from '@boletera/ui';
@@ -59,7 +60,6 @@ const CHANNEL_LABEL: Record<string, string> = {
 };
 
 /** Sitio público de compra; en local es la web de la demo. */
-const WEB_URL = (process.env.NEXT_PUBLIC_WEB_URL || 'http://localhost:3000').replace(/\/$/, '');
 
 const CHANNEL_COLORS = ['#FFFFFF', '#D4D4D8', '#A1A1AA', '#71717A', '#52525B'];
 
@@ -144,7 +144,7 @@ export function EventSection({ event, hub, eventId, token, role }: Props) {
         <div className={own.thumb}>
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={image} alt="" className={own.thumbImg} />
+            <img src={publicAsset(image) ?? undefined} alt="" className={own.thumbImg} />
           ) : (
             <StageArt seed={eventId ?? title} fade={false} className={own.thumbArt} />
           )}

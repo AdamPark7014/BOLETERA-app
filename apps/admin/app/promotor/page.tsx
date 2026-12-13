@@ -1,0 +1,243 @@
+'use client';
+
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { BlackTicketRoot, BrandLogo } from '@boletera/ui';
+import {
+  EventNumbers,
+  formatEventDate,
+  type NumbersModule,
+} from '@/components/event-numbers/EventNumbers';
+import { ApiError } from '@/lib/api';
+import { logoutSession } from '@/lib/http';
+import {
+  downloadSalesCsv,
+  getEventNumbers,
+  listPortalEvents,
+  type EventNumbers as Numbers,
+  type PortalEvent,
+} from '@/lib/promoter-api';
+import { useSession } from '@/lib/use-session';
+import styles from './promotor.module.scss';
+
+/**
+ * Portal del promotor (regla de Adam, 12-12-2026): dentro del mismo admin, solo su evento y cinco módulos. Sin
+ * cargo por servicio ni comisión: el API no se los manda.
+ */
+const MODULES: { id: NumbersModule; label: string; short: string; hint: string }[] = [
+  { id: 'resumen', label: 'Resumen', short: 'Resumen', hint: 'Todo de un vistazo' },
+  { id: 'ventas', label: 'Ventas', short: 'Ventas', hint: 'Boletos por día' },
+  { id: 'zonas', label: 'Zonas', short: 'Zonas', hint: 'Qué zonas se venden' },
+  { id: 'aforo', label: 'Aforo y entradas', short: 'Aforo', hint: 'Lleno y quién ya entró' },
+  { id: 'reportes', label: 'Reportes', short: 'Reportes', hint: 'Descargar ventas' },
+];
+
+export default function PromotorPage() {
+  return (
+    <Suspense fallback={null}>
+      <Portal />
+    </Suspense>
+  );
+}
+
+function Portal() {
+  const session = useSession();
+  const router = useRouter();
+  const params = useSearchParams();
+  const token = session.token;
+  const [events, setEvents] = useState<PortalEvent[] | null>(null);
+  const [numbers, setNumbers] = useState<Numbers | null>(null);
+  const [error, setError] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  const moduleId = (MODULES.find((m) => m.id === params.get('m'))?.id ??
+    'resumen') as NumbersModule;
+  const eventId = params.get('e') ?? events?.[0]?.id ?? null;
+
+  useEffect(() => {
+    if (session.status === 'unauthenticated') router.replace('/login');
+  }, [session.status, router]);
+
+  useEffect(() => {
+    if (!token) return;
+    listPortalEvents(token)
+      .then(setEvents)
+      .catch((e) =>
+        setError(e instanceof ApiError ? e.userMessage : 'No pudimos cargar tus eventos.')
+      );
+  }, [token]);
+
+  const load = useCallback(() => {
+    if (!token || !eventId) return;
+    getEventNumbers(token, eventId)
+      .then((n) => {
+        setNumbers(n);
+        setError('');
+      })
+      .catch((e) =>
+        setError(e instanceof ApiError ? e.userMessage : 'No pudimos cargar las ventas.')
+      );
+  }, [token, eventId]);
+
+  useEffect(() => {
+    setNumbers(null);
+    load();
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') load();
+    }, 60_000);
+    return () => window.clearInterval(t);
+  }, [load]);
+
+  function go(next: { m?: string; e?: string }) {
+    const q = new URLSearchParams(params.toString());
+    if (next.m) q.set('m', next.m);
+    if (next.e) q.set('e', next.e);
+    router.replace(`/promotor?${q.toString()}`);
+    setMenuOpen(false);
+  }
+
+  async function download() {
+    if (!token || !eventId) return;
+    setDownloading(true);
+    try {
+      await downloadSalesCsv(token, eventId);
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  async function salir() {
+    await logoutSession();
+    window.location.replace('/login');
+  }
+
+  const current = events?.find((e) => e.id === eventId) ?? null;
+  const active = MODULES.find((m) => m.id === moduleId)!;
+
+  return (
+    <BlackTicketRoot density="admin" className={styles.root}>
+      <div className={styles.frame}>
+        <nav
+          id="menu-promotor"
+          className={menuOpen ? `${styles.rail} ${styles.railOpen}` : styles.rail}
+          aria-label="Menú del promotor"
+        >
+          <div className={styles.brand}>
+            <span className={styles.logo}>
+              <BrandLogo tone="white" size={32} />
+            </span>
+            <span>Portal del promotor</span>
+          </div>
+          {events && events.length > 1 ? (
+            <label className={styles.picker}>
+              <span>Evento</span>
+              <select value={eventId ?? ''} onChange={(e) => go({ e: e.target.value })}>
+                {events.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <ul className={styles.nav}>
+            {MODULES.map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  className={m.id === moduleId ? styles.navOn : styles.navItem}
+                  aria-current={m.id === moduleId ? 'page' : undefined}
+                  onClick={() => go({ m: m.id })}
+                >
+                  <strong>{m.label}</strong>
+                  <span>{m.hint}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className={styles.logout} onClick={() => void salir()}>
+            Salir
+          </button>
+        </nav>
+        {menuOpen ? (
+          <button
+            type="button"
+            className={styles.scrim}
+            aria-label="Cerrar menú"
+            onClick={() => setMenuOpen(false)}
+          />
+        ) : null}
+
+        <main className={styles.main} id="contenido-principal">
+          <header className={styles.head}>
+            <button
+              type="button"
+              className={styles.menuButton}
+              aria-label="Abrir menú"
+              aria-expanded={menuOpen}
+              aria-controls="menu-promotor"
+              onClick={() => setMenuOpen(true)}
+            >
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            </button>
+            <div className={styles.headText}>
+              <p className={styles.eyebrow}>{active.label}</p>
+              <h1 className={styles.title}>{current?.title ?? 'Tu evento'}</h1>
+              {current ? (
+                <p className={styles.sub}>
+                  {formatEventDate(current.startsAt)}
+                  {current.venue ? ` · ${current.venue.name}, ${current.venue.city}` : ''}
+                </p>
+              ) : null}
+            </div>
+          </header>
+
+          {error ? (
+            <div className={styles.notice} role="alert">
+              <p>{error}</p>
+              <button type="button" onClick={load}>
+                Reintentar
+              </button>
+            </div>
+          ) : null}
+
+          {events && events.length === 0 ? (
+            <div className={styles.notice}>
+              <p>
+                Todavía no tienes un evento asignado. Pide a Black Ticket que te dé acceso al tuyo.
+              </p>
+            </div>
+          ) : numbers ? (
+            <EventNumbers
+              numbers={numbers}
+              module={moduleId}
+              onDownload={download}
+              downloading={downloading}
+            />
+          ) : !error ? (
+            <div className={styles.loading} aria-busy="true" aria-label="Cargando ventas">
+              <div />
+              <div />
+            </div>
+          ) : null}
+        </main>
+      </div>
+      <nav className={styles.tabs} aria-label="Módulos">
+        {MODULES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            className={m.id === moduleId ? styles.tabOn : styles.tab}
+            aria-current={m.id === moduleId ? 'page' : undefined}
+            onClick={() => go({ m: m.id })}
+          >
+            {m.short}
+          </button>
+        ))}
+      </nav>
+    </BlackTicketRoot>
+  );
+}

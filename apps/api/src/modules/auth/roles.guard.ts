@@ -1,5 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { PROMOTER_PORTAL_KEY } from './promoter-portal.decorator';
 import { ROLES_KEY } from './roles.decorator';
 
 @Injectable()
@@ -24,6 +25,17 @@ export class RolesGuard implements CanActivate {
     // degradar a alguien surte efecto en cuanto expira el TTL de caché, sin
     // esperar a que caduque su JWT.
     if (user?.role === 'SUPER_ADMIN') return true;
+    // El promotor solo entra a las rutas de su portal (ver PromoterPortal).
+    if (user?.role === 'PROMOTER' && !this.isPromoterPortal(context)) return false;
     return roles.includes(user?.role);
+  }
+
+  private isPromoterPortal(context: ExecutionContext): boolean {
+    return (
+      this.reflector.getAllAndOverride<boolean>(PROMOTER_PORTAL_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) === true
+    );
   }
 }

@@ -1,0 +1,425 @@
+// Números del evento: tarjetas, barras y anillo con los tokens del admin (claro y oscuro).
+.stack {
+  display: grid;
+  gap: 16px;
+}
+
+.split {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.cardTitle {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.kpis {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  @media (max-width: 1100px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (max-width: 520px) {
+    gap: 10px;
+    .kpi:nth-child(-n + 2) {
+      grid-column: 1 / -1;
+    }
+    .kpiValue {
+      font-size: 22px;
+    }
+  }
+}
+
+.kpi {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+.kpiHero {
+  border-color: color-mix(in srgb, var(--gold) 45%, var(--line));
+}
+
+.kpiLabel {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.kpiValue {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.kpiSub {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.meter {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+  margin-top: 6px;
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--gold);
+    transition: width 0.4s ease;
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
+.zones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.zoneRow,
+.zoneSub li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name count'
+      'name money'
+      'bar bar';
+    row-gap: 4px;
+    > :nth-child(1) {
+      grid-area: name;
+    }
+    > :nth-child(2) {
+      grid-area: bar;
+    }
+    > :nth-child(3) {
+      grid-area: count;
+      text-align: right;
+    }
+    > :nth-child(4) {
+      grid-area: money;
+      text-align: right;
+    }
+  }
+}
+
+.zoneRow {
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+  &:disabled {
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+}
+
+.zoneName {
+  display: grid;
+  gap: 2px;
+  font-weight: 600;
+  min-width: 0;
+  em {
+    font-style: normal;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+}
+
+.zoneBar .meter {
+  margin: 0;
+}
+
+.zoneCount small,
+.zoneSub small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.zoneCount {
+  min-width: 128px;
+  text-align: right;
+}
+
+.zoneMoney {
+  font-weight: 600;
+  min-width: 104px;
+  text-align: right;
+}
+
+.zoneSub {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0 10px 0 24px;
+  display: grid;
+  gap: 2px;
+  li {
+    min-height: 36px;
+    font-size: 13px;
+  }
+  li > span:last-child {
+    text-align: right;
+    min-width: 96px;
+  }
+}
+
+.chart {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.chartHead {
+  display: grid;
+  gap: 2px;
+  strong {
+    font-size: 20px;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  span {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+}
+
+.chartSvg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.bar {
+  fill: color-mix(in srgb, var(--gold) 55%, transparent);
+}
+
+.barOn {
+  fill: var(--gold);
+}
+
+.money {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  display: grid;
+  gap: 14px;
+}
+
+.moneyHead {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  > div {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+  }
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.moneyMargin {
+  padding-left: 16px;
+  border-left: 3px solid var(--gold);
+}
+
+.moneyRows {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  dt {
+    color: var(--text-secondary);
+  }
+  dd {
+    margin: 0;
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+.moneyQuiet dd {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.aforo {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+}
+
+.ring {
+  width: 180px;
+  height: 180px;
+}
+
+.ringTrack {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 10%, transparent);
+  stroke-width: 16;
+}
+
+.ringSold {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 16;
+  stroke-linecap: round;
+}
+
+.ringHeld {
+  fill: none;
+  stroke: color-mix(in srgb, var(--gold) 40%, transparent);
+  stroke-width: 16;
+}
+
+.ringValue {
+  fill: var(--text);
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.ringLabel {
+  fill: var(--text-secondary);
+  font-size: 13px;
+}
+
+.aforoList {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+  div {
+    display: grid;
+    gap: 2px;
+  }
+  dt {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  dd {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+
+.primary,
+.secondary {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+}
+
+.primary {
+  border: 0;
+  background: var(--gold);
+  color: #0b0b0c;
+}
+
+.secondary {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+}
+
+@media print {
+  .actions {
+    display: none;
+  }
+}

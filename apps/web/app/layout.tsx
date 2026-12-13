@@ -16,7 +16,6 @@ import { TrackingBootstrap } from '@/lib/tracking';
 export async function generateMetadata(): Promise<Metadata> {
   const [tenant, origin] = await Promise.all([fetchTenantCurrent(), getSiteOrigin()]);
   const favicon = tenant.theme?.faviconUrl?.trim();
-  const logo = tenant.theme?.logoUrl?.trim();
   return {
     metadataBase: new URL(origin),
     title: `Black Ticket | Boletos oficiales`,
@@ -29,8 +28,8 @@ export async function generateMetadata(): Promise<Metadata> {
       statusBarStyle: 'black-translucent',
     },
     icons: {
-      icon: favicon || '/favicon.svg',
-      apple: favicon || logo || '/favicon.svg',
+      icon: favicon || '/favicon.png',
+      apple: favicon || '/apple-icon.png',
     },
     openGraph: {
       siteName: tenant.name,

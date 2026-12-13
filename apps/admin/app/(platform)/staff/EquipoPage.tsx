@@ -323,9 +323,11 @@ function EquipoBody() {
                     <td className={frame.quiet}>
                       {role === 'SUPER_ADMIN'
                         ? 'Todo el panel, en todas las organizaciones.'
-                        : caps.length === 0
-                          ? 'No entra al panel.'
-                          : caps.map((cap) => CAPABILITY_LABELS[cap]).join(' · ')}
+                        : role === 'PROMOTER'
+                          ? 'Solo su evento, en su portal: ventas, zonas, aforo, entradas y reportes. Se le da acceso desde el evento, en «Promotores».'
+                          : caps.length === 0
+                            ? 'No entra al panel.'
+                            : caps.map((cap) => CAPABILITY_LABELS[cap]).join(' · ')}
                     </td>
                   </tr>
                 );
@@ -340,7 +342,7 @@ function EquipoBody() {
         </p>
       ) : null}
       {canAssign ? (
-        <div className={frame.saveBar}>
+        <div className={frame.saveBar} data-dirty={changed.length > 0 ? 'true' : 'false'}>
           <p className={frame.quiet} aria-live="polite">
             {changed.length > 0
               ? `${changed.length} ${changed.length === 1 ? 'cambio' : 'cambios'} sin guardar`

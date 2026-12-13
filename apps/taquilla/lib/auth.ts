@@ -24,7 +24,7 @@ export type TaquillaUser = {
 const ORG_NAME_KEY = 'taquilla_org_name';
 
 /** Roles que pueden tocar configuración de organización (PIN de gerente). */
-const MANAGER_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER', 'PROMOTER']);
+const MANAGER_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER']);
 
 export function getApiBase() {
   return API;

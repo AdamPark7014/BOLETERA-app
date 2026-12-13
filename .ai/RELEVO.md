@@ -3,7 +3,32 @@
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-12
 - **Rama:** main
-- **Tarea:** pulido de mapas (butacas al derecho, deformar en el editor, portadas en Blender). Bitácora en `BITACORA.md`.
+- **Tarea:** admin por evento con portal del promotor; primeras correcciones del capataz. Bitácora en `BITACORA.md`.
+
+
+## 12-12-2026 (claude-code): promotor por evento, admin sin relleno y favicon
+
+- Regla de Adam: el admin interno ve todos los eventos y su margen; desde cada evento crea el usuario del promotor,
+  que ve solo ese evento, en 5 módulos y sin cargo por servicio, comisión ni IVA. Dos dominios, sin subdominios.
+- Base: modelo `EventPromoterAccess` (eventId, userId, createdById, revokedAt), migración
+  `20261213100000_event_promoter_access` (solo agrega). Tras `prisma generate`, correr
+  `packages/database/scripts/sync-prisma-client.mjs` (o `pnpm --filter @boletera/database prisma:generate`), si no el
+  API en `dist` no ve el modelo nuevo.
+- API `modules/promoter-portal`: `GET /promoter/events`, `GET /promoter/events/:id/summary` (sin `internal` para
+  PROMOTER), `GET /promoter/events/:id/sales.csv`; `GET|POST /events/:id/promoters`, `POST …/:userId/password`,
+  `DELETE …/:userId` (solo ADMIN/SUPER_ADMIN). `RolesGuard` y `PermissionsGuard` niegan a PROMOTER toda ruta sin
+  `@PromoterPortal()`. Las cortesías ya no las emite PROMOTER y solo en eventos de la organización de quien las
+  emite. El dinero del portal excluye `channel = COURTESY`. Revisión en frío hecha; hallazgos atendidos.
+- Admin: `/promotor` (5 módulos, pestañas abajo en el teléfono), `components/event-numbers/EventNumbers.tsx`,
+  secciones de evento `numeros` («Ventas y margen», cap `finance.view`) y `promotores` (cap `org.manage`).
+  `PlatformShell` y el login mandan a PROMOTER a `/promotor`; `permissions.ts` PROMOTER = []. Menú sin Organización,
+  Marca, Llaves de API, Plan y módulos ni Bitácora; pasarela solo súper admin. `lib/web-url.ts#publicAsset` para
+  portadas relativas (la tienda corre en :3040). Favicon nuevo (B del logo) en admin, taquilla y tienda; generador
+  `C:\dev\scripts\capataz\_bt-favicon.mjs`. Capturas: `_bt-promotor.mjs`.
+- Capataz (auditoría completa 12-12): tienda 0/10, admin 0/10, taquilla sin medir (no estaba prendida). Corregido:
+  tarjetas con recinto en 2 renglones, folios de órdenes, portadas 404 del admin, barra de guardar en Equipo.
+  Pendiente: re-auditar y seguir (tamaños y familias de letra, imágenes estiradas, CLS, tarjeta huérfana, carrusel).
+- Pendiente: desplegar (sí de Adam; la migración y el cambio de permisos de PROMOTER aplican al desplegar).
 
 ## 12-12-2026 (claude-code): colores de zona y lista corta
 

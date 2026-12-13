@@ -47,7 +47,7 @@ function OauthCallbackHandler() {
           role: data.user.role ?? '',
         });
         // Navegación completa: los proveedores de sesión leen el token al montar.
-        window.location.replace('/dashboard');
+        window.location.replace(data.user.role === 'PROMOTER' ? '/promotor' : '/dashboard');
       } catch (e) {
         setError(e instanceof Error ? e.message : 'No se pudo completar el acceso.');
       }

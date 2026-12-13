@@ -230,6 +230,7 @@ function parseRedisUrl(raw?: string): {
     return fallback;
   }
 }
+import { PromoterPortalModule } from './modules/promoter-portal/promoter-portal.module';
 
 @Module({
   imports: [
@@ -296,6 +297,7 @@ function parseRedisUrl(raw?: string): {
     AccessModule,
     SeatMapping3DModule,
     EventManagementModule,
+    PromoterPortalModule,
     ChannelManagementModule,
     TaquillaPosModule,
     LayoutManagementModule,

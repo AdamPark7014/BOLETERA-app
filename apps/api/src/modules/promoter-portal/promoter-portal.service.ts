@@ -1,0 +1,463 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { OrderStatus, Prisma, SalesChannel, TicketStatus } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../../common/audit.service';
+
+/** Quien pide: lo que deja JwtStrategy en `req.user`. */
+export type PortalActor = { sub: string; role: string; organizationId?: string | null };
+
+const SOLD: TicketStatus[] = [TicketStatus.SOLD, TicketStatus.USED, TicketStatus.TRANSFERRED];
+const TZ = 'America/Mexico_City';
+/** Dinero de boletos: órdenes completadas y pagadas. Las cortesías cuentan como boletos, no como venta. */
+const PAID = { status: OrderStatus.COMPLETED, channel: { not: SalesChannel.COURTESY } } as const;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function money(v: Prisma.Decimal | number | null | undefined): number {
+  if (v == null) return 0;
+  return Math.round(Number(v) * 100) / 100;
+}
+
+/** Contraseña legible para dictarla: sin 0/O ni 1/l. */
+export function generatePassword(length = 12): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const bytes = randomBytes(length);
+  let out = '';
+  for (let i = 0; i < length; i++) out += alphabet[bytes[i]! % alphabet.length];
+  return out;
+}
+
+/**
+ * Portal del promotor y alta de promotores por evento (regla de Adam, 12-12-2026).
+ * El promotor ve solo los eventos que le dieron (EventPromoterAccess) y nunca el cargo por servicio ni la comisión:
+ * esos van en `internal`, que solo se arma para el equipo de la boletera.
+ */
+@Injectable()
+export class PromoterPortalService {
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService
+  ) {}
+
+  private isPromoter(actor: PortalActor) {
+    return actor.role === 'PROMOTER';
+  }
+
+  /** El evento, si quien pide puede verlo. 404 para no revelar si existe. */
+  async eventFor(actor: PortalActor, eventId: string) {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        image: true,
+        status: true,
+        startsAt: true,
+        organizationId: true,
+        venue: { select: { name: true, city: true } },
+      },
+    });
+    if (!event) throw new NotFoundException('Evento no encontrado');
+    if (this.isPromoter(actor)) {
+      const access = await this.prisma.eventPromoterAccess.findUnique({
+        where: { eventId_userId: { eventId, userId: actor.sub } },
+        select: { revokedAt: true },
+      });
+      if (!access || access.revokedAt) throw new NotFoundException('Evento no encontrado');
+      return event;
+    }
+    if (actor.role !== 'SUPER_ADMIN' && event.organizationId !== actor.organizationId) {
+      throw new NotFoundException('Evento no encontrado');
+    }
+    return event;
+  }
+
+  async listEvents(actor: PortalActor) {
+    const where: Prisma.EventWhereInput = this.isPromoter(actor)
+      ? { promoterAccess: { some: { userId: actor.sub, revokedAt: null } } }
+      : actor.role === 'SUPER_ADMIN'
+        ? {}
+        : { organizationId: actor.organizationId ?? '__sin_organizacion__' };
+    const events = await this.prisma.event.findMany({
+      where,
+      orderBy: { startsAt: 'asc' },
+      take: 200,
+      select: {
+        id: true,
+        title: true,
+        image: true,
+        status: true,
+        startsAt: true,
+        venue: { select: { name: true, city: true } },
+        offers: { select: { totalQuantity: true, soldQuantity: true } },
+      },
+    });
+    return events.map(({ offers, ...e }) => ({
+      ...e,
+      capacity: offers.reduce((n, o) => n + o.totalQuantity, 0),
+      sold: offers.reduce((n, o) => n + o.soldQuantity, 0),
+    }));
+  }
+
+  async summary(actor: PortalActor, eventId: string) {
+    const event = await this.eventFor(actor, eventId);
+    const [offers, ticketGroups, itemGroups, orderAgg, daily, checkedIn, lastHour] =
+      await Promise.all([
+        this.prisma.offer.findMany({
+          where: { eventId },
+          orderBy: { basePrice: 'asc' },
+          select: {
+            id: true,
+            name: true,
+            zone: true,
+            basePrice: true,
+            totalQuantity: true,
+            soldQuantity: true,
+            remainingQuantity: true,
+            holdQuantity: true,
+          },
+        }),
+        this.prisma.ticket.groupBy({
+          by: ['offerId', 'status'],
+          where: { eventId },
+          _count: { _all: true },
+        }),
+        this.prisma.orderItem.groupBy({
+          by: ['offerId'],
+          where: { order: { ...PAID, eventId } },
+          _sum: { subtotal: true, quantity: true },
+        }),
+        this.prisma.order.aggregate({
+          where: { ...PAID, eventId },
+          _count: { _all: true },
+          _sum: {
+            subtotal: true,
+            discountAmount: true,
+            fees: true,
+            commissionAmount: true,
+            taxAmount: true,
+            totalAmount: true,
+          },
+        }),
+        this.prisma.$queryRaw<
+          Array<{ day: Date; orders: bigint; tickets: bigint; revenue: unknown }>
+        >`
+          SELECT date_trunc('day', o."completedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${TZ}) AS day,
+                 COUNT(DISTINCT o.id) AS orders,
+                 COALESCE(SUM(i.quantity), 0) AS tickets,
+                 COALESCE(SUM(i.subtotal), 0) AS revenue
+          FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id
+          WHERE o."eventId" = ${eventId} AND o.status = 'COMPLETED' AND o."completedAt" IS NOT NULL
+            AND o.channel <> 'COURTESY'
+            AND o."completedAt" > now() - interval '60 days'
+          GROUP BY 1 ORDER BY 1`,
+        this.prisma.ticket.count({ where: { eventId, checkedInAt: { not: null } } }),
+        this.prisma.ticket.count({
+          where: { eventId, checkedInAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
+        }),
+      ]);
+
+    // Con mapa de butacas el boleto es la verdad; en admisión general cuentan los números de la oferta.
+    const ticketsBy = new Map<string, { total: number; sold: number; held: number }>();
+    for (const g of ticketGroups) {
+      const row = ticketsBy.get(g.offerId) ?? { total: 0, sold: 0, held: 0 };
+      row.total += g._count._all;
+      if (SOLD.includes(g.status)) row.sold += g._count._all;
+      if (g.status === TicketStatus.HELD) row.held += g._count._all;
+      ticketsBy.set(g.offerId, row);
+    }
+    const revenueBy = new Map(itemGroups.map((g) => [g.offerId, money(g._sum.subtotal)]));
+
+    const zones = offers.map((o) => {
+      const t = ticketsBy.get(o.id);
+      const capacity = t && t.total > 0 ? t.total : o.totalQuantity;
+      const sold = t && t.total > 0 ? t.sold : o.soldQuantity;
+      const held = t && t.total > 0 ? t.held : o.holdQuantity;
+      return {
+        offerId: o.id,
+        name: o.name || o.zone,
+        price: money(o.basePrice),
+        capacity,
+        sold,
+        held,
+        available: Math.max(0, capacity - sold - held),
+        revenue: revenueBy.get(o.id) ?? 0,
+        // Lo vendido a precio de lista: incluye taquilla y ventas fuera de línea que no pasan por una orden en línea.
+        soldValue: money(sold * Number(o.basePrice)),
+      };
+    });
+
+    const capacity = zones.reduce((n, z) => n + z.capacity, 0);
+    const sold = zones.reduce((n, z) => n + z.sold, 0);
+    const held = zones.reduce((n, z) => n + z.held, 0);
+    const ticketRevenue = money(
+      Number(orderAgg._sum.subtotal ?? 0) - Number(orderAgg._sum.discountAmount ?? 0)
+    );
+
+    const result = {
+      event: {
+        id: event.id,
+        title: event.title,
+        slug: event.slug,
+        image: event.image,
+        status: event.status,
+        startsAt: event.startsAt,
+        venue: event.venue,
+      },
+      totals: {
+        capacity,
+        sold,
+        held,
+        available: Math.max(0, capacity - sold - held),
+        orders: orderAgg._count._all,
+        ticketRevenue,
+        soldValue: money(zones.reduce((n, z) => n + z.soldValue, 0)),
+        checkedIn,
+        checkedInLastHour: lastHour,
+      },
+      zones,
+      daily: daily.map((d) => ({
+        day: d.day.toISOString().slice(0, 10),
+        orders: Number(d.orders),
+        tickets: Number(d.tickets),
+        revenue: money(Number(d.revenue)),
+      })),
+    };
+    if (this.isPromoter(actor)) return result;
+    return {
+      ...result,
+      // Solo el equipo de la boletera: lo que pagó el público, el cargo por servicio y nuestra comisión.
+      internal: {
+        collected: money(orderAgg._sum.totalAmount),
+        serviceFees: money(orderAgg._sum.fees),
+        commission: money(orderAgg._sum.commissionAmount),
+        tax: money(orderAgg._sum.taxAmount),
+        discounts: money(orderAgg._sum.discountAmount),
+        ticketRevenue,
+        ourMargin: money(
+          Number(orderAgg._sum.fees ?? 0) + Number(orderAgg._sum.commissionAmount ?? 0)
+        ),
+        promoterNet: money(ticketRevenue - Number(orderAgg._sum.commissionAmount ?? 0)),
+      },
+    };
+  }
+
+  /** Ventas por orden, sin cargo por servicio ni comisión (es lo que el promotor puede bajar). */
+  async salesCsv(actor: PortalActor, eventId: string): Promise<string> {
+    await this.eventFor(actor, eventId);
+    const orders = await this.prisma.order.findMany({
+      where: { eventId, status: OrderStatus.COMPLETED },
+      orderBy: { completedAt: 'asc' },
+      take: 50_000,
+      select: {
+        publicId: true,
+        completedAt: true,
+        channel: true,
+        items: {
+          select: { quantity: true, subtotal: true, offer: { select: { name: true, zone: true } } },
+        },
+      },
+    });
+    const esc = (v: string | number) => {
+      let s = String(v);
+      // Una celda que empieza con = + - @ se abriría como fórmula en Excel: se neutraliza con un apóstrofo.
+      if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = ['Orden,Fecha (hora de México),Zona,Boletos,Importe de boletos'];
+    const fmt = new Intl.DateTimeFormat('es-MX', {
+      timeZone: TZ,
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+    for (const o of orders) {
+      for (const it of o.items) {
+        lines.push(
+          [
+            o.publicId,
+            o.completedAt ? fmt.format(o.completedAt) : '',
+            (it.offer?.name || it.offer?.zone || '') +
+              (o.channel === SalesChannel.COURTESY ? ' (cortesía)' : ''),
+            it.quantity,
+            (o.channel === SalesChannel.COURTESY ? 0 : money(it.subtotal)).toFixed(2),
+          ]
+            .map(esc)
+            .join(',')
+        );
+      }
+    }
+    return lines.join('\n') + '\n';
+  }
+
+  // ------------------------------------------------------------------ alta de promotores (admin)
+
+  private async adminEvent(actor: PortalActor, eventId: string) {
+    if (this.isPromoter(actor)) throw new ForbiddenException();
+    return this.eventFor(actor, eventId);
+  }
+
+  async listPromoters(actor: PortalActor, eventId: string) {
+    await this.adminEvent(actor, eventId);
+    const rows = await this.prisma.eventPromoterAccess.findMany({
+      where: { eventId },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        createdAt: true,
+        revokedAt: true,
+        user: {
+          select: { id: true, email: true, firstName: true, lastName: true, lastLogin: true },
+        },
+      },
+    });
+    return rows.map((r) => ({ ...r.user, grantedAt: r.createdAt, revokedAt: r.revokedAt }));
+  }
+
+  async createPromoter(actor: PortalActor, eventId: string, body: Record<string, unknown>) {
+    const event = await this.adminEvent(actor, eventId);
+    const email = String(body.email ?? '')
+      .trim()
+      .toLowerCase();
+    const firstName = String(body.firstName ?? '').trim();
+    const lastName = String(body.lastName ?? '').trim();
+    const given = typeof body.password === 'string' ? body.password : '';
+    if (!EMAIL.test(email)) throw new BadRequestException('Escribe un correo válido');
+    if (firstName.length < 2) throw new BadRequestException('Escribe el nombre del promotor');
+    if (given && given.length < 10) {
+      throw new BadRequestException('La contraseña debe tener al menos 10 caracteres');
+    }
+
+    // Todo o nada: si falla el acceso no queda una cuenta suelta sin contraseña conocida.
+    const { userId, password, newAccount } = await this.prisma
+      .$transaction(async (tx) => {
+        const existing = await tx.user.findUnique({
+          where: { email },
+          select: { id: true, role: true, organizationId: true },
+        });
+        let id: string;
+        let pass: string | null = null;
+        if (existing) {
+          // Nunca se convierte en promotor una cuenta de cliente o de personal: daría acceso a quien no se pidió.
+          if (existing.role !== 'PROMOTER' || existing.organizationId !== event.organizationId) {
+            throw new ConflictException(
+              'Ese correo ya tiene otra cuenta en Black Ticket. Usa otro correo para el promotor.'
+            );
+          }
+          // Una cuenta que se volvió PROMOTER por otra vía (cambio de rol en Equipo) no entra por aquí: solo las que
+          // nacieron en un evento. Así esta pantalla nunca toma ni cambia la contraseña de un cliente o empleado.
+          const born = await tx.eventPromoterAccess.count({ where: { userId: existing.id } });
+          if (born === 0) {
+            throw new ConflictException(
+              'Ese correo ya tiene otra cuenta en Black Ticket. Usa otro correo para el promotor.'
+            );
+          }
+          id = existing.id;
+          await tx.user.update({ where: { id }, data: { active: true } });
+        } else {
+          pass = given || generatePassword();
+          const created = await tx.user.create({
+            data: {
+              email,
+              firstName,
+              lastName,
+              role: 'PROMOTER',
+              organizationId: event.organizationId,
+              password: await bcrypt.hash(pass, 10),
+              provider: 'email',
+              emailVerified: true,
+              emailVerifiedAt: new Date(),
+            },
+            select: { id: true },
+          });
+          id = created.id;
+        }
+        await tx.eventPromoterAccess.upsert({
+          where: { eventId_userId: { eventId, userId: id } },
+          create: { eventId, userId: id, createdById: actor.sub },
+          update: { revokedAt: null },
+        });
+        return { userId: id, password: pass, newAccount: !existing };
+      })
+      .catch((e: unknown) => {
+        // Dos altas con el mismo correo al mismo tiempo: la segunda choca con el correo único.
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+          throw new ConflictException('Ese correo se acaba de registrar. Intenta de nuevo.');
+        }
+        throw e;
+      });
+
+    await this.audit.log({
+      action: 'promoter.access_granted',
+      entityType: 'Event',
+      entityId: eventId,
+      organizationId: event.organizationId,
+      userId: actor.sub,
+      metadata: { promoterUserId: userId, email, newAccount },
+    });
+    // La contraseña sale una sola vez: no se guarda en claro en ningún lado.
+    return { userId, email, password, newAccount };
+  }
+
+  /** Contraseña nueva para un promotor de este evento (la olvidó o hay que cambiarla). Sale una sola vez. */
+  async resetPromoterPassword(actor: PortalActor, eventId: string, userId: string) {
+    const event = await this.adminEvent(actor, eventId);
+    const row = await this.prisma.eventPromoterAccess.findUnique({
+      where: { eventId_userId: { eventId, userId } },
+      select: { id: true, revokedAt: true, user: { select: { email: true, role: true } } },
+    });
+    if (!row || row.revokedAt || row.user.role !== 'PROMOTER') {
+      throw new NotFoundException('Ese promotor no tiene acceso a este evento');
+    }
+    const password = generatePassword();
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { password: await bcrypt.hash(password, 10) },
+    });
+    await this.audit.log({
+      action: 'promoter.password_reset',
+      entityType: 'Event',
+      entityId: eventId,
+      organizationId: event.organizationId,
+      userId: actor.sub,
+      metadata: { promoterUserId: userId },
+    });
+    return { userId, email: row.user.email, password, newAccount: false };
+  }
+
+  async revokePromoter(actor: PortalActor, eventId: string, userId: string) {
+    const event = await this.adminEvent(actor, eventId);
+    const row = await this.prisma.eventPromoterAccess.findUnique({
+      where: { eventId_userId: { eventId, userId } },
+    });
+    if (!row) throw new NotFoundException('Ese promotor no tiene acceso a este evento');
+    // Sin eventos no hay nada que ver: la cuenta se apaga (se reactiva si le vuelven a dar uno). En una sola
+    // transacción serializable para que un alta simultánea en otro evento no deje la cuenta apagada con acceso.
+    await this.prisma.$transaction(
+      async (tx) => {
+        await tx.eventPromoterAccess.update({
+          where: { id: row.id },
+          data: { revokedAt: new Date() },
+        });
+        const still = await tx.eventPromoterAccess.count({ where: { userId, revokedAt: null } });
+        if (still === 0) await tx.user.update({ where: { id: userId }, data: { active: false } });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+    );
+    await this.audit.log({
+      action: 'promoter.access_revoked',
+      entityType: 'Event',
+      entityId: eventId,
+      organizationId: event.organizationId,
+      userId: actor.sub,
+      metadata: { promoterUserId: userId },
+    });
+    return { ok: true };
+  }
+}

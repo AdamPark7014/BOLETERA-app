@@ -1146,6 +1146,15 @@ exports.Prisma.PricingRecommendationScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.EventPromoterAccessScalarFieldEnum = {
+  id: 'id',
+  eventId: 'eventId',
+  userId: 'userId',
+  createdById: 'createdById',
+  createdAt: 'createdAt',
+  revokedAt: 'revokedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -1583,7 +1592,8 @@ exports.Prisma.ModelName = {
   MembershipBenefitRedemption: 'MembershipBenefitRedemption',
   MembershipCheckout: 'MembershipCheckout',
   ResaleCheckout: 'ResaleCheckout',
-  PricingRecommendation: 'PricingRecommendation'
+  PricingRecommendation: 'PricingRecommendation',
+  EventPromoterAccess: 'EventPromoterAccess'
 };
 
 /**

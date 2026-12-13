@@ -533,6 +533,7 @@ model Event {
   inventoryBlocks        InventoryBlock[]
   buyerTypes             EventBuyerType[]
   artists                EventArtist[]
+  promoterAccess         EventPromoterAccess[]
 
   // Audit
   createdAt DateTime @default(now())
@@ -1078,11 +1079,12 @@ model User {
   // Relations
   orders              Order[]
   reviews             Review[]
-  fraudFlags          FraudFlag[]          @relation("UserFraudFlags")
+  fraudFlags          FraudFlag[]           @relation("UserFraudFlags")
   cart                Cart?
   wishlist            Wishlist[]
   sessions            Session[]
   userPermissions     UserPermission[]
+  promoterAccess      EventPromoterAccess[] @relation("PromoterAccessUser")
   memberships         Membership[]
   membershipCheckouts MembershipCheckout[]
 
@@ -2302,4 +2304,23 @@ model PricingRecommendation {
   @@index([eventId, status])
   @@index([offerId, status])
   @@index([organizationId])
+}
+
+/// Promotor de un evento (regla de Adam 12-12-2026): el admin de la boletera le crea usuario y contraseña desde el
+/// evento y el promotor solo ve ESE evento (ventas, zonas, aforo, entradas y reportes), nunca el margen interno.
+/// Un usuario PROMOTER sin fila aquí no ve ningún evento.
+model EventPromoterAccess {
+  id          String    @id @default(cuid())
+  eventId     String
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation("PromoterAccessUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// Quién lo dio de alta (admin de la boletera).
+  createdById String?
+  createdAt   DateTime  @default(now())
+  /// Acceso quitado: se conserva la fila para la bitácora.
+  revokedAt   DateTime?
+
+  @@unique([eventId, userId])
+  @@index([userId])
 }

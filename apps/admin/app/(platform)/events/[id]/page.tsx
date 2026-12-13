@@ -17,6 +17,8 @@ import { ComplianceSection } from '../_ticket/ComplianceSection';
 import { OnsaleOpsSection } from '../_ticket/OnsaleOpsSection';
 import { PhasesSection } from '../_ticket/PhasesSection';
 import { ZonesSection } from '../_ticket/ZonesSection';
+import { NumbersSection } from '../_ticket/NumbersSection';
+import { PromotersSection } from '../_ticket/PromotersSection';
 import styles from '../_ticket/frame.module.scss';
 
 export default function EventHubPage() {
@@ -112,6 +114,8 @@ function EventBody() {
   }
 
   if (frame.section === 'agenda') return <AgendaSection event={hub.event} />;
+  if (frame.section === 'numeros') return <NumbersSection eventId={id} token={token} />;
+  if (frame.section === 'promotores') return <PromotersSection eventId={id} token={token} />;
   if (frame.section === 'zonas') {
     return (
       <ZonesSection

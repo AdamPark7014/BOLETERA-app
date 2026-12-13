@@ -78,8 +78,11 @@ const BOX_OFFICE_ROLES: UserRole[] = [
   UserRole.SUPER_ADMIN,
 ];
 
-/** Quién puede regalar inventario. Un invitado anónimo, nunca. */
-const COMP_ROLES: UserRole[] = [...BOX_OFFICE_ROLES, UserRole.PROMOTER];
+/**
+ * Quién puede regalar inventario. Un invitado anónimo, nunca. El promotor tampoco (regla de Adam, 12-12-2026): solo
+ * ve su evento desde su portal; las cortesías las emite el equipo de la boletera.
+ */
+const COMP_ROLES: UserRole[] = [...BOX_OFFICE_ROLES];
 
 /** Comisión de respaldo si la organización no la tiene configurada. */
 const DEFAULT_COMMISSION_RATE = 0.15;
@@ -262,6 +265,16 @@ export class OrdersService {
 
     const compRequested = dto.isComp === true || (dto.paymentMethod ?? '').toUpperCase() === 'COMP';
     if (compRequested && dto.untrustedRequest && !(actor && COMP_ROLES.includes(actor.role))) {
+      throw new ForbiddenException('Solo el personal autorizado puede emitir cortesías');
+    }
+    // Una cortesía solo en eventos de la organización de quien la emite (súper admin, cualquiera).
+    if (
+      compRequested &&
+      dto.untrustedRequest &&
+      actor &&
+      actor.role !== UserRole.SUPER_ADMIN &&
+      actor.organizationId !== event.organizationId
+    ) {
       throw new ForbiddenException('Solo el personal autorizado puede emitir cortesías');
     }
 
@@ -986,7 +999,7 @@ export class OrdersService {
     if (!userId) return null;
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, role: true, active: true },
+      select: { id: true, email: true, role: true, active: true, organizationId: true },
     });
     return user?.active ? user : null;
   }

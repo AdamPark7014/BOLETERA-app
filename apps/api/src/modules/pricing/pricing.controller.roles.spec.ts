@@ -50,8 +50,12 @@ describe('PricingController · roles de escritura de precios', () => {
     expect(guard.canActivate(contextFor(handler, 'SUPER_ADMIN'))).toBe(true);
   });
 
-  it.each(READ_HANDLERS)('%s: PROMOTER y VENUE_MANAGER siguen consultando', (handler) => {
-    expect(guard.canActivate(contextFor(handler, 'PROMOTER'))).toBe(true);
+  it.each(READ_HANDLERS)('%s: VENUE_MANAGER sigue consultando', (handler) => {
     expect(guard.canActivate(contextFor(handler, 'VENUE_MANAGER'))).toBe(true);
+  });
+
+  // Regla de Adam (12-12-2026): el promotor solo ve su evento desde su portal; ya no consulta precios del admin.
+  it.each(READ_HANDLERS)('%s: PROMOTER ya no entra (solo su portal)', (handler) => {
+    expect(guard.canActivate(contextFor(handler, 'PROMOTER'))).toBe(false);
   });
 });

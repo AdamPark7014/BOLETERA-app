@@ -363,6 +363,13 @@ export type ResaleCheckout = $Result.DefaultSelection<Prisma.$ResaleCheckoutPayl
  * Al aplicar se escribe `Offer.basePrice` y una fila de `DynamicPrice` como historial.
  */
 export type PricingRecommendation = $Result.DefaultSelection<Prisma.$PricingRecommendationPayload>
+/**
+ * Model EventPromoterAccess
+ * Promotor de un evento (regla de Adam 12-12-2026): el admin de la boletera le crea usuario y contraseña desde el
+ * evento y el promotor solo ve ESE evento (ventas, zonas, aforo, entradas y reportes), nunca el margen interno.
+ * Un usuario PROMOTER sin fila aquí no ve ningún evento.
+ */
+export type EventPromoterAccess = $Result.DefaultSelection<Prisma.$EventPromoterAccessPayload>
 
 /**
  * Enums
@@ -1743,6 +1750,16 @@ export class PrismaClient<
     * ```
     */
   get pricingRecommendation(): Prisma.PricingRecommendationDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.eventPromoterAccess`: Exposes CRUD operations for the **EventPromoterAccess** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more EventPromoterAccesses
+    * const eventPromoterAccesses = await prisma.eventPromoterAccess.findMany()
+    * ```
+    */
+  get eventPromoterAccess(): Prisma.EventPromoterAccessDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -2247,7 +2264,8 @@ export namespace Prisma {
     MembershipBenefitRedemption: 'MembershipBenefitRedemption',
     MembershipCheckout: 'MembershipCheckout',
     ResaleCheckout: 'ResaleCheckout',
-    PricingRecommendation: 'PricingRecommendation'
+    PricingRecommendation: 'PricingRecommendation',
+    EventPromoterAccess: 'EventPromoterAccess'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -2266,7 +2284,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation"
+      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -7006,6 +7024,80 @@ export namespace Prisma {
           }
         }
       }
+      EventPromoterAccess: {
+        payload: Prisma.$EventPromoterAccessPayload<ExtArgs>
+        fields: Prisma.EventPromoterAccessFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.EventPromoterAccessFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.EventPromoterAccessFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload>
+          }
+          findFirst: {
+            args: Prisma.EventPromoterAccessFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.EventPromoterAccessFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload>
+          }
+          findMany: {
+            args: Prisma.EventPromoterAccessFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload>[]
+          }
+          create: {
+            args: Prisma.EventPromoterAccessCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload>
+          }
+          createMany: {
+            args: Prisma.EventPromoterAccessCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.EventPromoterAccessCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload>[]
+          }
+          delete: {
+            args: Prisma.EventPromoterAccessDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload>
+          }
+          update: {
+            args: Prisma.EventPromoterAccessUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload>
+          }
+          deleteMany: {
+            args: Prisma.EventPromoterAccessDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.EventPromoterAccessUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.EventPromoterAccessUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload>[]
+          }
+          upsert: {
+            args: Prisma.EventPromoterAccessUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventPromoterAccessPayload>
+          }
+          aggregate: {
+            args: Prisma.EventPromoterAccessAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateEventPromoterAccess>
+          }
+          groupBy: {
+            args: Prisma.EventPromoterAccessGroupByArgs<ExtArgs>
+            result: $Utils.Optional<EventPromoterAccessGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.EventPromoterAccessCountArgs<ExtArgs>
+            result: $Utils.Optional<EventPromoterAccessCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -7166,6 +7258,7 @@ export namespace Prisma {
     membershipCheckout?: MembershipCheckoutOmit
     resaleCheckout?: ResaleCheckoutOmit
     pricingRecommendation?: PricingRecommendationOmit
+    eventPromoterAccess?: EventPromoterAccessOmit
   }
 
   /* Types for Logging */
@@ -7676,6 +7769,7 @@ export namespace Prisma {
     inventoryBlocks: number
     buyerTypes: number
     artists: number
+    promoterAccess: number
   }
 
   export type EventCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -7694,6 +7788,7 @@ export namespace Prisma {
     inventoryBlocks?: boolean | EventCountOutputTypeCountInventoryBlocksArgs
     buyerTypes?: boolean | EventCountOutputTypeCountBuyerTypesArgs
     artists?: boolean | EventCountOutputTypeCountArtistsArgs
+    promoterAccess?: boolean | EventCountOutputTypeCountPromoterAccessArgs
   }
 
   // Custom InputTypes
@@ -7810,6 +7905,13 @@ export namespace Prisma {
    */
   export type EventCountOutputTypeCountArtistsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: EventArtistWhereInput
+  }
+
+  /**
+   * EventCountOutputType without action
+   */
+  export type EventCountOutputTypeCountPromoterAccessArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: EventPromoterAccessWhereInput
   }
 
 
@@ -8153,6 +8255,7 @@ export namespace Prisma {
     wishlist: number
     sessions: number
     userPermissions: number
+    promoterAccess: number
     memberships: number
     membershipCheckouts: number
   }
@@ -8164,6 +8267,7 @@ export namespace Prisma {
     wishlist?: boolean | UserCountOutputTypeCountWishlistArgs
     sessions?: boolean | UserCountOutputTypeCountSessionsArgs
     userPermissions?: boolean | UserCountOutputTypeCountUserPermissionsArgs
+    promoterAccess?: boolean | UserCountOutputTypeCountPromoterAccessArgs
     memberships?: boolean | UserCountOutputTypeCountMembershipsArgs
     membershipCheckouts?: boolean | UserCountOutputTypeCountMembershipCheckoutsArgs
   }
@@ -8219,6 +8323,13 @@ export namespace Prisma {
    */
   export type UserCountOutputTypeCountUserPermissionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: UserPermissionWhereInput
+  }
+
+  /**
+   * UserCountOutputType without action
+   */
+  export type UserCountOutputTypeCountPromoterAccessArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: EventPromoterAccessWhereInput
   }
 
   /**
@@ -28877,6 +28988,7 @@ export namespace Prisma {
     inventoryBlocks?: boolean | Event$inventoryBlocksArgs<ExtArgs>
     buyerTypes?: boolean | Event$buyerTypesArgs<ExtArgs>
     artists?: boolean | Event$artistsArgs<ExtArgs>
+    promoterAccess?: boolean | Event$promoterAccessArgs<ExtArgs>
     _count?: boolean | EventCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["event"]>
 
@@ -29051,6 +29163,7 @@ export namespace Prisma {
     inventoryBlocks?: boolean | Event$inventoryBlocksArgs<ExtArgs>
     buyerTypes?: boolean | Event$buyerTypesArgs<ExtArgs>
     artists?: boolean | Event$artistsArgs<ExtArgs>
+    promoterAccess?: boolean | Event$promoterAccessArgs<ExtArgs>
     _count?: boolean | EventCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type EventIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -29086,6 +29199,7 @@ export namespace Prisma {
       inventoryBlocks: Prisma.$InventoryBlockPayload<ExtArgs>[]
       buyerTypes: Prisma.$EventBuyerTypePayload<ExtArgs>[]
       artists: Prisma.$EventArtistPayload<ExtArgs>[]
+      promoterAccess: Prisma.$EventPromoterAccessPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -29569,6 +29683,7 @@ export namespace Prisma {
     inventoryBlocks<T extends Event$inventoryBlocksArgs<ExtArgs> = {}>(args?: Subset<T, Event$inventoryBlocksArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$InventoryBlockPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     buyerTypes<T extends Event$buyerTypesArgs<ExtArgs> = {}>(args?: Subset<T, Event$buyerTypesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventBuyerTypePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     artists<T extends Event$artistsArgs<ExtArgs> = {}>(args?: Subset<T, Event$artistsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventArtistPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    promoterAccess<T extends Event$promoterAccessArgs<ExtArgs> = {}>(args?: Subset<T, Event$promoterAccessArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -30434,6 +30549,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: EventArtistScalarFieldEnum | EventArtistScalarFieldEnum[]
+  }
+
+  /**
+   * Event.promoterAccess
+   */
+  export type Event$promoterAccessArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    where?: EventPromoterAccessWhereInput
+    orderBy?: EventPromoterAccessOrderByWithRelationInput | EventPromoterAccessOrderByWithRelationInput[]
+    cursor?: EventPromoterAccessWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: EventPromoterAccessScalarFieldEnum | EventPromoterAccessScalarFieldEnum[]
   }
 
   /**
@@ -46202,6 +46341,7 @@ export namespace Prisma {
     wishlist?: boolean | User$wishlistArgs<ExtArgs>
     sessions?: boolean | User$sessionsArgs<ExtArgs>
     userPermissions?: boolean | User$userPermissionsArgs<ExtArgs>
+    promoterAccess?: boolean | User$promoterAccessArgs<ExtArgs>
     memberships?: boolean | User$membershipsArgs<ExtArgs>
     membershipCheckouts?: boolean | User$membershipCheckoutsArgs<ExtArgs>
     _count?: boolean | UserCountOutputTypeDefaultArgs<ExtArgs>
@@ -46300,6 +46440,7 @@ export namespace Prisma {
     wishlist?: boolean | User$wishlistArgs<ExtArgs>
     sessions?: boolean | User$sessionsArgs<ExtArgs>
     userPermissions?: boolean | User$userPermissionsArgs<ExtArgs>
+    promoterAccess?: boolean | User$promoterAccessArgs<ExtArgs>
     memberships?: boolean | User$membershipsArgs<ExtArgs>
     membershipCheckouts?: boolean | User$membershipCheckoutsArgs<ExtArgs>
     _count?: boolean | UserCountOutputTypeDefaultArgs<ExtArgs>
@@ -46322,6 +46463,7 @@ export namespace Prisma {
       wishlist: Prisma.$WishlistPayload<ExtArgs>[]
       sessions: Prisma.$SessionPayload<ExtArgs>[]
       userPermissions: Prisma.$UserPermissionPayload<ExtArgs>[]
+      promoterAccess: Prisma.$EventPromoterAccessPayload<ExtArgs>[]
       memberships: Prisma.$MembershipPayload<ExtArgs>[]
       membershipCheckouts: Prisma.$MembershipCheckoutPayload<ExtArgs>[]
     }
@@ -46758,6 +46900,7 @@ export namespace Prisma {
     wishlist<T extends User$wishlistArgs<ExtArgs> = {}>(args?: Subset<T, User$wishlistArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$WishlistPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     sessions<T extends User$sessionsArgs<ExtArgs> = {}>(args?: Subset<T, User$sessionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SessionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     userPermissions<T extends User$userPermissionsArgs<ExtArgs> = {}>(args?: Subset<T, User$userPermissionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserPermissionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    promoterAccess<T extends User$promoterAccessArgs<ExtArgs> = {}>(args?: Subset<T, User$promoterAccessArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     memberships<T extends User$membershipsArgs<ExtArgs> = {}>(args?: Subset<T, User$membershipsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MembershipPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     membershipCheckouts<T extends User$membershipCheckoutsArgs<ExtArgs> = {}>(args?: Subset<T, User$membershipCheckoutsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MembershipCheckoutPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
@@ -47388,6 +47531,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: UserPermissionScalarFieldEnum | UserPermissionScalarFieldEnum[]
+  }
+
+  /**
+   * User.promoterAccess
+   */
+  export type User$promoterAccessArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    where?: EventPromoterAccessWhereInput
+    orderBy?: EventPromoterAccessOrderByWithRelationInput | EventPromoterAccessOrderByWithRelationInput[]
+    cursor?: EventPromoterAccessWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: EventPromoterAccessScalarFieldEnum | EventPromoterAccessScalarFieldEnum[]
   }
 
   /**
@@ -87510,6 +87677,1091 @@ export namespace Prisma {
 
 
   /**
+   * Model EventPromoterAccess
+   */
+
+  export type AggregateEventPromoterAccess = {
+    _count: EventPromoterAccessCountAggregateOutputType | null
+    _min: EventPromoterAccessMinAggregateOutputType | null
+    _max: EventPromoterAccessMaxAggregateOutputType | null
+  }
+
+  export type EventPromoterAccessMinAggregateOutputType = {
+    id: string | null
+    eventId: string | null
+    userId: string | null
+    createdById: string | null
+    createdAt: Date | null
+    revokedAt: Date | null
+  }
+
+  export type EventPromoterAccessMaxAggregateOutputType = {
+    id: string | null
+    eventId: string | null
+    userId: string | null
+    createdById: string | null
+    createdAt: Date | null
+    revokedAt: Date | null
+  }
+
+  export type EventPromoterAccessCountAggregateOutputType = {
+    id: number
+    eventId: number
+    userId: number
+    createdById: number
+    createdAt: number
+    revokedAt: number
+    _all: number
+  }
+
+
+  export type EventPromoterAccessMinAggregateInputType = {
+    id?: true
+    eventId?: true
+    userId?: true
+    createdById?: true
+    createdAt?: true
+    revokedAt?: true
+  }
+
+  export type EventPromoterAccessMaxAggregateInputType = {
+    id?: true
+    eventId?: true
+    userId?: true
+    createdById?: true
+    createdAt?: true
+    revokedAt?: true
+  }
+
+  export type EventPromoterAccessCountAggregateInputType = {
+    id?: true
+    eventId?: true
+    userId?: true
+    createdById?: true
+    createdAt?: true
+    revokedAt?: true
+    _all?: true
+  }
+
+  export type EventPromoterAccessAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which EventPromoterAccess to aggregate.
+     */
+    where?: EventPromoterAccessWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EventPromoterAccesses to fetch.
+     */
+    orderBy?: EventPromoterAccessOrderByWithRelationInput | EventPromoterAccessOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: EventPromoterAccessWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EventPromoterAccesses from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EventPromoterAccesses.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned EventPromoterAccesses
+    **/
+    _count?: true | EventPromoterAccessCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: EventPromoterAccessMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: EventPromoterAccessMaxAggregateInputType
+  }
+
+  export type GetEventPromoterAccessAggregateType<T extends EventPromoterAccessAggregateArgs> = {
+        [P in keyof T & keyof AggregateEventPromoterAccess]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateEventPromoterAccess[P]>
+      : GetScalarType<T[P], AggregateEventPromoterAccess[P]>
+  }
+
+
+
+
+  export type EventPromoterAccessGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: EventPromoterAccessWhereInput
+    orderBy?: EventPromoterAccessOrderByWithAggregationInput | EventPromoterAccessOrderByWithAggregationInput[]
+    by: EventPromoterAccessScalarFieldEnum[] | EventPromoterAccessScalarFieldEnum
+    having?: EventPromoterAccessScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: EventPromoterAccessCountAggregateInputType | true
+    _min?: EventPromoterAccessMinAggregateInputType
+    _max?: EventPromoterAccessMaxAggregateInputType
+  }
+
+  export type EventPromoterAccessGroupByOutputType = {
+    id: string
+    eventId: string
+    userId: string
+    createdById: string | null
+    createdAt: Date
+    revokedAt: Date | null
+    _count: EventPromoterAccessCountAggregateOutputType | null
+    _min: EventPromoterAccessMinAggregateOutputType | null
+    _max: EventPromoterAccessMaxAggregateOutputType | null
+  }
+
+  type GetEventPromoterAccessGroupByPayload<T extends EventPromoterAccessGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<EventPromoterAccessGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof EventPromoterAccessGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], EventPromoterAccessGroupByOutputType[P]>
+            : GetScalarType<T[P], EventPromoterAccessGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type EventPromoterAccessSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    eventId?: boolean
+    userId?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    revokedAt?: boolean
+    event?: boolean | EventDefaultArgs<ExtArgs>
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["eventPromoterAccess"]>
+
+  export type EventPromoterAccessSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    eventId?: boolean
+    userId?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    revokedAt?: boolean
+    event?: boolean | EventDefaultArgs<ExtArgs>
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["eventPromoterAccess"]>
+
+  export type EventPromoterAccessSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    eventId?: boolean
+    userId?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    revokedAt?: boolean
+    event?: boolean | EventDefaultArgs<ExtArgs>
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["eventPromoterAccess"]>
+
+  export type EventPromoterAccessSelectScalar = {
+    id?: boolean
+    eventId?: boolean
+    userId?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    revokedAt?: boolean
+  }
+
+  export type EventPromoterAccessOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "eventId" | "userId" | "createdById" | "createdAt" | "revokedAt", ExtArgs["result"]["eventPromoterAccess"]>
+  export type EventPromoterAccessInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    event?: boolean | EventDefaultArgs<ExtArgs>
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type EventPromoterAccessIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    event?: boolean | EventDefaultArgs<ExtArgs>
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type EventPromoterAccessIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    event?: boolean | EventDefaultArgs<ExtArgs>
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+
+  export type $EventPromoterAccessPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "EventPromoterAccess"
+    objects: {
+      event: Prisma.$EventPayload<ExtArgs>
+      user: Prisma.$UserPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      eventId: string
+      userId: string
+      /**
+       * Quién lo dio de alta (admin de la boletera).
+       */
+      createdById: string | null
+      createdAt: Date
+      /**
+       * Acceso quitado: se conserva la fila para la bitácora.
+       */
+      revokedAt: Date | null
+    }, ExtArgs["result"]["eventPromoterAccess"]>
+    composites: {}
+  }
+
+  type EventPromoterAccessGetPayload<S extends boolean | null | undefined | EventPromoterAccessDefaultArgs> = $Result.GetResult<Prisma.$EventPromoterAccessPayload, S>
+
+  type EventPromoterAccessCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<EventPromoterAccessFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: EventPromoterAccessCountAggregateInputType | true
+    }
+
+  export interface EventPromoterAccessDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['EventPromoterAccess'], meta: { name: 'EventPromoterAccess' } }
+    /**
+     * Find zero or one EventPromoterAccess that matches the filter.
+     * @param {EventPromoterAccessFindUniqueArgs} args - Arguments to find a EventPromoterAccess
+     * @example
+     * // Get one EventPromoterAccess
+     * const eventPromoterAccess = await prisma.eventPromoterAccess.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends EventPromoterAccessFindUniqueArgs>(args: SelectSubset<T, EventPromoterAccessFindUniqueArgs<ExtArgs>>): Prisma__EventPromoterAccessClient<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one EventPromoterAccess that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {EventPromoterAccessFindUniqueOrThrowArgs} args - Arguments to find a EventPromoterAccess
+     * @example
+     * // Get one EventPromoterAccess
+     * const eventPromoterAccess = await prisma.eventPromoterAccess.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends EventPromoterAccessFindUniqueOrThrowArgs>(args: SelectSubset<T, EventPromoterAccessFindUniqueOrThrowArgs<ExtArgs>>): Prisma__EventPromoterAccessClient<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first EventPromoterAccess that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventPromoterAccessFindFirstArgs} args - Arguments to find a EventPromoterAccess
+     * @example
+     * // Get one EventPromoterAccess
+     * const eventPromoterAccess = await prisma.eventPromoterAccess.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends EventPromoterAccessFindFirstArgs>(args?: SelectSubset<T, EventPromoterAccessFindFirstArgs<ExtArgs>>): Prisma__EventPromoterAccessClient<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first EventPromoterAccess that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventPromoterAccessFindFirstOrThrowArgs} args - Arguments to find a EventPromoterAccess
+     * @example
+     * // Get one EventPromoterAccess
+     * const eventPromoterAccess = await prisma.eventPromoterAccess.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends EventPromoterAccessFindFirstOrThrowArgs>(args?: SelectSubset<T, EventPromoterAccessFindFirstOrThrowArgs<ExtArgs>>): Prisma__EventPromoterAccessClient<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more EventPromoterAccesses that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventPromoterAccessFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all EventPromoterAccesses
+     * const eventPromoterAccesses = await prisma.eventPromoterAccess.findMany()
+     * 
+     * // Get first 10 EventPromoterAccesses
+     * const eventPromoterAccesses = await prisma.eventPromoterAccess.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const eventPromoterAccessWithIdOnly = await prisma.eventPromoterAccess.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends EventPromoterAccessFindManyArgs>(args?: SelectSubset<T, EventPromoterAccessFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a EventPromoterAccess.
+     * @param {EventPromoterAccessCreateArgs} args - Arguments to create a EventPromoterAccess.
+     * @example
+     * // Create one EventPromoterAccess
+     * const EventPromoterAccess = await prisma.eventPromoterAccess.create({
+     *   data: {
+     *     // ... data to create a EventPromoterAccess
+     *   }
+     * })
+     * 
+     */
+    create<T extends EventPromoterAccessCreateArgs>(args: SelectSubset<T, EventPromoterAccessCreateArgs<ExtArgs>>): Prisma__EventPromoterAccessClient<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many EventPromoterAccesses.
+     * @param {EventPromoterAccessCreateManyArgs} args - Arguments to create many EventPromoterAccesses.
+     * @example
+     * // Create many EventPromoterAccesses
+     * const eventPromoterAccess = await prisma.eventPromoterAccess.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends EventPromoterAccessCreateManyArgs>(args?: SelectSubset<T, EventPromoterAccessCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many EventPromoterAccesses and returns the data saved in the database.
+     * @param {EventPromoterAccessCreateManyAndReturnArgs} args - Arguments to create many EventPromoterAccesses.
+     * @example
+     * // Create many EventPromoterAccesses
+     * const eventPromoterAccess = await prisma.eventPromoterAccess.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many EventPromoterAccesses and only return the `id`
+     * const eventPromoterAccessWithIdOnly = await prisma.eventPromoterAccess.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends EventPromoterAccessCreateManyAndReturnArgs>(args?: SelectSubset<T, EventPromoterAccessCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a EventPromoterAccess.
+     * @param {EventPromoterAccessDeleteArgs} args - Arguments to delete one EventPromoterAccess.
+     * @example
+     * // Delete one EventPromoterAccess
+     * const EventPromoterAccess = await prisma.eventPromoterAccess.delete({
+     *   where: {
+     *     // ... filter to delete one EventPromoterAccess
+     *   }
+     * })
+     * 
+     */
+    delete<T extends EventPromoterAccessDeleteArgs>(args: SelectSubset<T, EventPromoterAccessDeleteArgs<ExtArgs>>): Prisma__EventPromoterAccessClient<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one EventPromoterAccess.
+     * @param {EventPromoterAccessUpdateArgs} args - Arguments to update one EventPromoterAccess.
+     * @example
+     * // Update one EventPromoterAccess
+     * const eventPromoterAccess = await prisma.eventPromoterAccess.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends EventPromoterAccessUpdateArgs>(args: SelectSubset<T, EventPromoterAccessUpdateArgs<ExtArgs>>): Prisma__EventPromoterAccessClient<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more EventPromoterAccesses.
+     * @param {EventPromoterAccessDeleteManyArgs} args - Arguments to filter EventPromoterAccesses to delete.
+     * @example
+     * // Delete a few EventPromoterAccesses
+     * const { count } = await prisma.eventPromoterAccess.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends EventPromoterAccessDeleteManyArgs>(args?: SelectSubset<T, EventPromoterAccessDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more EventPromoterAccesses.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventPromoterAccessUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many EventPromoterAccesses
+     * const eventPromoterAccess = await prisma.eventPromoterAccess.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends EventPromoterAccessUpdateManyArgs>(args: SelectSubset<T, EventPromoterAccessUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more EventPromoterAccesses and returns the data updated in the database.
+     * @param {EventPromoterAccessUpdateManyAndReturnArgs} args - Arguments to update many EventPromoterAccesses.
+     * @example
+     * // Update many EventPromoterAccesses
+     * const eventPromoterAccess = await prisma.eventPromoterAccess.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more EventPromoterAccesses and only return the `id`
+     * const eventPromoterAccessWithIdOnly = await prisma.eventPromoterAccess.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends EventPromoterAccessUpdateManyAndReturnArgs>(args: SelectSubset<T, EventPromoterAccessUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one EventPromoterAccess.
+     * @param {EventPromoterAccessUpsertArgs} args - Arguments to update or create a EventPromoterAccess.
+     * @example
+     * // Update or create a EventPromoterAccess
+     * const eventPromoterAccess = await prisma.eventPromoterAccess.upsert({
+     *   create: {
+     *     // ... data to create a EventPromoterAccess
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the EventPromoterAccess we want to update
+     *   }
+     * })
+     */
+    upsert<T extends EventPromoterAccessUpsertArgs>(args: SelectSubset<T, EventPromoterAccessUpsertArgs<ExtArgs>>): Prisma__EventPromoterAccessClient<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of EventPromoterAccesses.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventPromoterAccessCountArgs} args - Arguments to filter EventPromoterAccesses to count.
+     * @example
+     * // Count the number of EventPromoterAccesses
+     * const count = await prisma.eventPromoterAccess.count({
+     *   where: {
+     *     // ... the filter for the EventPromoterAccesses we want to count
+     *   }
+     * })
+    **/
+    count<T extends EventPromoterAccessCountArgs>(
+      args?: Subset<T, EventPromoterAccessCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], EventPromoterAccessCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a EventPromoterAccess.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventPromoterAccessAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends EventPromoterAccessAggregateArgs>(args: Subset<T, EventPromoterAccessAggregateArgs>): Prisma.PrismaPromise<GetEventPromoterAccessAggregateType<T>>
+
+    /**
+     * Group by EventPromoterAccess.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventPromoterAccessGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends EventPromoterAccessGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: EventPromoterAccessGroupByArgs['orderBy'] }
+        : { orderBy?: EventPromoterAccessGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, EventPromoterAccessGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetEventPromoterAccessGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the EventPromoterAccess model
+   */
+  readonly fields: EventPromoterAccessFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for EventPromoterAccess.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__EventPromoterAccessClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    event<T extends EventDefaultArgs<ExtArgs> = {}>(args?: Subset<T, EventDefaultArgs<ExtArgs>>): Prisma__EventClient<$Result.GetResult<Prisma.$EventPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the EventPromoterAccess model
+   */
+  interface EventPromoterAccessFieldRefs {
+    readonly id: FieldRef<"EventPromoterAccess", 'String'>
+    readonly eventId: FieldRef<"EventPromoterAccess", 'String'>
+    readonly userId: FieldRef<"EventPromoterAccess", 'String'>
+    readonly createdById: FieldRef<"EventPromoterAccess", 'String'>
+    readonly createdAt: FieldRef<"EventPromoterAccess", 'DateTime'>
+    readonly revokedAt: FieldRef<"EventPromoterAccess", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * EventPromoterAccess findUnique
+   */
+  export type EventPromoterAccessFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    /**
+     * Filter, which EventPromoterAccess to fetch.
+     */
+    where: EventPromoterAccessWhereUniqueInput
+  }
+
+  /**
+   * EventPromoterAccess findUniqueOrThrow
+   */
+  export type EventPromoterAccessFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    /**
+     * Filter, which EventPromoterAccess to fetch.
+     */
+    where: EventPromoterAccessWhereUniqueInput
+  }
+
+  /**
+   * EventPromoterAccess findFirst
+   */
+  export type EventPromoterAccessFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    /**
+     * Filter, which EventPromoterAccess to fetch.
+     */
+    where?: EventPromoterAccessWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EventPromoterAccesses to fetch.
+     */
+    orderBy?: EventPromoterAccessOrderByWithRelationInput | EventPromoterAccessOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for EventPromoterAccesses.
+     */
+    cursor?: EventPromoterAccessWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EventPromoterAccesses from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EventPromoterAccesses.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of EventPromoterAccesses.
+     */
+    distinct?: EventPromoterAccessScalarFieldEnum | EventPromoterAccessScalarFieldEnum[]
+  }
+
+  /**
+   * EventPromoterAccess findFirstOrThrow
+   */
+  export type EventPromoterAccessFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    /**
+     * Filter, which EventPromoterAccess to fetch.
+     */
+    where?: EventPromoterAccessWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EventPromoterAccesses to fetch.
+     */
+    orderBy?: EventPromoterAccessOrderByWithRelationInput | EventPromoterAccessOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for EventPromoterAccesses.
+     */
+    cursor?: EventPromoterAccessWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EventPromoterAccesses from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EventPromoterAccesses.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of EventPromoterAccesses.
+     */
+    distinct?: EventPromoterAccessScalarFieldEnum | EventPromoterAccessScalarFieldEnum[]
+  }
+
+  /**
+   * EventPromoterAccess findMany
+   */
+  export type EventPromoterAccessFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    /**
+     * Filter, which EventPromoterAccesses to fetch.
+     */
+    where?: EventPromoterAccessWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EventPromoterAccesses to fetch.
+     */
+    orderBy?: EventPromoterAccessOrderByWithRelationInput | EventPromoterAccessOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing EventPromoterAccesses.
+     */
+    cursor?: EventPromoterAccessWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EventPromoterAccesses from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EventPromoterAccesses.
+     */
+    skip?: number
+    distinct?: EventPromoterAccessScalarFieldEnum | EventPromoterAccessScalarFieldEnum[]
+  }
+
+  /**
+   * EventPromoterAccess create
+   */
+  export type EventPromoterAccessCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    /**
+     * The data needed to create a EventPromoterAccess.
+     */
+    data: XOR<EventPromoterAccessCreateInput, EventPromoterAccessUncheckedCreateInput>
+  }
+
+  /**
+   * EventPromoterAccess createMany
+   */
+  export type EventPromoterAccessCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many EventPromoterAccesses.
+     */
+    data: EventPromoterAccessCreateManyInput | EventPromoterAccessCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * EventPromoterAccess createManyAndReturn
+   */
+  export type EventPromoterAccessCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * The data used to create many EventPromoterAccesses.
+     */
+    data: EventPromoterAccessCreateManyInput | EventPromoterAccessCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * EventPromoterAccess update
+   */
+  export type EventPromoterAccessUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    /**
+     * The data needed to update a EventPromoterAccess.
+     */
+    data: XOR<EventPromoterAccessUpdateInput, EventPromoterAccessUncheckedUpdateInput>
+    /**
+     * Choose, which EventPromoterAccess to update.
+     */
+    where: EventPromoterAccessWhereUniqueInput
+  }
+
+  /**
+   * EventPromoterAccess updateMany
+   */
+  export type EventPromoterAccessUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update EventPromoterAccesses.
+     */
+    data: XOR<EventPromoterAccessUpdateManyMutationInput, EventPromoterAccessUncheckedUpdateManyInput>
+    /**
+     * Filter which EventPromoterAccesses to update
+     */
+    where?: EventPromoterAccessWhereInput
+    /**
+     * Limit how many EventPromoterAccesses to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * EventPromoterAccess updateManyAndReturn
+   */
+  export type EventPromoterAccessUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * The data used to update EventPromoterAccesses.
+     */
+    data: XOR<EventPromoterAccessUpdateManyMutationInput, EventPromoterAccessUncheckedUpdateManyInput>
+    /**
+     * Filter which EventPromoterAccesses to update
+     */
+    where?: EventPromoterAccessWhereInput
+    /**
+     * Limit how many EventPromoterAccesses to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * EventPromoterAccess upsert
+   */
+  export type EventPromoterAccessUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    /**
+     * The filter to search for the EventPromoterAccess to update in case it exists.
+     */
+    where: EventPromoterAccessWhereUniqueInput
+    /**
+     * In case the EventPromoterAccess found by the `where` argument doesn't exist, create a new EventPromoterAccess with this data.
+     */
+    create: XOR<EventPromoterAccessCreateInput, EventPromoterAccessUncheckedCreateInput>
+    /**
+     * In case the EventPromoterAccess was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<EventPromoterAccessUpdateInput, EventPromoterAccessUncheckedUpdateInput>
+  }
+
+  /**
+   * EventPromoterAccess delete
+   */
+  export type EventPromoterAccessDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+    /**
+     * Filter which EventPromoterAccess to delete.
+     */
+    where: EventPromoterAccessWhereUniqueInput
+  }
+
+  /**
+   * EventPromoterAccess deleteMany
+   */
+  export type EventPromoterAccessDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which EventPromoterAccesses to delete
+     */
+    where?: EventPromoterAccessWhereInput
+    /**
+     * Limit how many EventPromoterAccesses to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * EventPromoterAccess without action
+   */
+  export type EventPromoterAccessDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventPromoterAccess
+     */
+    select?: EventPromoterAccessSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventPromoterAccess
+     */
+    omit?: EventPromoterAccessOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventPromoterAccessInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -88738,6 +89990,18 @@ export namespace Prisma {
   };
 
   export type PricingRecommendationScalarFieldEnum = (typeof PricingRecommendationScalarFieldEnum)[keyof typeof PricingRecommendationScalarFieldEnum]
+
+
+  export const EventPromoterAccessScalarFieldEnum: {
+    id: 'id',
+    eventId: 'eventId',
+    userId: 'userId',
+    createdById: 'createdById',
+    createdAt: 'createdAt',
+    revokedAt: 'revokedAt'
+  };
+
+  export type EventPromoterAccessScalarFieldEnum = (typeof EventPromoterAccessScalarFieldEnum)[keyof typeof EventPromoterAccessScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -91131,6 +92395,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockListRelationFilter
     buyerTypes?: EventBuyerTypeListRelationFilter
     artists?: EventArtistListRelationFilter
+    promoterAccess?: EventPromoterAccessListRelationFilter
   }
 
   export type EventOrderByWithRelationInput = {
@@ -91198,6 +92463,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockOrderByRelationAggregateInput
     buyerTypes?: EventBuyerTypeOrderByRelationAggregateInput
     artists?: EventArtistOrderByRelationAggregateInput
+    promoterAccess?: EventPromoterAccessOrderByRelationAggregateInput
   }
 
   export type EventWhereUniqueInput = Prisma.AtLeast<{
@@ -91268,6 +92534,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockListRelationFilter
     buyerTypes?: EventBuyerTypeListRelationFilter
     artists?: EventArtistListRelationFilter
+    promoterAccess?: EventPromoterAccessListRelationFilter
   }, "id" | "externalId" | "slug">
 
   export type EventOrderByWithAggregationInput = {
@@ -92779,6 +94046,7 @@ export namespace Prisma {
     wishlist?: WishlistListRelationFilter
     sessions?: SessionListRelationFilter
     userPermissions?: UserPermissionListRelationFilter
+    promoterAccess?: EventPromoterAccessListRelationFilter
     memberships?: MembershipListRelationFilter
     membershipCheckouts?: MembershipCheckoutListRelationFilter
   }
@@ -92816,6 +94084,7 @@ export namespace Prisma {
     wishlist?: WishlistOrderByRelationAggregateInput
     sessions?: SessionOrderByRelationAggregateInput
     userPermissions?: UserPermissionOrderByRelationAggregateInput
+    promoterAccess?: EventPromoterAccessOrderByRelationAggregateInput
     memberships?: MembershipOrderByRelationAggregateInput
     membershipCheckouts?: MembershipCheckoutOrderByRelationAggregateInput
   }
@@ -92856,6 +94125,7 @@ export namespace Prisma {
     wishlist?: WishlistListRelationFilter
     sessions?: SessionListRelationFilter
     userPermissions?: UserPermissionListRelationFilter
+    promoterAccess?: EventPromoterAccessListRelationFilter
     memberships?: MembershipListRelationFilter
     membershipCheckouts?: MembershipCheckoutListRelationFilter
   }, "id" | "email">
@@ -95962,6 +97232,70 @@ export namespace Prisma {
     updatedAt?: DateTimeWithAggregatesFilter<"PricingRecommendation"> | Date | string
   }
 
+  export type EventPromoterAccessWhereInput = {
+    AND?: EventPromoterAccessWhereInput | EventPromoterAccessWhereInput[]
+    OR?: EventPromoterAccessWhereInput[]
+    NOT?: EventPromoterAccessWhereInput | EventPromoterAccessWhereInput[]
+    id?: StringFilter<"EventPromoterAccess"> | string
+    eventId?: StringFilter<"EventPromoterAccess"> | string
+    userId?: StringFilter<"EventPromoterAccess"> | string
+    createdById?: StringNullableFilter<"EventPromoterAccess"> | string | null
+    createdAt?: DateTimeFilter<"EventPromoterAccess"> | Date | string
+    revokedAt?: DateTimeNullableFilter<"EventPromoterAccess"> | Date | string | null
+    event?: XOR<EventScalarRelationFilter, EventWhereInput>
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }
+
+  export type EventPromoterAccessOrderByWithRelationInput = {
+    id?: SortOrder
+    eventId?: SortOrder
+    userId?: SortOrder
+    createdById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    revokedAt?: SortOrderInput | SortOrder
+    event?: EventOrderByWithRelationInput
+    user?: UserOrderByWithRelationInput
+  }
+
+  export type EventPromoterAccessWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    eventId_userId?: EventPromoterAccessEventIdUserIdCompoundUniqueInput
+    AND?: EventPromoterAccessWhereInput | EventPromoterAccessWhereInput[]
+    OR?: EventPromoterAccessWhereInput[]
+    NOT?: EventPromoterAccessWhereInput | EventPromoterAccessWhereInput[]
+    eventId?: StringFilter<"EventPromoterAccess"> | string
+    userId?: StringFilter<"EventPromoterAccess"> | string
+    createdById?: StringNullableFilter<"EventPromoterAccess"> | string | null
+    createdAt?: DateTimeFilter<"EventPromoterAccess"> | Date | string
+    revokedAt?: DateTimeNullableFilter<"EventPromoterAccess"> | Date | string | null
+    event?: XOR<EventScalarRelationFilter, EventWhereInput>
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }, "id" | "eventId_userId">
+
+  export type EventPromoterAccessOrderByWithAggregationInput = {
+    id?: SortOrder
+    eventId?: SortOrder
+    userId?: SortOrder
+    createdById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    revokedAt?: SortOrderInput | SortOrder
+    _count?: EventPromoterAccessCountOrderByAggregateInput
+    _max?: EventPromoterAccessMaxOrderByAggregateInput
+    _min?: EventPromoterAccessMinOrderByAggregateInput
+  }
+
+  export type EventPromoterAccessScalarWhereWithAggregatesInput = {
+    AND?: EventPromoterAccessScalarWhereWithAggregatesInput | EventPromoterAccessScalarWhereWithAggregatesInput[]
+    OR?: EventPromoterAccessScalarWhereWithAggregatesInput[]
+    NOT?: EventPromoterAccessScalarWhereWithAggregatesInput | EventPromoterAccessScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"EventPromoterAccess"> | string
+    eventId?: StringWithAggregatesFilter<"EventPromoterAccess"> | string
+    userId?: StringWithAggregatesFilter<"EventPromoterAccess"> | string
+    createdById?: StringNullableWithAggregatesFilter<"EventPromoterAccess"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"EventPromoterAccess"> | Date | string
+    revokedAt?: DateTimeNullableWithAggregatesFilter<"EventPromoterAccess"> | Date | string | null
+  }
+
   export type OrganizationCreateInput = {
     id?: string
     name: string
@@ -97901,6 +99235,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateInput = {
@@ -97965,6 +99300,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventUpdateInput = {
@@ -98029,6 +99365,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateInput = {
@@ -98093,6 +99430,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type EventCreateManyInput = {
@@ -99830,6 +101168,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -99866,6 +101205,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -99902,6 +101242,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -99938,6 +101279,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -103401,6 +104743,67 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type EventPromoterAccessCreateInput = {
+    id?: string
+    createdById?: string | null
+    createdAt?: Date | string
+    revokedAt?: Date | string | null
+    event: EventCreateNestedOneWithoutPromoterAccessInput
+    user: UserCreateNestedOneWithoutPromoterAccessInput
+  }
+
+  export type EventPromoterAccessUncheckedCreateInput = {
+    id?: string
+    eventId: string
+    userId: string
+    createdById?: string | null
+    createdAt?: Date | string
+    revokedAt?: Date | string | null
+  }
+
+  export type EventPromoterAccessUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    event?: EventUpdateOneRequiredWithoutPromoterAccessNestedInput
+    user?: UserUpdateOneRequiredWithoutPromoterAccessNestedInput
+  }
+
+  export type EventPromoterAccessUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type EventPromoterAccessCreateManyInput = {
+    id?: string
+    eventId: string
+    userId: string
+    createdById?: string | null
+    createdAt?: Date | string
+    revokedAt?: Date | string | null
+  }
+
+  export type EventPromoterAccessUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type EventPromoterAccessUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -105218,6 +106621,12 @@ export namespace Prisma {
     none?: EventArtistWhereInput
   }
 
+  export type EventPromoterAccessListRelationFilter = {
+    every?: EventPromoterAccessWhereInput
+    some?: EventPromoterAccessWhereInput
+    none?: EventPromoterAccessWhereInput
+  }
+
   export type OfferOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
@@ -105259,6 +106668,10 @@ export namespace Prisma {
   }
 
   export type EventArtistOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type EventPromoterAccessOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -108792,6 +110205,38 @@ export namespace Prisma {
     _max?: NestedEnumPricingRecommendationStatusFilter<$PrismaModel>
   }
 
+  export type EventPromoterAccessEventIdUserIdCompoundUniqueInput = {
+    eventId: string
+    userId: string
+  }
+
+  export type EventPromoterAccessCountOrderByAggregateInput = {
+    id?: SortOrder
+    eventId?: SortOrder
+    userId?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    revokedAt?: SortOrder
+  }
+
+  export type EventPromoterAccessMaxOrderByAggregateInput = {
+    id?: SortOrder
+    eventId?: SortOrder
+    userId?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    revokedAt?: SortOrder
+  }
+
+  export type EventPromoterAccessMinOrderByAggregateInput = {
+    id?: SortOrder
+    eventId?: SortOrder
+    userId?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    revokedAt?: SortOrder
+  }
+
   export type OrgInvitationCreateNestedManyWithoutOrganizationInput = {
     create?: XOR<OrgInvitationCreateWithoutOrganizationInput, OrgInvitationUncheckedCreateWithoutOrganizationInput> | OrgInvitationCreateWithoutOrganizationInput[] | OrgInvitationUncheckedCreateWithoutOrganizationInput[]
     connectOrCreate?: OrgInvitationCreateOrConnectWithoutOrganizationInput | OrgInvitationCreateOrConnectWithoutOrganizationInput[]
@@ -110567,6 +112012,13 @@ export namespace Prisma {
     connect?: EventArtistWhereUniqueInput | EventArtistWhereUniqueInput[]
   }
 
+  export type EventPromoterAccessCreateNestedManyWithoutEventInput = {
+    create?: XOR<EventPromoterAccessCreateWithoutEventInput, EventPromoterAccessUncheckedCreateWithoutEventInput> | EventPromoterAccessCreateWithoutEventInput[] | EventPromoterAccessUncheckedCreateWithoutEventInput[]
+    connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutEventInput | EventPromoterAccessCreateOrConnectWithoutEventInput[]
+    createMany?: EventPromoterAccessCreateManyEventInputEnvelope
+    connect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+  }
+
   export type OfferUncheckedCreateNestedManyWithoutEventInput = {
     create?: XOR<OfferCreateWithoutEventInput, OfferUncheckedCreateWithoutEventInput> | OfferCreateWithoutEventInput[] | OfferUncheckedCreateWithoutEventInput[]
     connectOrCreate?: OfferCreateOrConnectWithoutEventInput | OfferCreateOrConnectWithoutEventInput[]
@@ -110676,6 +112128,13 @@ export namespace Prisma {
     connectOrCreate?: EventArtistCreateOrConnectWithoutEventInput | EventArtistCreateOrConnectWithoutEventInput[]
     createMany?: EventArtistCreateManyEventInputEnvelope
     connect?: EventArtistWhereUniqueInput | EventArtistWhereUniqueInput[]
+  }
+
+  export type EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput = {
+    create?: XOR<EventPromoterAccessCreateWithoutEventInput, EventPromoterAccessUncheckedCreateWithoutEventInput> | EventPromoterAccessCreateWithoutEventInput[] | EventPromoterAccessUncheckedCreateWithoutEventInput[]
+    connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutEventInput | EventPromoterAccessCreateOrConnectWithoutEventInput[]
+    createMany?: EventPromoterAccessCreateManyEventInputEnvelope
+    connect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
   }
 
   export type EnumEventCategoryFieldUpdateOperationsInput = {
@@ -110932,6 +112391,20 @@ export namespace Prisma {
     deleteMany?: EventArtistScalarWhereInput | EventArtistScalarWhereInput[]
   }
 
+  export type EventPromoterAccessUpdateManyWithoutEventNestedInput = {
+    create?: XOR<EventPromoterAccessCreateWithoutEventInput, EventPromoterAccessUncheckedCreateWithoutEventInput> | EventPromoterAccessCreateWithoutEventInput[] | EventPromoterAccessUncheckedCreateWithoutEventInput[]
+    connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutEventInput | EventPromoterAccessCreateOrConnectWithoutEventInput[]
+    upsert?: EventPromoterAccessUpsertWithWhereUniqueWithoutEventInput | EventPromoterAccessUpsertWithWhereUniqueWithoutEventInput[]
+    createMany?: EventPromoterAccessCreateManyEventInputEnvelope
+    set?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    disconnect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    delete?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    connect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    update?: EventPromoterAccessUpdateWithWhereUniqueWithoutEventInput | EventPromoterAccessUpdateWithWhereUniqueWithoutEventInput[]
+    updateMany?: EventPromoterAccessUpdateManyWithWhereWithoutEventInput | EventPromoterAccessUpdateManyWithWhereWithoutEventInput[]
+    deleteMany?: EventPromoterAccessScalarWhereInput | EventPromoterAccessScalarWhereInput[]
+  }
+
   export type OfferUncheckedUpdateManyWithoutEventNestedInput = {
     create?: XOR<OfferCreateWithoutEventInput, OfferUncheckedCreateWithoutEventInput> | OfferCreateWithoutEventInput[] | OfferUncheckedCreateWithoutEventInput[]
     connectOrCreate?: OfferCreateOrConnectWithoutEventInput | OfferCreateOrConnectWithoutEventInput[]
@@ -111150,6 +112623,20 @@ export namespace Prisma {
     update?: EventArtistUpdateWithWhereUniqueWithoutEventInput | EventArtistUpdateWithWhereUniqueWithoutEventInput[]
     updateMany?: EventArtistUpdateManyWithWhereWithoutEventInput | EventArtistUpdateManyWithWhereWithoutEventInput[]
     deleteMany?: EventArtistScalarWhereInput | EventArtistScalarWhereInput[]
+  }
+
+  export type EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput = {
+    create?: XOR<EventPromoterAccessCreateWithoutEventInput, EventPromoterAccessUncheckedCreateWithoutEventInput> | EventPromoterAccessCreateWithoutEventInput[] | EventPromoterAccessUncheckedCreateWithoutEventInput[]
+    connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutEventInput | EventPromoterAccessCreateOrConnectWithoutEventInput[]
+    upsert?: EventPromoterAccessUpsertWithWhereUniqueWithoutEventInput | EventPromoterAccessUpsertWithWhereUniqueWithoutEventInput[]
+    createMany?: EventPromoterAccessCreateManyEventInputEnvelope
+    set?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    disconnect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    delete?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    connect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    update?: EventPromoterAccessUpdateWithWhereUniqueWithoutEventInput | EventPromoterAccessUpdateWithWhereUniqueWithoutEventInput[]
+    updateMany?: EventPromoterAccessUpdateManyWithWhereWithoutEventInput | EventPromoterAccessUpdateManyWithWhereWithoutEventInput[]
+    deleteMany?: EventPromoterAccessScalarWhereInput | EventPromoterAccessScalarWhereInput[]
   }
 
   export type OrganizationCreateNestedOneWithoutEventSeriesInput = {
@@ -112339,6 +113826,13 @@ export namespace Prisma {
     connect?: UserPermissionWhereUniqueInput | UserPermissionWhereUniqueInput[]
   }
 
+  export type EventPromoterAccessCreateNestedManyWithoutUserInput = {
+    create?: XOR<EventPromoterAccessCreateWithoutUserInput, EventPromoterAccessUncheckedCreateWithoutUserInput> | EventPromoterAccessCreateWithoutUserInput[] | EventPromoterAccessUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutUserInput | EventPromoterAccessCreateOrConnectWithoutUserInput[]
+    createMany?: EventPromoterAccessCreateManyUserInputEnvelope
+    connect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+  }
+
   export type MembershipCreateNestedManyWithoutUserInput = {
     create?: XOR<MembershipCreateWithoutUserInput, MembershipUncheckedCreateWithoutUserInput> | MembershipCreateWithoutUserInput[] | MembershipUncheckedCreateWithoutUserInput[]
     connectOrCreate?: MembershipCreateOrConnectWithoutUserInput | MembershipCreateOrConnectWithoutUserInput[]
@@ -112399,6 +113893,13 @@ export namespace Prisma {
     connectOrCreate?: UserPermissionCreateOrConnectWithoutUserInput | UserPermissionCreateOrConnectWithoutUserInput[]
     createMany?: UserPermissionCreateManyUserInputEnvelope
     connect?: UserPermissionWhereUniqueInput | UserPermissionWhereUniqueInput[]
+  }
+
+  export type EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput = {
+    create?: XOR<EventPromoterAccessCreateWithoutUserInput, EventPromoterAccessUncheckedCreateWithoutUserInput> | EventPromoterAccessCreateWithoutUserInput[] | EventPromoterAccessUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutUserInput | EventPromoterAccessCreateOrConnectWithoutUserInput[]
+    createMany?: EventPromoterAccessCreateManyUserInputEnvelope
+    connect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
   }
 
   export type MembershipUncheckedCreateNestedManyWithoutUserInput = {
@@ -112523,6 +114024,20 @@ export namespace Prisma {
     deleteMany?: UserPermissionScalarWhereInput | UserPermissionScalarWhereInput[]
   }
 
+  export type EventPromoterAccessUpdateManyWithoutUserNestedInput = {
+    create?: XOR<EventPromoterAccessCreateWithoutUserInput, EventPromoterAccessUncheckedCreateWithoutUserInput> | EventPromoterAccessCreateWithoutUserInput[] | EventPromoterAccessUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutUserInput | EventPromoterAccessCreateOrConnectWithoutUserInput[]
+    upsert?: EventPromoterAccessUpsertWithWhereUniqueWithoutUserInput | EventPromoterAccessUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: EventPromoterAccessCreateManyUserInputEnvelope
+    set?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    disconnect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    delete?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    connect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    update?: EventPromoterAccessUpdateWithWhereUniqueWithoutUserInput | EventPromoterAccessUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: EventPromoterAccessUpdateManyWithWhereWithoutUserInput | EventPromoterAccessUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: EventPromoterAccessScalarWhereInput | EventPromoterAccessScalarWhereInput[]
+  }
+
   export type MembershipUpdateManyWithoutUserNestedInput = {
     create?: XOR<MembershipCreateWithoutUserInput, MembershipUncheckedCreateWithoutUserInput> | MembershipCreateWithoutUserInput[] | MembershipUncheckedCreateWithoutUserInput[]
     connectOrCreate?: MembershipCreateOrConnectWithoutUserInput | MembershipCreateOrConnectWithoutUserInput[]
@@ -112643,6 +114158,20 @@ export namespace Prisma {
     update?: UserPermissionUpdateWithWhereUniqueWithoutUserInput | UserPermissionUpdateWithWhereUniqueWithoutUserInput[]
     updateMany?: UserPermissionUpdateManyWithWhereWithoutUserInput | UserPermissionUpdateManyWithWhereWithoutUserInput[]
     deleteMany?: UserPermissionScalarWhereInput | UserPermissionScalarWhereInput[]
+  }
+
+  export type EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput = {
+    create?: XOR<EventPromoterAccessCreateWithoutUserInput, EventPromoterAccessUncheckedCreateWithoutUserInput> | EventPromoterAccessCreateWithoutUserInput[] | EventPromoterAccessUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutUserInput | EventPromoterAccessCreateOrConnectWithoutUserInput[]
+    upsert?: EventPromoterAccessUpsertWithWhereUniqueWithoutUserInput | EventPromoterAccessUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: EventPromoterAccessCreateManyUserInputEnvelope
+    set?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    disconnect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    delete?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    connect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+    update?: EventPromoterAccessUpdateWithWhereUniqueWithoutUserInput | EventPromoterAccessUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: EventPromoterAccessUpdateManyWithWhereWithoutUserInput | EventPromoterAccessUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: EventPromoterAccessScalarWhereInput | EventPromoterAccessScalarWhereInput[]
   }
 
   export type MembershipUncheckedUpdateManyWithoutUserNestedInput = {
@@ -113966,6 +115495,34 @@ export namespace Prisma {
     update?: XOR<XOR<OfferUpdateToOneWithWhereWithoutPricingRecommendationsInput, OfferUpdateWithoutPricingRecommendationsInput>, OfferUncheckedUpdateWithoutPricingRecommendationsInput>
   }
 
+  export type EventCreateNestedOneWithoutPromoterAccessInput = {
+    create?: XOR<EventCreateWithoutPromoterAccessInput, EventUncheckedCreateWithoutPromoterAccessInput>
+    connectOrCreate?: EventCreateOrConnectWithoutPromoterAccessInput
+    connect?: EventWhereUniqueInput
+  }
+
+  export type UserCreateNestedOneWithoutPromoterAccessInput = {
+    create?: XOR<UserCreateWithoutPromoterAccessInput, UserUncheckedCreateWithoutPromoterAccessInput>
+    connectOrCreate?: UserCreateOrConnectWithoutPromoterAccessInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type EventUpdateOneRequiredWithoutPromoterAccessNestedInput = {
+    create?: XOR<EventCreateWithoutPromoterAccessInput, EventUncheckedCreateWithoutPromoterAccessInput>
+    connectOrCreate?: EventCreateOrConnectWithoutPromoterAccessInput
+    upsert?: EventUpsertWithoutPromoterAccessInput
+    connect?: EventWhereUniqueInput
+    update?: XOR<XOR<EventUpdateToOneWithWhereWithoutPromoterAccessInput, EventUpdateWithoutPromoterAccessInput>, EventUncheckedUpdateWithoutPromoterAccessInput>
+  }
+
+  export type UserUpdateOneRequiredWithoutPromoterAccessNestedInput = {
+    create?: XOR<UserCreateWithoutPromoterAccessInput, UserUncheckedCreateWithoutPromoterAccessInput>
+    connectOrCreate?: UserCreateOrConnectWithoutPromoterAccessInput
+    upsert?: UserUpsertWithoutPromoterAccessInput
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutPromoterAccessInput, UserUpdateWithoutPromoterAccessInput>, UserUncheckedUpdateWithoutPromoterAccessInput>
+  }
+
   export type NestedStringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -115131,6 +116688,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutOrganizationInput = {
@@ -115194,6 +116752,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutOrganizationInput = {
@@ -115281,6 +116840,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -115316,6 +116876,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -116587,6 +118148,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutVenueInput = {
@@ -116650,6 +118212,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutVenueInput = {
@@ -118371,6 +119934,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutSeatMapInput = {
@@ -118434,6 +119998,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutSeatMapInput = {
@@ -118560,6 +120125,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutSeatMapInput = {
@@ -118623,6 +120189,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type VenueLayoutUpsertWithoutEventMapsInput = {
@@ -118739,6 +120306,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutHoldsInput = {
@@ -118802,6 +120370,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutHoldsInput = {
@@ -118922,6 +120491,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutHoldsInput = {
@@ -118985,6 +120555,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type SeatUpsertWithoutHoldsInput = {
@@ -119095,6 +120666,7 @@ export namespace Prisma {
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutInventoryBlocksInput = {
@@ -119158,6 +120730,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutInventoryBlocksInput = {
@@ -119337,6 +120910,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutInventoryBlocksInput = {
@@ -119400,6 +120974,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type TicketUpsertWithoutInventoryBlocksInput = {
@@ -121038,6 +122613,32 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type EventPromoterAccessCreateWithoutEventInput = {
+    id?: string
+    createdById?: string | null
+    createdAt?: Date | string
+    revokedAt?: Date | string | null
+    user: UserCreateNestedOneWithoutPromoterAccessInput
+  }
+
+  export type EventPromoterAccessUncheckedCreateWithoutEventInput = {
+    id?: string
+    userId: string
+    createdById?: string | null
+    createdAt?: Date | string
+    revokedAt?: Date | string | null
+  }
+
+  export type EventPromoterAccessCreateOrConnectWithoutEventInput = {
+    where: EventPromoterAccessWhereUniqueInput
+    create: XOR<EventPromoterAccessCreateWithoutEventInput, EventPromoterAccessUncheckedCreateWithoutEventInput>
+  }
+
+  export type EventPromoterAccessCreateManyEventInputEnvelope = {
+    data: EventPromoterAccessCreateManyEventInput | EventPromoterAccessCreateManyEventInput[]
+    skipDuplicates?: boolean
+  }
+
   export type OrganizationUpsertWithoutEventsInput = {
     update: XOR<OrganizationUpdateWithoutEventsInput, OrganizationUncheckedUpdateWithoutEventsInput>
     create: XOR<OrganizationCreateWithoutEventsInput, OrganizationUncheckedCreateWithoutEventsInput>
@@ -121745,6 +123346,34 @@ export namespace Prisma {
     sortOrder?: IntFilter<"EventArtist"> | number
   }
 
+  export type EventPromoterAccessUpsertWithWhereUniqueWithoutEventInput = {
+    where: EventPromoterAccessWhereUniqueInput
+    update: XOR<EventPromoterAccessUpdateWithoutEventInput, EventPromoterAccessUncheckedUpdateWithoutEventInput>
+    create: XOR<EventPromoterAccessCreateWithoutEventInput, EventPromoterAccessUncheckedCreateWithoutEventInput>
+  }
+
+  export type EventPromoterAccessUpdateWithWhereUniqueWithoutEventInput = {
+    where: EventPromoterAccessWhereUniqueInput
+    data: XOR<EventPromoterAccessUpdateWithoutEventInput, EventPromoterAccessUncheckedUpdateWithoutEventInput>
+  }
+
+  export type EventPromoterAccessUpdateManyWithWhereWithoutEventInput = {
+    where: EventPromoterAccessScalarWhereInput
+    data: XOR<EventPromoterAccessUpdateManyMutationInput, EventPromoterAccessUncheckedUpdateManyWithoutEventInput>
+  }
+
+  export type EventPromoterAccessScalarWhereInput = {
+    AND?: EventPromoterAccessScalarWhereInput | EventPromoterAccessScalarWhereInput[]
+    OR?: EventPromoterAccessScalarWhereInput[]
+    NOT?: EventPromoterAccessScalarWhereInput | EventPromoterAccessScalarWhereInput[]
+    id?: StringFilter<"EventPromoterAccess"> | string
+    eventId?: StringFilter<"EventPromoterAccess"> | string
+    userId?: StringFilter<"EventPromoterAccess"> | string
+    createdById?: StringNullableFilter<"EventPromoterAccess"> | string | null
+    createdAt?: DateTimeFilter<"EventPromoterAccess"> | Date | string
+    revokedAt?: DateTimeNullableFilter<"EventPromoterAccess"> | Date | string | null
+  }
+
   export type OrganizationCreateWithoutEventSeriesInput = {
     id?: string
     name: string
@@ -121986,6 +123615,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutSeriesInput = {
@@ -122049,6 +123679,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutSeriesInput = {
@@ -122330,6 +123961,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutSalePhasesInput = {
@@ -122393,6 +124025,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutSalePhasesInput = {
@@ -122472,6 +124105,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutSalePhasesInput = {
@@ -122535,6 +124169,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type VenueCreateWithoutBlackoutsInput = {
@@ -122746,6 +124381,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutOffersInput = {
@@ -122809,6 +124445,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutOffersInput = {
@@ -123078,6 +124715,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutOffersInput = {
@@ -123141,6 +124779,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type TicketUpsertWithWhereUniqueWithoutOfferInput = {
@@ -123286,6 +124925,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutTicketsInput = {
@@ -123349,6 +124989,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutTicketsInput = {
@@ -123758,6 +125399,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutTicketsInput = {
@@ -123821,6 +125463,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type OfferUpsertWithoutTicketsInput = {
@@ -124272,6 +125915,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutOrdersInput = {
@@ -124335,6 +125979,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutOrdersInput = {
@@ -124373,6 +126018,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -124408,6 +126054,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -124876,6 +126523,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutOrdersInput = {
@@ -124939,6 +126587,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type UserUpsertWithoutOrdersInput = {
@@ -124983,6 +126632,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -125018,6 +126668,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -125709,6 +127360,7 @@ export namespace Prisma {
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutBuyerTypesInput = {
@@ -125772,6 +127424,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutBuyerTypesInput = {
@@ -125891,6 +127544,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutBuyerTypesInput = {
@@ -125954,6 +127608,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type OrderItemUpsertWithWhereUniqueWithoutBuyerTypeInput = {
@@ -126295,6 +127950,7 @@ export namespace Prisma {
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutArtistsInput = {
@@ -126358,6 +128014,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutArtistsInput = {
@@ -126472,6 +128129,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutArtistsInput = {
@@ -126535,6 +128193,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type ArtistUpsertWithoutEventsInput = {
@@ -127214,6 +128873,32 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type EventPromoterAccessCreateWithoutUserInput = {
+    id?: string
+    createdById?: string | null
+    createdAt?: Date | string
+    revokedAt?: Date | string | null
+    event: EventCreateNestedOneWithoutPromoterAccessInput
+  }
+
+  export type EventPromoterAccessUncheckedCreateWithoutUserInput = {
+    id?: string
+    eventId: string
+    createdById?: string | null
+    createdAt?: Date | string
+    revokedAt?: Date | string | null
+  }
+
+  export type EventPromoterAccessCreateOrConnectWithoutUserInput = {
+    where: EventPromoterAccessWhereUniqueInput
+    create: XOR<EventPromoterAccessCreateWithoutUserInput, EventPromoterAccessUncheckedCreateWithoutUserInput>
+  }
+
+  export type EventPromoterAccessCreateManyUserInputEnvelope = {
+    data: EventPromoterAccessCreateManyUserInput | EventPromoterAccessCreateManyUserInput[]
+    skipDuplicates?: boolean
+  }
+
   export type MembershipCreateWithoutUserInput = {
     id?: string
     organizationId: string
@@ -127573,6 +129258,22 @@ export namespace Prisma {
     updatedAt?: DateTimeFilter<"UserPermission"> | Date | string
   }
 
+  export type EventPromoterAccessUpsertWithWhereUniqueWithoutUserInput = {
+    where: EventPromoterAccessWhereUniqueInput
+    update: XOR<EventPromoterAccessUpdateWithoutUserInput, EventPromoterAccessUncheckedUpdateWithoutUserInput>
+    create: XOR<EventPromoterAccessCreateWithoutUserInput, EventPromoterAccessUncheckedCreateWithoutUserInput>
+  }
+
+  export type EventPromoterAccessUpdateWithWhereUniqueWithoutUserInput = {
+    where: EventPromoterAccessWhereUniqueInput
+    data: XOR<EventPromoterAccessUpdateWithoutUserInput, EventPromoterAccessUncheckedUpdateWithoutUserInput>
+  }
+
+  export type EventPromoterAccessUpdateManyWithWhereWithoutUserInput = {
+    where: EventPromoterAccessScalarWhereInput
+    data: XOR<EventPromoterAccessUpdateManyMutationInput, EventPromoterAccessUncheckedUpdateManyWithoutUserInput>
+  }
+
   export type MembershipUpsertWithWhereUniqueWithoutUserInput = {
     where: MembershipWhereUniqueInput
     update: XOR<MembershipUpdateWithoutUserInput, MembershipUncheckedUpdateWithoutUserInput>
@@ -127812,6 +129513,7 @@ export namespace Prisma {
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -127847,6 +129549,7 @@ export namespace Prisma {
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -127919,6 +129622,7 @@ export namespace Prisma {
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -127954,6 +129658,7 @@ export namespace Prisma {
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -128016,6 +129721,7 @@ export namespace Prisma {
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -128051,6 +129757,7 @@ export namespace Prisma {
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -128102,6 +129809,7 @@ export namespace Prisma {
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -128137,6 +129845,7 @@ export namespace Prisma {
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -128934,6 +130643,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutDynamicPricesInput = {
@@ -128997,6 +130707,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutDynamicPricesInput = {
@@ -129135,6 +130846,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutDynamicPricesInput = {
@@ -129198,6 +130910,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type OfferUpsertWithoutDynamicPricesInput = {
@@ -129428,6 +131141,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutFraudFlagsInput = {
@@ -129491,6 +131205,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutFraudFlagsInput = {
@@ -129669,6 +131384,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -129704,6 +131420,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -129785,6 +131502,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutFraudFlagsInput = {
@@ -129848,6 +131566,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type OrderUpsertWithoutFraudFlagsInput = {
@@ -130044,6 +131763,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -130079,6 +131799,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -130338,6 +132059,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -130373,6 +132095,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -130424,6 +132147,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -130459,6 +132183,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -130494,6 +132219,7 @@ export namespace Prisma {
     cart?: CartCreateNestedOneWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -130529,6 +132255,7 @@ export namespace Prisma {
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -130580,6 +132307,7 @@ export namespace Prisma {
     cart?: CartUpdateOneWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -130615,6 +132343,7 @@ export namespace Prisma {
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -130680,6 +132409,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutReviewsInput = {
@@ -130743,6 +132473,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutReviewsInput = {
@@ -130781,6 +132512,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -130816,6 +132548,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -130897,6 +132630,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutReviewsInput = {
@@ -130960,6 +132694,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type UserUpsertWithoutReviewsInput = {
@@ -131004,6 +132739,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -131039,6 +132775,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -131104,6 +132841,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutWaitlistEntriesInput = {
@@ -131167,6 +132905,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutWaitlistEntriesInput = {
@@ -131246,6 +132985,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutWaitlistEntriesInput = {
@@ -131309,6 +133049,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type TicketCreateWithoutTransfersInput = {
@@ -132857,6 +134598,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutSeasonPassEventsInput = {
@@ -132920,6 +134662,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutSeasonPassEventsInput = {
@@ -133052,6 +134795,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutSeasonPassEventsInput = {
@@ -133115,6 +134859,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type SeasonPassCreateWithoutPurchasesInput = {
@@ -133502,6 +135247,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutDisclosuresInput = {
@@ -133565,6 +135311,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutDisclosuresInput = {
@@ -133644,6 +135391,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutDisclosuresInput = {
@@ -133707,6 +135455,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type OrganizationCreateWithoutMembershipPlansInput = {
@@ -134196,6 +135945,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
 
@@ -134231,6 +135981,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
 
@@ -134389,6 +136140,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
 
@@ -134424,6 +136176,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
 
@@ -134904,6 +136657,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
   }
 
@@ -134939,6 +136693,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
   }
 
@@ -135037,6 +136792,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
   }
 
@@ -135072,6 +136828,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
   }
 
@@ -135220,6 +136977,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
   export type EventUncheckedCreateWithoutPricingRecommendationsInput = {
@@ -135283,6 +137041,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
   export type EventCreateOrConnectWithoutPricingRecommendationsInput = {
@@ -135421,6 +137180,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutPricingRecommendationsInput = {
@@ -135484,6 +137244,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type OfferUpsertWithoutPricingRecommendationsInput = {
@@ -135549,6 +137310,438 @@ export namespace Prisma {
     tickets?: TicketUncheckedUpdateManyWithoutOfferNestedInput
     orderItems?: OrderItemUncheckedUpdateManyWithoutOfferNestedInput
     dynamicPrices?: DynamicPriceUncheckedUpdateManyWithoutOfferNestedInput
+  }
+
+  export type EventCreateWithoutPromoterAccessInput = {
+    id?: string
+    externalId?: string | null
+    slug: string
+    title: string
+    description?: string | null
+    image?: string | null
+    bannerImage?: string | null
+    category?: $Enums.EventCategory
+    genre?: string | null
+    rating?: string | null
+    startsAt: Date | string
+    endsAt?: Date | string | null
+    timezone: string
+    doorsAt?: Date | string | null
+    durationMinutes?: number | null
+    status?: $Enums.EventStatus
+    publishedAt?: Date | string | null
+    cancelledAt?: Date | string | null
+    cancellationReason?: string | null
+    announceAt?: Date | string | null
+    publishAt?: Date | string | null
+    salesStartAt?: Date | string | null
+    salesEndAt?: Date | string | null
+    rescheduledFrom?: Date | string | null
+    scheduleNote?: string | null
+    seriesOrder?: number | null
+    minPrice?: Decimal | DecimalJsLike | number | string
+    maxPrice?: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    totalCapacity: number
+    holdableCapacity?: number | null
+    allowResale?: boolean
+    transferAllowed?: boolean
+    refundable?: boolean
+    nonTransferable?: boolean
+    holdExpiration?: number
+    enableDynamic?: boolean
+    surgeThreshold?: number
+    surgePriceMultiplier?: number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutEventsInput
+    venue: VenueCreateNestedOneWithoutEventsInput
+    series?: EventSeriesCreateNestedOneWithoutEventsInput
+    offers?: OfferCreateNestedManyWithoutEventInput
+    tickets?: TicketCreateNestedManyWithoutEventInput
+    orders?: OrderCreateNestedManyWithoutEventInput
+    dynamicPrices?: DynamicPriceCreateNestedManyWithoutEventInput
+    pricingRecommendations?: PricingRecommendationCreateNestedManyWithoutEventInput
+    reviews?: ReviewCreateNestedManyWithoutEventInput
+    fraudFlags?: FraudFlagCreateNestedManyWithoutEventInput
+    seatMap?: EventSeatMapCreateNestedOneWithoutEventInput
+    disclosures?: EventDisclosureCreateNestedManyWithoutEventInput
+    holds?: SeatHoldCreateNestedManyWithoutEventInput
+    waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
+    seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
+    salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
+    buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
+    artists?: EventArtistCreateNestedManyWithoutEventInput
+  }
+
+  export type EventUncheckedCreateWithoutPromoterAccessInput = {
+    id?: string
+    externalId?: string | null
+    slug: string
+    organizationId: string
+    venueId: string
+    title: string
+    description?: string | null
+    image?: string | null
+    bannerImage?: string | null
+    category?: $Enums.EventCategory
+    genre?: string | null
+    rating?: string | null
+    startsAt: Date | string
+    endsAt?: Date | string | null
+    timezone: string
+    doorsAt?: Date | string | null
+    durationMinutes?: number | null
+    status?: $Enums.EventStatus
+    publishedAt?: Date | string | null
+    cancelledAt?: Date | string | null
+    cancellationReason?: string | null
+    announceAt?: Date | string | null
+    publishAt?: Date | string | null
+    salesStartAt?: Date | string | null
+    salesEndAt?: Date | string | null
+    rescheduledFrom?: Date | string | null
+    scheduleNote?: string | null
+    seriesId?: string | null
+    seriesOrder?: number | null
+    minPrice?: Decimal | DecimalJsLike | number | string
+    maxPrice?: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    totalCapacity: number
+    holdableCapacity?: number | null
+    allowResale?: boolean
+    transferAllowed?: boolean
+    refundable?: boolean
+    nonTransferable?: boolean
+    holdExpiration?: number
+    enableDynamic?: boolean
+    surgeThreshold?: number
+    surgePriceMultiplier?: number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    offers?: OfferUncheckedCreateNestedManyWithoutEventInput
+    tickets?: TicketUncheckedCreateNestedManyWithoutEventInput
+    orders?: OrderUncheckedCreateNestedManyWithoutEventInput
+    dynamicPrices?: DynamicPriceUncheckedCreateNestedManyWithoutEventInput
+    pricingRecommendations?: PricingRecommendationUncheckedCreateNestedManyWithoutEventInput
+    reviews?: ReviewUncheckedCreateNestedManyWithoutEventInput
+    fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutEventInput
+    seatMap?: EventSeatMapUncheckedCreateNestedOneWithoutEventInput
+    disclosures?: EventDisclosureUncheckedCreateNestedManyWithoutEventInput
+    holds?: SeatHoldUncheckedCreateNestedManyWithoutEventInput
+    waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
+    seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
+    salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
+    buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
+    artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+  }
+
+  export type EventCreateOrConnectWithoutPromoterAccessInput = {
+    where: EventWhereUniqueInput
+    create: XOR<EventCreateWithoutPromoterAccessInput, EventUncheckedCreateWithoutPromoterAccessInput>
+  }
+
+  export type UserCreateWithoutPromoterAccessInput = {
+    id?: string
+    email: string
+    emailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    firstName: string
+    lastName: string
+    profileImage?: string | null
+    phone?: string | null
+    role?: $Enums.UserRole
+    password?: string | null
+    passwordResetToken?: string | null
+    passwordResetAt?: Date | string | null
+    provider?: string | null
+    providerId?: string | null
+    twoFactorEnabled?: boolean
+    twoFactorSecret?: string | null
+    active?: boolean
+    lastLogin?: Date | string | null
+    loyaltyPoints?: number
+    resalePayoutClabe?: string | null
+    resalePayoutClabeAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization?: OrganizationCreateNestedOneWithoutUsersInput
+    orders?: OrderCreateNestedManyWithoutUserInput
+    reviews?: ReviewCreateNestedManyWithoutUserInput
+    fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
+    cart?: CartCreateNestedOneWithoutUserInput
+    wishlist?: WishlistCreateNestedManyWithoutUserInput
+    sessions?: SessionCreateNestedManyWithoutUserInput
+    userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    memberships?: MembershipCreateNestedManyWithoutUserInput
+    membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
+  }
+
+  export type UserUncheckedCreateWithoutPromoterAccessInput = {
+    id?: string
+    email: string
+    emailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    firstName: string
+    lastName: string
+    profileImage?: string | null
+    phone?: string | null
+    role?: $Enums.UserRole
+    organizationId?: string | null
+    password?: string | null
+    passwordResetToken?: string | null
+    passwordResetAt?: Date | string | null
+    provider?: string | null
+    providerId?: string | null
+    twoFactorEnabled?: boolean
+    twoFactorSecret?: string | null
+    active?: boolean
+    lastLogin?: Date | string | null
+    loyaltyPoints?: number
+    resalePayoutClabe?: string | null
+    resalePayoutClabeAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    orders?: OrderUncheckedCreateNestedManyWithoutUserInput
+    reviews?: ReviewUncheckedCreateNestedManyWithoutUserInput
+    fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
+    cart?: CartUncheckedCreateNestedOneWithoutUserInput
+    wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
+    userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
+    membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
+  }
+
+  export type UserCreateOrConnectWithoutPromoterAccessInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutPromoterAccessInput, UserUncheckedCreateWithoutPromoterAccessInput>
+  }
+
+  export type EventUpsertWithoutPromoterAccessInput = {
+    update: XOR<EventUpdateWithoutPromoterAccessInput, EventUncheckedUpdateWithoutPromoterAccessInput>
+    create: XOR<EventCreateWithoutPromoterAccessInput, EventUncheckedCreateWithoutPromoterAccessInput>
+    where?: EventWhereInput
+  }
+
+  export type EventUpdateToOneWithWhereWithoutPromoterAccessInput = {
+    where?: EventWhereInput
+    data: XOR<EventUpdateWithoutPromoterAccessInput, EventUncheckedUpdateWithoutPromoterAccessInput>
+  }
+
+  export type EventUpdateWithoutPromoterAccessInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    externalId?: NullableStringFieldUpdateOperationsInput | string | null
+    slug?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    image?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
+    genre?: NullableStringFieldUpdateOperationsInput | string | null
+    rating?: NullableStringFieldUpdateOperationsInput | string | null
+    startsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    endsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    timezone?: StringFieldUpdateOperationsInput | string
+    doorsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    durationMinutes?: NullableIntFieldUpdateOperationsInput | number | null
+    status?: EnumEventStatusFieldUpdateOperationsInput | $Enums.EventStatus
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancelledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancellationReason?: NullableStringFieldUpdateOperationsInput | string | null
+    announceAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesStartAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesEndAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rescheduledFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    scheduleNote?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesOrder?: NullableIntFieldUpdateOperationsInput | number | null
+    minPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    maxPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    totalCapacity?: IntFieldUpdateOperationsInput | number
+    holdableCapacity?: NullableIntFieldUpdateOperationsInput | number | null
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    transferAllowed?: BoolFieldUpdateOperationsInput | boolean
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    nonTransferable?: BoolFieldUpdateOperationsInput | boolean
+    holdExpiration?: IntFieldUpdateOperationsInput | number
+    enableDynamic?: BoolFieldUpdateOperationsInput | boolean
+    surgeThreshold?: FloatFieldUpdateOperationsInput | number
+    surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutEventsNestedInput
+    venue?: VenueUpdateOneRequiredWithoutEventsNestedInput
+    series?: EventSeriesUpdateOneWithoutEventsNestedInput
+    offers?: OfferUpdateManyWithoutEventNestedInput
+    tickets?: TicketUpdateManyWithoutEventNestedInput
+    orders?: OrderUpdateManyWithoutEventNestedInput
+    dynamicPrices?: DynamicPriceUpdateManyWithoutEventNestedInput
+    pricingRecommendations?: PricingRecommendationUpdateManyWithoutEventNestedInput
+    reviews?: ReviewUpdateManyWithoutEventNestedInput
+    fraudFlags?: FraudFlagUpdateManyWithoutEventNestedInput
+    seatMap?: EventSeatMapUpdateOneWithoutEventNestedInput
+    disclosures?: EventDisclosureUpdateManyWithoutEventNestedInput
+    holds?: SeatHoldUpdateManyWithoutEventNestedInput
+    waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
+    seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
+    salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
+    buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
+    artists?: EventArtistUpdateManyWithoutEventNestedInput
+  }
+
+  export type EventUncheckedUpdateWithoutPromoterAccessInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    externalId?: NullableStringFieldUpdateOperationsInput | string | null
+    slug?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    venueId?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    image?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
+    genre?: NullableStringFieldUpdateOperationsInput | string | null
+    rating?: NullableStringFieldUpdateOperationsInput | string | null
+    startsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    endsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    timezone?: StringFieldUpdateOperationsInput | string
+    doorsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    durationMinutes?: NullableIntFieldUpdateOperationsInput | number | null
+    status?: EnumEventStatusFieldUpdateOperationsInput | $Enums.EventStatus
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancelledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancellationReason?: NullableStringFieldUpdateOperationsInput | string | null
+    announceAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesStartAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesEndAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rescheduledFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    scheduleNote?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesId?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesOrder?: NullableIntFieldUpdateOperationsInput | number | null
+    minPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    maxPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    totalCapacity?: IntFieldUpdateOperationsInput | number
+    holdableCapacity?: NullableIntFieldUpdateOperationsInput | number | null
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    transferAllowed?: BoolFieldUpdateOperationsInput | boolean
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    nonTransferable?: BoolFieldUpdateOperationsInput | boolean
+    holdExpiration?: IntFieldUpdateOperationsInput | number
+    enableDynamic?: BoolFieldUpdateOperationsInput | boolean
+    surgeThreshold?: FloatFieldUpdateOperationsInput | number
+    surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    offers?: OfferUncheckedUpdateManyWithoutEventNestedInput
+    tickets?: TicketUncheckedUpdateManyWithoutEventNestedInput
+    orders?: OrderUncheckedUpdateManyWithoutEventNestedInput
+    dynamicPrices?: DynamicPriceUncheckedUpdateManyWithoutEventNestedInput
+    pricingRecommendations?: PricingRecommendationUncheckedUpdateManyWithoutEventNestedInput
+    reviews?: ReviewUncheckedUpdateManyWithoutEventNestedInput
+    fraudFlags?: FraudFlagUncheckedUpdateManyWithoutEventNestedInput
+    seatMap?: EventSeatMapUncheckedUpdateOneWithoutEventNestedInput
+    disclosures?: EventDisclosureUncheckedUpdateManyWithoutEventNestedInput
+    holds?: SeatHoldUncheckedUpdateManyWithoutEventNestedInput
+    waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
+    seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
+    salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
+    buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
+    artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+  }
+
+  export type UserUpsertWithoutPromoterAccessInput = {
+    update: XOR<UserUpdateWithoutPromoterAccessInput, UserUncheckedUpdateWithoutPromoterAccessInput>
+    create: XOR<UserCreateWithoutPromoterAccessInput, UserUncheckedCreateWithoutPromoterAccessInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutPromoterAccessInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutPromoterAccessInput, UserUncheckedUpdateWithoutPromoterAccessInput>
+  }
+
+  export type UserUpdateWithoutPromoterAccessInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstName?: StringFieldUpdateOperationsInput | string
+    lastName?: StringFieldUpdateOperationsInput | string
+    profileImage?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+    password?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetToken?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    provider?: NullableStringFieldUpdateOperationsInput | string | null
+    providerId?: NullableStringFieldUpdateOperationsInput | string | null
+    twoFactorEnabled?: BoolFieldUpdateOperationsInput | boolean
+    twoFactorSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    active?: BoolFieldUpdateOperationsInput | boolean
+    lastLogin?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    loyaltyPoints?: IntFieldUpdateOperationsInput | number
+    resalePayoutClabe?: NullableStringFieldUpdateOperationsInput | string | null
+    resalePayoutClabeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneWithoutUsersNestedInput
+    orders?: OrderUpdateManyWithoutUserNestedInput
+    reviews?: ReviewUpdateManyWithoutUserNestedInput
+    fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
+    cart?: CartUpdateOneWithoutUserNestedInput
+    wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    sessions?: SessionUpdateManyWithoutUserNestedInput
+    userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    memberships?: MembershipUpdateManyWithoutUserNestedInput
+    membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutPromoterAccessInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstName?: StringFieldUpdateOperationsInput | string
+    lastName?: StringFieldUpdateOperationsInput | string
+    profileImage?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    password?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetToken?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    provider?: NullableStringFieldUpdateOperationsInput | string | null
+    providerId?: NullableStringFieldUpdateOperationsInput | string | null
+    twoFactorEnabled?: BoolFieldUpdateOperationsInput | boolean
+    twoFactorSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    active?: BoolFieldUpdateOperationsInput | boolean
+    lastLogin?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    loyaltyPoints?: IntFieldUpdateOperationsInput | number
+    resalePayoutClabe?: NullableStringFieldUpdateOperationsInput | string | null
+    resalePayoutClabeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    orders?: OrderUncheckedUpdateManyWithoutUserNestedInput
+    reviews?: ReviewUncheckedUpdateManyWithoutUserNestedInput
+    fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
+    cart?: CartUncheckedUpdateOneWithoutUserNestedInput
+    wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
+    userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
+    membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
 
   export type OrgInvitationCreateManyOrganizationInput = {
@@ -136015,6 +138208,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutOrganizationInput = {
@@ -136078,6 +138272,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateManyWithoutOrganizationInput = {
@@ -136208,6 +138403,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -136243,6 +138439,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -136925,6 +139122,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutVenueInput = {
@@ -136988,6 +139186,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateManyWithoutVenueInput = {
@@ -138076,6 +140275,14 @@ export namespace Prisma {
     sortOrder?: number
   }
 
+  export type EventPromoterAccessCreateManyEventInput = {
+    id?: string
+    userId: string
+    createdById?: string | null
+    createdAt?: Date | string
+    revokedAt?: Date | string | null
+  }
+
   export type OfferUpdateWithoutEventInput = {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
@@ -138851,6 +141058,30 @@ export namespace Prisma {
     sortOrder?: IntFieldUpdateOperationsInput | number
   }
 
+  export type EventPromoterAccessUpdateWithoutEventInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    user?: UserUpdateOneRequiredWithoutPromoterAccessNestedInput
+  }
+
+  export type EventPromoterAccessUncheckedUpdateWithoutEventInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type EventPromoterAccessUncheckedUpdateManyWithoutEventInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
   export type EventCreateManySeriesInput = {
     id?: string
     externalId?: string | null
@@ -138959,6 +141190,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateWithoutSeriesInput = {
@@ -139022,6 +141254,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type EventUncheckedUpdateManyWithoutSeriesInput = {
@@ -140299,6 +142532,14 @@ export namespace Prisma {
     updatedAt?: Date | string
   }
 
+  export type EventPromoterAccessCreateManyUserInput = {
+    id?: string
+    eventId: string
+    createdById?: string | null
+    createdAt?: Date | string
+    revokedAt?: Date | string | null
+  }
+
   export type MembershipCreateManyUserInput = {
     id?: string
     organizationId: string
@@ -140596,6 +142837,30 @@ export namespace Prisma {
     granted?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type EventPromoterAccessUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    event?: EventUpdateOneRequiredWithoutPromoterAccessNestedInput
+  }
+
+  export type EventPromoterAccessUncheckedUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type EventPromoterAccessUncheckedUpdateManyWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type MembershipUpdateWithoutUserInput = {

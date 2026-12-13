@@ -1,5 +1,6 @@
 'use client';
 
+import { publicAsset } from '@/lib/web-url';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { StageArt, TicketButton, TicketState, formatNumber } from '@boletera/ui';
@@ -145,7 +146,7 @@ function EventsBody() {
                       <span className={styles.rowThumb} aria-hidden="true">
                         {event.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={event.image} alt="" />
+                          <img src={publicAsset(event.image) ?? undefined} alt="" />
                         ) : (
                           <StageArt seed={event.id} fade={false} />
                         )}

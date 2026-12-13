@@ -137,7 +137,7 @@ export const SECTIONS: IndexSection[] = [
         id: 'pagos',
         label: 'Pasarela de pago',
         href: '/settings/payments',
-        caps: ['settings.payments'],
+        superAdminOnly: true,
       },
     ],
   },
@@ -179,18 +179,11 @@ export const SECTIONS: IndexSection[] = [
     label: 'Equipo y permisos',
     icon: 'team',
     items: [
+      // Regla de Adam (12-12-2026): la boletera es una sola, propia, con dos dominios. Fuera del menú lo que era
+      // de plataforma para clientes: organización activa, marca, llaves de API, plan y módulos y la bitácora
+      // suelta. Las páginas siguen existiendo por si se necesitan; los promotores se dan de alta en cada evento.
       { id: 'equipo', label: 'Equipo', href: '/staff', caps: ['org.manage'] },
-      {
-        id: 'organizacion',
-        label: 'Organización',
-        href: '/settings/organization',
-        caps: ['org.manage'],
-      },
-      { id: 'marca', label: 'Marca', href: '/settings/branding', caps: ['settings.branding'] },
-      { id: 'auditoria', label: 'Bitácora', href: '/audit', caps: ['audit.view'] },
       { id: 'integraciones', label: 'Integraciones', href: '/integrations', caps: ['org.manage'] },
-      { id: 'api', label: 'Llaves de API', href: '/api-management', caps: ['org.manage'] },
-      { id: 'plataforma', label: 'Plan y módulos', href: '/platform', caps: ['org.manage'] },
       { id: 'control', label: 'Control global', href: '/platform/control', superAdminOnly: true },
       { id: 'salud', label: 'Salud operativa', href: '/platform/health', superAdminOnly: true },
     ],
@@ -226,6 +219,12 @@ export function eventItems(eventId: string): { main: IndexItem[]; more: IndexIte
     main: [
       { id: 'evento', label: 'Resumen', href: `${base}?seccion=evento` },
       {
+        id: 'numeros',
+        label: 'Ventas y margen',
+        href: `${base}?seccion=numeros`,
+        caps: ['finance.view'],
+      },
+      {
         id: 'apartados',
         label: 'Inventario',
         href: `${base}?seccion=apartados`,
@@ -247,6 +246,12 @@ export function eventItems(eventId: string): { main: IndexItem[]; more: IndexIte
       },
     ],
     more: [
+      {
+        id: 'promotores',
+        label: 'Promotores',
+        href: `${base}?seccion=promotores`,
+        caps: ['org.manage'],
+      },
       { id: 'agenda', label: 'Agenda', href: `${base}?seccion=agenda` },
       { id: 'canales', label: 'Canales', href: `${base}?seccion=canales` },
       {

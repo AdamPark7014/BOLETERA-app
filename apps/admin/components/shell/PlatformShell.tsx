@@ -105,7 +105,7 @@ function ShellLoading() {
 function PlatformShellInner({ children }: PlatformShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { status } = useSession();
+  const { status, role } = useSession();
   const { linkProps } = usePrefetchNavigation();
   const prefs = useShellPrefs();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -115,8 +115,11 @@ function PlatformShellInner({ children }: PlatformShellProps) {
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.replace('/login');
+    } else if (status === 'authenticated' && role === 'PROMOTER') {
+      // Regla de Adam (12-12-2026): el promotor solo ve su portal con su evento.
+      router.replace('/promotor');
     }
-  }, [router, status]);
+  }, [router, status, role]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -156,7 +159,7 @@ function PlatformShellInner({ children }: PlatformShellProps) {
     return <ShellLoading />;
   }
 
-  if (status !== 'authenticated') {
+  if (status !== 'authenticated' || role === 'PROMOTER') {
     return null;
   }
 

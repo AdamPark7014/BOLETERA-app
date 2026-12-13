@@ -12,11 +12,12 @@
   padding: 0 12px 0 14px;
   border-radius: 999px;
   background: #1a1a1a;
-  border: 1px solid var(--line);
+  // WCAG 1.4.11: el borde del campo a 3:1 o más contra el fondo (antes 1.39:1, casi invisible).
+  border: 1px solid #6e6a64;
   color: var(--text-secondary);
 
   &:focus-within {
-    border-color: rgba(255, 255, 255, 0.35);
+    border-color: rgba(255, 255, 255, 0.7);
     color: var(--text);
   }
 }

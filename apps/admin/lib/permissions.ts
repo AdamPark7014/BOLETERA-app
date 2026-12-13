@@ -127,23 +127,11 @@ const MATRIX: Record<Role, Capability[]> = {
     'artists.view',
   ],
 
-  /** Promotor: dueño comercial del evento. */
-  PROMOTER: [
-    'dashboard.view',
-    'events.view',
-    'events.manage',
-    'orders.view',
-    'venues.view',
-    'inventory.operate',
-    'inventory.monitor',
-    'analytics.view',
-    'reports.view',
-    'finance.view',
-    'marketing.manage',
-    'audit.view',
-    'artists.view',
-    'artists.manage',
-  ],
+  /**
+   * Promotor (regla de Adam, 12-12-2026): no usa el panel; entra a /promotor y ve solo los eventos que le dieron,
+   * sin nuestro margen. El API le cierra las demás rutas.
+   */
+  PROMOTER: [],
 
   /** Administrador de la organización. */
   ADMIN: [
