@@ -1,9 +1,8 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Billboard, Text } from '@react-three/drei';
 import { BT } from './btTokens';
 import type { LaidOutSeat } from './bowlLayout';
 
@@ -16,9 +15,38 @@ export function shortSectionName(name: string): string {
   return base.length > 14 ? `${base.slice(0, 13)}…` : base;
 }
 
+/** Rótulo pintado una vez en un lienzo: letra clara con contorno oscuro, nítida a 2x. */
+function labelTexture(text: string): { tex: THREE.CanvasTexture; aspect: number } {
+  const H = 56;
+  const font = `700 34px Archivo, "Segoe UI", system-ui, sans-serif`;
+  const probe = document.createElement('canvas').getContext('2d')!;
+  probe.font = font;
+  const W = Math.ceil(probe.measureText(text).width) + 20;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 9;
+  ctx.strokeStyle = 'rgba(11, 11, 12, 0.92)';
+  ctx.strokeText(text, W / 2, H / 2 + 1);
+  ctx.fillStyle = BT.text;
+  ctx.fillText(text, W / 2, H / 2 + 1);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  return { tex, aspect: W / H };
+}
+
 /**
- * Nombre de cada sección flotando sobre su grada, siempre de frente a la cámara. Es lo que
- * vuelve el recinto un mapa: sin esto son gradas de colores y hay que adivinar cuál es cuál.
+ * Nombre de cada sección flotando sobre su grada, siempre de frente a la cámara y del mismo
+ * tamaño en pantalla a cualquier distancia. Es lo que vuelve el recinto un mapa: sin esto son
+ * gradas de colores y hay que adivinar cuál es cuál. Son sprites (una textura por rótulo), no
+ * texto 3D: cien rótulos no le cuestan cuadros al teléfono.
  */
 export function SectionNameLabels({
   seats,
@@ -47,50 +75,47 @@ export function SectionNameLabels({
       .slice(0, max)
       .map(([name, a]) => ({
         key: name,
-        text: shortSectionName(name),
+        ...labelTexture(shortSectionName(name)),
         x: a.x / a.n,
-        y: a.y,
+        y: a.y + Math.max(0.25, seatSize * 3),
         z: a.z / a.n,
       }));
-  }, [seats, max]);
+  }, [seats, max, seatSize]);
 
-  // El rótulo mide lo mismo en pantalla (≈13 px) a cualquier distancia: legible desde arriba y sin
-  // letras gigantes al acercarse.
+  useEffect(() => () => labels.forEach((l) => l.tex.dispose()), [labels]);
+
+  // Alto del rótulo en pantalla: 22 px (18 en teléfono). Solo se recalcula si cambia el lienzo.
   const root = useRef<THREE.Group>(null);
-  const _v = useRef(new THREE.Vector3());
-  useFrame(({ camera, size: viewport }) => {
+  const last = useRef('');
+  useFrame(({ camera, size }) => {
     const g = root.current;
     if (!g) return;
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 40;
-    const perPx = (2 * Math.tan((fov * Math.PI) / 360)) / Math.max(1, viewport.height);
-    const px = viewport.width < 600 ? 11 : 13;
-    for (const child of g.children) {
-      const d = camera.position.distanceTo(child.getWorldPosition(_v.current));
-      child.scale.setScalar(Math.max(seatSize * 1.2, px * perPx * d));
-    }
+    const key = `${size.height}|${size.width}|${fov}|${g.children.length}`;
+    if (key === last.current) return;
+    last.current = key;
+    const px = size.width < 600 ? 18 : 22;
+    const h = (px / Math.max(1, size.height)) * 2 * Math.tan((fov * Math.PI) / 360);
+    g.children.forEach((child, i) => {
+      const l = labels[i];
+      if (l) child.scale.set(h * l.aspect, h, 1);
+    });
   });
 
   if (!labels.length) return null;
   return (
     <group ref={root}>
       {labels.map((l) => (
-        <Billboard key={l.key} position={[l.x, l.y + Math.max(0.25, seatSize * 3), l.z]} follow>
-          <Text
-            fontSize={1}
-            color={BT.text}
-            anchorX="center"
-            anchorY="middle"
-            outlineWidth={0.14}
-            outlineColor={BT.ink}
-            outlineOpacity={0.92}
-            fontWeight={700}
-            renderOrder={5}
-            material-depthTest={false}
-            material-toneMapped={false}
-          >
-            {l.text}
-          </Text>
-        </Billboard>
+        <sprite key={l.key} position={[l.x, l.y, l.z]} renderOrder={5}>
+          <spriteMaterial
+            map={l.tex}
+            sizeAttenuation={false}
+            depthTest={false}
+            depthWrite={false}
+            toneMapped={false}
+            transparent
+          />
+        </sprite>
       ))}
     </group>
   );
