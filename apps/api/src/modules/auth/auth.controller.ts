@@ -50,9 +50,11 @@ export class AuthController {
       password: string;
       firstName: string;
       lastName: string;
+      phone?: string;
+      acceptTerms?: boolean;
     }
   ) {
-    return this.auth.register(body);
+    return this.auth.register(body ?? ({} as never));
   }
 
   @Get('me')

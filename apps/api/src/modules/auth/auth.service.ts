@@ -20,6 +20,47 @@ import { PermissionsService } from './permissions.service';
  */
 const MICROSOFT_MULTI_TENANT_ALIASES = ['common', 'organizations', 'consumers'];
 
+/**
+ * Valida y normaliza el alta de un comprador. La app exige cuenta para comprar
+ * (como Ticketmaster: correo y celular), así que aquí se cierra lo que antes
+ * pasaba sin revisar: contraseña de un carácter, nombre vacío, correo sin @.
+ */
+export function validateRegistration(data: {
+  email?: string;
+  password?: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  acceptTerms?: boolean;
+}) {
+  const email = String(data.email ?? '').trim();
+  const firstName = String(data.firstName ?? '').trim();
+  const lastName = String(data.lastName ?? '').trim();
+  const password = String(data.password ?? '');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 255) {
+    throw new BadRequestException('Escribe un correo válido.');
+  }
+  if (!firstName || !lastName || firstName.length > 80 || lastName.length > 80) {
+    throw new BadRequestException('Escribe tu nombre y apellido.');
+  }
+  if (password.length < 8 || password.length > 128) {
+    throw new BadRequestException('La contraseña necesita 8 caracteres o más.');
+  }
+  if (data.acceptTerms === false) {
+    throw new BadRequestException('Para crear tu cuenta acepta los términos y el aviso de privacidad.');
+  }
+  let phone: string | null = null;
+  if (data.phone != null && String(data.phone).trim() !== '') {
+    const digits = String(data.phone).replace(/\D/g, '');
+    const national = digits.length === 12 && digits.startsWith('52') ? digits.slice(2) : digits;
+    if (national.length !== 10) {
+      throw new BadRequestException('El celular lleva 10 dígitos.');
+    }
+    phone = `+52${national}`;
+  }
+  return { email, firstName, lastName, password, phone };
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -77,22 +118,33 @@ export class AuthService {
     };
   }
 
-  async register(data: { email: string; password: string; firstName: string; lastName: string }) {
-    const exists = await this.prisma.user.findUnique({ where: { email: data.email } });
-    if (exists) throw new ConflictException('Email already registered');
-    const hash = await bcrypt.hash(data.password, 10);
-    const user = await this.prisma.user.create({
+  async register(data: {
+    email: string;
+    password: string;
+    firstName: string;
+    lastName: string;
+    /** Celular; en México 10 dígitos (se guarda como +52XXXXXXXXXX). */
+    phone?: string;
+    /** La app manda `true`; `false` explícito se rechaza. La web vieja no lo manda. */
+    acceptTerms?: boolean;
+  }) {
+    const input = validateRegistration(data);
+    const exists = await this.prisma.user.findUnique({ where: { email: input.email } });
+    if (exists) throw new ConflictException('Ese correo ya tiene cuenta. Entra con tu contraseña.');
+    const hash = await bcrypt.hash(input.password, 10);
+    await this.prisma.user.create({
       data: {
-        email: data.email,
+        email: input.email,
         password: hash,
-        firstName: data.firstName,
-        lastName: data.lastName,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        phone: input.phone,
         role: UserRole.CUSTOMER,
         provider: 'email',
         active: true,
       },
     });
-    return this.login(data.email, data.password);
+    return this.login(input.email, input.password);
   }
 
   async me(userId: string) {
@@ -105,13 +157,20 @@ export class AuthService {
         lastName: true,
         role: true,
         organizationId: true,
+        phone: true,
+        emailVerified: true,
+        profileImage: true,
+        createdAt: true,
+        organization: { select: { name: true } },
       },
     });
     if (!user) return null;
 
     const permissionKeys = await this.permissions.effectivePermissions(user.id, user.role);
+    const { organization, ...rest } = user;
     return {
-      ...user,
+      ...rest,
+      organizationName: organization?.name ?? null,
       permissions: Array.from(permissionKeys).sort(),
     };
   }
