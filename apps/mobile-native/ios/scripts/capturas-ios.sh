@@ -124,26 +124,43 @@ for ENTRADA in "${VARIANTES[@]}"; do
   export TEST_RUNNER_BT_LETRA_GRANDE="$LETRA"
   export TEST_RUNNER_BT_CLAVE="${BT_CLAVE:-}"
 
-  (
-    cd "$IOS_DIR" || exit 99
-    xcodebuild test-without-building \
-      -project BlackTicket.xcodeproj \
-      -scheme BlackTicket \
-      -destination "id=$UDID" \
-      -derivedDataPath "$DERIVED" \
-      -resultBundlePath "$RESULT" \
-      "${ONLY[@]}" \
-      -parallel-testing-enabled NO \
-      -enableCodeCoverage NO \
-      "${FIRMA[@]}" 2>&1 | tee "$LOGS_DIR/$VARIANTE-pruebas.log" | $PRETTY
-    exit "${PIPESTATUS[0]}"
-  )
-  ESTADO=$?
-  echo "xcodebuild test-without-building terminó con código $ESTADO"
-  if [ "$ESTADO" -ne 0 ]; then
-    echo "::warning::[$VARIANTE] xcodebuild devolvió $ESTADO. Fallos:"
-    grep -E "error: |Test Case .* failed|XCTAssert|XCTFail" "$LOGS_DIR/$VARIANTE-pruebas.log" | head -30 || true
-  fi
+  INTENTO=1
+  while :; do
+    rm -rf "$RESULT"
+    (
+      cd "$IOS_DIR" || exit 99
+      xcodebuild test-without-building \
+        -project BlackTicket.xcodeproj \
+        -scheme BlackTicket \
+        -destination "id=$UDID" \
+        -derivedDataPath "$DERIVED" \
+        -resultBundlePath "$RESULT" \
+        "${ONLY[@]}" \
+        -parallel-testing-enabled NO \
+        -enableCodeCoverage NO \
+        "${FIRMA[@]}" 2>&1 | tee "$LOGS_DIR/$VARIANTE-pruebas.log" | $PRETTY
+      exit "${PIPESTATUS[0]}"
+    )
+    ESTADO=$?
+    echo "xcodebuild test-without-building terminó con código $ESTADO (intento $INTENTO)"
+    if [ "$ESTADO" -ne 0 ]; then
+      echo "::warning::[$VARIANTE] xcodebuild devolvió $ESTADO. Fallos:"
+      grep -E "error: |Test Case .* failed|XCTAssert|XCTFail|failed to launch" "$LOGS_DIR/$VARIANTE-pruebas.log" | head -30 || true
+    fi
+    # El simulador a veces no arranca el ejecutor de pruebas («failed to launch ...xctrunner»): no dejó ninguna captura,
+    # se reinicia el simulador y se repite una vez.
+    HECHAS=$(find "$OUT_DIR" -maxdepth 1 -name "*-$VARIANTE.png" | wc -l | tr -d ' ')
+    if [ "$ESTADO" -ne 0 ] && [ "$HECHAS" -eq 0 ] && [ "$INTENTO" -lt 2 ]; then
+      echo "::warning::[$VARIANTE] sin ninguna captura; se reinicia el simulador y se repite (intento 2)"
+      xcrun simctl shutdown "$UDID" || true
+      sleep 5
+      xcrun simctl boot "$UDID" || true
+      xcrun simctl bootstatus "$UDID" -b || true
+      INTENTO=$((INTENTO + 1))
+      continue
+    fi
+    break
+  done
   echo "::endgroup::"
   TOTAL_VARIANTES=$((TOTAL_VARIANTES + 1))
 done
