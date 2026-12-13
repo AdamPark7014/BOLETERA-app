@@ -732,9 +732,26 @@ final class CapturasUITests: XCTestCase {
     /// Vuelve de un detalle: botón de atrás o cerrar y, si no hay, el gesto del borde izquierdo.
     private func volver() {
         despejarAlertas()
-        for nombre in ["Atrás", "Volver", "Regresar", "Back", "Cerrar", "Listo"] {
+        // Una hoja (con su asa arriba) se baja arrastrando el asa: «Cerrar» puede ser el de un buscador de detrás.
+        let asa = app.buttons["Asa de la hoja"]
+        if asa.exists {
+            let desde = asa.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let hasta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
+            desde.press(forDuration: 0.1, thenDragTo: hasta)
+            pausa(1.2)
+            if !asa.exists { return }
+        }
+        for nombre in ["Atrás", "Volver", "Regresar", "Back"] {
             let boton = app.buttons.matching(NSPredicate(format: "label == %@", nombre)).firstMatch
             if boton.exists, tocar(boton) {
+                pausa(1.2)
+                return
+            }
+        }
+        // «Cerrar» / «Listo»: si hay varios (hoja delante de un buscador), el de la hoja es el más bajo.
+        for nombre in ["Cerrar", "Listo"] {
+            let candidatos = app.buttons.matching(NSPredicate(format: "label == %@", nombre))
+            if let boton = elementoMasBajo(candidatos), tocar(boton) {
                 pausa(1.2)
                 return
             }
@@ -894,7 +911,8 @@ final class CapturasUITests: XCTestCase {
                               "Corte", "Escanear", "En vivo", "Buscar", "Inicio", "Boletos"]
         if titulosDeBarra.contains(elemento.label) { return false }
         let marco = elemento.frame
-        return marco.midY >= perfil.frame.minY && marco.midY <= perfil.frame.maxY + 40
+        // Tapado si se mete en la franja de la barra (con un margen: el fondo de la barra empieza antes que sus botones).
+        return marco.maxY > perfil.frame.minY + 8 && marco.midY > perfil.frame.minY - 60
     }
 
     /// Espera (poco) a que se apaguen los indicadores de carga.
