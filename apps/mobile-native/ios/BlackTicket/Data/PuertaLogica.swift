@@ -22,6 +22,8 @@ struct RechazoPuerta: Equatable {
     var yaEntro = false
     /// Falla que se corrige en la misma pantalla (el nombre escrito no coincide): la hoja no se cierra.
     var reintentable = false
+    /// Se decidió en el teléfono con la lista descargada (no hubo señal), no en el servidor.
+    var sinRed = false
 }
 
 /// La falla no es del boleto (sin señal, sin permiso, servidor ocupado): no se marcó nada.
@@ -37,14 +39,18 @@ enum ResultadoPuerta: Equatable {
     case rechazo(RechazoPuerta)
     case aviso(AvisoPuerta)
 
-    /// Cuánto se queda la hoja si nadie la toca: un pase se cierra solo (más tiempo si trae algo que revisar).
-    var segundosVisible: Double {
+    /// Cuánto se queda la hoja si nadie la toca: un pase 2.5 s (4 s si trae algo que revisar) y un aviso 4 s.
+    /// Un RECHAZO no se cierra solo (`nil`): se queda hasta que la persona de la puerta lo toca, para que nunca se
+    /// pase de largo (capataz, ronda 1, hallazgo 14).
+    var segundosVisible: Double? {
         switch self {
         case .pase(_, let boleto):
             let hayNota = !(boleto.nota ?? "").isEmpty
             return hayNota ? 4 : 2.5
-        case .rechazo, .aviso:
-            return 10
+        case .aviso:
+            return 4
+        case .rechazo:
+            return nil
         }
     }
 
@@ -65,6 +71,22 @@ enum ResultadoPuerta: Equatable {
 struct VeredictoPuerta: Identifiable, Equatable {
     let id: Int
     let resultado: ResultadoPuerta
+    /// Se validó en el teléfono con la lista descargada (no hubo señal).
+    var validadoEnTelefono = false
+    /// Sin señal, ¿se comprobó la firma del QR? Hoy no: la lista no trae la clave del boleto.
+    var firmaVerificada = false
+
+    /// Validado sin señal: un pase hecho en el teléfono o un rechazo que salió de la lista del teléfono.
+    var sinRed: Bool {
+        if validadoEnTelefono { return true }
+        if case .rechazo(let rechazo) = resultado { return rechazo.sinRed }
+        return false
+    }
+
+    /// Lo que lee VoiceOver: el resultado y, si fue sin señal, que se validó en el teléfono.
+    var textoParaVoz: String {
+        sinRed ? resultado.textoParaVoz + " Validado en el teléfono, sin señal." : resultado.textoParaVoz
+    }
 }
 
 // MARK: Cuerpo de un error del API
@@ -364,6 +386,8 @@ enum CuerpoPuerta {
 
     static let rutaFunciones = "taquilla/events"
     static let rutaEscaneo = "access/scan"
+    /// `POST access/scans/sync`: lo escaneado sin señal (hasta 500 por llamada).
+    static let rutaSincronia = "access/scans/sync"
 
     /// `POST access/scan`. De la cámara siempre se manda `qrPayload`: el servidor valida la firma
     /// (un código escrito, `ticketCode`, no lleva firma y solo se usa en la búsqueda manual).
@@ -387,6 +411,8 @@ enum CuerpoPuerta {
     }
 
     static func rutaEnVivo(_ eventId: String) -> String { "access/events/\(segmento(eventId))/live" }
+    /// `GET access/events/:id/manifest`: la lista de boletos de la función para validar sin señal.
+    static func rutaLista(_ eventId: String) -> String { "access/events/\(segmento(eventId))/manifest" }
     static func rutaBusqueda(_ eventId: String) -> String { "access/events/\(segmento(eventId))/lookup" }
     static func rutaAdmisionManual(_ eventId: String) -> String { "access/events/\(segmento(eventId))/manual-admit" }
 

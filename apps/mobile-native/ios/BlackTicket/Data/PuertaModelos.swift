@@ -353,6 +353,29 @@ struct PuertaBoletoBuscado: Identifiable, Equatable, Decodable {
     /// El API compara el nombre escrito con el del titular: sin titular, nunca coincide
     /// (`access.service.ts:362`), así que no se ofrece «Dejar pasar» a mano.
     var puedeConfirmar: Bool { titular != nil }
+
+    /// El nombre ya puesto para confirmar: se corrige solo si su identificación lo escribe distinto.
+    var nombreParaConfirmar: String { titular ?? "" }
+
+    /// ¿Este boleto puede pasar en el modo dado? Entrada: solo si no se ha usado. Salida: solo si ya entró.
+    func puedePasar(modo: ModoPuerta) -> Bool {
+        switch estado.uppercased() {
+        case "SOLD": return modo == .entrada
+        case "USED": return modo == .salida
+        default: return false
+        }
+    }
+
+    /// Texto del botón: lo que hace si puede pasar y, si no, dice por qué en una palabra.
+    func textoDelBoton(modo: ModoPuerta) -> String {
+        if puedePasar(modo: modo) { return modo.textoDeAdmision }
+        switch estado.uppercased() {
+        case "USED": return "Ya entró"
+        case "RESOLD": return "Revendido: no pasa"
+        case "SOLD": return "Todavía no entra"
+        default: return "No válido"
+        }
+    }
 }
 
 /// `{ tickets: [...] }`. Los boletos dañados (sin id) se saltan.

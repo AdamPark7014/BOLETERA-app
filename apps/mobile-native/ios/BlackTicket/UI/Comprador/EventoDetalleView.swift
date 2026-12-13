@@ -39,12 +39,13 @@ struct EventoDetalleView: View {
     private var contenido: some View {
         switch modelo.estado {
         case .inicial, .cargando:
-            ScrollView { EstadoCargandoView(texto: "Abriendo el evento…") }
+            CompradorEsqueletoFicha()
         case .fallo(let mensaje, let sinSenal):
             ScrollView {
                 EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
                     Task { await modelo.cargar(api: sesion.comprador) }
                 })
+                .compradorAnchoLegible()
             }
         case .listo(let evento):
             EventoContenido(modelo: modelo, evento: evento)
@@ -109,10 +110,11 @@ struct EventoContenido: View {
                     }
                     EventoReventa(evento: evento)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
+                .padding(.horizontal, Esp.margen)
+                .padding(.top, Esp.s)
+                .padding(.bottom, Esp.l)
             }
+            .compradorAnchoLegible()
         }
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await modelo.cargar(api: sesion.comprador) }
@@ -226,12 +228,13 @@ struct EventoDatos: View {
         return texto.isEmpty ? nil : texto
     }
 
+    /// «Av. Río Churubusco, Ciudad de México»: la dirección y, solo si la dirección no la trae ya, la ciudad.
     private var detalleRecinto: String? {
-        let partes: [String] = [evento.city, evento.venueAddress].compactMap { (valor: String?) -> String? in
-            let limpio = (valor ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return limpio.isEmpty ? nil : limpio
-        }
-        return partes.isEmpty ? nil : partes.joined(separator: " · ")
+        let direccion: String = (evento.venueAddress ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let ciudad: String = (evento.city ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if direccion.isEmpty { return ciudad.isEmpty ? nil : ciudad }
+        if ciudad.isEmpty || direccion.localizedCaseInsensitiveContains(ciudad) { return direccion }
+        return direccion + ", " + ciudad
     }
 
     var body: some View {
@@ -252,7 +255,12 @@ struct EventoDatos: View {
     @ViewBuilder
     private var recinto: some View {
         if let nombre = evento.venueName, !nombre.isEmpty {
-            if let url = CompraEnlaces.urlMaps(recinto: evento.venueName, ciudad: evento.city) {
+            if let url = CompraEnlaces.urlMaps(
+                recinto: evento.venueName,
+                ciudad: evento.city,
+                latitud: evento.venueLat,
+                longitud: evento.venueLng
+            ) {
                 Link(destination: url) {
                     EventoInfoFila(
                         icono: "mappin.and.ellipse",

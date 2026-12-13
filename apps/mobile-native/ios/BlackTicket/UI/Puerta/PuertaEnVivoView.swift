@@ -49,13 +49,16 @@ struct PuertaEnVivoView: View {
                     BannerAviso(texto: "Sin actualizar: \(aviso) Se muestran las últimas cifras.", tipo: .aviso)
                 }
                 AnilloEnVivoPuerta(datos: datos)
-                CifrasEnVivoPuerta(datos: datos)
+                CifrasEnVivoPuerta(datos: datos, dentro: modelo.dentro ?? datos.dentro)
                 GraficaEnVivoPuerta(datos: datos)
                 PuertasEnVivoPuerta(datos: datos)
                 pieActualizado(datos)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
+            // En el iPad el contenido no se estira de lado a lado: queda centrado y legible.
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
         .refreshable { await modelo.refrescarEnVivo() }
     }
@@ -152,7 +155,7 @@ private struct CifraPuerta: View {
             }
             Text(Formato.entero(valor))
                 .font(Tipografia.cifra(40))
-                .foregroundStyle(piel.tinta)
+                .foregroundStyle(color)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
         }
@@ -165,16 +168,18 @@ private struct CifraPuerta: View {
 @MainActor
 private struct CifrasEnVivoPuerta: View {
     let datos: PuertaEnVivo
+    /// El aforo ajustado con cada escaneo de esta puerta (el del servidor llega cada 7 s).
+    let dentro: Int
 
     private let columnas: [GridItem] = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12),
+        GridItem(.adaptive(minimum: 150), spacing: 12),
     ]
 
+    /// Colores con significado (capataz, ronda 1, hallazgo 28): verde = dentro y entradas, azul = faltan, ámbar = salidas.
     var body: some View {
         LazyVGrid(columns: columnas, spacing: 12) {
-            CifraPuerta(valor: datos.faltan, titulo: "Faltan", icono: "person.badge.clock.fill", color: ColoresPuerta.buscar)
-            CifraPuerta(valor: datos.dentro, titulo: "Adentro ahora", icono: "person.3.fill", color: ColoresPuerta.enVivo)
+            CifraPuerta(valor: dentro, titulo: "Adentro ahora", icono: "person.3.fill", color: ColoresPuerta.escanear)
+            CifraPuerta(valor: datos.faltan, titulo: "Faltan", icono: "person.badge.clock.fill", color: ColoresPuerta.enVivo)
             CifraPuerta(valor: datos.salieron, titulo: "Salieron", icono: "rectangle.portrait.and.arrow.right.fill", color: ColoresPuerta.marcoAviso)
             CifraPuerta(valor: datos.ultimosDiezMin, titulo: "Últimos 10 min", icono: "clock.fill", color: ColoresPuerta.escanear)
         }

@@ -12,6 +12,9 @@ enum PromotorAjustes {
     static let segundosRefresco = 30
     /// Un resumen más nuevo que esto no se vuelve a pedir al cambiar de pestaña.
     static let segundosFrescura: TimeInterval = 8
+    /// Cada cuánto se vuelve a pedir la lista de eventos mientras la app está a la vista: así un evento que el
+    /// equipo acaba de darte aparece solo, sin cerrar la app.
+    static let segundosRefrescoEventos = 60
 }
 
 // MARK: Cálculos
@@ -19,10 +22,9 @@ enum PromotorAjustes {
 enum PromotorCalculo {
 
     /// Porcentaje entero de `parte` sobre `total`, de 0 a 100. Sin total (0 o negativo) es 0: nunca divide entre cero.
+    /// Delega en `Formato.pct`, la única función de porcentaje de la app (la misma que usa el admin).
     static func porcentaje(_ parte: Int, de total: Int) -> Int {
-        guard total > 0, parte > 0 else { return 0 }
-        let valor = (Double(parte) * 100 / Double(total)).rounded()
-        return min(100, max(0, Int(valor)))
+        Formato.pct(parte: parte, total: total)
     }
 
     /// Fracción de 0 a 1 para anillos y barras. Sin total es 0.

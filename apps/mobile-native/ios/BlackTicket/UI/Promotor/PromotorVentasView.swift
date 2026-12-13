@@ -1,13 +1,15 @@
 import SwiftUI
 import Charts
 
-/// Un archivo CSV ya guardado en la carpeta temporal, listo para la hoja de compartir.
-struct PromotorArchivoCSV: Identifiable {
+/// Un CSV de ventas ya guardado en la carpeta temporal, listo para el botón de compartir (`ShareLink`).
+struct PromotorArchivoListo: Identifiable, Equatable {
     let id = UUID()
     let url: URL
+    let nombre: String
 }
 
-/// Ventas del evento abierto: avance de venta, ingreso, cada zona, ventas por día y el CSV para compartir.
+/// Ventas del evento abierto: avance de venta, ingreso, cada zona (de la que más dejó a la que menos), ritmo de venta,
+/// ventas por día y el CSV para compartir. El porcentaje sale de `Formato.pct`, igual que en el admin.
 @MainActor
 struct PromotorVentasView: View {
     @Environment(\.piel) private var piel
@@ -19,8 +21,7 @@ struct PromotorVentasView: View {
 
     @State private var metrica: PromotorMetrica = .boletos
     @State private var preparando = false
-    @State private var archivo: PromotorArchivoCSV?
-    @State private var ultimaURL: URL?
+    @State private var archivo: PromotorArchivoListo?
     @State private var mensaje: MensajeHoja?
 
     var body: some View {
@@ -31,14 +32,17 @@ struct PromotorVentasView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
         .background(piel.fondo)
         .promotorVigilar(eventoId: evento.id, eventos: eventos, resumen: resumen)
         .hojaMensaje($mensaje)
-        .sheet(item: $archivo, onDismiss: alCerrarHoja) { (elegido: PromotorArchivoCSV) in
-            HojaCompartir(elementos: [elegido.url])
-                .presentationDetents([.medium, .large])
+        .onChange(of: evento.id) { _, _ in
+            // Otro evento: el archivo del anterior ya no sirve.
+            soltarArchivo()
         }
+        .onDisappear { soltarArchivo() }
     }
 
     // MARK: Estados
@@ -56,11 +60,13 @@ struct PromotorVentasView: View {
             case .listo(let datos):
                 PromotorVentasContenido(
                     datos: datos,
+                    titulo: evento.titulo,
                     metrica: $metrica,
                     preparando: preparando,
+                    archivo: archivo,
                     actualizado: resumen.actualizado,
                     refrescando: resumen.refrescando,
-                    alCompartir: compartirCsv
+                    alPrepararCsv: prepararCsv
                 )
             }
         }
@@ -74,8 +80,9 @@ struct PromotorVentasView: View {
 
     // MARK: CSV
 
-    /// Baja el CSV (`promoter/events/:id/sales.csv`), lo deja en la carpeta temporal y abre la hoja de compartir.
-    private func compartirCsv() {
+    /// Baja el CSV (`promoter/events/:id/sales.csv`) a la carpeta temporal. Después aparece «Archivo listo» con el botón
+    /// de compartir de iOS (en dos pasos para que el archivo ya exista cuando la persona elige a dónde mandarlo).
+    private func prepararCsv() {
         guard !preparando else { return }
         preparando = true
         let cliente = api
@@ -88,8 +95,10 @@ struct PromotorVentasView: View {
                     api: cliente, eventoId: id, slug: slug, titulo: titulo
                 )
                 Haptica.exito()
-                ultimaURL = url
-                archivo = PromotorArchivoCSV(url: url)
+                soltarArchivo()
+                archivo = PromotorArchivoListo(url: url, nombre: url.lastPathComponent)
+                // Sin hoja que avise cuándo se cerró: el archivo temporal se borra solo pasado un rato.
+                PromotorArchivos.borrarDespues(url, segundos: 600)
             } catch {
                 if !esCancelacion(error) {
                     Haptica.error()
@@ -105,11 +114,11 @@ struct PromotorVentasView: View {
         return mensajeDe(error)
     }
 
-    /// Al cerrar la hoja de compartir, el archivo se borra un poco después (AirDrop o Mail pueden seguir leyéndolo).
-    private func alCerrarHoja() {
-        if let url = ultimaURL {
-            PromotorArchivos.borrarDespues(url)
-            ultimaURL = nil
+    /// Borra el archivo anterior (si lo hay) y deja la pantalla sin «Archivo listo».
+    private func soltarArchivo() {
+        if let actual = archivo {
+            PromotorArchivos.borrarDespues(actual.url, segundos: 120)
+            archivo = nil
         }
     }
 }
@@ -118,26 +127,37 @@ struct PromotorVentasView: View {
 
 private struct PromotorVentasContenido: View {
     let datos: PromotorResumen
+    let titulo: String
     @Binding var metrica: PromotorMetrica
     let preparando: Bool
+    let archivo: PromotorArchivoListo?
     let actualizado: Date?
     let refrescando: Bool
-    let alCompartir: () -> Void
+    let alPrepararCsv: () -> Void
 
     var body: some View {
         VStack(spacing: 14) {
             PromotorActualizado(actualizado: actualizado, refrescando: refrescando)
             PromotorHeroVentas(totales: datos.totales)
-            BotonPrincipal(
-                titulo: "Compartir ventas (CSV)",
-                icono: "square.and.arrow.up",
-                cargando: preparando,
-                accion: alCompartir
-            )
+            if let nota = PromotorNotaDinero.texto(totales: datos.totales) {
+                BannerAviso(texto: nota, tipo: .info, tamano: 13)
+            }
             PromotorTituloSeccion("Por zona")
             PromotorZonasCard(zonas: datos.zonas)
+            PromotorTituloSeccion("Ritmo de venta")
+            PromotorRitmoCard(
+                dias: datos.dias,
+                faltan: max(0, datos.totales.capacidad - datos.totales.vendidos),
+                empieza: datos.evento.empieza)
             PromotorTituloSeccion("Ventas por día")
             PromotorGraficaDias(dias: datos.dias, metrica: $metrica)
+            PromotorCompartirVentas(
+                titulo: titulo,
+                slug: datos.evento.slug,
+                totales: datos.totales,
+                preparando: preparando,
+                archivo: archivo,
+                alPrepararCsv: alPrepararCsv)
         }
     }
 }
@@ -185,7 +205,7 @@ struct PromotorHeroVentas: View {
                     .foregroundStyle(piel.sobreDestacado.opacity(0.85))
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                Text("\(totales.porcentajeVendido) %")
+                Text(Formato.pctTexto(totales.porcentajeVendido))
                     .font(Tipografia.cifra(22, .bold))
                     .foregroundStyle(PromotorColores.verdeClaro)
             }
@@ -207,7 +227,7 @@ struct PromotorHeroVentas: View {
             Text("Ingreso de boletos")
                 .font(Tipografia.texto(14))
                 .foregroundStyle(piel.sobreDestacado.opacity(0.8))
-            Text(Formato.moneda(totales.ingresoBoletos, centavos: false))
+            Text(Formato.pesos(totales.ingresoBoletos))
                 .font(Tipografia.cifra(36, .heavy))
                 .foregroundStyle(piel.sobreDestacado)
                 .lineLimit(1)
@@ -216,7 +236,7 @@ struct PromotorHeroVentas: View {
                 .font(Tipografia.texto(12))
                 .foregroundStyle(piel.sobreDestacado.opacity(0.75))
             if mostrarValorDeLista {
-                Text("Los boletos vendidos, a precio de lista, valen \(Formato.moneda(totales.valorVendido, centavos: false)). No es dinero cobrado: cuenta también taquilla, ventas fuera de línea y cortesías.")
+                Text("Los boletos vendidos, a precio de lista, valen \(Formato.pesos(totales.valorVendido)). No es dinero cobrado: cuenta también taquilla, ventas fuera de línea y cortesías.")
                     .font(Tipografia.texto(12))
                     .foregroundStyle(piel.sobreDestacado.opacity(0.75))
             }
@@ -255,23 +275,47 @@ struct PromotorHeroVentas: View {
 
 // MARK: Por zona
 
+/// Las zonas de la que más dinero dejó a la que menos. Con más de 5, se ven las primeras y un botón «Ver las N zonas».
 struct PromotorZonasCard: View {
     @Environment(\.piel) private var piel
     let zonas: [PromotorZona]
+    @State private var verTodas = false
 
     var body: some View {
         if zonas.isEmpty {
             Text("Este evento todavía no tiene zonas a la venta.")
                 .font(Tipografia.texto(15))
                 .foregroundStyle(piel.tintaSuave)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .tarjeta(piel)
         } else {
+            let visibles = PromotorZonasOrden.visibles(zonas, verTodas: verTodas)
             VStack(spacing: 12) {
-                ForEach(zonas) { zona in
+                ForEach(visibles) { (zona: PromotorZona) in
                     PromotorFilaZona(zona: zona)
-                    if zona.id != zonas.last?.id {
+                    if zona.id != visibles.last?.id {
                         PromotorSeparador()
                     }
+                }
+                if let titulo = PromotorZonasOrden.textoDelBoton(total: zonas.count, verTodas: verTodas) {
+                    PromotorSeparador()
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { verTodas.toggle() }
+                    } label: {
+                        HStack {
+                            Text(titulo)
+                                .font(Tipografia.texto(15, .semibold))
+                                .foregroundStyle(piel.acento)
+                            Spacer(minLength: 0)
+                            Image(systemName: verTodas ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(piel.acento)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EstiloPresionado())
                 }
             }
             .tarjeta(piel)
@@ -291,19 +335,19 @@ struct PromotorFilaZona: View {
                         .font(Tipografia.texto(16, .semibold))
                         .foregroundStyle(piel.tinta)
                         .lineLimit(2)
-                    Text("\(Formato.moneda(zona.precio, centavos: false)) c/u")
+                    Text("\(Formato.pesos(zona.precio)) c/u")
                         .font(Tipografia.texto(13))
                         .foregroundStyle(piel.tintaSuave)
                 }
                 Spacer(minLength: 8)
-                Text(Formato.moneda(zona.ingreso, centavos: false))
+                Text(Formato.pesos(zona.ingreso))
                     .font(Tipografia.cifra(17, .bold))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
             }
             PromotorBarra(fraccion: zona.fraccionVendida, color: ColorModulo.verde)
             HStack(spacing: 8) {
-                Text("\(Formato.entero(zona.vendidos)) de \(Formato.entero(zona.capacidad)) · \(zona.porcentajeVendido) %")
+                Text("\(Formato.entero(zona.vendidos)) de \(Formato.entero(zona.capacidad)) · \(Formato.pctTexto(zona.porcentajeVendido))")
                     .font(Tipografia.texto(12))
                     .foregroundStyle(piel.tintaSuave)
                 Spacer(minLength: 0)
@@ -319,8 +363,64 @@ struct PromotorFilaZona: View {
     }
 
     private var etiquetaAccesible: String {
-        let ingreso = Formato.moneda(zona.ingreso, centavos: false)
+        let ingreso = Formato.pesos(zona.ingreso)
         return "\(zona.nombre). \(zona.vendidos) de \(zona.capacidad) boletos vendidos, \(zona.porcentajeVendido) por ciento. Ingreso \(ingreso)."
+    }
+}
+
+// MARK: Ritmo de venta
+
+/// Cuántos boletos se vendieron hoy hasta ahora, ayer y en promedio por día la última semana, y en cuántos días se
+/// vendería lo que falta si sigue así.
+struct PromotorRitmoCard: View {
+    @Environment(\.piel) private var piel
+    let dias: [PromotorDia]
+    let faltan: Int
+    let empieza: String?
+
+    var body: some View {
+        let ahora = Date()
+        let ritmo = PromotorRitmoLogica.ritmo(dias: dias, ahora: ahora)
+        VStack(alignment: .leading, spacing: 12) {
+            if ritmo.hayVentas {
+                HStack(alignment: .top, spacing: 12) {
+                    dato("Hoy hasta ahora", Formato.entero(ritmo.hoy))
+                    dato("Ayer", Formato.entero(ritmo.ayer))
+                    dato("Promedio 7 días", PromotorRitmoLogica.textoPromedio(ritmo.promedio7))
+                }
+                if let frase = PromotorRitmoLogica.frase(
+                    faltan: faltan, promedio: ritmo.promedio7, empieza: empieza, ahora: ahora) {
+                    Text(frase)
+                        .font(Tipografia.texto(14))
+                        .foregroundStyle(piel.tintaSuave)
+                }
+            } else {
+                Text("Todavía no hay ventas en la última semana, así que no se puede calcular el ritmo.")
+                    .font(Tipografia.texto(14))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tarjeta(piel)
+    }
+
+    private func dato(_ etiqueta: String, _ valor: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(etiqueta)
+                .font(Tipografia.texto(12))
+                .foregroundStyle(piel.tintaSuave)
+                .lineLimit(2)
+            Text(valor)
+                .font(Tipografia.cifra(24, .bold))
+                .foregroundStyle(piel.tinta)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text("boletos")
+                .font(Tipografia.texto(12))
+                .foregroundStyle(piel.tintaSuave)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -348,6 +448,7 @@ struct PromotorGraficaDias: View {
                 verTodos
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .tarjeta(piel)
     }
 
@@ -423,7 +524,7 @@ struct PromotorFilaDia: View {
                     .foregroundStyle(piel.tintaSuave)
             }
             Spacer(minLength: 8)
-            Text(Formato.moneda(dia.ingreso, centavos: false))
+            Text(Formato.pesos(dia.ingreso))
                 .font(Tipografia.cifra(16, .bold))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
@@ -453,5 +554,94 @@ struct PromotorDiasView: View {
         .background(piel.fondo.ignoresSafeArea())
         .navigationTitle("Ventas por día")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: Compartir
+
+/// Dos formas de compartir: el resumen en texto con el enlace público del evento, y el CSV de ventas (se prepara
+/// primero y luego aparece «Archivo listo» con el botón de compartir de iOS).
+struct PromotorCompartirVentas: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    let slug: String?
+    let totales: PromotorTotales
+    let preparando: Bool
+    let archivo: PromotorArchivoListo?
+    let alPrepararCsv: () -> Void
+
+    private var textoResumen: String {
+        let vendidos = "\(Formato.entero(totales.vendidos)) de \(Formato.entero(totales.capacidad)) boletos vendidos"
+        return "Ventas de \(titulo): \(vendidos) (\(Formato.pctTexto(totales.porcentajeVendido)))."
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if let slug, !slug.isEmpty {
+                ShareLink(
+                    item: Configuracion.urlEvento(slug: slug),
+                    subject: Text(titulo),
+                    message: Text(textoResumen)
+                ) {
+                    etiqueta(texto: "Compartir resumen", icono: "square.and.arrow.up")
+                }
+                .buttonStyle(EstiloPresionado())
+            }
+            if let archivo {
+                ShareLink(item: archivo.url, preview: SharePreview(archivo.nombre)) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "doc.text.fill")
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(piel.exito)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Archivo listo")
+                                .font(Tipografia.texto(16, .bold))
+                                .foregroundStyle(piel.tinta)
+                            Text(archivo.nombre)
+                                .font(Tipografia.texto(12))
+                                .foregroundStyle(piel.tintaSuave)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        Spacer(minLength: 8)
+                        Text("Compartir")
+                            .font(Tipografia.texto(15, .semibold))
+                            .foregroundStyle(piel.acento)
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(piel.acento)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+                    .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
+                            .stroke(piel.borde, lineWidth: 1))
+                    .contentShape(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+                }
+                .buttonStyle(EstiloPresionado())
+            }
+            BotonBT(
+                titulo: archivo == nil ? "Preparar ventas (CSV)" : "Preparar de nuevo (CSV)",
+                estilo: .secundario,
+                icono: "tablecells",
+                cargando: preparando,
+                accion: alPrepararCsv)
+        }
+    }
+
+    private func etiqueta(texto: String, icono: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icono)
+                .font(.system(size: 16, weight: .semibold))
+            Text(texto)
+                .font(Tipografia.texto(16, .bold))
+        }
+        .foregroundStyle(piel.sobreAcento)
+        .frame(maxWidth: .infinity, minHeight: Alto.boton)
+        .background(piel.acento, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
     }
 }

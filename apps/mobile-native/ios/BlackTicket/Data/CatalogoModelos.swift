@@ -65,6 +65,27 @@ extension PrecioPorTipo: Decodable {
     }
 }
 
+/// Cómo se arma el precio final de un boleto: base, cargos e impuestos. `total` ya trae cargos e IVA.
+/// Solo viene en la ficha del evento (`priceBreakdown`), no en la cartelera.
+struct DesgloseOferta: Hashable {
+    let base: Double
+    let fees: Double
+    let taxes: Double
+    let total: Double
+}
+
+extension DesgloseOferta: Decodable {
+    enum CodingKeys: String, CodingKey { case base, fees, taxes, total }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let total = c.numero(.total) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Desglose sin total"))
+        }
+        self.init(base: c.numero(.base) ?? 0, fees: c.numero(.fees) ?? 0, taxes: c.numero(.taxes) ?? 0, total: total)
+    }
+}
+
 /// Una zona o tipo de boleto a la venta.
 struct Oferta: Identifiable, Hashable {
     let id: String
@@ -79,6 +100,11 @@ struct Oferta: Identifiable, Hashable {
     let minAge: Int?
     /// Precio final por tipo de comprador en esta zona («Niño $630»).
     let buyerTypePrices: [PrecioPorTipo]
+    /// Cómo se arma el precio final (solo viene en la ficha).
+    var desglose: DesgloseOferta? = nil
+    /// Tope y mínimo de boletos por compra en esta zona (solo vienen en la ficha).
+    var maxPerOrder: Int? = nil
+    var minPerOrder: Int? = nil
 
     var agotada: Bool { !isAvailable || (remainingQuantity != nil && (remainingQuantity ?? 0) <= 0) }
 }
@@ -86,6 +112,7 @@ struct Oferta: Identifiable, Hashable {
 extension Oferta: Decodable {
     enum CodingKeys: String, CodingKey {
         case id, name, zone, basePrice, allInPrice, remainingQuantity, isAvailable, minAge, buyerTypePrices
+        case priceBreakdown, maxPerOrder, minPerOrder
     }
 
     init(from decoder: Decoder) throws {
@@ -94,6 +121,8 @@ extension Oferta: Decodable {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Zona sin id"))
         }
         let base = c.numero(.basePrice) ?? 0
+        let tope: Int? = c.entero(.maxPerOrder)
+        let minimo: Int? = c.entero(.minPerOrder)
         self.init(
             id: id,
             name: c.texto(.name) ?? c.texto(.zone) ?? "Boleto",
@@ -103,7 +132,10 @@ extension Oferta: Decodable {
             remainingQuantity: c.entero(.remainingQuantity),
             isAvailable: c.booleano(.isAvailable) ?? true,
             minAge: c.entero(.minAge),
-            buyerTypePrices: c.lista(.buyerTypePrices, de: PrecioPorTipo.self)
+            buyerTypePrices: c.lista(.buyerTypePrices, de: PrecioPorTipo.self),
+            desglose: c.objeto(.priceBreakdown, de: DesgloseOferta.self),
+            maxPerOrder: (tope ?? 0) > 0 ? tope : nil,
+            minPerOrder: (minimo ?? 0) > 0 ? minimo : nil
         )
     }
 }
@@ -162,6 +194,9 @@ struct EventoCatalogo: Identifiable, Hashable {
     let salesStartAt: String?
     /// El organizador permite revender boletos de este evento.
     let allowResale: Bool
+    /// Coordenadas del recinto si el API las manda: «Cómo llegar» abre el mapa en el punto exacto.
+    var venueLat: Double? = nil
+    var venueLng: Double? = nil
 
     /// «Con: Artista A, Artista B»; `nil` si no hay.
     var conArtistas: String? {
@@ -180,8 +215,10 @@ extension EventoCatalogo: Decodable {
         let city: String?
         let address: String?
         let boxOfficeHours: String?
+        let latitude: Double?
+        let longitude: Double?
 
-        enum CodingKeys: String, CodingKey { case name, city, address, boxOfficeHours }
+        enum CodingKeys: String, CodingKey { case name, city, address, boxOfficeHours, latitude, longitude }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -189,6 +226,8 @@ extension EventoCatalogo: Decodable {
             city = c.texto(.city)
             address = c.texto(.address)
             boxOfficeHours = c.texto(.boxOfficeHours)
+            latitude = c.numero(.latitude)
+            longitude = c.numero(.longitude)
         }
     }
 
@@ -233,7 +272,9 @@ extension EventoCatalogo: Decodable {
             category: c.texto(.category),
             genre: c.texto(.genre),
             salesStartAt: c.texto(.salesStartAt),
-            allowResale: c.booleano(.allowResale) ?? true
+            allowResale: c.booleano(.allowResale) ?? true,
+            venueLat: recinto?.latitude,
+            venueLng: recinto?.longitude
         )
     }
 }

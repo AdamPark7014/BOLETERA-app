@@ -1,14 +1,18 @@
 import Charts
 import SwiftUI
 
-// Pestaña «Hoy»: lo vendido, comparado con el periodo anterior, ingresos por canal y el ritmo de
-// venta de los próximos eventos. Se refresca sola cada 30 s mientras se ve.
+// Pestaña «Hoy»: lo vendido, comparado con ayer A ESTA MISMA HORA, ingresos por canal y el ritmo de venta de los
+// próximos eventos. Se refresca sola cada 30 s mientras se ve. Cada cifra se toca y lleva a su lista de órdenes.
 
 @MainActor
 struct AdminHoyView: View {
     let modelo: AdminHoyModelo
     /// Cambia a la pestaña de eventos («Ver eventos»).
     let alVerEventos: () -> Void
+    /// Abre la pestaña de órdenes ya filtrada: cada cifra lleva a su lista.
+    let alVerOrdenes: (AdminOrdenesConsulta) -> Void
+    /// Abre la pestaña de órdenes con el buscador listo para escribir.
+    let alBuscar: () -> Void
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
@@ -24,9 +28,11 @@ struct AdminHoyView: View {
                     selectorPeriodo
                     contenido
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Esp.margen)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
             .background(piel.fondo.ignoresSafeArea())
             .refreshable { await modelo.cargarTodo(api: api) }
@@ -36,7 +42,7 @@ struct AdminHoyView: View {
                 await modelo.mantener(api: api)
             }
             .sheet(item: $fichaAbierta) { ficha in
-                AdminEventoDetalleView(ficha: ficha)
+                AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes)
             }
         }
     }
@@ -54,11 +60,39 @@ struct AdminHoyView: View {
         return "Hoy"
     }
 
+    /// «Domingo 13 de diciembre · Nombre de la organización».
+    private var subtituloCabecera: String {
+        let dia = AdminComparacion.conMayuscula(Formato.fechaLargaMx(Date()))
+        if let organizacion = sesion.usuario?.organizationName, !organizacion.isEmpty {
+            return "\(dia) · \(organizacion)"
+        }
+        return dia
+    }
+
     private var cabecera: some View {
-        HStack(alignment: .top, spacing: 12) {
-            EncabezadoPantalla(titulo: tituloCabecera, subtitulo: sesion.usuario?.organizationName)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                AdminLogoMarca()
+                EncabezadoPantalla(titulo: tituloCabecera, subtitulo: subtituloCabecera, tamano: 26)
+                botonBuscar
+            }
             estadoEnVivo
         }
+    }
+
+    private var botonBuscar: some View {
+        Button(action: alBuscar) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(piel.tinta)
+                .frame(width: 44, height: 44)
+                .background(piel.superficie, in: Circle())
+                .overlay(Circle().stroke(piel.borde, lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel("Buscar una orden")
+        .accessibilityHint("Abre las órdenes con el buscador listo")
     }
 
     @ViewBuilder private var estadoEnVivo: some View {
@@ -98,7 +132,11 @@ struct AdminHoyView: View {
             textoCargando: "Cargando ventas…",
             reintentar: { Task { await modelo.cargarTodo(api: api) } }
         ) { resumen in
-            AdminResumenContenido(resumen: resumen, periodo: modelo.periodo)
+            AdminResumenContenido(
+                resumen: resumen,
+                periodo: modelo.periodo,
+                lineas: modelo.lineasDeComparacion,
+                alVerOrdenes: alVerOrdenes)
         }
     }
 
@@ -124,18 +162,47 @@ struct AdminHoyView: View {
     }
 }
 
+/// El logo de la marca: la «B» dorada sobre su tarjeta negra (de la piel, no un color fijo).
+struct AdminLogoMarca: View {
+    @Environment(\.piel) private var piel
+
+    var body: some View {
+        Text("B")
+            .font(Tipografia.titulo(26))
+            .foregroundStyle(piel.doradoSobreDestacado)
+            .frame(width: 44, height: 44)
+            .background(piel.destacado, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
 // MARK: Resumen del periodo
 
 struct AdminResumenContenido: View {
     let resumen: AdminResumen
     let periodo: AdminPeriodo
+    let lineas: [AdminLineaComparacion]
+    let alVerOrdenes: (AdminOrdenesConsulta) -> Void
+
+    /// Las órdenes COMPLETADAS del periodo: la lista que respalda cada cifra de venta.
+    private var ordenesDelPeriodo: AdminOrdenesConsulta {
+        AdminOrdenesConsulta(filtro: .completadas, rango: periodo.rangoOrdenes)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            AdminTarjetaVendido(resumen: resumen, periodo: periodo)
-            AdminRejillaKpis(resumen: resumen, periodo: periodo)
+            AdminTarjetaVendido(resumen: resumen, periodo: periodo, lineas: lineas) {
+                alVerOrdenes(ordenesDelPeriodo)
+            }
+            AdminRejillaKpis(resumen: resumen, periodo: periodo) {
+                alVerOrdenes(ordenesDelPeriodo)
+            }
             if !resumen.canales.isEmpty {
-                AdminCanalesCard(canales: resumen.canales)
+                AdminCanalesCard(canales: resumen.canales) { canal in
+                    var consulta = ordenesDelPeriodo
+                    consulta.canal = canal
+                    alVerOrdenes(consulta)
+                }
             }
             if let proyeccion = resumen.proyeccion, proyeccion.esExtrapolacion {
                 AdminProyeccionCard(proyeccion: proyeccion)
@@ -144,51 +211,86 @@ struct AdminResumenContenido: View {
     }
 }
 
-/// La tarjeta negra: lo vendido, boletos, comparación y las ventas en la gráfica.
+/// La tarjeta negra: lo vendido, boletos, comparación y las ventas en la gráfica. Se toca para ver las órdenes.
 struct AdminTarjetaVendido: View {
     @Environment(\.piel) private var piel
     let resumen: AdminResumen
     let periodo: AdminPeriodo
+    /// Hoy contra ayer y contra la semana pasada, a esta hora (solo con el periodo «Hoy»).
+    let lineas: [AdminLineaComparacion]
+    let alTocar: () -> Void
 
     private var puntos: [AdminPuntoGrafica] {
-        AdminSerieLogica.puntos(de: resumen.serie, rango: resumen.rango, generadoEn: resumen.generadoEn)
+        let base = AdminSerieLogica.puntos(de: resumen.serie, rango: resumen.rango, generadoEn: resumen.generadoEn)
+        // Con el periodo «Hoy» la gráfica siempre tiene las 24 horas: de madrugada no salen dos barras enormes.
+        return periodo == .hoy ? AdminSerieLogica.veinticuatroHoras(base) : base
     }
 
+    private var sinVentas: Bool { resumen.ingresosBrutos.valor <= 0 }
+
     private var lineaBoletos: String {
+        if periodo == .hoy && sinVentas { return "Todavía no hay ventas hoy" }
         let boletos = AdminFormato.boletos(resumen.boletos.enteroValor)
-        let ordenes = resumen.ordenes.enteroValor
-        let textoOrdenes = ordenes == 1 ? "1 orden" : "\(Formato.entero(ordenes)) órdenes"
-        return "\(boletos) · \(textoOrdenes)"
+        return "\(boletos) · \(PromotorTexto.ordenes(resumen.ordenes.enteroValor))"
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(periodo.tituloVendido)
-                .font(Tipografia.texto(14, .semibold))
-                .foregroundStyle(Marca.dorado)
-            Text(Formato.moneda(resumen.ingresosBrutos.valor, centavos: false))
-                .font(Tipografia.cifra(44, .heavy))
-                .foregroundStyle(piel.sobreDestacado)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(lineaBoletos)
-                .font(Tipografia.texto(15, .medium))
-                .foregroundStyle(piel.sobreDestacado)
-            AdminVariacionView(kpi: resumen.ingresosBrutos, comparacion: periodo.comparacion, sobreOscuro: true)
-            lineaAyer
-            grafica
+        Button(action: alTocar) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(periodo.tituloVendido)
+                        .font(Tipografia.texto(14, .semibold))
+                        .foregroundStyle(piel.doradoSobreDestacado)
+                    Spacer(minLength: 8)
+                    HStack(spacing: 4) {
+                        Text("Ver órdenes")
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                    }
+                    .font(Tipografia.texto(13, .semibold))
+                    .foregroundStyle(piel.doradoSobreDestacado)
+                }
+                Text(Formato.moneda(resumen.ingresosBrutos.valor, centavos: false))
+                    .font(Tipografia.cifra(44, .heavy))
+                    .foregroundStyle(piel.sobreDestacado)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(lineaBoletos)
+                    .font(Tipografia.texto(15, .medium))
+                    .foregroundStyle(piel.sobreDestacado)
+                comparaciones
+                grafica
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(piel.destacado, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(piel.destacado, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .buttonStyle(EstiloPresionado())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Abre las órdenes completadas de este periodo")
     }
 
-    @ViewBuilder private var lineaAyer: some View {
-        if periodo == .hoy, let ayer = resumen.ingresosBrutos.anteriorTexto(centavos: false),
-           (resumen.ingresosBrutos.anterior ?? 0) > 0 {
-            Text("Ayer, día completo: \(ayer)")
-                .font(Tipografia.texto(13).monospacedDigit())
-                .foregroundStyle(piel.sobreDestacado.opacity(0.75))
+    @ViewBuilder private var comparaciones: some View {
+        if periodo == .hoy {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(lineas.enumerated()), id: \.offset) { _, linea in
+                    Text(linea.texto)
+                        .font(Tipografia.texto(13, linea.tono == .neutro ? .regular : .semibold).monospacedDigit())
+                        .foregroundStyle(colorDe(linea.tono))
+                }
+            }
+        } else {
+            AdminVariacionView(
+                kpi: resumen.ingresosBrutos, comparacion: periodo.comparacion,
+                sinReferencia: periodo.sinReferencia, sobreOscuro: true)
+        }
+    }
+
+    private func colorDe(_ tono: AdminTonoComparacion) -> Color {
+        switch tono {
+        case .sube: return AdminColores.textoSobreTinte(piel.exito, piel: piel, sobreOscuro: true)
+        case .baja: return AdminColores.textoSobreTinte(piel.peligro, piel: piel, sobreOscuro: true)
+        case .neutro: return piel.sobreDestacado.opacity(0.78)
         }
     }
 
@@ -198,12 +300,18 @@ struct AdminTarjetaVendido: View {
             VStack(spacing: 4) {
                 AdminGraficaBarras(
                     puntos: lista,
-                    color: Marca.dorado,
+                    color: piel.doradoSobreDestacado,
                     textoSinDatos: resumen.sinVentas ? "Todavía no hay ventas en este periodo" : nil)
                 HStack {
                     Text(lista.first?.etiqueta ?? "")
                     Spacer()
-                    Text(periodo == .hoy ? "ahora" : (lista.last?.etiqueta ?? ""))
+                    if periodo == .hoy && lista.count == 24 {
+                        Text(AdminSerieLogica.etiquetaHora(12))
+                        Spacer()
+                        Text(AdminSerieLogica.etiquetaHora(23))
+                    } else {
+                        Text(lista.last?.etiqueta ?? "")
+                    }
                 }
                 .font(Tipografia.texto(12))
                 .foregroundStyle(piel.sobreDestacado.opacity(0.7))
@@ -230,7 +338,7 @@ struct AdminGraficaBarras: View {
     private var valorAccesible: String {
         var suma: Double = 0
         for punto in puntos { suma += punto.valor }
-        return "Total \(Formato.moneda(suma, centavos: false)) en \(puntos.count) periodos"
+        return "Total \(Formato.moneda(suma, centavos: false))"
     }
 
     var body: some View {
@@ -261,10 +369,11 @@ struct AdminGraficaBarras: View {
     }
 }
 
-/// Órdenes, boletos, pagos aprobados, ticket promedio e ingresos netos.
+/// Órdenes, boletos, pagos aprobados, ticket promedio e ingresos netos. Cada cifra lleva a las órdenes del periodo.
 struct AdminRejillaKpis: View {
     let resumen: AdminResumen
     let periodo: AdminPeriodo
+    let alTocar: () -> Void
 
     private var columnas: [GridItem] {
         [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
@@ -274,33 +383,39 @@ struct AdminRejillaKpis: View {
         LazyVGrid(columns: columnas, spacing: 12) {
             AdminKpiTile(
                 icono: "doc.text.fill", color: ColorModulo.azul, titulo: "Órdenes",
-                valor: resumen.ordenes.valorTexto(), kpi: resumen.ordenes, comparacion: periodo.comparacion)
+                valor: resumen.ordenes.valorTexto(), kpi: resumen.ordenes, comparacion: periodo.comparacion,
+                sinReferencia: periodo.sinReferencia, accion: alTocar)
             AdminKpiTile(
                 icono: "ticket.fill", color: ColorModulo.morado, titulo: "Boletos",
-                valor: resumen.boletos.valorTexto(), kpi: resumen.boletos, comparacion: periodo.comparacion)
+                valor: resumen.boletos.valorTexto(), kpi: resumen.boletos, comparacion: periodo.comparacion,
+                sinReferencia: periodo.sinReferencia, accion: alTocar)
             if let pagos = resumen.pagosAprobados {
                 AdminKpiTile(
                     icono: "checkmark.seal.fill", color: ColorModulo.verde, titulo: "Pagos aprobados",
-                    valor: pagos.valorTexto(), kpi: pagos, comparacion: periodo.comparacion)
+                    valor: pagos.valorTexto(), kpi: pagos, comparacion: periodo.comparacion,
+                    sinReferencia: periodo.sinReferencia, accion: alTocar)
             }
             if let promedio = resumen.ticketPromedio {
                 AdminKpiTile(
                     icono: "tag.fill", color: ColorModulo.ambar, titulo: "Ticket promedio",
-                    valor: promedio.valorTexto(centavos: true), kpi: promedio, comparacion: periodo.comparacion)
+                    valor: promedio.valorTexto(centavos: true), kpi: promedio, comparacion: periodo.comparacion,
+                    sinReferencia: periodo.sinReferencia, accion: alTocar)
             }
             if let netos = resumen.ingresosNetos {
                 AdminKpiTile(
                     icono: "banknote.fill", color: ColorModulo.turquesa, titulo: "Ingresos netos",
-                    valor: netos.valorTexto(), kpi: netos, comparacion: periodo.comparacion)
+                    valor: netos.valorTexto(), kpi: netos, comparacion: periodo.comparacion,
+                    sinReferencia: periodo.sinReferencia, accion: alTocar)
             }
         }
     }
 }
 
-/// Ingresos por canal de venta, de mayor a menor.
+/// Ingresos por canal de venta, de mayor a menor. Un canal conocido se toca y lleva a sus órdenes.
 struct AdminCanalesCard: View {
     @Environment(\.piel) private var piel
     let canales: [AdminCanalIngreso]
+    let alTocar: (String) -> Void
 
     private var colores: [Color] {
         [ColorModulo.azul, ColorModulo.morado, ColorModulo.verde, ColorModulo.ambar,
@@ -317,7 +432,24 @@ struct AdminCanalesCard: View {
         .tarjeta(piel)
     }
 
+    @ViewBuilder
     private func filaCanal(_ canal: AdminCanalIngreso, color: Color) -> some View {
+        let clave = canal.clave.uppercased()
+        if AdminEtiquetas.canalesFiltro.contains(clave) {
+            Button {
+                alTocar(clave)
+            } label: {
+                contenidoFila(canal, color: color)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(EstiloPresionado())
+            .accessibilityHint("Abre las órdenes de este canal")
+        } else {
+            contenidoFila(canal, color: color)
+        }
+    }
+
+    private func contenidoFila(_ canal: AdminCanalIngreso, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(canal.etiqueta)
@@ -327,7 +459,7 @@ struct AdminCanalesCard: View {
                 Text(Formato.moneda(canal.valor, centavos: false))
                     .font(Tipografia.cifra(15))
                     .foregroundStyle(piel.tinta)
-                Text(Formato.porcentaje(canal.porcentaje, decimales: 0))
+                Text(AdminFormato.porcentaje(canal.porcentaje))
                     .font(Tipografia.cifra(13, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                     .frame(width: 52, alignment: .trailing)
@@ -387,16 +519,20 @@ struct AdminRitmoLista: View {
                     .tarjeta(piel)
             } else {
                 filas(proximos)
+                Text(AdminSemaforo.leyenda)
+                    .font(Tipografia.texto(12))
+                    .foregroundStyle(piel.tintaSuave)
             }
         }
     }
 
     private func alerta(_ peor: AdminRitmoEvento, total: Int) -> some View {
         let titulo = peor.riesgo == .critico
-            ? "\(peor.titulo) va muy abajo de su meta"
-            : "\(peor.titulo) va abajo de su meta"
-        var detalle = "Lleva \(AdminFormato.fraccion(peor.ritmoReal)) del aforo vendido y por la fecha debería ir en \(AdminFormato.fraccion(peor.ritmoEsperado))."
+            ? "\(peor.titulo) va muy atrasado"
+            : "\(peor.titulo) va atrasado"
+        var detalle = "Lleva \(Formato.pctTexto(peor.porcentajeVendido)) vendido y por la fecha debería ir en \(Formato.pctTexto(peor.porcentajeEsperado))."
         if total > 1 { detalle += " Y \(total - 1) más van igual." }
+        let colorTexto = AdminColores.textoSobreTinte(piel.aviso, piel: piel)
         return Button {
             abrir(peor)
         } label: {
@@ -415,9 +551,13 @@ struct AdminRitmoLista: View {
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(piel.tintaSuave)
+                HStack(spacing: 4) {
+                    Text("Ver")
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+                }
+                .font(Tipografia.texto(14, .bold))
+                .foregroundStyle(colorTexto)
+                .frame(minHeight: 44)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
@@ -442,19 +582,24 @@ struct AdminRitmoLista: View {
     }
 }
 
+/// Un evento con su avance. La barra ocupa SIEMPRE todo el ancho (el texto va en su propia línea), así dos filas
+/// se pueden comparar a simple vista, y el semáforo lleva palabras además del color.
 struct AdminFilaRitmo: View {
     @Environment(\.piel) private var piel
     let evento: AdminRitmoEvento
     let accion: () -> Void
 
     private var color: Color { evento.riesgo.tono.color(piel) }
+    private var colorTexto: Color { AdminColores.textoSobreTinte(color, piel: piel) }
 
-    private var subtitulo: String {
-        let fecha = Formato.fechaHora(evento.inicia)
-        return "\(fecha) · \(AdminFormato.cuandoEmpieza(dias: evento.diasParaEvento))"
+    /// «sáb 14 dic · 20:00 · hoy»: el día se cuenta por calendario de México.
+    private var subtitulo: String { AdminFormato.fechaYCuando(evento.inicia) }
+
+    private var ocupacion: String { Formato.pctTexto(evento.porcentajeVendido) }
+
+    private var vendidosDeAforo: String {
+        "\(Formato.entero(evento.vendidos)) de \(Formato.entero(evento.capacidad)) boletos"
     }
-
-    private var ocupacion: String { Formato.porcentaje(evento.ocupacion, decimales: 0) }
 
     var body: some View {
         Button(action: accion) {
@@ -464,7 +609,8 @@ struct AdminFilaRitmo: View {
                         Text(evento.titulo)
                             .font(Tipografia.texto(16, .semibold))
                             .foregroundStyle(piel.tinta)
-                            .lineLimit(1)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
                         Text(subtitulo)
                             .font(Tipografia.texto(13))
                             .foregroundStyle(piel.tintaSuave)
@@ -473,17 +619,31 @@ struct AdminFilaRitmo: View {
                     Spacer(minLength: 8)
                     Text(ocupacion)
                         .font(Tipografia.cifra(22))
-                        .foregroundStyle(color)
+                        .foregroundStyle(colorTexto)
                 }
-                AdminBarraAvance(avance: evento.avance, esperado: evento.capacidad > 0 ? evento.ritmoEsperado : nil, color: color)
-                HStack(spacing: 6) {
+                AdminBarraAvance(
+                    avance: evento.fraccionReal,
+                    esperado: evento.capacidad > 0 ? evento.ritmoEsperado : nil,
+                    color: color)
+                if evento.capacidad > 0 {
+                    Text(vendidosDeAforo)
+                        .font(Tipografia.texto(13).monospacedDigit())
+                        .foregroundStyle(piel.tintaSuave)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: evento.riesgo.icono)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(color)
+                        .foregroundStyle(colorTexto)
                     Text(evento.capacidad > 0 ? evento.riesgo.etiquetaCorta : "Sin boletos a la venta")
-                        .font(Tipografia.texto(12, .semibold))
-                        .foregroundStyle(color)
+                        .font(Tipografia.texto(12, .bold))
+                        .foregroundStyle(colorTexto)
                     Spacer(minLength: 0)
+                }
+                if let explicacion = evento.explicacionDelSemaforo {
+                    Text(explicacion)
+                        .font(Tipografia.texto(12))
+                        .foregroundStyle(piel.tintaSuave)
+                        .multilineTextAlignment(.leading)
                 }
             }
             .padding(.horizontal, 16)
@@ -492,7 +652,7 @@ struct AdminFilaRitmo: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
-        .accessibilityLabel("\(evento.titulo). \(ocupacion) vendido. \(evento.riesgo.etiqueta)")
+        .accessibilityElement(children: .combine)
         .accessibilityHint("Abre el detalle del evento")
     }
 }

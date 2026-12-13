@@ -120,17 +120,22 @@ struct CarteleraTarjeta: View {
 
     private var textos: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Insignia(
-                texto: CategoriaEvento.nombre(evento.category),
-                color: CarteleraEstilo.color(evento.category),
-                tamano: 11
-            )
+            HStack(spacing: 6) {
+                Insignia(
+                    texto: CategoriaEvento.nombre(evento.category),
+                    color: CarteleraEstilo.color(evento.category),
+                    tamano: 11
+                )
+                if let urgencia = CompradorLogica.etiquetaUrgencia(evento, ahora: Date()), urgencia != "Agotado" {
+                    Insignia(texto: urgencia, color: ColorModulo.ambar, tamano: 11)
+                }
+            }
             Text(evento.title)
                 .font(Tipografia.texto(17, .bold))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
-            CarteleraDato(icono: "calendar", color: ColorModulo.azul, texto: Formato.fechaHora(evento.startsAt))
+            CarteleraDato(icono: "calendar", color: ColorModulo.azul, texto: fechaTexto)
             let lugar: String = CarteleraLogica.lugar(evento)
             if !lugar.isEmpty {
                 CarteleraDato(icono: "mappin.and.ellipse", color: ColorModulo.coral, texto: lugar)
@@ -139,6 +144,12 @@ struct CarteleraTarjeta: View {
             precio
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// «Sáb 20 dic · 20:30»; si la fecha no se puede leer, lo que mande el API.
+    private var fechaTexto: String {
+        let texto: String = CompradorLogica.diaYHora(evento.startsAt)
+        return texto.isEmpty ? Formato.fechaHora(evento.startsAt) : texto
     }
 
     @ViewBuilder
@@ -153,19 +164,89 @@ struct CarteleraTarjeta: View {
     }
 }
 
+// MARK: Tarjeta de carril
+
+/// Tarjeta vertical de los carriles de Inicio: cartel, etiqueta de urgencia, título y «Vie 19 · Arena CDMX».
+struct CarteleraTarjetaCompacta: View {
+    @Environment(\.piel) private var piel
+    let evento: EventoCatalogo
+    var ancho: CGFloat = 158
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            CarteleraCartel(url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id)
+                .frame(width: ancho, height: ancho * 4 / 3)
+                .overlay(alignment: .topLeading) {
+                    if let urgencia = CompradorLogica.etiquetaUrgencia(evento, ahora: Date()) {
+                        EtiquetaUrgencia(texto: urgencia)
+                            .padding(Esp.s)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).stroke(piel.borde, lineWidth: 1)
+                )
+            Text(evento.title)
+                .font(Tipo.cuerpoNegrita)
+                .foregroundStyle(piel.tinta)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .frame(width: ancho, alignment: .leading)
+            Text(CompradorLogica.lineaTarjeta(evento))
+                .font(Tipo.secundario)
+                .foregroundStyle(piel.tintaSuave)
+                .lineLimit(1)
+                .frame(width: ancho, alignment: .leading)
+            if let desde = CarteleraLogica.desdeTexto(evento) {
+                Text(desde)
+                    .font(Tipografia.cifra(14))
+                    .foregroundStyle(Marca.doradoSuave)
+            }
+        }
+        .frame(width: ancho, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Abre el evento")
+    }
+}
+
+/// Etiqueta sobre el cartel («Hoy 20:00», «Agotado», «Venta abre mañana 11:00»): legible sobre cualquier imagen.
+struct EtiquetaUrgencia: View {
+    @Environment(\.piel) private var piel
+    let texto: String
+
+    var body: some View {
+        Text(texto)
+            .font(Tipo.etiquetaNegrita)
+            .foregroundStyle(texto == "Agotado" ? Color.white : Color.black)
+            .lineLimit(1)
+            .padding(.horizontal, Esp.s)
+            .padding(.vertical, Esp.mini)
+            .background(texto == "Agotado" ? piel.peligro : Marca.doradoSuave, in: Capsule())
+    }
+}
+
 // MARK: Cartel grande
 
 /// El evento que va grande arriba de la cartelera.
 struct CarteleraDestacado: View {
     @Environment(\.piel) private var piel
     let evento: EventoCatalogo
+    /// «Hoy 20:00», «Agotado»… sobre el cartel; `nil` si no hay nada que apurar.
+    var etiqueta: String? = nil
+    var alto: CGFloat = 420
 
     var body: some View {
         Color.clear
             .frame(maxWidth: .infinity)
-            .frame(height: 420)
+            .frame(height: alto)
             .overlay {
                 CarteleraCartel(url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id)
+            }
+            .overlay(alignment: .topLeading) {
+                if let etiqueta {
+                    EtiquetaUrgencia(texto: etiqueta)
+                        .padding(Esp.m)
+                }
             }
             .overlay(alignment: .bottomLeading) { textos }
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -184,7 +265,7 @@ struct CarteleraDestacado: View {
                     color: CarteleraEstilo.color(evento.category),
                     tamano: 12
                 )
-                if CarteleraLogica.estaAgotado(evento) {
+                if etiqueta == nil, CarteleraLogica.estaAgotado(evento) {
                     Insignia(texto: "Agotado", color: piel.peligro, tamano: 12)
                 }
             }
@@ -194,13 +275,15 @@ struct CarteleraDestacado: View {
                 .lineLimit(3)
                 .minimumScaleFactor(0.7)
                 .multilineTextAlignment(.leading)
-            Text(Formato.fechaHora(evento.startsAt))
-                .font(Tipografia.texto(15, .semibold))
+            Text(CompradorLogica.diaYHora(evento.startsAt).isEmpty
+                 ? Formato.fechaHora(evento.startsAt)
+                 : CompradorLogica.diaYHora(evento.startsAt))
+                .font(Tipo.cuerpoSemi)
                 .foregroundStyle(piel.tinta)
             let lugar: String = CarteleraLogica.lugar(evento)
             if !lugar.isEmpty {
                 Text(lugar)
-                    .font(Tipografia.texto(14))
+                    .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
                     .lineLimit(1)
             }

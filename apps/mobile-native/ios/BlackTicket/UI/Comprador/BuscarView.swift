@@ -2,13 +2,14 @@ import Observation
 import SwiftUI
 
 /// Búsqueda de eventos. `GET discovery/events?q=` busca en título, recinto, ciudad y género.
-/// Los atajos por categoría piden la cartelera y filtran aquí (el API no filtra por categoría con `q`).
+/// Los atajos por categoría piden la cartelera y filtran aquí (el API no filtra por categoría con `q`);
+/// los filtros de fecha, precio y ciudad también se aplican aquí, sobre lo que ya devolvió el API.
 @MainActor
 @Observable
 final class BuscarModelo {
 
     enum Fase: Equatable {
-        /// Nada que buscar todavía: se enseñan los atajos.
+        /// Nada que buscar todavía: se enseñan las búsquedas populares, las recientes y los atajos.
         case reposo
         case buscando
         case resultados([EventoCatalogo])
@@ -16,12 +17,15 @@ final class BuscarModelo {
     }
 
     private(set) var fase: Fase = .reposo
+    /// Ciudades que hay en la cartelera, para el filtro de ciudad.
+    private(set) var ciudades: [String] = []
 
     /// Lanza una búsqueda. Con texto espera la pausa del teclado; si la tarea se cancela (llegó otra
-    /// tecla) sale sin tocar nada, así una respuesta vieja nunca pisa a una nueva.
-    func buscar(texto: String, categoria: String?, api: ApiComprador) async {
+    /// tecla) sale sin tocar nada, así una respuesta vieja nunca pisa a una nueva. Con `conFiltros`
+    /// (algún filtro puesto) y sin texto, se trae la cartelera completa para filtrarla.
+    func buscar(texto: String, categoria: String?, conFiltros: Bool = false, api: ApiComprador) async {
         let limpio = BuscarLogica.consultaLimpia(texto)
-        if !BuscarLogica.hayBusqueda(texto: texto, categoria: categoria) {
+        if !BuscarLogica.hayBusqueda(texto: texto, categoria: categoria) && !conFiltros {
             fase = .reposo
             return
         }
@@ -41,6 +45,7 @@ final class BuscarModelo {
             } else {
                 fase = .resultados(lista)
             }
+            if ciudades.isEmpty { ciudades = CompradorLogica.ciudadesPresentes(lista) }
         } catch {
             if esCancelacion(error) || Task.isCancelled { return }
             fase = .fallo(
@@ -48,6 +53,13 @@ final class BuscarModelo {
                 sinSenal: (error as? ApiError)?.esSinSenal ?? false
             )
         }
+    }
+
+    /// Pide la cartelera una vez para saber qué ciudades ofrecer en los filtros. Un fallo no molesta.
+    func cargarCiudades(api: ApiComprador) async {
+        if !ciudades.isEmpty { return }
+        guard let lista = try? await api.eventos(limite: 40) else { return }
+        ciudades = CompradorLogica.ciudadesPresentes(lista)
     }
 }
 
@@ -58,24 +70,29 @@ struct BuscarView: View {
     @State private var modelo = BuscarModelo()
     @State private var texto = ""
     @State private var categoria: String?
+    @State private var filtros = CompradorFiltros()
+    @State private var verFiltros = false
+    @State private var recientes: [String] = CompradorRecientes.leer()
 
     init() {}
 
     /// Cambia cuando cambia lo que se busca: reinicia la tarea (y con ella la pausa).
     private var claveBusqueda: String {
-        texto + "|" + (categoria ?? "")
+        texto + "|" + (categoria ?? "") + "|" + (filtros.activos > 0 ? "f" : "")
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Esp.m) {
                     EncabezadoPantalla(titulo: "Buscar", subtitulo: "Evento, recinto, ciudad o género")
+                    barraDeFiltros
                     cuerpo
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
+                .padding(.horizontal, Esp.margen)
+                .padding(.top, Esp.s)
+                .padding(.bottom, Esp.xl)
+                .compradorAnchoLegible()
             }
             .scrollDismissesKeyboard(.interactively)
             .background(piel.fondo.ignoresSafeArea())
@@ -86,13 +103,20 @@ struct BuscarView: View {
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: "Busca eventos"
             )
+            .onSubmit(of: .search) { guardarReciente(texto) }
             .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
                 CarteleraDestinoVista(destino: destino)
             }
+            .sheet(isPresented: $verFiltros) {
+                CompradorHojaFiltros(filtros: $filtros, ciudades: modelo.ciudades)
+            }
         }
         .task(id: claveBusqueda) {
-            await modelo.buscar(texto: texto, categoria: categoria, api: sesion.comprador)
+            await modelo.buscar(
+                texto: texto, categoria: categoria, conFiltros: filtros.activos > 0, api: sesion.comprador
+            )
         }
+        .task { await modelo.cargarCiudades(api: sesion.comprador) }
         .onChange(of: texto) { (_: String, nuevo: String) in
             // Escribir saca de la categoría: la búsqueda por texto manda.
             if !BuscarLogica.consultaLimpia(nuevo).isEmpty { categoria = nil }
@@ -100,6 +124,46 @@ struct BuscarView: View {
         .onChange(of: categoria) { (_: String?, nueva: String?) in
             // Elegir una categoría vacía el texto: se busca por una cosa o por la otra.
             if nueva != nil && !texto.isEmpty { texto = "" }
+        }
+        .sensoryFeedback(.selection, trigger: filtros)
+    }
+
+    /// «Quitar filtros»; `nil` cuando no hay ninguno puesto.
+    private var quitarFiltros: (() -> Void)? {
+        if filtros.activos == 0 { return nil }
+        return { filtros = CompradorFiltros() }
+    }
+
+    private func guardarReciente(_ valor: String) {
+        let limpio: String = BuscarLogica.consultaLimpia(valor)
+        guard !limpio.isEmpty else { return }
+        recientes = CompradorRecientes.guardar(limpio)
+    }
+
+    // MARK: Filtros
+
+    /// «Filtros» con el número de filtros puestos y, debajo, uno por uno con su ×.
+    private var barraDeFiltros: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Esp.s) {
+                ChipBT(
+                    titulo: filtros.activos > 0 ? "Filtros · \(filtros.activos)" : "Filtros",
+                    icono: "slider.horizontal.3",
+                    elegido: filtros.activos > 0
+                ) {
+                    verFiltros = true
+                }
+                if filtros.fecha != .cualquiera {
+                    ChipBT(titulo: filtros.fecha.etiqueta, icono: "xmark", elegido: true) { filtros.fecha = .cualquiera }
+                }
+                if filtros.precio != .cualquiera {
+                    ChipBT(titulo: filtros.precio.etiqueta, icono: "xmark", elegido: true) { filtros.precio = .cualquiera }
+                }
+                if let ciudad = filtros.ciudad {
+                    ChipBT(titulo: ciudad, icono: "xmark", elegido: true) { filtros.ciudad = nil }
+                }
+            }
+            .padding(.vertical, 2)
         }
     }
 
@@ -109,63 +173,106 @@ struct BuscarView: View {
     private var cuerpo: some View {
         switch modelo.fase {
         case .reposo:
-            atajos
+            reposo
         case .buscando:
-            EstadoCargandoView(texto: "Buscando…")
+            EsqueletoLista(filas: 4, alto: 124)
         case .fallo(let mensaje, let sinSenal):
             EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
-                Task { await modelo.buscar(texto: texto, categoria: categoria, api: sesion.comprador) }
+                Task {
+                    await modelo.buscar(
+                        texto: texto, categoria: categoria, conFiltros: filtros.activos > 0, api: sesion.comprador
+                    )
+                }
             })
         case .resultados(let lista):
-            resultados(lista)
+            resultados(CompradorLogica.aplicarFiltros(lista, filtros, ahora: Date()), sinFiltrar: lista.count)
         }
     }
 
-    private var atajos: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Busca por categoría")
-                .font(Tipografia.texto(15, .semibold))
-                .foregroundStyle(piel.tintaSuave)
-            CarteleraChips(
-                categorias: BuscarLogica.categoriasSugeridas,
-                seleccion: $categoria,
-                incluirTodo: false
-            )
-            EstadoVacioView(
-                icono: "magnifyingglass",
-                titulo: "¿Qué quieres ver?",
-                detalle: "Escribe el nombre de un evento, un recinto o una ciudad, o elige una categoría.",
-                color: ColorModulo.oro
-            )
-        }
-    }
-
-    @ViewBuilder
-    private func resultados(_ lista: [EventoCatalogo]) -> some View {
-        if lista.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
-                EstadoVacioView(
-                    icono: "calendar.badge.exclamationmark",
-                    titulo: BuscarLogica.mensajeSinResultados(texto: texto, categoria: categoria),
-                    detalle: "Prueba con otra palabra, una ciudad o una categoría.",
-                    color: ColorModulo.ambar
-                )
+    private var reposo: some View {
+        VStack(alignment: .leading, spacing: Esp.l) {
+            if !recientes.isEmpty {
+                VStack(alignment: .leading, spacing: Esp.s) {
+                    HStack {
+                        Text("Recientes")
+                            .font(Tipo.cuerpoSemi)
+                            .foregroundStyle(piel.tinta)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: Esp.m)
+                        BotonTexto(titulo: "Borrar", color: piel.tintaSuave, tamano: 14) {
+                            CompradorRecientes.borrar()
+                            recientes = []
+                        }
+                    }
+                    GrupoBT(filas: recientes.map { (reciente: String) -> DatosFila in
+                        DatosFila(titulo: reciente, icono: "clock.arrow.circlepath", chevron: false, accion: {
+                            texto = reciente
+                        })
+                    })
+                }
+            }
+            VStack(alignment: .leading, spacing: Esp.s) {
+                Text("Búsquedas populares")
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(piel.tinta)
+                    .accessibilityAddTraits(.isHeader)
+                CompradorFlujo {
+                    ForEach(BuscarLogica.populares, id: \.self) { (popular: String) in
+                        ChipBT(titulo: popular, icono: "magnifyingglass") {
+                            texto = popular
+                            guardarReciente(popular)
+                        }
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: Esp.s) {
+                Text("Busca por categoría")
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(piel.tinta)
+                    .accessibilityAddTraits(.isHeader)
                 CarteleraChips(
                     categorias: BuscarLogica.categoriasSugeridas,
                     seleccion: $categoria,
                     incluirTodo: false
                 )
             }
+        }
+    }
+
+    @ViewBuilder
+    private func resultados(_ lista: [EventoCatalogo], sinFiltrar: Int) -> some View {
+        if lista.isEmpty {
+            VStack(alignment: .leading, spacing: Esp.m) {
+                EstadoVacioView(
+                    icono: "calendar.badge.exclamationmark",
+                    titulo: sinFiltrar > 0 && filtros.activos > 0
+                        ? "Ningún evento con esos filtros"
+                        : BuscarLogica.mensajeSinResultados(texto: texto, categoria: categoria),
+                    detalle: sinFiltrar > 0 && filtros.activos > 0
+                        ? "Quita un filtro o prueba con otra fecha."
+                        : "Prueba con otra palabra, una ciudad o una categoría.",
+                    color: ColorModulo.ambar,
+                    accionTitulo: quitarFiltros == nil ? nil : "Quitar filtros",
+                    accion: quitarFiltros
+                )
+                if filtros.activos == 0 {
+                    CarteleraChips(
+                        categorias: BuscarLogica.categoriasSugeridas,
+                        seleccion: $categoria,
+                        incluirTodo: false
+                    )
+                }
+            }
         } else {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Esp.m) {
                 HStack {
                     Text(BuscarLogica.tituloResultados(texto: texto, categoria: categoria))
-                        .font(Tipografia.texto(15, .bold))
+                        .font(Tipo.cuerpoNegrita)
                         .foregroundStyle(piel.tinta)
                         .lineLimit(1)
                     Spacer()
                     Text(BuscarLogica.textoResultados(lista.count))
-                        .font(Tipografia.texto(13))
+                        .font(Tipo.secundario)
                         .foregroundStyle(piel.tintaSuave)
                 }
                 CarteleraLista(eventos: lista)

@@ -19,18 +19,25 @@ struct BlackTicketApp: App {
         }
     }
 
-    /// Barra de pestañas del comprador: negra, con filete fino y letra legible. Los íconos llevan su
-    /// propio color (ver `CompradorRaizView`), no se tiñen de gris.
+    /// Barra de pestañas del comprador: negra, con filete fino, pestaña activa en dorado y las demás en gris cálido.
+    /// Los íconos son plantillas del sistema (ver `CompradorRaizView`): se tiñen con estos colores, no cada uno de un color.
     private static func pintarBarraDePestanas() {
         let apariencia = UITabBarAppearance()
         apariencia.configureWithOpaqueBackground()
-        apariencia.backgroundColor = UIColor(Color(hex: 0x0A0A0A))
+        apariencia.backgroundColor = UIColor(Color(hex: 0x0D0D0D))
         apariencia.shadowColor = UIColor(Color(hex: 0x2A2A2A))
-        let suave = UIColor(Color(hex: 0xB8B0A4))
-        let activo = UIColor(Color(hex: 0xF5F2EB))
+        let inactivo = UIColor(Color(hex: 0x8A8378))
+        let dorado = UIColor(Color(hex: 0xC4A882))
+        let sobreInsignia = UIColor(Color(hex: 0x000000))
         for item in [apariencia.stackedLayoutAppearance, apariencia.inlineLayoutAppearance, apariencia.compactInlineLayoutAppearance] {
-            item.normal.titleTextAttributes = [.foregroundColor: suave]
-            item.selected.titleTextAttributes = [.foregroundColor: activo]
+            item.normal.iconColor = inactivo
+            item.normal.titleTextAttributes = [.foregroundColor: inactivo]
+            item.selected.iconColor = dorado
+            item.selected.titleTextAttributes = [.foregroundColor: dorado]
+            item.normal.badgeBackgroundColor = dorado
+            item.normal.badgeTextAttributes = [.foregroundColor: sobreInsignia]
+            item.selected.badgeBackgroundColor = dorado
+            item.selected.badgeTextAttributes = [.foregroundColor: sobreInsignia]
         }
         UITabBar.appearance().standardAppearance = apariencia
         UITabBar.appearance().scrollEdgeAppearance = apariencia

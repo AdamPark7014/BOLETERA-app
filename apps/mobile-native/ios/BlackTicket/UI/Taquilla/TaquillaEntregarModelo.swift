@@ -14,6 +14,8 @@ final class TaquillaEntregarModelo {
     private(set) var entregando: String?
     var paraEntregar: TaquillaOrden?
     var errorEntrega: String?
+    /// «Solo la función de esta venta · Ver todas»: empieza filtrada y se quita con un toque.
+    var soloFuncion = true
 
     @ObservationIgnored private var caja: TaquillaCaja?
     @ObservationIgnored private var serie = 0
@@ -137,7 +139,7 @@ final class TaquillaEntregarModelo {
             } else {
                 errorEntrega = TaquillaErrores.aviso(error, porOmision: "No se pudo registrar la entrega. Inténtalo de nuevo.")
             }
-            Haptica.error()
+            Retroalimentacion.fallo()
         }
     }
 

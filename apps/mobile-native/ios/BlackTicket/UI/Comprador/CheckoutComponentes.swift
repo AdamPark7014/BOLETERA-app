@@ -178,7 +178,7 @@ struct CheckoutTipoFila: View {
                     }
                 }
                 if let precio = opcion.precio {
-                    Text(Formato.moneda(precio, centavos: false) + " c/u")
+                    Text(Formato.precio(precio) + " c/u")
                         .font(Tipografia.texto(13))
                         .foregroundStyle(piel.tintaSuave)
                 }
@@ -400,7 +400,7 @@ struct CheckoutTotal: View {
     @ViewBuilder
     private var cifra: some View {
         if let total = modelo.total {
-            Text(Formato.moneda(total))
+            Text(Formato.precio(total))
                 .font(Tipografia.cifra(28))
                 .foregroundStyle(Marca.doradoSuave)
         } else if modelo.errorCotizacion == nil && modelo.avisoTipos == nil {
@@ -420,7 +420,7 @@ struct CheckoutTotal: View {
     @ViewBuilder
     private var descuento: some View {
         if modelo.hayTotal, let cotizacion = modelo.cotizacion, cotizacion.discount > 0 {
-            Text("Descuento aplicado: " + Formato.moneda(cotizacion.discount))
+            Text("Descuento aplicado: " + Formato.precio(cotizacion.discount))
                 .font(Tipografia.texto(13, .semibold))
                 .foregroundStyle(piel.exito)
         }

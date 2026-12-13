@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Zonas del evento con su precio final, cantidad, código de preventa y modo de lugar.
+/// Zonas del evento agrupadas por nivel, del más barato al más caro, con cantidad, código de preventa y modo de lugar.
+/// Las claves internas del API («vl-n300-301») nunca se ven: la fila dice «Zona 301» y, si aplica, «Visibilidad limitada».
 /// El precio que se ve ya trae cargos e IVA (viene del API); el total exacto lo calcula el servidor al pagar.
 @MainActor
 struct EventoZonasView: View {
@@ -8,29 +9,25 @@ struct EventoZonasView: View {
     @Bindable var modelo: EventoModelo
     let evento: EventoCatalogo
     let pedirEspera: (Oferta?) -> Void
+    @State private var abiertos: Set<String> = []
+    @State private var verCodigo = false
+
+    private var niveles: [CompradorNivel] { CompradorLogica.agruparZonas(evento.offers) }
 
     private var hayDisponibles: Bool {
         evento.offers.contains { (o: Oferta) -> Bool in !o.agotada }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Zonas".uppercased())
-                .font(Tipografia.titulo(22))
+        VStack(alignment: .leading, spacing: Esp.m) {
+            Text("Zonas")
+                .font(Tipo.subtitulo)
                 .foregroundStyle(piel.tinta)
                 .accessibilityAddTraits(.isHeader)
             if evento.offers.isEmpty {
                 sinZonas
             } else {
-                ForEach(evento.offers, id: \.id) { (oferta: Oferta) in
-                    EventoZonaFila(
-                        evento: evento,
-                        oferta: oferta,
-                        seleccionada: oferta.id == modelo.ofertaId,
-                        elegir: { modelo.elegirOferta(oferta.id) },
-                        avisarme: { pedirEspera(oferta) }
-                    )
-                }
+                zonas
                 if CompraZonas.hayDescuentos(evento) {
                     BannerAviso(
                         texto: "Hay precio con descuento para algunos boletos. Eliges cuántos al pagar.",
@@ -43,6 +40,75 @@ struct EventoZonasView: View {
                     todoAgotado
                 }
             }
+        }
+        .sensoryFeedback(.selection, trigger: modelo.ofertaId)
+        .onAppear { abrirNivelElegido() }
+        .onChange(of: modelo.ofertaId) { _, _ in abrirNivelElegido() }
+    }
+
+    // MARK: Zonas por nivel
+
+    private var zonas: some View {
+        let lista: [CompradorNivel] = niveles
+        return VStack(spacing: Esp.s) {
+            ForEach(lista) { (nivel: CompradorNivel) in
+                bloque(nivel, unico: lista.count == 1)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func bloque(_ nivel: CompradorNivel, unico: Bool) -> some View {
+        if nivel.zonas.count == 1, let zona = nivel.zonas.first {
+            EventoZonaFila(
+                evento: evento,
+                zona: zona,
+                titulo: zona.detalle.isEmpty ? nivel.nombre : nivel.nombre + " · " + zona.rotulo,
+                dentroDeNivel: false,
+                seleccionada: zona.oferta.id == modelo.ofertaId,
+                elegir: { modelo.elegirOferta(zona.oferta.id) },
+                avisarme: { pedirEspera(zona.oferta) }
+            )
+        } else {
+            EventoNivelGrupo(
+                nivel: nivel,
+                abierto: unico || abiertos.contains(nivel.nombre),
+                seleccionado: contieneElegida(nivel),
+                alternar: { alternar(nivel) }
+            ) {
+                ForEach(nivel.zonas) { (zona: CompradorZona) in
+                    EventoZonaFila(
+                        evento: evento,
+                        zona: zona,
+                        titulo: zona.rotulo,
+                        dentroDeNivel: true,
+                        seleccionada: zona.oferta.id == modelo.ofertaId,
+                        elegir: { modelo.elegirOferta(zona.oferta.id) },
+                        avisarme: { pedirEspera(zona.oferta) }
+                    )
+                }
+            }
+        }
+    }
+
+    private func contieneElegida(_ nivel: CompradorNivel) -> Bool {
+        nivel.zonas.contains { (z: CompradorZona) -> Bool in z.oferta.id == modelo.ofertaId }
+    }
+
+    private func alternar(_ nivel: CompradorNivel) {
+        withAnimation(.easeOut(duration: 0.2)) {
+            if abiertos.contains(nivel.nombre) {
+                abiertos.remove(nivel.nombre)
+            } else {
+                abiertos.insert(nivel.nombre)
+            }
+        }
+    }
+
+    /// El nivel de la zona elegida se muestra abierto: nadie tiene que buscar lo que ya eligió.
+    private func abrirNivelElegido() {
+        for nivel in niveles where contieneElegida(nivel) {
+            abiertos.insert(nivel.nombre)
         }
     }
 
@@ -59,10 +125,10 @@ struct EventoZonasView: View {
     }
 
     private var todoAgotado: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Esp.s) {
             Insignia(texto: "Agotado", color: piel.peligro)
             Text("Únete a la lista de espera y te avisamos si se libera un boleto.")
-                .font(Tipografia.texto(15))
+                .font(Tipo.cuerpo)
                 .foregroundStyle(piel.tinta)
             BotonSecundario(titulo: "Avisarme si se libera", icono: "bell.badge.fill", color: ColorModulo.ambar) {
                 pedirEspera(nil)
@@ -75,130 +141,288 @@ struct EventoZonasView: View {
 
     @ViewBuilder
     private var seleccion: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Esp.m) {
             cantidad
-            CampoBT(
-                titulo: "Código de preventa (si aplica)",
-                texto: $modelo.codigo,
-                marcador: "Opcional",
-                mayusculas: .characters,
-                corregir: false
-            )
             modo
+            codigoPreventa
         }
     }
 
+    @ViewBuilder
     private var cantidad: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+        let maximo: Int = CompraZonas.maximoCantidad(modelo.ofertaElegida)
+        HStack(spacing: Esp.m) {
+            VStack(alignment: .leading, spacing: Esp.mini) {
                 Text("Cantidad")
-                    .font(Tipografia.texto(16, .semibold))
+                    .font(Tipo.cuerpoSemi)
                     .foregroundStyle(piel.tinta)
-                Text("Hasta \(CompraZonas.maximoCantidad(modelo.ofertaElegida)) por compra")
-                    .font(Tipografia.texto(13))
+                Text("Hasta \(maximo) por compra")
+                    .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                modelo.cambiarCantidad(-1)
-            } label: {
-                Image(systemName: "minus.circle.fill")
-                    .font(.system(size: 30))
-                    .foregroundStyle(Marca.dorado)
-                    .frame(width: 44, height: 44)
+            HStack(spacing: Esp.s) {
+                botonCantidad("minus", etiqueta: "Un boleto menos", habilitado: modelo.cantidad > 1) {
+                    modelo.cambiarCantidad(-1)
+                }
+                Text("\(modelo.cantidad)")
+                    .font(Tipografia.cifra(24))
+                    .foregroundStyle(piel.tinta)
+                    .monospacedDigit()
+                    .frame(minWidth: 40)
+                    .accessibilityLabel(CompraTextos.boletos(modelo.cantidad))
+                botonCantidad("plus", etiqueta: "Un boleto más", habilitado: modelo.cantidad < maximo) {
+                    modelo.cambiarCantidad(1)
+                }
             }
-            .disabled(modelo.cantidad <= 1)
-            .accessibilityLabel("Un boleto menos")
-            Text("\(modelo.cantidad)")
-                .font(Tipografia.cifra(24))
-                .foregroundStyle(piel.tinta)
-                .frame(minWidth: 32)
-                .accessibilityLabel(CompraTextos.boletos(modelo.cantidad))
-            Button {
-                modelo.cambiarCantidad(1)
-            } label: {
-                Image(systemName: "plus.circle.fill")
-                    .font(.system(size: 30))
-                    .foregroundStyle(Marca.dorado)
-                    .frame(width: 44, height: 44)
-            }
-            .disabled(modelo.cantidad >= CompraZonas.maximoCantidad(modelo.ofertaElegida))
-            .accessibilityLabel("Un boleto más")
         }
         .tarjeta(piel)
+        .sensoryFeedback(.selection, trigger: modelo.cantidad)
+    }
+
+    private func botonCantidad(
+        _ simbolo: String,
+        etiqueta: String,
+        habilitado: Bool,
+        accion: @escaping () -> Void
+    ) -> some View {
+        Button(action: accion) {
+            Image(systemName: simbolo)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(habilitado ? Marca.doradoSuave : piel.tintaSuave.opacity(0.5))
+                .frame(width: 44, height: 44)
+                .overlay(Circle().stroke(habilitado ? Marca.dorado : piel.borde, lineWidth: 1.5))
+                .contentShape(Circle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .disabled(!habilitado)
+        .accessibilityLabel(etiqueta)
     }
 
     private var modo: some View {
-        VStack(spacing: 8) {
-            EventoModoFila(
-                titulo: "Mejor lugar disponible",
-                detalle: "Elegimos los mejores lugares juntos que haya.",
-                activo: modelo.mejorLugar
-            ) {
-                modelo.mejorLugar = true
+        VStack(alignment: .leading, spacing: Esp.s) {
+            HStack(spacing: Esp.mini) {
+                segmento("Mejor lugar", activo: modelo.mejorLugar) { modelo.mejorLugar = true }
+                segmento("Admisión general", activo: !modelo.mejorLugar) { modelo.mejorLugar = false }
             }
-            EventoModoFila(
-                titulo: "Admisión general (misma zona)",
-                detalle: "Entras a la zona que elegiste, sin lugar fijo.",
-                activo: !modelo.mejorLugar
-            ) {
-                modelo.mejorLugar = false
+            .padding(Esp.mini)
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.boton + 4, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Radio.boton + 4, style: .continuous).stroke(piel.borde, lineWidth: 1)
+            )
+            Text(
+                modelo.mejorLugar
+                    ? "Elegimos los mejores lugares juntos que haya."
+                    : "Entras a la zona que elegiste, sin lugar fijo."
+            )
+            .font(Tipo.secundario)
+            .foregroundStyle(piel.tintaSuave)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func segmento(_ titulo: String, activo: Bool, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Text(titulo)
+                .font(Tipo.secundarioSemi)
+                .foregroundStyle(activo ? piel.sobreAcento : piel.tinta)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, minHeight: Alto.toque - 4)
+                .background(
+                    activo ? Marca.dorado : Color.clear,
+                    in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityAddTraits(activo ? AccessibilityTraits.isSelected : AccessibilityTraits())
+    }
+
+    @ViewBuilder
+    private var codigoPreventa: some View {
+        let abierto: Bool = verCodigo || !modelo.codigo.isEmpty
+        VStack(alignment: .leading, spacing: Esp.s) {
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { verCodigo.toggle() }
+            } label: {
+                HStack(spacing: Esp.s) {
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Marca.doradoSuave)
+                    Text("¿Tienes un código?")
+                        .font(Tipo.cuerpoSemi)
+                        .foregroundStyle(piel.tinta)
+                    Spacer(minLength: Esp.s)
+                    Image(systemName: abierto ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(piel.tintaSuave)
+                }
+                .frame(minHeight: Alto.toque)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(EstiloPresionado())
+            .accessibilityLabel("¿Tienes un código de preventa?")
+            .accessibilityValue(abierto ? "Abierto" : "Cerrado")
+            if abierto {
+                CampoBT(
+                    titulo: "Código de preventa",
+                    texto: $modelo.codigo,
+                    marcador: "Opcional",
+                    mayusculas: .characters,
+                    corregir: false
+                )
             }
         }
     }
 }
 
+// MARK: Un nivel (carpeta de zonas)
+
+/// Encabezado de un nivel con su rango de precios; al tocarlo se abren sus zonas.
+struct EventoNivelGrupo<Contenido: View>: View {
+    @Environment(\.piel) private var piel
+    let nivel: CompradorNivel
+    let abierto: Bool
+    let seleccionado: Bool
+    let alternar: () -> Void
+    @ViewBuilder let contenido: () -> Contenido
+
+    private var resumen: String {
+        if nivel.agotado { return "Agotado" }
+        return "\(nivel.zonas.count) zonas · desde " + Formato.precio(nivel.desde)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button(action: alternar) {
+                HStack(spacing: Esp.m) {
+                    VStack(alignment: .leading, spacing: Esp.mini) {
+                        Text(nivel.nombre)
+                            .font(Tipo.cuerpoNegrita)
+                            .foregroundStyle(piel.tinta)
+                            .multilineTextAlignment(.leading)
+                        Text(resumen)
+                            .font(Tipo.secundario)
+                            .foregroundStyle(nivel.agotado ? piel.peligro : piel.tintaSuave)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if seleccionado && !abierto {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(Marca.dorado)
+                            .accessibilityHidden(true)
+                    }
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(piel.tintaSuave)
+                        .rotationEffect(.degrees(abierto ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, Esp.m)
+                .frame(minHeight: Alto.fila)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(EstiloPresionado())
+            .accessibilityLabel(nivel.nombre + ", " + resumen)
+            .accessibilityValue(abierto ? "Abierto" : "Cerrado")
+            if abierto {
+                VStack(spacing: Esp.s) {
+                    contenido()
+                }
+                .padding(.horizontal, Esp.s)
+                .padding(.bottom, Esp.s)
+            }
+        }
+        .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
+                .stroke(seleccionado ? Marca.dorado.opacity(0.5) : piel.borde, lineWidth: 1)
+        )
+    }
+}
+
 // MARK: Una zona
 
+/// Una zona que se puede elegir: borde dorado de 2 pt, palomita y fondo dorado suave cuando es la elegida.
 struct EventoZonaFila: View {
     @Environment(\.piel) private var piel
     let evento: EventoCatalogo
-    let oferta: Oferta
+    let zona: CompradorZona
+    let titulo: String
+    let dentroDeNivel: Bool
     let seleccionada: Bool
     let elegir: () -> Void
     let avisarme: () -> Void
 
+    private var oferta: Oferta { zona.oferta }
+    private var radio: CGFloat { dentroDeNivel ? Radio.boton : Radio.tarjeta }
+    private var base: Color { dentroDeNivel ? piel.fondo : piel.superficie }
+
     var body: some View {
         if oferta.agotada {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Esp.s) {
                 contenido
                 BotonTexto(titulo: "Agotado · avisarme si se libera", color: ColorModulo.ambar, accion: avisarme)
             }
-            .tarjeta(piel)
+            .padding(Esp.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(base, in: RoundedRectangle(cornerRadius: radio, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radio, style: .continuous).stroke(piel.borde, lineWidth: 1))
             .opacity(0.85)
         } else {
             Button(action: elegir) {
                 contenido
-                    .tarjeta(piel)
+                    .padding(Esp.m)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: radio, style: .continuous).fill(base)
+                            if seleccionada {
+                                RoundedRectangle(cornerRadius: radio, style: .continuous)
+                                    .fill(Marca.dorado.opacity(0.12))
+                            }
+                        }
+                    }
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(seleccionada ? Marca.dorado : Color.clear, lineWidth: 2)
+                        RoundedRectangle(cornerRadius: radio, style: .continuous)
+                            .stroke(seleccionada ? Marca.dorado : piel.borde, lineWidth: seleccionada ? 2 : 1)
                     )
+                    .contentShape(RoundedRectangle(cornerRadius: radio, style: .continuous))
             }
             .buttonStyle(EstiloPresionado())
-            .accessibilityAddTraits(seleccionada ? AccessibilityTraits.isSelected : AccessibilityTraits())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(etiquetaAccesible)
+            .accessibilityAddTraits(seleccionada ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
         }
     }
 
+    private var etiquetaAccesible: String {
+        var partes: [String] = [titulo]
+        if zona.visibilidadLimitada { partes.append("visibilidad limitada") }
+        partes.append(Formato.precio(oferta.allInPrice) + " por boleto")
+        if let disponibilidad = CompradorLogica.etiquetaDisponibilidad(oferta) { partes.append(disponibilidad) }
+        return partes.joined(separator: ", ")
+    }
+
     private var contenido: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: seleccionada && !oferta.agotada ? "largecircle.fill.circle" : "circle")
+        HStack(alignment: .top, spacing: Esp.m) {
+            Image(systemName: seleccionada && !oferta.agotada ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 22))
-                .foregroundStyle(Marca.doradoSuave.opacity(oferta.agotada ? 0.4 : 1))
+                .foregroundStyle(seleccionada && !oferta.agotada ? Marca.dorado : piel.tintaSuave.opacity(0.6))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(oferta.name)
-                    .font(Tipografia.texto(17, .bold))
+            VStack(alignment: .leading, spacing: Esp.mini) {
+                Text(titulo)
+                    .font(Tipo.cuerpoNegrita)
                     .foregroundStyle(piel.tinta)
                     .multilineTextAlignment(.leading)
-                if let zona = oferta.zone, !zona.isEmpty, zona != oferta.name {
-                    Text(zona)
-                        .font(Tipografia.texto(13))
-                        .foregroundStyle(piel.tintaSuave)
+                if zona.visibilidadLimitada {
+                    Text("Visibilidad limitada")
+                        .font(Tipo.secundario)
+                        .foregroundStyle(piel.aviso)
                 }
                 if !oferta.buyerTypePrices.isEmpty {
                     Text(TiposComprador.resumenPrecios(oferta.buyerTypePrices))
-                        .font(Tipografia.texto(13))
+                        .font(Tipo.secundario)
                         .foregroundStyle(piel.tintaSuave)
                         .multilineTextAlignment(.leading)
                 }
@@ -211,64 +435,33 @@ struct EventoZonaFila: View {
 
     @ViewBuilder
     private var insignias: some View {
+        let disponibilidad: String? = CompradorLogica.etiquetaDisponibilidad(oferta)
         let edad: String? = CompraZonas.avisoEdad(oferta: oferta, evento: evento)
-        let quedan: Int? = oferta.remainingQuantity
-        HStack(spacing: 6) {
-            if oferta.agotada {
-                Insignia(texto: "Agotada", color: piel.peligro, tamano: 11)
-            } else if let quedan, quedan > 0, quedan <= 10 {
-                Insignia(texto: quedan == 1 ? "Queda 1" : "Quedan \(quedan)", color: ColorModulo.ambar, tamano: 11)
-            }
-            if let edad {
-                Insignia(texto: edad, color: ColorModulo.morado, tamano: 11)
+        if disponibilidad != nil || edad != nil {
+            HStack(spacing: Esp.s) {
+                if let disponibilidad {
+                    Insignia(
+                        texto: disponibilidad,
+                        color: oferta.agotada ? piel.peligro : ColorModulo.ambar,
+                        tamano: 12
+                    )
+                }
+                if let edad {
+                    Insignia(texto: edad, color: ColorModulo.morado, tamano: 12)
+                }
             }
         }
     }
 
     private var precio: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text(Formato.moneda(oferta.allInPrice, centavos: false))
+            Text(Formato.precio(oferta.allInPrice))
                 .font(Tipografia.cifra(20))
                 .foregroundStyle(Marca.doradoSuave)
+                .monospacedDigit()
             Text("por boleto")
-                .font(Tipografia.texto(11))
+                .font(Tipo.etiqueta)
                 .foregroundStyle(piel.tintaSuave)
         }
-    }
-}
-
-// MARK: Modo de lugar
-
-struct EventoModoFila: View {
-    @Environment(\.piel) private var piel
-    let titulo: String
-    let detalle: String
-    let activo: Bool
-    let accion: () -> Void
-
-    var body: some View {
-        Button(action: accion) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: activo ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Marca.doradoSuave)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(titulo)
-                        .font(Tipografia.texto(16, .semibold))
-                        .foregroundStyle(piel.tinta)
-                        .multilineTextAlignment(.leading)
-                    Text(detalle)
-                        .font(Tipografia.texto(13))
-                        .foregroundStyle(piel.tintaSuave)
-                        .multilineTextAlignment(.leading)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(minHeight: 44)
-            .tarjeta(piel, relleno: 12)
-        }
-        .buttonStyle(EstiloPresionado())
-        .accessibilityAddTraits(activo ? AccessibilityTraits.isSelected : AccessibilityTraits())
     }
 }

@@ -41,11 +41,11 @@ enum AdminPeriodo: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
-    /// Con qué se compara. Hoy se compara con el día de ayer COMPLETO (el servidor usa una ventana
-    /// mínima de 24 horas), así que durante el día la variación sale negativa: se dice en pantalla.
+    /// Con qué se compara. «Hoy» se compara con ayer A ESTA MISMA HORA (la app pide ese corte aparte: la
+    /// comparación del servidor es contra el día completo y a media jornada siempre sale negativa).
     var comparacion: String {
         switch self {
-        case .hoy: return "vs. ayer completo"
+        case .hoy: return "vs. ayer a esta hora"
         case .sieteDias: return "vs. los 7 días anteriores"
         case .treintaDias: return "vs. los 30 días anteriores"
         }
@@ -151,7 +151,7 @@ extension AdminKpi {
     /// El valor listo para pantalla, según su unidad.
     func valorTexto(centavos: Bool = false) -> String {
         switch unidad {
-        case .mxn: return Formato.moneda(valor, centavos: centavos)
+        case .mxn: return Formato.pesos(valor)
         case .conteo: return Formato.entero(valor.isFinite ? Int(valor.rounded()) : 0)
         case .porcentaje: return Formato.porcentaje(valor, decimales: 1)
         case .razon: return Formato.porcentaje(valor * 100, decimales: 1)

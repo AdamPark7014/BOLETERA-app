@@ -210,7 +210,7 @@ struct ReclamoContenido: View {
                         .font(Tipografia.texto(15, .semibold))
                         .foregroundStyle(Marca.doradoSuave)
                     if let precio = reclamo.precio {
-                        Text("Precio base: " + Formato.moneda(precio, centavos: false) + " por boleto")
+                        Text("Precio base: " + Formato.precio(precio) + " por boleto")
                             .font(Tipografia.texto(13))
                             .foregroundStyle(piel.tintaSuave)
                     }

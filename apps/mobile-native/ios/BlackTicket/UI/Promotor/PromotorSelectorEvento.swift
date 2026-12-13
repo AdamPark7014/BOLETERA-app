@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// Lo que va arriba en Ventas y Entradas: qué evento estás viendo y cómo cambiarlo.
-/// Con un solo evento no es botón: dice «Tu evento» y ya.
+/// Con varios eventos dice «1 de 3 eventos» y es botón; con uno solo dice «Tu evento» y no hace nada.
 struct PromotorSelectorEvento: View {
     @Environment(\.piel) private var piel
 
     let evento: PromotorEvento
+    /// «1 de 3 eventos»; `nil` con un solo evento.
+    var posicion: String? = nil
     let puedeCambiar: Bool
     let accion: () -> Void
 
@@ -16,7 +18,7 @@ struct PromotorSelectorEvento: View {
                     contenido
                 }
                 .buttonStyle(EstiloPresionado())
-                .accessibilityLabel("Evento: \(evento.titulo). Toca para cambiar de evento.")
+                .accessibilityLabel("Evento: \(evento.titulo). \(posicion ?? ""). Toca para cambiar de evento.")
             } else {
                 contenido
                     .accessibilityElement(children: .combine)
@@ -29,24 +31,25 @@ struct PromotorSelectorEvento: View {
     private var contenido: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(puedeCambiar ? "Evento · toca para cambiar" : "Tu evento")
+                Text(encabezado)
                     .font(Tipografia.texto(12))
                     .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(1)
                 Text(evento.titulo)
                     .font(Tipografia.texto(18, .bold))
                     .foregroundStyle(piel.tinta)
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Text(detalle)
                     .font(Tipografia.texto(13))
                     .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Insignia(texto: evento.etiquetaEstado, color: colorDelEstado)
+            AdminEtiquetita(texto: evento.etiquetaEstado, color: colorDelEstado)
             if puedeCambiar {
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(ColorModulo.verde)
+                    .foregroundStyle(piel.acento)
                     .accessibilityHidden(true)
             }
         }
@@ -56,9 +59,15 @@ struct PromotorSelectorEvento: View {
         .contentShape(Rectangle())
     }
 
-    /// «sáb 12 dic · 9:00 p. m.», y la sede si la hay.
+    private var encabezado: String {
+        guard puedeCambiar else { return "Tu evento" }
+        if let posicion { return "\(posicion) · toca para cambiar" }
+        return "Evento · toca para cambiar"
+    }
+
+    /// «sáb 12 dic, 9:00 p. m. · mañana», y la sede si la hay.
     private var detalle: String {
-        let cuando = Formato.fechaHora(evento.empieza)
+        let cuando = PromotorSelectorTexto.cuando(evento, ahora: Date())
         let lugar = evento.lugar
         return lugar.isEmpty ? cuando : "\(cuando) · \(lugar)"
     }
@@ -144,7 +153,7 @@ struct PromotorHojaEventos: View {
                 if activo {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(ColorModulo.verde)
+                        .foregroundStyle(piel.acento)
                         .accessibilityHidden(true)
                 }
             }
@@ -158,7 +167,10 @@ struct PromotorHojaEventos: View {
     }
 
     private func detalleDe(_ evento: PromotorEvento) -> String {
-        let partes = [Formato.fechaHora(evento.empieza), "\(evento.porcentajeVendido) % vendido"]
+        let partes = [
+            PromotorSelectorTexto.cuando(evento, ahora: Date()),
+            "\(Formato.pctTexto(evento.porcentajeVendido)) vendido",
+        ]
         return partes.joined(separator: " · ")
     }
 }

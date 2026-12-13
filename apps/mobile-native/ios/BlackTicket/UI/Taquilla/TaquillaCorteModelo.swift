@@ -18,6 +18,9 @@ final class TaquillaCorteModelo {
     private(set) var cierre: TaquillaCierre?
     /// Último cierre de esta sesión de la app (se enseña con la caja cerrada).
     private(set) var ultimoCierre: TaquillaCierre?
+    /// Retiro de efectivo a media jornada (siempre con el PIN del gerente).
+    private(set) var retirando = false
+    private(set) var errorRetiro: String?
 
     @ObservationIgnored private var caja: TaquillaCaja?
 
@@ -102,13 +105,13 @@ final class TaquillaCorteModelo {
                 } else {
                     errorCierre = TaquillaErrores.aviso(error, porOmision: "La organización no tiene PIN de gerente configurado.")
                 }
-                Haptica.error()
+                Retroalimentacion.fallo()
                 return
             }
             if TaquillaErrores.turnoNoExiste(error) {
                 caja.olvidarTurno()
                 errorCierre = "El turno ya no existe en el servidor. No hay nada que cerrar."
-                Haptica.error()
+                Retroalimentacion.fallo()
                 return
             }
             let sinSenal = TaquillaErrores.esSinSenal(error)
@@ -119,7 +122,61 @@ final class TaquillaCorteModelo {
             } else {
                 errorCierre = TaquillaErrores.aviso(error, porOmision: "No se pudo cerrar la caja. Inténtalo de nuevo.")
             }
-            Haptica.error()
+            Retroalimentacion.fallo()
+        }
+    }
+
+    // MARK: Retirar efectivo
+
+    func empezarRetiro() {
+        errorRetiro = nil
+    }
+
+    /// Saca efectivo de la caja a media jornada: `POST taquilla/session/cash-drop`. El corte se actualiza con la
+    /// respuesta. El PIN viaja en la petición y no se guarda. Devuelve `true` si quedó registrado.
+    func retirar(montoTexto: String, nota: String, pin: String) async -> Bool {
+        if retirando { return false }
+        let monto: Double? = TaquillaDinero.montoDeTexto(montoTexto)
+        if let falta = TaquillaAutorizar.faltaParaRetiro(monto: monto, pin: pin) {
+            errorRetiro = falta
+            Retroalimentacion.fallo()
+            return false
+        }
+        guard let caja = self.caja, let servicio = caja.servicio, let turno = caja.turno, let monto else {
+            errorRetiro = "No hay un turno abierto."
+            return false
+        }
+        retirando = true
+        errorRetiro = nil
+        defer { retirando = false }
+        let pinLimpio = pin.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            let resumen = try await servicio.retirar(
+                sessionId: turno.sessionId,
+                cajeroId: caja.usuarioId,
+                monto: monto,
+                nota: String(nota.prefix(80)),
+                pin: pinLimpio
+            )
+            estado = .listo(resumen)
+            avisoRefresco = nil
+            caja.notarSenal(sinSenal: false)
+            Haptica.exito()
+            return true
+        } catch {
+            if esCancelacion(error) { return false }
+            let falloPin = TaquillaErrores.falloDePin(error)
+            if let mensaje = TaquillaAutorizar.mensajeDeFallo(falloPin) {
+                errorRetiro = mensaje
+            } else if TaquillaErrores.turnoNoExiste(error) {
+                caja.olvidarTurno()
+                errorRetiro = "El turno ya no existe en el servidor."
+            } else {
+                caja.notarSenal(sinSenal: TaquillaErrores.esSinSenal(error))
+                errorRetiro = TaquillaErrores.aviso(error, porOmision: "No se pudo registrar el retiro.")
+            }
+            Retroalimentacion.fallo()
+            return false
         }
     }
 

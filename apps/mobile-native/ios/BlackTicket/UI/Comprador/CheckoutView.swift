@@ -126,7 +126,7 @@ struct CheckoutView: View {
                 .foregroundStyle(piel.tintaSuave)
             Spacer()
             if let total = modelo.total {
-                Text(Formato.moneda(total))
+                Text(Formato.precio(total))
                     .font(Tipografia.cifra(24))
                     .foregroundStyle(Marca.doradoSuave)
             } else if modelo.cotizando {

@@ -24,8 +24,15 @@ final class TaquillaCaja {
     private(set) var generacion = 0
 
     var errorAbrir: String?
-    var avisoTurno: String?
     var pedirApertura = false
+
+    /// El servidor devolvió un turno que ya estaba abierto: se dice con fecha y hora, nunca en silencio.
+    /// Se pone en `retomadoPendiente` al abrir y pasa a `retomado` cuando la hoja de abrir caja ya se cerró
+    /// (dos hojas a la vez no se presentan bien).
+    private(set) var retomado: TaquillaRetomado?
+    @ObservationIgnored private var retomadoPendiente: TaquillaRetomado?
+    /// «Cerrar ese turno y abrir uno nuevo»: la raíz lleva a Corte y el Corte abre el cierre.
+    private(set) var cierreRetomadoPendiente = false
 
     @ObservationIgnored private(set) var servicio: TaquillaServicio?
     let almacen: TaquillaAlmacen
@@ -91,11 +98,12 @@ final class TaquillaCaja {
         defer { abriendo = false }
         do {
             let abierto = try await iniciarTurno(servicio: servicio, organizacionId: org, fondo: fondo)
-            let local = TaquillaTurnoLocal(sessionId: abierto.sessionId, fondo: abierto.fondo)
+            let local = TaquillaTurnoLocal(sessionId: abierto.sessionId, fondo: abierto.fondo, inicio: abierto.inicio)
             almacen.guardarTurno(local, usuarioId: uid)
             turno = local
             sinSenal = false
-            avisoTurno = abierto.retomado ? "Retomamos tu turno, que seguía abierto." : nil
+            retomado = nil
+            retomadoPendiente = abierto.retomado ? TaquillaRetomado(inicio: abierto.inicio, fondo: abierto.fondo) : nil
             pedirApertura = false
             return true
         } catch {
@@ -140,8 +148,37 @@ final class TaquillaCaja {
             almacen.borrarTurno(usuarioId: uid)
         }
         turno = nil
-        avisoTurno = nil
+        retomado = nil
+        retomadoPendiente = nil
+        cierreRetomadoPendiente = false
     }
+
+    // MARK: Turno retomado
+
+    /// Se llama cuando la hoja de abrir caja ya se cerró: si el turno era uno que ya estaba abierto, se avisa.
+    func mostrarRetomadoSiHay() {
+        guard let pendiente = retomadoPendiente else { return }
+        retomadoPendiente = nil
+        if abierta { retomado = pendiente }
+    }
+
+    /// «Seguir con este turno»: el aviso se cierra y la caja sigue como estaba.
+    func seguirConTurnoRetomado() {
+        retomado = nil
+    }
+
+    /// «Cerrar ese turno y abrir uno nuevo»: se pasa al corte con el cierre listo.
+    func cerrarTurnoRetomado() {
+        retomado = nil
+        cierreRetomadoPendiente = true
+    }
+
+    func cierreRetomadoAtendido() {
+        cierreRetomadoPendiente = false
+    }
+
+    /// Cuándo se abrió el turno que está en pantalla (ISO), si se sabe.
+    var inicioDelTurno: String? { return turno?.inicio }
 
     // MARK: Señal
 
@@ -180,6 +217,7 @@ struct TaquillaAbrirCajaView: View {
                 if let error = caja.errorAbrir {
                     BannerAviso(texto: error, tipo: .error, tamano: 17)
                 }
+                atajos
                 TaquillaTeclado(texto: $fondoTexto)
             }
             .padding(16)
@@ -208,7 +246,7 @@ struct TaquillaAbrirCajaView: View {
             Text("Fondo de caja")
                 .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.tintaSuave)
-            Text("$" + (fondoTexto.isEmpty ? "0" : fondoTexto))
+            Text(TaquillaDinero.montoTecleado(fondoTexto))
                 .font(Tipografia.cifra(52))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
@@ -217,6 +255,20 @@ struct TaquillaAbrirCajaView: View {
         }
         .tarjeta(piel)
     }
+
+    /// Los fondos que más se usan, a un toque: $0, $500 y $1,000.
+    private var atajos: some View {
+        HStack(spacing: 8) {
+            ForEach(Self.fondosRapidos, id: \.self) { monto in
+                TaquillaFicha(titulo: TaquillaDinero.billete(monto), activa: abs(fondo - monto) < 0.004 && !fondoTexto.isEmpty) {
+                    fondoTexto = monto == 0 ? "0" : TaquillaDinero.textoDeMonto(monto)
+                }
+            }
+        }
+    }
+
+    /// Atajos del fondo de caja (los mismos que en Android).
+    static let fondosRapidos: [Double] = [0, 500, 1000]
 
     private var barra: some View {
         TaquillaBarraInferior {

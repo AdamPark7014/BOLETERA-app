@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Colores de la PUERTA que no salen de la piel: uno propio por pestaña (nunca grises) y los del marco
-/// de la cámara. Son los mismos de Android (`ui/puerta/PuertaApp.kt` y `PuertaEscaner.kt`).
+/// Colores de la PUERTA que no salen de la piel: uno propio por pestaña (nunca grises), los del marco de la cámara y
+/// los del veredicto. Son los mismos de Android (`ui/puerta/PuertaApp.kt`, `PuertaEscaner.kt`, `PuertaPantallas.kt`).
 enum ColoresPuerta {
     static let escanear = Color(hex: 0x4ADE80)
     static let enVivo = Color(hex: 0x7FC4FF)
@@ -12,11 +12,22 @@ enum ColoresPuerta {
     static let marcoPase = Color(hex: 0x4ADE80)
     static let marcoRechazo = Color(hex: 0xFF6B6B)
     static let marcoAviso = Color(hex: 0xFFB347)
+
+    /// Fondos del veredicto: oscuros a propósito para que la letra blanca pase 7:1 (se lee de lejos y con sol).
+    static let fondoPase = Color(hex: 0x0B5A29)
+    static let fondoRechazo = Color(hex: 0x9B1111)
+    static let fondoAviso = Color(hex: 0x8A3D06)
+
+    /// Los mismos tres tonos, claros: el destello de pantalla completa.
+    static let destelloPase = Color(hex: 0x4ADE80)
+    static let destelloRechazo = Color(hex: 0xFF4D4D)
+    static let destelloAviso = Color(hex: 0xFFB347)
 }
 
 // MARK: Función elegida
 
-/// Franja con la función de esta puerta; tocarla abre la lista para cambiarla.
+/// Franja con la función de esta puerta. Tocarla NO saca a la lista de golpe: primero pide confirmar
+/// («¿Cambiar de función?»), porque cambiarla sin querer con la fila delante no es poca cosa.
 @MainActor
 struct BarraFuncionPuerta: View {
     let modelo: PuertaModelo
@@ -25,7 +36,9 @@ struct BarraFuncionPuerta: View {
 
     private var titulo: String {
         if let funcion = modelo.funcionActual { return funcion.titulo }
-        return modelo.funciones.estaCargando ? "Cargando función…" : "Elegir función"
+        if modelo.funciones.estaCargando { return "Cargando función…" }
+        // Sin señal al abrir la app la lista de funciones no llega, pero la función elegida sigue guardada.
+        return modelo.eventoId != nil ? "Función elegida" : "Elegir función"
     }
 
     private var detalle: String { modelo.funcionActual?.detalle ?? "" }
@@ -36,19 +49,21 @@ struct BarraFuncionPuerta: View {
 
     var body: some View {
         Button {
-            modelo.mostrandoFunciones = true
+            modelo.confirmandoCambioFuncion = true
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: Esp.s + 2) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titulo)
-                        .font(Tipografia.texto(17, .bold))
+                        .font(Tipo.cuerpoNegrita)
                         .foregroundStyle(piel.tinta)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                     if !detalle.isEmpty {
                         Text(detalle)
-                            .font(Tipografia.texto(13))
-                            .foregroundStyle(piel.tintaSuave)
+                            .font(Tipo.secundario)
+                            .foregroundStyle(sobreCamara ? piel.tinta.opacity(0.85) : piel.tintaSuave)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -57,8 +72,9 @@ struct BarraFuncionPuerta: View {
                     .foregroundStyle(ColoresPuerta.escanear)
             }
             .padding(.horizontal, 14)
-            .frame(minHeight: 56)
-            .background(fondo, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(minHeight: Alto.campo)
+            .background(fondo, in: RoundedRectangle(cornerRadius: Radio.tarjeta - 4, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityLabel("Función: \(titulo). Toca para cambiarla.")
@@ -67,7 +83,8 @@ struct BarraFuncionPuerta: View {
 
 // MARK: Entrada o salida
 
-/// Control segmentado grande, con color distinto por modo: verde para entrada, ámbar para salida.
+/// Control segmentado grande, con color distinto por modo: verde oscuro para entrada, ámbar oscuro para salida (la
+/// letra blanca pasa 7:1). Va abajo, junto al pulgar, en la pestaña de escanear.
 @MainActor
 struct SelectorModoPuerta: View {
     let modelo: PuertaModelo
@@ -75,20 +92,20 @@ struct SelectorModoPuerta: View {
     @Environment(\.piel) var piel
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Esp.mini) {
             ForEach(ModoPuerta.allCases) { modo in
                 opcion(modo)
             }
         }
-        .padding(4)
+        .padding(Esp.mini)
         .background(
-            sobreCamara ? Color.black.opacity(0.6) : piel.superficie,
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            sobreCamara ? Color.black.opacity(0.7) : piel.superficie,
+            in: RoundedRectangle(cornerRadius: Radio.tarjeta - 4, style: .continuous)
         )
     }
 
     private func color(_ modo: ModoPuerta) -> Color {
-        modo == .entrada ? piel.exito : piel.aviso
+        modo == .entrada ? ColoresPuerta.fondoPase : ColoresPuerta.fondoAviso
     }
 
     private func icono(_ modo: ModoPuerta) -> String {
@@ -104,19 +121,94 @@ struct SelectorModoPuerta: View {
                 Image(systemName: icono(modo))
                     .font(.system(size: 18, weight: .semibold))
                 Text(modo.etiqueta)
-                    .font(Tipografia.texto(18, activo ? .bold : .medium))
+                    .font(Tipografia.texto(.subtitulo, activo ? .bold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(activo ? piel.tinta : piel.tintaSuave)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .foregroundStyle(activo ? Color.white : piel.tinta.opacity(0.85))
+            .frame(maxWidth: .infinity, minHeight: Alto.toque)
             .background(
                 activo ? color(modo) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                in: RoundedRectangle(cornerRadius: Radio.campo - 2, style: .continuous)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(modo.etiqueta)
         .accessibilityAddTraits(activo ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
+    }
+}
+
+// MARK: Banda de señal
+
+/// La franja de estado de la lista sin señal: «Sin señal · validando en el teléfono», el avance de la descarga, los
+/// escaneos por sincronizar. Sin nada que decir no ocupa lugar. Se ve en las tres pestañas.
+@MainActor
+struct BandaSinRedPuertaView: View {
+    let modelo: PuertaModelo
+    @Environment(\.piel) var piel
+
+    var body: some View {
+        if let banda = modelo.banda {
+            fila(banda)
+        }
+    }
+
+    private func color(_ banda: BandaSinRedPuerta) -> Color {
+        switch banda {
+        case .validandoEnTelefono, .porSincronizar: return ColoresPuerta.marcoAviso
+        case .sinListaSinSenal, .conflictos: return ColoresPuerta.marcoRechazo
+        case .descargando, .sincronizando: return ColoresPuerta.enVivo
+        }
+    }
+
+    private func icono(_ banda: BandaSinRedPuerta) -> String {
+        switch banda {
+        case .validandoEnTelefono, .sinListaSinSenal: return "icloud.slash"
+        default: return "arrow.triangle.2.circlepath.icloud"
+        }
+    }
+
+    private func fila(_ banda: BandaSinRedPuerta) -> some View {
+        let tinte = color(banda)
+        return HStack(spacing: Esp.s + 2) {
+            Image(systemName: icono(banda))
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(tinte)
+                .accessibilityHidden(true)
+            Text(banda.texto)
+                .font(Tipo.cuerpoSemi)
+                .foregroundStyle(piel.tinta)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let titulo = banda.textoBoton, modelo.hayRed, !modelo.sincronizando {
+                Button {
+                    accion(banda)
+                } label: {
+                    Text(titulo)
+                        .font(Tipo.cuerpoNegrita)
+                        .foregroundStyle(Color(hex: 0x1A1205))
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: Alto.toque)
+                        .background(tinte, in: RoundedRectangle(cornerRadius: Radio.campo - 2, style: .continuous))
+                }
+                .buttonStyle(EstiloPresionado())
+            }
+        }
+        .padding(.horizontal, Esp.margen)
+        .padding(.vertical, 6)
+        .frame(minHeight: Alto.toque)
+        .frame(maxWidth: .infinity)
+        .background(tinte.opacity(0.18))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func accion(_ banda: BandaSinRedPuerta) {
+        if case .porSincronizar = banda {
+            modelo.actualizarListaAhora()
+        } else {
+            modelo.descartarConflictos()
+        }
     }
 }
 
@@ -129,24 +221,26 @@ struct CabeceraPuerta: View {
     var conModo = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            EncabezadoPantalla(titulo: titulo, tamano: 32)
+        VStack(alignment: .leading, spacing: Esp.s) {
+            TopBarBT(titulo: titulo)
             if modelo.eventoId != nil {
                 BarraFuncionPuerta(modelo: modelo)
+                    .padding(.horizontal, Esp.margen)
+                BandaSinRedPuertaView(modelo: modelo)
                 if conModo {
                     SelectorModoPuerta(modelo: modelo)
+                        .padding(.horizontal, Esp.margen)
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
+        .padding(.bottom, Esp.s + 4)
     }
 }
 
 // MARK: Lista de funciones
 
-/// Las funciones que se pueden escanear. Se usa sola (sin función elegida) y dentro de la hoja para cambiarla.
+/// Las funciones que se pueden escanear: en curso primero, luego las de hoy y luego las próximas, cada una con su
+/// etiqueta. Se usa sola, cuando no hay función elegida.
 @MainActor
 struct ListaFuncionesPuertaView: View {
     let modelo: PuertaModelo
@@ -154,19 +248,21 @@ struct ListaFuncionesPuertaView: View {
     @Environment(\.piel) var piel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Esp.m - 4) {
             if conTitulo {
                 Text("¿QUÉ FUNCIÓN ESCANEAS?")
-                    .font(Tipografia.titulo(30))
+                    .font(Tipo.titulo)
                     .foregroundStyle(piel.acento)
+                    .accessibilityAddTraits(.isHeader)
                 Text("Elígela una vez; la app la recuerda.")
-                    .font(Tipografia.texto(15))
+                    .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
             }
             estado
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Esp.margen)
+        .frame(maxWidth: 720, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var estado: some View {
@@ -188,13 +284,13 @@ struct ListaFuncionesPuertaView: View {
                     accion: { Task { await modelo.cargarFunciones() } }
                 )
             } else {
-                filas(lista)
+                filas(MomentoFuncionPuerta.ordenar(lista))
             }
         }
     }
 
     private func filas(_ lista: [PuertaFuncion]) -> some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Esp.m - 4) {
             if let aviso = modelo.avisoFunciones {
                 BannerAviso(texto: aviso, tipo: .aviso)
             }
@@ -206,22 +302,32 @@ struct ListaFuncionesPuertaView: View {
 
     private func fila(_ funcion: PuertaFuncion) -> some View {
         let activa = funcion.id == modelo.eventoId
+        let momento = MomentoFuncionPuerta.de(inicio: funcion.inicio)
+        let etiquetaVoz = momento.etiqueta == nil ? "" : (momento.etiqueta ?? "") + ". "
         return Button {
             Haptica.toque(.light)
             modelo.elegirFuncion(funcion.id)
         } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: Esp.m - 4) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let etiqueta = momento.etiqueta {
+                        Insignia(
+                            texto: etiqueta,
+                            color: momento == .enCurso ? ColoresPuerta.escanear : ColoresPuerta.buscar,
+                            tamano: 12
+                        )
+                    }
                     Text(funcion.titulo)
-                        .font(Tipografia.texto(19, .bold))
+                        .font(Tipo.subtitulo)
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                     if !funcion.detalle.isEmpty {
                         Text(funcion.detalle)
-                            .font(Tipografia.texto(14))
+                            .font(Tipo.secundario)
                             .foregroundStyle(piel.tintaSuave)
                             .multilineTextAlignment(.leading)
+                            .lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -229,38 +335,174 @@ struct ListaFuncionesPuertaView: View {
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(ColoresPuerta.escanear)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Esp.m)
             .padding(.vertical, 14)
             .frame(minHeight: 76)
-            .background(piel.superficie, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
                     .stroke(activa ? ColoresPuerta.escanear : piel.borde, lineWidth: activa ? 2 : 1)
             )
         }
         .buttonStyle(EstiloPresionado())
-        .accessibilityLabel("\(funcion.titulo). \(funcion.detalle)")
+        .accessibilityLabel("\(etiquetaVoz)\(funcion.titulo). \(funcion.detalle)")
     }
 }
 
-/// Hoja para cambiar de función desde cualquier pestaña.
+// MARK: Últimos 20 escaneos
+
+/// Los últimos 20 escaneos, el más nuevo primero: hora, resultado y de quién era. Sirve para revisar un veredicto que
+/// se pasó de largo (capataz, ronda 1, hallazgo 14). Lo usan la hoja del teléfono y el panel lateral del iPad.
 @MainActor
-struct HojaFuncionesPuertaView: View {
+struct ListaHistorialPuertaView: View {
+    let modelo: PuertaModelo
+    @Environment(\.piel) var piel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if modelo.historial.estaVacio {
+                Text("Todavía no has escaneado nada en esta sesión.")
+                    .font(Tipo.cuerpo)
+                    .foregroundStyle(piel.tintaSuave)
+                    .padding(.vertical, Esp.m)
+            }
+            ForEach(modelo.historial.registros) { registro in
+                FilaHistorialPuertaView(registro: registro)
+            }
+        }
+    }
+}
+
+@MainActor
+private struct FilaHistorialPuertaView: View {
+    let registro: RegistroEscaneoPuerta
+    @Environment(\.piel) var piel
+
+    private var color: Color {
+        switch registro.resultado {
+        case .pase: return ColoresPuerta.escanear
+        case .rechazo: return ColoresPuerta.marcoRechazo
+        case .aviso: return ColoresPuerta.marcoAviso
+        }
+    }
+
+    private var titulo: String {
+        switch registro.resultado {
+        case .pase(let accion, _): return accion.titulo
+        case .rechazo(let r): return r.titulo
+        case .aviso(let a): return a.titulo
+        }
+    }
+
+    private var detalle: String {
+        switch registro.resultado {
+        case .pase(_, let boleto):
+            if let titular = boleto.titular { return titular }
+            return registro.sinRed ? "Boleto \(boleto.codigo) · sin señal" : boleto.lugar
+        case .rechazo(let r): return r.detalle
+        case .aviso(let a): return a.detalle
+        }
+    }
+
+    private var hora: String {
+        Formato.hora(Date(timeIntervalSince1970: Double(registro.ms) / 1000))
+    }
+
+    var body: some View {
+        HStack(spacing: Esp.m - 4) {
+            Circle()
+                .fill(color)
+                .frame(width: 14, height: 14)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titulo)
+                    .font(Tipo.cuerpoNegrita)
+                    .foregroundStyle(color)
+                    .lineLimit(1)
+                Text(detalle)
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(hora)
+                .font(Tipo.secundarioSemi)
+                .foregroundStyle(piel.tinta)
+                .lineLimit(1)
+        }
+        .frame(minHeight: Alto.fila)
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(hora). \(titulo). \(detalle)")
+    }
+}
+
+/// La hoja con los últimos escaneos (teléfono).
+@MainActor
+struct HojaHistorialPuertaView: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
     @Environment(\.dismiss) var cerrar
 
     var body: some View {
         VStack(spacing: 0) {
+            Text("Últimos escaneos")
+                .font(Tipo.grande)
+                .foregroundStyle(piel.tinta)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Esp.l)
+                .padding(.top, Esp.l)
+                .padding(.bottom, Esp.s)
+                .accessibilityAddTraits(.isHeader)
             ScrollView {
-                ListaFuncionesPuertaView(modelo: modelo)
+                ListaHistorialPuertaView(modelo: modelo)
+                    .padding(.horizontal, Esp.l)
             }
-            BotonSecundario(titulo: "Cerrar") { cerrar() }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+            BotonBT(titulo: "Cerrar", estilo: .secundario) { cerrar() }
+                .padding(.horizontal, Esp.l)
+                .padding(.vertical, Esp.m)
         }
         .background(piel.fondo.ignoresSafeArea())
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+// MARK: Cambiar de función
+
+/// «¿Cambiar de función?»: cambiarla sin querer mientras hay fila no es poca cosa, así que se confirma.
+@MainActor
+struct HojaCambiarFuncionPuertaView: View {
+    let modelo: PuertaModelo
+    @Environment(\.piel) var piel
+
+    private var mensaje: String {
+        if let titulo = modelo.funcionActual?.titulo {
+            return "Dejarás de escanear «\(titulo)» y tendrás que elegir otra."
+        }
+        return "Tendrás que elegir otra función."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.m) {
+            Text("¿Cambiar de función?")
+                .font(Tipo.grande)
+                .foregroundStyle(piel.tinta)
+                .accessibilityAddTraits(.isHeader)
+            Text(mensaje)
+                .font(Tipo.cuerpo)
+                .foregroundStyle(piel.tintaSuave)
+            BotonBT(titulo: "Seguir en esta función", color: ColoresPuerta.escanear) {
+                modelo.confirmandoCambioFuncion = false
+            }
+            BotonBT(titulo: "Sí, cambiar de función", estilo: .secundario) {
+                modelo.confirmarCambioDeFuncion()
+            }
+        }
+        .padding(Esp.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(piel.fondo.ignoresSafeArea())
+        .presentationDetents([.height(300)])
         .presentationDragIndicator(.visible)
     }
 }

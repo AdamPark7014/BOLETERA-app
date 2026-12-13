@@ -103,6 +103,8 @@ struct PuertaBuscarView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
         }
@@ -250,16 +252,29 @@ struct EstadoBoletoPuerta: View {
 
 // MARK: Hoja para dejar pasar
 
-/// Datos del boleto y confirmación del nombre. «Dejar pasar» solo se activa con el nombre escrito.
+/// Datos del boleto y confirmación del nombre. El nombre del titular ya viene puesto (se corrige solo si su
+/// identificación lo escribe distinto) y «Dejar pasar» se activa al marcar «Vi su identificación». Un boleto que no
+/// puede pasar en el modo de ahora (ya entró, revendido, todavía no entra) lleva el botón en rojo y apagado, nunca verde.
 @MainActor
 struct HojaAdmisionPuertaView: View {
     let modelo: PuertaModelo
     let boleto: PuertaBoletoBuscado
     @Environment(\.piel) var piel
-    @State var nombre = ""
+    @State var nombre: String
+    @State var identificacionVista = false
+
+    init(modelo: PuertaModelo, boleto: PuertaBoletoBuscado) {
+        self.modelo = modelo
+        self.boleto = boleto
+        self._nombre = State(initialValue: boleto.nombreParaConfirmar)
+    }
+
+    private var puedePasar: Bool { boleto.puedePasar(modo: modelo.modo) }
 
     private var puedeEnviar: Bool {
         boleto.puedeConfirmar
+            && puedePasar
+            && identificacionVista
             && !modelo.admitiendo
             && !nombre.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -286,6 +301,8 @@ struct HojaAdmisionPuertaView: View {
                 .disabled(modelo.admitiendo)
             }
             .padding(20)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(piel.fondo.ignoresSafeArea())
@@ -317,6 +334,7 @@ struct HojaAdmisionPuertaView: View {
             if let tipo = boleto.tipo { filaDato("Tipo", tipo) }
             if let correo = boleto.correo { filaDato("Correo", correo) }
             if let funcion = modelo.funcionActual { filaDato("Función", funcion.titulo) }
+            filaDato("Modo", modelo.modo.etiqueta)
         }
         .tarjeta(piel)
     }
@@ -339,12 +357,8 @@ struct HojaAdmisionPuertaView: View {
         if let nota = boleto.nota {
             BannerAviso(texto: "Revisa antes de dejar pasar: \(nota)", tipo: .aviso, tamano: 16)
         }
-        if boleto.estado.uppercased() == "USED" {
-            BannerAviso(
-                texto: "Este boleto ya figura como usado. El servidor decide si puede volver a pasar.",
-                tipo: .aviso,
-                tamano: 15
-            )
+        if !puedePasar {
+            BannerAviso(texto: motivoDeBloqueo, tipo: .error, tamano: 16)
         }
         if !boleto.puedeConfirmar {
             BannerAviso(
@@ -358,31 +372,82 @@ struct HojaAdmisionPuertaView: View {
         }
     }
 
+    /// Por qué este boleto no puede pasar ahora, en una frase.
+    private var motivoDeBloqueo: String {
+        switch boleto.estado.uppercased() {
+        case "USED": return "Este boleto ya entró. Para registrar su salida cambia a Salida."
+        case "SOLD": return "Este boleto todavía no entra. Para dejarlo pasar cambia a Entrada."
+        case "RESOLD": return "Este boleto se revendió: el QR nuevo es de otra persona. No pasa."
+        default: return "Este boleto no es válido para pasar."
+        }
+    }
+
     private var confirmacion: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Pide su identificación y escribe su nombre completo tal como está en el boleto.")
-                .font(Tipografia.texto(15))
-                .foregroundStyle(piel.tintaSuave)
-            CampoBT(
-                titulo: "Nombre del titular",
-                texto: nombreBinding,
-                marcador: "Nombre completo",
-                mayusculas: .words,
-                corregir: false,
-                tamano: 19
-            )
-            BotonPrincipal(
-                titulo: modelo.modo.textoDeAdmision,
-                icono: modelo.modo == .entrada ? "checkmark.circle.fill" : "arrow.up.circle.fill",
-                cargando: modelo.admitiendo,
-                alto: 64,
-                tamano: 20
-            ) {
-                enviar()
+            if puedePasar {
+                Text("Pide su identificación. El nombre ya está puesto: corrígelo solo si su identificación lo escribe distinto.")
+                    .font(Tipografia.texto(15))
+                    .foregroundStyle(piel.tintaSuave)
+                CampoBT(
+                    titulo: "Nombre del titular",
+                    texto: nombreBinding,
+                    marcador: "Nombre completo",
+                    mayusculas: .words,
+                    corregir: false,
+                    tamano: 19
+                )
+                CasillaBT(marcada: $identificacionVista, "Vi su identificación")
             }
-            .disabled(!puedeEnviar)
-            .opacity(puedeEnviar || modelo.admitiendo ? 1 : 0.5)
+            botonAdmision
         }
+    }
+
+    /// Verde oscuro cuando puede pasar, gris azulado legible mientras falta marcar algo, y ROJO cuando el boleto no
+    /// puede pasar. El texto va siempre en blanco a todo color: un botón apagado también se lee (capataz, hallazgo 22).
+    @ViewBuilder private var botonAdmision: some View {
+        if !puedePasar {
+            etiquetaBoton(boleto.textoDelBoton(modo: modelo.modo), icono: "nosign", fondo: ColoresPuerta.fondoRechazo)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(boleto.textoDelBoton(modo: modelo.modo))
+                .accessibilityHint("Este boleto no puede pasar ahora")
+        } else {
+            Button {
+                enviar()
+            } label: {
+                if modelo.admitiendo {
+                    HStack(spacing: 10) {
+                        ProgressView().tint(Color.white)
+                        Text("Enviando…").font(Tipografia.texto(20, .bold))
+                    }
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .background(ColoresPuerta.fondoPase, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+                } else {
+                    etiquetaBoton(
+                        modelo.modo.textoDeAdmision,
+                        icono: modelo.modo == .entrada ? "checkmark.circle.fill" : "arrow.up.circle.fill",
+                        fondo: puedeEnviar ? ColoresPuerta.fondoPase : Color(hex: 0x3A4452)
+                    )
+                }
+            }
+            .buttonStyle(EstiloPresionado())
+            .disabled(!puedeEnviar)
+            .accessibilityHint(puedeEnviar ? "" : "Primero marca que viste su identificación")
+        }
+    }
+
+    private func etiquetaBoton(_ texto: String, icono: String, fondo: Color) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icono)
+                .font(.system(size: 22, weight: .bold))
+            Text(texto)
+                .font(Tipografia.texto(20, .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(Color.white)
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .background(fondo, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
     }
 
     private func enviar() {

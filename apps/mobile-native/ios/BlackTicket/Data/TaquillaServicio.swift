@@ -7,6 +7,8 @@ import Foundation
 struct TaquillaTurnoLocal: Equatable {
     let sessionId: String
     let fondo: Double
+    /// Cuándo se abrió el turno en el servidor (ISO). En un turno retomado es de hace horas o días.
+    var inicio: String? = nil
 }
 
 /// Lo que el teléfono guarda de la caja. NO hay secretos: son identificadores (terminal, turno),
@@ -46,17 +48,42 @@ struct TaquillaAlmacen {
 
     func turno(usuarioId: String) -> TaquillaTurnoLocal? {
         guard let id = defaults.string(forKey: clave("sessionId", usuarioId)), !id.isEmpty else { return nil }
-        return TaquillaTurnoLocal(sessionId: id, fondo: defaults.double(forKey: clave("fondo", usuarioId)))
+        let inicio: String? = defaults.string(forKey: clave("inicio", usuarioId))
+        return TaquillaTurnoLocal(
+            sessionId: id,
+            fondo: defaults.double(forKey: clave("fondo", usuarioId)),
+            inicio: (inicio?.isEmpty ?? true) ? nil : inicio
+        )
     }
 
     func guardarTurno(_ turno: TaquillaTurnoLocal, usuarioId: String) {
         defaults.set(turno.sessionId, forKey: clave("sessionId", usuarioId))
         defaults.set(turno.fondo, forKey: clave("fondo", usuarioId))
+        if let inicio = turno.inicio, !inicio.isEmpty {
+            defaults.set(inicio, forKey: clave("inicio", usuarioId))
+        } else {
+            defaults.removeObject(forKey: clave("inicio", usuarioId))
+        }
     }
 
     func borrarTurno(usuarioId: String) {
         defaults.removeObject(forKey: clave("sessionId", usuarioId))
         defaults.removeObject(forKey: clave("fondo", usuarioId))
+        defaults.removeObject(forKey: clave("inicio", usuarioId))
+    }
+
+    // Referencia de la terminal bancaria (últimos 4 o autorización), por orden. El API no la guarda: solo queda
+    // en este teléfono, para verla en el Corte.
+
+    func guardarReferencia(_ referencia: String, orderId: String) {
+        let limpia = String(referencia.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+        if limpia.isEmpty { return }
+        defaults.set(limpia, forKey: clave("ref", orderId))
+    }
+
+    func referencia(orderId: String) -> String? {
+        guard let texto = defaults.string(forKey: clave("ref", orderId)), !texto.isEmpty else { return nil }
+        return texto
     }
 
     // Última función vendida
@@ -92,14 +119,25 @@ struct TaquillaServicio {
     let api: ApiClient
 
     /// `GET taquilla/events` (controlador L113): funciones de la organización del cajero con sus zonas y tipos.
+    /// Solo lo que se vende hoy (`TaquillaFunciones.paraHoy`): una función de dentro de tres meses no queda
+    /// arriba de la de esta noche.
     func funciones() async throws -> [TaquillaFuncion] {
         let lista = try await api.get("taquilla/events", como: TaquillaLista<TaquillaFuncion>.self)
-        return TaquillaFuncion.ordenadas(lista.elementos)
+        return TaquillaFunciones.paraHoy(TaquillaFuncion.ordenadas(lista.elementos))
     }
 
     /// `POST pricing/calculate-cart` (pricing.controller L108): el total real con cargos, IVA y descuentos.
-    func cotizar(eventId: String, offerId: String, cantidad: Int, tipos: [String: Int]) async throws -> TaquillaCotizacion {
-        let cuerpo = TaquillaCuerpos.cotizacion(eventId: eventId, offerId: offerId, cantidad: cantidad, tipos: tipos)
+    /// Con `codigoPromo` (autorizado por el gerente) el servidor aplica el descuento del código.
+    func cotizar(
+        eventId: String,
+        offerId: String,
+        cantidad: Int,
+        tipos: [String: Int],
+        codigoPromo: String = ""
+    ) async throws -> TaquillaCotizacion {
+        let cuerpo = TaquillaCuerpos.cotizacion(
+            eventId: eventId, offerId: offerId, cantidad: cantidad, tipos: tipos, codigoPromo: codigoPromo
+        )
         return try await api.post("pricing/calculate-cart", json: cuerpo, como: TaquillaCotizacion.self)
     }
 
@@ -129,6 +167,19 @@ struct TaquillaServicio {
     func cerrarTurno(sessionId: String, contado: Double, pin: String?) async throws -> TaquillaCierre {
         let cuerpo = TaquillaCuerpos.cerrarTurno(sessionId: sessionId, contado: contado, pin: pin)
         return try await api.post("taquilla/session/end", json: cuerpo, como: TaquillaCierre.self)
+    }
+
+    /// `POST taquilla/session/cash-drop` (controlador L214): retiro de efectivo a media jornada, con el PIN de
+    /// gerente. Devuelve el corte al día.
+    func retirar(sessionId: String, cajeroId: String?, monto: Double, nota: String, pin: String) async throws -> TaquillaResumen {
+        let cuerpo = TaquillaCuerpos.retiro(sessionId: sessionId, cajeroId: cajeroId, monto: monto, nota: nota, pin: pin)
+        return try await api.post("taquilla/session/cash-drop", json: cuerpo, como: TaquillaResumen.self)
+    }
+
+    /// `POST taquilla/manager-pin/verify` (controlador L240): lanza un error 403 si el PIN no es del gerente.
+    func verificarPin(organizacionId: String, pin: String) async throws {
+        let cuerpo = TaquillaCuerpos.verificarPin(organizacionId: organizacionId, pin: pin)
+        _ = try await api.post("taquilla/manager-pin/verify", json: cuerpo)
     }
 
     /// `POST taquilla/willcall/lookup` (controlador L191): hasta 20 órdenes.

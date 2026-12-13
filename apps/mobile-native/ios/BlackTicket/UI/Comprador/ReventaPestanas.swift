@@ -31,11 +31,11 @@ struct ReventaTarjetaAnuncio: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(Formato.moneda(anuncio.precio, centavos: false))
+                        Text(Formato.precio(anuncio.precio))
                             .font(Tipografia.cifra(22, .heavy))
                             .foregroundStyle(piel.tinta)
                         if let original = anuncio.precioOriginal, original > 0 {
-                            Text("Original \(Formato.moneda(original, centavos: false))")
+                            Text("Original \(Formato.precio(original))")
                                 .font(Tipografia.texto(12))
                                 .foregroundStyle(piel.tintaSuave)
                         }
@@ -286,7 +286,7 @@ struct ReventaTarjetaVenta: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 6) {
-                    Text(Formato.moneda(venta.precio, centavos: false))
+                    Text(Formato.precio(venta.precio))
                         .font(Tipografia.cifra(20, .heavy))
                         .foregroundStyle(piel.tinta)
                     Insignia(texto: CompradorBoletosLogica.etiquetaEstadoVenta(venta.estado), color: colorDelEstado)
@@ -299,7 +299,7 @@ struct ReventaTarjetaVenta: View {
                         .font(Tipografia.texto(14, .semibold))
                         .foregroundStyle(piel.tinta)
                     if let neto = venta.neto {
-                        Text("· Recibes \(Formato.moneda(neto))")
+                        Text("· Recibes \(Formato.precio(neto))")
                             .font(Tipografia.texto(14))
                             .foregroundStyle(piel.tintaSuave)
                     }
@@ -309,7 +309,7 @@ struct ReventaTarjetaVenta: View {
             }
             if venta.estaActiva {
                 BotonSecundario(
-                    titulo: quitando ? "Quitando…" : "Quitar de la venta",
+                    titulo: quitando ? "Quitando…" : "Quitar anuncio",
                     icono: "xmark.circle.fill",
                     color: piel.peligro,
                     alto: 46,

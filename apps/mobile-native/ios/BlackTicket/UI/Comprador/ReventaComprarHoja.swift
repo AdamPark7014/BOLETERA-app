@@ -124,11 +124,11 @@ struct ReventaComprarHoja: View {
             Text("PRECIO DEL BOLETO")
                 .font(Tipografia.texto(11, .bold))
                 .foregroundStyle(piel.tintaSuave)
-            Text(Formato.moneda(anuncio.precio))
+            Text(Formato.precio(anuncio.precio))
                 .font(Tipografia.cifra(34, .heavy))
                 .foregroundStyle(piel.tinta)
             if let original = anuncio.precioOriginal, original > 0 {
-                Text("Precio original: \(Formato.moneda(original))")
+                Text("Precio original: \(Formato.precio(original))")
                     .font(Tipografia.texto(13))
                     .foregroundStyle(piel.tintaSuave)
             }
@@ -148,7 +148,7 @@ struct ReventaComprarHoja: View {
             .foregroundStyle(piel.tintaSuave)
 
         BotonPrincipal(
-            titulo: "Comprar por \(Formato.moneda(anuncio.precio))",
+            titulo: "Comprar por \(Formato.precio(anuncio.precio))",
             icono: "lock.fill",
             cargando: estaIniciando
         ) {
@@ -181,7 +181,7 @@ struct ReventaComprarHoja: View {
                 .font(Tipografia.texto(20, .bold))
                 .foregroundStyle(piel.tinta)
             if let total = compra?.total {
-                Text("Total a pagar: \(Formato.moneda(total))")
+                Text("Total a pagar: \(Formato.precio(total))")
                     .font(Tipografia.cifra(17, .semibold))
                     .foregroundStyle(piel.tinta)
             }

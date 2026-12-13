@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // Piezas compartidas por las cuatro pestañas del admin. Todo lee los colores de la piel
 // (`@Environment(\.piel)`): la interfaz ya viene con `.conPiel(.admin)` desde fuera.
@@ -24,6 +25,67 @@ extension AdminTono {
         case .peligro: return ColorModulo.coral
         case .neutro: return ColorModulo.azul
         }
+    }
+}
+
+// MARK: Colores legibles (solo de la piel)
+
+enum AdminColores {
+
+    /// Mezcla `base` con `otro` (0 = base, 1 = otro). Los colores de la piel son fijos, así que se pueden leer.
+    static func mezclar(_ base: Color, con otro: Color, _ cuanto: Double) -> Color {
+        var r1: CGFloat = 0
+        var g1: CGFloat = 0
+        var b1: CGFloat = 0
+        var a1: CGFloat = 0
+        var r2: CGFloat = 0
+        var g2: CGFloat = 0
+        var b2: CGFloat = 0
+        var a2: CGFloat = 0
+        let primero = UIColor(base)
+        let segundo = UIColor(otro)
+        guard primero.getRed(&r1, green: &g1, blue: &b1, alpha: &a1),
+              segundo.getRed(&r2, green: &g2, blue: &b2, alpha: &a2) else { return base }
+        let t = CGFloat(min(max(cuanto, 0), 1))
+        return Color(
+            .sRGB,
+            red: Double(r1 + (r2 - r1) * t),
+            green: Double(g1 + (g2 - g1) * t),
+            blue: Double(b1 + (b2 - b1) * t),
+            opacity: 1)
+    }
+
+    /// El color del TEXTO de algo teñido con `color` (píldora al 14 %, flecha de variación): más oscuro en la piel
+    /// clara y más claro en la oscura o sobre una tarjeta negra, para llegar a 4.5:1. El verde de la piel clara
+    /// pelón daba 2.6:1 sobre su propio tinte. Todo sale de colores de la piel (nada fijo).
+    static func textoSobreTinte(_ color: Color, piel: Piel, sobreOscuro: Bool = false) -> Color {
+        if piel.oscura || sobreOscuro { return mezclar(color, con: piel.sobreDestacado, 0.30) }
+        return mezclar(color, con: piel.tinta, 0.45)
+    }
+}
+
+extension Piel {
+    /// El dorado de la marca sobre una tarjeta «destacada»: en la piel clara es la letra del acento; en la oscura,
+    /// el acento mismo. Así no hay un dorado fijo en las pantallas del admin.
+    var doradoSobreDestacado: Color { oscura ? acento : sobreAcento }
+}
+
+/// Píldora con el estado de algo («En venta», «Completada»): texto de 12 pt con contraste de 4.5:1.
+struct AdminEtiquetita: View {
+    @Environment(\.piel) private var piel
+    let texto: String
+    let color: Color
+    /// Va dentro de una tarjeta negra (aunque la piel sea clara): tinte más fuerte y texto claro.
+    var sobreOscuro = false
+
+    var body: some View {
+        Text(texto)
+            .font(Tipografia.texto(12, .bold))
+            .foregroundStyle(AdminColores.textoSobreTinte(color, piel: piel, sobreOscuro: sobreOscuro))
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(color.opacity(sobreOscuro ? 0.30 : 0.14), in: Capsule())
     }
 }
 
@@ -188,14 +250,14 @@ struct AdminVariacionView: View {
     @Environment(\.piel) private var piel
     let kpi: AdminKpi
     let comparacion: String
+    /// Lo que se dice cuando no hay con qué comparar.
+    var sinReferencia = "Sin periodo anterior con qué comparar"
     /// Sobre la tarjeta oscura el gris neutro cambia a un tono claro.
     var sobreOscuro = false
 
     private var color: Color {
         if kpi.tendencia == .sube || kpi.tendencia == .baja {
-            // Sobre fondo negro se usan los verdes y rojos claros de la piel oscura (más contraste).
-            let base: Piel = sobreOscuro ? Pieles.comprador : piel
-            return kpi.tono.color(base)
+            return AdminColores.textoSobreTinte(kpi.tono.color(piel), piel: piel, sobreOscuro: sobreOscuro)
         }
         return sobreOscuro ? piel.sobreDestacado.opacity(0.75) : piel.tintaSuave
     }
@@ -215,7 +277,7 @@ struct AdminVariacionView: View {
         case .igual:
             return "Igual \(comparacion)"
         case .sinReferencia:
-            return "Sin periodo anterior con qué comparar"
+            return sinReferencia
         }
     }
 
@@ -243,8 +305,21 @@ struct AdminKpiTile: View {
     let valor: String
     let kpi: AdminKpi
     let comparacion: String
+    var sinReferencia = "Sin periodo anterior con qué comparar"
+    /// Si trae acción, la cifra se toca y lleva a su lista.
+    var accion: (() -> Void)? = nil
 
     var body: some View {
+        if let accion {
+            Button(action: accion) { tarjetaDeCifra }
+                .buttonStyle(EstiloPresionado())
+                .accessibilityHint("Abre las órdenes de esta cifra")
+        } else {
+            tarjetaDeCifra
+        }
+    }
+
+    private var tarjetaDeCifra: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 IconoCuadro(sistema: icono, color: color, lado: 28)
@@ -252,16 +327,24 @@ struct AdminKpiTile: View {
                     .font(Tipografia.texto(13, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                     .lineLimit(2)
+                if accion != nil {
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(piel.tintaSuave)
+                        .accessibilityHidden(true)
+                }
             }
             Text(valor)
                 .font(Tipografia.cifra(24))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            AdminVariacionView(kpi: kpi, comparacion: comparacion)
+            AdminVariacionView(kpi: kpi, comparacion: comparacion, sinReferencia: sinReferencia)
         }
         .frame(minHeight: 108, alignment: .topLeading)
         .tarjeta(piel, relleno: 14)
+        .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

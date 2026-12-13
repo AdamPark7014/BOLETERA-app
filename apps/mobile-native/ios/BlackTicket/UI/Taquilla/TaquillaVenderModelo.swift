@@ -1,11 +1,29 @@
 import SwiftUI
 import Observation
 
+/// Cortesía ya autorizada por el gerente: el motivo y su PIN. El PIN vive solo en memoria y viaja con el cobro;
+/// nunca se guarda en el teléfono.
+struct TaquillaCortesia: Equatable {
+    let motivo: String
+    let pin: String
+}
+
+/// Qué se está autorizando con el PIN del gerente.
+enum TaquillaAutorizacion: String, Identifiable {
+    case cortesia
+    case codigo
+
+    var id: String { return rawValue }
+}
+
 /// Todo lo de la pantalla Vender: funciones, venta armada, total del servidor y cobro.
 ///
 /// El total NO se calcula aquí: sale de `POST pricing/calculate-cart` (cargos, IVA y descuentos). Sin
 /// total no se cobra. Cada intento de cobro lleva un `clientSaleId` que no cambia mientras la venta
 /// sea la misma (ver `TaquillaIntento`): un doble toque o un reintento por mala señal no cobra dos veces.
+///
+/// La forma de pago (efectivo, tarjeta o mixto) se elige en la barra de cobro. La cortesía y el código de
+/// descuento piden el PIN del gerente ANTES de aplicarse (`taquilla/manager-pin/verify`).
 @MainActor
 @Observable
 final class TaquillaVenderModelo {
@@ -20,8 +38,20 @@ final class TaquillaVenderModelo {
     private(set) var ofertaId: String?
     private(set) var cantidad = 1
     private(set) var tipos: [String: Int] = [:]
-    var metodo: TaquillaMetodoPago = .efectivo
+    /// Efectivo, tarjeta o mixto. La cortesía no se elige aquí: se autoriza aparte (`cortesia`).
+    private(set) var metodo: TaquillaMetodoPago = .efectivo
     var comprador = TaquillaComprador()
+    /// Mixto: lo que se paga en efectivo, tal como se teclea. El resto va con tarjeta.
+    var efectivoMixtoTexto = ""
+    /// Referencia de la terminal bancaria (últimos 4 o autorización). Solo se guarda en este teléfono.
+    var referenciaTarjeta = ""
+    private(set) var cortesia: TaquillaCortesia?
+    /// Código de descuento ya autorizado y comprobado por el servidor.
+    private(set) var codigoPromo = ""
+
+    // Autorizar con PIN
+    private(set) var verificandoPin = false
+    private(set) var errorAutorizar: String?
 
     // Total del servidor
     private(set) var cotizacion: TaquillaCotizacion?
@@ -37,6 +67,10 @@ final class TaquillaVenderModelo {
     private(set) var totalCobrado: Double = 0
     private(set) var avisoTotal: String?
     private(set) var intento = TaquillaIntento()
+    /// Lo que se cobró, para la pantalla de éxito (la venta ya se reinició cuando se cierra).
+    private(set) var metodoCobrado: TaquillaMetodoPago = .efectivo
+    private(set) var efectivoMixtoCobrado: Double?
+    private(set) var referenciaCobrada: String?
 
     @ObservationIgnored private var caja: TaquillaCaja?
     @ObservationIgnored private var tareaCotizar: Task<Void, Never>?
@@ -64,14 +98,38 @@ final class TaquillaVenderModelo {
 
     /// Cuántos boletos se pueden vender en esta compra: lo que quede libre, hasta 99.
     var maxCantidad: Int {
-        guard let o = oferta, !o.agotada else { return 0 }
-        if let libres = o.libres { return max(0, min(libres, 99)) }
-        return 99
+        guard let o = oferta else { return 0 }
+        return TaquillaCantidad.maximo(libres: o.libres, agotada: o.agotada)
+    }
+
+    /// La forma de pago que viaja al servidor: cortesía si ya se autorizó una.
+    var metodoEfectivo: TaquillaMetodoPago {
+        return cortesia != nil ? .cortesia : metodo
+    }
+
+    var esCortesia: Bool { return cortesia != nil }
+
+    /// Pago mixto: lo que va en efectivo, entre 0 y el total. `nil` si la venta no es mixta.
+    var efectivoMixto: Double? {
+        guard metodoEfectivo == .mixto else { return nil }
+        guard let total = cotizacion?.total else { return nil }
+        return TaquillaDinero.efectivoDeMixto(total: total, tecleado: efectivoMixtoTexto)
     }
 
     var venta: TaquillaVenta? {
         guard let f = funcion, let o = oferta, cantidad >= 1 else { return nil }
-        return TaquillaVenta(eventId: f.id, offerId: o.id, cantidad: cantidad, metodo: metodo, tipos: tipos)
+        var armada = TaquillaVenta(eventId: f.id, offerId: o.id, cantidad: cantidad, metodo: metodoEfectivo, tipos: tipos)
+        armada.efectivoMixto = efectivoMixto
+        armada.codigoPromo = cortesia == nil ? codigoPromo : ""
+        return armada
+    }
+
+    /// La venta como se cotiza: sin forma de pago, con el código aplicado.
+    private var ventaParaCotizar: TaquillaVenta? {
+        guard let f = funcion, let o = oferta, cantidad >= 1 else { return nil }
+        var armada = TaquillaVenta(eventId: f.id, offerId: o.id, cantidad: cantidad, metodo: metodo, tipos: tipos)
+        armada.codigoPromo = codigoPromo
+        return armada
     }
 
     /// Aviso de la elección de tipos (de más, sin boleto general…); `nil` si vale.
@@ -81,7 +139,7 @@ final class TaquillaVenderModelo {
 
     /// Total que cobra el servidor. En cortesía no se cobra nada.
     var totalACobrar: Double? {
-        if metodo == .cortesia { return 0 }
+        if cortesia != nil { return 0 }
         return cotizacion?.total
     }
 
@@ -91,6 +149,12 @@ final class TaquillaVenderModelo {
         guard let c = caja, c.abierta, c.terminal != nil else { return false }
         guard venta != nil, avisoTipos == nil else { return false }
         return cotizacion != nil && !cotizando && !cobrando && cobrado == nil
+    }
+
+    /// Qué falta para cobrar una venta mixta (reparto sin escribir o todo en efectivo); `nil` si ya vale.
+    var faltaParaCobrar: String? {
+        guard metodoEfectivo == .mixto, let total = cotizacion?.total else { return nil }
+        return TaquillaMixto.falta(total: total, efectivoTexto: efectivoMixtoTexto)
     }
 
     /// «2 boletos · General».
@@ -111,6 +175,7 @@ final class TaquillaVenderModelo {
             ofertaId = nil
             cantidad = 1
             tipos = [:]
+            limpiarAutorizaciones()
             cotizacion = nil
             claveCotizada = nil
             cobrado = nil
@@ -120,6 +185,16 @@ final class TaquillaVenderModelo {
                 intento = TaquillaIntento()
             }
         }
+    }
+
+    /// Cortesía, código, reparto mixto y referencia: son de UNA venta y no pasan a la siguiente.
+    private func limpiarAutorizaciones() {
+        cortesia = nil
+        codigoPromo = ""
+        efectivoMixtoTexto = ""
+        referenciaTarjeta = ""
+        errorAutorizar = nil
+        verificandoPin = false
     }
 
     // MARK: Cargar funciones
@@ -147,7 +222,7 @@ final class TaquillaVenderModelo {
     }
 
     /// Después de cargar: conserva lo que el cajero ya eligió si sigue vigente; si no, vuelve a la
-    /// última función que vendió o a la más próxima.
+    /// última función que vendió o a la que se vende hoy.
     private func reconciliar(_ lista: [TaquillaFuncion]) {
         if let id = funcionId, lista.contains(where: { $0.id == id }) {
             if let zona = ofertaId {
@@ -155,7 +230,7 @@ final class TaquillaVenderModelo {
                 if !sigueLibre { ofertaId = nil }
             }
             autoElegirZona()
-            cantidad = max(1, min(cantidad, max(1, maxCantidad)))
+            cantidad = TaquillaCantidad.acotar(cantidad, maximo: maxCantidad)
             ajustarTipos()
             recotizar()
             return
@@ -164,11 +239,12 @@ final class TaquillaVenderModelo {
         ofertaId = nil
         tipos = [:]
         cantidad = 1
+        limpiarAutorizaciones()
         var elegida: String? = nil
         if let uid = caja?.usuarioId, let ultima = caja?.almacen.ultimaFuncion(usuarioId: uid) {
             if lista.contains(where: { $0.id == ultima }) { elegida = ultima }
         }
-        if elegida == nil { elegida = lista.first?.id }
+        if elegida == nil { elegida = TaquillaFunciones.ordenarParaElegir(lista).first?.id }
         if let id = elegida {
             elegirFuncion(id)
         } else {
@@ -184,6 +260,7 @@ final class TaquillaVenderModelo {
         ofertaId = nil
         cantidad = 1
         tipos = [:]
+        limpiarAutorizaciones()
         if let uid = caja?.usuarioId {
             caja?.almacen.guardarUltimaFuncion(id, usuarioId: uid)
         }
@@ -202,14 +279,15 @@ final class TaquillaVenderModelo {
         guard let f = funcion, let o = f.ofertas.first(where: { $0.id == id }), !o.agotada else { return }
         if ofertaId == id { return }
         ofertaId = id
-        cantidad = max(1, min(cantidad, max(1, maxCantidad)))
+        // Un código de descuento vale para la zona en que se aplicó: al cambiar de zona hay que volver a pedirlo.
+        codigoPromo = ""
+        cantidad = TaquillaCantidad.acotar(cantidad, maximo: maxCantidad)
         ajustarTipos()
         recotizar()
     }
 
     func cambiarCantidad(_ nueva: Int) {
-        let tope = max(1, maxCantidad)
-        let valor = max(1, min(nueva, tope))
+        let valor = TaquillaCantidad.acotar(nueva, maximo: maxCantidad)
         if valor == cantidad { return }
         cantidad = valor
         ajustarTipos()
@@ -228,6 +306,14 @@ final class TaquillaVenderModelo {
         recotizar()
     }
 
+    /// Efectivo, tarjeta o mixto. Lo demás (cortesía) se autoriza con el PIN.
+    func elegirMetodo(_ nuevo: TaquillaMetodoPago) {
+        guard TaquillaMetodoPago.deCobro.contains(nuevo) else { return }
+        if metodo == nuevo { return }
+        metodo = nuevo
+        avisoCobro = nil
+    }
+
     /// Recorta los tipos de comprador para que sigan valiendo con la zona y la cantidad actuales.
     private func ajustarTipos() {
         var nuevos: [String: Int] = [:]
@@ -240,6 +326,98 @@ final class TaquillaVenderModelo {
         tipos = nuevos
     }
 
+    // MARK: Cortesía y código de descuento
+
+    func quitarCortesia() {
+        cortesia = nil
+        avisoCobro = nil
+    }
+
+    func quitarCodigo() {
+        if codigoPromo.isEmpty { return }
+        codigoPromo = ""
+        recotizar(forzar: true)
+    }
+
+    func limpiarErrorAutorizar() {
+        errorAutorizar = nil
+    }
+
+    /// Comprueba el PIN del gerente y aplica la cortesía o el código. Devuelve `true` si quedó aplicada.
+    /// - Cortesía: queda con el motivo y el PIN (en memoria) para mandarlos con el cobro.
+    /// - Código: tras el PIN se cotiza con el código; si no da descuento, no se aplica.
+    func autorizar(_ tipo: TaquillaAutorizacion, pin: String, motivo: String, codigo: String) async -> Bool {
+        if verificandoPin { return false }
+        let pinLimpio = pin.trimmingCharacters(in: .whitespacesAndNewlines)
+        let codigoLimpio = codigo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let falta: String?
+        switch tipo {
+        case .cortesia: falta = TaquillaAutorizar.faltaParaCortesia(pin: pinLimpio)
+        case .codigo: falta = TaquillaAutorizar.faltaParaCodigo(codigo: codigoLimpio, pin: pinLimpio)
+        }
+        if let falta {
+            errorAutorizar = falta
+            Retroalimentacion.fallo()
+            return false
+        }
+        guard let caja = self.caja, let servicio = caja.servicio, let org = caja.organizacionId else {
+            errorAutorizar = "Todavía no está lista la caja. Inténtalo de nuevo."
+            return false
+        }
+        verificandoPin = true
+        errorAutorizar = nil
+        defer { verificandoPin = false }
+        do {
+            try await servicio.verificarPin(organizacionId: org, pin: pinLimpio)
+        } catch {
+            if esCancelacion(error) { return false }
+            errorAutorizar = TaquillaAutorizar.mensajeDeFallo(TaquillaErrores.falloDePin(error))
+                ?? TaquillaErrores.aviso(error, porOmision: "No pudimos comprobar el PIN. Inténtalo de nuevo.")
+            Retroalimentacion.fallo()
+            return false
+        }
+        switch tipo {
+        case .cortesia:
+            cortesia = TaquillaCortesia(motivo: motivo.trimmingCharacters(in: .whitespacesAndNewlines), pin: pinLimpio)
+            avisoCobro = nil
+            return true
+        case .codigo:
+            return await aplicarCodigo(codigoLimpio, servicio: servicio)
+        }
+    }
+
+    private func aplicarCodigo(_ codigo: String, servicio: TaquillaServicio) async -> Bool {
+        guard let f = funcion, let o = oferta else {
+            errorAutorizar = "Elige primero la zona."
+            return false
+        }
+        do {
+            let c = try await servicio.cotizar(
+                eventId: f.id, offerId: o.id, cantidad: cantidad, tipos: tipos, codigoPromo: codigo
+            )
+            if !TaquillaAutorizar.codigoDaDescuento(c) {
+                errorAutorizar = TaquillaAutorizar.codigoSinDescuento
+                Retroalimentacion.fallo()
+                return false
+            }
+            tareaCotizar?.cancel()
+            serieCotizacion += 1
+            codigoPromo = codigo
+            cotizacion = c
+            cotizando = false
+            errorCotizacion = nil
+            claveCotizada = ventaParaCotizar?.firmaCotizacion
+            caja?.notarSenal(sinSenal: false)
+            return true
+        } catch {
+            if esCancelacion(error) { return false }
+            caja?.notarSenal(sinSenal: TaquillaErrores.esSinSenal(error))
+            errorAutorizar = TaquillaErrores.aviso(error, porOmision: "No pudimos aplicar el código.")
+            Retroalimentacion.fallo()
+            return false
+        }
+    }
+
     // MARK: Total del servidor
 
     func reintentarCotizacion() {
@@ -248,7 +426,7 @@ final class TaquillaVenderModelo {
 
     /// Pide el total al servidor con una espera corta (180 ms): si el cajero toca «+» varias veces, solo sale la última.
     private func recotizar(forzar: Bool = false) {
-        guard let v = venta, avisoTipos == nil else {
+        guard let v = ventaParaCotizar, avisoTipos == nil else {
             tareaCotizar?.cancel()
             serieCotizacion += 1
             cotizacion = nil
@@ -277,7 +455,9 @@ final class TaquillaVenderModelo {
             return
         }
         do {
-            let c = try await servicio.cotizar(eventId: v.eventId, offerId: v.offerId, cantidad: v.cantidad, tipos: v.tipos)
+            let c = try await servicio.cotizar(
+                eventId: v.eventId, offerId: v.offerId, cantidad: v.cantidad, tipos: v.tipos, codigoPromo: v.codigoPromo
+            )
             if serie != serieCotizacion { return }
             cotizacion = c
             claveCotizada = v.firmaCotizacion
@@ -294,8 +474,8 @@ final class TaquillaVenderModelo {
 
     // MARK: Cobrar
 
-    /// Envía el cobro. `pin` solo se usa en cortesías y nunca se guarda en ningún lado.
-    func cobrar(recibidoTexto: String, pin: String, motivo: String) async {
+    /// Envía el cobro. El PIN y el motivo de una cortesía salen de la cortesía ya autorizada.
+    func cobrar(recibidoTexto: String) async {
         if cobrando || cobrado != nil { return }
         guard let caja = self.caja, let servicio = caja.servicio, let uid = caja.usuarioId,
               let terminal = caja.terminal, let turno = caja.turno,
@@ -307,9 +487,14 @@ final class TaquillaVenderModelo {
             avisoCobro = aviso
             return
         }
+        if let aviso = faltaParaCobrar {
+            avisoCobro = aviso
+            return
+        }
         var recibido: Double? = nil
         var cambio: Double? = nil
-        if venta.metodo == .efectivo {
+        switch venta.metodo {
+        case .efectivo:
             let c = TaquillaDinero.calcularCambio(total: cotizada.total, recibidoTexto: recibidoTexto)
             if !c.suficiente {
                 avisoCobro = "El efectivo no alcanza: faltan \(Formato.moneda(c.falta))."
@@ -317,10 +502,17 @@ final class TaquillaVenderModelo {
             }
             recibido = c.recibido
             cambio = c.cambio
+        case .mixto:
+            // En un cobro mixto el efectivo es exacto: no hay cambio que dar.
+            let efectivo = venta.efectivoMixto ?? 0
+            recibido = efectivo
+            cambio = 0
+        case .tarjeta, .cortesia:
+            break
         }
-        let pinLimpio = pin.trimmingCharacters(in: .whitespacesAndNewlines)
-        if venta.metodo == .cortesia && pinLimpio.isEmpty {
-            avisoCobro = "Escribe el PIN de gerente para dar una cortesía."
+        let cortesiaActual = self.cortesia
+        if venta.metodo == .cortesia && cortesiaActual == nil {
+            avisoCobro = TaquillaAutorizar.sinPin
             return
         }
 
@@ -340,8 +532,9 @@ final class TaquillaVenderModelo {
             recibido: recibido,
             cambio: cambio,
             comprador: comprador,
-            pin: pinLimpio.isEmpty ? nil : pinLimpio,
-            motivo: motivo
+            pin: cortesiaActual?.pin,
+            motivo: cortesiaActual?.motivo,
+            total: cotizada.total
         )
         do {
             let resultado = try await servicio.cobrar(cuerpo)
@@ -349,10 +542,23 @@ final class TaquillaVenderModelo {
             guardarIntento()
             cobrado = resultado
             caja.notarSenal(sinSenal: false)
+            guardarReferencia(de: resultado, venta: venta)
             prepararCierreDeVenta(resultado: resultado, cotizada: cotizada, venta: venta, recibidoTexto: recibidoTexto)
-            Haptica.exito()
+            Retroalimentacion.cobroListo()
         } catch {
             manejarFalloDeCobro(error, caja: caja)
+        }
+    }
+
+    /// La referencia de tarjeta solo se guarda en este teléfono, por orden (el API no la recibe).
+    private func guardarReferencia(de resultado: TaquillaCobro, venta: TaquillaVenta) {
+        let usaTarjeta = venta.metodo == .tarjeta || venta.metodo == .mixto
+        let texto = referenciaTarjeta.trimmingCharacters(in: .whitespacesAndNewlines)
+        if usaTarjeta && !texto.isEmpty && !resultado.orderId.isEmpty {
+            caja?.almacen.guardarReferencia(texto, orderId: resultado.orderId)
+            referenciaCobrada = String(texto.prefix(24))
+        } else {
+            referenciaCobrada = nil
         }
     }
 
@@ -360,6 +566,8 @@ final class TaquillaVenderModelo {
     private func prepararCierreDeVenta(resultado: TaquillaCobro, cotizada: TaquillaCotizacion, venta: TaquillaVenta, recibidoTexto: String) {
         let totalFinal: Double = resultado.total > 0 ? resultado.total : cotizada.total
         totalCobrado = totalFinal
+        metodoCobrado = venta.metodo
+        efectivoMixtoCobrado = venta.metodo == .mixto ? venta.efectivoMixto : nil
         if venta.metodo == .efectivo {
             let c = TaquillaDinero.calcularCambio(total: totalFinal, recibidoTexto: recibidoTexto)
             cambioEntregado = c.cambio
@@ -384,11 +592,13 @@ final class TaquillaVenderModelo {
         if falloPin != .ninguno {
             pinFallo = falloPin
             if falloPin == .invalido {
-                avisoCobro = "PIN de gerente incorrecto. Pídelo al gerente e inténtalo otra vez."
+                // El PIN que se guardó con la cortesía ya no sirve: se pide de nuevo.
+                cortesia = nil
+                avisoCobro = "PIN de gerente incorrecto. Pídelo al gerente y autoriza la cortesía otra vez."
             } else {
                 avisoCobro = TaquillaErrores.aviso(error, porOmision: "La organización no tiene PIN de gerente configurado.")
             }
-            Haptica.error()
+            Retroalimentacion.fallo()
             return
         }
         if TaquillaErrores.turnoNoExiste(error) {
@@ -396,7 +606,7 @@ final class TaquillaVenderModelo {
             intento.cancelar()
             guardarIntento()
             avisoCobro = "Tu turno ya no existe en el servidor. Abre la caja otra vez y repite la venta."
-            Haptica.error()
+            Retroalimentacion.fallo()
             return
         }
         if TaquillaErrores.esIncierto(error) {
@@ -409,7 +619,7 @@ final class TaquillaVenderModelo {
         } else {
             avisoCobro = TaquillaErrores.aviso(error, porOmision: "No se pudo cobrar. Revisa e inténtalo de nuevo.")
         }
-        Haptica.error()
+        Retroalimentacion.fallo()
     }
 
     private func guardarIntento() {
@@ -444,10 +654,13 @@ final class TaquillaVenderModelo {
         avisoTotal = nil
         avisoCobro = nil
         pinFallo = .ninguno
+        efectivoMixtoCobrado = nil
+        referenciaCobrada = nil
         cantidad = 1
         tipos = [:]
         comprador = TaquillaComprador()
         metodo = .efectivo
+        limpiarAutorizaciones()
         recotizar(forzar: true)
         Task { await cargar() }
     }

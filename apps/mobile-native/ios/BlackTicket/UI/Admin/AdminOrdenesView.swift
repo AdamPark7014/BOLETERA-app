@@ -1,16 +1,24 @@
 import SwiftUI
+import UIKit
 
-// Pestaña «Órdenes»: `admin/orders` con búsqueda, chips de estado y paginación. Solo lectura:
-// tocar una orden abre su detalle (`admin/orders/:id`) en una hoja. No hay botones de reembolso ni
-// cancelación porque el API de admin no los expone.
+// Pestaña «Órdenes»: abre con las «Últimas órdenes» (arrastra para actualizar), con chips de estado, una hoja de
+// filtros (canal, fecha, evento), búsqueda y paginación. Tocar una orden abre su detalle (`admin/orders/:id`) en una
+// hoja, con acciones: copiar el folio, escribir o llamar al comprador, reenviar los boletos y pedir el reembolso
+// (solo ADMIN, SUPER_ADMIN y FINANCE; el API vuelve a revisarlo).
 
 @MainActor
 struct AdminOrdenesView: View {
     let modelo: AdminOrdenesModelo
+    /// Para el filtro de evento de la hoja de filtros.
+    let eventos: AdminEventosModelo
+    /// «Buscar» desde Hoy abre esta pestaña con el cursor ya en el buscador.
+    @Binding var enfocarBusqueda: Bool
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
     @State private var ordenAbierta: AdminOrdenFila?
+    @State private var buscando = false
+    @State private var filtrosAbiertos = false
 
     private var busquedaEnlazada: Binding<String> {
         Binding<String>(
@@ -21,37 +29,113 @@ struct AdminOrdenesView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                chipsEstado
+                barraDeFiltros
                 cuerpo
             }
             .background(piel.fondo.ignoresSafeArea())
             .adminTituloBarra("Órdenes")
             .searchable(
                 text: busquedaEnlazada,
+                isPresented: $buscando,
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: "Folio, correo o nombre")
             .task(id: modelo.consulta) {
                 await modelo.alCambiarConsulta(api: api)
             }
+            .task {
+                await enfocarSiHaceFalta()
+            }
+            .onChange(of: enfocarBusqueda) { _, nuevo in
+                if nuevo { Task { await enfocarSiHaceFalta() } }
+            }
             .sheet(item: $ordenAbierta) { (fila: AdminOrdenFila) in
-                AdminOrdenDetalleView(fila: fila)
+                AdminOrdenDetalleView(fila: fila) {
+                    Task { await modelo.recargar(api: api) }
+                }
+            }
+            .sheet(isPresented: $filtrosAbiertos) {
+                AdminFiltrosOrdenesView(modelo: modelo, eventos: eventos)
             }
         }
     }
 
-    // MARK: Chips
+    /// Da un momento a que la pestaña termine de aparecer y entonces pone el cursor en el buscador.
+    private func enfocarSiHaceFalta() async {
+        guard enfocarBusqueda else { return }
+        try? await Task.sleep(nanoseconds: 350_000_000)
+        buscando = true
+        enfocarBusqueda = false
+    }
 
-    private var chipsEstado: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(AdminFiltroEstado.allCases, id: \.id) { (filtro: AdminFiltroEstado) in
-                    AdminChip(titulo: filtro.titulo, activo: filtro == modelo.filtro) {
-                        modelo.filtro = filtro
+    // MARK: Filtros
+
+    private var barraDeFiltros: some View {
+        VStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    botonFiltros
+                    ForEach(AdminFiltroEstado.allCases, id: \.id) { (filtro: AdminFiltroEstado) in
+                        AdminChip(titulo: filtro.titulo, activo: filtro == modelo.filtro) {
+                            modelo.filtro = filtro
+                        }
                     }
                 }
+                .padding(.horizontal, Esp.margen)
+                .padding(.vertical, 8)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            filtrosActivos
+        }
+    }
+
+    private var botonFiltros: some View {
+        let cuantos = modelo.consulta.cantidadEnHoja
+        return Button {
+            filtrosAbiertos = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "line.3.horizontal.decrease")
+                    .font(.system(size: 14, weight: .bold))
+                Text(cuantos > 0 ? "Filtros · \(cuantos)" : "Filtros")
+                    .font(Tipografia.texto(14, cuantos > 0 ? .bold : .medium))
+            }
+            .foregroundStyle(cuantos > 0 ? piel.sobreDestacado : piel.tinta)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(cuantos > 0 ? piel.destacado : piel.superficie, in: Capsule())
+            .overlay(Capsule().stroke(cuantos > 0 ? piel.destacado : piel.borde, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel(cuantos > 0 ? "Filtros, \(cuantos) puestos" : "Filtros")
+        .accessibilityHint("Abre los filtros de canal, fecha y evento")
+    }
+
+    /// Lo que está filtrado, con una «x» para quitarlo uno por uno.
+    @ViewBuilder private var filtrosActivos: some View {
+        let consulta = modelo.consulta
+        if consulta.cantidadEnHoja > 0 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if let canal = consulta.canal {
+                        AdminChipQuitable(titulo: "Canal: \(AdminEtiquetas.canal(canal))") { modelo.canal = nil }
+                    }
+                    if let evento = consulta.evento {
+                        AdminChipQuitable(titulo: "Evento: \(evento.titulo)") {
+                            modelo.evento = nil
+                            modelo.zona = nil
+                        }
+                    }
+                    if let zona = consulta.zona {
+                        AdminChipQuitable(titulo: "Zona: \(zona.nombre)") { modelo.zona = nil }
+                    }
+                    if consulta.rango != .cualquiera {
+                        AdminChipQuitable(titulo: consulta.rango.titulo) { modelo.rango = .cualquiera }
+                    }
+                    BotonTexto(titulo: "Quitar filtros", tamano: 14) { modelo.quitarFiltros() }
+                }
+                .padding(.horizontal, Esp.margen)
+                .padding(.bottom, 8)
+            }
         }
     }
 
@@ -67,8 +151,10 @@ struct AdminOrdenesView: View {
             ) { _ in
                 contenidoLista
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Esp.margen)
             .padding(.bottom, 24)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
         .refreshable { await modelo.recargar(api: api) }
     }
@@ -79,6 +165,7 @@ struct AdminOrdenesView: View {
         if filas.isEmpty {
             vacio
         } else {
+            encabezadoLista(cantidad: filas.count)
             LazyVStack(spacing: 10) {
                 ForEach(filas, id: \.id) { (fila: AdminOrdenFila) in
                     AdminOrdenRenglon(fila: fila) {
@@ -93,6 +180,18 @@ struct AdminOrdenesView: View {
             }
             pie
         }
+    }
+
+    /// «Últimas órdenes» cuando no hay nada filtrado; «Resultados» cuando sí.
+    private func encabezadoLista(cantidad: Int) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            AdminSeccionTitulo(titulo: modelo.consulta.esVacia ? "Últimas órdenes" : "Resultados")
+            Spacer(minLength: 8)
+            Text(PromotorTexto.ordenes(cantidad))
+                .font(Tipografia.texto(13))
+                .foregroundStyle(piel.tintaSuave)
+        }
+        .padding(.top, 4)
     }
 
     @ViewBuilder private var avisos: some View {
@@ -137,31 +236,173 @@ struct AdminOrdenesView: View {
                 titulo: "Sin resultados",
                 detalle: detalleSinResultados,
                 color: ColorModulo.azul,
-                accionTitulo: modelo.hayMas ? "Buscar en más órdenes" : nil,
-                accion: accionBuscarMas)
+                accionTitulo: accionVacio.titulo,
+                accion: accionVacio.accion)
         } else {
             EstadoVacioView(
                 icono: "doc.text",
                 titulo: "Todavía no hay órdenes",
                 detalle: "Cuando alguien compre boletos, la orden aparecerá aquí.",
-                color: ColorModulo.azul)
+                color: ColorModulo.azul,
+                accionTitulo: "Actualizar",
+                accion: { Task { await modelo.recargar(api: api) } })
         }
     }
 
-    /// «Buscar en más órdenes» solo existe si todavía hay páginas por pedir.
-    private var accionBuscarMas: (() -> Void)? {
-        if !modelo.hayMas { return nil }
-        let pedir: () -> Void = {
-            Task { await modelo.cargarMas(api: api) }
+    /// Con más páginas por pedir se ofrece «Buscar en más órdenes»; si no, quitar los filtros.
+    private var accionVacio: (titulo: String?, accion: (() -> Void)?) {
+        if modelo.hayMas {
+            let pedir: () -> Void = { Task { await modelo.cargarMas(api: api) } }
+            return ("Buscar en más órdenes", pedir)
         }
-        return pedir
+        if modelo.consulta.cantidadDeFiltros > 0 {
+            let quitar: () -> Void = { modelo.quitarFiltros() }
+            return ("Quitar filtros", quitar)
+        }
+        return (nil, nil)
     }
 
     private var detalleSinResultados: String {
-        if modelo.consulta.texto.isEmpty {
-            return "No hay órdenes con el estado «\(modelo.consulta.filtro.titulo)» entre las cargadas."
+        let consulta = modelo.consulta
+        if consulta.texto.isEmpty {
+            if consulta.cantidadDeFiltros > 1 { return "No hay órdenes con esos filtros entre las cargadas." }
+            if consulta.filtro != .todas {
+                return "No hay órdenes con el estado «\(consulta.filtro.titulo)» entre las cargadas."
+            }
+            return "No hay órdenes con ese filtro entre las cargadas."
         }
-        return "Ninguna orden coincide con «\(modelo.consulta.texto)». Revisa el folio, el correo o el nombre."
+        return "Ninguna orden coincide con «\(consulta.texto)». Revisa el folio, el correo o el nombre."
+    }
+}
+
+/// Un filtro puesto, con su «x» para quitarlo.
+struct AdminChipQuitable: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    let quitar: () -> Void
+
+    var body: some View {
+        Button(action: quitar) {
+            HStack(spacing: 6) {
+                Text(titulo)
+                    .font(Tipografia.texto(13, .semibold))
+                    .lineLimit(1)
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+            }
+            .foregroundStyle(piel.tinta)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: 260, minHeight: 36)
+            .background(piel.superficie, in: Capsule())
+            .overlay(Capsule().stroke(piel.borde, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel("Quitar filtro \(titulo)")
+    }
+}
+
+// MARK: Hoja de filtros
+
+/// Canal, fecha y evento. Los cambios se aplican al momento: la lista de atrás se actualiza sola.
+@MainActor
+struct AdminFiltrosOrdenesView: View {
+    let modelo: AdminOrdenesModelo
+    let eventos: AdminEventosModelo
+
+    @Environment(\.dismiss) private var cerrar
+    @Environment(\.piel) private var piel
+
+    private var columnas: [GridItem] {
+        [GridItem(.adaptive(minimum: 110), spacing: 8)]
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    seccion("Fecha") {
+                        LazyVGrid(columns: columnas, alignment: .leading, spacing: 8) {
+                            ForEach(AdminRangoFecha.allCases) { (rango: AdminRangoFecha) in
+                                AdminChip(titulo: rango.titulo, activo: modelo.rango == rango, expandir: true) {
+                                    modelo.rango = rango
+                                }
+                            }
+                        }
+                    }
+                    seccion("Canal de venta") {
+                        LazyVGrid(columns: columnas, alignment: .leading, spacing: 8) {
+                            AdminChip(titulo: "Todos", activo: modelo.canal == nil, expandir: true) {
+                                modelo.canal = nil
+                            }
+                            ForEach(AdminEtiquetas.canalesFiltro, id: \.self) { (canal: String) in
+                                AdminChip(
+                                    titulo: AdminEtiquetas.canal(canal), activo: modelo.canal == canal, expandir: true
+                                ) {
+                                    modelo.canal = canal
+                                }
+                            }
+                        }
+                    }
+                    seccion("Evento") {
+                        listaDeEventos
+                    }
+                    if let zona = modelo.zona {
+                        seccion("Zona") {
+                            AdminChipQuitable(titulo: zona.nombre) { modelo.zona = nil }
+                        }
+                    }
+                }
+                .padding(.horizontal, Esp.margen)
+                .padding(.vertical, 16)
+            }
+            .background(piel.fondo.ignoresSafeArea())
+            .adminTituloBarra("Filtros")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Listo") { cerrar() }
+                        .font(Tipografia.texto(16, .bold))
+                }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Quitar todos") { modelo.quitarFiltros() }
+                        .font(Tipografia.texto(16))
+                        .disabled(modelo.consulta.cantidadDeFiltros == 0)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func seccion<Contenido: View>(_ titulo: String, @ViewBuilder contenido: () -> Contenido) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            AdminSeccionTitulo(titulo: titulo)
+            contenido()
+        }
+    }
+
+    @ViewBuilder private var listaDeEventos: some View {
+        let lista = eventos.lista.valor ?? []
+        if lista.isEmpty {
+            Text(eventos.lista.estado.estaCargando ? "Cargando eventos…" : "No hay eventos para elegir.")
+                .font(Tipografia.texto(14))
+                .foregroundStyle(piel.tintaSuave)
+        } else {
+            VStack(spacing: 8) {
+                AdminChip(titulo: "Todos los eventos", activo: modelo.evento == nil, expandir: true) {
+                    modelo.evento = nil
+                    modelo.zona = nil
+                }
+                ForEach(lista, id: \.id) { (evento: AdminEvento) in
+                    AdminChip(
+                        titulo: evento.titulo, activo: modelo.evento?.id == evento.id, expandir: true
+                    ) {
+                        if modelo.evento?.id != evento.id { modelo.zona = nil }
+                        modelo.evento = AdminEventoFiltro(id: evento.id, titulo: evento.titulo)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -187,10 +428,12 @@ struct AdminOrdenRenglon: View {
             VStack(alignment: .leading, spacing: 8) {
                 primeraLinea
                 if let evento = fila.evento {
+                    // El evento va en su propia línea y se lee completo (hasta dos renglones).
                     Text(evento)
                         .font(Tipografia.texto(14))
                         .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                 }
                 segundaLinea
                 if fila.descuadre {
@@ -221,7 +464,7 @@ struct AdminOrdenRenglon: View {
 
     private var segundaLinea: some View {
         HStack(alignment: .center, spacing: 8) {
-            Insignia(texto: AdminEtiquetas.estadoOrden(fila.estado), color: tono.color(piel))
+            AdminEtiquetita(texto: AdminEtiquetas.estadoOrden(fila.estado), color: tono.color(piel))
             Text(lineaBoletos)
                 .font(Tipografia.texto(13))
                 .foregroundStyle(piel.tintaSuave)
@@ -243,7 +486,7 @@ struct AdminOrdenRenglon: View {
                 .foregroundStyle(piel.aviso)
             Text("El cobro no coincide con lo facturado")
                 .font(Tipografia.texto(12, .semibold))
-                .foregroundStyle(piel.aviso)
+                .foregroundStyle(AdminColores.textoSobreTinte(piel.aviso, piel: piel))
         }
     }
 }
@@ -254,8 +497,16 @@ struct AdminOrdenRenglon: View {
 struct AdminOrdenDetalleView: View {
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
+    @Environment(\.openURL) private var abrirURL
+    @Environment(SessionStore.self) private var sesion
     let fila: AdminOrdenFila
+    /// Se llama cuando la orden cambió (un reembolso pedido): la lista de atrás se vuelve a pedir.
+    var alCambiar: () -> Void = {}
     @State private var modelo = AdminOrdenDetalleModelo()
+    @State private var confirmarReembolso = false
+    @State private var folioCopiado = false
+
+    private var rol: String? { sesion.usuario?.role }
 
     var body: some View {
         ScrollView {
@@ -267,21 +518,127 @@ struct AdminOrdenDetalleView: View {
                     detalleSinPermiso: "Tu rol no puede ver el detalle de las órdenes.",
                     reintentar: { Task { await modelo.cargar(api: api, id: fila.id) } }
                 ) { (detalle: AdminOrdenDetalle) in
-                    AdminOrdenSecciones(detalle: detalle, fila: fila)
+                    VStack(alignment: .leading, spacing: 16) {
+                        AdminOrdenAcciones(
+                            detalle: detalle,
+                            rol: rol,
+                            accionEnCurso: modelo.accionEnCurso,
+                            folioCopiado: folioCopiado,
+                            copiarFolio: { copiar(detalle.folio) },
+                            escribir: { escribir(detalle) },
+                            llamar: { llamar(detalle) },
+                            reenviar: { Task { await modelo.reenviar(api: api, orden: detalle) } },
+                            reembolsar: { confirmarReembolso = true })
+                        AdminOrdenSecciones(detalle: detalle, fila: fila)
+                    }
                 }
-                Text("Solo lectura. Los reembolsos y cambios se hacen desde el panel web.")
-                    .font(Tipografia.texto(13))
-                    .foregroundStyle(piel.tintaSuave)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Esp.margen)
             .padding(.top, 16)
             .padding(.bottom, 32)
         }
         .background(piel.fondo.ignoresSafeArea())
         .refreshable { await modelo.cargar(api: api, id: fila.id) }
         .task { await modelo.cargar(api: api, id: fila.id) }
+        .onChange(of: modelo.cambios) { _, _ in alCambiar() }
+        .hojaConfirmacion(
+            $confirmarReembolso,
+            titulo: "¿Pedir el reembolso de \(importeDelReembolso)?",
+            mensaje: "Se registra la solicitud de la orden \(fila.folio). El dinero se devuelve después desde el portal de pagos; aquí solo queda la solicitud y no se puede deshacer.",
+            textoAccion: "Sí, pedir reembolso",
+            peligro: true,
+            alConfirmar: {
+                if let detalle = modelo.pantalla.valor {
+                    Task { await modelo.reembolsar(api: api, orden: detalle) }
+                }
+            }
+        )
+        .hojaMensaje($modelo.mensaje)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private var importeDelReembolso: String {
+        let detalle = modelo.pantalla.valor
+        let total = detalle?.total ?? fila.esperado
+        return AdminFormato.importe(total, moneda: detalle?.moneda ?? fila.moneda)
+    }
+
+    private func copiar(_ folio: String) {
+        UIPasteboard.general.string = folio
+        Haptica.exito()
+        folioCopiado = true
+        Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            folioCopiado = false
+        }
+    }
+
+    private func escribir(_ detalle: AdminOrdenDetalle) {
+        guard let correo = detalle.correo else { return }
+        if let url = Soporte.urlCorreo(para: correo, asunto: "Tu orden \(detalle.folio)", cuerpo: "") {
+            abrirURL(url)
+        }
+    }
+
+    private func llamar(_ detalle: AdminOrdenDetalle) {
+        guard let telefono = detalle.telefono else { return }
+        let digitos = telefono.filter { $0.isNumber || $0 == "+" }
+        if !digitos.isEmpty, let url = URL(string: "tel:\(digitos)") {
+            abrirURL(url)
+        }
+    }
+}
+
+/// Lo que se puede hacer con la orden. Reenviar y reembolsar dependen del rol y del estado de la orden.
+struct AdminOrdenAcciones: View {
+    let detalle: AdminOrdenDetalle
+    let rol: String?
+    let accionEnCurso: AdminAccionOrden?
+    let folioCopiado: Bool
+    let copiarFolio: () -> Void
+    let escribir: () -> Void
+    let llamar: () -> Void
+    let reenviar: () -> Void
+    let reembolsar: () -> Void
+
+    private var puedeReenviar: Bool {
+        AdminPermisos.puedeReenviar(rol: rol, estado: detalle.estado, correo: detalle.correo)
+    }
+
+    private var puedeReembolsar: Bool {
+        AdminPermisos.puedeReembolsar(rol: rol, estado: detalle.estado)
+    }
+
+    private var columnas: [GridItem] {
+        [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            LazyVGrid(columns: columnas, spacing: 10) {
+                BotonBT(
+                    titulo: folioCopiado ? "Folio copiado" : "Copiar folio", estilo: .secundario,
+                    icono: folioCopiado ? "checkmark" : "doc.on.doc", accion: copiarFolio)
+                if detalle.correo != nil {
+                    BotonBT(titulo: "Escribir", estilo: .secundario, icono: "envelope", accion: escribir)
+                }
+                if detalle.telefono != nil {
+                    BotonBT(titulo: "Llamar", estilo: .secundario, icono: "phone", accion: llamar)
+                }
+                if puedeReenviar {
+                    BotonBT(
+                        titulo: "Reenviar boletos", estilo: .secundario, icono: "paperplane",
+                        cargando: accionEnCurso == .reenviar, accion: reenviar)
+                }
+            }
+            if puedeReembolsar {
+                BotonBT(
+                    titulo: "Solicitar reembolso", estilo: .secundario, icono: "arrow.uturn.backward",
+                    cargando: accionEnCurso == .reembolsar, peligro: true, accion: reembolsar)
+            }
+        }
+        .disabled(accionEnCurso != nil)
     }
 }
 
@@ -301,7 +658,7 @@ struct AdminOrdenCabecera: View {
                     .font(Tipografia.cifra(30))
                     .foregroundStyle(piel.tinta)
                 HStack(spacing: 8) {
-                    Insignia(
+                    AdminEtiquetita(
                         texto: AdminEtiquetas.estadoOrden(fila.estado),
                         color: AdminEtiquetas.tonoOrden(fila.estado).color(piel))
                     Text("Folio \(fila.folio)")
@@ -363,7 +720,12 @@ struct AdminOrdenResumen: View {
             if let evento = detalle.evento {
                 AdminFilaDato(titulo: "Evento", valor: evento)
             }
+            AdminFilaDato(titulo: "Estado", valor: AdminEtiquetas.estadoOrden(detalle.estado))
             AdminFilaDato(titulo: "Canal de venta", valor: AdminEtiquetas.canal(detalle.canal))
+            if let metodo = detalle.metodoPago {
+                AdminFilaDato(titulo: "Método de pago", valor: AdminEtiquetas.metodoPago(metodo))
+            }
+            AdminFilaDato(titulo: "Boletos", valor: AdminFormato.boletos(detalle.cantidadBoletos))
             if let creada = AdminFormato.fechaHora(detalle.creada) {
                 AdminFilaDato(titulo: "Creada", valor: creada)
             }
@@ -403,7 +765,7 @@ struct AdminOrdenImportes: View {
     var body: some View {
         AdminBloque(titulo: "Importes") {
             if let subtotal = detalle.subtotal {
-                AdminFilaDato(titulo: "Boletos", valor: texto(subtotal))
+                AdminFilaDato(titulo: "Subtotal", valor: texto(subtotal))
             }
             if let cargos = detalle.cargos, cargos > 0 {
                 AdminFilaDato(titulo: "Cargo por servicio", valor: texto(cargos))
@@ -416,6 +778,9 @@ struct AdminOrdenImportes: View {
             }
             if let total = detalle.total {
                 AdminFilaDato(titulo: "Total", valor: texto(total), destacado: true)
+            }
+            if detalle.reembolsado > 0 {
+                AdminFilaDato(titulo: "Reembolsado", valor: texto(detalle.reembolsado))
             }
         }
     }
@@ -463,10 +828,24 @@ struct AdminOrdenBoletos: View {
     @Environment(\.piel) private var piel
     let detalle: AdminOrdenDetalle
 
+    /// Cuántos boletos se listan; el resto se resume en «y N más».
+    private let maximo = 8
+
     var body: some View {
         AdminBloque(titulo: "Boletos (\(detalle.cantidadBoletos))") {
-            ForEach(detalle.partidas, id: \.id) { (partida: AdminPartida) in
-                AdminPartidaView(partida: partida, moneda: detalle.moneda)
+            let todos = detalle.boletos
+            if todos.count <= maximo {
+                ForEach(detalle.partidas, id: \.id) { (partida: AdminPartida) in
+                    AdminPartidaView(partida: partida, moneda: detalle.moneda)
+                }
+            } else {
+                ForEach(Array(todos.prefix(maximo)), id: \.id) { (boleto: AdminBoleto) in
+                    AdminBoletoRenglon(boleto: boleto)
+                }
+                Text("y \(todos.count - maximo) más")
+                    .font(Tipografia.texto(14, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -511,7 +890,7 @@ struct AdminBoletoRenglon: View {
                     .textSelection(.enabled)
             }
             Spacer(minLength: 8)
-            Insignia(texto: AdminEtiquetas.estadoBoleto(boleto.estado), color: piel.tintaSuave, tamano: 11)
+            AdminEtiquetita(texto: AdminEtiquetas.estadoBoleto(boleto.estado), color: piel.tintaSuave)
         }
         .padding(.leading, 12)
         .accessibilityElement(children: .combine)

@@ -16,7 +16,7 @@ struct TaquillaFuncionesHoja: View {
                     .font(Tipografia.titulo(32))
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(funciones) { funcion in
+                ForEach(TaquillaFunciones.ordenarParaElegir(funciones)) { funcion in
                     tarjeta(funcion)
                 }
             }
@@ -29,11 +29,15 @@ struct TaquillaFuncionesHoja: View {
 
     private func tarjeta(_ funcion: TaquillaFuncion) -> some View {
         let activa = funcion.id == elegida
+        let momento: TaquillaMomento = TaquillaFunciones.momento(funcion.inicio)
         return Button {
             elegir(funcion.id)
             cerrar()
         } label: {
             VStack(alignment: .leading, spacing: 4) {
+                if let etiqueta = momento.etiqueta {
+                    Insignia(texto: etiqueta, color: momento == .enCurso ? piel.exito : piel.acento, tamano: 14)
+                }
                 Text(funcion.titulo)
                     .font(Tipografia.texto(21, .bold))
                     .foregroundStyle(piel.tinta)
@@ -49,6 +53,7 @@ struct TaquillaFuncionesHoja: View {
             .frame(minHeight: 64)
         }
         .buttonStyle(EstiloPresionado())
+        .accessibilityLabel(funcion.titulo + (momento.etiqueta.map { ", " + $0.lowercased() } ?? ""))
         .accessibilityAddTraits(activa ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
     }
 }

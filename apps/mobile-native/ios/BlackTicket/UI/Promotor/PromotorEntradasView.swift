@@ -25,6 +25,8 @@ struct PromotorEntradasView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
         .background(piel.fondo)
         .promotorVigilar(eventoId: evento.id, eventos: eventos, resumen: resumen)
@@ -123,7 +125,7 @@ struct PromotorAnilloEntradas: View {
                 .padding(.horizontal, 24)
             }
             .frame(width: 190, height: 190)
-            Text("\(totales.porcentajeAdentro) % de los \(Formato.entero(totales.vendidos)) boletos vendidos")
+            Text("\(Formato.pctTexto(totales.porcentajeAdentro)) de los \(Formato.entero(totales.vendidos)) boletos vendidos")
                 .font(Tipografia.texto(14))
                 .foregroundStyle(piel.sobreDestacado)
                 .multilineTextAlignment(.center)

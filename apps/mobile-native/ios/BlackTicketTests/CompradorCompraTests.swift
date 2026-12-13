@@ -602,14 +602,14 @@ final class CompradorCompraPagoTests: XCTestCase {
     }
 
     func testTextoDelBotonDePagar() {
-        XCTAssertEqual(CompraMetodos.textoBoton(metodo: "CARD", total: 1250), "Pagar $1,250.00")
+        XCTAssertEqual(CompraMetodos.textoBoton(metodo: "CARD", total: 1250), "Pagar $1,250")
         XCTAssertEqual(CompraMetodos.textoBoton(metodo: "CARD", total: nil), "Pagar")
         XCTAssertEqual(CompraMetodos.textoBoton(metodo: "SPEI", total: 1250), "Generar referencia")
         XCTAssertEqual(CompraMetodos.textoBoton(metodo: "oxxo", total: nil), "Generar referencia")
         XCTAssertEqual(CheckoutLogica.textoBoton(bloqueo: .procesando, metodo: "CARD", total: 10), "Procesando…")
         XCTAssertEqual(CheckoutLogica.textoBoton(bloqueo: .vencido, metodo: "CARD", total: 10), "El apartado venció")
         XCTAssertEqual(CheckoutLogica.textoBoton(bloqueo: .sinTotal, metodo: "CARD", total: nil), "Calculando el total…")
-        XCTAssertEqual(CheckoutLogica.textoBoton(bloqueo: .ninguno, metodo: "CARD", total: 10), "Pagar $10.00")
+        XCTAssertEqual(CheckoutLogica.textoBoton(bloqueo: .ninguno, metodo: "CARD", total: 10), "Pagar $10")
         XCTAssertEqual(CheckoutLogica.textoPlan(1), "De contado")
         XCTAssertEqual(CheckoutLogica.textoPlan(6), "6 meses")
     }
@@ -683,7 +683,7 @@ final class CompradorCompraPagoTests: XCTestCase {
         let partida = PartidaCotizacion(
             buyerTypeId: "bt_n", buyerTypeName: "Niño", discountPercent: 30, quantity: 2, unitTotal: 630, total: 1260
         )
-        XCTAssertEqual(CheckoutLogica.lineaPartida(partida), "2 × Niño · $630.00 c/u")
+        XCTAssertEqual(CheckoutLogica.lineaPartida(partida), "2 × Niño · $630 c/u")
         XCTAssertEqual(CheckoutLogica.claveSeleccion(["b": 1, "a": 2, "c": 0]), "a:2,b:1")
         XCTAssertEqual(CheckoutLogica.claveSeleccion([:]), "")
     }

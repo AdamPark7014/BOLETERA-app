@@ -14,6 +14,10 @@ enum BuscarLogica {
         "MUSIC", "SPORTS", "THEATER", "COMEDY", "FESTIVAL", "FAMILY", "CONFERENCE", "ARTS",
     ]
 
+    /// Búsquedas que se ofrecen cuando el buscador está vacío: palabras que de verdad aparecen en título, recinto,
+    /// ciudad o género de los eventos.
+    static let populares: [String] = ["Rock", "Pop", "Reggaetón", "Stand up", "Fútbol", "Teatro"]
+
     static func consultaLimpia(_ texto: String) -> String {
         texto.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -61,10 +65,10 @@ enum CheckoutLogica {
         return "Tienes \(cantidad) boletos. Los que no marques son generales."
     }
 
-    /// «2 × Niño · $630.00 c/u».
+    /// «2 × Niño · $630 c/u».
     static func lineaPartida(_ partida: PartidaCotizacion) -> String {
         let tipo = partida.buyerTypeName ?? "Tipo"
-        return "\(partida.quantity) × \(tipo) · \(Formato.moneda(partida.unitTotal)) c/u"
+        return "\(partida.quantity) × \(tipo) · \(Formato.precio(partida.unitTotal)) c/u"
     }
 
     /// Identifica una elección de tipos; si cambia, hay que cotizar de nuevo.

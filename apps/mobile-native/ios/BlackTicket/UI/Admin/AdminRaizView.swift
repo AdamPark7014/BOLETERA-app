@@ -8,20 +8,27 @@ enum AdminDestino: String {
     case perfil
 }
 
-/// Interfaz del admin: Hoy, Eventos, Órdenes y Perfil. Solo lectura.
+/// Interfaz del admin: Hoy, Eventos, Órdenes y Perfil. Lo que se lee aquí es del equipo; lo único que se puede
+/// hacer es, desde el detalle de una orden, reenviar los boletos y pedir un reembolso (según el rol).
 ///
 /// `RootView` la monta con la piel Admin ya aplicada (`.conPiel(.admin)`); aquí solo se lee `piel`.
 /// Los modelos viven aquí para que al cambiar de pestaña no se pierdan ni la búsqueda ni lo ya cargado.
+///
+/// Cada cifra lleva a su lista: tocar «Vendido hoy» o un canal en Hoy, o «Ver órdenes» en un evento o una zona, abre
+/// Órdenes ya filtrada. «Buscar» de Hoy abre Órdenes con el cursor en el buscador.
 ///
 /// Roles (API): `metrics/*` lo ven ADMIN, SUPER_ADMIN, PROMOTER, VENUE_MANAGER, FINANCE, MARKETING y AUDITOR;
 /// `admin/events` y `admin/orders` solo ADMIN, SUPER_ADMIN, PROMOTER y VENUE_MANAGER. Cada pestaña explica
 /// un 403 con una pantalla de «sin permiso» en lugar de un error técnico.
 @MainActor
 struct AdminRaizView: View {
+    @Environment(\.api) private var api
     @State private var seleccion: String = AdminDestino.hoy.rawValue
     @State private var hoy = AdminHoyModelo()
     @State private var eventos = AdminEventosModelo()
     @State private var ordenes = AdminOrdenesModelo()
+    /// «Buscar» de Hoy: Órdenes se abre con el cursor en el buscador.
+    @State private var enfocarBusqueda = false
 
     init() {}
 
@@ -36,10 +43,37 @@ struct AdminRaizView: View {
         MarcoConBarra(items: Self.items, seleccion: $seleccion) {
             destinoActual
         }
+        .task {
+            // La lista de eventos sirve a Eventos, al filtro de Órdenes y a la cifra del Perfil.
+            if eventos.lista.valor == nil {
+                await eventos.cargar(api: api)
+            }
+        }
     }
 
     private func irAEventos() {
         seleccion = AdminDestino.eventos.rawValue
+    }
+
+    /// Una cifra o un evento llevan a su lista: se pone la consulta completa y se cambia de pestaña.
+    private func verOrdenes(_ consulta: AdminOrdenesConsulta) {
+        ordenes.aplicar(consulta)
+        seleccion = AdminDestino.ordenes.rawValue
+    }
+
+    /// «Buscar»: lista limpia, cursor en el buscador.
+    private func buscar() {
+        ordenes.aplicar(AdminOrdenesConsulta())
+        enfocarBusqueda = true
+        seleccion = AdminDestino.ordenes.rawValue
+    }
+
+    private var cifrasDelPerfil: [CifraPerfil] {
+        let proximos: Int? = eventos.lista.valor.map { (lista: [AdminEvento]) -> Int in
+            AdminCifrasPerfil.proximos(lista)
+        }
+        return AdminCifrasPerfil.cifras(
+            ventasHoy: hoy.ventasHoy, ordenesHoy: hoy.ordenesHoy, eventosProximos: proximos)
     }
 
     /// Un `NavigationStack` por destino (cada vista de pestaña trae el suyo; Perfil lo recibe aquí).
@@ -47,14 +81,20 @@ struct AdminRaizView: View {
     private var destinoActual: some View {
         switch AdminDestino(rawValue: seleccion) ?? .hoy {
         case .hoy:
-            AdminHoyView(modelo: hoy, alVerEventos: { irAEventos() })
+            AdminHoyView(
+                modelo: hoy,
+                alVerEventos: { irAEventos() },
+                alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) },
+                alBuscar: { buscar() })
         case .eventos:
-            AdminEventosView(modelo: eventos)
+            AdminEventosView(
+                modelo: eventos,
+                alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) })
         case .ordenes:
-            AdminOrdenesView(modelo: ordenes)
+            AdminOrdenesView(modelo: ordenes, eventos: eventos, enfocarBusqueda: $enfocarBusqueda)
         case .perfil:
             NavigationStack {
-                PerfilEquipoView()
+                PerfilEquipoView(cifras: cifrasDelPerfil)
                     .toolbar(.hidden, for: .navigationBar)
             }
         }

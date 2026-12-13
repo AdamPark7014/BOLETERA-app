@@ -6,6 +6,8 @@ struct TaquillaEntregarView: View {
     @Environment(\.piel) private var piel
     let caja: TaquillaCaja
     let modelo: TaquillaEntregarModelo
+    /// Título de la función que se está vendiendo; con él se ofrece el filtro «Solo esta función».
+    var tituloFuncion: String? = nil
 
     var body: some View {
         NavigationStack {
@@ -105,14 +107,68 @@ struct TaquillaEntregarView: View {
         }
     }
 
+    private func textoOrdenes(_ cantidad: Int) -> String {
+        return cantidad == 1 ? "1 orden" : "\(cantidad) órdenes"
+    }
+
+    /// Un título de función con letras, o `nil`.
+    private var funcionDelFiltro: String? {
+        guard let t = tituloFuncion?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        return t
+    }
+
+    /// Sin entregar primero y, si el filtro está puesto, solo las de la función que se vende.
+    private func ordenesVisibles(_ ordenes: [TaquillaOrden]) -> [TaquillaOrden] {
+        let ordenadas = TaquillaEntregas.sinEntregarPrimero(ordenes)
+        guard modelo.soloFuncion, let titulo = funcionDelFiltro else { return ordenadas }
+        return TaquillaEntregas.deLaFuncion(ordenadas, titulo: titulo)
+    }
+
     private func listaDeOrdenes(_ ordenes: [TaquillaOrden]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(ordenes.count == 1 ? "1 orden" : "\(ordenes.count) órdenes")
+        let visibles = ordenesVisibles(ordenes)
+        return VStack(alignment: .leading, spacing: 12) {
+            filtroDeFuncion
+            Text(textoOrdenes(visibles.count))
                 .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.tintaSuave)
-            ForEach(ordenes) { orden in
-                tarjetaOrden(orden)
+            if visibles.isEmpty {
+                TaquillaMensaje(
+                    icono: "tray",
+                    titulo: "Ninguna orden de esta función",
+                    detalle: "Hay \(textoOrdenes(ordenes.count)) de otras funciones. Toca «Ver todas» para verlas.",
+                    accionTitulo: "Ver todas",
+                    accion: { modelo.soloFuncion = false }
+                )
+            } else {
+                ForEach(visibles) { orden in
+                    tarjetaOrden(orden)
+                }
             }
+        }
+    }
+
+    /// «Solo X · Ver todas»: por omisión se ven las órdenes de la función que se está vendiendo.
+    @ViewBuilder
+    private var filtroDeFuncion: some View {
+        if let titulo = funcionDelFiltro {
+            HStack(spacing: 10) {
+                Image(systemName: modelo.soloFuncion ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(piel.acento)
+                    .accessibilityHidden(true)
+                Text(modelo.soloFuncion ? "Solo \(titulo)" : "Todas las funciones")
+                    .font(Tipografia.texto(17, .semibold))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(modelo.soloFuncion ? "Ver todas" : "Solo esta") {
+                    modelo.soloFuncion.toggle()
+                }
+                .font(Tipografia.texto(17, .bold))
+                .foregroundStyle(piel.acento)
+                .frame(minHeight: 44)
+            }
+            .tarjeta(piel, relleno: 12)
         }
     }
 
@@ -142,6 +198,9 @@ struct TaquillaEntregarView: View {
             Text(textoBoletos(orden.boletos.count) + " · " + Formato.moneda(orden.total))
                 .font(Tipografia.texto(17))
                 .foregroundStyle(piel.tintaSuave)
+            Text(TaquillaEntregas.resumenDeBoletos(orden.boletos))
+                .font(Tipografia.texto(17, .semibold))
+                .foregroundStyle(piel.tinta)
             boletos(orden)
             if let texto = orden.textoDeEntrega(usuarioId: modelo.usuarioId) {
                 BannerAviso(texto: texto, tipo: .exito, tamano: 17)

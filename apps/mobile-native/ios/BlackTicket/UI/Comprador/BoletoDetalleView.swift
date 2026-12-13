@@ -29,6 +29,7 @@ enum BoletoHoja: Identifiable {
 struct BoletoDetalleView: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
+    @Environment(\.verticalSizeClass) private var claseVertical
     @Environment(SessionStore.self) private var sesion
     @Environment(CompradorNavegacion.self) private var nav
 
@@ -40,6 +41,11 @@ struct BoletoDetalleView: View {
     @State private var hoja: BoletoHoja?
     @State private var copiado = false
     @ScaledMetric(relativeTo: .body) private var alturaCarrusel: CGFloat = 392
+    @ScaledMetric(relativeTo: .body) private var alturaCarruselHorizontal: CGFloat = 300
+
+    /// Teléfono en horizontal: poca altura. El QR se achica y va primero para que se vea entero sin deslizar.
+    private var enHorizontal: Bool { claseVertical == .compact }
+    private var ladoDelCodigo: CGFloat { enHorizontal ? 150 : 240 }
 
     init(modelo: BoletosModelo, eventoId: String, boletoInicial: String? = nil) {
         self.modelo = modelo
@@ -98,12 +104,17 @@ struct BoletoDetalleView: View {
 
     private func contenido(_ cartera: Wallet) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                cabecera(cartera.event)
-                if let boleto = boletoActual {
+            VStack(alignment: .leading, spacing: enHorizontal ? 8 : 16) {
+                if !enHorizontal {
+                    cabecera(cartera.event)
+                }
+                if let boleto = boletoActual, !enHorizontal {
                     avisos(boleto, cartera)
                 }
                 carrusel(cartera)
+                if let boleto = boletoActual, enHorizontal {
+                    avisos(boleto, cartera)
+                }
                 if let boleto = boletoActual {
                     DatosDelBoleto(
                         boleto: boleto,
@@ -114,9 +125,10 @@ struct BoletoDetalleView: View {
                     folioDeOrden(boleto)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 28)
+            .padding(.horizontal, Esp.margen)
+            .padding(.top, Esp.s)
+            .padding(.bottom, Esp.xl)
+            .compradorAnchoLegible(640)
         }
         .scrollIndicators(.hidden)
     }
@@ -142,6 +154,7 @@ struct BoletoDetalleView: View {
     private func carrusel(_ cartera: Wallet) -> some View {
         let lista: [WalletTicket] = boletos
         let total: Int = lista.count
+        let numeros: [String] = CompradorLogica.numerosDeBoleto(lista.map { (b: WalletTicket) -> String in b.code })
         return TabView(selection: $seleccion) {
             ForEach(Array(lista.enumerated()), id: \.element.id) { posicion, boleto in
                 BoletoPaginaView(
@@ -149,14 +162,16 @@ struct BoletoDetalleView: View {
                     eventId: cartera.event.id,
                     numero: posicion + 1,
                     total: total,
-                    espacioInferior: total > 1 ? 26 : 0
+                    espacioInferior: total > 1 ? 26 : 0,
+                    lado: ladoDelCodigo,
+                    etiqueta: posicion < numeros.count ? numeros[posicion] : nil
                 )
                 .tag(boleto.id)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: total > 1 ? .always : .never))
         .indexViewStyle(.page(backgroundDisplayMode: .always))
-        .frame(height: alturaCarrusel)
+        .frame(height: enHorizontal ? alturaCarruselHorizontal : alturaCarrusel)
     }
 
     // MARK: Avisos

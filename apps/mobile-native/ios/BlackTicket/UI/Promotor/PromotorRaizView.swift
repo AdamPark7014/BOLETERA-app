@@ -10,10 +10,15 @@ enum PromotorDestino: String {
 /// Interfaz del promotor: Ventas, Entradas y Perfil. Solo ve los eventos que el equipo le dio y nunca el cargo por
 /// servicio ni la comisión (el servicio no se los manda y esta interfaz no los modela).
 ///
+/// Sin eventos la barra queda con Ventas y Perfil (Entradas no tendría nada que enseñar) y Ventas explica qué pasa,
+/// con «Actualizar» y «Escribir a Black Ticket». La lista de eventos se vuelve a pedir sola cada minuto mientras la
+/// app está a la vista, así un evento nuevo aparece sin cerrar la app.
+///
 /// `RootView` la monta con la piel Promotor ya aplicada (`.conPiel(.promotor)`); aquí solo se lee `piel`.
 @MainActor
 struct PromotorRaizView: View {
     @Environment(\.api) private var api
+    @Environment(\.scenePhase) private var fase
 
     @State private var seleccion: String = PromotorDestino.ventas.rawValue
     @State private var eventos = PromotorEventosModelo()
@@ -21,18 +26,41 @@ struct PromotorRaizView: View {
 
     init() {}
 
-    private static let items: [ItemPestana] = [
-        ItemPestana(id: PromotorDestino.ventas.rawValue, titulo: "Ventas", icono: "chart.line.uptrend.xyaxis", color: ColorModulo.verde),
-        ItemPestana(id: PromotorDestino.entradas.rawValue, titulo: "Entradas", icono: "person.2.fill", color: ColorModulo.azul),
-        ItemPestana(id: PromotorDestino.perfil.rawValue, titulo: "Perfil", icono: "person.crop.circle.fill", color: ColorModulo.coral),
-    ]
+    private static func item(_ destino: PromotorDestino) -> ItemPestana {
+        switch destino {
+        case .ventas:
+            return ItemPestana(id: destino.rawValue, titulo: "Ventas", icono: "chart.line.uptrend.xyaxis", color: ColorModulo.verde)
+        case .entradas:
+            return ItemPestana(id: destino.rawValue, titulo: "Entradas", icono: "person.2.fill", color: ColorModulo.azul)
+        case .perfil:
+            return ItemPestana(id: destino.rawValue, titulo: "Perfil", icono: "person.crop.circle.fill", color: ColorModulo.coral)
+        }
+    }
+
+    /// `false` solo con la lista ya cargada y vacía, o con un 403.
+    private var hayEventos: Bool {
+        PromotorPestanas.hayEventos(lista: eventos.estado.valor, sinPermiso: eventos.sinPermiso)
+    }
+
+    private var items: [ItemPestana] {
+        PromotorPestanas.destinos(hayEventos: hayEventos).map { (destino: PromotorDestino) -> ItemPestana in
+            Self.item(destino)
+        }
+    }
 
     var body: some View {
-        MarcoConBarra(items: Self.items, seleccion: $seleccion) {
+        MarcoConBarra(items: items, seleccion: $seleccion) {
             destinoActual
         }
-        .task {
-            await eventos.cargar(api: api)
+        .task(id: fase == .active) {
+            // Con la app en segundo plano no se pide nada; al volver se pide de inmediato y sigue cada minuto.
+            guard fase == .active else { return }
+            await eventos.vigilar(api: api)
+        }
+        .onChange(of: hayEventos) { _, hay in
+            if !hay && seleccion == PromotorDestino.entradas.rawValue {
+                seleccion = PromotorDestino.ventas.rawValue
+            }
         }
     }
 
@@ -40,7 +68,7 @@ struct PromotorRaizView: View {
     /// al cambiar de pestaña no se pierde el evento elegido ni lo ya cargado.
     @ViewBuilder
     private var destinoActual: some View {
-        switch PromotorDestino(rawValue: seleccion) ?? .ventas {
+        switch PromotorPestanas.valido(PromotorDestino(rawValue: seleccion) ?? .ventas, hayEventos: hayEventos) {
         case .ventas:
             NavigationStack {
                 PromotorMarcoEventos(titulo: "Ventas", eventos: eventos) { (evento: PromotorEvento) in
@@ -55,7 +83,7 @@ struct PromotorRaizView: View {
             }
         case .perfil:
             NavigationStack {
-                PerfilEquipoView()
+                PerfilEquipoView(cifras: PromotorCifrasPerfil.cifras(eventos.estado.valor))
                     .toolbar(.hidden, for: .navigationBar)
             }
         }
@@ -74,6 +102,7 @@ struct PromotorMarcoEventos<Contenido: View>: View {
     @ViewBuilder var contenido: (PromotorEvento) -> Contenido
 
     @State private var eligiendo = false
+    @State private var actualizando = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -94,12 +123,16 @@ struct PromotorMarcoEventos<Contenido: View>: View {
         case .inicial, .cargando:
             EstadoCargandoView(texto: "Cargando tus eventos…")
             Spacer(minLength: 0)
-        case .fallo(let detalle, let sinSenal):
+        case .fallo(let detalle, _):
             ScrollView {
                 if eventos.sinPermiso {
                     sinAcceso
                 } else {
-                    EstadoErrorView(mensaje: detalle, sinSenal: sinSenal, reintentar: reintentar)
+                    PromotorSinEventosView(
+                        titulo: "No pudimos cargar tus eventos",
+                        detalle: detalle,
+                        actualizando: actualizando,
+                        alActualizar: actualizar)
                 }
             }
             .refreshable { await eventos.cargar(api: api) }
@@ -113,33 +146,38 @@ struct PromotorMarcoEventos<Contenido: View>: View {
         }
     }
 
-    private func reintentar() {
+    private func actualizar() {
+        guard !actualizando else { return }
+        actualizando = true
         Task { @MainActor in
             await eventos.cargar(api: api)
+            actualizando = false
         }
     }
 
     private var sinEventos: some View {
-        EstadoVacioView(
-            icono: "calendar",
-            titulo: "Todavía no tienes eventos",
+        PromotorSinEventosView(
+            titulo: "Aún no tienes eventos",
             detalle: "Cuando el equipo de Black Ticket te dé acceso a uno, aquí verás sus ventas y entradas.",
-            color: ColorModulo.verde
-        )
+            actualizando: actualizando,
+            alActualizar: actualizar)
     }
 
     private var sinAcceso: some View {
-        EstadoVacioView(
-            icono: "lock.fill",
+        PromotorSinEventosView(
             titulo: "Tu cuenta no tiene acceso a esta sección",
-            detalle: "El portal del promotor es para cuentas de promotor. Si crees que es un error, avisa al equipo de Black Ticket.",
-            color: ColorModulo.ambar
-        )
+            detalle: "El portal del promotor es para cuentas de promotor. Si crees que es un error, escríbele al equipo de Black Ticket.",
+            actualizando: actualizando,
+            alActualizar: actualizar)
     }
 
     private func conEvento(_ lista: [PromotorEvento], _ actual: PromotorEvento) -> some View {
         VStack(spacing: 0) {
-            PromotorSelectorEvento(evento: actual, puedeCambiar: lista.count > 1) {
+            PromotorSelectorEvento(
+                evento: actual,
+                posicion: PromotorSelectorTexto.texto(actualId: actual.id, lista: lista, ahora: Date()),
+                puedeCambiar: lista.count > 1
+            ) {
                 eligiendo = true
             }
             contenido(actual)
@@ -150,5 +188,95 @@ struct PromotorMarcoEventos<Contenido: View>: View {
                 eligiendo = false
             }
         }
+    }
+}
+
+/// Cuando no hay nada que enseñar (sin eventos, sin acceso o sin poder cargarlos): una ilustración de boleto, qué pasa,
+/// y dos salidas: «Actualizar» y «Escribir a Black Ticket» (un correo ya escrito con la cuenta de quien lo manda).
+struct PromotorSinEventosView: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.openURL) private var abrirURL
+    @Environment(SessionStore.self) private var sesion
+
+    let titulo: String
+    let detalle: String
+    var actualizando = false
+    let alActualizar: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            ilustracion
+            Text(titulo)
+                .font(Tipografia.texto(20, .bold))
+                .foregroundStyle(piel.tinta)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(detalle)
+                .font(Tipografia.texto(15))
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.center)
+            VStack(spacing: 10) {
+                BotonBT(
+                    titulo: "Actualizar", estilo: .primario, icono: "arrow.clockwise",
+                    cargando: actualizando, accion: alActualizar)
+                BotonBT(
+                    titulo: "Escribir a Black Ticket", estilo: .secundario, icono: "envelope",
+                    accion: escribir)
+            }
+            .padding(.top, 4)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 32)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func escribir() {
+        let cuenta = PromotorSoporteTexto.cuenta(nombre: sesion.usuario?.nombreCompleto, correo: sesion.usuario?.email)
+        if let url = Soporte.urlCorreo(
+            para: Soporte.email,
+            asunto: PromotorSoporteTexto.asunto,
+            cuerpo: PromotorSoporteTexto.cuerpo(cuenta: cuenta)
+        ) {
+            abrirURL(url)
+        }
+    }
+
+    /// Un boleto dibujado con formas: cuerpo, muescas a los lados, línea punteada y renglones. Solo adorno.
+    private var ilustracion: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(piel.superficie)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(piel.borde, lineWidth: 1)
+            HStack(spacing: 0) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(piel.acento)
+                    .frame(maxWidth: .infinity)
+                VStack(spacing: 5) {
+                    ForEach(0..<7, id: \.self) { _ in
+                        Capsule().fill(piel.borde).frame(width: 2, height: 6)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Capsule().fill(piel.borde).frame(width: 52, height: 8)
+                    Capsule().fill(piel.borde).frame(width: 36, height: 8)
+                    Capsule().fill(piel.borde).frame(width: 44, height: 8)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, 14)
+            Circle()
+                .fill(piel.fondo)
+                .frame(width: 24, height: 24)
+                .offset(x: -90)
+            Circle()
+                .fill(piel.fondo)
+                .frame(width: 24, height: 24)
+                .offset(x: 90)
+        }
+        .frame(width: 180, height: 96)
+        .accessibilityHidden(true)
     }
 }

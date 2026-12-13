@@ -14,7 +14,8 @@ enum PuertaDestino: String {
 /// Necesita en el entorno el `SessionStore` (de ahí salen el cliente del API con la sesión abierta y el id de la cuenta).
 ///
 /// La función elegida y el modo (Entrada/Salida) valen para Escanear, En vivo y Buscar: viven en un solo
-/// `PuertaModelo` que está arriba de las pestañas, así cambiar de pestaña no los pierde.
+/// `PuertaModelo` que está arriba de las pestañas, así cambiar de pestaña no los pierde. Lo mismo la lista de boletos
+/// que se descarga para trabajar sin señal y lo escaneado sin señal que espera sincronizarse.
 @MainActor
 struct PuertaRaizView: View {
     @Environment(SessionStore.self) var sesion
@@ -34,6 +35,7 @@ struct PuertaContenedorView: View {
     @Environment(\.piel) var piel
     @State var seleccion: String = PuertaDestino.escanear.rawValue
     @State var modelo = PuertaModelo()
+    @State var red = MonitorRedPuerta()
 
     static let items: [ItemPestana] = [
         ItemPestana(id: PuertaDestino.escanear.rawValue, titulo: "Escanear", icono: "qrcode.viewfinder", color: ColoresPuerta.escanear),
@@ -42,10 +44,17 @@ struct PuertaContenedorView: View {
         ItemPestana(id: PuertaDestino.perfil.rawValue, titulo: "Perfil", icono: "person.crop.circle.fill", color: ColoresPuerta.perfil),
     ]
 
-    private var hojaFunciones: Binding<Bool> {
+    private var hojaCambiarFuncion: Binding<Bool> {
         Binding<Bool>(
-            get: { modelo.mostrandoFunciones },
-            set: { (nuevo: Bool) in modelo.mostrandoFunciones = nuevo }
+            get: { modelo.confirmandoCambioFuncion },
+            set: { (nuevo: Bool) in modelo.confirmandoCambioFuncion = nuevo }
+        )
+    }
+
+    private var hojaHistorial: Binding<Bool> {
+        Binding<Bool>(
+            get: { modelo.mostrandoHistorial },
+            set: { (nuevo: Bool) in modelo.mostrandoHistorial = nuevo }
         )
     }
 
@@ -53,13 +62,27 @@ struct PuertaContenedorView: View {
         MarcoConBarra(items: Self.items, seleccion: $seleccion, alto: 60, tamanoTexto: 13, tamanoIcono: 24) {
             destinoActual
         }
+        .overlay { DestelloPuertaView(veredicto: modelo.veredicto) }
         .overlay(alignment: .bottom) { capaVeredicto }
         .animation(.easeOut(duration: 0.22), value: modelo.veredicto?.id)
-        .sheet(isPresented: hojaFunciones) {
-            HojaFuncionesPuertaView(modelo: modelo)
+        .sheet(isPresented: hojaCambiarFuncion) {
+            HojaCambiarFuncionPuertaView(modelo: modelo)
+        }
+        .sheet(isPresented: hojaHistorial) {
+            HojaHistorialPuertaView(modelo: modelo)
         }
         .task {
             await modelo.iniciar(api: sesion.api, usuarioId: sesion.usuario?.id ?? "sin-cuenta")
+        }
+        .onAppear {
+            red.iniciar(alCambiar: { (hay: Bool) in modelo.cambioDeRed(hay) })
+        }
+        .onDisappear {
+            red.detener()
+        }
+        .onChange(of: modelo.eventoId) { _, nueva in
+            // Sin función elegida solo Escanear tiene la lista para elegir una: se vuelve ahí.
+            if nueva == nil { seleccion = PuertaDestino.escanear.rawValue }
         }
     }
 
@@ -75,10 +98,67 @@ struct PuertaContenedorView: View {
             PuertaBuscarView(modelo: modelo)
         case .perfil:
             NavigationStack {
-                PerfilEquipoView(escala: 1.1)
-                    .toolbar(.hidden, for: .navigationBar)
+                PerfilEquipoView(
+                    escala: 1.1,
+                    cifras: cifrasDePerfil,
+                    gruposExtra: gruposDePerfil,
+                    extra: { AjustesEquipoView() }
+                )
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
+                .toolbar(.hidden, for: .navigationBar)
             }
         }
+    }
+
+    // MARK: Perfil de puerta
+
+    /// Las cifras del perfil son las de esta sesión de puerta (el perfil admite tres).
+    private var cifrasDePerfil: [CifraPerfil] {
+        let r = modelo.resumen
+        return [
+            CifraPerfil(valor: Formato.entero(r.escaneos), etiqueta: "Escaneos"),
+            CifraPerfil(valor: Formato.entero(r.entradas), etiqueta: "Entradas"),
+            CifraPerfil(valor: Formato.entero(r.rechazos), etiqueta: "Rechazos"),
+        ]
+    }
+
+    /// La función, las salidas y lo que falta por sincronizar; y el cambio de función, que pide confirmación.
+    private var gruposDePerfil: [GrupoPerfil] {
+        let pendientes = modelo.pendientes
+        let sinSincronizar = DatosFila(
+            titulo: "Sin sincronizar",
+            icono: "arrow.triangle.2.circlepath",
+            subtitulo: pendientes > 0 ? "Escaneos hechos sin señal que aún no llegan al servidor" : nil,
+            valor: Formato.entero(pendientes),
+            chevron: false,
+            colorIcono: pendientes > 0 ? ColoresPuerta.marcoAviso : ColoresPuerta.enVivo
+        )
+        let funcion = DatosFila(
+            titulo: "Función",
+            icono: "ticket.fill",
+            subtitulo: modelo.funcionActual?.titulo,
+            valor: modelo.funcionActual == nil ? "Sin elegir" : nil,
+            chevron: false,
+            colorIcono: ColoresPuerta.fondoPase
+        )
+        let salidas = DatosFila(
+            titulo: "Salidas",
+            icono: "arrow.up.circle.fill",
+            valor: Formato.entero(modelo.resumen.salidas),
+            chevron: false,
+            colorIcono: ColoresPuerta.fondoAviso
+        )
+        let cambiar = DatosFila(
+            titulo: "Cambiar de función",
+            icono: "arrow.left.arrow.right",
+            colorIcono: ColoresPuerta.perfil,
+            accion: { modelo.confirmandoCambioFuncion = true }
+        )
+        return [
+            GrupoPerfil(titulo: "Esta puerta", filas: [funcion, salidas, sinSincronizar]),
+            GrupoPerfil(titulo: nil, filas: [cambiar]),
+        ]
     }
 
     /// El veredicto va encima de todo (también de la barra) para que se vea desde cualquier pestaña.

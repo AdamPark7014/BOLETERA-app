@@ -159,7 +159,7 @@ final class BaseComunRonda2Tests: XCTestCase {
     }
 
     func testDiaCortoYEventoEnHoraDeMexico() {
-        XCTAssertEqual(Formato.diaCorto("2026-12-12"), "vie 12 dic")
+        XCTAssertEqual(Formato.diaCorto("2026-12-12"), "sáb 12 dic")
         XCTAssertEqual(Formato.diaYMes("2026-12-14T02:00:00.000Z")?.dia, "13")
         XCTAssertEqual(Formato.diaYMes("2026-12-14T02:00:00.000Z")?.mes, "DIC")
     }
@@ -292,5 +292,50 @@ final class BaseComunRonda2Tests: XCTestCase {
     func testPerfilYColorDelAvatarEnClaroYOscuro() {
         XCTAssertNotEqual(Perfil.admin.color(oscuro: false), Perfil.admin.color(oscuro: true))
         XCTAssertEqual(Perfil.puerta.color(oscuro: false), Perfil.puerta.color(oscuro: true))
+    }
+
+    // MARK: Sonido y vibración del equipo
+
+    func testCadaTonoGeneraLasMuestrasDeSuDuracion() {
+        let pase = generarMuestras(trozosDe(.pase))
+        XCTAssertEqual(pase.count, frecuenciaDeMuestreo * 90 / 1000 + frecuenciaDeMuestreo * 170 / 1000)
+        XCTAssertTrue(pase.contains { $0 != 0 })
+        XCTAssertEqual(pase.first, 0, "La rampa de entrada empieza en silencio")
+        for tono in Tono.allCases {
+            XCTAssertFalse(generarMuestras(trozosDe(tono)).isEmpty)
+        }
+    }
+
+    func testElSilencioSonCeros() {
+        let m = generarMuestras([TrozoDeTono(hz: 0, ms: 50)])
+        XCTAssertEqual(m.count, frecuenciaDeMuestreo * 50 / 1000)
+        XCTAssertTrue(m.allSatisfy { $0 == 0 })
+    }
+
+    func testElRechazoSuenaMasGraveQueElPase() {
+        XCTAssertLessThan(trozosDe(.rechazo).filter { $0.hz > 0 }.map(\.hz).max() ?? 0,
+                          trozosDe(.pase).map(\.hz).min() ?? 0)
+    }
+
+    func testElWavTrae44BytesDeEncabezadoYLasMuestras() {
+        let d = datosWav([1, -2, 3])
+        XCTAssertEqual(d.count, 44 + 6)
+        XCTAssertEqual(String(data: d.prefix(4), encoding: .ascii), "RIFF")
+        XCTAssertEqual(String(data: d.subdata(in: 8..<12), encoding: .ascii), "WAVE")
+        XCTAssertEqual(String(data: d.subdata(in: 36..<40), encoding: .ascii), "data")
+    }
+
+    func testLosAjustesDeEquipoSeGuardanYArrancanEncendidos() {
+        let suite = "BaseComunRonda2Tests.equipo"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let a = AjustesEquipo(defaults: defaults)
+        XCTAssertTrue(a.sonido)
+        XCTAssertTrue(a.vibracion)
+        a.cambiarSonido(false)
+        let b = AjustesEquipo(defaults: defaults)
+        XCTAssertFalse(b.sonido)
+        XCTAssertTrue(b.vibracion)
+        defaults.removePersistentDomain(forName: suite)
     }
 }

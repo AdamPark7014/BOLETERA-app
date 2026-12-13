@@ -21,6 +21,8 @@ final class BoletosModelo {
     private(set) var propiedad: PropiedadBoletos = .vacia
 
     @ObservationIgnored private var generacion = 0
+    /// Folios que la persona agregó con su código de orden: se vuelven a pedir en cada recarga.
+    @ObservationIgnored private var foliosAgregados: [String] = []
 
     var carteras: [Wallet] { estado.valor ?? [] }
 
@@ -72,6 +74,19 @@ final class BoletosModelo {
                 }
             }
 
+            // Compras sin cuenta: las órdenes guardadas en este teléfono (solo sin sesión) y las agregadas con código.
+            var extras: [String] = foliosAgregados
+            if !comprador.api.tieneSesion {
+                for folio in comprador.foliosGuardados() where !extras.contains(folio) { extras.append(folio) }
+            }
+            for folio in extras where folio != folioAbrir {
+                guard let orden = try? await comprador.cargarOrden(publicId: folio) else { continue }
+                guard mia == generacion else { return nil }
+                carteras = CompradorBoletosLogica.fusionar(carteras, con: orden.wallet)
+                for boleto in orden.wallet.tickets { nueva.folioPorBoleto[boleto.id] = folio }
+            }
+            carteras = CompradorBoletosLogica.conFolios(carteras, folios: nueva.folioPorBoleto)
+
             propiedad = nueva
             sincronizada = resultado.sincronizada
             avisoCopia = resultado.aviso
@@ -91,4 +106,37 @@ final class BoletosModelo {
             return nil
         }
     }
+
+    // MARK: ¿Compraste sin cuenta?
+
+    /// Agrega una orden con su código («BLT-XXXXXX»). Devuelve el evento que hay que abrir, o el mensaje de error.
+    func agregarOrden(codigo: String, comprador: ApiComprador) async -> ResultadoAgregarOrden {
+        let folio: String = codigo.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !folio.isEmpty else { return .fallo("Escribe el código de tu orden.") }
+        do {
+            let orden: ResultadoOrden = try await comprador.cargarOrden(publicId: folio)
+            if orden.wallet.tickets.isEmpty {
+                return .fallo("Esa orden todavía no tiene boletos. Si acabas de pagar, espera un momento e inténtalo otra vez.")
+            }
+            var nueva: PropiedadBoletos = propiedad
+            for boleto in orden.wallet.tickets { nueva.folioPorBoleto[boleto.id] = folio }
+            var carteras: [Wallet] = CompradorBoletosLogica.fusionar(self.carteras, con: orden.wallet)
+            carteras = CompradorBoletosLogica.conFolios(carteras, folios: nueva.folioPorBoleto)
+            propiedad = nueva
+            if !foliosAgregados.contains(folio) { foliosAgregados.append(folio) }
+            estado = .listo(CompradorBoletosLogica.ordenar(carteras))
+            return .agregada(eventoId: orden.wallet.event.id)
+        } catch {
+            if let api = error as? ApiError, api.codigo == 404 {
+                return .fallo("No encontramos esa orden. Revisa el código que te llegó por correo.")
+            }
+            return .fallo(mensajeDe(error))
+        }
+    }
+}
+
+/// Lo que pasó al agregar una orden con su código.
+enum ResultadoAgregarOrden: Equatable {
+    case agregada(eventoId: String)
+    case fallo(String)
 }

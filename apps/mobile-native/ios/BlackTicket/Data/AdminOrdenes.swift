@@ -6,8 +6,8 @@ import Foundation
 //  - GET admin/orders/:id  -> admin.controller.ts L57 y admin.service.ts `getOrder()` (L468-504):
 //    la orden de Prisma con `event`, `payment`, `refunds` e `items.tickets`.
 // Los importes son PESOS en texto («720» o «720.00»): columnas Decimal(12,2) serializadas como string.
-// El servicio acepta `search`, `status`, `cursor` y `limit`, pero el controlador de hoy NO los
-// reenvía (admin.controller.ts L53-54): por eso la app revisa en `filters` si el servidor los atendió.
+// El controlador acepta `search`, `status`, `channel`, `eventId`, `offerId`, `from`, `to`, `cursor` y `limit`.
+// Un servidor viejo puede ignorarlos: por eso la app revisa en `filters` si los atendió y, si no, filtra lo cargado.
 
 // MARK: Filtros
 
@@ -51,12 +51,19 @@ enum AdminFiltroEstado: String, CaseIterable, Identifiable, Equatable {
     }
 }
 
-/// Lo que la persona pidió ver: texto de búsqueda (ya sin espacios sobrantes) y estado.
+/// Lo que la persona pidió ver: texto de búsqueda (ya sin espacios sobrantes), estado, canal, evento, zona y fechas.
 struct AdminOrdenesConsulta: Equatable {
     var texto: String = ""
     var filtro: AdminFiltroEstado = .todas
+    /// Valor de `SalesChannel` («WEB», «TAQUILLA»…); `nil` = todos los canales.
+    var canal: String? = nil
+    var evento: AdminEventoFiltro? = nil
+    var zona: AdminZonaFiltro? = nil
+    var rango: AdminRangoFecha = .cualquiera
 
-    var esVacia: Bool { texto.isEmpty && filtro == .todas }
+    var esVacia: Bool {
+        texto.isEmpty && filtro == .todas && canal == nil && evento == nil && zona == nil && rango == .cualquiera
+    }
 }
 
 // MARK: Fila de la lista
@@ -155,6 +162,11 @@ extension AdminOrdenFila: Decodable {
 struct AdminEcoFiltros: Equatable {
     let busqueda: String?
     let estado: String?
+    var canal: String? = nil
+    var eventoId: String? = nil
+    var zonaId: String? = nil
+    /// `from` del eco: solo importa si vino o no (el servidor lo devuelve en su propio formato).
+    var desde: String? = nil
 }
 
 extension AdminEcoFiltros: Decodable {
@@ -162,6 +174,10 @@ extension AdminEcoFiltros: Decodable {
         let c = try decoder.contenedorDinamico()
         self.busqueda = c.texto("search")
         self.estado = c.texto("status")
+        self.canal = c.texto("channel")
+        self.eventoId = c.texto("eventId")
+        self.zonaId = c.texto("offerId")
+        self.desde = c.texto("from")
     }
 }
 
@@ -181,10 +197,14 @@ struct AdminOrdenesPagina: Equatable {
     func atiende(_ consulta: AdminOrdenesConsulta) -> Bool {
         let quiereTexto = !consulta.texto.isEmpty
         let quiereEstado = consulta.filtro.estadoApi != nil
-        if !quiereTexto && !quiereEstado { return true }
+        if !quiereTexto && !quiereEstado && consulta.cantidadEnHoja == 0 { return true }
         guard let eco else { return false }
         if quiereTexto && eco.busqueda != consulta.texto { return false }
         if quiereEstado && eco.estado != consulta.filtro.estadoApi { return false }
+        if let canal = consulta.canal, eco.canal != canal { return false }
+        if let evento = consulta.evento, eco.eventoId != evento.id { return false }
+        if let zona = consulta.zona, eco.zonaId != zona.id { return false }
+        if consulta.rango != .cualquiera && eco.desde == nil { return false }
         return true
     }
 }
@@ -236,14 +256,22 @@ enum AdminOrdenesLogica {
         return (salida, agregadas)
     }
 
-    /// Filtro local sobre lo cargado: estado exacto y texto en folio, correo, nombre o evento
-    /// (sin importar mayúsculas ni acentos). Es más amplio que el del servidor, así que no quita
-    /// nada de lo que el servidor sí encontró.
-    static func filtrar(_ filas: [AdminOrdenFila], consulta: AdminOrdenesConsulta) -> [AdminOrdenFila] {
+    /// Filtro local sobre lo cargado: estado, canal, evento y fechas exactos, y texto en folio, correo, nombre o
+    /// evento (sin importar mayúsculas ni acentos). Es más amplio que el del servidor, así que no quita nada de
+    /// lo que el servidor sí encontró. La zona no se puede revisar aquí (la lista no trae sus partidas).
+    static func filtrar(
+        _ filas: [AdminOrdenFila], consulta: AdminOrdenesConsulta, ahora: Date = Date()
+    ) -> [AdminOrdenFila] {
         if consulta.esVacia { return filas }
+        let desde: Date? = consulta.rango.desde(ahora: ahora)
         var salida: [AdminOrdenFila] = []
         for fila in filas {
             if let estado = consulta.filtro.estadoApi, fila.estado.uppercased() != estado { continue }
+            if let canal = consulta.canal, fila.canal.uppercased() != canal.uppercased() { continue }
+            if let evento = consulta.evento, fila.eventoId != evento.id { continue }
+            if let desde {
+                guard let creada = Formato.fecha(fila.creada), creada >= desde else { continue }
+            }
             if !consulta.texto.isEmpty {
                 let coincide = AdminTexto.coincide(fila.folio, consulta.texto)
                     || AdminTexto.coincide(fila.id, consulta.texto)

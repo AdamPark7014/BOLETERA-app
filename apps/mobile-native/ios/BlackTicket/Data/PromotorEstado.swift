@@ -50,6 +50,20 @@ final class PromotorEventosModelo {
         }
     }
 
+    /// Carga y repite cada `PromotorAjustes.segundosRefrescoEventos` segundos. Se corta sola cuando la tarea se cancela
+    /// (la app pasa a segundo plano o la pantalla sale).
+    func vigilar(api: ApiClient) async {
+        await cargar(api: api)
+        while !Task.isCancelled {
+            do {
+                try await Task.sleep(nanoseconds: UInt64(PromotorAjustes.segundosRefrescoEventos) * 1_000_000_000)
+            } catch {
+                return
+            }
+            await cargar(api: api)
+        }
+    }
+
     /// Pone la lista y resuelve qué evento queda abierto.
     func aplicar(_ lista: [PromotorEvento], ahora: Date = Date()) {
         sinPermiso = false

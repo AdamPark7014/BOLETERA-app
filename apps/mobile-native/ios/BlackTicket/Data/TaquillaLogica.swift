@@ -112,6 +112,33 @@ enum TaquillaDinero {
     static func billete(_ n: Double) -> String {
         return Formato.moneda(redondear2(n), centavos: false)
     }
+
+    /// Efectivo del pago mixto: lo tecleado, acotado entre 0 y el total. Vacío = 0.
+    static func efectivoDeMixto(total: Double, tecleado: String) -> Double {
+        let monto: Double = montoDeTexto(tecleado) ?? 0
+        let tope: Double = max(0, total)
+        return redondear2(min(max(monto, 0), tope))
+    }
+
+    /// El monto que se está tecleando, con comas de millar: «1234.5» → «$1,234.5». Vacío = «$0».
+    static func montoTecleado(_ texto: String) -> String {
+        if texto.isEmpty { return "$0" }
+        let partes = texto.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+        let entero: String = partes.isEmpty ? "" : String(partes[0])
+        var resto = ""
+        if texto.contains(".") {
+            resto = "." + (partes.count > 1 ? String(partes[1]) : "")
+        }
+        var invertido = ""
+        var contador = 0
+        for caracter in entero.reversed() {
+            if contador > 0 && contador % 3 == 0 { invertido.append(",") }
+            invertido.append(caracter)
+            contador += 1
+        }
+        let conComas = String(invertido.reversed())
+        return "$" + (conComas.isEmpty ? "0" : conComas) + resto
+    }
 }
 
 // MARK: Tipos de comprador (descuentos)
@@ -180,19 +207,28 @@ enum TaquillaTipos {
 
 /// Formas de cobro que ofrece la app. `CHECK` NO se ofrece: el servicio lo cuenta como `CASH` (service
 /// L240) y el corte esperaría ese dinero en el cajón.
+///
+/// - `mixto`: parte en efectivo y parte con tarjeta. El API lo recibe como `CASH` con `paymentParts`.
+/// - `cortesia`: sin cobro, con el PIN de gerente (service `assertManagerPin`, L220). No se elige en el selector
+///   del cobro: se autoriza aparte (botón «Cortesía») y entonces la venta sale como `COMP`.
 enum TaquillaMetodoPago: String, CaseIterable, Identifiable {
     case efectivo = "CASH"
     case tarjeta = "CARD"
-    /// Cortesía: sin cobro, con el PIN de gerente (service `assertManagerPin`, L220).
+    case mixto = "MIXTO"
     case cortesia = "COMP"
 
+    /// Lo que se ofrece en el selector de la barra de cobro.
+    static let deCobro: [TaquillaMetodoPago] = [.efectivo, .tarjeta, .mixto]
+
     var id: String { return rawValue }
-    var api: String { return rawValue }
+    /// Valor de `paymentMethod` en el API: el mixto viaja como efectivo con sus partes.
+    var api: String { return self == .mixto ? "CASH" : rawValue }
 
     var etiqueta: String {
         switch self {
         case .efectivo: return "Efectivo"
         case .tarjeta: return "Tarjeta"
+        case .mixto: return "Mixto"
         case .cortesia: return "Cortesía"
         }
     }
@@ -201,6 +237,7 @@ enum TaquillaMetodoPago: String, CaseIterable, Identifiable {
         switch self {
         case .efectivo: return "banknote.fill"
         case .tarjeta: return "creditcard.fill"
+        case .mixto: return "square.split.2x1.fill"
         case .cortesia: return "gift.fill"
         }
     }
@@ -213,18 +250,24 @@ struct TaquillaVenta: Equatable {
     let cantidad: Int
     let metodo: TaquillaMetodoPago
     let tipos: [String: Int]
+    /// Pago mixto: lo que se paga en efectivo (el resto va con tarjeta).
+    var efectivoMixto: Double? = nil
+    /// Código de descuento que el gerente ya autorizó y que el servidor comprobó.
+    var codigoPromo: String = ""
 
     /// Identifica la venta completa, con la forma de pago: de ella sale el `clientSaleId`.
     var firma: String {
-        return "\(firmaCotizacion)|\(metodo.api)"
+        let mixto: String = efectivoMixto.map { TaquillaDinero.textoDeMonto($0) } ?? ""
+        return "\(firmaCotizacion)|\(metodo.rawValue)|mx=\(mixto)"
     }
 
-    /// Lo que cambia el total: función, zona, cantidad y tipos. La forma de pago no lo cambia.
+    /// Lo que cambia el total: función, zona, cantidad, tipos y código. La forma de pago no lo cambia.
     var firmaCotizacion: String {
         var partes: [String] = []
         for par in TaquillaTipos.partidas(tipos) { partes.append("\(par.id)=\(par.cantidad)") }
         let tiposTexto = partes.joined(separator: ",")
-        return "\(eventId)|\(offerId)|\(cantidad)|\(tiposTexto)"
+        let codigo = codigoPromo.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return "\(eventId)|\(offerId)|\(cantidad)|\(tiposTexto)|p=\(codigo)"
     }
 }
 
@@ -339,7 +382,14 @@ enum TaquillaCuerpos {
     }
 
     /// `POST pricing/calculate-cart`: en la cotización la zona viaja dentro de cada tipo.
-    static func cotizacion(eventId: String, offerId: String, cantidad: Int, tipos: [String: Int]) -> [String: Any] {
+    /// Con `codigoPromo` (ya autorizado por el gerente) el servidor devuelve el descuento del código.
+    static func cotizacion(
+        eventId: String,
+        offerId: String,
+        cantidad: Int,
+        tipos: [String: Int],
+        codigoPromo: String = ""
+    ) -> [String: Any] {
         var cuerpo: [String: Any] = [
             "eventId": eventId,
             "items": [["offerId": offerId, "quantity": cantidad]],
@@ -349,6 +399,8 @@ enum TaquillaCuerpos {
             lineas.append(["buyerTypeId": par.id, "offerId": offerId, "quantity": par.cantidad])
         }
         if !lineas.isEmpty { cuerpo["buyerTypes"] = lineas }
+        let codigo = codigoPromo.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !codigo.isEmpty { cuerpo["promotionCode"] = codigo }
         return cuerpo
     }
 
@@ -366,8 +418,13 @@ enum TaquillaCuerpos {
         return ["terminalId": terminalId, "openingCash": TaquillaDinero.redondear2(fondo)]
     }
 
-    /// `POST taquilla/checkout`. Efectivo recibido y cambio solo viajan en cobros en efectivo; la cortesía
-    /// lleva el PIN de gerente y su motivo. `cashierId` va siempre: el corte cuenta las ventas por cajero.
+    /// `POST taquilla/checkout`. Efectivo recibido y cambio solo viajan en cobros con efectivo (efectivo y mixto);
+    /// la cortesía lleva el PIN de gerente y su motivo («house» si no se escribió). `cashierId` va siempre: el
+    /// corte cuenta las ventas por cajero.
+    ///
+    /// - Mixto: `paymentMethod` CASH y `paymentParts` con lo de efectivo y lo de tarjeta (suman `total`).
+    ///   Sin `total` no se arman las partes: el servidor lo cobraría todo en efectivo.
+    /// - Código de descuento: `discountCode`, solo en ventas que no son cortesía.
     static func cobro(
         terminalId: String,
         sessionId: String,
@@ -378,7 +435,8 @@ enum TaquillaCuerpos {
         cambio: Double?,
         comprador: TaquillaComprador,
         pin: String?,
-        motivo: String?
+        motivo: String?,
+        total: Double? = nil
     ) -> [String: Any] {
         var datos: [String: Any] = [
             "eventId": venta.eventId,
@@ -388,15 +446,28 @@ enum TaquillaCuerpos {
             "clientSaleId": clientSaleId,
         ]
         if let cajeroId, !cajeroId.isEmpty { datos["cashierId"] = cajeroId }
-        if venta.metodo == .efectivo, let recibido {
-            datos["cashReceived"] = TaquillaDinero.redondear2(recibido)
-            datos["changeGiven"] = TaquillaDinero.redondear2(cambio ?? 0)
-        }
         if venta.metodo == .cortesia {
             datos["isComp"] = true
             let razon = (motivo ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !razon.isEmpty { datos["compReason"] = razon }
+            datos["compReason"] = razon.isEmpty ? "house" : razon
             if let pin, !pin.isEmpty { datos["managerPin"] = pin }
+        } else {
+            let usaEfectivo: Bool = venta.metodo == .efectivo || venta.metodo == .mixto
+            if usaEfectivo, let recibido {
+                datos["cashReceived"] = TaquillaDinero.redondear2(recibido)
+                datos["changeGiven"] = TaquillaDinero.redondear2(cambio ?? 0)
+            }
+            if venta.metodo == .mixto, let total {
+                let efectivo: Double = TaquillaDinero.redondear2(min(max(venta.efectivoMixto ?? 0, 0), max(0, total)))
+                let tarjeta: Double = TaquillaDinero.redondear2(total - efectivo)
+                let partes: [[String: Any]] = [
+                    ["method": "CASH", "amount": efectivo],
+                    ["method": "CARD", "amount": tarjeta],
+                ]
+                datos["paymentParts"] = partes
+            }
+            let codigo = venta.codigoPromo.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !codigo.isEmpty { datos["discountCode"] = codigo }
         }
         let tipos = tiposDeCobro(venta.tipos)
         if !tipos.isEmpty { datos["buyerTypes"] = tipos }
@@ -413,6 +484,25 @@ enum TaquillaCuerpos {
             "sessionId": sessionId,
             "checkoutData": datos,
         ]
+    }
+
+    /// `POST taquilla/session/cash-drop`: retiro de efectivo a media jornada. Siempre con el PIN de gerente,
+    /// que viaja en la petición y nunca se guarda.
+    static func retiro(sessionId: String, cajeroId: String?, monto: Double, nota: String, pin: String) -> [String: Any] {
+        var cuerpo: [String: Any] = [
+            "sessionId": sessionId,
+            "amount": TaquillaDinero.redondear2(monto),
+            "managerPin": pin,
+        ]
+        if let cajeroId, !cajeroId.isEmpty { cuerpo["cashierId"] = cajeroId }
+        let texto = nota.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !texto.isEmpty { cuerpo["note"] = texto }
+        return cuerpo
+    }
+
+    /// `POST taquilla/manager-pin/verify`: ¿el PIN es del gerente de la organización? Para cortesías y códigos.
+    static func verificarPin(organizacionId: String, pin: String) -> [String: Any] {
+        return ["organizationId": organizacionId, "pin": pin]
     }
 
     /// `POST taquilla/session/end`. El PIN de gerente solo viaja si se pidió; nunca se guarda.

@@ -113,7 +113,7 @@ enum TiposComprador {
 
     /// «Niño $630 · INAPAM $882»: lo que se ve debajo de cada zona.
     static func resumenPrecios(_ precios: [PrecioPorTipo]) -> String {
-        precios.map { "\($0.name) \(Formato.moneda($0.allInPrice, centavos: false))" }.joined(separator: " · ")
+        precios.map { "\($0.name) \(Formato.precio($0.allInPrice))" }.joined(separator: " · ")
     }
 
     /// Cuántos boletos más puede llevar este tipo sin pasar lo apartado ni su máximo por compra.

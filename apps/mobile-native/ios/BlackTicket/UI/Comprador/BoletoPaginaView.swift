@@ -11,18 +11,24 @@ struct BoletoPaginaView: View {
     let total: Int
     /// Espacio al pie para que los puntos del carrusel no tapen nada.
     var espacioInferior: CGFloat = 0
+    /// Lado del QR. En horizontal en teléfono se achica para que quepa sin tener que deslizar.
+    var lado: CGFloat = 240
+    /// Número corto del boleto («#D899»): distingue un boleto de otro cuando hay varios.
+    var etiqueta: String? = nil
 
     private var titulo: String {
-        total > 1 ? "Boleto \(numero) de \(total)" : "Tu boleto"
+        let base: String = total > 1 ? "Boleto \(numero) de \(total)" : "Tu boleto"
+        if total > 1, let etiqueta, !etiqueta.isEmpty { return base + " · " + etiqueta }
+        return base
     }
 
     var body: some View {
         VStack(spacing: 10) {
             encabezado
             if boleto.esUtilizable {
-                CodigoRotativoView(boleto: boleto, eventId: eventId, lado: 240)
+                CodigoRotativoView(boleto: boleto, eventId: eventId, lado: lado)
             } else {
-                BoletoInactivoView(boleto: boleto)
+                BoletoInactivoView(boleto: boleto, alto: lado)
             }
             Text(boleto.ubicacion)
                 .font(Tipografia.texto(14, .semibold))
@@ -30,7 +36,7 @@ struct BoletoPaginaView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .padding(.top, 14)
+        .padding(.top, lado < 240 ? 8 : 14)
         .padding(.bottom, 12 + espacioInferior)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity)
@@ -63,6 +69,8 @@ struct BoletoPaginaView: View {
 struct BoletoInactivoView: View {
     @Environment(\.piel) private var piel
     let boleto: WalletTicket
+    /// Alto mínimo: el mismo que el QR, para que la página no cambie de tamaño.
+    var alto: CGFloat = 240
 
     /// Color del estado: cada uno distinto y ninguno en gris.
     static func color(de boleto: WalletTicket, piel: Piel) -> Color {
@@ -91,7 +99,7 @@ struct BoletoInactivoView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 16)
         }
-        .frame(maxWidth: .infinity, minHeight: 240)
+        .frame(maxWidth: .infinity, minHeight: alto)
         .accessibilityElement(children: .combine)
     }
 }

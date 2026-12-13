@@ -18,6 +18,7 @@ struct BoletosView: View {
 
     @State private var modelo = BoletosModelo()
     @State private var ruta: [RutaBoletos] = []
+    @State private var agregandoCodigo = false
 
     init() {}
 
@@ -32,9 +33,10 @@ struct BoletosView: View {
                     avisos
                     cuerpo
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 28)
+                .padding(.horizontal, Esp.margen)
+                .padding(.top, Esp.mini)
+                .padding(.bottom, Esp.xl)
+                .compradorAnchoLegible()
             }
             .scrollIndicators(.hidden)
             .refreshable { await cargar(abrirOrden: false) }
@@ -72,6 +74,11 @@ struct BoletosView: View {
         .task(id: nav.versionBoletos) {
             await cargar(abrirOrden: true)
         }
+        .sheet(isPresented: $agregandoCodigo) {
+            CompradorHojaCodigoOrden { (codigo: String) -> String? in
+                await agregarConCodigo(codigo)
+            }
+        }
     }
 
     // MARK: Carga
@@ -85,6 +92,26 @@ struct BoletosView: View {
         }
         if let eventoAbierto {
             ruta = [.evento(eventoAbierto)]
+        }
+        // «Tu boleto de hoy» en Inicio pide abrir un evento concreto.
+        if let pedido = nav.eventoParaAbrir, !Task.isCancelled {
+            nav.eventoParaAbrir = nil
+            if modelo.cartera(eventoId: pedido) != nil {
+                ruta = [.evento(pedido)]
+            }
+        }
+    }
+
+    /// «¿Compraste sin cuenta?»: agrega la orden con su código y, si salió bien, abre sus boletos.
+    private func agregarConCodigo(_ codigo: String) async -> String? {
+        switch await modelo.agregarOrden(codigo: codigo, comprador: sesion.comprador) {
+        case .agregada(let eventoId):
+            Haptica.exito()
+            ruta = [.evento(eventoId)]
+            return nil
+        case .fallo(let mensaje):
+            Haptica.error()
+            return mensaje
         }
     }
 
@@ -107,11 +134,12 @@ struct BoletosView: View {
     private var cuerpo: some View {
         switch modelo.estado {
         case .inicial, .cargando:
-            EstadoCargandoView(texto: "Buscando tus boletos…")
+            CompradorEsqueletoBoletos()
         case .fallo(let mensaje, let sinSenal):
             EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
                 Task { await cargar(abrirOrden: false) }
             }
+            CompradorSinCuentaTarjeta { agregandoCodigo = true }
         case .listo(let carteras):
             if carteras.isEmpty {
                 EstadoVacioView(
@@ -122,6 +150,7 @@ struct BoletosView: View {
                     accionTitulo: "Ver cartelera",
                     accion: { nav.pestana = .inicio }
                 )
+                CompradorSinCuentaTarjeta { agregandoCodigo = true }
             } else {
                 listaDeEventos(carteras)
             }
@@ -144,6 +173,8 @@ struct BoletosView: View {
                     tarjetaDe(cartera, pasado: true)
                 }
             }
+            CompradorSinCuentaTarjeta { agregandoCodigo = true }
+                .padding(.top, Esp.s)
         }
     }
 
@@ -190,10 +221,15 @@ struct BoletosTarjetaEvento: View {
                             .lineLimit(1)
                     }
                 }
-                Insignia(
-                    texto: CompradorBoletosLogica.resumenCantidad(cartera),
-                    color: pasado ? ColorModulo.ambar : ColorModulo.oro
-                )
+                HStack(spacing: 6) {
+                    if !pasado, let dia = CompradorLogica.etiquetaDia(cartera.event.startsAt, ahora: Date()) {
+                        Insignia(texto: dia, color: ColorModulo.verde)
+                    }
+                    Insignia(
+                        texto: CompradorBoletosLogica.resumenCantidad(cartera),
+                        color: pasado ? ColorModulo.ambar : ColorModulo.oro
+                    )
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right")

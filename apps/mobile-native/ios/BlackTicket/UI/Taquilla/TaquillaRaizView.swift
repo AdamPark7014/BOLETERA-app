@@ -9,6 +9,8 @@ import SwiftUI
 struct TaquillaRaizView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
+    /// Teléfono horizontal: la barra de pestañas baja de alto para dejar sitio a la venta.
+    @Environment(\.verticalSizeClass) private var claseVertical
 
     @State private var seleccion = "vender"
     @State private var caja = TaquillaCaja()
@@ -27,12 +29,25 @@ struct TaquillaRaizView: View {
     ]
 
     var body: some View {
-        MarcoConBarra(items: items, seleccion: $seleccion, alto: 64, tamanoTexto: 14, tamanoIcono: 26) {
+        MarcoConBarra(
+            items: items,
+            seleccion: $seleccion,
+            alto: compacto ? 48 : 64,
+            tamanoTexto: compacto ? 12 : 14,
+            tamanoIcono: compacto ? 22 : 26
+        ) {
             contenido
         }
         .task(id: claveSesion) { configurar() }
-        .sheet(isPresented: abrirCajaPedida) { hojaAbrirCaja }
+        .sheet(isPresented: abrirCajaPedida, onDismiss: { avisarTurnoRetomado() }) { hojaAbrirCaja }
+        .sheet(item: retomadoPedido) { retomado in hojaRetomado(retomado) }
+        // «Cerrar ese turno y abrir uno nuevo»: se pasa a Corte, que abre el cierre.
+        .onChange(of: caja.cierreRetomadoPendiente) { _, pendiente in
+            if pendiente { seleccion = "corte" }
+        }
     }
+
+    private var compacto: Bool { return claseVertical == .compact }
 
     // MARK: Contenido
 
@@ -43,7 +58,7 @@ struct TaquillaRaizView: View {
         } else {
             switch seleccion {
             case "entregar":
-                TaquillaEntregarView(caja: caja, modelo: entregar)
+                TaquillaEntregarView(caja: caja, modelo: entregar, tituloFuncion: vender.funcion?.titulo)
             case "corte":
                 TaquillaCorteView(caja: caja, modelo: corte)
             case "perfil":
@@ -54,11 +69,24 @@ struct TaquillaRaizView: View {
         }
     }
 
+    /// Perfil de la taquilla: quién es, las cifras del turno (ventas, vendido y efectivo en caja) y los ajustes
+    /// de sonido y vibración.
     private var perfil: some View {
         NavigationStack {
-            PerfilEquipoView(escala: 1.15)
-                .background(piel.fondo.ignoresSafeArea())
-                .toolbar(.hidden, for: .navigationBar)
+            PerfilEquipoView(
+                escala: 1.15,
+                cifras: TaquillaPerfilLogica.cifras(
+                    resumen: corte.estado.valor,
+                    inicio: caja.inicioDelTurno,
+                    hayTurno: caja.abierta
+                ),
+                extra: { AjustesEquipoView() }
+            )
+            .background(piel.fondo.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .task(id: caja.turno?.sessionId ?? "") {
+            if caja.abierta { await corte.cargar() }
         }
     }
 
@@ -90,6 +118,32 @@ struct TaquillaRaizView: View {
 
     private var hojaAbrirCaja: some View {
         TaquillaAbrirCajaView(caja: caja)
+            .taquillaHoja(piel)
+    }
+
+    // MARK: Turno retomado
+
+    private var retomadoPedido: Binding<TaquillaRetomado?> {
+        return Binding<TaquillaRetomado?>(
+            get: { caja.retomado },
+            set: { nuevo in
+                // Cerrar la hoja con el dedo es «seguir con este turno».
+                if nuevo == nil { caja.seguirConTurnoRetomado() }
+            }
+        )
+    }
+
+    /// Cuando la hoja de abrir caja ya se fue, avisa si el turno era uno que ya estaba abierto. Se espera un
+    /// momento porque dos hojas no se presentan a la vez.
+    private func avisarTurnoRetomado() {
+        Task {
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            caja.mostrarRetomadoSiHay()
+        }
+    }
+
+    private func hojaRetomado(_ retomado: TaquillaRetomado) -> some View {
+        TaquillaRetomadoHoja(caja: caja, retomado: retomado)
             .taquillaHoja(piel)
     }
 }

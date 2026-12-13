@@ -228,10 +228,11 @@ enum AdminEtiquetas {
 
 enum AdminFormato {
 
-    /// Importe en pesos. Si la orden viene en otra moneda se avisa con su código («$120.00 USD»).
+    /// Importe en pesos con UNA sola regla (`Formato.pesos`): «$1,600» si son pesos exactos y «$1,234.50» si lleva
+    /// centavos, igual en la lista y en el detalle. Si la orden viene en otra moneda se avisa con su código.
     /// OJO: el API manda PESOS (columnas `Decimal(12,2)`), nunca centavos.
     static func importe(_ valor: Double, moneda: String?, centavos: Bool = true) -> String {
-        let texto = Formato.moneda(valor, centavos: centavos)
+        let texto = Formato.pesos(valor)
         guard let m = moneda?.trimmingCharacters(in: .whitespaces).uppercased(), !m.isEmpty, m != "MXN" else {
             return texto
         }
@@ -256,9 +257,15 @@ enum AdminFormato {
         cantidad == 1 ? "1 boleto" : "\(Formato.entero(cantidad)) boletos"
     }
 
-    /// Fracción 0 a 1 como porcentaje entero: 0.4 -> «40 %».
+    /// Fracción 0 a 1 como porcentaje entero: 0.4 -> «40 %». Pasa por `Formato.pct`, la única función de
+    /// porcentaje de la app, para que una misma cifra no salga 43 % aquí y 44 % en otra pestaña.
     static func fraccion(_ valor: Double) -> String {
-        Formato.porcentaje(valor * 100, decimales: 0)
+        Formato.pctTexto(Formato.pct(valor * 100))
+    }
+
+    /// Porcentaje 0 a 100 (ya calculado) como «43 %»; la misma regla de redondeo.
+    static func porcentaje(_ valor: Double) -> String {
+        Formato.pctTexto(Formato.pct(valor))
     }
 
     /// «sáb 12 dic · 9:41 p. m.» en hora de México; `nil` si la fecha falta o no se entiende
@@ -346,12 +353,18 @@ enum AdminConsultas {
         ["from": Formato.iso(ahora.addingTimeInterval(-30 * 24 * 3600))]
     }
 
-    /// Página de órdenes. El servicio (`admin.service.ts:327`) acepta `search`, `status`,
-    /// `cursor` y `limit`; el controlador de hoy no los reenvía (ver reporte).
-    static func ordenes(consulta: AdminOrdenesConsulta, cursor: String?, limite: Int = 50) -> [String: String?] {
+    /// Página de órdenes (`admin.controller.ts:51`): `search`, `status`, `channel`, `eventId`, `offerId`, `from`
+    /// (las 00:00 de México del primer día, en UTC), `cursor` y `limit`.
+    static func ordenes(
+        consulta: AdminOrdenesConsulta, cursor: String?, limite: Int = 50, ahora: Date = Date()
+    ) -> [String: String?] {
         var q: [String: String?] = ["limit": String(limite)]
         if !consulta.texto.isEmpty { q["search"] = consulta.texto }
         if let estado = consulta.filtro.estadoApi { q["status"] = estado }
+        if let canal = consulta.canal, !canal.isEmpty { q["channel"] = canal }
+        if let evento = consulta.evento { q["eventId"] = evento.id }
+        if let zona = consulta.zona { q["offerId"] = zona.id }
+        if let desde = consulta.rango.desde(ahora: ahora) { q["from"] = Formato.iso(desde) }
         if let cursor, !cursor.isEmpty { q["cursor"] = cursor }
         return q
     }

@@ -6,8 +6,9 @@ import UIKit
 /// Estado compartido de la PUERTA: la función elegida y el modo (Entrada/Salida) valen para las tres
 /// pestañas (Escanear, En vivo y Buscar). Vive arriba de ellas, así cambiar de pestaña no pierde nada.
 ///
-/// El API decide si un boleto pasa; este modelo solo manda la lectura, espera la respuesta y la enseña.
-/// Un PASE nunca sale sin respuesta del servidor.
+/// El API decide si un boleto pasa; este modelo solo manda la lectura, espera la respuesta y la enseña. Un PASE
+/// nunca sale sin respuesta del servidor, salvo sin señal: ahí se valida con la lista descargada en el teléfono
+/// (`MotorSinRedPuerta`) y el escaneo queda en una cola que se manda en cuanto vuelve la señal.
 @MainActor
 @Observable
 final class PuertaModelo {
@@ -20,13 +21,38 @@ final class PuertaModelo {
     var avisoFunciones: String?
     private(set) var eventoId: String?
     private(set) var modo: ModoPuerta = .entrada
-    var mostrandoFunciones = false
+    /// La hoja «¿Cambiar de función?» está abierta: la cámara se pausa.
+    var confirmandoCambioFuncion = false
+    /// La hoja de los últimos 20 escaneos está abierta: la cámara se pausa.
+    var mostrandoHistorial = false
 
     // MARK: Escaneo
 
     /// Hay una lectura en el servidor. Mientras tanto el lector se pausa.
     var validando = false
     private(set) var veredicto: VeredictoPuerta?
+    /// Los últimos 20 escaneos, el más nuevo primero.
+    private(set) var historial = HistorialPuerta()
+    /// Cifras de esta sesión para el Perfil.
+    private(set) var resumen = ResumenSesionPuerta()
+
+    // MARK: Sin señal
+
+    /// La red del teléfono (la avisa `MonitorRedPuerta`). Sin red se valida en el teléfono si hay lista.
+    private(set) var hayRed = true
+    private(set) var lista: EstadoListaPuerta = .sinDescargar
+    /// Escaneos hechos sin señal que todavía no llegan al servidor.
+    private(set) var pendientes = 0
+    private(set) var conflictos: [ConflictoSync] = []
+    private(set) var sincronizando = false
+
+    /// Lo que dice la banda de estado de arriba; `nil` = nada que decir.
+    var banda: BandaSinRedPuerta? {
+        BandaSinRedPuerta.para(
+            hayRed: hayRed, lista: lista, sincronizando: sincronizando,
+            pendientes: pendientes, conflictos: conflictos.count
+        )
+    }
 
     // MARK: En vivo
 
@@ -52,6 +78,8 @@ final class PuertaModelo {
     @ObservationIgnored private var antirrebote = AntirrebotePuerta()
     @ObservationIgnored private var contadorVeredictos = 0
     @ObservationIgnored private var contadorBusquedas = 0
+    @ObservationIgnored private var motor: MotorSinRedPuerta?
+    @ObservationIgnored private var trabajoDeLista: Task<Void, Never>?
 
     // MARK: Arranque
 
@@ -70,6 +98,7 @@ final class PuertaModelo {
         self.eventoId = guardado.eventoElegido
         self.modo = guardado.modo
         self.configurado = true
+        if let id = guardado.eventoElegido { prepararSinRed(id) }
     }
 
     // MARK: Funciones
@@ -118,7 +147,22 @@ final class PuertaModelo {
         veredicto = nil
         contadorBusquedas += 1
         antirrebote.olvidar()
-        mostrandoFunciones = false
+        confirmandoCambioFuncion = false
+        // Lo de la función anterior se suelta: la lista, la cola y los conflictos son de cada función.
+        trabajoDeLista?.cancel()
+        trabajoDeLista = nil
+        motor = nil
+        lista = .sinDescargar
+        pendientes = 0
+        conflictos = []
+        sincronizando = false
+        if let id = id { prepararSinRed(id) }
+    }
+
+    /// «Sí, cambiar de función»: se confirmó y se vuelve a la lista de funciones.
+    func confirmarCambioDeFuncion() {
+        confirmandoCambioFuncion = false
+        elegirFuncion(nil)
     }
 
     func cambiarModo(_ nuevo: ModoPuerta) {
@@ -146,28 +190,73 @@ final class PuertaModelo {
         let modoActual = modo
         let usuario = usuarioId
         Task {
-            let resultado = await puertaApi.escanear(qr: limpio, eventId: evento, modo: modoActual, usuarioId: usuario)
-            self.terminarEscaneo(resultado, evento: evento)
+            var resultado: ResultadoPuerta
+            var enElTelefono: ValidacionLocal?
+            if !self.hayRed, let l = self.validarEnElTelefono(limpio, modo: modoActual, evento: evento) {
+                // Sin señal y con la lista en el teléfono: se valida ahí mismo, sin esperar a que se acabe el tiempo.
+                enElTelefono = l
+                resultado = l.resultado
+            } else {
+                resultado = await puertaApi.escanear(qr: limpio, eventId: evento, modo: modoActual, usuarioId: usuario)
+                if case .aviso(let aviso) = resultado, aviso.tipo == .sinSenal,
+                   let l = self.validarEnElTelefono(limpio, modo: modoActual, evento: evento) {
+                    // La señal cayó a medio escaneo: se sigue con la lista del teléfono.
+                    enElTelefono = l
+                    resultado = l.resultado
+                }
+            }
+            self.terminarEscaneo(resultado, evento: evento, enElTelefono: enElTelefono)
         }
         return true
     }
 
-    private func terminarEscaneo(_ resultado: ResultadoPuerta, evento: String) {
+    private func terminarEscaneo(_ resultado: ResultadoPuerta, evento: String, enElTelefono: ValidacionLocal?) {
         validando = false
         // Si falló la señal el boleto no se marcó: se puede volver a leer de inmediato.
         if case .aviso = resultado { antirrebote.olvidar() }
         // Si cambió de función mientras se validaba, el veredicto se enseña igual (el servidor ya lo marcó),
         // pero el aforo de la función nueva no se toca.
-        mostrar(resultado, ajustaAforo: evento == eventoId)
+        mostrar(
+            resultado,
+            ajustaAforo: evento == eventoId,
+            validadoEnTelefono: enElTelefono != nil,
+            firmaVerificada: enElTelefono?.firmaVerificada ?? false
+        )
     }
 
-    /// Enseña el veredicto, ajusta el aforo y vibra distinto según el resultado.
-    private func mostrar(_ resultado: ResultadoPuerta, ajustaAforo: Bool = true) {
+    /// Valida con la lista del teléfono y, si el boleto pasó, lo deja en la cola. `nil` si no hay lista de ESTA función.
+    private func validarEnElTelefono(_ texto: String, modo: ModoPuerta, evento: String) -> ValidacionLocal? {
+        guard evento == eventoId, let motor = motor, motor.eventId == evento else { return nil }
+        guard let resultado = motor.validar(texto, modo: modo, ahoraMs: PuertaSinRed.ahoraMs()) else { return nil }
+        if resultado.escaneo != nil { pendientes += 1 }
+        return resultado
+    }
+
+    /// Enseña el veredicto, ajusta el aforo y las cifras, lo anota en el historial y suena y vibra distinto.
+    private func mostrar(
+        _ resultado: ResultadoPuerta,
+        ajustaAforo: Bool = true,
+        validadoEnTelefono: Bool = false,
+        firmaVerificada: Bool = false
+    ) {
         if ajustaAforo, case .pase(let accion, _) = resultado { ajustarDentro(accion) }
+        resumen.contar(resultado)
         contadorVeredictos += 1
-        veredicto = VeredictoPuerta(id: contadorVeredictos, resultado: resultado)
-        vibrar(resultado)
-        UIAccessibility.post(notification: .announcement, argument: resultado.textoParaVoz)
+        let nuevo = VeredictoPuerta(
+            id: contadorVeredictos,
+            resultado: resultado,
+            validadoEnTelefono: validadoEnTelefono,
+            firmaVerificada: firmaVerificada
+        )
+        veredicto = nuevo
+        historial.agregar(RegistroEscaneoPuerta(
+            id: nuevo.id,
+            ms: PuertaSinRed.ahoraMs(),
+            resultado: resultado,
+            sinRed: nuevo.sinRed
+        ))
+        retroalimentar(resultado)
+        UIAccessibility.post(notification: .announcement, argument: nuevo.textoParaVoz)
     }
 
     func descartar(_ id: Int) {
@@ -182,22 +271,63 @@ final class PuertaModelo {
         }
     }
 
-    /// Pase: un toque de éxito. Rechazo: tres golpes y error. Reingreso: aviso. Falla de red: dos golpes medios.
-    private func vibrar(_ resultado: ResultadoPuerta) {
+    /// Un sonido y una vibración distintos por resultado: se reconocen sin mirar la pantalla. Respetan los
+    /// interruptores del equipo (sonido y vibración).
+    private func retroalimentar(_ resultado: ResultadoPuerta) {
         switch resultado {
-        case .pase(let accion, _):
-            if accion == .reingreso {
-                Haptica.aviso()
-            } else {
-                Haptica.exito()
-            }
+        case .pase:
+            Retroalimentacion.sonar(.pase)
+            Retroalimentacion.vibrar(.pase)
         case .rechazo:
-            Haptica.golpes(3)
-            Haptica.error()
+            Retroalimentacion.sonar(.rechazo)
+            Retroalimentacion.vibrar(.rechazo)
         case .aviso:
-            Haptica.golpes(2, estilo: .medium)
+            Retroalimentacion.sonar(.aviso)
+            Retroalimentacion.vibrar(.aviso)
         }
     }
+
+    #if DEBUG
+    /// SOLO EN LA VERSIÓN DE PRUEBAS: «demo:pase», «demo:rechazo», «demo:aviso» y «demo:sinred» enseñan cada
+    /// veredicto sin cámara. Cualquier otro texto no se atiende aquí (la pantalla lo manda como un QR leído).
+    /// En una versión de tienda este método no existe.
+    @discardableResult
+    func leidoDeDemostracion(_ texto: String) -> Bool {
+        let t = texto.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard t.hasPrefix("demo:") else { return false }
+        let resultado: ResultadoPuerta
+        var enTelefono = false
+        switch String(t.dropFirst(5)) {
+        case "pase":
+            resultado = .pase(.entrada, PuertaBoleto(
+                codigo: "BT-7K2M9", seccion: "Cielo 301", fila: "C", asiento: "14",
+                funcion: "Final Regional", titular: "Ana López Pérez", tipo: "General",
+                tipoComprador: nil, nota: "Credencial INAPAM vigente"
+            ))
+        case "rechazo":
+            resultado = .rechazo(RechazoPuerta(
+                titulo: "YA ENTRÓ",
+                detalle: "Este boleto ya se escaneó a las 9:41 p. m. (hace 4 min).",
+                consejo: "Posible reventa o copia. Habla con la persona o llama a supervisión.",
+                codigoBoleto: "BT-7K2M9",
+                yaEntro: true
+            ))
+        case "aviso":
+            resultado = .aviso(AvisoPuerta(
+                titulo: "SIN SEÑAL",
+                detalle: "No se pudo validar el boleto. No se marcó. Vuelve a escanear.",
+                tipo: .sinSenal
+            ))
+        case "sinred":
+            resultado = .pase(.entrada, PuertaBoleto(codigo: "cm4x9k2p7"))
+            enTelefono = true
+        default:
+            return false
+        }
+        mostrar(resultado, validadoEnTelefono: enTelefono)
+        return true
+    }
+    #endif
 
     // MARK: En vivo
 
@@ -219,6 +349,130 @@ final class PuertaModelo {
                 avisoEnVivo = mensajeDe(error)
             }
         }
+    }
+
+    // MARK: Sin señal
+
+    /// Carga lo que ya hay en el teléfono para esa función y, con señal, manda la cola y trae la lista al día.
+    private func prepararSinRed(_ evento: String) {
+        trabajoDeLista?.cancel()
+        let carpeta = AlmacenSinRed.carpetaDe(usuarioId: usuarioId, eventId: evento)
+        let nuevo = MotorSinRedPuerta(eventId: evento, almacen: AlmacenSinRed(carpeta: carpeta))
+        motor = nuevo
+        trabajoDeLista = Task {
+            let disco = await nuevo.cargarDeDisco()
+            guard self.motor === nuevo else { return }
+            if let m = disco.meta { self.lista = .lista(m) }
+            self.pendientes = disco.pendientes
+            self.conflictos = disco.conflictos
+            if self.hayRed {
+                await self.sincronizarCola(nuevo)
+                await self.actualizarLista(nuevo, forzar: false)
+            }
+        }
+    }
+
+    /// El monitor de red avisa cuando la señal sube o baja. Al volver la señal se manda la cola y se refresca la lista.
+    func cambioDeRed(_ hay: Bool) {
+        let antes = hayRed
+        hayRed = hay
+        // Si la app abrió sin señal, las funciones no llegaron: se piden de nuevo al volver la red.
+        if hay, !antes, funciones.valor == nil {
+            Task { await self.cargarFunciones() }
+        }
+        guard hay, !antes, let actual = motor else { return }
+        trabajoDeLista?.cancel()
+        trabajoDeLista = Task {
+            await self.sincronizarCola(actual)
+            await self.actualizarLista(actual, forzar: false)
+        }
+    }
+
+    /// Botón «Sincronizar» de la banda: manda la cola y baja la lista de nuevo.
+    func actualizarListaAhora() {
+        guard hayRed, let actual = motor else { return }
+        trabajoDeLista?.cancel()
+        trabajoDeLista = Task {
+            await self.sincronizarCola(actual)
+            await self.actualizarLista(actual, forzar: true)
+        }
+    }
+
+    /// Si quedaron escaneos hechos con la señal rota (la red decía que sí, el servidor no contestaba), se vuelven a
+    /// intentar solos mientras la pantalla de escanear se ve.
+    func sincronizarSiHaceFalta() async {
+        guard hayRed, pendientes > 0, !sincronizando, let actual = motor else { return }
+        await sincronizarCola(actual)
+    }
+
+    func descartarConflictos() {
+        conflictos = []
+        motor?.descartarConflictos()
+    }
+
+    /// Descarga la lista de la función (varias páginas) y la guarda. La que ya está se conserva si falla.
+    private func actualizarLista(_ delMotor: MotorSinRedPuerta, forzar: Bool) async {
+        guard let puertaApi = puertaApi, motor === delMotor else { return }
+        let evento = delMotor.eventId
+        let actual = delMotor.meta
+        // Una lista de menos de 20 minutos no se vuelve a bajar al cambiar de pestaña o de señal.
+        if !forzar, let m = actual, PuertaSinRed.ahoraMs() - m.descargadoMs < PuertaSinRed.vigenciaListaMs { return }
+        // Lo escaneado sin señal debe haber llegado al servidor antes de reemplazar la lista.
+        if pendientes > 0 { return }
+        lista = .descargando(cargados: 0)
+        do {
+            var todas: [EntradaManifiesto] = []
+            var cursor: String?
+            var emitido: String?
+            var completa = false
+            for _ in 0..<60 {
+                let pagina = try await puertaApi.paginaDeLista(eventId: evento, cursor: cursor)
+                try Task.checkCancellation()
+                todas.append(contentsOf: pagina.entradas)
+                emitido = pagina.emitido ?? emitido
+                lista = .descargando(cargados: todas.count)
+                cursor = pagina.siguiente
+                if cursor == nil {
+                    completa = true
+                    break
+                }
+            }
+            let meta = MetaManifiesto(
+                eventId: evento, emitido: emitido, descargadoMs: PuertaSinRed.ahoraMs(),
+                total: todas.count, completo: completa
+            )
+            try await delMotor.instalarLista(todas, meta: meta)
+            if motor === delMotor { lista = .lista(meta) }
+        } catch {
+            guard motor === delMotor else { return }
+            if Task.isCancelled || esCancelacion(error) {
+                // Otra vuelta tomó el relevo: se deja lo que había.
+                lista = actual.map { (m: MetaManifiesto) -> EstadoListaPuerta in .lista(m) } ?? .sinDescargar
+                return
+            }
+            if let m = actual, delMotor.tieneLista {
+                lista = .lista(m)
+            } else {
+                lista = .falla(mensaje: mensajeDe(error), meta: actual)
+            }
+        }
+    }
+
+    /// Manda al servidor lo escaneado sin señal. Si falla, la cola queda como estaba.
+    private func sincronizarCola(_ delMotor: MotorSinRedPuerta) async {
+        guard let puertaApi = puertaApi, motor === delMotor, !sincronizando else { return }
+        if delMotor.pendientes() == 0 {
+            pendientes = 0
+            return
+        }
+        sincronizando = true
+        let resumenSync = await delMotor.sincronizar { (lote: [EscaneoLocal]) async throws -> ResultadoSync in
+            try await puertaApi.sincronizar(lote: lote)
+        }
+        sincronizando = false
+        guard motor === delMotor else { return }
+        pendientes = resumenSync.pendientes
+        if !resumenSync.conflictos.isEmpty { conflictos = delMotor.conflictos() }
     }
 
     // MARK: Buscar
@@ -261,7 +515,7 @@ final class PuertaModelo {
         errorAdmision = nil
     }
 
-    /// «Dejar pasar» (o «Registrar salida») tras escribir el nombre del titular.
+    /// «Dejar pasar» (o «Registrar salida») con el nombre del titular ya confirmado contra su identificación.
     func admitir(nombre: String) async {
         guard let puertaApi = puertaApi, let evento = eventoId, let boleto = porAdmitir else { return }
         let limpio = nombre.trimmingCharacters(in: .whitespacesAndNewlines)

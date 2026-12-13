@@ -28,6 +28,21 @@ struct PuertaApi {
         }
     }
 
+    /// Una página de la lista de boletos de la función para validar sin señal (hasta 2,000 por página).
+    func paginaDeLista(eventId: String, cursor: String?) async throws -> PaginaManifiesto {
+        var consulta: [String: String?] = ["limit": "2000"]
+        if let c = cursor, !c.isEmpty { consulta["cursor"] = c }
+        let datos = try await api.get(CuerpoPuerta.rutaLista(eventId), consulta: consulta)
+        return try PuertaSinRed.pagina(deJson: datos)
+    }
+
+    /// Manda al servidor lo escaneado sin señal. Un lote por llamada (máximo 500).
+    func sincronizar(lote: [EscaneoLocal]) async throws -> ResultadoSync {
+        let cuerpo = PuertaSinRed.cuerpoDeSincronizacion(lote)
+        let datos = try await api.post(CuerpoPuerta.rutaSincronia, json: cuerpo)
+        return try PuertaSinRed.resultadoSync(deJson: datos)
+    }
+
     /// `GET access/events/:id/live`.
     func enVivo(eventId: String) async throws -> PuertaEnVivo {
         try await api.get(CuerpoPuerta.rutaEnVivo(eventId), como: PuertaEnVivo.self)

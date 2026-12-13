@@ -67,7 +67,14 @@ struct ArtistaView: View {
     private var cuerpo: some View {
         switch modelo.estado {
         case .inicial, .cargando:
-            EstadoCargandoView(texto: "Cargando al artista…")
+            VStack(alignment: .leading, spacing: Esp.m) {
+                Esqueleto(ancho: nil, alto: 220, radio: Radio.tarjeta)
+                Esqueleto(ancho: 200, alto: 28, radio: 8)
+                Esqueleto(ancho: nil, alto: 14, radio: 6)
+                Esqueleto(ancho: nil, alto: 14, radio: 6)
+                EsqueletoLista(filas: 2, alto: 96)
+            }
+            .accessibilityLabel("Cargando al artista")
         case .fallo(let mensaje, let sinSenal):
             EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
                 Task { await modelo.cargar(slug: slug, api: sesion.comprador) }

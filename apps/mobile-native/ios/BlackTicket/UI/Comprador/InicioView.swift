@@ -1,8 +1,9 @@
 import Observation
 import SwiftUI
 
-/// Cartelera del comprador: el evento destacado, filtros por categoría y la lista de eventos.
-/// Datos: `GET discovery/events` (público). Sin señal con lista previa: se queda la lista y un aviso.
+/// Cartelera del comprador: saludo, «Tu boleto de hoy», filtros, destacados con su etiqueta de urgencia y carriles.
+/// Datos: `GET discovery/events` (público) y, para «Tu boleto de hoy», la cartera de la cuenta.
+/// Sin señal con lista previa: se queda la lista y un aviso.
 @MainActor
 @Observable
 final class InicioModelo {
@@ -10,9 +11,8 @@ final class InicioModelo {
     private(set) var estado: EstadoCarga<[EventoCatalogo]> = .inicial
     /// Aviso cuando falló un refresco pero ya había lista en pantalla.
     private(set) var aviso: String?
-    /// Categoría elegida en los chips; nil = todo.
-    var categoria: String?
-
+    /// Lo que la persona eligió en los chips (esta semana, ciudad, categoría).
+    var filtro = CompradorFiltroInicio()
     @ObservationIgnored private var ultimaCarga: Date?
     @ObservationIgnored private var cargando = false
 
@@ -36,8 +36,11 @@ final class InicioModelo {
             estado = .listo(lista)
             aviso = nil
             ultimaCarga = Date()
-            if let elegida = categoria, !CarteleraLogica.categoriasPresentes(lista).contains(elegida) {
-                categoria = nil
+            if let elegida = filtro.categoria, !CarteleraLogica.categoriasPresentes(lista).contains(elegida) {
+                filtro.categoria = nil
+            }
+            if let ciudad = filtro.ciudad, !CompradorLogica.ciudadesPresentes(lista).contains(ciudad) {
+                filtro.ciudad = nil
             }
         } catch {
             if esCancelacion(error) { return }
@@ -56,6 +59,7 @@ final class InicioModelo {
 @MainActor
 struct InicioView: View {
     @Environment(SessionStore.self) private var sesion
+    @Environment(CompradorNavegacion.self) private var nav
     @Environment(\.piel) private var piel
     @State private var modelo = InicioModelo()
 
@@ -64,18 +68,26 @@ struct InicioView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    EncabezadoPantalla(titulo: "Cartelera", subtitulo: "Lo que viene, con boletos de verdad")
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    EncabezadoPantalla(
+                        titulo: CompradorLogica.saludo(sesion.usuario?.nombreCompleto),
+                        subtitulo: "Lo que viene, con boletos de verdad"
+                    )
                     if let aviso = modelo.aviso {
                         BannerAviso(texto: aviso, tipo: .aviso)
                     }
                     cuerpo
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
+                .padding(.horizontal, Esp.margen)
+                .padding(.top, Esp.s)
+                .padding(.bottom, Esp.xl)
+                .compradorAnchoLegible(840)
             }
-            .refreshable { await modelo.cargar(api: sesion.comprador) }
+            .scrollIndicators(.hidden)
+            .refreshable {
+                await modelo.cargar(api: sesion.comprador)
+                await nav.refrescarCuenta(api: sesion.comprador)
+            }
             .background(piel.fondo.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
@@ -85,11 +97,16 @@ struct InicioView: View {
         .task { await modelo.cargarSiHaceFalta(api: sesion.comprador) }
     }
 
+    /// Boletos vigentes de eventos de hoy, de la cartera que lee la raíz.
+    private var boletosDeHoy: [CompradorBoletoDeEvento] {
+        CompradorLogica.boletosDeHoy(nav.carteras, ahora: Date())
+    }
+
     @ViewBuilder
     private var cuerpo: some View {
         switch modelo.estado {
         case .inicial, .cargando:
-            EstadoCargandoView(texto: "Buscando eventos…")
+            CompradorEsqueletoInicio()
         case .fallo(let mensaje, let sinSenal):
             EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
                 Task { await modelo.cargar(api: sesion.comprador) }
@@ -105,40 +122,185 @@ struct InicioView: View {
                     accion: { Task { await modelo.cargar(api: sesion.comprador) } }
                 )
             } else {
-                InicioContenido(eventos: eventos, categoria: $modelo.categoria)
+                InicioContenido(
+                    eventos: eventos,
+                    filtro: $modelo.filtro,
+                    boletosDeHoy: boletosDeHoy,
+                    abrirBoletos: abrirBoletosDeHoy
+                )
             }
+        }
+    }
+
+    private func abrirBoletosDeHoy() {
+        if let evento = boletosDeHoy.first?.cartera.event {
+            nav.irABoletos(abrirEvento: evento.id)
+        } else {
+            nav.pestana = .boletos
         }
     }
 }
 
-/// Chips, evento destacado y lista, ya con eventos en mano.
+/// «Tu boleto de hoy», filtros, destacados y carriles, ya con eventos en mano.
 struct InicioContenido: View {
     @Environment(\.piel) private var piel
     let eventos: [EventoCatalogo]
-    @Binding var categoria: String?
+    @Binding var filtro: CompradorFiltroInicio
+    var boletosDeHoy: [CompradorBoletoDeEvento] = []
+    var abrirBoletos: () -> Void = {}
+    @State private var eligiendoCiudad = false
 
     var body: some View {
+        let ahora = Date()
         let categorias: [String] = CarteleraLogica.categoriasPresentes(eventos)
-        let filtrados: [EventoCatalogo] = CarteleraLogica.filtrar(eventos, categoria: categoria)
-        let destacado: EventoCatalogo? = CarteleraLogica.destacado(filtrados)
-        let resto: [EventoCatalogo] = CarteleraLogica.sinDestacado(filtrados, destacado: destacado)
+        let ciudades: [String] = CompradorLogica.ciudadesPresentes(eventos)
 
-        VStack(alignment: .leading, spacing: 16) {
-            if categorias.count > 1 {
-                CarteleraChips(categorias: categorias, seleccion: $categoria)
+        VStack(alignment: .leading, spacing: Esp.m) {
+            if !boletosDeHoy.isEmpty {
+                CompradorBoletoDeHoyTarjeta(boletos: boletosDeHoy, accion: abrirBoletos)
             }
-            if let destacado {
-                NavigationLink(value: CarteleraDestino.evento(destacado.slug)) {
-                    CarteleraDestacado(evento: destacado)
+            chips(categorias: categorias, ciudades: ciudades)
+            if filtro.hayFiltros {
+                resultados(ahora: ahora)
+            } else {
+                portada(ahora: ahora)
+            }
+        }
+        .hojaEleccion(
+            $eligiendoCiudad,
+            titulo: "Ciudad",
+            opciones: opcionesDeCiudad(ciudades)
+        ) { (opcion: OpcionHoja) in
+            filtro.ciudad = opcion.clave == claveTodas ? nil : opcion.clave
+        }
+        .sensoryFeedback(.selection, trigger: filtro)
+    }
+
+    // MARK: Filtros
+
+    private let claveTodas = "__todas__"
+
+    private func opcionesDeCiudad(_ ciudades: [String]) -> [OpcionHoja] {
+        var opciones: [OpcionHoja] = [
+            OpcionHoja(clave: claveTodas, titulo: "Todas las ciudades", elegida: filtro.ciudad == nil),
+        ]
+        for ciudad in ciudades {
+            opciones.append(
+                OpcionHoja(clave: ciudad, titulo: ciudad, elegida: CompradorLogica.mismaCiudad(filtro.ciudad, ciudad))
+            )
+        }
+        return opciones
+    }
+
+    private func chips(categorias: [String], ciudades: [String]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Esp.s) {
+                ChipBT(titulo: "Todo", icono: "square.grid.2x2.fill", elegido: !filtro.hayFiltros) {
+                    filtro = CompradorFiltroInicio()
                 }
-                .buttonStyle(EstiloPresionado())
+                ChipBT(titulo: "Esta semana", icono: "calendar", elegido: filtro.estaSemana) {
+                    filtro.estaSemana.toggle()
+                }
+                if ciudades.count > 1 {
+                    ChipBT(titulo: filtro.ciudad ?? "Ciudad", icono: "mappin.and.ellipse", elegido: filtro.ciudad != nil) {
+                        eligiendoCiudad = true
+                    }
+                }
+                if categorias.count > 1 {
+                    ForEach(categorias, id: \.self) { (clave: String) in
+                        ChipBT(
+                            titulo: CategoriaEvento.nombre(clave),
+                            icono: CategoriaEvento.icono(clave),
+                            elegido: filtro.categoria == clave
+                        ) {
+                            filtro.categoria = filtro.categoria == clave ? nil : clave
+                        }
+                    }
+                }
             }
-            if !resto.isEmpty {
-                Text("Próximos eventos".uppercased())
-                    .font(Tipografia.titulo(22))
-                    .foregroundStyle(piel.tinta)
-                    .accessibilityAddTraits(.isHeader)
-                CarteleraLista(eventos: resto)
+            .padding(.vertical, 2)
+        }
+    }
+
+    // MARK: Con filtros
+
+    @ViewBuilder
+    private func resultados(ahora: Date) -> some View {
+        let filtrados: [EventoCatalogo] = CompradorLogica.filtrarInicio(eventos, filtro, ahora: ahora)
+        Text(CompradorLogica.tituloLista(filtro).uppercased())
+            .font(Tipografia.titulo(22))
+            .foregroundStyle(piel.tinta)
+            .accessibilityAddTraits(.isHeader)
+        if filtrados.isEmpty {
+            EstadoVacioView(
+                icono: "line.3.horizontal.decrease.circle",
+                titulo: "No hay eventos con esos filtros",
+                detalle: "Prueba con otra ciudad o categoría.",
+                color: ColorModulo.oro,
+                accionTitulo: "Quitar filtros",
+                accion: { filtro = CompradorFiltroInicio() }
+            )
+        } else {
+            CarteleraLista(eventos: filtrados)
+        }
+    }
+
+    // MARK: Portada
+
+    @ViewBuilder
+    private func portada(ahora: Date) -> some View {
+        let destacados: [EventoCatalogo] = CompradorLogica.elegirDestacados(eventos)
+        let carriles: [CompradorCarril] = CompradorLogica.armarCarriles(
+            eventos, ahora: ahora, yaMostrados: Set(destacados.map { (e: EventoCatalogo) -> String in e.id })
+        )
+        carrusel(destacados, ahora: ahora)
+        ForEach(carriles) { (carril: CompradorCarril) in
+            carrilVista(carril)
+        }
+    }
+
+    private func carrusel(_ destacados: [EventoCatalogo], ahora: Date) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: Esp.m) {
+                ForEach(destacados) { (evento: EventoCatalogo) in
+                    NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
+                        CarteleraDestacado(
+                            evento: evento,
+                            etiqueta: CompradorLogica.etiquetaUrgencia(evento, ahora: ahora)
+                        )
+                    }
+                    .buttonStyle(EstiloPresionado())
+                    .containerRelativeFrame(.horizontal) { (ancho: CGFloat, _: Axis) -> CGFloat in
+                        destacados.count > 1 ? ancho * 0.88 : ancho
+                    }
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+    }
+
+    /// «Más para ti» y «Próximos eventos» son una lista; el resto, filas de tarjetas que se deslizan de lado.
+    @ViewBuilder
+    private func carrilVista(_ carril: CompradorCarril) -> some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            Text(carril.titulo.uppercased())
+                .font(Tipografia.titulo(22))
+                .foregroundStyle(piel.tinta)
+                .accessibilityAddTraits(.isHeader)
+            if carril.clave == "mas" {
+                CarteleraLista(eventos: carril.eventos)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: Esp.m) {
+                        ForEach(carril.eventos) { (evento: EventoCatalogo) in
+                            NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
+                                CarteleraTarjetaCompacta(evento: evento)
+                            }
+                            .buttonStyle(EstiloPresionado())
+                        }
+                    }
+                }
             }
         }
     }

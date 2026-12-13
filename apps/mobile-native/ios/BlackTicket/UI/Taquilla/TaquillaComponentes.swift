@@ -175,16 +175,18 @@ struct TaquillaFilaDato: View {
     let titulo: String
     let valor: String
     var resaltar = false
+    /// Para llamar la atención sobre una cifra (los retiros van en ámbar); `nil` usa la tinta de la piel.
+    var color: Color? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(titulo)
                 .font(Tipografia.texto(17, resaltar ? .bold : .regular))
-                .foregroundStyle(resaltar ? piel.tinta : piel.tintaSuave)
+                .foregroundStyle(color ?? (resaltar ? piel.tinta : piel.tintaSuave))
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(valor)
                 .font(Tipografia.cifra(resaltar ? 24 : 20, .semibold))
-                .foregroundStyle(piel.tinta)
+                .foregroundStyle(color ?? piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
@@ -204,17 +206,22 @@ struct TaquillaContador: View {
     var lado: CGFloat = 64
     var tamanoCifra: CGFloat = 44
     var nombre = "Cantidad"
+    /// Separación entre los botones y la cifra; en la barra de cobro se achica.
+    var espacio: CGFloat = 12
+    var anchoCifra: CGFloat = 64
     let cambiar: (Int) -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: espacio) {
             boton(icono: "minus", etiqueta: "Quitar uno", habilitado: valor > minimo) {
                 cambiar(valor - 1)
             }
             Text("\(valor)")
                 .font(Tipografia.cifra(tamanoCifra))
                 .foregroundStyle(piel.tinta)
-                .frame(minWidth: 64)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(minWidth: anchoCifra)
                 .accessibilityLabel("\(nombre): \(valor)")
             boton(icono: "plus", etiqueta: "Agregar uno", habilitado: valor < maximo) {
                 cambiar(valor + 1)
@@ -328,5 +335,54 @@ struct TaquillaFicha: View {
         .buttonStyle(EstiloPresionado())
         .accessibilityLabel(titulo)
         .accessibilityAddTraits(activa ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
+    }
+}
+
+// MARK: Forma de pago
+
+/// Efectivo | Tarjeta | Mixto en una sola tira de 52 pt. La elegida va con el acento de la piel.
+@MainActor
+struct TaquillaSelectorMetodo: View {
+    @Environment(\.piel) private var piel
+    let opciones: [TaquillaMetodoPago]
+    let seleccion: TaquillaMetodoPago
+    var bloqueado = false
+    let elegir: (TaquillaMetodoPago) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(opciones) { metodo in
+                segmento(metodo)
+            }
+        }
+        .padding(4)
+        .background(piel.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(piel.borde, lineWidth: 1)
+        )
+        .sensoryFeedback(.selection, trigger: seleccion)
+    }
+
+    private func segmento(_ metodo: TaquillaMetodoPago) -> some View {
+        let activo = metodo == seleccion
+        return Button {
+            elegir(metodo)
+        } label: {
+            Text(metodo.etiqueta)
+                .font(Tipografia.texto(16, .bold))
+                .foregroundStyle(activo ? piel.sobreAcento : piel.tinta)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(
+                    activo ? piel.acento : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                )
+                .opacity(bloqueado && !activo ? 0.45 : 1)
+        }
+        .buttonStyle(EstiloPresionado())
+        .disabled(bloqueado)
+        .accessibilityLabel(metodo.etiqueta)
+        .accessibilityAddTraits(activo ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
     }
 }

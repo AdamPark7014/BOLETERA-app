@@ -48,15 +48,17 @@ struct ReventaView: View {
     let tituloEvento: String?
 
     @State private var modelo = ReventaModelo()
-    @State private var pestana: ReventaPestana = .comprar
+    @State private var pestana: ReventaPestana
     @State private var hoja: ReventaHoja?
     @State private var porQuitar: ReventaMiVenta?
     @State private var pagoCompletado = false
     @State private var ordenPagada: String?
 
-    init(eventId: String? = nil, tituloEvento: String? = nil) {
+    /// `pestanaInicial` deja abrir directo en «Mis ventas» (desde el Perfil).
+    init(eventId: String? = nil, tituloEvento: String? = nil, pestanaInicial: ReventaPestana = .comprar) {
         self.eventId = eventId
         self.tituloEvento = tituloEvento
+        _pestana = State(initialValue: pestanaInicial)
     }
 
     private var subtitulo: String {
@@ -76,9 +78,10 @@ struct ReventaView: View {
                 }
                 contenido
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 28)
+            .padding(.horizontal, Esp.margen)
+            .padding(.top, Esp.mini)
+            .padding(.bottom, Esp.xl)
+            .compradorAnchoLegible()
         }
         .scrollIndicators(.hidden)
         .refreshable { await recargar(pestana) }
@@ -91,17 +94,16 @@ struct ReventaView: View {
         .sheet(item: $hoja, onDismiss: { alCerrarHoja() }) { destino in
             hojaContenido(destino)
         }
-        .confirmationDialog(
-            "¿Quitar este boleto de la venta?",
-            isPresented: quitarPresentado,
-            titleVisibility: .visible,
-            presenting: porQuitar
-        ) { venta in
-            Button("Quitar de la venta", role: .destructive) { quitar(venta) }
-            Button("Mejor no", role: .cancel) {}
-        } message: { _ in
-            Text("El boleto regresa a tu lista de boletos.")
-        }
+        .hojaConfirmacion(
+            quitarPresentado,
+            titulo: "¿Quitar este anuncio?",
+            mensaje: "El boleto deja de estar a la venta y regresa a tu lista de boletos.",
+            textoAccion: "Quitar anuncio",
+            peligro: true,
+            alConfirmar: { [venta = porQuitar] in
+                if let venta { quitar(venta) }
+            }
+        )
     }
 
     private var quitarPresentado: Binding<Bool> {
@@ -169,7 +171,7 @@ struct ReventaView: View {
     private var pestanaComprar: some View {
         switch modelo.anuncios {
         case .inicial, .cargando:
-            EstadoCargandoView(texto: "Buscando boletos en reventa…")
+            EsqueletoLista(filas: 3, alto: 96)
         case .fallo(let mensaje, let sinSenal):
             EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
                 Task { await recargar(.comprar) }
@@ -209,7 +211,7 @@ struct ReventaView: View {
         }
         switch modelo.vendibles {
         case .inicial, .cargando:
-            EstadoCargandoView(texto: "Buscando tus boletos…")
+            EsqueletoLista(filas: 3, alto: 72)
         case .fallo(let mensaje, let sinSenal):
             EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
                 Task { await recargar(.vender) }
@@ -240,7 +242,7 @@ struct ReventaView: View {
     private var pestanaVentas: some View {
         switch modelo.ventas {
         case .inicial, .cargando:
-            EstadoCargandoView(texto: "Buscando tus ventas…")
+            EsqueletoLista(filas: 3, alto: 96)
         case .fallo(let mensaje, let sinSenal):
             EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
                 Task { await recargar(.ventas) }

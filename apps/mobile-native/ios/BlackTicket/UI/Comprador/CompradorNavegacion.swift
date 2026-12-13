@@ -26,6 +26,38 @@ final class CompradorNavegacion {
         pestana = .boletos
     }
 
+    /// Los boletos de la cuenta y sus anuncios de reventa: los lee una sola vez la raíz y los usan Inicio («Tu boleto
+    /// de hoy»), la insignia de Boletos y las cifras del Perfil. `ventas` es `nil` mientras no se sepa.
+    private(set) var carteras: [Wallet] = []
+    private(set) var ventas: [ReventaMiVenta]?
+    /// Ya se leyó la cartera al menos una vez: antes de eso las cifras del Perfil no se enseñan.
+    private(set) var cuentaCargada = false
+
+    /// Vuelve a pedir la cartera y las ventas. Un fallo no molesta: se quedan los datos de la vez anterior.
+    func refrescarCuenta(api: ApiComprador) async {
+        if let resultado = try? await api.cargarCartera() {
+            carteras = resultado.carteras
+            cuentaCargada = true
+        }
+        if api.api.tieneSesion {
+            if let datos: Data = try? await api.api.get("resale/mine") {
+                ventas = ReventaMisVentasParser.ventas(datos)
+            }
+        } else {
+            ventas = []
+        }
+    }
+
+    /// Id de un evento que Boletos debe abrir al aparecer («Tu boleto de hoy» en Inicio).
+    var eventoParaAbrir: String?
+
+    /// Cambia a Boletos y abre los boletos de ese evento.
+    func irABoletos(abrirEvento eventoId: String) {
+        eventoParaAbrir = eventoId
+        versionBoletos += 1
+        pestana = .boletos
+    }
+
     /// Pide recargar Boletos sin cambiar de pestaña.
     func boletosCambiaron() {
         versionBoletos += 1

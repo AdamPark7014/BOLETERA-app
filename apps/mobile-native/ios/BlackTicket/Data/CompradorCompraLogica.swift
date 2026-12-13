@@ -83,7 +83,7 @@ enum CarteleraLogica {
     /// «desde $650», o `nil` si está agotado o el API no mandó precio.
     static func desdeTexto(_ evento: EventoCatalogo) -> String? {
         guard !estaAgotado(evento), evento.minPriceAllIn > 0 else { return nil }
-        return "desde " + Formato.moneda(evento.minPriceAllIn, centavos: false)
+        return "desde " + Formato.precio(evento.minPriceAllIn)
     }
 
     /// Categorías que de verdad hay, de la que más eventos tiene a la que menos (empate: por clave).
@@ -179,13 +179,17 @@ enum CompraZonas {
         return evento.offers.first(where: { (o: Oferta) -> Bool in !o.agotada })
     }
 
-    /// Tope de boletos por compra: 8, o los que queden si son menos.
+    /// Tope de boletos por compra: 8, lo que pida la zona (`maxPerOrder`) y los que queden, el menor.
     static func maximoCantidad(_ oferta: Oferta?) -> Int {
         guard let oferta else { return maximoPorCompra }
+        var tope = maximoPorCompra
         if let quedan = oferta.remainingQuantity, quedan > 0 {
-            return min(maximoPorCompra, quedan)
+            tope = min(tope, quedan)
         }
-        return maximoPorCompra
+        if let porOrden = oferta.maxPerOrder, porOrden > 0 {
+            tope = min(tope, porOrden)
+        }
+        return max(1, tope)
     }
 
     /// Deja la cantidad entre 1 y el tope de la zona.
@@ -312,8 +316,13 @@ enum CompraEnlaces {
         (texto ?? "").filter { (c: Character) -> Bool in c.isASCII && c.isNumber }
     }
 
-    /// `https://www.google.com/maps/search/?api=1&query=<recinto, ciudad>`.
-    static func urlMaps(recinto: String?, ciudad: String?) -> URL? {
+    /// `https://www.google.com/maps/search/?api=1&query=<recinto, ciudad>`. Con coordenadas del recinto
+    /// (`latitud` y `longitud`), el mapa se abre en el punto exacto.
+    static func urlMaps(recinto: String?, ciudad: String?, latitud: Double? = nil, longitud: Double? = nil) -> URL? {
+        if let latitud, let longitud, abs(latitud) <= 90, abs(longitud) <= 180, !(latitud == 0 && longitud == 0) {
+            let punto: String = String(format: "%.6f,%.6f", locale: Locale(identifier: "en_US_POSIX"), latitud, longitud)
+            return URL(string: "https://www.google.com/maps/search/?api=1&query=" + codificar(punto))
+        }
         let partes: [String] = [recinto, ciudad].compactMap { (valor: String?) -> String? in
             let limpio = (valor ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return limpio.isEmpty ? nil : limpio
@@ -439,10 +448,10 @@ enum CompraMetodos {
         return elegidas
     }
 
-    /// «Pagar $1,250.00» o «Generar referencia».
+    /// «Pagar $1,250» o «Generar referencia» (precio con el formateador único: sin centavos si son .00).
     static func textoBoton(metodo: String, total: Double?) -> String {
         if metodo.uppercased() == "CARD" {
-            if let total { return "Pagar " + Formato.moneda(total) }
+            if let total { return "Pagar " + Formato.precio(total) }
             return "Pagar"
         }
         return "Generar referencia"

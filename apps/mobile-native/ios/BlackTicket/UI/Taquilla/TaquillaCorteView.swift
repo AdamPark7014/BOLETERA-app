@@ -9,6 +9,7 @@ struct TaquillaCorteView: View {
     let modelo: TaquillaCorteModelo
 
     @State private var mostrarCierre = false
+    @State private var mostrarRetiro = false
     @State private var cierreEsperado: Double = 0
     @State private var cierreUmbral: Double = 50
 
@@ -26,6 +27,8 @@ struct TaquillaCorteView: View {
                     contenido
                 }
                 .padding(16)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
             .refreshable { await modelo.cargar() }
             .background(piel.fondo.ignoresSafeArea())
@@ -34,6 +37,28 @@ struct TaquillaCorteView: View {
         }
         .task(id: claveTarea) { await refrescar() }
         .sheet(isPresented: $mostrarCierre, onDismiss: { modelo.descartarCierre() }) { hojaCierre }
+        .sheet(isPresented: $mostrarRetiro) { hojaRetiro }
+        // «Cerrar ese turno y abrir uno nuevo» (hoja de turno retomado) deja el cierre listo al llegar aquí.
+        .onChange(of: caja.cierreRetomadoPendiente, initial: true) { _, pendiente in
+            if pendiente { abrirCierreDeTurnoRetomado() }
+        }
+    }
+
+    /// Abre la hoja de cierre; si el corte todavía no cargó, lo carga primero.
+    private func abrirCierreDeTurnoRetomado() {
+        caja.cierreRetomadoAtendido()
+        Task {
+            if modelo.estado.valor == nil { await modelo.cargar() }
+            guard let resumen = modelo.estado.valor else { return }
+            empezarCierre(con: resumen)
+        }
+    }
+
+    private func empezarCierre(con resumen: TaquillaResumen) {
+        cierreEsperado = resumen.efectivoEsperado
+        cierreUmbral = resumen.umbralPin
+        modelo.empezarCierre()
+        mostrarCierre = true
     }
 
     private func refrescar() async {
@@ -118,22 +143,41 @@ struct TaquillaCorteView: View {
             VStack(spacing: 12) {
                 TaquillaFilaDato(titulo: "Fondo inicial", valor: Formato.moneda(r.fondo))
                 TaquillaFilaDato(titulo: "Ventas en efectivo", valor: Formato.moneda(r.efectivo))
-                if r.retiros > 0 {
-                    TaquillaFilaDato(titulo: "Retiros de caja", valor: Formato.moneda(r.retiros))
+                if r.retiros > 0.004 {
+                    TaquillaFilaDato(titulo: "Retiros", valor: "−" + Formato.moneda(r.retiros), color: piel.aviso)
                 }
                 TaquillaFilaDato(titulo: "Ventas con tarjeta", valor: Formato.moneda(r.tarjeta))
                 TaquillaFilaDato(titulo: "Cortesías", valor: Formato.entero(r.cortesias))
                 Divider().overlay(piel.borde)
                 TaquillaFilaDato(titulo: "Total vendido", valor: Formato.moneda(r.ventaTotal), resaltar: true)
                 TaquillaFilaDato(titulo: "Ventas", valor: Formato.entero(r.transacciones))
-                if r.inicio != nil {
-                    TaquillaFilaDato(titulo: "Turno abierto desde", valor: Formato.hora(iso: r.inicio))
+                if r.inicio != nil || caja.inicioDelTurno != nil {
+                    TaquillaFilaDato(titulo: "Turno", valor: etiquetaDelTurno(r))
                 }
             }
             .tarjeta(piel)
 
+            if TaquillaTurno.demasiadoLargo(r.inicio ?? caja.inicioDelTurno) {
+                BannerAviso(
+                    texto: "Este turno lleva más de \(TaquillaTurno.horasTurnoLargo) horas abierto. Conviene cerrarlo y empezar uno nuevo.",
+                    tipo: .aviso,
+                    tamano: 17
+                )
+            }
+
+            BotonSecundario(titulo: "Retirar efectivo de la caja", icono: "arrow.down.to.line", alto: 64, tamano: 19) {
+                modelo.empezarRetiro()
+                mostrarRetiro = true
+            }
+
             recientes(r.recientes)
         }
+    }
+
+    /// «Desde las 11:22» si es de hoy; «Desde vie 11 dic 11:22» si no.
+    private func etiquetaDelTurno(_ r: TaquillaResumen) -> String {
+        let etiqueta = TaquillaTurno.etiqueta(r.inicio ?? caja.inicioDelTurno)
+        return etiqueta.replacingOccurrences(of: "Turno desde ", with: "Desde ")
     }
 
     private func recientes(_ ventas: [TaquillaVentaReciente]) -> some View {
@@ -182,6 +226,7 @@ struct TaquillaCorteView: View {
         if !hora.isEmpty { partes.append(hora) }
         if venta.boletos > 0 { partes.append(venta.boletos == 1 ? "1 boleto" : "\(venta.boletos) boletos") }
         if let metodo = venta.etiquetaMetodo { partes.append(metodo) }
+        if let referencia = caja.almacen.referencia(orderId: venta.id) { partes.append("ref. " + referencia) }
         return partes.joined(separator: " · ")
     }
 
@@ -192,10 +237,7 @@ struct TaquillaCorteView: View {
         if caja.abierta, let resumen = modelo.estado.valor {
             TaquillaBarraInferior {
                 BotonPrincipal(titulo: "Cerrar caja", icono: "lock.fill", alto: 64, tamano: 19) {
-                    cierreEsperado = resumen.efectivoEsperado
-                    cierreUmbral = resumen.umbralPin
-                    modelo.empezarCierre()
-                    mostrarCierre = true
+                    empezarCierre(con: resumen)
                 }
             }
         }
@@ -203,6 +245,11 @@ struct TaquillaCorteView: View {
 
     private var hojaCierre: some View {
         TaquillaCierreHoja(modelo: modelo, esperado: cierreEsperado, umbral: cierreUmbral)
+            .taquillaHoja(piel)
+    }
+
+    private var hojaRetiro: some View {
+        TaquillaRetiroHoja(modelo: modelo)
             .taquillaHoja(piel)
     }
 }
@@ -259,6 +306,9 @@ struct TaquillaCierreHoja: View {
     @State private var contadoTexto = ""
     // El PIN solo vive aquí, en memoria de esta hoja: no se guarda ni se registra en ningún lado.
     @State private var pin = ""
+    /// «Contar por billetes y monedas»: piezas de cada denominación; el total pasa solo al efectivo contado.
+    @State private var contarPorBilletes = false
+    @State private var conteo: [Int: Int] = [:]
 
     private var contado: Double? {
         return TaquillaDinero.montoDeTexto(contadoTexto)
@@ -334,7 +384,7 @@ struct TaquillaCierreHoja: View {
                     Text("Efectivo contado")
                         .font(Tipografia.texto(17, .semibold))
                         .foregroundStyle(piel.tintaSuave)
-                    Text("$" + (contadoTexto.isEmpty ? "0" : contadoTexto))
+                    Text(TaquillaDinero.montoTecleado(contadoTexto))
                         .font(Tipografia.cifra(52))
                         .foregroundStyle(piel.tinta)
                         .lineLimit(1)
@@ -349,7 +399,19 @@ struct TaquillaCierreHoja: View {
                 if pedirPin {
                     campoPin
                 }
-                TaquillaTeclado(texto: $contadoTexto)
+                if contarPorBilletes {
+                    filasDeBilletes
+                } else {
+                    TaquillaTeclado(texto: $contadoTexto)
+                }
+                BotonSecundario(
+                    titulo: contarPorBilletes ? "Escribir el total" : "Contar por billetes y monedas",
+                    icono: contarPorBilletes ? "keyboard" : "banknote",
+                    alto: 56,
+                    tamano: 17
+                ) {
+                    alternarConteo()
+                }
             }
             .padding(16)
         }
@@ -389,6 +451,54 @@ struct TaquillaCierreHoja: View {
                 tamano: 19
             )
         }
+    }
+
+    // MARK: Contar por billetes
+
+    private func alternarConteo() {
+        contarPorBilletes.toggle()
+        if contarPorBilletes {
+            // Se empieza de cero: el total sale de las piezas contadas.
+            conteo = [:]
+            contadoTexto = ""
+        }
+    }
+
+    private func cambiarPiezas(_ denominacion: Int, _ nuevas: Int) {
+        conteo[denominacion] = max(0, nuevas)
+        contadoTexto = TaquillaDenominaciones.hayConteo(conteo)
+            ? TaquillaDinero.textoDeMonto(TaquillaDenominaciones.total(conteo))
+            : ""
+    }
+
+    private var filasDeBilletes: some View {
+        VStack(spacing: 0) {
+            ForEach(TaquillaDenominaciones.todas, id: \.self) { valor in
+                HStack(spacing: 12) {
+                    Text(TaquillaDinero.billete(Double(valor)))
+                        .font(Tipografia.cifra(24, .semibold))
+                        .foregroundStyle(piel.tinta)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    TaquillaContador(
+                        valor: conteo[valor] ?? 0,
+                        minimo: 0,
+                        maximo: 9999,
+                        lado: 48,
+                        tamanoCifra: 26,
+                        nombre: "Piezas de \(valor) pesos",
+                        espacio: 8,
+                        anchoCifra: 56
+                    ) { nuevas in
+                        cambiarPiezas(valor, nuevas)
+                    }
+                }
+                .padding(.vertical, 6)
+                if valor != TaquillaDenominaciones.todas.last {
+                    Divider().overlay(piel.borde)
+                }
+            }
+        }
+        .tarjeta(piel)
     }
 
     private var barraCerrar: some View {
@@ -435,6 +545,112 @@ struct TaquillaCierreHoja: View {
                     cerrar()
                 }
             }
+        }
+    }
+}
+
+// MARK: Retiro de efectivo
+
+/// Retiro de efectivo a media jornada (por ejemplo, llevar billetes grandes a resguardo). Siempre con el PIN del
+/// gerente, que solo vive en esta hoja. Queda en el corte y baja el efectivo que debe haber en caja.
+@MainActor
+struct TaquillaRetiroHoja: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
+    let modelo: TaquillaCorteModelo
+
+    @State private var montoTexto = ""
+    @State private var nota = ""
+    @State private var pin = ""
+
+    private var monto: Double? { return TaquillaDinero.montoDeTexto(montoTexto) }
+
+    private var puedeEnviar: Bool {
+        if modelo.retirando { return false }
+        return TaquillaAutorizar.faltaParaRetiro(monto: monto, pin: pin) == nil
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("RETIRAR EFECTIVO")
+                    .font(Tipografia.titulo(34))
+                    .foregroundStyle(piel.tinta)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Queda en el corte del turno y baja el efectivo que debe haber en caja.")
+                    .font(Tipografia.texto(17))
+                    .foregroundStyle(piel.tintaSuave)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Monto a retirar")
+                        .font(Tipografia.texto(17, .semibold))
+                        .foregroundStyle(piel.tintaSuave)
+                    Text(TaquillaDinero.montoTecleado(montoTexto))
+                        .font(Tipografia.cifra(52))
+                        .foregroundStyle(piel.acento)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                .tarjeta(piel)
+                .accessibilityElement(children: .combine)
+                TaquillaTeclado(texto: $montoTexto)
+                CampoBT(
+                    titulo: "Nota (opcional)",
+                    texto: $nota,
+                    marcador: "A dónde va el efectivo",
+                    tamano: 19,
+                    formato: { String($0.prefix(80)) }
+                )
+                CampoBT(
+                    titulo: "PIN de gerente",
+                    texto: $pin,
+                    marcador: "PIN",
+                    teclado: .numberPad,
+                    mayusculas: .never,
+                    corregir: false,
+                    segura: true,
+                    tamano: 19
+                )
+                if let error = modelo.errorRetiro {
+                    BannerAviso(texto: error, tipo: .error, tamano: 17)
+                }
+            }
+            .padding(16)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(piel.fondo.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) { barra }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(modelo.retirando)
+    }
+
+    private var barra: some View {
+        TaquillaBarraInferior {
+            BotonPrincipal(
+                titulo: "Registrar retiro",
+                icono: "arrow.down.to.line",
+                cargando: modelo.retirando,
+                alto: 64,
+                tamano: 19
+            ) {
+                enviar()
+            }
+            .disabled(!puedeEnviar)
+            BotonTexto(titulo: "Cancelar", color: piel.tintaSuave, tamano: 17) {
+                cerrar()
+            }
+            .disabled(modelo.retirando)
+        }
+    }
+
+    private func enviar() {
+        let montoActual = montoTexto
+        let notaActual = nota
+        let pinActual = pin
+        Task {
+            let listo = await modelo.retirar(montoTexto: montoActual, nota: notaActual, pin: pinActual)
+            pin = ""
+            if listo { cerrar() }
         }
     }
 }

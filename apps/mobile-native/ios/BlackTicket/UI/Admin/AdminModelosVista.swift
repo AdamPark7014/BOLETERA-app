@@ -54,11 +54,26 @@ struct AdminCicloID: Equatable {
 @MainActor
 @Observable
 final class AdminHoyModelo {
+    /// Cuánto vale una lectura guardada de «ayer a esta hora» (5 min): no se vuelve a pedir en cada refresco.
+    private static let segundosDeCache: TimeInterval = 300
+
     var periodo: AdminPeriodo = .hoy
     var resumen = AdminPantallaEstado<AdminResumen>()
     var ritmo = AdminPantallaEstado<[AdminRitmoEvento]>()
     private(set) var actualizadoEn: Date?
     private(set) var periodoMostrado: AdminPeriodo?
+    /// Hoy contra ayer y contra el mismo día de la semana pasada, los dos A ESTA HORA. Solo con el periodo «Hoy».
+    private(set) var ayer: AdminComparativo?
+    private(set) var semanaPasada: AdminComparativo?
+    /// Las dos cifras del Perfil: lo vendido y las órdenes de HOY (aunque la pantalla enseñe otro periodo).
+    private(set) var ventasHoy: Double?
+    private(set) var ordenesHoy: Int?
+    private var cacheCortes: [Int: AdminCorteGuardado] = [:]
+
+    /// Lo que dice la tarjeta negra debajo de la cifra cuando el periodo es «Hoy».
+    var lineasDeComparacion: [AdminLineaComparacion] {
+        AdminComparacion.lineas(ayer: ayer, semanaPasada: semanaPasada)
+    }
 
     /// Refresca cada 30 s mientras la pantalla se ve (`.task` lo cancela al salir).
     func mantener(api: ApiClient) async {
@@ -74,6 +89,8 @@ final class AdminHoyModelo {
         if periodoMostrado != pedido {
             // Las cifras de otro periodo no se dejan a la vista: engañan.
             resumen = AdminPantallaEstado<AdminResumen>()
+            ayer = nil
+            semanaPasada = nil
         }
         resumen.empezar()
         ritmo.empezar()
@@ -85,18 +102,78 @@ final class AdminHoyModelo {
 
     private func cargarResumen(api: ApiClient, pedido: AdminPeriodo) async {
         do {
+            let ahora = Date()
             let datos = try await api.get(
                 AdminConsultas.rutaResumen,
-                consulta: AdminConsultas.resumen(periodo: pedido),
+                consulta: AdminConsultas.resumen(periodo: pedido, ahora: ahora),
                 como: AdminResumen.self)
             if pedido != periodo { return }
-            resumen.exito(datos)
-            periodoMostrado = pedido
-            actualizadoEn = Date()
+            if pedido == .hoy {
+                ventasHoy = datos.ingresosBrutos.valor
+                ordenesHoy = datos.ordenes.enteroValor
+                let hora = datos.horaActual(ahora: ahora)
+                // Lo de hoy sale ya, sin la comparación del servidor (que es contra el día completo de ayer).
+                let guardadoAyer = lecturaGuardada(diasAtras: 1, ahora: ahora)
+                resumen.exito(datos.comparandoHoy(con: guardadoAyer, hora: hora))
+                periodoMostrado = pedido
+                actualizadoEn = Date()
+                await cargarComparativos(api: api, ahora: ahora, hoy: datos, hora: hora)
+            } else {
+                resumen.exito(datos)
+                periodoMostrado = pedido
+                actualizadoEn = Date()
+                ayer = nil
+                semanaPasada = nil
+            }
         } catch {
             if esCancelacion(error) { return }
             if pedido != periodo { return }
             resumen.fallo(error)
+        }
+    }
+
+    /// Lee ayer y el mismo día de la semana pasada, de las 00:00 a ESTA hora, y las junta con lo de hoy.
+    /// Si una lectura falla no se guarda y la tarjeta se queda sin esa línea.
+    private func cargarComparativos(api: ApiClient, ahora: Date, hoy: AdminResumen, hora: Int) async {
+        async let deAyer: AdminResumen? = leerCorte(api: api, ahora: ahora, diasAtras: 1)
+        async let deSemana: AdminResumen? = leerCorte(api: api, ahora: ahora, diasAtras: 7)
+        let lecturaAyer = await deAyer
+        let lecturaSemana = await deSemana
+        if periodo != .hoy { return }
+        if let lecturaAyer {
+            ayer = AdminComparacion.armar(nombre: "ayer", otro: lecturaAyer, hoy: hoy, hora: hora)
+        } else {
+            ayer = nil
+        }
+        if let lecturaSemana {
+            semanaPasada = AdminComparacion.armar(
+                nombre: AdminComparacion.nombreSemanaPasada(ahora: ahora), otro: lecturaSemana, hoy: hoy, hora: hora)
+        } else {
+            semanaPasada = nil
+        }
+        // Los indicadores de abajo también se comparan contra ayer a esta hora.
+        resumen.exito(hoy.comparandoHoy(con: lecturaAyer, hora: hora))
+    }
+
+    private func lecturaGuardada(diasAtras: Int, ahora: Date) -> AdminResumen? {
+        guard let guardado = cacheCortes[diasAtras] else { return nil }
+        let vigente = ahora.timeIntervalSince(guardado.leidoEn) < Self.segundosDeCache
+        let mismoDia = guardado.dia == Formato.diaDelCalendarioMx(ahora)
+        return (vigente && mismoDia) ? guardado.resumen : nil
+    }
+
+    private func leerCorte(api: ApiClient, ahora: Date, diasAtras: Int) async -> AdminResumen? {
+        if let guardado = lecturaGuardada(diasAtras: diasAtras, ahora: ahora) { return guardado }
+        do {
+            let datos = try await api.get(
+                AdminConsultas.rutaResumen,
+                consulta: AdminConsultas.corte(ahora: ahora, diasAtras: diasAtras),
+                como: AdminResumen.self)
+            cacheCortes[diasAtras] = AdminCorteGuardado(
+                resumen: datos, leidoEn: ahora, dia: Formato.diaDelCalendarioMx(ahora))
+            return datos
+        } catch {
+            return nil
         }
     }
 
@@ -112,6 +189,14 @@ final class AdminHoyModelo {
             ritmo.fallo(error)
         }
     }
+}
+
+/// Una lectura de otro día a la misma hora, guardada 5 min para no repetirla.
+struct AdminCorteGuardado {
+    let resumen: AdminResumen
+    let leidoEn: Date
+    /// Día del calendario de México en que se leyó: pasada la medianoche ya no sirve.
+    let dia: Int
 }
 
 // MARK: Eventos
@@ -190,6 +275,10 @@ final class AdminEventosModelo {
 final class AdminOrdenesModelo {
     var busqueda = ""
     var filtro: AdminFiltroEstado = .todas
+    var canal: String? = nil
+    var evento: AdminEventoFiltro? = nil
+    var zona: AdminZonaFiltro? = nil
+    var rango: AdminRangoFecha = .cualquiera
     var lista = AdminPantallaEstado<[AdminOrdenFila]>()
     private(set) var siguienteCursor: String?
     private(set) var hayMas = false
@@ -206,7 +295,26 @@ final class AdminOrdenesModelo {
     var consulta: AdminOrdenesConsulta {
         AdminOrdenesConsulta(
             texto: busqueda.trimmingCharacters(in: .whitespacesAndNewlines),
-            filtro: filtro)
+            filtro: filtro, canal: canal, evento: evento, zona: zona, rango: rango)
+    }
+
+    /// Pone todos los filtros de golpe: así cada cifra de «Hoy» o del detalle de un evento lleva a su lista.
+    func aplicar(_ nueva: AdminOrdenesConsulta) {
+        busqueda = nueva.texto
+        filtro = nueva.filtro
+        canal = nueva.canal
+        evento = nueva.evento
+        zona = nueva.zona
+        rango = nueva.rango
+    }
+
+    /// Quita todo menos lo escrito en el buscador.
+    func quitarFiltros() {
+        filtro = .todas
+        canal = nil
+        evento = nil
+        zona = nil
+        rango = .cualquiera
     }
 
     var cargadas: Int { lista.valor?.count ?? 0 }
@@ -222,7 +330,7 @@ final class AdminOrdenesModelo {
         guard !servidorFiltra, let cargada = consultaCargada, cargada == consulta, !cargada.esVacia else {
             return nil
         }
-        return "La búsqueda solo revisa las \(Formato.entero(cargadas)) órdenes más recientes."
+        return "La búsqueda y los filtros solo revisan las \(Formato.entero(cargadas)) órdenes más recientes."
     }
 
     /// Se llama cada vez que cambia lo escrito o el chip. Espera a que termines de escribir.
@@ -303,16 +411,82 @@ final class AdminOrdenesModelo {
     }
 }
 
+/// Lo que se puede hacer con una orden desde su detalle.
+enum AdminAccionOrden: Equatable {
+    case reenviar
+    case reembolsar
+}
+
 /// Detalle de una orden dentro de su hoja.
 @MainActor
 @Observable
 final class AdminOrdenDetalleModelo {
     var pantalla = AdminPantallaEstado<AdminOrdenDetalle>()
+    /// La acción que está en curso: mientras dura, los botones se bloquean (no hay doble toque).
+    private(set) var accionEnCurso: AdminAccionOrden?
+    var mensaje: MensajeHoja?
+    /// Cada vez que cambia, la lista de órdenes se vuelve a pedir (el estado de la orden pudo cambiar).
+    private(set) var cambios = 0
 
     func cargar(api: ApiClient, id: String) async {
         pantalla.empezar()
         do {
             let datos = try await api.get(AdminConsultas.rutaOrden(id: id), como: AdminOrdenDetalle.self)
+            pantalla.exito(datos)
+        } catch {
+            if esCancelacion(error) { return }
+            pantalla.fallo(error)
+        }
+    }
+
+    /// Manda otra vez los boletos al correo de la orden.
+    func reenviar(api: ApiClient, orden: AdminOrdenDetalle) async {
+        guard accionEnCurso == nil, let correo = orden.correo else { return }
+        accionEnCurso = .reenviar
+        defer { accionEnCurso = nil }
+        do {
+            _ = try await api.post(AdminConsultas.rutaReenviar(id: orden.id))
+            Haptica.exito()
+            mensaje = MensajeHoja.exito("Boletos reenviados", detalle: "Mandamos otra vez los boletos a \(correo).")
+        } catch {
+            if esCancelacion(error) { return }
+            Haptica.error()
+            mensaje = MensajeHoja.error(AdminErrores.mensaje(error), titulo: "No se pudo reenviar")
+        }
+    }
+
+    /// Registra la solicitud de reembolso completo. El dinero se devuelve después desde el portal de pagos.
+    func reembolsar(api: ApiClient, orden: AdminOrdenDetalle) async {
+        guard accionEnCurso == nil else { return }
+        accionEnCurso = .reembolsar
+        defer { accionEnCurso = nil }
+        do {
+            _ = try await api.post(
+                AdminConsultas.rutaReembolso(id: orden.id),
+                json: AdminConsultas.cuerpoReembolso(),
+                idempotencia: UUID().uuidString)
+            Haptica.exito()
+            cambios += 1
+            mensaje = MensajeHoja.exito("Solicitud de reembolso registrada.")
+            await cargar(api: api, id: orden.id)
+        } catch {
+            if esCancelacion(error) { return }
+            Haptica.error()
+            mensaje = MensajeHoja.error(AdminErrores.mensaje(error), titulo: "No se pudo pedir el reembolso")
+        }
+    }
+}
+
+/// Resumen de un evento para el admin (`promoter/events/:id/summary`, con el bloque `internal`).
+@MainActor
+@Observable
+final class AdminEventoDetalleModelo {
+    var pantalla = AdminPantallaEstado<AdminResumenEvento>()
+
+    func cargar(api: ApiClient, id: String) async {
+        pantalla.empezar()
+        do {
+            let datos = try await api.get(PromotorRutas.resumen(id), como: AdminResumenEvento.self)
             pantalla.exito(datos)
         } catch {
             if esCancelacion(error) { return }

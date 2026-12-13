@@ -329,6 +329,11 @@ struct ApiComprador {
         }
     }
 
+    /// Folios de las órdenes con copia guardada en este teléfono (compras sin cuenta o agregadas con su código).
+    func foliosGuardados() -> [String] {
+        cartera.ordenesGuardadas()
+    }
+
     /// Una orden concreta: `GET orders/{publicId}/wallet`, con copia local.
     func cargarOrden(publicId: String, accessToken: String? = nil) async throws -> ResultadoOrden {
         let local = cartera.leerOrden(publicId).flatMap { try? WalletParser.orden($0) }
