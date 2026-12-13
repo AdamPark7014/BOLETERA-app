@@ -69,7 +69,8 @@ enum Soporte {
         return c.url
     }
 
-    /// Correo prellenado para pedir la baja de la cuenta (el API aún no tiene `DELETE /auth/me`).
+    /// Correo prellenado para pedir la baja de la cuenta a mano. Es la salida cuando la app no puede reconfirmar la
+    /// identidad (`DELETE /auth/me` pide contraseña o Apple/Google y no hay forma de dársela).
     static func urlBajaDeCuenta(nombre: String?, correo: String?) -> URL? {
         var cuerpo = "Quiero eliminar mi cuenta de Black Ticket y mis datos.\n\n"
         cuerpo += "Correo de la cuenta: \(correo ?? "(sin correo)")\n"

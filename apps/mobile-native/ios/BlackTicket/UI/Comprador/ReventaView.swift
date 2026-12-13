@@ -43,6 +43,8 @@ struct ReventaView: View {
     @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
     @Environment(CompradorNavegacion.self) private var nav
+    @Environment(\.dynamicTypeSize) private var tamano
+    @Environment(\.medidasComprador) private var medidas
 
     let eventId: String?
     let tituloEvento: String?
@@ -117,8 +119,15 @@ struct ReventaView: View {
 
     // MARK: Selector
 
+    /// Tres pestañas en una fila; con letra grande, una debajo de otra para que «Mis ventas» no se encoja ni se corte.
     private var selector: some View {
-        HStack(spacing: 4) {
+        let disposicion: AnyLayout = CompradorMedidas.filaOColumna(
+            apilar: Adaptable.esLetraGrande(tamano),
+            horizontal: .leading,
+            vertical: .center,
+            espacio: Esp.mini
+        )
+        return disposicion {
             ForEach(ReventaPestana.allCases) { opcion in
                 let activa: Bool = opcion == pestana
                 Button {
@@ -130,9 +139,9 @@ struct ReventaView: View {
                     Text(opcion.titulo)
                         .font(Tipografia.texto(14, activa ? .bold : .semibold))
                         .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .lineLimit(Adaptable.esLetraGrande(tamano) ? 2 : 1)
+                        .minimumScaleFactor(Adaptable.esLetraGrande(tamano) ? 1 : 0.8)
+                        .frame(maxWidth: .infinity, minHeight: Alto.toque)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .fill(activa ? piel.acento : Color.clear)
@@ -144,7 +153,7 @@ struct ReventaView: View {
                 .accessibilityAddTraits(activa ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
             }
         }
-        .padding(4)
+        .padding(Esp.mini)
         .background(piel.superficie, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(piel.borde, lineWidth: 1)
@@ -152,6 +161,9 @@ struct ReventaView: View {
     }
 
     // MARK: Contenido por pestaña
+
+    /// Columnas de las tarjetas: 1 en teléfono vertical, 2 o 3 desde 600 pt de ancho.
+    private var columnasDeLista: Int { CompradorMedidas.columnas(panel: medidas.ancho) }
 
     @ViewBuilder
     private var contenido: some View {
@@ -187,7 +199,7 @@ struct ReventaView: View {
                     color: ColorModulo.verde
                 )
             } else {
-                ForEach(lista) { anuncio in
+                CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: Esp.s + Esp.mini) { (anuncio: ReventaAnuncio) in
                     ReventaTarjetaAnuncio(anuncio: anuncio) {
                         hoja = .comprar(anuncio)
                     }
@@ -201,6 +213,7 @@ struct ReventaView: View {
     @ViewBuilder
     private var pestanaVender: some View {
         ReventaClabeTarjeta(modelo: modelo)
+            .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
         Text("TUS BOLETOS")
             .font(Tipografia.texto(12, .bold))
             .foregroundStyle(piel.tintaSuave)
@@ -227,7 +240,7 @@ struct ReventaView: View {
                     color: ColorModulo.oro
                 )
             } else {
-                ForEach(lista) { vendible in
+                CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: Esp.s + Esp.mini) { (vendible: ReventaVendible) in
                     ReventaFilaVendible(vendible: vendible) {
                         hoja = .publicar(vendible.resumen)
                     }
@@ -263,7 +276,7 @@ struct ReventaView: View {
                     color: ColorModulo.verde
                 )
             } else {
-                ForEach(lista) { venta in
+                CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: Esp.s + Esp.mini) { (venta: ReventaMiVenta) in
                     ReventaTarjetaVenta(
                         venta: venta,
                         quitando: modelo.quitando == venta.id,

@@ -73,7 +73,7 @@ struct VeredictoPuerta: Identifiable, Equatable {
     let resultado: ResultadoPuerta
     /// Se validó en el teléfono con la lista descargada (no hubo señal).
     var validadoEnTelefono = false
-    /// Sin señal, ¿se comprobó la firma del QR? Hoy no: la lista no trae la clave del boleto.
+    /// Sin señal, ¿se comprobó la firma del QR? Sí cuando la lista trae la clave del boleto (solo el día del evento).
     var firmaVerificada = false
 
     /// Validado sin señal: un pase hecho en el teléfono o un rechazo que salió de la lista del teléfono.
@@ -83,9 +83,11 @@ struct VeredictoPuerta: Identifiable, Equatable {
         return false
     }
 
-    /// Lo que lee VoiceOver: el resultado y, si fue sin señal, que se validó en el teléfono.
+    /// Lo que lee VoiceOver: el resultado y, si fue sin señal, que se validó en el teléfono (y si se comprobó la firma).
     var textoParaVoz: String {
-        sinRed ? resultado.textoParaVoz + " Validado en el teléfono, sin señal." : resultado.textoParaVoz
+        guard sinRed else { return resultado.textoParaVoz }
+        let firma = firmaVerificada ? " Firma del QR comprobada." : ""
+        return resultado.textoParaVoz + " Validado en el teléfono, sin señal." + firma
     }
 }
 
@@ -461,5 +463,16 @@ struct PuertaLocal {
 
     func guardarModo(_ modo: ModoPuerta) {
         defaults.set(modo.rawValue, forKey: claveModo)
+    }
+
+    /// Eliminar la cuenta: la función y el modo que tenía esta persona.
+    func olvidar() {
+        defaults.removeObject(forKey: claveEvento)
+        defaults.removeObject(forKey: claveModo)
+    }
+
+    /// Lo mismo, sin tener la estructura a la mano: `PuertaLocal.olvidar(usuarioId: id)`.
+    static func olvidar(usuarioId: String, defaults: UserDefaults = .standard) {
+        PuertaLocal(usuarioId: usuarioId, defaults: defaults).olvidar()
     }
 }

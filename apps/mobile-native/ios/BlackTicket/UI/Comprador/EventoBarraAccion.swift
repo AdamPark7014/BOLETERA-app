@@ -6,9 +6,17 @@ import SwiftUI
 struct EventoBarraAccion: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
     let modelo: EventoModelo
     let evento: EventoCatalogo
     @State private var verDesglose = false
+
+    /// Zona y «Ver desglose» en una fila; con letra grande, una debajo de la otra (nada se corta).
+    private var disposicion: AnyLayout {
+        CompradorMedidas.filaOColumna(
+            apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: Esp.s
+        )
+    }
 
     var body: some View {
         if case .libre = modelo.fila {
@@ -25,7 +33,8 @@ struct EventoBarraAccion: View {
                     accionApartar
                 }
             }
-            .compradorAnchoLegible()
+            // El botón y el resumen no se estiran en iPad ni en iPhone acostado: columna centrada de 640 pt.
+            .compradorAnchoLegible(Adaptable.anchoForma)
             .padding(.horizontal, Esp.margen)
             .padding(.top, Esp.s)
             .padding(.bottom, Esp.s)
@@ -70,18 +79,19 @@ struct EventoBarraAccion: View {
                     .foregroundStyle(piel.tintaSuave)
                     .multilineTextAlignment(.center)
             } else {
-                HStack(spacing: Esp.s) {
+                disposicion {
                     Text(CompradorLogica.interpretarZona(oferta).rotulo + " · " + Formato.precio(oferta.allInPrice) + " por boleto")
-                        .font(Tipo.secundario)
+                        .font(Tipografia.cifra(14, .regular))
                         .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(2)
+                        .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
                         verDesglose = true
                     } label: {
                         Text("Ver desglose")
                             .font(Tipo.secundarioSemi)
-                            .foregroundStyle(Marca.doradoSuave)
+                            .foregroundStyle(piel.acento)
                             .frame(minHeight: Alto.toque)
                             .contentShape(Rectangle())
                     }
@@ -120,13 +130,13 @@ struct EventoApartadoActivo: View {
 
     @ViewBuilder
     private func cuenta(_ restantes: Int?) -> some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "timer")
                 .foregroundStyle(ColorModulo.ambar)
                 .accessibilityHidden(true)
             if let restantes {
                 Text("Apartado: \(apartado.resumen) · vence en \(CompraReloj.texto(restantes))")
-                    .font(Tipografia.texto(14, .semibold))
+                    .font(Tipografia.cifra(14, .semibold))
                     .foregroundStyle(CompraReloj.estaPorVencer(restantes) ? piel.peligro : piel.tinta)
             } else {
                 Text("Apartado: \(apartado.resumen)")

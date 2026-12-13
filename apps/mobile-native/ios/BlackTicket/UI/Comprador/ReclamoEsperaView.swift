@@ -208,10 +208,10 @@ struct ReclamoContenido: View {
                         .lineLimit(3)
                     Text(CompraTextos.boletos(reclamo.cantidad))
                         .font(Tipografia.texto(15, .semibold))
-                        .foregroundStyle(Marca.doradoSuave)
+                        .foregroundStyle(piel.acento)
                     if let precio = reclamo.precio {
                         Text("Precio base: " + Formato.precio(precio) + " por boleto")
-                            .font(Tipografia.texto(13))
+                            .font(Tipografia.cifra(13, .regular))
                             .foregroundStyle(piel.tintaSuave)
                     }
                 }
@@ -240,9 +240,9 @@ struct ReclamoContenido: View {
                     Image(systemName: "timer")
                         .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : ColorModulo.ambar)
                     Text("Te quedan " + CompraReloj.texto(segundos) + " para comprar")
-                        .font(Tipografia.texto(15, .semibold))
+                        .font(Tipografia.cifra(15, .semibold))
                         .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : piel.tinta)
-                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }

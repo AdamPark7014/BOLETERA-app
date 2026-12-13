@@ -9,23 +9,27 @@ import Foundation
 //  - Estado al descargar (S sin usar, U ya usado) y duplicados en ESTE teléfono (entró, salió, volvió a entrar).
 //
 // QUÉ NO GARANTIZA (y la pantalla lo dice, no lo esconde):
-//  - La firma rotativa del QR. La lista del servidor trae id, estado y una huella, pero NO la clave por boleto con la
-//    que se firma el QR (el secreto maestro no sale del servidor). Si algún día la lista trae esa clave (campo `k` de
-//    cada entrada), `ValidadorLocal` ya la usa con `RotatingTicketCode.sign` (ventana actual y anterior) y entonces SÍ
-//    se verifica la firma sin red. Es una decisión de seguridad de Adam.
+//  - La firma rotativa del QR, salvo el día del evento. El API entrega la clave por boleto (campo `k` de cada
+//    entrada, `?keys=1`) SOLO a la puerta de la organización dueña, el día de la función y mientras no esté
+//    cancelada (decisión de Adam, 13-12-2026). Con la clave, `ValidadorLocal` comprueba la firma del QR con
+//    `RotatingTicketCode.sign` (ventana actual y anterior). Sin ella, solo la lista.
+//    LA CLAVE ES LA CREDENCIAL DE ENTRADA DE ESE BOLETO: vive solo en `Application Support/puerta-sinred` (fuera de
+//    las copias de seguridad y con protección de archivo), nunca se escribe en un registro ni en un texto de error, y
+//    se borra al cerrar la función, al vencer (`expiresAt`), al cerrar sesión o al eliminar la cuenta (`MotivoBorrado`).
 //  - Cancelaciones o reembolsos posteriores a la descarga.
 //  - Duplicados de OTRA puerta que también esté sin señal: aparecen como «conflictos» al sincronizar.
 //  - El código escrito a mano: la lista lleva ids de boleto, no los códigos impresos.
 
 // MARK: Lista de la función
 
-struct EntradaManifiesto: Equatable {
+struct EntradaManifiesto: Equatable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     let id: String
     /// `true` = ya estaba usado («U») al descargar la lista.
     let usado: Bool
     /// Huella del servidor: se conserva para conciliar, no se verifica aquí.
     let huella: String
-    /// Clave de firma del boleto, si el servidor algún día la entrega (hoy no).
+    /// Clave de firma del boleto (`k`), solo el día del evento y a la puerta de la organización. ES UN SECRETO: nunca
+    /// sale en `description`, `debugDescription` ni en un volcado (`dump`).
     let claveFirma: String?
 
     init(id: String, usado: Bool, huella: String, claveFirma: String? = nil) {
@@ -34,14 +38,69 @@ struct EntradaManifiesto: Equatable {
         self.huella = huella
         self.claveFirma = claveFirma
     }
+
+    /// La misma entrada sin la clave (cuando la descarga no trae derecho a guardarlas).
+    func sinClave() -> EntradaManifiesto {
+        EntradaManifiesto(id: id, usado: usado, huella: huella)
+    }
+
+    private var marcaDeClave: String { claveFirma == nil ? "no" : "•••" }
+
+    var description: String {
+        let marca = marcaDeClave
+        return "EntradaManifiesto(id: \(id), usado: \(usado), clave: \(marca))"
+    }
+
+    var debugDescription: String { description }
+
+    var customMirror: Mirror {
+        Mirror(self, children: ["id": id, "usado": usado, "huella": huella, "clave": marcaDeClave])
+    }
 }
 
-struct PaginaManifiesto: Equatable {
+/// `keys` de la respuesta del manifiesto (solo viene con `?keys=1`).
+struct ClavesManifiesto: Equatable {
+    /// Las entradas de esta página traen `k`.
+    let incluidas: Bool
+    /// Cuándo vencen (`expiresAt`), en ms. Sin esto una clave no se guarda.
+    let vencenMs: Int64?
+    /// `NOT_EVENT_DAY`, `EVENT_CANCELLED` u `OTHER_ORGANIZATION` cuando `incluidas` es falso.
+    let motivo: String?
+}
+
+struct PaginaManifiesto: Equatable, CustomStringConvertible {
     let eventId: String
     let emitido: String?
     let entradas: [EntradaManifiesto]
     let siguiente: String?
     let firma: String
+    /// `nil` = la respuesta no trae `keys` (API viejo o no se pidieron).
+    let claves: ClavesManifiesto?
+
+    init(
+        eventId: String, emitido: String?, entradas: [EntradaManifiesto],
+        siguiente: String?, firma: String, claves: ClavesManifiesto? = nil
+    ) {
+        self.eventId = eventId
+        self.emitido = emitido
+        self.entradas = entradas
+        self.siguiente = siguiente
+        self.firma = firma
+        self.claves = claves
+    }
+
+    /// Solo cuenta: ni una entrada ni una clave sale en un texto de depuración.
+    var description: String {
+        "PaginaManifiesto(eventId: \(eventId), entradas: \(entradas.count), hayMas: \(siguiente != nil))"
+    }
+}
+
+/// Lo que se decide al terminar de bajar la lista: ¿se guardan las claves y hasta cuándo?
+struct DecisionClaves: Equatable {
+    let guardar: Bool
+    let vencenMs: Int64?
+    /// Por qué no hay claves (para el aviso de la puerta); `nil` si las hay o el API no dijo.
+    let motivo: String?
 }
 
 /// Lo que se sabe de la lista guardada en el teléfono.
@@ -51,6 +110,32 @@ struct MetaManifiesto: Equatable {
     let descargadoMs: Int64
     let total: Int
     let completo: Bool
+    /// Cuándo hay que borrar la lista y sus claves (`expiresAt`). `nil` = esta lista no trae claves.
+    let clavesVencenMs: Int64?
+    /// Por qué la lista bajó sin claves (`reason` del API), para el aviso.
+    let sinClavesMotivo: String?
+
+    init(
+        eventId: String, emitido: String?, descargadoMs: Int64, total: Int, completo: Bool,
+        clavesVencenMs: Int64? = nil, sinClavesMotivo: String? = nil
+    ) {
+        self.eventId = eventId
+        self.emitido = emitido
+        self.descargadoMs = descargadoMs
+        self.total = total
+        self.completo = completo
+        self.clavesVencenMs = clavesVencenMs
+        self.sinClavesMotivo = sinClavesMotivo
+    }
+
+    /// ¿Esta lista trae claves (y por lo tanto una hora de borrado)?
+    var conClaves: Bool { clavesVencenMs != nil }
+
+    /// ¿Ya pasó la hora de borrar las claves?
+    func clavesVencidas(ahoraMs: Int64) -> Bool {
+        guard let vence = clavesVencenMs else { return false }
+        return ahoraMs >= vence
+    }
 
     func aJson() -> Data {
         var objeto: [String: Any] = [
@@ -64,22 +149,36 @@ struct MetaManifiesto: Equatable {
         } else {
             objeto["emitido"] = NSNull()
         }
+        if let vence = clavesVencenMs {
+            objeto["clavesVencenMs"] = NSNumber(value: vence)
+        } else {
+            objeto["clavesVencenMs"] = NSNull()
+        }
+        if let motivo = sinClavesMotivo {
+            objeto["sinClavesMotivo"] = motivo
+        } else {
+            objeto["sinClavesMotivo"] = NSNull()
+        }
         return (try? JSONSerialization.data(withJSONObject: objeto, options: [.sortedKeys])) ?? Data()
     }
 
-    /// Lee con tolerancia: sin `eventId` no hay lista que valga.
+    /// Lee con tolerancia: sin `eventId` no hay lista que valga. Una meta vieja (sin los campos de las claves) es una
+    /// lista sin claves.
     static func deJson(_ datos: Data) -> MetaManifiesto? {
         guard let o = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any],
               let evento = o["eventId"] as? String, !evento.isEmpty else { return nil }
         let ms = (o["descargadoMs"] as? NSNumber)?.int64Value ?? 0
         let total = (o["total"] as? NSNumber)?.intValue ?? 0
         let completo = (o["completo"] as? NSNumber)?.boolValue ?? false
+        let vence = (o["clavesVencenMs"] as? NSNumber)?.int64Value
         return MetaManifiesto(
             eventId: evento,
             emitido: textoJsonPuerta(o, "emitido"),
             descargadoMs: ms,
             total: total,
-            completo: completo
+            completo: completo,
+            clavesVencenMs: vence,
+            sinClavesMotivo: textoJsonPuerta(o, "sinClavesMotivo")
         )
     }
 }
@@ -154,6 +253,23 @@ private func textoJsonPuerta(_ objeto: [String: Any], _ llave: String) -> String
     return limpio.isEmpty ? nil : limpio
 }
 
+// MARK: Por qué se borra una lista
+
+/// Por qué se borra la lista (y con ella las claves) de una función.
+enum MotivoBorrado: Equatable, Sendable {
+    /// La persona cerró la función. Antes se manda la cola al servidor.
+    case cerrarFuncion
+    /// Llegó la hora `expiresAt` de las claves.
+    case vencimiento
+    case cerrarSesion
+    /// Se eliminó la cuenta: se va TODO, también lo que no se alcanzó a sincronizar (ya no hay a quién mandarlo).
+    case eliminarCuenta
+    /// Se eligió o se descargó OTRA función.
+    case otraFuncion
+    /// Llegó una descarga nueva sin claves: la lista anterior (que pudo traerlas) no se queda.
+    case descargaSinClaves
+}
+
 // MARK: Contratos con el API (lectura y cuerpos)
 
 enum PuertaSinRed {
@@ -161,6 +277,10 @@ enum PuertaSinRed {
     static let loteMaximo = 500
     /// Una lista de menos de 20 minutos no se vuelve a bajar al cambiar de pestaña o de señal.
     static let vigenciaListaMs: Int64 = 20 * 60_000
+    /// Una función que empieza dentro de este plazo (o ya empezó) vuelve a pedir las claves si la lista bajó sin ellas.
+    static let plazoParaPedirClavesMs: Int64 = 36 * 3_600_000
+    /// Tope de espera antes de volver a mirar el reloj para borrar las claves vencidas.
+    static let tramoMaximoDeVigilanciaMs: Int64 = 60_000
 
     enum Fallo: Error {
         case respuestaInvalida
@@ -171,8 +291,16 @@ enum PuertaSinRed {
         Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
     }
 
-    /// `GET access/events/:id/manifest` → `{ v, eventId, issuedAt, entries:[{id,st,h,k?}], nextCursor, signature }`.
-    /// Las entradas sin id se saltan.
+    /// Una fecha ISO 8601 del API en milisegundos; `nil` si no se entiende.
+    static func milisDeIso(_ iso: String?) -> Int64? {
+        guard let fecha = Formato.fecha(iso) else { return nil }
+        return Int64((fecha.timeIntervalSince1970 * 1000).rounded())
+    }
+
+    /// `GET access/events/:id/manifest?keys=1` →
+    /// `{ v, eventId, issuedAt, entries:[{id,st,h,k?}], nextCursor, signature, keys:{included,expiresAt,reason?} }`.
+    /// Las entradas sin id se saltan. Si el JSON no sirve lanza `Fallo.respuestaInvalida` SIN el texto de la respuesta
+    /// (podría traer claves).
     static func pagina(deJson datos: Data) throws -> PaginaManifiesto {
         guard let raiz = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any] else {
             throw Fallo.respuestaInvalida
@@ -190,13 +318,90 @@ enum PuertaSinRed {
                 claveFirma: textoJsonPuerta(e, "k")
             ))
         }
+        var claves: ClavesManifiesto?
+        if let k = raiz["keys"] as? [String: Any] {
+            claves = ClavesManifiesto(
+                incluidas: (k["included"] as? NSNumber)?.boolValue ?? false,
+                vencenMs: milisDeIso(textoJsonPuerta(k, "expiresAt")),
+                motivo: textoJsonPuerta(k, "reason")
+            )
+        }
         return PaginaManifiesto(
             eventId: (raiz["eventId"] as? String) ?? "",
             emitido: textoJsonPuerta(raiz, "issuedAt"),
             entradas: entradas,
             siguiente: textoJsonPuerta(raiz, "nextCursor"),
-            firma: (raiz["signature"] as? String) ?? ""
+            firma: (raiz["signature"] as? String) ?? "",
+            claves: claves
         )
+    }
+
+    /// Las claves solo se guardan si la PRIMERA página dijo `included` con un `expiresAt` que entendemos y que todavía
+    /// no pasa, y NINGUNA otra página lo contradijo. Si no, la lista se guarda sin ninguna `k` (aunque algunas
+    /// entradas la trajeran): una clave sin hora de borrado no se queda en el teléfono.
+    static func decidirClaves(_ paginas: [ClavesManifiesto?], ahoraMs: Int64) -> DecisionClaves {
+        guard let primeraOpcional = paginas.first, let primera = primeraOpcional else {
+            return DecisionClaves(guardar: false, vencenMs: nil, motivo: nil)
+        }
+        if !primera.incluidas {
+            return DecisionClaves(guardar: false, vencenMs: nil, motivo: primera.motivo)
+        }
+        for opcional in paginas {
+            if let pagina = opcional, pagina.incluidas { continue }
+            // Una página posterior las niega (el evento se canceló o cambió el día a media descarga): se descarta todo.
+            var motivo: String?
+            for otra in paginas {
+                if let pagina = otra, !pagina.incluidas {
+                    motivo = pagina.motivo
+                    break
+                }
+            }
+            return DecisionClaves(guardar: false, vencenMs: nil, motivo: motivo)
+        }
+        guard let vence = primera.vencenMs, vence > ahoraMs else {
+            return DecisionClaves(guardar: false, vencenMs: nil, motivo: nil)
+        }
+        return DecisionClaves(guardar: true, vencenMs: vence, motivo: nil)
+    }
+
+    /// El aviso discreto de la puerta cuando la lista bajó sin claves. `nil` = no hay nada que decir.
+    static func avisoDeClaves(_ motivo: String?) -> String? {
+        guard let m = motivo?.uppercased() else { return nil }
+        switch m {
+        case "NOT_EVENT_DAY": return "Las claves se descargan el día del evento."
+        case "EVENT_CANCELLED": return "Esta función está cancelada: no se descargaron claves."
+        case "OTHER_ORGANIZATION": return "Esta función es de otra organización: no se descargaron claves."
+        default: return nil
+        }
+    }
+
+    /// Cuánto esperar antes de volver a mirar el reloj para borrar las claves. Nunca más de un minuto: `Task.sleep` no
+    /// cuenta el tiempo con el teléfono dormido, así que se compara contra la hora real en tramos cortos. 0 = ya venció.
+    static func esperaHastaVencer(
+        ahoraMs: Int64, vencenMs: Int64, tramoMaxMs: Int64 = PuertaSinRed.tramoMaximoDeVigilanciaMs
+    ) -> Int64 {
+        min(max(vencenMs - ahoraMs, 0), tramoMaxMs)
+    }
+
+    /// Al volver a la puerta: si la lista bajó sin claves porque aún no era el día del evento y la función es hoy o
+    /// empieza en menos de 36 h, conviene pedirla otra vez para que traiga las claves.
+    static func debeVolverAPedirClaves(meta: MetaManifiesto?, inicioMs: Int64?, hayRed: Bool, ahoraMs: Int64) -> Bool {
+        guard hayRed, let m = meta, m.sinClavesMotivo == "NOT_EVENT_DAY", let inicio = inicioMs else { return false }
+        return inicio - ahoraMs <= plazoParaPedirClavesMs
+    }
+
+    /// Qué archivos se borran. La lista y las claves SIEMPRE. `cola.log` y `registro.log` (los escaneos hechos sin
+    /// señal y quién está dentro) solo si la cola ya se sincronizó: si no, siguen ahí hasta que lleguen al servidor.
+    /// Con la cuenta eliminada se va todo.
+    static func archivosPorBorrar(motivo: MotivoBorrado, colaSincronizada: Bool) -> Set<String> {
+        let lista: Set<String> = ["lista.txt", "lista.tmp", "meta.json"]
+        if motivo == .eliminarCuenta {
+            return lista.union(["cola.log", "registro.log", "conflictos.log"])
+        }
+        if colaSincronizada {
+            return lista.union(["cola.log", "registro.log"])
+        }
+        return lista
     }
 
     /// `POST access/scans/sync` → `{ received, accepted:[...], conflicts:[...], rejected:[...] }`.
@@ -277,7 +482,7 @@ enum PuertaSinRed {
 struct ValidacionLocal {
     let resultado: ResultadoPuerta
     let escaneo: EscaneoLocal?
-    /// ¿Se comprobó la firma del QR sin señal? Hoy no: la lista no trae la clave del boleto.
+    /// ¿Se comprobó la firma del QR sin señal? Sí cuando la lista trae la clave del boleto (día del evento).
     let firmaVerificada: Bool
 }
 
@@ -446,11 +651,23 @@ final class ValidadorLocal {
 // MARK: Archivos en el teléfono
 
 /// Lista y cola de una función, en archivos del almacenamiento privado de la app (Application Support).
-/// La lista se escribe de forma atómica (a un archivo temporal que luego se renombra): un corte de luz no deja una
-/// lista a medias. La cola y el registro se escriben línea por línea al final del archivo.
+///
+/// - La carpeta `puerta-sinred` (y cada carpeta que se crea dentro) queda FUERA de las copias de seguridad
+///   (`isExcludedFromBackup`) y cada archivo lleva protección `completeUntilFirstUserAuthentication`: las claves de
+///   firma no salen del teléfono ni en un respaldo ni con el teléfono apagado.
+/// - La lista se escribe de forma atómica (a un archivo temporal que luego se renombra): un corte de luz no deja una
+///   lista a medias. El VENCIMIENTO (`meta.json`) se escribe ANTES que la lista: un corte a medias nunca deja claves
+///   sin hora de borrado. La cola y el registro se escriben línea por línea al final del archivo.
+/// - Leer nunca crea carpetas; borrar deja la carpeta limpia si se queda vacía.
+/// - Un solo candado para todas las funciones: dos almacenes de la misma carpeta (la pantalla y el barrido) no se pisan.
 final class AlmacenSinRed: @unchecked Sendable {
     let carpeta: URL
-    private let candado = NSLock()
+    private static let candado = NSLock()
+
+    /// Cómo se escribe todo archivo de la puerta: atómico y protegido hasta el primer desbloqueo.
+    private static let opcionesDeEscritura: Data.WritingOptions = [
+        .atomic, .completeFileProtectionUntilFirstUserAuthentication,
+    ]
 
     init(carpeta: URL) {
         self.carpeta = carpeta
@@ -458,11 +675,7 @@ final class AlmacenSinRed: @unchecked Sendable {
 
     /// `Application Support/puerta-sinred/<cuenta>/<función>`.
     static func carpetaDe(usuarioId: String, eventId: String) -> URL {
-        let base = (try? FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        )) ?? FileManager.default.temporaryDirectory
-        return base
-            .appendingPathComponent("puerta-sinred", isDirectory: true)
+        BorradoPuerta.raiz()
             .appendingPathComponent(nombreSeguro(usuarioId), isDirectory: true)
             .appendingPathComponent(nombreSeguro(eventId), isDirectory: true)
     }
@@ -473,57 +686,148 @@ final class AlmacenSinRed: @unchecked Sendable {
         return limpio.isEmpty ? "sin-id" : limpio
     }
 
-    private func archivo(_ nombre: String) -> URL {
-        try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
-        return carpeta.appendingPathComponent(nombre)
+    /// Crea la carpeta (con las que le faltan por arriba) y deja CADA carpeta nueva fuera de las copias de seguridad.
+    static func asegurarCarpeta(_ destino: URL) {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: destino.path) { return }
+        var nuevas: [URL] = []
+        var actual = destino
+        var vueltas = 0
+        while !fm.fileExists(atPath: actual.path) && vueltas < 16 {
+            nuevas.append(actual)
+            actual = actual.deletingLastPathComponent()
+            vueltas += 1
+        }
+        try? fm.createDirectory(at: destino, withIntermediateDirectories: true)
+        for nueva in nuevas {
+            excluirDeRespaldo(nueva)
+        }
+    }
+
+    /// Marca un archivo o carpeta para que no entre en iCloud ni en copias de seguridad del teléfono.
+    @discardableResult
+    static func excluirDeRespaldo(_ destino: URL) -> Bool {
+        var url = destino
+        var valores = URLResourceValues()
+        valores.isExcludedFromBackup = true
+        do {
+            try url.setResourceValues(valores)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Una clave solo se escribe si cabe en una línea de la lista.
+    private static func claveEscribible(_ clave: String) -> Bool {
+        !clave.isEmpty && !clave.contains("|") && !clave.contains("\n") && !clave.contains("\r")
+    }
+
+    // MARK: Rutas
+
+    /// Para leer o borrar: NUNCA crea la carpeta.
+    private func url(_ nombre: String) -> URL {
+        carpeta.appendingPathComponent(nombre)
+    }
+
+    /// Para escribir: la carpeta se crea (y se deja fuera de las copias de seguridad) si hace falta.
+    private func urlParaEscribir(_ nombre: String) -> URL {
+        AlmacenSinRed.asegurarCarpeta(carpeta)
+        return url(nombre)
+    }
+
+    private func existe(_ nombre: String) -> Bool {
+        FileManager.default.fileExists(atPath: url(nombre).path)
     }
 
     // MARK: Lista
 
+    /// Guarda la lista. Las claves (`k`) solo se escriben si `meta` trae su hora de vencimiento: una clave sin hora de
+    /// borrado no se guarda. Primero la meta (con el vencimiento) y después la lista.
     func guardarLista(_ entradas: [EntradaManifiesto], meta: MetaManifiesto) throws {
         var texto = ""
-        texto.reserveCapacity(entradas.count * 64)
+        texto.reserveCapacity(entradas.count * (meta.conClaves ? 140 : 64))
         for e in entradas {
             texto += e.id
             texto += "|"
             texto += e.usado ? "U" : "S"
             texto += "|"
             texto += e.huella
-            if let clave = e.claveFirma {
+            if meta.conClaves, let clave = e.claveFirma, AlmacenSinRed.claveEscribible(clave) {
                 texto += "|"
                 texto += clave
             }
             texto += "\n"
         }
-        candado.lock()
-        defer { candado.unlock() }
-        try Data(texto.utf8).write(to: archivo("lista.txt"), options: .atomic)
-        try meta.aJson().write(to: archivo("meta.json"), options: .atomic)
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        // Salga bien o mal, no queda ningún temporal suelto (los de una versión anterior de la app tampoco).
+        defer {
+            quitarSiExiste("lista.tmp")
+            quitarSiExiste("meta.tmp")
+        }
+        try meta.aJson().write(to: urlParaEscribir("meta.json"), options: AlmacenSinRed.opcionesDeEscritura)
+        try Data(texto.utf8).write(to: urlParaEscribir("lista.txt"), options: AlmacenSinRed.opcionesDeEscritura)
     }
 
     func meta() -> MetaManifiesto? {
-        candado.lock()
-        defer { candado.unlock() }
-        guard let datos = try? Data(contentsOf: archivo("meta.json")) else { return nil }
-        return MetaManifiesto.deJson(datos)
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        return leerMeta()
     }
 
+    /// La lista guardada. Las claves solo se devuelven si la meta trae su hora de vencimiento: sin ella no se usan.
     func cargarLista() -> [String: EntradaManifiesto] {
-        candado.lock()
-        defer { candado.unlock() }
-        guard let datos = try? Data(contentsOf: archivo("lista.txt")),
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        guard let datos = try? Data(contentsOf: url("lista.txt")),
               let texto = String(data: datos, encoding: .utf8) else { return [:] }
+        let conservarClaves = leerMeta()?.conClaves ?? false
         var mapa: [String: EntradaManifiesto] = [:]
         texto.enumerateLines { (linea: String, _: inout Bool) in
             let p = linea.components(separatedBy: "|")
             if p.count >= 2 && !p[0].isEmpty {
                 let huella = p.count > 2 ? p[2] : ""
                 var clave: String?
-                if p.count > 3 && !p[3].trimmingCharacters(in: .whitespaces).isEmpty { clave = p[3] }
+                if conservarClaves && p.count > 3 && !p[3].trimmingCharacters(in: .whitespaces).isEmpty { clave = p[3] }
                 mapa[p[0]] = EntradaManifiesto(id: p[0], usado: p[1] == "U", huella: huella, claveFirma: clave)
             }
         }
         return mapa
+    }
+
+    /// ¿Hay una lista guardada?
+    func hayLista() -> Bool {
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        return existe("lista.txt")
+    }
+
+    /// Borra la lista y las claves por `motivo` y devuelve qué archivos quitó. `cola.log` y `registro.log` se quitan solo
+    /// si la cola ya está vacía (ver `PuertaSinRed.archivosPorBorrar`). Una carpeta que queda vacía no se deja.
+    @discardableResult
+    func borrar(_ motivo: MotivoBorrado) -> Set<String> {
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        return borrarSinCandado(motivo)
+    }
+
+    /// Revisa lo guardado y borra lo que no debe quedarse: claves vencidas, o una lista sin su `meta.json` (no se
+    /// sabría cuándo borrarla). Devuelve `true` si borró.
+    func sanear(ahoraMs: Int64) -> Bool {
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        if !existe("lista.txt") && !existe("lista.tmp") { return false }
+        let guardada = leerMeta()
+        let sobra: Bool
+        if let m = guardada {
+            sobra = m.clavesVencidas(ahoraMs: ahoraMs)
+        } else {
+            sobra = true
+        }
+        if !sobra { return false }
+        _ = borrarSinCandado(guardada == nil ? .cerrarSesion : .vencimiento)
+        return true
     }
 
     // MARK: Cola y registro
@@ -531,43 +835,42 @@ final class AlmacenSinRed: @unchecked Sendable {
     /// Guarda un escaneo en el registro (para recordar quién está dentro) y en la cola (para mandarlo al servidor).
     func anotar(_ e: EscaneoLocal) {
         let linea = e.enLinea() + "\n"
-        candado.lock()
-        defer { candado.unlock() }
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
         agregar(linea, a: "registro.log")
         agregar(linea, a: "cola.log")
     }
 
     func registro() -> [EscaneoLocal] {
-        candado.lock()
-        defer { candado.unlock() }
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
         return leerEscaneos("registro.log")
     }
 
     func cola() -> [EscaneoLocal] {
-        candado.lock()
-        defer { candado.unlock() }
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
         return leerEscaneos("cola.log")
     }
 
     /// Quita de la cola los primeros `n` escaneos (los que el servidor ya recibió).
     func quitarDeCola(_ n: Int) {
-        candado.lock()
-        defer { candado.unlock() }
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
         let resto = Array(leerEscaneos("cola.log").dropFirst(max(0, n)))
-        let url = archivo("cola.log")
         if resto.isEmpty {
-            try? FileManager.default.removeItem(at: url)
+            quitarSiExiste("cola.log")
         } else {
             let texto = resto.map { (e: EscaneoLocal) -> String in e.enLinea() + "\n" }.joined()
-            try? Data(texto.utf8).write(to: url, options: .atomic)
+            try? Data(texto.utf8).write(to: urlParaEscribir("cola.log"), options: AlmacenSinRed.opcionesDeEscritura)
         }
     }
 
     /// Tras una lista nueva y una cola vacía, lo escaneado antes ya está en la lista.
     func reiniciarRegistro() {
-        candado.lock()
-        defer { candado.unlock() }
-        try? FileManager.default.removeItem(at: archivo("registro.log"))
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        quitarSiExiste("registro.log")
     }
 
     // MARK: Conflictos
@@ -577,15 +880,15 @@ final class AlmacenSinRed: @unchecked Sendable {
         let texto = conflictos.map { (c: ConflictoSync) -> String in
             "\(c.ticketId)|\(c.primerEscaneo ?? "")|\(c.primerEscaneoPor ?? "")\n"
         }.joined()
-        candado.lock()
-        defer { candado.unlock() }
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
         agregar(texto, a: "conflictos.log")
     }
 
     func conflictos() -> [ConflictoSync] {
-        candado.lock()
-        defer { candado.unlock() }
-        guard let datos = try? Data(contentsOf: archivo("conflictos.log")),
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        guard let datos = try? Data(contentsOf: url("conflictos.log")),
               let texto = String(data: datos, encoding: .utf8) else { return [] }
         var salida: [ConflictoSync] = []
         texto.enumerateLines { (linea: String, _: inout Bool) in
@@ -599,31 +902,151 @@ final class AlmacenSinRed: @unchecked Sendable {
     }
 
     func limpiarConflictos() {
-        candado.lock()
-        defer { candado.unlock() }
-        try? FileManager.default.removeItem(at: archivo("conflictos.log"))
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        quitarSiExiste("conflictos.log")
     }
 
     // MARK: Interno (siempre con el candado puesto)
 
+    private func leerMeta() -> MetaManifiesto? {
+        guard let datos = try? Data(contentsOf: url("meta.json")) else { return nil }
+        return MetaManifiesto.deJson(datos)
+    }
+
+    private func borrarSinCandado(_ motivo: MotivoBorrado) -> Set<String> {
+        let sincronizada = leerEscaneos("cola.log").isEmpty
+        let quitar = PuertaSinRed.archivosPorBorrar(motivo: motivo, colaSincronizada: sincronizada)
+        var quitados = Set<String>()
+        for nombre in quitar {
+            if quitarSiExiste(nombre) { quitados.insert(nombre) }
+        }
+        // Un temporal suelto tampoco se queda.
+        quitarSiExiste("meta.tmp")
+        quitarCarpetaSiEstaVacia()
+        return quitados
+    }
+
+    @discardableResult
+    private func quitarSiExiste(_ nombre: String) -> Bool {
+        let destino = url(nombre)
+        guard FileManager.default.fileExists(atPath: destino.path) else { return false }
+        do {
+            try FileManager.default.removeItem(at: destino)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func quitarCarpetaSiEstaVacia() {
+        let fm = FileManager.default
+        if let contenido = try? fm.contentsOfDirectory(atPath: carpeta.path), contenido.isEmpty {
+            try? fm.removeItem(at: carpeta)
+        }
+    }
+
+    /// Protege un archivo que ya existía (por ejemplo, uno que creó una versión anterior de la app).
+    private func proteger(_ destino: URL) {
+        try? FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+            ofItemAtPath: destino.path
+        )
+    }
+
     private func agregar(_ texto: String, a nombre: String) {
         guard let datos = texto.data(using: .utf8) else { return }
-        let url = archivo(nombre)
-        if let manejador = try? FileHandle(forWritingTo: url) {
+        let destino = urlParaEscribir(nombre)
+        if let manejador = try? FileHandle(forWritingTo: destino) {
             _ = try? manejador.seekToEnd()
             try? manejador.write(contentsOf: datos)
             try? manejador.close()
+            proteger(destino)
         } else {
-            try? datos.write(to: url, options: .atomic)
+            try? datos.write(to: destino, options: AlmacenSinRed.opcionesDeEscritura)
         }
     }
 
     private func leerEscaneos(_ nombre: String) -> [EscaneoLocal] {
-        guard let datos = try? Data(contentsOf: archivo(nombre)),
+        guard let datos = try? Data(contentsOf: url(nombre)),
               let texto = String(data: datos, encoding: .utf8) else { return [] }
         var salida: [EscaneoLocal] = []
         texto.enumerateLines { (linea: String, _: inout Bool) in
             if let e = EscaneoLocal.deLinea(linea) { salida.append(e) }
+        }
+        return salida
+    }
+}
+
+// MARK: Borrar fuera de una función concreta
+
+/// Lo que se borra fuera de una función concreta: todas las carpetas `raíz/<cuenta>/<función>`. La raíz es
+/// `Application Support/puerta-sinred`. Lo usan `SessionStore` (cerrar sesión, eliminar la cuenta) y la app al abrir y
+/// al volver a primer plano. Cada función acepta `raiz` para probarla sobre una carpeta temporal.
+enum BorradoPuerta {
+    static let carpeta = "puerta-sinred"
+
+    /// `Application Support/puerta-sinred`. No la crea: se crea sola, fuera de las copias de seguridad, con la primera lista.
+    static func raiz() -> URL {
+        let base = (try? FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        )) ?? FileManager.default.temporaryDirectory
+        return base.appendingPathComponent(carpeta, isDirectory: true)
+    }
+
+    /// Cerrar sesión: lista y claves de TODAS las funciones de esa cuenta (la cola sin subir se queda).
+    static func cerrarSesion(usuarioId: String?, raiz: URL = BorradoPuerta.raiz()) {
+        guard let usuario = usuarioId, !usuario.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        for funcion in funciones(usuarioId: usuario, raiz: raiz) {
+            AlmacenSinRed(carpeta: funcion).borrar(.cerrarSesion)
+        }
+    }
+
+    /// Eliminar la cuenta: la carpeta completa de esa cuenta, con todo (también lo que no se alcanzó a sincronizar).
+    static func eliminarCuenta(usuarioId: String?, raiz: URL = BorradoPuerta.raiz()) {
+        guard let usuario = usuarioId, !usuario.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        let destino = raiz.appendingPathComponent(AlmacenSinRed.nombreSeguro(usuario), isDirectory: true)
+        try? FileManager.default.removeItem(at: destino)
+    }
+
+    /// Al abrir la app y al volver a primer plano: borra las claves vencidas de CUALQUIER cuenta y las listas que
+    /// quedaron sin `meta.json`. Devuelve cuántas funciones limpió.
+    @discardableResult
+    static func barrerVencidas(ahoraMs: Int64, raiz: URL = BorradoPuerta.raiz()) -> Int {
+        // Una carpeta que creó una versión anterior de la app sin la marca también queda fuera de las copias.
+        if FileManager.default.fileExists(atPath: raiz.path) { AlmacenSinRed.excluirDeRespaldo(raiz) }
+        var limpias = 0
+        for funcion in funciones(usuarioId: nil, raiz: raiz) {
+            if AlmacenSinRed(carpeta: funcion).sanear(ahoraMs: ahoraMs) { limpias += 1 }
+        }
+        return limpias
+    }
+
+    /// Las carpetas de función de una cuenta (o de todas si `usuarioId` es `nil`). Una raíz que no existe da `[]`.
+    static func funciones(usuarioId: String?, raiz: URL = BorradoPuerta.raiz()) -> [URL] {
+        var cuentas: [URL] = []
+        if let usuario = usuarioId {
+            cuentas = [raiz.appendingPathComponent(AlmacenSinRed.nombreSeguro(usuario), isDirectory: true)]
+        } else {
+            cuentas = subcarpetas(de: raiz)
+        }
+        var salida: [URL] = []
+        for cuenta in cuentas {
+            salida.append(contentsOf: subcarpetas(de: cuenta))
+        }
+        return salida
+    }
+
+    private static func subcarpetas(de padre: URL) -> [URL] {
+        let fm = FileManager.default
+        guard let nombres = try? fm.contentsOfDirectory(atPath: padre.path) else { return [] }
+        var salida: [URL] = []
+        for nombre in nombres.sorted() {
+            let hijo = padre.appendingPathComponent(nombre, isDirectory: true)
+            var esCarpeta: ObjCBool = false
+            if fm.fileExists(atPath: hijo.path, isDirectory: &esCarpeta), esCarpeta.boolValue {
+                salida.append(hijo)
+            }
         }
         return salida
     }
@@ -678,11 +1101,13 @@ final class MotorSinRedPuerta {
         var conflictos: [ConflictoSync]
     }
 
-    /// Carga lo guardado (la lista puede ser grande: se lee fuera de la pantalla).
+    /// Carga lo guardado (la lista puede ser grande: se lee fuera de la pantalla). Antes borra lo que no debe usarse:
+    /// claves vencidas o una lista sin su `meta.json`.
     func cargarDeDisco() async -> EstadoDeDisco {
         let almacen = self.almacen
         let evento = self.eventId
         let lectura = await Task.detached(priority: .userInitiated) { () -> Lectura in
+            _ = almacen.sanear(ahoraMs: PuertaSinRed.ahoraMs())
             let guardada = almacen.meta()
             if let m = guardada, m.eventId == evento {
                 return Lectura(
@@ -708,18 +1133,32 @@ final class MotorSinRedPuerta {
     }
 
     /// Guarda una lista recién descargada y empieza a validar con ella. Solo se llama con la cola vacía: lo escaneado
-    /// antes ya está en la lista nueva, así que el registro se reinicia.
+    /// antes ya está en la lista nueva, así que el registro se reinicia. Si la meta no trae claves, la lista anterior
+    /// (que pudo traerlas) se borra y ninguna entrada conserva la suya.
     func instalarLista(_ entradas: [EntradaManifiesto], meta nueva: MetaManifiesto) async throws {
         let almacen = self.almacen
+        let utiles: [EntradaManifiesto]
+        if nueva.conClaves {
+            utiles = entradas
+        } else {
+            utiles = entradas.map { (e: EntradaManifiesto) -> EntradaManifiesto in e.sinClave() }
+        }
         try await Task.detached(priority: .utility) { () throws -> Void in
-            try almacen.guardarLista(entradas, meta: nueva)
+            if !nueva.conClaves { almacen.borrar(.descargaSinClaves) }
+            try almacen.guardarLista(utiles, meta: nueva)
             almacen.reiniciarRegistro()
         }.value
         var mapa: [String: EntradaManifiesto] = [:]
-        mapa.reserveCapacity(entradas.count)
-        for e in entradas { mapa[e.id] = e }
+        mapa.reserveCapacity(utiles.count)
+        for e in utiles { mapa[e.id] = e }
         validador = ValidadorLocal(eventId: eventId, lista: mapa, zoneId: zoneId)
         meta = nueva
+    }
+
+    /// Suelta la lista y las claves de la memoria (llegó la hora de borrarlas o se cierra la sesión). No toca los archivos.
+    func olvidarLista() {
+        validador = nil
+        meta = nil
     }
 
     /// Valida con la lista del teléfono y, si el boleto pasó, lo deja en la cola. `nil` si todavía no hay lista.

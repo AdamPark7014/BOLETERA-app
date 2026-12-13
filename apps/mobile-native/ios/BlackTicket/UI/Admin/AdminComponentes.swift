@@ -103,6 +103,8 @@ struct AdminCargaView<Valor, Contenido: View>: View {
     var body: some View {
         if pantalla.sinPermiso {
             AdminSinPermisoView(detalle: detalleSinPermiso)
+        } else if pantalla.sesionVencida {
+            AdminSesionVencidaView()
         } else {
             cuerpo
         }
@@ -134,6 +136,18 @@ struct AdminSinPermisoView: View {
             icono: "lock.fill",
             titulo: "Sin permiso para ver esto",
             detalle: detalle,
+            color: ColorModulo.ambar)
+    }
+}
+
+/// La sesión venció (401): se dice con palabras. La app ya está cerrando la sesión y regresa a «Entrar» con su aviso;
+/// aquí no hay botón porque la salida no es de esta pantalla.
+struct AdminSesionVencidaView: View {
+    var body: some View {
+        EstadoVacioView(
+            icono: "lock.fill",
+            titulo: AdminErrores.tituloSesionVencida,
+            detalle: AdminErrores.detalleSesionVencida,
             color: ColorModulo.ambar)
     }
 }
@@ -184,6 +198,7 @@ struct AdminSeccionTitulo: View {
 /// Botón de selección en forma de píldora (periodo, estado de orden, próximos/anteriores).
 struct AdminChip: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let titulo: String
     let activo: Bool
     var expandir = false
@@ -194,8 +209,10 @@ struct AdminChip: View {
             Text(titulo)
                 .font(Tipografia.texto(14, activo ? .bold : .medium))
                 .foregroundStyle(activo ? piel.sobreDestacado : piel.tinta)
-                .lineLimit(1)
-                .padding(.horizontal, 14)
+                .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 2 : 1)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Esp.m)
+                .padding(.vertical, Esp.mini)
                 .frame(maxWidth: expandir ? CGFloat.infinity : nil, minHeight: 44)
                 .background(activo ? piel.destacado : piel.superficie, in: Capsule())
                 .overlay(Capsule().stroke(activo ? piel.destacado : piel.borde, lineWidth: 1))
@@ -357,18 +374,35 @@ struct AdminFilaDato: View {
     let valor: String
     var destacado = false
 
+    private var textoTitulo: some View {
+        Text(titulo)
+            .font(Tipografia.texto(15))
+            .foregroundStyle(piel.tintaSuave)
+    }
+
+    private func textoValor(alineacion: TextAlignment) -> some View {
+        Text(valor)
+            .font(destacado ? Tipografia.cifra(18) : Tipografia.texto(15, .semibold))
+            .foregroundStyle(piel.tinta)
+            .multilineTextAlignment(alineacion)
+            .tnum()
+    }
+
+    /// Título y valor en un renglón; con letra grande o poco ancho, uno debajo del otro (nada se corta ni se encima).
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(titulo)
-                .font(Tipografia.texto(15))
-                .foregroundStyle(piel.tintaSuave)
-            Spacer(minLength: 8)
-            Text(valor)
-                .font(destacado ? Tipografia.cifra(18) : Tipografia.texto(15, .semibold))
-                .foregroundStyle(piel.tinta)
-                .multilineTextAlignment(.trailing)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
+                textoTitulo
+                Spacer(minLength: Esp.s)
+                textoValor(alineacion: .trailing)
+            }
+            VStack(alignment: .leading, spacing: Esp.mini) {
+                textoTitulo
+                textoValor(alineacion: .leading)
+            }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Esp.mini / 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }

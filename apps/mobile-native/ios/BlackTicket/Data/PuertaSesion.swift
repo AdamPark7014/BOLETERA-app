@@ -74,6 +74,18 @@ enum EstadoListaPuerta: Equatable {
         if case .lista = self { return true }
         return false
     }
+
+    /// Lo que se sabe de la lista guardada, si la hay.
+    var meta: MetaManifiesto? {
+        if case .lista(let m) = self { return m }
+        return nil
+    }
+
+    /// El aviso discreto de por qué esta lista no trae claves de firma («Las claves se descargan el día del evento.»).
+    /// `nil` si la lista trae claves, si ya hay otra cosa que decir o si el API no dio motivo.
+    var avisoDeClaves: String? {
+        PuertaSinRed.avisoDeClaves(meta?.sinClavesMotivo)
+    }
 }
 
 /// Lo que dice la banda de arriba cuando hay algo que contar sobre la señal. Sin nada que decir no ocupa lugar.

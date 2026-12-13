@@ -16,6 +16,17 @@ enum Configuracion {
     /// Origen de la web pública. «Compartir» manda `<WEB_BASE_URL>/events/<slug>`.
     static var webBase: URL { url("WEB_BASE_URL", respaldo: webBaseRespaldo) }
 
+    /// Cliente de OAuth «iOS» de Google (`GOOGLE_IOS_CLIENT_ID` en `Info.plist`). Vacío = Entrar con Google no se
+    /// ofrece en esta compilación. Es un identificador público, no un secreto.
+    static var googleIosClientId: String { texto("GOOGLE_IOS_CLIENT_ID") }
+
+    /// Texto de una clave de `Info.plist`; vacío si falta o si el `$(AJUSTE)` quedó sin resolver.
+    static func texto(_ clave: String) -> String {
+        let valor = (Bundle.main.object(forInfoDictionaryKey: clave) as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return valor.hasPrefix("$(") ? "" : valor
+    }
+
     private static func url(_ clave: String, respaldo: String) -> URL {
         let texto = (Bundle.main.object(forInfoDictionaryKey: clave) as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

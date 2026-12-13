@@ -30,6 +30,7 @@ struct BoletoDetalleView: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamano
     @Environment(SessionStore.self) private var sesion
     @Environment(CompradorNavegacion.self) private var nav
 
@@ -128,7 +129,7 @@ struct BoletoDetalleView: View {
             .padding(.horizontal, Esp.margen)
             .padding(.top, Esp.s)
             .padding(.bottom, Esp.xl)
-            .compradorAnchoLegible(640)
+            .compradorAnchoLegible(Adaptable.anchoForma)
         }
         .scrollIndicators(.hidden)
     }
@@ -138,14 +139,16 @@ struct BoletoDetalleView: View {
             Text(evento.title.uppercased())
                 .font(Tipografia.titulo(26))
                 .foregroundStyle(piel.tinta)
-                .lineLimit(3)
-                .minimumScaleFactor(0.7)
+                .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 3)
+                .minimumScaleFactor(Adaptable.esLetraGrande(tamano) ? 1 : 0.7)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             let linea = CompradorBoletosLogica.lineaFechaYRecinto(evento)
             if !linea.isEmpty {
                 Text(linea)
-                    .font(Tipografia.texto(14))
+                    .font(Tipografia.cifra(14, .regular))
                     .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -257,7 +260,11 @@ struct BoletoDetalleView: View {
     @ViewBuilder
     private func folioDeOrden(_ boleto: WalletTicket) -> some View {
         if let folio = boleto.orderPublicId {
-            HStack(spacing: 12) {
+            // El código y «Copiar» en una fila; con letra grande, uno debajo del otro.
+            let disposicion: AnyLayout = CompradorMedidas.filaOColumna(
+                apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: Esp.m
+            )
+            disposicion {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Código de orden")
                         .font(Tipografia.texto(13, .semibold))
@@ -267,7 +274,7 @@ struct BoletoDetalleView: View {
                         .foregroundStyle(piel.tinta)
                         .textSelection(.enabled)
                 }
-                Spacer(minLength: 8)
+                if !Adaptable.esLetraGrande(tamano) { Spacer(minLength: 8) }
                 Button {
                     copiar(folio)
                 } label: {
@@ -385,6 +392,7 @@ struct BoletoDetalleView: View {
 /// Zona, fila y asiento; titular, puerta, tipo y código; y la nota de que el QR se genera en el teléfono.
 struct DatosDelBoleto: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
 
     let boleto: WalletTicket
     let titular: String
@@ -413,17 +421,23 @@ struct DatosDelBoleto: View {
 
     private var celdas: some View {
         let lista: [CeldaBoleto] = CompradorBoletosLogica.celdas(de: boleto)
-        return HStack(alignment: .top, spacing: 10) {
+        let grande: Bool = Adaptable.esLetraGrande(tamano)
+        // Zona, fila y asiento lado a lado; con letra grande, una debajo de otra y sin encoger el número.
+        let disposicion: AnyLayout = CompradorMedidas.filaOColumna(
+            apilar: grande, horizontal: .leading, vertical: .top, espacio: Esp.s + Esp.mini / 2
+        )
+        return disposicion {
             ForEach(lista, id: \.etiqueta) { celda in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(celda.etiqueta.uppercased())
                         .font(Tipografia.texto(11, .bold))
                         .foregroundStyle(piel.tintaSuave)
                     Text(celda.valor)
-                        .font(Tipografia.texto(20, .bold))
+                        .font(Tipografia.cifra(20, .bold))
                         .foregroundStyle(piel.tinta)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.6)
+                        .lineLimit(grande ? nil : 2)
+                        .minimumScaleFactor(grande ? 1 : 0.6)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -439,9 +453,10 @@ struct DatosDelBoleto: View {
                     .font(Tipografia.texto(12, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 Text(valor)
-                    .font(Tipografia.texto(16, .semibold))
+                    .font(Tipografia.cifra(16, .semibold))
                     .foregroundStyle(piel.tinta)
-                    .lineLimit(2)
+                    .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -458,7 +473,8 @@ struct DatosDelBoleto: View {
                 Text(boleto.ticketType ?? "General")
                     .font(Tipografia.texto(16, .semibold))
                     .foregroundStyle(piel.tinta)
-                    .lineLimit(2)
+                    .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let comprador = boleto.buyerType {
@@ -491,7 +507,7 @@ struct DatosDelBoleto: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "lock.fill").foregroundStyle(ColorModulo.oro)
                 Text("El código se genera en este teléfono. Una captura no sirve: caduca en \(RotatingTicketCode.rotationSeconds) segundos.")
-                    .font(Tipografia.texto(14))
+                    .font(Tipografia.cifra(14, .regular))
                     .foregroundStyle(piel.tintaSuave)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

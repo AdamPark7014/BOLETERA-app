@@ -30,10 +30,11 @@ private enum PuertaRonda2Ayuda {
         EntradaManifiesto(id: id, usado: usado, huella: "h-" + id, claveFirma: clave)
     }
 
-    static func meta(_ evento: String = "evt_1", total: Int = 3) -> MetaManifiesto {
+    static func meta(_ evento: String = "evt_1", total: Int = 3, clavesVencenMs: Int64? = nil) -> MetaManifiesto {
         MetaManifiesto(
             eventId: evento, emitido: "2027-01-15T08:00:00.000Z",
-            descargadoMs: ahoraMs, total: total, completo: true
+            descargadoMs: ahoraMs, total: total, completo: true,
+            clavesVencenMs: clavesVencenMs
         )
     }
 
@@ -371,7 +372,8 @@ final class PuertaRonda2AlmacenTests: XCTestCase {
             PuertaRonda2Ayuda.entrada("t2", usado: true),
             PuertaRonda2Ayuda.entrada("t3", clave: "claveabc"),
         ]
-        let meta = PuertaRonda2Ayuda.meta()
+        // Las claves solo se guardan con su hora de borrado: la meta trae el vencimiento.
+        let meta = PuertaRonda2Ayuda.meta(clavesVencenMs: PuertaRonda2Ayuda.ahoraMs + 3_600_000)
         try AlmacenSinRed(carpeta: carpeta).guardarLista(entradas, meta: meta)
 
         let reabierto = AlmacenSinRed(carpeta: carpeta)

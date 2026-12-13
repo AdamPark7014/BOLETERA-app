@@ -108,8 +108,8 @@ struct VeredictoPuertaView: View {
 
 // MARK: Sin señal
 
-/// «Sin señal · validado en el teléfono». Si es un pase, avisa también que la firma del QR no se pudo comprobar:
-/// la lista del servidor todavía no trae la clave del boleto.
+/// «Sin señal · validado en el teléfono». Si es un pase, dice además si la firma del QR se comprobó (la lista trae la
+/// clave del boleto: solo el día del evento y a la puerta de la organización) o no se pudo comprobar sin señal.
 @MainActor
 private struct FranjaSinRedPuerta: View {
     let firmaVerificada: Bool
@@ -125,8 +125,8 @@ private struct FranjaSinRedPuerta: View {
                     .font(Tipografia.texto(16, .bold))
                     .multilineTextAlignment(.center)
             }
-            if esPase && !firmaVerificada {
-                Text("No se pudo comprobar la firma del QR sin señal.")
+            if esPase {
+                Text(firmaVerificada ? "Firma del QR comprobada." : "No se pudo comprobar la firma del QR sin señal.")
                     .font(Tipografia.texto(14, .medium))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(piel.tinta.opacity(0.92))

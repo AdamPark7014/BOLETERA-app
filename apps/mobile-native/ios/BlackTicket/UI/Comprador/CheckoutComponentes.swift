@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor
 struct CheckoutResumen: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
     let modelo: CheckoutModelo
 
     var body: some View {
@@ -24,17 +25,21 @@ struct CheckoutResumen: View {
                     Text(modelo.apartado.evento.title)
                         .font(Tipografia.texto(17, .bold))
                         .foregroundStyle(piel.tinta)
-                        .lineLimit(2)
+                        .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(Formato.fechaHora(modelo.apartado.evento.startsAt))
-                        .font(Tipografia.texto(13))
+                        .font(Tipografia.cifra(13, .regular))
                         .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(modelo.apartado.resumen)
-                        .font(Tipografia.texto(14, .semibold))
-                        .foregroundStyle(Marca.doradoSuave)
+                        .font(Tipografia.cifra(14, .semibold))
+                        .foregroundStyle(piel.acento)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let lugares = modelo.apartado.detalleLugares {
                         Text(lugares)
-                            .font(Tipografia.texto(12))
+                            .font(Tipografia.cifra(12, .regular))
                             .foregroundStyle(piel.tintaSuave)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -56,13 +61,13 @@ struct CheckoutResumen: View {
                 }
                 .accessibilityElement(children: .combine)
             } else if let segundos = modelo.segundos {
-                HStack(spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "timer")
                         .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : ColorModulo.ambar)
                     Text("Tu apartado vence en \(CompraReloj.texto(segundos))")
-                        .font(Tipografia.texto(15, .semibold))
+                        .font(Tipografia.cifra(15, .semibold))
                         .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : piel.tinta)
-                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -148,8 +153,8 @@ struct CheckoutTipos: View {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(conTipo, id: \.self) { (partida: PartidaCotizacion) in
                         Text(CheckoutLogica.lineaPartida(partida))
-                            .font(Tipografia.texto(13, .semibold))
-                            .foregroundStyle(Marca.doradoSuave)
+                            .font(Tipografia.cifra(13, .semibold))
+                            .foregroundStyle(piel.acento)
                     }
                 }
             }
@@ -160,59 +165,72 @@ struct CheckoutTipos: View {
 @MainActor
 struct CheckoutTipoFila: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
     let modelo: CheckoutModelo
     let opcion: OpcionTipo
 
     private var cantidad: Int { modelo.cantidadDe(opcion.tipo) }
     private var tope: Int { modelo.topeDe(opcion.tipo) }
 
+    /// Nombre y botones − / + en una fila; con letra grande, los botones pasan debajo del nombre y del precio.
+    private var disposicion: AnyLayout {
+        CompradorMedidas.filaOColumna(
+            apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: Esp.s
+        )
+    }
+
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
+        disposicion {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(opcion.tipo.name)
                         .font(Tipografia.texto(16, .semibold))
                         .foregroundStyle(piel.tinta)
+                        .fixedSize(horizontal: false, vertical: true)
                     if opcion.tipo.discountPercent > 0 {
                         Insignia(texto: "−\(opcion.tipo.discountPercent) %", color: piel.exito, tamano: 11)
                     }
                 }
                 if let precio = opcion.precio {
                     Text(Formato.precio(precio) + " c/u")
-                        .font(Tipografia.texto(13))
+                        .font(Tipografia.cifra(13, .regular))
                         .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let nota = opcion.tipo.doorNote, !nota.isEmpty {
                     Text("En la puerta: " + nota)
-                        .font(Tipografia.texto(12))
+                        .font(Tipografia.cifra(12, .regular))
                         .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                modelo.cambiarTipo(opcion.tipo, delta: -1)
-            } label: {
-                Image(systemName: "minus.circle.fill")
-                    .font(.system(size: 28))
-                    .foregroundStyle(Marca.dorado)
-                    .frame(width: 44, height: 44)
+            HStack(spacing: Esp.s) {
+                Button {
+                    modelo.cambiarTipo(opcion.tipo, delta: -1)
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .font(.system(size: 28))
+                        .foregroundStyle(piel.acento)
+                        .frame(width: 44, height: 44)
+                }
+                .disabled(cantidad <= 0)
+                .accessibilityLabel("Quitar un boleto \(opcion.tipo.name)")
+                Text("\(cantidad)")
+                    .font(Tipografia.cifra(20))
+                    .foregroundStyle(piel.tinta)
+                    .frame(minWidth: 24)
+                Button {
+                    modelo.cambiarTipo(opcion.tipo, delta: 1)
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 28))
+                        .foregroundStyle(piel.acento)
+                        .frame(width: 44, height: 44)
+                }
+                .disabled(cantidad >= tope)
+                .accessibilityLabel("Agregar un boleto \(opcion.tipo.name)")
             }
-            .disabled(cantidad <= 0)
-            .accessibilityLabel("Quitar un boleto \(opcion.tipo.name)")
-            Text("\(cantidad)")
-                .font(Tipografia.cifra(20))
-                .foregroundStyle(piel.tinta)
-                .frame(minWidth: 24)
-            Button {
-                modelo.cambiarTipo(opcion.tipo, delta: 1)
-            } label: {
-                Image(systemName: "plus.circle.fill")
-                    .font(.system(size: 28))
-                    .foregroundStyle(Marca.dorado)
-                    .frame(width: 44, height: 44)
-            }
-            .disabled(cantidad >= tope)
-            .accessibilityLabel("Agregar un boleto \(opcion.tipo.name)")
         }
     }
 }
@@ -349,14 +367,14 @@ struct CheckoutMetodoFila: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: activo ? "largecircle.fill.circle" : "circle")
                     .font(.system(size: 22))
-                    .foregroundStyle(Marca.doradoSuave)
+                    .foregroundStyle(piel.acento)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: 48)
             .padding(.horizontal, 10)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(activo ? Marca.dorado : piel.borde, lineWidth: activo ? 2 : 1)
+                    .stroke(activo ? piel.acento : piel.borde, lineWidth: activo ? 2 : 1)
             )
             .contentShape(Rectangle())
         }
@@ -376,12 +394,21 @@ struct CheckoutTotal: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Total")
-                    .font(Tipografia.texto(17, .bold))
-                    .foregroundStyle(piel.tinta)
-                Spacer()
-                cifra
+            // «Total» y el monto en una fila; con letra grande, uno debajo del otro: el monto nunca se corta.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Total")
+                        .font(Tipografia.texto(17, .bold))
+                        .foregroundStyle(piel.tinta)
+                    Spacer()
+                    cifra
+                }
+                VStack(alignment: .leading, spacing: Esp.mini) {
+                    Text("Total")
+                        .font(Tipografia.texto(17, .bold))
+                        .foregroundStyle(piel.tinta)
+                    cifra
+                }
             }
             Text("Incluye cargos e IVA")
                 .font(Tipografia.texto(13))
@@ -402,7 +429,8 @@ struct CheckoutTotal: View {
         if let total = modelo.total {
             Text(Formato.precio(total))
                 .font(Tipografia.cifra(28))
-                .foregroundStyle(Marca.doradoSuave)
+                .foregroundStyle(piel.acento)
+                .fixedSize(horizontal: false, vertical: true)
         } else if modelo.errorCotizacion == nil && modelo.avisoTipos == nil {
             HStack(spacing: 8) {
                 ProgressView().tint(piel.acento)
@@ -421,7 +449,7 @@ struct CheckoutTotal: View {
     private var descuento: some View {
         if modelo.hayTotal, let cotizacion = modelo.cotizacion, cotizacion.discount > 0 {
             Text("Descuento aplicado: " + Formato.precio(cotizacion.discount))
-                .font(Tipografia.texto(13, .semibold))
+                .font(Tipografia.cifra(13, .semibold))
                 .foregroundStyle(piel.exito)
         }
     }
@@ -500,8 +528,9 @@ struct CheckoutReferencia: View {
             }
             if let total = modelo.orden?.totalAmount, !total.isEmpty {
                 Text("Monto a pagar: " + total)
-                    .font(Tipografia.texto(14, .semibold))
-                    .foregroundStyle(Marca.doradoSuave)
+                    .font(Tipografia.cifra(14, .semibold))
+                    .foregroundStyle(piel.acento)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text("Paga con esta referencia. Cuando se confirme el pago, tus boletos aparecen en Mis boletos.")
                 .font(Tipografia.texto(13))
@@ -523,12 +552,20 @@ struct CheckoutReferencia: View {
 /// Un dato que se copia con un toque (referencia, CLABE o concepto).
 struct CheckoutCampoCopiable: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
     let titulo: String
     let valor: String
     @State private var copiado = false
 
+    /// El dato y «Copiar» en una fila; con letra grande, «Copiar» pasa debajo y la referencia no se corta.
+    private var disposicion: AnyLayout {
+        CompradorMedidas.filaOColumna(
+            apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: 10
+        )
+    }
+
     var body: some View {
-        HStack(spacing: 10) {
+        disposicion {
             VStack(alignment: .leading, spacing: 2) {
                 Text(titulo)
                     .font(Tipografia.texto(12, .semibold))
@@ -537,6 +574,7 @@ struct CheckoutCampoCopiable: View {
                     .font(Tipografia.codigo(17))
                     .foregroundStyle(piel.tinta)
                     .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button {

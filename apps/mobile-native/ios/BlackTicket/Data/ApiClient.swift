@@ -14,7 +14,9 @@ final class CajaDeToken: @unchecked Sendable {
 /// Cliente HTTP del API. Sin paquetes de terceros: pocas rutas, `URLSession` basta.
 ///
 /// - El JWT va en `Authorization: Bearer`.
-/// - Ante un 503 de saturación espera `Retry-After` (2 s por omisión) y reintenta, hasta 4 veces.
+/// - Ante un 503 de saturación espera `Retry-After` (2 s por omisión) y reintenta, hasta 4 veces. Con
+///   `reintentar503: false` el 503 sale tal cual: entrar con Google o Apple y borrar la cuenta con una cuenta de
+///   Google o Apple usan un 503 para decir «esto no está configurado», no «estamos saturados».
 /// - Un 401 con sesión (`auth: true`) avisa a `alNoAutorizado`: la app cierra la sesión.
 /// - Los errores salen como `ApiError` con mensaje en español.
 final class ApiClient: @unchecked Sendable {
@@ -56,17 +58,30 @@ final class ApiClient: @unchecked Sendable {
         json: [String: Any]? = nil,
         consulta: [String: String?] = [:],
         auth: Bool = true,
-        idempotencia: String? = nil
+        idempotencia: String? = nil,
+        reintentar503: Bool = true
     ) async throws -> Data {
-        try await pedir("POST", ruta, consulta: consulta, cuerpo: try codificar(json), auth: auth, idempotencia: idempotencia)
+        try await pedir(
+            "POST", ruta, consulta: consulta, cuerpo: try codificar(json), auth: auth, idempotencia: idempotencia,
+            reintentar503: reintentar503
+        )
     }
 
     func patch(_ ruta: String, json: [String: Any]? = nil, auth: Bool = true) async throws -> Data {
         try await pedir("PATCH", ruta, consulta: [:], cuerpo: try codificar(json), auth: auth, idempotencia: nil)
     }
 
-    func delete(_ ruta: String, json: [String: Any]? = nil, auth: Bool = true) async throws -> Data {
-        try await pedir("DELETE", ruta, consulta: [:], cuerpo: try codificar(json), auth: auth, idempotencia: nil)
+    func delete(
+        _ ruta: String,
+        json: [String: Any]? = nil,
+        consulta: [String: String?] = [:],
+        auth: Bool = true,
+        reintentar503: Bool = true
+    ) async throws -> Data {
+        try await pedir(
+            "DELETE", ruta, consulta: consulta, cuerpo: try codificar(json), auth: auth, idempotencia: nil,
+            reintentar503: reintentar503
+        )
     }
 
     // MARK: Llamadas con respuesta decodificada
@@ -139,7 +154,8 @@ final class ApiClient: @unchecked Sendable {
         cuerpo: Data?,
         auth: Bool,
         idempotencia: String?,
-        bearer: String? = nil
+        bearer: String? = nil,
+        reintentar503: Bool = true
     ) async throws -> Data {
         let url = try armarURL(ruta, consulta)
         var ultimo503: ApiError?
@@ -178,6 +194,8 @@ final class ApiClient: @unchecked Sendable {
                 // Con tope: un `Retry-After` enorme no debe dejar la pantalla dormida.
                 let segundos = min(10, max(1, espera ?? 2))
                 ultimo503 = ApiError.desde(codigo: 503, cuerpo: datos, reintentarEn: segundos)
+                // Sin reintento: el 503 es la respuesta (por ejemplo «no configurado»), no una saturación.
+                if !reintentar503 { throw ultimo503 ?? ApiError.saturado }
                 if intento < 4 {
                     try await Task.sleep(nanoseconds: UInt64(segundos) * 1_000_000_000)
                     continue

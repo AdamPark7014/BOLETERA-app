@@ -151,7 +151,29 @@ struct BandaSinRedPuertaView: View {
     var body: some View {
         if let banda = modelo.banda {
             fila(banda)
+        } else if let aviso = modelo.avisoClaves {
+            filaDeClaves(aviso)
         }
+    }
+
+    /// El aviso callado de por qué la lista bajó sin claves de firma. Solo se ve cuando no hay nada más urgente.
+    private func filaDeClaves(_ aviso: String) -> some View {
+        HStack(spacing: Esp.s) {
+            Image(systemName: "info.circle")
+                .font(.system(size: 16, weight: .regular))
+                .foregroundStyle(piel.tintaSuave)
+                .accessibilityHidden(true)
+            Text(aviso)
+                .font(Tipo.secundario)
+                .foregroundStyle(piel.tintaSuave)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, Esp.margen)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(Color.white.opacity(0.06))
+        .accessibilityElement(children: .combine)
     }
 
     private func color(_ banda: BandaSinRedPuerta) -> Color {

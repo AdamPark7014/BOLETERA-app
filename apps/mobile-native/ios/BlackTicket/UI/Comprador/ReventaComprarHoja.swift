@@ -129,7 +129,7 @@ struct ReventaComprarHoja: View {
                 .foregroundStyle(piel.tinta)
             if let original = anuncio.precioOriginal, original > 0 {
                 Text("Precio original: \(Formato.precio(original))")
-                    .font(Tipografia.texto(13))
+                    .font(Tipografia.cifra(13, .regular))
                     .foregroundStyle(piel.tintaSuave)
             }
         }

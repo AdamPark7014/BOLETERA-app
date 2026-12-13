@@ -80,6 +80,15 @@ final class PuertaModelo {
     @ObservationIgnored private var contadorBusquedas = 0
     @ObservationIgnored private var motor: MotorSinRedPuerta?
     @ObservationIgnored private var trabajoDeLista: Task<Void, Never>?
+    /// Espera la hora `expiresAt` de las claves y las borra aunque nadie toque la pantalla.
+    @ObservationIgnored private var vigilante: Task<Void, Never>?
+    /// Un cierre a la vez: dos cierres de la misma carpeta no mandan la cola dos veces.
+    @ObservationIgnored private var candadoDeCierre: Task<Void, Never>?
+    /// El cierre de sesión en curso (doble toque en «Cerrar sesión»).
+    @ObservationIgnored private var cierreDeSesion: Task<Void, Never>?
+
+    /// El aviso callado de la banda: la lista bajó sin claves de firma y esto dice por qué. `nil` = nada que decir.
+    var avisoClaves: String? { lista.avisoDeClaves }
 
     // MARK: Arranque
 
@@ -98,6 +107,11 @@ final class PuertaModelo {
         self.eventoId = guardado.eventoElegido
         self.modo = guardado.modo
         self.configurado = true
+        // Claves vencidas de cualquier cuenta o función se van al abrir la puerta.
+        let ahora = PuertaSinRed.ahoraMs()
+        Task.detached(priority: .utility) { () -> Void in
+            _ = BorradoPuerta.barrerVencidas(ahoraMs: ahora)
+        }
         if let id = guardado.eventoElegido { prepararSinRed(id) }
     }
 
@@ -134,6 +148,11 @@ final class PuertaModelo {
     }
 
     func elegirFuncion(_ id: String?) {
+        let previa = eventoId
+        // Lo que se estaba bajando o esperando de la función anterior se corta: no debe guardar nada después de cerrarla.
+        let trabajoPrevio = trabajoDeLista
+        vigilante?.cancel()
+        vigilante = nil
         eventoId = id
         local?.guardarEvento(id)
         enVivo = .inicial
@@ -156,6 +175,16 @@ final class PuertaModelo {
         pendientes = 0
         conflictos = []
         sincronizando = false
+        if let anterior = previa, anterior != id {
+            // Cerrar la función: primero sube lo escaneado sin señal y DESPUÉS se borran su lista y sus claves.
+            let motivo: MotivoBorrado = id == nil ? .cerrarFuncion : .otraFuncion
+            Task {
+                await trabajoPrevio?.value
+                // Si la persona volvió a esa misma función antes de terminar de cerrarla, su lista nueva no se toca.
+                if self.eventoId == anterior { return }
+                await self.cerrarCarpetas([self.carpetaDeFuncion(anterior)], motivo: motivo)
+            }
+        }
         if let id = id { prepararSinRed(id) }
     }
 
@@ -227,6 +256,11 @@ final class PuertaModelo {
     /// Valida con la lista del teléfono y, si el boleto pasó, lo deja en la cola. `nil` si no hay lista de ESTA función.
     private func validarEnElTelefono(_ texto: String, modo: ModoPuerta, evento: String) -> ValidacionLocal? {
         guard evento == eventoId, let motor = motor, motor.eventId == evento else { return nil }
+        // Si la hora de las claves ya pasó (el vigilante aún no despertó), la lista se suelta ahora y no se usa.
+        if let guardada = motor.meta, guardada.clavesVencidas(ahoraMs: PuertaSinRed.ahoraMs()) {
+            Task { await self.vencerClaves(motor) }
+            return nil
+        }
         guard let resultado = motor.validar(texto, modo: modo, ahoraMs: PuertaSinRed.ahoraMs()) else { return nil }
         if resultado.escaneo != nil { pendientes += 1 }
         return resultado
@@ -365,10 +399,11 @@ final class PuertaModelo {
             if let m = disco.meta { self.lista = .lista(m) }
             self.pendientes = disco.pendientes
             self.conflictos = disco.conflictos
-            if self.hayRed {
-                await self.sincronizarCola(nuevo)
-                await self.actualizarLista(nuevo, forzar: false)
-            }
+            self.vigilarVencimiento(nuevo)
+            if self.hayRed { await self.sincronizarCola(nuevo) }
+            // Las funciones que se quedaron abiertas (la app se cerró a medias) suben su cola y sueltan sus claves.
+            await self.cerrarFuncionesViejas(actual: evento)
+            if self.hayRed { await self.actualizarLista(nuevo, forzar: false) }
         }
     }
 
@@ -384,6 +419,7 @@ final class PuertaModelo {
         trabajoDeLista?.cancel()
         trabajoDeLista = Task {
             await self.sincronizarCola(actual)
+            await self.cerrarFuncionesViejas(actual: actual.eventId)
             await self.actualizarLista(actual, forzar: false)
         }
     }
@@ -422,13 +458,17 @@ final class PuertaModelo {
         lista = .descargando(cargados: 0)
         do {
             var todas: [EntradaManifiesto] = []
+            var clavesDePaginas: [ClavesManifiesto?] = []
             var cursor: String?
             var emitido: String?
             var completa = false
             for _ in 0..<60 {
                 let pagina = try await puertaApi.paginaDeLista(eventId: evento, cursor: cursor)
                 try Task.checkCancellation()
+                // La persona cambió de función mientras bajaba: nada de lo que llegó se guarda.
+                if motor !== delMotor || eventoId != evento { return }
                 todas.append(contentsOf: pagina.entradas)
+                clavesDePaginas.append(pagina.claves)
                 emitido = pagina.emitido ?? emitido
                 lista = .descargando(cargados: todas.count)
                 cursor = pagina.siguiente
@@ -437,12 +477,27 @@ final class PuertaModelo {
                     break
                 }
             }
+            // Las claves solo se guardan si TODAS las páginas las trajeron y hay una hora futura para borrarlas.
+            let ahora = PuertaSinRed.ahoraMs()
+            let decision = PuertaSinRed.decidirClaves(clavesDePaginas, ahoraMs: ahora)
+            let entradas: [EntradaManifiesto]
+            if decision.guardar {
+                entradas = todas
+            } else {
+                entradas = todas.map { (e: EntradaManifiesto) -> EntradaManifiesto in e.sinClave() }
+            }
             let meta = MetaManifiesto(
-                eventId: evento, emitido: emitido, descargadoMs: PuertaSinRed.ahoraMs(),
-                total: todas.count, completo: completa
+                eventId: evento, emitido: emitido, descargadoMs: ahora,
+                total: todas.count, completo: completa,
+                clavesVencenMs: decision.guardar ? decision.vencenMs : nil,
+                sinClavesMotivo: decision.guardar ? nil : decision.motivo
             )
-            try await delMotor.instalarLista(todas, meta: meta)
-            if motor === delMotor { lista = .lista(meta) }
+            if motor !== delMotor || eventoId != evento { return }
+            try await delMotor.instalarLista(entradas, meta: meta)
+            if motor === delMotor {
+                lista = .lista(meta)
+                vigilarVencimiento(delMotor)
+            }
         } catch {
             guard motor === delMotor else { return }
             if Task.isCancelled || esCancelacion(error) {
@@ -473,6 +528,190 @@ final class PuertaModelo {
         guard motor === delMotor else { return }
         pendientes = resumenSync.pendientes
         if !resumenSync.conflictos.isEmpty { conflictos = delMotor.conflictos() }
+    }
+
+    // MARK: Claves de firma: vencimiento y cierre
+
+    /// Espera la hora `expiresAt` de las claves de la lista y, al llegar, las borra aunque nadie toque la pantalla.
+    /// Compara contra el reloj real en tramos de un minuto como máximo: dormir el teléfono no atrasa el borrado.
+    private func vigilarVencimiento(_ delMotor: MotorSinRedPuerta) {
+        vigilante?.cancel()
+        vigilante = nil
+        guard let vence = delMotor.meta?.clavesVencenMs else { return }
+        vigilante = Task { @MainActor () -> Void in
+            while !Task.isCancelled {
+                let espera = PuertaSinRed.esperaHastaVencer(ahoraMs: PuertaSinRed.ahoraMs(), vencenMs: vence)
+                if espera <= 0 { break }
+                try? await Task.sleep(nanoseconds: UInt64(espera) * 1_000_000)
+            }
+            if Task.isCancelled { return }
+            if self.motor !== delMotor { return }
+            await self.vencerClaves(delMotor)
+        }
+    }
+
+    /// Llegó la hora de las claves: la lista sale de la memoria y del disco. Lo escaneado sin señal se sube primero (si
+    /// hay red) y, ya sincronizado, también se borra.
+    private func vencerClaves(_ delMotor: MotorSinRedPuerta) async {
+        guard motor === delMotor else { return }
+        delMotor.olvidarLista()
+        if case .descargando = lista {
+            // Otra descarga está en curso: ella pondrá la lista nueva.
+        } else {
+            lista = .sinDescargar
+        }
+        let almacen = delMotor.almacen
+        await Task.detached(priority: .utility) { () -> Void in
+            _ = almacen.borrar(.vencimiento)
+        }.value
+        guard motor === delMotor else { return }
+        if hayRed {
+            await sincronizarCola(delMotor)
+            await Task.detached(priority: .utility) { () -> Void in
+                _ = almacen.borrar(.vencimiento)
+            }.value
+        }
+        guard motor === delMotor else { return }
+        pendientes = delMotor.pendientes()
+    }
+
+    /// La app vuelve a primer plano (o la pantalla aparece): borra lo vencido y, si la lista bajó sin claves porque aún
+    /// no era el día del evento y la función es hoy (o empieza en menos de 36 h), la vuelve a pedir.
+    func alReanudar() {
+        guard configurado else { return }
+        let ahora = PuertaSinRed.ahoraMs()
+        Task.detached(priority: .utility) { () -> Void in
+            _ = BorradoPuerta.barrerVencidas(ahoraMs: ahora)
+        }
+        guard let actual = motor, let guardada = actual.meta else { return }
+        if guardada.clavesVencidas(ahoraMs: ahora) {
+            Task { await self.vencerClaves(actual) }
+            return
+        }
+        if case .descargando = lista { return }
+        if sincronizando { return }
+        // Una lista que acaba de bajar no se pide otra vez cada vez que se abre la pantalla.
+        if ahora - guardada.descargadoMs < 120_000 { return }
+        let inicio = PuertaSinRed.milisDeIso(funcionActual?.inicio)
+        if PuertaSinRed.debeVolverAPedirClaves(meta: guardada, inicioMs: inicio, hayRed: hayRed, ahoraMs: ahora) {
+            trabajoDeLista?.cancel()
+            trabajoDeLista = Task {
+                await self.sincronizarCola(actual)
+                await self.actualizarLista(actual, forzar: true)
+            }
+        }
+    }
+
+    /// `Application Support/puerta-sinred/<cuenta>/<función>` de una función de esta cuenta.
+    private func carpetaDeFuncion(_ evento: String) -> URL {
+        AlmacenSinRed.carpetaDe(usuarioId: usuarioId, eventId: evento)
+    }
+
+    /// ¿Esta carpeta es de la función que está abierta ahora?
+    private func esDeLaFuncionAbierta(_ carpeta: URL) -> Bool {
+        guard let id = eventoId else { return false }
+        return carpeta.lastPathComponent == AlmacenSinRed.nombreSeguro(id)
+    }
+
+    /// Corre `trabajo` cuando termina el cierre anterior: dos cierres no mandan la misma cola dos veces.
+    private func enCierreUnico(_ trabajo: @escaping @MainActor () async -> Void) async {
+        let anterior = candadoDeCierre
+        let esta = Task { @MainActor () -> Void in
+            await anterior?.value
+            await trabajo()
+        }
+        candadoDeCierre = esta
+        await esta.value
+    }
+
+    /// Manda la cola de cada carpeta al servidor con un tope de tiempo: con la señal rota no se queda esperando.
+    private func subirColas(_ carpetas: [URL], tope: Double) async {
+        guard let puertaApi = puertaApi, hayRed else { return }
+        let trabajo = Task { @MainActor () -> Void in
+            for carpeta in carpetas {
+                if Task.isCancelled { return }
+                await self.subirCola(de: carpeta, con: puertaApi)
+            }
+        }
+        let reloj = Task { @MainActor () -> Void in
+            try? await Task.sleep(nanoseconds: UInt64(tope * 1_000_000_000))
+            if Task.isCancelled { return }
+            trabajo.cancel()
+        }
+        await trabajo.value
+        reloj.cancel()
+    }
+
+    private func subirCola(de carpeta: URL, con puertaApi: PuertaApi) async {
+        let suelto = MotorSinRedPuerta(eventId: "", almacen: AlmacenSinRed(carpeta: carpeta))
+        _ = await suelto.sincronizar { (lote: [EscaneoLocal]) async throws -> ResultadoSync in
+            try await puertaApi.sincronizar(lote: lote)
+        }
+    }
+
+    /// Cierra funciones: primero sube lo escaneado sin señal (máximo 8 s en total) y DESPUÉS borra su lista y sus claves.
+    /// Con `omitirSiAbierta`, una función que la persona volvió a abrir mientras tanto no se toca.
+    private func cerrarCarpetas(_ carpetas: [URL], motivo: MotivoBorrado, omitirSiAbierta: Bool = true) async {
+        await enCierreUnico {
+            var porCerrar: [URL] = []
+            for carpeta in carpetas {
+                if omitirSiAbierta && self.esDeLaFuncionAbierta(carpeta) { continue }
+                porCerrar.append(carpeta)
+            }
+            if porCerrar.isEmpty { return }
+            await self.subirColas(porCerrar, tope: 8)
+            var aBorrar: [URL] = []
+            for carpeta in porCerrar {
+                if omitirSiAbierta && self.esDeLaFuncionAbierta(carpeta) { continue }
+                aBorrar.append(carpeta)
+            }
+            await Task.detached(priority: .utility) { () -> Void in
+                for carpeta in aBorrar {
+                    _ = AlmacenSinRed(carpeta: carpeta).borrar(motivo)
+                }
+            }.value
+        }
+    }
+
+    /// Las funciones de esta cuenta que se quedaron abiertas (la app se cerró a medias) suben su cola y sueltan sus claves.
+    private func cerrarFuncionesViejas(actual: String) async {
+        if usuarioId.isEmpty { return }
+        let nombreActual = AlmacenSinRed.nombreSeguro(actual)
+        var viejas: [URL] = []
+        for carpeta in BorradoPuerta.funciones(usuarioId: usuarioId) where carpeta.lastPathComponent != nombreActual {
+            viejas.append(carpeta)
+        }
+        if viejas.isEmpty { return }
+        await cerrarCarpetas(viejas, motivo: .otraFuncion)
+    }
+
+    /// Cerrar sesión: sube lo escaneado sin señal de TODAS las funciones de la cuenta (máximo 8 s) y borra sus listas y
+    /// claves. Un segundo toque mientras se cierra espera al mismo cierre.
+    func salirDeLaPuerta() async {
+        if let enCurso = cierreDeSesion {
+            await enCurso.value
+            return
+        }
+        let cierre = Task { @MainActor () -> Void in
+            let previo = self.trabajoDeLista
+            previo?.cancel()
+            self.trabajoDeLista = nil
+            self.vigilante?.cancel()
+            self.vigilante = nil
+            self.motor?.olvidarLista()
+            self.motor = nil
+            self.lista = .sinDescargar
+            self.pendientes = 0
+            self.conflictos = []
+            self.sincronizando = false
+            // Una descarga o un envío a medias termina de cancelarse antes de tocar los archivos.
+            await previo?.value
+            let carpetas = BorradoPuerta.funciones(usuarioId: self.usuarioId)
+            await self.cerrarCarpetas(carpetas, motivo: .cerrarSesion, omitirSiAbierta: false)
+        }
+        cierreDeSesion = cierre
+        await cierre.value
+        cierreDeSesion = nil
     }
 
     // MARK: Buscar

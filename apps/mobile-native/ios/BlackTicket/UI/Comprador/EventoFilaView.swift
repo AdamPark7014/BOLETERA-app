@@ -58,7 +58,7 @@ struct EventoFilaTarjeta: View {
             }
             Text(CompraFila.textoPosicion(situacion))
                 .font(Tipografia.cifra(30))
-                .foregroundStyle(Marca.doradoSuave)
+                .foregroundStyle(piel.acento)
                 .accessibilityAddTraits(.updatesFrequently)
             if situacion.ahead > 0 {
                 CarteleraDato(icono: "person.2.fill", color: ColorModulo.azul, texto: "Delante: \(Formato.entero(situacion.ahead))")

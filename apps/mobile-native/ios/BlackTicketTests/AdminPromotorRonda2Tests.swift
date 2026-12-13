@@ -508,20 +508,25 @@ final class AdminPromotorRonda2ZonasTests: XCTestCase {
         XCTAssertEqual(platino?.zonas.first?.nombre, "Platino 108")
     }
 
-    func testElIngresoDeUnaZonaDiceSiNoHayOrdenes() {
-        XCTAssertEqual(AdminZonas.textoIngreso(vendidos: 5, ingreso: 0), "Sin órdenes")
-        XCTAssertEqual(AdminZonas.textoIngreso(vendidos: 0, ingreso: 0), "–")
-        XCTAssertEqual(AdminZonas.textoIngreso(vendidos: 5, ingreso: 1500), "$1,500")
+    func testElIngresoDeUnaZonaNuncaDiceSinOrdenes() {
+        // Con órdenes: «–» si la zona no vendió y pesos si vendió. Sin órdenes: no se pone cifra en la fila.
+        XCTAssertEqual(AdminZonas.textoIngreso(vendidos: 0, ingreso: 0, mostrarIngreso: true), "–")
+        XCTAssertEqual(AdminZonas.textoIngreso(vendidos: 5, ingreso: 1500, mostrarIngreso: true), "$1,500")
+        XCTAssertNil(AdminZonas.textoIngreso(vendidos: 5, ingreso: 0, mostrarIngreso: false))
+        XCTAssertNil(AdminZonas.textoIngreso(vendidos: 0, ingreso: 0, mostrarIngreso: false))
     }
 
-    func testLaNotaDelDineroExplicaLasCortesias() {
-        let importadas = AdminNotaDinero.texto(vendidos: 5, ordenes: 0, valorVendido: 0, ingresoBoletos: 0)
+    func testLaNotaDelDineroNoAdivinaElMotivo() {
+        let sinOrden = AdminNotaDinero.texto(vendidos: 5, ordenes: 0, valorVendido: 0, ingresoBoletos: 0)
         XCTAssertEqual(
-            importadas,
-            "5 boletos sin orden en el sistema: son cortesías o boletos importados, por eso no hay cobro.")
+            sinOrden,
+            "Los 5 boletos vendidos no tienen una orden ligada, así que aquí no hay cobro que mostrar.")
+        // No afirma que sean cortesías ni importados: no lo sabe.
+        XCTAssertFalse(sinOrden?.contains("cortesías") ?? true)
+        let uno = AdminNotaDinero.texto(vendidos: 1, ordenes: 0, valorVendido: 0, ingresoBoletos: 0)
+        XCTAssertEqual(uno, "El boleto vendido no tiene una orden ligada, así que aquí no hay cobro que mostrar.")
         let conDiferencia = AdminNotaDinero.texto(vendidos: 5, ordenes: 3, valorVendido: 1000, ingresoBoletos: 400)
-        XCTAssertNotNil(conDiferencia)
-        XCTAssertTrue(conDiferencia?.contains("precio de lista") ?? false)
+        XCTAssertEqual(conDiferencia, "A precio de lista lo vendido vale $1,000; por órdenes se cobró $400.")
         XCTAssertNil(AdminNotaDinero.texto(vendidos: 5, ordenes: 3, valorVendido: 1000, ingresoBoletos: 1000))
         XCTAssertNil(AdminNotaDinero.texto(vendidos: 0, ordenes: 0, valorVendido: 0, ingresoBoletos: 0))
     }

@@ -29,11 +29,23 @@ struct PuertaApi {
     }
 
     /// Una página de la lista de boletos de la función para validar sin señal (hasta 2,000 por página).
+    /// Se pide con `keys=1`: el día de la función y a la puerta de la organización dueña, cada entrada trae `k`, la
+    /// clave de firma del boleto (un secreto). `keys` de cada página dice si vinieron y hasta cuándo valen.
     func paginaDeLista(eventId: String, cursor: String?) async throws -> PaginaManifiesto {
-        var consulta: [String: String?] = ["limit": "2000"]
+        var consulta: [String: String?] = ["limit": "2000", "keys": "1"]
         if let c = cursor, !c.isEmpty { consulta["cursor"] = c }
         let datos = try await api.get(CuerpoPuerta.rutaLista(eventId), consulta: consulta)
-        return try PuertaSinRed.pagina(deJson: datos)
+        // Un JSON roto NO se propaga tal cual: su texto (y con él las claves) no debe acabar en un mensaje de error.
+        do {
+            return try PuertaSinRed.pagina(deJson: datos)
+        } catch {
+            throw ApiError(
+                codigo: 502,
+                mensaje: "La lista de la puerta llegó incompleta. Inténtalo de nuevo.",
+                mensajeServidor: nil, razon: "RESPUESTA_INVALIDA", codigoError: nil,
+                reintentarEnSegundos: nil, cuerpo: nil
+            )
+        }
     }
 
     /// Manda al servidor lo escaneado sin señal. Un lote por llamada (máximo 500).

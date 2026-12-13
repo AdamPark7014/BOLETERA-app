@@ -82,6 +82,8 @@ final class SessionStore {
     private(set) var perfilElegido: Perfil?
     /// Aviso para la pantalla de Entrar tras cerrarse la sesión sola («Tu sesión venció»).
     var avisoDeEntrada: String?
+    /// Aviso de una sola vez tras entrar (por ejemplo, «Tu cuenta ahora entra con Google»). `RootView` lo muestra.
+    var avisoUnico: AvisoUnico?
 
     @ObservationIgnored let api: ApiClient
     @ObservationIgnored private let caja: CajaDeToken
@@ -94,6 +96,9 @@ final class SessionStore {
         static let perfil = "perfilElegido"
         /// Dueña de los boletos guardados. Sobrevive a una sesión vencida, no a un cierre voluntario.
         static let ultimaCuenta = "ultimaCuenta"
+        /// Con qué entró esta sesión: `password`, `google` o `apple`. Al eliminar la cuenta decide qué se pide para
+        /// reconfirmar. Una sesión vieja (de antes de esta versión) no lo trae. No es un secreto.
+        static let metodo = "metodoDeAcceso"
     }
 
     init(
@@ -181,6 +186,37 @@ final class SessionStore {
         try guardarAcceso(respuesta)
     }
 
+    /// `POST /auth/social/nonce`: el código de un solo uso que va dentro de la prueba de Apple o Google. Un 503 aquí
+    /// es «no configurado», no saturación: sin reintentos.
+    func nonceSocial() async throws -> String {
+        let datos = try await api.post("auth/social/nonce", auth: false, reintentar503: false)
+        return try SocialAuth.leerNonce(datos)
+    }
+
+    /// `POST /auth/google|apple` con la prueba que dejó el proveedor. Guarda la sesión igual que el correo y la
+    /// contraseña, y deja el aviso de una vez si el servidor quitó la contraseña de la cuenta.
+    func entrarConProveedor(_ prueba: PruebaSocial) async throws -> AccesoSocial {
+        let datos = try await api.post(
+            prueba.proveedor.rutaDeEntrada,
+            json: SocialAuth.cuerpoDeEntrada(prueba),
+            auth: false,
+            reintentar503: false
+        )
+        let acceso = SocialAuth.leerAcceso(datos)
+        try guardarAcceso(datos, metodo: prueba.proveedor.rawValue)
+        if acceso.contrasenaQuitada { avisoUnico = AvisoUnico.contrasenaQuitada(prueba.proveedor) }
+        return acceso
+    }
+
+    /// Con qué entró esta sesión (decide qué se pide al eliminar la cuenta). Sin dato: contraseña.
+    var metodoDeAcceso: MetodoReauth {
+        switch defaults.string(forKey: Clave.metodo) {
+        case "google": return .google
+        case "apple": return .apple
+        default: return .contrasena
+        }
+    }
+
     /// `POST /auth/forgot-password`. Responde siempre igual para no revelar qué correos existen.
     func olvideContrasena(correo: String) async throws {
         _ = try await api.post(
@@ -217,7 +253,33 @@ final class SessionStore {
         avisoDeEntrada = "Tu sesión venció. Vuelve a entrar."
     }
 
+    /// La baja ya se hizo en el servidor (`DELETE /auth/me` dio 200): borra TODO lo de esta cuenta en el teléfono (boletos,
+    /// listas y claves de la puerta, turno de caja, búsquedas, archivos) y deja la app en Entrar con «Tu cuenta se
+    /// eliminó.». Cada paso es independiente; los tokens se quitan al final, pase lo que pase.
+    func borrarTodoPorBaja() {
+        LimpiezaLocal.alEliminarCuenta(
+            usuarioId: usuario?.id,
+            cartera: AlmacenCartera(almacen: almacen),
+            compra: AlmacenCompra(almacen: almacen),
+            defaults: defaults
+        )
+        caja.valor = nil
+        almacen.borrar(Clave.token)
+        almacen.borrar(Clave.usuario)
+        almacen.borrar(Clave.ultimaCuenta)
+        defaults.removeObject(forKey: Clave.perfil)
+        defaults.removeObject(forKey: Clave.metodo)
+        perfilElegido = nil
+        avisoUnico = nil
+        avisoDeEntrada = "Tu cuenta se eliminó."
+        usuario = nil
+    }
+
     private func salir(borrarBoletos: Bool) {
+        // Todo cierre (el botón, un 401, volver a entrar) borra la lista y las claves de la puerta de esta persona. La
+        // cola sin subir sí se queda: sigue ahí hasta que llegue al servidor. Va ANTES de quitar el id.
+        BorradoPuerta.cerrarSesion(usuarioId: usuario?.id)
+        defaults.removeObject(forKey: Clave.metodo)
         caja.valor = nil
         usuario = nil
         perfilElegido = nil
@@ -233,7 +295,7 @@ final class SessionStore {
 
     // MARK: Interno
 
-    private func guardarAcceso(_ datos: Data) throws {
+    private func guardarAcceso(_ datos: Data, metodo: String = "password") throws {
         let acceso = try api.decodificar(RespuestaAcceso.self, de: datos)
         // Otra cuenta en el mismo teléfono no hereda los boletos de la anterior.
         if let anterior = almacen.leerTexto(Clave.ultimaCuenta), anterior != acceso.user.id {
@@ -245,6 +307,7 @@ final class SessionStore {
         almacen.guardarTexto(acceso.accessToken, clave: Clave.token)
         perfilElegido = nil
         defaults.removeObject(forKey: Clave.perfil)
+        defaults.set(metodo, forKey: Clave.metodo)
         avisoDeEntrada = nil
         asignar(acceso.user)
     }

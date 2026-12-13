@@ -56,45 +56,118 @@ final class InicioModelo {
     }
 }
 
+/// Inicio decide su diseño por el ANCHO del panel (no por la orientación): una columna en teléfono vertical, dos o tres
+/// columnas de tarjetas en iPad y, cuando el panel es más ancho que alto (iPhone acostado, iPad horizontal), dos
+/// paneles: el héroe a la izquierda y las listas a la derecha.
 @MainActor
 struct InicioView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(CompradorNavegacion.self) private var nav
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
+    @Environment(\.medidasComprador) private var medidas
     @State private var modelo = InicioModelo()
 
     init() {}
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Esp.m) {
-                    EncabezadoPantalla(
-                        titulo: CompradorLogica.saludo(sesion.usuario?.nombreCompleto),
-                        subtitulo: "Lo que viene, con boletos de verdad"
-                    )
-                    if let aviso = modelo.aviso {
-                        BannerAviso(texto: aviso, tipo: .aviso)
-                    }
-                    cuerpo
+            pagina
+                .background(piel.fondo.ignoresSafeArea())
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
+                    CarteleraDestinoVista(destino: destino)
                 }
-                .padding(.horizontal, Esp.margen)
-                .padding(.top, Esp.s)
-                .padding(.bottom, Esp.xl)
-                .compradorAnchoLegible(840)
-            }
-            .scrollIndicators(.hidden)
-            .refreshable {
-                await modelo.cargar(api: sesion.comprador)
-                await nav.refrescarCuenta(api: sesion.comprador)
-            }
-            .background(piel.fondo.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
-                CarteleraDestinoVista(destino: destino)
-            }
         }
         .task { await modelo.cargarSiHaceFalta(api: sesion.comprador) }
+    }
+
+    // MARK: Páginas
+
+    /// Eventos de la cartelera cuando ya hay lista y el panel pide dos paneles; si no, `nil` (una sola columna).
+    private var eventosEnDosPaneles: [EventoCatalogo]? {
+        guard medidas.dosPaneles else { return nil }
+        guard case .listo(let eventos) = modelo.estado, !eventos.isEmpty else { return nil }
+        return eventos
+    }
+
+    @ViewBuilder
+    private var pagina: some View {
+        if let eventos = eventosEnDosPaneles {
+            dosPaneles(eventos)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    encabezado
+                    cuerpo
+                }
+                .padding(.top, Esp.s)
+                .padding(.bottom, Esp.xl)
+                .compradorAnchoLegible(Adaptable.anchoContenido)
+            }
+            .scrollIndicators(.hidden)
+            .refreshable { await refrescar() }
+        }
+    }
+
+    /// Héroe a la izquierda (46 %) y, a la derecha (54 %), saludo, «Tu boleto de hoy», filtros y listas.
+    private func dosPaneles(_ eventos: [EventoCatalogo]) -> some View {
+        let util: CGFloat = Adaptable.anchoUtil(medidas.ancho, maximo: Adaptable.anchoContenido)
+        let anchoIzquierdo: CGFloat = (util * CompradorMedidas.fraccionHeroe).rounded()
+        let anchoDerecho: CGFloat = max(0, util - anchoIzquierdo)
+        let altoHeroe: CGFloat = max(Adaptable.altoHeroe(tamano), medidas.alto - 2 * Esp.margen - Esp.l)
+        return HStack(alignment: .top, spacing: 0) {
+            ScrollView {
+                InicioContenido(
+                    eventos: eventos,
+                    filtro: $modelo.filtro,
+                    modo: .soloHeroe,
+                    anchoPanel: anchoIzquierdo,
+                    altoHeroePanel: altoHeroe
+                )
+                .padding(.vertical, Esp.margen)
+            }
+            .scrollIndicators(.hidden)
+            .frame(width: anchoIzquierdo)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    encabezado
+                    InicioContenido(
+                        eventos: eventos,
+                        filtro: $modelo.filtro,
+                        boletosDeHoy: boletosDeHoy,
+                        abrirBoletos: abrirBoletosDeHoy,
+                        modo: .sinHeroe,
+                        anchoPanel: anchoDerecho
+                    )
+                }
+                .padding(.top, Esp.s)
+                .padding(.bottom, Esp.xl)
+            }
+            .scrollIndicators(.hidden)
+            .refreshable { await refrescar() }
+            .frame(width: anchoDerecho)
+        }
+        .compradorAnchoLegible(Adaptable.anchoContenido)
+    }
+
+    private func refrescar() async {
+        await modelo.cargar(api: sesion.comprador)
+        await nav.refrescarCuenta(api: sesion.comprador)
+    }
+
+    /// Saludo y, si hace falta, el aviso de que se muestra la cartelera de la última vez.
+    private var encabezado: some View {
+        VStack(alignment: .leading, spacing: Esp.m) {
+            EncabezadoPantalla(
+                titulo: CompradorLogica.saludo(sesion.usuario?.nombreCompleto),
+                subtitulo: "Lo que viene, con boletos de verdad"
+            )
+            if let aviso = modelo.aviso {
+                BannerAviso(texto: aviso, tipo: .aviso)
+            }
+        }
+        .padding(.horizontal, Esp.margen)
     }
 
     /// Boletos vigentes de eventos de hoy, de la cartera que lee la raíz.
@@ -107,10 +180,12 @@ struct InicioView: View {
         switch modelo.estado {
         case .inicial, .cargando:
             CompradorEsqueletoInicio()
+                .padding(.horizontal, Esp.margen)
         case .fallo(let mensaje, let sinSenal):
             EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
                 Task { await modelo.cargar(api: sesion.comprador) }
             })
+            .padding(.horizontal, Esp.margen)
         case .listo(let eventos):
             if eventos.isEmpty {
                 EstadoVacioView(
@@ -121,6 +196,7 @@ struct InicioView: View {
                     accionTitulo: "Actualizar",
                     accion: { Task { await modelo.cargar(api: sesion.comprador) } }
                 )
+                .padding(.horizontal, Esp.margen)
             } else {
                 InicioContenido(
                     eventos: eventos,
@@ -141,14 +217,35 @@ struct InicioView: View {
     }
 }
 
-/// «Tu boleto de hoy», filtros, destacados y carriles, ya con eventos en mano.
+/// Qué parte de Inicio pinta un `InicioContenido`: todo junto, solo el héroe (panel izquierdo) o todo menos el héroe
+/// (panel derecho).
+enum InicioModo {
+    case unico
+    case soloHeroe
+    case sinHeroe
+}
+
+/// «Tu boleto de hoy», filtros, destacados y carriles, ya con eventos en mano. Se acomoda por el ancho del panel que le
+/// toca: columnas de tarjetas, páginas del héroe y tarjetas de carril salen de `Adaptable`.
 struct InicioContenido: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
+    @Environment(\.medidasComprador) private var medidas
     let eventos: [EventoCatalogo]
     @Binding var filtro: CompradorFiltroInicio
     var boletosDeHoy: [CompradorBoletoDeEvento] = []
     var abrirBoletos: () -> Void = {}
+    var modo: InicioModo = .unico
+    /// Ancho del panel donde va. `nil` = el del contenido del comprador (la ventana menos el riel).
+    var anchoPanel: CGFloat? = nil
+    /// Alto del héroe cuando llena el panel izquierdo. `nil` = el que sale de `Adaptable.altoHeroe`.
+    var altoHeroePanel: CGFloat? = nil
     @State private var eligiendoCiudad = false
+    @State private var paginaHeroe: String?
+
+    private var anchoDelPanel: CGFloat { anchoPanel ?? medidas.ancho }
+
+    private var columnas: Int { CompradorMedidas.columnas(panel: anchoDelPanel) }
 
     var body: some View {
         let ahora = Date()
@@ -156,14 +253,19 @@ struct InicioContenido: View {
         let ciudades: [String] = CompradorLogica.ciudadesPresentes(eventos)
 
         VStack(alignment: .leading, spacing: Esp.m) {
-            if !boletosDeHoy.isEmpty {
-                CompradorBoletoDeHoyTarjeta(boletos: boletosDeHoy, accion: abrirBoletos)
-            }
-            chips(categorias: categorias, ciudades: ciudades)
-            if filtro.hayFiltros {
-                resultados(ahora: ahora)
+            if modo == .soloHeroe {
+                heroe(CompradorLogica.elegirDestacados(eventos), ahora: ahora)
             } else {
-                portada(ahora: ahora)
+                if !boletosDeHoy.isEmpty {
+                    CompradorBoletoDeHoyTarjeta(boletos: boletosDeHoy, accion: abrirBoletos)
+                        .padding(.horizontal, Esp.margen)
+                }
+                chips(categorias: categorias, ciudades: ciudades)
+                if filtro.hayFiltros {
+                    resultados(ahora: ahora)
+                } else {
+                    portada(ahora: ahora)
+                }
             }
         }
         .hojaEleccion(
@@ -218,8 +320,9 @@ struct InicioContenido: View {
                     }
                 }
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, Esp.mini / 2)
         }
+        .contentMargins(.horizontal, Esp.margen, for: .scrollContent)
     }
 
     // MARK: Con filtros
@@ -231,6 +334,7 @@ struct InicioContenido: View {
             .font(Tipografia.titulo(22))
             .foregroundStyle(piel.tinta)
             .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, Esp.margen)
         if filtrados.isEmpty {
             EstadoVacioView(
                 icono: "line.3.horizontal.decrease.circle",
@@ -240,8 +344,10 @@ struct InicioContenido: View {
                 accionTitulo: "Quitar filtros",
                 accion: { filtro = CompradorFiltroInicio() }
             )
+            .padding(.horizontal, Esp.margen)
         } else {
-            CarteleraLista(eventos: filtrados)
+            CarteleraLista(eventos: filtrados, columnas: columnas)
+                .padding(.horizontal, Esp.margen)
         }
     }
 
@@ -253,34 +359,69 @@ struct InicioContenido: View {
         let carriles: [CompradorCarril] = CompradorLogica.armarCarriles(
             eventos, ahora: ahora, yaMostrados: Set(destacados.map { (e: EventoCatalogo) -> String in e.id })
         )
-        carrusel(destacados, ahora: ahora)
+        if modo == .unico {
+            heroe(destacados, ahora: ahora)
+        }
         ForEach(carriles) { (carril: CompradorCarril) in
             carrilVista(carril)
         }
     }
 
-    private func carrusel(_ destacados: [EventoCatalogo], ahora: Date) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: Esp.m) {
-                ForEach(destacados) { (evento: EventoCatalogo) in
-                    NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
-                        CarteleraDestacado(
-                            evento: evento,
-                            etiqueta: CompradorLogica.etiquetaUrgencia(evento, ahora: ahora)
-                        )
+    /// Los destacados: páginas de `Adaptable.anchoPaginaHeroe` (toda la fila en teléfono; ~560 pt con la siguiente
+    /// asomada desde 600 pt), del alto que pide la letra, y los puntos de página debajo.
+    @ViewBuilder
+    private func heroe(_ destacados: [EventoCatalogo], ahora: Date) -> some View {
+        if !destacados.isEmpty {
+            let util: CGFloat = Adaptable.anchoUtil(anchoDelPanel, maximo: Adaptable.anchoContenido)
+            let pagina: CGFloat = destacados.count > 1
+                ? Adaptable.anchoPaginaHeroe(anchoPanel: util)
+                : max(0, util - 2 * Adaptable.margen)
+            let alto: CGFloat = altoHeroePanel ?? Adaptable.altoHeroe(tamano)
+            let actual: Int = destacados.firstIndex { (e: EventoCatalogo) -> Bool in e.id == paginaHeroe } ?? 0
+            VStack(spacing: Esp.s) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: Esp.m) {
+                        ForEach(destacados) { (evento: EventoCatalogo) in
+                            NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
+                                CarteleraDestacado(
+                                    evento: evento,
+                                    etiqueta: CompradorLogica.etiquetaUrgencia(evento, ahora: ahora),
+                                    alto: alto
+                                )
+                            }
+                            .buttonStyle(EstiloPresionado())
+                            .frame(width: pagina)
+                            .id(evento.id)
+                        }
                     }
-                    .buttonStyle(EstiloPresionado())
-                    .containerRelativeFrame(.horizontal) { (ancho: CGFloat, _: Axis) -> CGFloat in
-                        destacados.count > 1 ? ancho * 0.88 : ancho
-                    }
+                    .scrollTargetLayout()
+                }
+                .contentMargins(.horizontal, Esp.margen, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollPosition(id: $paginaHeroe)
+                if destacados.count > 1 {
+                    puntosDePagina(total: destacados.count, actual: actual)
                 }
             }
-            .scrollTargetLayout()
         }
-        .scrollTargetBehavior(.viewAligned)
     }
 
-    /// «Más para ti» y «Próximos eventos» son una lista; el resto, filas de tarjetas que se deslizan de lado.
+    private func puntosDePagina(total: Int, actual: Int) -> some View {
+        let lado: CGFloat = Esp.s - Esp.mini / 2
+        return HStack(spacing: Esp.mini) {
+            ForEach(0..<total, id: \.self) { (indice: Int) in
+                Capsule()
+                    .fill(indice == actual ? piel.acento : piel.borde)
+                    .frame(width: indice == actual ? lado * 3 : lado, height: lado)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Destacado \(actual + 1) de \(total)")
+    }
+
+    /// «Más para ti» y «Próximos eventos» son una lista (en columnas si hay ancho); el resto, filas de tarjetas que se
+    /// deslizan de lado, con el ancho que pide la letra.
     @ViewBuilder
     private func carrilVista(_ carril: CompradorCarril) -> some View {
         VStack(alignment: .leading, spacing: Esp.s) {
@@ -288,19 +429,23 @@ struct InicioContenido: View {
                 .font(Tipografia.titulo(22))
                 .foregroundStyle(piel.tinta)
                 .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, Esp.margen)
             if carril.clave == "mas" {
-                CarteleraLista(eventos: carril.eventos)
+                CarteleraLista(eventos: carril.eventos, columnas: columnas)
+                    .padding(.horizontal, Esp.margen)
             } else {
+                let anchoTarjeta: CGFloat = Adaptable.anchoTarjeta(tamano, anchoPantalla: anchoDelPanel)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: Esp.m) {
                         ForEach(carril.eventos) { (evento: EventoCatalogo) in
                             NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
-                                CarteleraTarjetaCompacta(evento: evento)
+                                CarteleraTarjetaCompacta(evento: evento, ancho: anchoTarjeta)
                             }
                             .buttonStyle(EstiloPresionado())
                         }
                     }
                 }
+                .contentMargins(.horizontal, Esp.margen, for: .scrollContent)
             }
         }
     }

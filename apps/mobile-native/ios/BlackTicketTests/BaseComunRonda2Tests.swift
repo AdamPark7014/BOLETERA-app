@@ -262,12 +262,8 @@ final class BaseComunRonda2Tests: XCTestCase {
 
     // MARK: Perfil: eliminar cuenta y enlaces
 
-    func testEliminarLaCuentaExigeEscribirEliminar() {
-        XCTAssertTrue(confirmaBajaDeCuenta("ELIMINAR"))
-        XCTAssertTrue(confirmaBajaDeCuenta("  eliminar \n"))
-        XCTAssertFalse(confirmaBajaDeCuenta("eliminarr"))
-        XCTAssertFalse(confirmaBajaDeCuenta(""))
-    }
+    // «Eliminar mi cuenta» ya no pide escribir ELIMINAR ni abre un correo: llama a `DELETE /auth/me` y reconfirma con la
+    // contraseña o con Apple/Google. Sus pruebas están en `EliminarCuentaTests`.
 
     func testEnlacesLegalesYDeSoporte() {
         XCTAssertTrue(Legal.terminos.absoluteString.hasSuffix("/terminos"))

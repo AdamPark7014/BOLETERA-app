@@ -29,11 +29,13 @@ struct CheckoutView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Esp.m) {
                 contenido
             }
-            .padding(16)
-            .padding(.bottom, 24)
+            // El pago es una columna centrada de 640 pt: en iPad y en iPhone acostado no se estira de lado a lado.
+            .compradorAnchoLegible(Adaptable.anchoForma)
+            .padding(Esp.margen)
+            .padding(.bottom, Esp.l)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(piel.fondo.ignoresSafeArea())
@@ -111,33 +113,51 @@ struct CheckoutView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            // El botón no se estira: columna centrada de 640 pt con el fondo de la barra a todo el ancho.
+            .compradorAnchoLegible(Adaptable.anchoForma)
+            .padding(.horizontal, Esp.margen)
             .padding(.top, 10)
-            .padding(.bottom, 8)
+            .padding(.bottom, Esp.s)
+            .frame(maxWidth: .infinity)
             .background(piel.superficie.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) { Rectangle().fill(piel.borde).frame(height: 1) }
         }
     }
 
+    /// «Total» y el monto en una fila; con letra grande, uno debajo del otro: el monto nunca se corta.
     private var barraTotal: some View {
-        HStack {
-            Text("Total")
-                .font(Tipografia.texto(15, .semibold))
-                .foregroundStyle(piel.tintaSuave)
-            Spacer()
-            if let total = modelo.total {
-                Text(Formato.precio(total))
-                    .font(Tipografia.cifra(24))
-                    .foregroundStyle(Marca.doradoSuave)
-            } else if modelo.cotizando {
-                ProgressView().tint(piel.acento)
-            } else {
-                Text("—")
-                    .font(Tipografia.cifra(24))
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Text("Total")
+                    .font(Tipografia.texto(15, .semibold))
                     .foregroundStyle(piel.tintaSuave)
+                Spacer()
+                montoTotal
+            }
+            VStack(alignment: .leading, spacing: Esp.mini) {
+                Text("Total")
+                    .font(Tipografia.texto(15, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                montoTotal
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var montoTotal: some View {
+        if let total = modelo.total {
+            Text(Formato.precio(total))
+                .font(Tipografia.cifra(24))
+                .foregroundStyle(piel.acento)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if modelo.cotizando {
+            ProgressView().tint(piel.acento)
+        } else {
+            Text("—")
+                .font(Tipografia.cifra(24))
+                .foregroundStyle(piel.tintaSuave)
+        }
     }
 
     /// Por qué el botón está apagado, salvo cuando el motivo ya se ve en otra parte de la pantalla.

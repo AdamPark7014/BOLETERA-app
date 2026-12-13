@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 struct EventoZonasView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
     @Bindable var modelo: EventoModelo
     let evento: EventoCatalogo
     let pedirEspera: (Oferta?) -> Void
@@ -76,16 +77,25 @@ struct EventoZonasView: View {
                 seleccionado: contieneElegida(nivel),
                 alternar: { alternar(nivel) }
             ) {
-                ForEach(nivel.zonas) { (zona: CompradorZona) in
-                    EventoZonaFila(
-                        evento: evento,
-                        zona: zona,
-                        titulo: zona.rotulo,
-                        dentroDeNivel: true,
-                        seleccionada: zona.oferta.id == modelo.ofertaId,
-                        elegir: { modelo.elegirOferta(zona.oferta.id) },
-                        avisarme: { pedirEspera(zona.oferta) }
+                if nivel.comoRejilla {
+                    // Veinte secciones al mismo precio: una rejilla de números (301, 302…), no veinte filas iguales.
+                    EventoRejillaSecciones(
+                        nivel: nivel,
+                        ofertaElegida: modelo.ofertaId,
+                        elegir: { (oferta: Oferta) in modelo.elegirOferta(oferta.id) }
                     )
+                } else {
+                    ForEach(nivel.zonas) { (zona: CompradorZona) in
+                        EventoZonaFila(
+                            evento: evento,
+                            zona: zona,
+                            titulo: zona.rotulo,
+                            dentroDeNivel: true,
+                            seleccionada: zona.oferta.id == modelo.ofertaId,
+                            elegir: { modelo.elegirOferta(zona.oferta.id) },
+                            avisarme: { pedirEspera(zona.oferta) }
+                        )
+                    }
                 }
             }
         }
@@ -151,7 +161,11 @@ struct EventoZonasView: View {
     @ViewBuilder
     private var cantidad: some View {
         let maximo: Int = CompraZonas.maximoCantidad(modelo.ofertaElegida)
-        HStack(spacing: Esp.m) {
+        // Con letra grande el texto y los botones + / − van en dos renglones: nada se corta.
+        let disposicion: AnyLayout = CompradorMedidas.filaOColumna(
+            apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: Esp.m
+        )
+        disposicion {
             VStack(alignment: .leading, spacing: Esp.mini) {
                 Text("Cantidad")
                     .font(Tipo.cuerpoSemi)
@@ -168,7 +182,6 @@ struct EventoZonasView: View {
                 Text("\(modelo.cantidad)")
                     .font(Tipografia.cifra(24))
                     .foregroundStyle(piel.tinta)
-                    .monospacedDigit()
                     .frame(minWidth: 40)
                     .accessibilityLabel(CompraTextos.boletos(modelo.cantidad))
                 botonCantidad("plus", etiqueta: "Un boleto más", habilitado: modelo.cantidad < maximo) {
@@ -189,9 +202,9 @@ struct EventoZonasView: View {
         Button(action: accion) {
             Image(systemName: simbolo)
                 .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(habilitado ? Marca.doradoSuave : piel.tintaSuave.opacity(0.5))
+                .foregroundStyle(habilitado ? piel.acento : piel.tintaSuave.opacity(0.5))
                 .frame(width: 44, height: 44)
-                .overlay(Circle().stroke(habilitado ? Marca.dorado : piel.borde, lineWidth: 1.5))
+                .overlay(Circle().stroke(habilitado ? piel.acento : piel.borde, lineWidth: 1.5))
                 .contentShape(Circle())
         }
         .buttonStyle(EstiloPresionado())
@@ -199,9 +212,16 @@ struct EventoZonasView: View {
         .accessibilityLabel(etiqueta)
     }
 
+    /// Los dos modos lado a lado; con letra grande, uno debajo del otro para que «Admisión general» no se encoja.
+    private var disposicionModo: AnyLayout {
+        CompradorMedidas.filaOColumna(
+            apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: Esp.mini
+        )
+    }
+
     private var modo: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
-            HStack(spacing: Esp.mini) {
+            disposicionModo {
                 segmento("Mejor lugar", activo: modelo.mejorLugar) { modelo.mejorLugar = true }
                 segmento("Admisión general", activo: !modelo.mejorLugar) { modelo.mejorLugar = false }
             }
@@ -226,11 +246,12 @@ struct EventoZonasView: View {
             Text(titulo)
                 .font(Tipo.secundarioSemi)
                 .foregroundStyle(activo ? piel.sobreAcento : piel.tinta)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .lineLimit(Adaptable.esLetraGrande(tamano) ? 2 : 1)
+                .minimumScaleFactor(Adaptable.esLetraGrande(tamano) ? 1 : 0.85)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: Alto.toque - 4)
                 .background(
-                    activo ? Marca.dorado : Color.clear,
+                    activo ? piel.acento : Color.clear,
                     in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
                 )
                 .contentShape(Rectangle())
@@ -249,7 +270,7 @@ struct EventoZonasView: View {
                 HStack(spacing: Esp.s) {
                     Image(systemName: "key.fill")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Marca.doradoSuave)
+                        .foregroundStyle(piel.acento)
                     Text("¿Tienes un código?")
                         .font(Tipo.cuerpoSemi)
                         .foregroundStyle(piel.tinta)
@@ -288,10 +309,8 @@ struct EventoNivelGrupo<Contenido: View>: View {
     let alternar: () -> Void
     @ViewBuilder let contenido: () -> Contenido
 
-    private var resumen: String {
-        if nivel.agotado { return "Agotado" }
-        return "\(nivel.zonas.count) zonas · desde " + Formato.precio(nivel.desde)
-    }
+    /// «20 secciones · desde $982.80», «1 sección · $982.80» o «Agotado»: el nivel se entiende sin abrirlo.
+    private var resumen: String { CompradorLogica.resumenNivel(nivel) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -302,14 +321,16 @@ struct EventoNivelGrupo<Contenido: View>: View {
                             .font(Tipo.cuerpoNegrita)
                             .foregroundStyle(piel.tinta)
                             .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         Text(resumen)
-                            .font(Tipo.secundario)
+                            .font(Tipografia.cifra(14, .regular))
                             .foregroundStyle(nivel.agotado ? piel.peligro : piel.tintaSuave)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if seleccionado && !abierto {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Marca.dorado)
+                            .foregroundStyle(piel.acento)
                             .accessibilityHidden(true)
                     }
                     Image(systemName: "chevron.down")
@@ -323,7 +344,7 @@ struct EventoNivelGrupo<Contenido: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(EstiloPresionado())
-            .accessibilityLabel(nivel.nombre + ", " + resumen)
+            .accessibilityLabel(CompradorLogica.descripcionNivel(nivel))
             .accessibilityValue(abierto ? "Abierto" : "Cerrado")
             if abierto {
                 VStack(spacing: Esp.s) {
@@ -336,7 +357,7 @@ struct EventoNivelGrupo<Contenido: View>: View {
         .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
-                .stroke(seleccionado ? Marca.dorado.opacity(0.5) : piel.borde, lineWidth: 1)
+                .stroke(seleccionado ? piel.acento.opacity(0.5) : piel.borde, lineWidth: 1)
         )
     }
 }
@@ -346,6 +367,7 @@ struct EventoNivelGrupo<Contenido: View>: View {
 /// Una zona que se puede elegir: borde dorado de 2 pt, palomita y fondo dorado suave cuando es la elegida.
 struct EventoZonaFila: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
     let evento: EventoCatalogo
     let zona: CompradorZona
     let titulo: String
@@ -379,13 +401,13 @@ struct EventoZonaFila: View {
                             RoundedRectangle(cornerRadius: radio, style: .continuous).fill(base)
                             if seleccionada {
                                 RoundedRectangle(cornerRadius: radio, style: .continuous)
-                                    .fill(Marca.dorado.opacity(0.12))
+                                    .fill(piel.acento.opacity(0.12))
                             }
                         }
                     }
                     .overlay(
                         RoundedRectangle(cornerRadius: radio, style: .continuous)
-                            .stroke(seleccionada ? Marca.dorado : piel.borde, lineWidth: seleccionada ? 2 : 1)
+                            .stroke(seleccionada ? piel.acento : piel.borde, lineWidth: seleccionada ? 2 : 1)
                     )
                     .contentShape(RoundedRectangle(cornerRadius: radio, style: .continuous))
             }
@@ -404,32 +426,44 @@ struct EventoZonaFila: View {
         return partes.joined(separator: ", ")
     }
 
+    private var grande: Bool { Adaptable.esLetraGrande(tamano) }
+
+    /// Nombre y precio lado a lado; con letra grande el precio pasa debajo del nombre y ninguno se corta.
+    private var disposicion: AnyLayout {
+        CompradorMedidas.filaOColumna(apilar: grande, horizontal: .leading, vertical: .top, espacio: Esp.s)
+    }
+
     private var contenido: some View {
         HStack(alignment: .top, spacing: Esp.m) {
             Image(systemName: seleccionada && !oferta.agotada ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 22))
-                .foregroundStyle(seleccionada && !oferta.agotada ? Marca.dorado : piel.tintaSuave.opacity(0.6))
+                .foregroundStyle(seleccionada && !oferta.agotada ? piel.acento : piel.tintaSuave.opacity(0.6))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Esp.mini) {
-                Text(titulo)
-                    .font(Tipo.cuerpoNegrita)
-                    .foregroundStyle(piel.tinta)
-                    .multilineTextAlignment(.leading)
-                if zona.visibilidadLimitada {
-                    Text("Visibilidad limitada")
-                        .font(Tipo.secundario)
-                        .foregroundStyle(piel.aviso)
-                }
-                if !oferta.buyerTypePrices.isEmpty {
-                    Text(TiposComprador.resumenPrecios(oferta.buyerTypePrices))
-                        .font(Tipo.secundario)
-                        .foregroundStyle(piel.tintaSuave)
+            disposicion {
+                VStack(alignment: .leading, spacing: Esp.mini) {
+                    Text(titulo)
+                        .font(Tipo.cuerpoNegrita)
+                        .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if zona.visibilidadLimitada {
+                        Text("Visibilidad limitada")
+                            .font(Tipo.secundario)
+                            .foregroundStyle(piel.aviso)
+                    }
+                    if !oferta.buyerTypePrices.isEmpty {
+                        Text(TiposComprador.resumenPrecios(oferta.buyerTypePrices))
+                            .font(Tipografia.cifra(14, .regular))
+                            .foregroundStyle(piel.tintaSuave)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    insignias
                 }
-                insignias
+                .frame(maxWidth: .infinity, alignment: .leading)
+                precio
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            precio
         }
     }
 
@@ -438,7 +472,7 @@ struct EventoZonaFila: View {
         let disponibilidad: String? = CompradorLogica.etiquetaDisponibilidad(oferta)
         let edad: String? = CompraZonas.avisoEdad(oferta: oferta, evento: evento)
         if disponibilidad != nil || edad != nil {
-            HStack(spacing: Esp.s) {
+            CompradorFlujo {
                 if let disponibilidad {
                     Insignia(
                         texto: disponibilidad,
@@ -454,14 +488,67 @@ struct EventoZonaFila: View {
     }
 
     private var precio: some View {
-        VStack(alignment: .trailing, spacing: 2) {
+        VStack(alignment: grande ? .leading : .trailing, spacing: 2) {
             Text(Formato.precio(oferta.allInPrice))
                 .font(Tipografia.cifra(20))
-                .foregroundStyle(Marca.doradoSuave)
-                .monospacedDigit()
+                .foregroundStyle(piel.acento)
             Text("por boleto")
                 .font(Tipo.etiqueta)
                 .foregroundStyle(piel.tintaSuave)
         }
+    }
+}
+
+// MARK: Rejilla de secciones
+
+/// Las secciones de un nivel con el mismo precio, como números de al menos 48 pt (301, 302…): se elige con un toque, sin
+/// una lista larga de filas iguales. El precio ya está en el resumen del nivel y se repite arriba de la rejilla.
+struct EventoRejillaSecciones: View {
+    @Environment(\.piel) private var piel
+    let nivel: CompradorNivel
+    /// Id de la oferta elegida en la ficha.
+    let ofertaElegida: String?
+    let elegir: (Oferta) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            Text("Todas cuestan " + Formato.precio(nivel.desde) + ". Elige tu sección:")
+                .font(Tipografia.cifra(14, .regular))
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            CompradorFlujo {
+                ForEach(nivel.zonas) { (zona: CompradorZona) in
+                    celda(zona)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Esp.s)
+        .padding(.bottom, Esp.s)
+    }
+
+    private func celda(_ zona: CompradorZona) -> some View {
+        let elegida: Bool = zona.oferta.id == ofertaElegida
+        let agotada: Bool = zona.oferta.agotada
+        let etiqueta: String = CompradorLogica.etiquetaRejilla(zona)
+        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
+        return Button {
+            elegir(zona.oferta)
+        } label: {
+            Text(etiqueta)
+                .font(Tipografia.cifra(16, .semibold))
+                .foregroundStyle(elegida ? piel.sobreAcento : (agotada ? piel.tintaSuave.opacity(0.6) : piel.tinta))
+                .lineLimit(1)
+                .padding(.horizontal, Esp.s + Esp.mini)
+                .frame(minWidth: Alto.toque + Esp.s, minHeight: Alto.toque)
+                .background(elegida ? piel.acento : piel.fondo, in: forma)
+                .overlay(forma.stroke(elegida ? piel.acento : piel.borde, lineWidth: 1))
+                .contentShape(forma)
+        }
+        .buttonStyle(EstiloPresionado())
+        .disabled(agotada)
+        .accessibilityLabel("Sección " + etiqueta + (agotada ? ", agotada" : ""))
+        .accessibilityAddTraits(elegida ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
     }
 }

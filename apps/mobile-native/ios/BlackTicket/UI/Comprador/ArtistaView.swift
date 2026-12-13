@@ -51,8 +51,10 @@ struct ArtistaView: View {
             VStack(alignment: .leading, spacing: 16) {
                 cuerpo
             }
-            .padding(16)
-            .padding(.bottom, 24)
+            // Columna centrada de 720 pt: en iPad y en iPhone acostado no se estira de lado a lado.
+            .compradorAnchoLegible(Adaptable.anchoPanel)
+            .padding(Esp.margen)
+            .padding(.bottom, Esp.l)
         }
         .refreshable { await modelo.cargar(slug: slug, api: sesion.comprador) }
         .background(piel.fondo.ignoresSafeArea())

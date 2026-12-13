@@ -67,6 +67,7 @@ final class BuscarModelo {
 struct BuscarView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
+    @Environment(\.medidasComprador) private var medidas
     @State private var modelo = BuscarModelo()
     @State private var texto = ""
     @State private var categoria: String?
@@ -189,6 +190,7 @@ struct BuscarView: View {
         }
     }
 
+    /// Recientes, populares y categorías no se estiran a todo el ancho de una tableta: columna de 720 pt a la izquierda.
     private var reposo: some View {
         VStack(alignment: .leading, spacing: Esp.l) {
             if !recientes.isEmpty {
@@ -237,6 +239,32 @@ struct BuscarView: View {
                 )
             }
         }
+        .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
+    }
+
+    /// Título y cuántos hay en una línea; si la letra es grande y no caben, uno debajo del otro (nada se corta).
+    private func cabeceraDeResultados(titulo: String, cuantos: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Esp.s) {
+                Text(titulo)
+                    .font(Tipo.cuerpoNegrita)
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(1)
+                Spacer(minLength: Esp.s)
+                Text(cuantos)
+                    .font(Tipografia.cifra(14, .regular))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+            VStack(alignment: .leading, spacing: Esp.mini) {
+                Text(titulo)
+                    .font(Tipo.cuerpoNegrita)
+                    .foregroundStyle(piel.tinta)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(cuantos)
+                    .font(Tipografia.cifra(14, .regular))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+        }
     }
 
     @ViewBuilder
@@ -265,17 +293,11 @@ struct BuscarView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: Esp.m) {
-                HStack {
-                    Text(BuscarLogica.tituloResultados(texto: texto, categoria: categoria))
-                        .font(Tipo.cuerpoNegrita)
-                        .foregroundStyle(piel.tinta)
-                        .lineLimit(1)
-                    Spacer()
-                    Text(BuscarLogica.textoResultados(lista.count))
-                        .font(Tipo.secundario)
-                        .foregroundStyle(piel.tintaSuave)
-                }
-                CarteleraLista(eventos: lista)
+                cabeceraDeResultados(
+                    titulo: BuscarLogica.tituloResultados(texto: texto, categoria: categoria),
+                    cuantos: BuscarLogica.textoResultados(lista.count)
+                )
+                CarteleraLista(eventos: lista, columnas: CompradorMedidas.columnas(panel: medidas.ancho))
             }
         }
     }

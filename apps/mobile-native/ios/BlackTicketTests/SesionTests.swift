@@ -6,10 +6,29 @@ final class ProtocoloFalso: URLProtocol {
     /// Qué responde el «servidor»: código y cuerpo, según la petición.
     static var respuesta: ((URLRequest) -> (codigo: Int, cuerpo: String))?
     static var peticiones: [URLRequest] = []
+    /// El cuerpo de cada petición, leído en el momento (después ya no se puede: viaja como un flujo que se gasta).
+    static var cuerpos: [Data] = []
 
     static func reiniciar() {
         respuesta = nil
         peticiones = []
+        cuerpos = []
+    }
+
+    /// El cuerpo de una petición: `httpBody` o, si URLSession lo mandó como flujo, lo que dice el flujo.
+    private static func leerCuerpo(_ peticion: URLRequest) -> Data {
+        if let datos = peticion.httpBody { return datos }
+        guard let flujo = peticion.httpBodyStream else { return Data() }
+        flujo.open()
+        defer { flujo.close() }
+        var acumulado = Data()
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        while flujo.hasBytesAvailable {
+            let leidos = flujo.read(&buffer, maxLength: buffer.count)
+            if leidos <= 0 { break }
+            acumulado.append(buffer, count: leidos)
+        }
+        return acumulado
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -17,6 +36,7 @@ final class ProtocoloFalso: URLProtocol {
 
     override func startLoading() {
         Self.peticiones.append(request)
+        Self.cuerpos.append(Self.leerCuerpo(request))
         let (codigo, cuerpo) = Self.respuesta?(request) ?? (500, "{}")
         let http = HTTPURLResponse(
             url: request.url ?? URL(fileURLWithPath: "/"), statusCode: codigo, httpVersion: "HTTP/1.1",

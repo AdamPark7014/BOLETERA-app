@@ -1,0 +1,137 @@
+import AuthenticationServices
+import SwiftUI
+
+// Los botones de «Continuar con Apple» y «Continuar con Google», y el bloque que los junta con el separador «o».
+// Apple va arriba y con el botón del sistema (lo exige su guía de diseño); Google con su marca sin cambios.
+
+/// El botón oficial de Apple («Continuar con Apple»). Las pantallas de acceso son siempre oscuras: botón blanco.
+struct BotonAppleSistema: UIViewRepresentable {
+    var accion: () -> Void
+
+    func makeCoordinator() -> Coordinador {
+        Coordinador(accion: accion)
+    }
+
+    func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
+        let boton = ASAuthorizationAppleIDButton(type: .continue, style: .white)
+        boton.cornerRadius = Radio.boton
+        boton.addTarget(context.coordinator, action: #selector(Coordinador.tocar), for: .touchUpInside)
+        return boton
+    }
+
+    func updateUIView(_ boton: ASAuthorizationAppleIDButton, context: Context) {
+        context.coordinator.accion = accion
+    }
+
+    final class Coordinador: NSObject {
+        var accion: () -> Void
+
+        init(accion: @escaping () -> Void) {
+            self.accion = accion
+        }
+
+        @objc func tocar() {
+            accion()
+        }
+    }
+}
+
+/// «Continuar con Google»: la «G» de cuatro colores sin cambios y los colores de marca de Google
+/// (claro: blanco con borde #747775 y texto #1F1F1F; oscuro: #131314 con borde #8E918F y texto #E3E3E3).
+struct BotonGoogle: View {
+    let titulo: String
+    /// Las pantallas de acceso son oscuras; la hoja de «Eliminar mi cuenta» sigue la piel del perfil.
+    var oscuro = true
+    var cargando = false
+    var accion: () -> Void
+
+    private var relleno: Color { oscuro ? Color(hex: 0x131314) : Color.white }
+    private var borde: Color { oscuro ? Color(hex: 0x8E918F) : Color(hex: 0x747775) }
+    private var texto: Color { oscuro ? Color(hex: 0xE3E3E3) : Color(hex: 0x1F1F1F) }
+
+    var body: some View {
+        Button {
+            guard !cargando else { return }
+            accion()
+        } label: {
+            HStack(spacing: Esp.s) {
+                if cargando {
+                    ProgressView().tint(texto)
+                } else {
+                    Image("GoogleG")
+                        .renderingMode(.original)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 20, height: 20)
+                        .accessibilityHidden(true)
+                }
+                Text(titulo)
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(texto)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.85)
+            }
+            .padding(.horizontal, Esp.m)
+            .frame(maxWidth: .infinity, minHeight: Alto.boton)
+            .background(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).fill(relleno))
+            .overlay(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).stroke(borde, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel(titulo)
+    }
+}
+
+/// Una línea con «o» en medio, entre los botones sociales y el formulario.
+struct SeparadorO: View {
+    @Environment(\.piel) private var piel
+
+    var body: some View {
+        HStack(spacing: Esp.m) {
+            Rectangle().fill(piel.borde).frame(height: 1)
+            Text("o").font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+            Rectangle().fill(piel.borde).frame(height: 1)
+        }
+        .padding(.vertical, Esp.s)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Apple arriba, Google debajo (solo si la compilación trae su cliente) y el separador «o». Si el API dijo que un
+/// proveedor no está configurado, su botón ya no sale. Sin ningún proveedor no pinta nada.
+@MainActor
+struct BloqueSocialView: View {
+    @Environment(SessionStore.self) private var sesion
+
+    let modelo: AuthModelo
+    /// `false` cuando el bloque va debajo del formulario (el separador va ARRIBA de los botones).
+    var separadorAbajo = true
+
+    private var disponibilidad: DisponibilidadSocial { DisponibilidadSocial.compartida }
+
+    var body: some View {
+        if disponibilidad.hayAlguno {
+            VStack(spacing: Esp.s) {
+                if !separadorAbajo { SeparadorO() }
+                if disponibilidad.apple {
+                    BotonAppleSistema { tocar(.apple) }
+                        .frame(height: Alto.boton)
+                        .accessibilityLabel("Continuar con Apple")
+                }
+                if disponibilidad.google {
+                    BotonGoogle(titulo: "Continuar con Google", cargando: modelo.ocupadoSocial == .google) {
+                        tocar(.google)
+                    }
+                }
+                if separadorAbajo { SeparadorO() }
+            }
+            // Mientras hay una entrada en curso (o la de correo), los botones no reciben otro toque.
+            .allowsHitTesting(!modelo.ocupado && modelo.ocupadoSocial == nil)
+        }
+    }
+
+    private func tocar(_ proveedor: ProveedorSocial) {
+        Task { await modelo.entrarSocial(proveedor, sesion: sesion) }
+    }
+}

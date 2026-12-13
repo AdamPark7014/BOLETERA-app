@@ -45,6 +45,7 @@ enum CarteleraEstilo {
 /// Cartel de un evento: la imagen sobre una tinta por categoría, así nunca queda un hueco gris
 /// mientras carga o si el evento no tiene imagen. El tamaño lo pone quien lo usa.
 struct CarteleraCartel: View {
+    @Environment(\.piel) private var piel
     let url: URL?
     let categoria: String?
     let id: String
@@ -59,7 +60,7 @@ struct CarteleraCartel: View {
             )
             Image(systemName: CategoriaEvento.icono(categoria))
                 .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(Marca.doradoSuave.opacity(0.8))
+                .foregroundStyle(piel.acento.opacity(0.8))
                 .accessibilityHidden(true)
             if let url {
                 AsyncImage(url: url) { (fase: AsyncImagePhase) in
@@ -79,6 +80,7 @@ struct CarteleraCartel: View {
 
 struct CarteleraDato: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let icono: String
     let color: Color
     let texto: String
@@ -91,10 +93,12 @@ struct CarteleraDato: View {
                 .foregroundStyle(color)
                 .frame(width: 18)
                 .accessibilityHidden(true)
+            // Fechas, horas y precios van en Archivo con cifras tabulares; con letra grande la línea crece, no se corta.
             Text(texto)
-                .font(Tipografia.texto(tamano))
+                .font(Tipografia.cifra(tamano, .regular))
                 .foregroundStyle(piel.tintaSuave)
-                .lineLimit(2)
+                .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? nil : 2)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -104,6 +108,7 @@ struct CarteleraDato: View {
 
 struct CarteleraTarjeta: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let evento: EventoCatalogo
 
     var body: some View {
@@ -133,7 +138,8 @@ struct CarteleraTarjeta: View {
             Text(evento.title)
                 .font(Tipografia.texto(17, .bold))
                 .foregroundStyle(piel.tinta)
-                .lineLimit(2)
+                .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? nil : 2)
+                .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
             CarteleraDato(icono: "calendar", color: ColorModulo.azul, texto: fechaTexto)
             let lugar: String = CarteleraLogica.lugar(evento)
@@ -159,7 +165,7 @@ struct CarteleraTarjeta: View {
         } else if let desde = CarteleraLogica.desdeTexto(evento) {
             Text(desde)
                 .font(Tipografia.cifra(16))
-                .foregroundStyle(Marca.doradoSuave)
+                .foregroundStyle(piel.acento)
         }
     }
 }
@@ -169,8 +175,10 @@ struct CarteleraTarjeta: View {
 /// Tarjeta vertical de los carriles de Inicio: cartel, etiqueta de urgencia, título y «Vie 19 · Arena CDMX».
 struct CarteleraTarjetaCompacta: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let evento: EventoCatalogo
-    var ancho: CGFloat = 158
+    /// El ancho lo pone quien la usa con `Adaptable.anchoTarjeta`: crece con la letra para que «desde $982.80» quepa.
+    var ancho: CGFloat = Adaptable.anchoTarjeta(.large)
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
@@ -189,18 +197,21 @@ struct CarteleraTarjetaCompacta: View {
             Text(evento.title)
                 .font(Tipo.cuerpoNegrita)
                 .foregroundStyle(piel.tinta)
-                .lineLimit(2)
+                .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 4 : 2)
+                .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
                 .frame(width: ancho, alignment: .leading)
             Text(CompradorLogica.lineaTarjeta(evento))
-                .font(Tipo.secundario)
+                .font(Tipografia.cifra(14, .regular))
                 .foregroundStyle(piel.tintaSuave)
-                .lineLimit(1)
+                .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 3 : 1)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
                 .frame(width: ancho, alignment: .leading)
             if let desde = CarteleraLogica.desdeTexto(evento) {
                 Text(desde)
                     .font(Tipografia.cifra(14))
-                    .foregroundStyle(Marca.doradoSuave)
+                    .foregroundStyle(piel.acento)
             }
         }
         .frame(width: ancho, alignment: .leading)
@@ -221,7 +232,7 @@ struct EtiquetaUrgencia: View {
             .lineLimit(1)
             .padding(.horizontal, Esp.s)
             .padding(.vertical, Esp.mini)
-            .background(texto == "Agotado" ? piel.peligro : Marca.doradoSuave, in: Capsule())
+            .background(texto == "Agotado" ? piel.peligro : piel.acento, in: Capsule())
     }
 }
 
@@ -233,7 +244,8 @@ struct CarteleraDestacado: View {
     let evento: EventoCatalogo
     /// «Hoy 20:00», «Agotado»… sobre el cartel; `nil` si no hay nada que apurar.
     var etiqueta: String? = nil
-    var alto: CGFloat = 420
+    /// Lo pone quien la usa con `Adaptable.altoHeroe` (crece con la letra); por omisión, el de letra normal.
+    var alto: CGFloat = Adaptable.altoHeroe(.large)
 
     var body: some View {
         Color.clear
@@ -278,7 +290,7 @@ struct CarteleraDestacado: View {
             Text(CompradorLogica.diaYHora(evento.startsAt).isEmpty
                  ? Formato.fechaHora(evento.startsAt)
                  : CompradorLogica.diaYHora(evento.startsAt))
-                .font(Tipo.cuerpoSemi)
+                .font(Tipografia.cifra(16, .semibold))
                 .foregroundStyle(piel.tinta)
             let lugar: String = CarteleraLogica.lugar(evento)
             if !lugar.isEmpty {
@@ -290,7 +302,7 @@ struct CarteleraDestacado: View {
             if !CarteleraLogica.estaAgotado(evento), let desde = CarteleraLogica.desdeTexto(evento) {
                 Text(desde)
                     .font(Tipografia.cifra(18))
-                    .foregroundStyle(Marca.doradoSuave)
+                    .foregroundStyle(piel.acento)
             }
         }
         .padding(18)
@@ -375,18 +387,19 @@ struct CarteleraChips: View {
 
 // MARK: Lista de eventos
 
-/// Tarjetas de evento que abren la ficha. Se usa en Inicio, Buscar y la página del artista.
+/// Tarjetas de evento que abren la ficha. Se usa en Inicio y Buscar. Con `columnas` en 1 es la lista de siempre; con 2
+/// o 3 (iPad, iPhone acostado) las tarjetas se reparten en columnas en vez de estirarse a todo el ancho.
 struct CarteleraLista: View {
     let eventos: [EventoCatalogo]
+    /// Cuántas columnas; lo calcula quien la usa con `CompradorMedidas.columnas`.
+    var columnas: Int = 1
 
     var body: some View {
-        LazyVStack(spacing: 12) {
-            ForEach(eventos, id: \.id) { (evento: EventoCatalogo) in
-                NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
-                    CarteleraTarjeta(evento: evento)
-                }
-                .buttonStyle(EstiloPresionado())
+        CompradorRejilla(elementos: eventos, columnas: columnas, separacion: Esp.s + Esp.mini) { (evento: EventoCatalogo) in
+            NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
+                CarteleraTarjeta(evento: evento)
             }
+            .buttonStyle(EstiloPresionado())
         }
     }
 }

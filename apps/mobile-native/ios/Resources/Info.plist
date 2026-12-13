@@ -30,6 +30,8 @@
     <string>$(SOPORTE_EMAIL)</string>
     <key>SOPORTE_WHATSAPP</key>
     <string>$(SOPORTE_WHATSAPP)</string>
+    <key>GOOGLE_IOS_CLIENT_ID</key>
+    <string>$(GOOGLE_IOS_CLIENT_ID)</string>
     <key>UIAppFonts</key>
     <array>
         <string>Archivo-Regular.ttf</string>
@@ -86,6 +88,15 @@
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>boletera</string>
+            </array>
+        </dict>
+        <!-- Regreso de «Continuar con Google»: el cliente de iOS al revés (`com.googleusercontent.apps.<id>`). -->
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>mx.boletera.mobile.google</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>$(GOOGLE_IOS_ESQUEMA)</string>
             </array>
         </dict>
     </array>

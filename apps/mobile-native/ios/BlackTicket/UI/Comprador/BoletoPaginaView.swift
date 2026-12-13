@@ -4,6 +4,7 @@ import SwiftUI
 /// o una explicación clara de por qué ya no sirve. La clave de firma solo se pasa a `CodigoRotativoView`.
 struct BoletoPaginaView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
 
     let boleto: WalletTicket
     let eventId: String
@@ -16,8 +17,10 @@ struct BoletoPaginaView: View {
     /// Número corto del boleto («#D899»): distingue un boleto de otro cuando hay varios.
     var etiqueta: String? = nil
 
+    private var grande: Bool { Adaptable.esLetraGrande(tamano) }
+
     private var titulo: String {
-        let base: String = total > 1 ? "Boleto \(numero) de \(total)" : "Tu boleto"
+        let base: String = CompradorLogica.etiquetaBoleto(numero, de: total)
         if total > 1, let etiqueta, !etiqueta.isEmpty { return base + " · " + etiqueta }
         return base
     }
@@ -31,10 +34,12 @@ struct BoletoPaginaView: View {
                 BoletoInactivoView(boleto: boleto, alto: lado)
             }
             Text(boleto.ubicacion)
-                .font(Tipografia.texto(14, .semibold))
+                .font(Tipografia.cifra(14, .semibold))
                 .foregroundStyle(piel.tintaSuave)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .lineLimit(grande ? nil : 1)
+                .minimumScaleFactor(grande ? 1 : 0.8)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, lado < 240 ? 8 : 14)
         .padding(.bottom, 12 + espacioInferior)
@@ -49,19 +54,25 @@ struct BoletoPaginaView: View {
         .accessibilityLabel("\(titulo). \(boleto.ubicacion)")
     }
 
+    /// «Boleto 2 de 3» y su estado en una fila; con letra grande, uno debajo del otro para que ninguno se corte.
     private var encabezado: some View {
-        HStack(spacing: 8) {
+        let disposicion: AnyLayout = CompradorMedidas.filaOColumna(
+            apilar: grande, horizontal: .leading, vertical: .center, espacio: Esp.s
+        )
+        return disposicion {
             Text(titulo)
-                .font(Tipografia.texto(14, .bold))
+                .font(Tipografia.cifra(14, .bold))
                 .foregroundStyle(piel.tinta)
-            Spacer(minLength: 8)
+                .fixedSize(horizontal: false, vertical: true)
+            if !grande { Spacer(minLength: Esp.s) }
             if boleto.esUtilizable {
                 Insignia(texto: "Vigente", color: piel.exito)
             } else {
                 Insignia(texto: CompradorBoletosLogica.estadoInactivo(boleto).titulo, color: BoletoInactivoView.color(de: boleto, piel: piel))
             }
         }
-        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Esp.mini)
     }
 }
 

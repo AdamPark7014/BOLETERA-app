@@ -47,11 +47,21 @@ struct RootView: View {
             }
         }
         .onChange(of: fase) { _, nueva in
-            if nueva == .active, sesion.estaAutenticado {
-                Task { await sesion.refrescarCuenta() }
+            if nueva == .active {
+                barrerPuerta()
+                if sesion.estaAutenticado {
+                    Task { await sesion.refrescarCuenta() }
+                }
             }
         }
+        // Al abrir la app: las claves de la puerta que ya vencieron (de cualquier cuenta) se borran.
+        .task { barrerPuerta() }
         .onOpenURL { url in manejar(url) }
+        // Aviso de una sola vez tras entrar (por ejemplo, «Tu cuenta ahora entra con Google»): se muestra y se borra.
+        .sheet(item: Binding(get: { sesion.avisoUnico }, set: { sesion.avisoUnico = $0 })) { aviso in
+            AvisoUnicoHoja(aviso: aviso)
+                .conPiel(sesion.perfilActivo)
+        }
         .sheet(item: $enlaceEspera) { enlace in
             ReclamoEsperaView(token: enlace.token)
                 .environment(sesion)
@@ -75,6 +85,11 @@ struct RootView: View {
         case .puerta:
             PuertaRaizView().conPiel(.puerta)
         }
+    }
+
+    /// Borra las claves vencidas de la puerta y las listas sin su `meta.json`, fuera del hilo principal.
+    private func barrerPuerta() {
+        Task.detached(priority: .utility) { LimpiezaLocal.barrerPuerta() }
     }
 
     // MARK: Enlaces

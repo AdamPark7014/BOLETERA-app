@@ -71,7 +71,13 @@ struct CrearCuentaView: View {
                                 : "Con esta contraseña entras desde cualquier teléfono.",
                             error: modelo.error, aviso: modelo.aviso, altoMin: Esp.xxl
                         )
-                        if paso == 1 { paso1 } else { paso2 }
+                        if paso == 1 {
+                            // Con Apple o Google la cuenta se crea con un toque; el formulario sigue debajo.
+                            BloqueSocialView(modelo: modelo)
+                            paso1
+                        } else {
+                            paso2
+                        }
                     }
                     .padding(.horizontal, Esp.margenForma)
                     .padding(.top, Esp.s)
@@ -80,6 +86,8 @@ struct CrearCuentaView: View {
                 .scrollDismissesKeyboard(.interactively)
                 pie
             }
+            // Un formulario no se estira en iPad ni en un iPhone acostado: tope de ancho y centrado.
+            .contenidoCentrado(maximo: Adaptable.anchoForma)
         }
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)

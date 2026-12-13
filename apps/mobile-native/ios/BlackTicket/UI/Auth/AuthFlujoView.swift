@@ -102,28 +102,19 @@ struct EntrarView: View {
         ZStack {
             FondoAcceso()
             GeometryReader { geo in
+                let medidas = MedidasBT(geo)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        LogoMarca().padding(.top, Esp.xl)
-                        Text("Tu lugar\nte espera")
-                            .font(Tipo.display)
-                            .foregroundStyle(piel.tinta)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, Esp.m)
-                            .accessibilityAddTraits(.isHeader)
-                        ZonaMensaje(
-                            intro: "Entra para ver y mostrar tus boletos.",
-                            error: modelo.error, aviso: modelo.aviso
-                        )
-                        .padding(.top, Esp.s)
-                        formulario.padding(.top, Esp.m)
-                        BotonBT(titulo: "Entrar", cargando: modelo.ocupado, accion: entrar)
-                            .padding(.top, Esp.l)
-                        Spacer(minLength: Esp.l)
-                        pie.padding(.bottom, Esp.m)
+                    // Una columna con tope de ancho (iPhone vertical, ventana angosta); dos paneles si hay ancho
+                    // y está acostado: la marca a un lado y el formulario al otro.
+                    Group {
+                        if medidas.dosPaneles {
+                            dosColumnas(alto: geo.size.height)
+                        } else {
+                            unaColumna(alto: geo.size.height)
+                        }
                     }
                     .padding(.horizontal, Esp.margenForma)
-                    .frame(minHeight: geo.size.height, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, alignment: .top)
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
@@ -135,6 +126,60 @@ struct EntrarView: View {
         // El mensaje del servidor es del intento anterior: en cuanto se corrige algo, deja de verse.
         .onChange(of: correo) { _, _ in limpiarMensajes() }
         .onChange(of: contrasena) { _, _ in limpiarMensajes() }
+    }
+
+    // MARK: Disposición
+
+    /// Logo, título y el mensaje (el del servidor o el aviso), siempre arriba.
+    private var cabecera: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LogoMarca().padding(.top, Esp.xl)
+            Text("Tu lugar\nte espera")
+                .font(Tipo.display)
+                .foregroundStyle(piel.tinta)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, Esp.m)
+                .accessibilityAddTraits(.isHeader)
+            ZonaMensaje(
+                intro: "Entra para ver y mostrar tus boletos.",
+                error: modelo.error, aviso: modelo.aviso
+            )
+            .padding(.top, Esp.s)
+        }
+    }
+
+    /// Apple y Google arriba, luego el formulario y el botón Entrar.
+    private var accesos: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            BloqueSocialView(modelo: modelo)
+            formulario.padding(.top, Esp.s)
+            BotonBT(titulo: "Entrar", cargando: modelo.ocupado, accion: entrar)
+                .padding(.top, Esp.l)
+        }
+    }
+
+    private func unaColumna(alto: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            cabecera
+            accesos.padding(.top, Esp.m)
+            Spacer(minLength: Esp.l)
+            pie.padding(.bottom, Esp.m)
+        }
+        .frame(maxWidth: Adaptable.anchoForma, minHeight: alto, alignment: .topLeading)
+    }
+
+    private func dosColumnas(alto: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: Esp.xl) {
+            cabecera
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            VStack(alignment: .leading, spacing: 0) {
+                accesos.padding(.top, Esp.xl)
+                Spacer(minLength: Esp.l)
+                pie.padding(.bottom, Esp.m)
+            }
+            .frame(maxWidth: Adaptable.anchoFormaPanel, minHeight: alto, alignment: .topLeading)
+        }
+        .frame(maxWidth: Adaptable.anchoContenido, alignment: .topLeading)
     }
 
     private var formulario: some View {

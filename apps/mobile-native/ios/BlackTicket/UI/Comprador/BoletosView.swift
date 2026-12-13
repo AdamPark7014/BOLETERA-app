@@ -15,6 +15,7 @@ struct BoletosView: View {
     @Environment(\.piel) private var piel
     @Environment(SessionStore.self) private var sesion
     @Environment(CompradorNavegacion.self) private var nav
+    @Environment(\.medidasComprador) private var medidas
 
     @State private var modelo = BoletosModelo()
     @State private var ruta: [RutaBoletos] = []
@@ -159,17 +160,20 @@ struct BoletosView: View {
 
     private func listaDeEventos(_ carteras: [Wallet]) -> some View {
         let partes = CompradorBoletosLogica.separar(carteras)
-        return VStack(alignment: .leading, spacing: 12) {
-            ForEach(partes.proximos) { cartera in
+        // Una columna en teléfono vertical; dos o tres desde 600 pt de ancho (iPad, iPhone acostado).
+        let columnas: Int = CompradorMedidas.columnas(panel: medidas.ancho)
+        let separacion: CGFloat = Esp.s + Esp.mini
+        return VStack(alignment: .leading, spacing: separacion) {
+            CompradorRejilla(elementos: partes.proximos, columnas: columnas, separacion: separacion) { (cartera: Wallet) in
                 tarjetaDe(cartera, pasado: false)
             }
             if !partes.anteriores.isEmpty {
                 Text("ANTERIORES")
                     .font(Tipografia.texto(12, .bold))
                     .foregroundStyle(piel.tintaSuave)
-                    .padding(.top, 8)
+                    .padding(.top, Esp.s)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(partes.anteriores) { cartera in
+                CompradorRejilla(elementos: partes.anteriores, columnas: columnas, separacion: separacion) { (cartera: Wallet) in
                     tarjetaDe(cartera, pasado: true)
                 }
             }
@@ -192,6 +196,7 @@ struct BoletosView: View {
 /// La tarjeta de un evento en la lista: cartel con el día, título, fecha, recinto y cuántos boletos.
 struct BoletosTarjetaEvento: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
 
     let cartera: Wallet
     var pasado = false
@@ -200,28 +205,32 @@ struct BoletosTarjetaEvento: View {
         HStack(spacing: 14) {
             cartel
             VStack(alignment: .leading, spacing: 5) {
+                // Con letra grande el título, la fecha y el recinto crecen hacia abajo: la fila no corta nada.
                 Text(cartera.event.title)
                     .font(Tipografia.texto(17, .bold))
                     .foregroundStyle(piel.tinta)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(2)
-                HStack(spacing: 6) {
+                    .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "calendar").foregroundStyle(ColorModulo.azul)
                     Text(Formato.fechaHora(cartera.event.startsAt))
-                        .font(Tipografia.texto(13))
+                        .font(Tipografia.cifra(13, .regular))
                         .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(1)
+                        .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let recinto = cartera.event.venue, !recinto.isEmpty {
-                    HStack(spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: "mappin.and.ellipse").foregroundStyle(ColorModulo.coral)
                         Text(recinto)
                             .font(Tipografia.texto(13))
                             .foregroundStyle(piel.tintaSuave)
-                            .lineLimit(1)
+                            .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 1)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                HStack(spacing: 6) {
+                CompradorFlujo {
                     if !pasado, let dia = CompradorLogica.etiquetaDia(cartera.event.startsAt, ahora: Date()) {
                         Insignia(texto: dia, color: ColorModulo.verde)
                     }
@@ -259,7 +268,8 @@ struct BoletosTarjetaEvento: View {
                     .foregroundStyle(ColorModulo.oro)
             }
         }
-        .frame(width: 58, height: 66)
+        .frame(minWidth: 58, minHeight: 66)
+        .layoutPriority(1)
         .background(ColorModulo.oro.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityHidden(true)
     }

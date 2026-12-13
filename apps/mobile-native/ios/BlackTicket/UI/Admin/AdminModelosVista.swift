@@ -10,6 +10,9 @@ struct AdminPantallaEstado<Valor> {
     var estado: EstadoCarga<Valor> = .inicial
     var aviso: String? = nil
     var sinPermiso = false
+    /// La última carga terminó en 401. `ApiClient` ya avisó a la sesión (la app vuelve a «Entrar»); mientras esa
+    /// pantalla llega se dice «Tu sesión venció» y no un error técnico.
+    var sesionVencida = false
 
     var valor: Valor? { estado.valor }
 
@@ -22,15 +25,27 @@ struct AdminPantallaEstado<Valor> {
         estado = .listo(nuevo)
         aviso = nil
         sinPermiso = false
+        sesionVencida = false
     }
 
     mutating func fallo(_ error: Error) {
         if AdminErrores.esSinPermiso(error) {
             sinPermiso = true
+            sesionVencida = false
             aviso = nil
             estado = .fallo(mensaje: mensajeDe(error), sinSenal: false)
             return
         }
+        if AdminErrores.esSesionVencida(error) {
+            sesionVencida = true
+            sinPermiso = false
+            aviso = nil
+            if estado.valor == nil {
+                estado = .fallo(mensaje: AdminErrores.mensaje(error), sinSenal: false)
+            }
+            return
+        }
+        sesionVencida = false
         sinPermiso = false
         let mensaje = AdminErrores.mensaje(error)
         if estado.valor != nil {
@@ -207,11 +222,22 @@ final class AdminEventosModelo {
     var lista = AdminPantallaEstado<[AdminEvento]>()
     var busqueda = ""
     var verProximos = true
+    /// El evento abierto en el panel de la derecha (iPad y teléfono acostado ancho). Vive aquí para que, al cambiar
+    /// de pestaña y volver, siga el mismo evento a la vista.
+    var eventoElegido: String? = nil
     private(set) var ritmoPorEvento: [String: AdminRitmoEvento] = [:]
     /// `false` cuando el ritmo de ventas no se pudo leer: la lista sigue, sin cifras de venta.
     private(set) var ritmoDisponible = true
 
     var consultaTexto: String { busqueda.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// La ficha del evento elegido; `nil` si no hay ninguno o ya no está en la lista.
+    var fichaElegida: AdminEventoFicha? {
+        guard let id = eventoElegido else { return nil }
+        let lista: [AdminEvento] = self.lista.valor ?? []
+        guard let evento = lista.first(where: { (e: AdminEvento) -> Bool in e.id == id }) else { return nil }
+        return ficha(de: evento)
+    }
 
     var visibles: [AdminEvento] {
         AdminEventosLogica.visibles(lista.valor ?? [], proximos: verProximos, texto: consultaTexto)

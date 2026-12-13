@@ -114,10 +114,16 @@ struct DatosFila {
 /// divisor que empieza donde empieza el texto. Toda la fila es la zona táctil. Sin `accion` solo informa.
 struct FilaBT: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let datos: DatosFila
     var divisor = true
 
     private var colorTexto: Color { datos.peligro ? piel.peligro : piel.tinta }
+
+    /// Con letra grande el texto ocupa varios renglones: el ícono se alinea con el primero y no queda flotando al centro.
+    private var alineacion: VerticalAlignment {
+        Adaptable.escalaDeLetra(tamanoLetra) > Adaptable.letraAccionesEnPagina && datos.subtitulo != nil ? .top : .center
+    }
 
     var body: some View {
         if let accion = datos.accion {
@@ -132,7 +138,7 @@ struct FilaBT: View {
     }
 
     private var contenido: some View {
-        HStack(spacing: Esp.m) {
+        HStack(alignment: alineacion, spacing: Esp.m) {
             if let icono = datos.icono {
                 Image(systemName: icono)
                     .font(.system(size: 17, weight: .semibold))
@@ -152,7 +158,9 @@ struct FilaBT: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let valor = datos.valor {
+                // Tope de 160 pt y sin peso: con peso, el espacio que el valor no usa dejaba la flecha corrida a la izquierda.
                 Text(valor).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(1)
+                    .frame(maxWidth: 160, alignment: .trailing)
             }
             if datos.marcada {
                 Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(piel.acento)
@@ -263,8 +271,15 @@ struct CasillaBT: View {
             .frame(minHeight: Alto.fila)
             .sensoryFeedback(.selection, trigger: toques)
             if let error {
-                Text(error).font(Tipo.secundario).foregroundStyle(piel.peligro)
-                    .padding(.leading, Alto.toque + Esp.m)
+                // Con ícono: el error no depende solo del color rojo (daltonismo, modo sin color).
+                Label {
+                    Text(error).font(Tipo.secundario)
+                } icon: {
+                    Image(systemName: "exclamationmark.circle.fill")
+                }
+                .foregroundStyle(piel.peligro)
+                .padding(.leading, Alto.toque + Esp.m)
+                .accessibilityElement(children: .combine)
             }
         }
     }

@@ -6,27 +6,13 @@ import SwiftUI
 
 // MARK: Ancho legible (iPad)
 
-private struct CompradorAnchoLegibleModificador: ViewModifier {
-    @Environment(\.horizontalSizeClass) private var clase
-    let maximo: CGFloat
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if clase == .regular {
-            content
-                .frame(maxWidth: maximo)
-                .frame(maxWidth: .infinity)
-        } else {
-            content
-        }
-    }
-}
-
 extension View {
-    /// En iPad (ancho regular) el contenido no se estira de lado a lado: se queda en una columna legible y centrada.
-    /// En teléfono no cambia nada.
-    func compradorAnchoLegible(_ maximo: CGFloat = 720) -> some View {
-        modifier(CompradorAnchoLegibleModificador(maximo: maximo))
+    /// El contenido no se estira de lado a lado: se queda en una columna centrada con tope de ancho, en cualquier
+    /// tamaño y orientación (ronda 3: se decide por el ANCHO, no por la clase de tamaño). Con menos ancho que el tope
+    /// no cambia nada. Topes: listas 1,040 pt (`Adaptable.anchoContenido`), ficha 720 (`anchoPanel`), formularios,
+    /// Mi boleto y pago 640 (`anchoForma`).
+    func compradorAnchoLegible(_ maximo: CGFloat = Adaptable.anchoContenido) -> some View {
+        contenidoCentrado(maximo: maximo)
     }
 }
 
@@ -94,7 +80,7 @@ struct CompradorEsqueletoFicha: View {
                 }
                 .padding(.horizontal, Esp.margen)
             }
-            .compradorAnchoLegible()
+            .compradorAnchoLegible(Adaptable.anchoPanel)
         }
         .scrollDisabled(true)
         .accessibilityElement(children: .ignore)
@@ -174,15 +160,17 @@ struct CompradorHojaDesglose: View {
                         if linea.esTotal {
                             Divider().overlay(piel.borde)
                         }
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(linea.etiqueta)
-                                .font(linea.esTotal ? Tipo.cuerpoNegrita : Tipo.cuerpo)
-                                .foregroundStyle(linea.esTotal ? piel.tinta : piel.tintaSuave)
-                            Spacer(minLength: Esp.m)
-                            Text(linea.valor)
-                                .font(linea.esTotal ? Tipo.grande : Tipo.cuerpoSemi)
-                                .foregroundStyle(linea.esTotal ? Marca.doradoSuave : piel.tinta)
-                                .monospacedDigit()
+                        // Concepto e importe en una fila; con letra grande, el importe baja y nada se corta.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline) {
+                                etiquetaDe(linea)
+                                Spacer(minLength: Esp.m)
+                                valorDe(linea)
+                            }
+                            VStack(alignment: .leading, spacing: Esp.mini) {
+                                etiquetaDe(linea)
+                                valorDe(linea)
+                            }
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -195,6 +183,21 @@ struct CompradorHojaDesglose: View {
                 BotonBT(titulo: "Entendido", estilo: .secundario) { cerrar() }
             }
         }
+    }
+
+    private func etiquetaDe(_ linea: CompradorLineaDesglose) -> some View {
+        Text(linea.etiqueta)
+            .font(linea.esTotal ? Tipo.cuerpoNegrita : Tipo.cuerpo)
+            .foregroundStyle(linea.esTotal ? piel.tinta : piel.tintaSuave)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func valorDe(_ linea: CompradorLineaDesglose) -> some View {
+        Text(linea.valor)
+            .font(linea.esTotal ? Tipografia.cifra(24, .bold) : Tipografia.cifra(16, .semibold))
+            .foregroundStyle(linea.esTotal ? piel.acento : piel.tinta)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -274,7 +277,7 @@ struct CompradorSinCuentaTarjeta: View {
             HStack(spacing: Esp.m) {
                 Image(systemName: "envelope.badge")
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(Marca.doradoSuave)
+                    .foregroundStyle(piel.acento)
                     .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Esp.mini) {
@@ -283,7 +286,7 @@ struct CompradorSinCuentaTarjeta: View {
                         .foregroundStyle(piel.tinta)
                     Text("Agregar con código de orden")
                         .font(Tipo.secundarioSemi)
-                        .foregroundStyle(Marca.doradoSuave)
+                        .foregroundStyle(piel.acento)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
@@ -371,6 +374,7 @@ struct CompradorHojaCodigoOrden: View {
 /// Atajo de Inicio: si hay un evento hoy y la persona tiene boleto, lo primero que ve es la manera de abrirlo.
 struct CompradorBoletoDeHoyTarjeta: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
     let boletos: [CompradorBoletoDeEvento]
     let accion: () -> Void
 
@@ -399,21 +403,24 @@ struct CompradorBoletoDeHoyTarjeta: View {
                         .font(.system(size: 26, weight: .semibold))
                         .foregroundStyle(piel.sobreAcento)
                         .frame(width: 56, height: 56)
-                        .background(Marca.doradoSuave, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(piel.acento, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Esp.mini) {
                         Text(boletos.count > 1 && cuantos > 1 ? "Tus boletos de hoy" : "Tu boleto de hoy")
                             .font(Tipo.etiquetaNegrita)
-                            .foregroundStyle(Marca.doradoSuave)
+                            .foregroundStyle(piel.acento)
+                        // Con letra grande el título y la hora crecen hacia abajo: la tarjeta no corta ni la hora ni el lugar.
                         Text(evento.title)
                             .font(Tipo.cuerpoNegrita)
                             .foregroundStyle(piel.tinta)
-                            .lineLimit(2)
+                            .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
                         Text(detalle)
-                            .font(Tipo.secundario)
+                            .font(Tipografia.cifra(14, .regular))
                             .foregroundStyle(piel.tintaSuave)
-                            .lineLimit(2)
+                            .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -427,7 +434,7 @@ struct CompradorBoletoDeHoyTarjeta: View {
                 .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
-                        .stroke(Marca.dorado, lineWidth: 1.5)
+                        .stroke(piel.acento, lineWidth: 1.5)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
             }

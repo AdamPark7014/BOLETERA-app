@@ -40,8 +40,10 @@ struct AdminRaizView: View {
     ]
 
     var body: some View {
-        MarcoConBarra(items: Self.items, seleccion: $seleccion) {
-            destinoActual
+        // Barra abajo con menos de 600 pt de ancho; riel a la izquierda desde 600 pt (iPad, teléfono acostado). El
+        // marco entrega las medidas de la ventana: Eventos reparte lista y detalle en dos paneles solo si caben.
+        AdminMarcoAdaptable(items: Self.items, seleccion: $seleccion) { (medidas: MedidasBT) in
+            destinoActual(medidas)
         }
         .task {
             // La lista de eventos sirve a Eventos, al filtro de Órdenes y a la cifra del Perfil.
@@ -78,7 +80,7 @@ struct AdminRaizView: View {
 
     /// Un `NavigationStack` por destino (cada vista de pestaña trae el suyo; Perfil lo recibe aquí).
     @ViewBuilder
-    private var destinoActual: some View {
+    private func destinoActual(_ medidas: MedidasBT) -> some View {
         switch AdminDestino(rawValue: seleccion) ?? .hoy {
         case .hoy:
             AdminHoyView(
@@ -89,6 +91,7 @@ struct AdminRaizView: View {
         case .eventos:
             AdminEventosView(
                 modelo: eventos,
+                dosPaneles: AdminDisposicion.usaDosPaneles(ancho: medidas.ancho, alto: medidas.alto, enEventos: true),
                 alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) })
         case .ordenes:
             AdminOrdenesView(modelo: ordenes, eventos: eventos, enfocarBusqueda: $enfocarBusqueda)

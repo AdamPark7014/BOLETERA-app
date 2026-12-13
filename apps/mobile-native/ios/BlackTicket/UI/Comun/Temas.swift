@@ -40,9 +40,11 @@ struct Piel: Equatable {
 }
 
 enum Pieles {
+    /// Dorado vivo (`Marca.doradoSuave`) como acento: igual a Android desde la ronda 3 del capataz. Sobre negro el dorado
+    /// apagado (`Marca.dorado`) se leía grisáceo; este sí lo hace destacar. El ícono de la interfaz sigue en `Marca.dorado`.
     static let comprador = Piel(hex: PielHex(
         fondo: 0x000000, superficie: 0x141414, borde: 0x2A2A2A,
-        tinta: 0xF5F2EB, tintaSuave: 0xB8B0A4, acento: 0xA68A6B, sobreAcento: 0x000000,
+        tinta: 0xF5F2EB, tintaSuave: 0xB8B0A4, acento: 0xC4A882, sobreAcento: 0x000000,
         destacado: 0x1A1A1A, sobreDestacado: 0xF5F2EB,
         exito: 0x6FCF97, aviso: 0xE6C07B, peligro: 0xE57373, oscura: true))
 

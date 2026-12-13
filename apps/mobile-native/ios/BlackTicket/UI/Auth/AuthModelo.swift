@@ -7,12 +7,14 @@ import SwiftUI
 @Observable
 final class AuthModelo {
     var ocupado = false
+    /// Quién tiene la entrada con Apple o Google en curso (el girador del botón y el doble toque).
+    var ocupadoSocial: ProveedorSocial?
     var error: String?
     var aviso: String?
 
     /// Evita el doble toque: mientras haya una llamada en curso, otra no entra.
     func entrar(sesion: SessionStore, correo: String, contrasena: String) async {
-        guard !ocupado else { return }
+        guard !ocupado, ocupadoSocial == nil else { return }
         ocupado = true
         error = nil
         aviso = nil
@@ -28,7 +30,7 @@ final class AuthModelo {
     }
 
     func registrar(sesion: SessionStore, datos: DatosRegistro) async {
-        guard !ocupado else { return }
+        guard !ocupado, ocupadoSocial == nil else { return }
         ocupado = true
         error = nil
         aviso = nil
@@ -39,6 +41,32 @@ final class AuthModelo {
         } catch {
             if esCancelacion(error) { return }
             self.error = mensajeDe(error)
+            Haptica.error()
+        }
+    }
+
+    /// «Continuar con Apple» o «Continuar con Google»: nonce → hoja del proveedor → `POST /auth/apple|google`, con UN
+    /// reintento si el servidor pide pruebas nuevas. Cerrar la hoja no es un error: no se dice nada. Un solo intento a la
+    /// vez (el doble toque no abre dos hojas). Si el API dice que el proveedor no está configurado, su botón se esconde.
+    func entrarSocial(_ proveedor: ProveedorSocial, sesion: SessionStore) async {
+        guard !ocupado, ocupadoSocial == nil else { return }
+        ocupadoSocial = proveedor
+        error = nil
+        aviso = nil
+        defer { ocupadoSocial = nil }
+        let entrada = EntradaSocial(
+            proveedor: proveedor,
+            obtener: { await PruebaDeProveedor.obtener(proveedor, sesion: sesion) },
+            entrar: { prueba in try await sesion.entrarConProveedor(prueba) }
+        )
+        switch await entrada.ejecutar() {
+        case .exito:
+            Haptica.exito()
+        case .cancelado:
+            break
+        case .falla(let falla):
+            self.error = falla.mensaje
+            if falla.ocultarBoton { DisponibilidadSocial.compartida.ocultar(proveedor) }
             Haptica.error()
         }
     }

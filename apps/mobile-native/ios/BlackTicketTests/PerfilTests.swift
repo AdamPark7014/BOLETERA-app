@@ -54,7 +54,8 @@ final class PielesTests: XCTestCase {
     func testCompradorEsNegroConDorado() {
         let h = Pieles.comprador.hex
         XCTAssertEqual(h.fondo, 0x000000)
-        XCTAssertEqual(h.acento, 0xA68A6B)
+        // Dorado vivo (`Marca.doradoSuave`), como Android desde la ronda 3.
+        XCTAssertEqual(h.acento, 0xC4A882)
         XCTAssertEqual(h.tinta, 0xF5F2EB)
         XCTAssertTrue(h.oscura)
     }

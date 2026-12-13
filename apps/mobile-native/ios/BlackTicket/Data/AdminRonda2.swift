@@ -403,9 +403,11 @@ enum AdminZonas {
         return grupos
     }
 
-    /// Lo que dejó una zona o grupo: «Sin órdenes» si hay boletos pero ningún cobro, «–» si no vendió.
-    static func textoIngreso(vendidos: Int, ingreso: Double) -> String {
-        if vendidos > 0 && ingreso <= 0 { return "Sin órdenes" }
+    /// Lo que dejó una zona o grupo, o `nil` si el evento no tiene órdenes (ahí no se pone cifra en cada fila: la
+    /// sección de dinero lo dice una sola vez y sin adivinar el motivo). Con órdenes, «–» si la zona no vendió y
+    /// pesos si vendió; nunca «Sin órdenes».
+    static func textoIngreso(vendidos: Int, ingreso: Double, mostrarIngreso: Bool) -> String? {
+        if !mostrarIngreso { return nil }
         if vendidos == 0 { return "–" }
         return Formato.pesos(ingreso)
     }
@@ -517,14 +519,19 @@ extension AdminEventoFicha {
     }
 }
 
-/// Aclara de dónde sale el dinero de un evento cuando las cifras no cuadran a simple vista.
+/// Lo que se sabe del dinero de un evento, sin adivinar por qué. Si hay boletos vendidos y ninguna orden ligada, se
+/// dice eso: la app no sabe si son cortesías, importados o un dato que falta, así que no lo afirma. Con órdenes, si lo
+/// vendido a precio de lista pasa de lo cobrado, se ponen las dos cifras y quien lee decide.
 enum AdminNotaDinero {
     static func texto(vendidos: Int, ordenes: Int, valorVendido: Double, ingresoBoletos: Double) -> String? {
         if vendidos > 0 && ordenes == 0 {
-            return "\(Formato.boletos(vendidos)) sin orden en el sistema: son cortesías o boletos importados, por eso no hay cobro."
+            if vendidos == 1 {
+                return "El boleto vendido no tiene una orden ligada, así que aquí no hay cobro que mostrar."
+            }
+            return "Los \(Formato.boletos(vendidos)) vendidos no tienen una orden ligada, así que aquí no hay cobro que mostrar."
         }
-        if valorVendido - ingresoBoletos > 0.5 {
-            return "A precio de lista los boletos valen \(Formato.pesos(valorVendido)); lo cobrado fue \(Formato.pesos(ingresoBoletos)) (descuentos, cortesías o boletos fuera de línea)."
+        if ordenes > 0 && valorVendido - ingresoBoletos > 0.5 && valorVendido > 0 {
+            return "A precio de lista lo vendido vale \(Formato.pesos(valorVendido)); por órdenes se cobró \(Formato.pesos(ingresoBoletos))."
         }
         return nil
     }

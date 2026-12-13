@@ -35,13 +35,22 @@ settings:
     # Llegan por Info.plist (`SOPORTE_EMAIL`, `SOPORTE_WHATSAPP`), igual que en Android (`-PSOPORTE_EMAIL`).
     SOPORTE_EMAIL: 'soporte@dominio.mx'
     SOPORTE_WHATSAPP: ''
+    # Entrar con Google (sin SDK: `ASWebAuthenticationSession` con OAuth2 + PKCE). Son identificadores PÚBLICOS del
+    # cliente de OAuth «iOS» de Google Cloud, no secretos. Vacío = el botón de Google no se muestra.
+    # `GOOGLE_IOS_ESQUEMA` es el mismo identificador AL REVÉS (`com.googleusercontent.apps.<mismo número y texto>`):
+    # Xcode no sabe invertir cadenas, así que se declaran los dos y deben corresponder (una prueba lo comprueba).
+    GOOGLE_IOS_CLIENT_ID: '266157888588-2gm3tljl1jkv1v5skqngeh1ccmkg1lej.apps.googleusercontent.com'
+    GOOGLE_IOS_ESQUEMA: 'com.googleusercontent.apps.266157888588-2gm3tljl1jkv1v5skqngeh1ccmkg1lej'
 
 targets:
   BlackTicket:
     type: application
     platform: iOS
     sources:
+      # La plist de permisos (`BlackTicket.entitlements`) no es un recurso: solo la lee `CODE_SIGN_ENTITLEMENTS`.
       - path: BlackTicket
+        excludes:
+          - '**/*.entitlements'
       - path: Resources/Assets.xcassets
       # Archivo (la misma letra de la web y de Android): 4 pesos de texto y 3 condensados para títulos.
       # Se registran en Info.plist (`UIAppFonts`); los nombres PostScript son únicos (ver README, «Letra»).
@@ -62,6 +71,9 @@ targets:
         # las demás claves (permiso de cámara, esquema `boletera://`, direcciones del servidor).
         INFOPLIST_FILE: Resources/Info.plist
         GENERATE_INFOPLIST_FILE: false
+        # Permisos de la app: Iniciar sesión con Apple. En compilaciones sin firma (simulador, `CODE_SIGNING_ALLOWED=NO`)
+        # no se valida contra ningún perfil; al firmar, el App ID `mx.boletera.mobile` ya trae la capacidad activa.
+        CODE_SIGN_ENTITLEMENTS: BlackTicket/BlackTicket.entitlements
         # Sin firma: este proyecto solo compila y prueba en simulador. Para publicar se firma desde
         # el flujo de publicación (con los secretos del repo), no aquí.
         CODE_SIGN_STYLE: Automatic

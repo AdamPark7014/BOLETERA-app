@@ -4,10 +4,17 @@ import SwiftUI
 // pegadas por evento. Tocar un evento abre su ficha en una hoja: ritmo contra la fecha (con palabras), las zonas que
 // mejor y peor van, las ventas por día y, solo para el equipo, el dinero. De ahí se salta a las órdenes del evento
 // o de una zona.
+//
+// Ronda 3 del capataz: con ancho y alto de sobra (iPad, 840 x 480 pt o más) la lista va a la izquierda y la ficha del
+// evento elegido a la derecha, sin hoja. Con menos, la ficha sigue abriéndose en una hoja. La tarjeta del evento se
+// reacomoda con letra grande o poco ancho, la ficha lleva una sola fila fija de chips que marca la sección que se ve
+// y el dinero no repite ni adivina.
 
 @MainActor
 struct AdminEventosView: View {
     let modelo: AdminEventosModelo
+    /// Lista y ficha juntas (tableta). La decide la raíz con el ancho y el alto reales de la ventana.
+    var dosPaneles = false
     /// Abre la pestaña de órdenes ya filtrada (por evento o por zona).
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
 
@@ -22,6 +29,20 @@ struct AdminEventosView: View {
     }
 
     var body: some View {
+        HStack(spacing: 0) {
+            panelLista
+                .frame(maxWidth: dosPaneles ? AdminDisposicion.anchoLista : CGFloat.infinity)
+            if dosPaneles {
+                Rectangle().fill(piel.borde).frame(width: 1)
+                panelDetalle
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    // MARK: Lista
+
+    private var panelLista: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 selector
@@ -58,24 +79,28 @@ struct AdminEventosView: View {
     }
 
     private var cuerpo: some View {
-        ScrollView {
-            AdminCargaView(
-                pantalla: modelo.lista,
-                textoCargando: "Cargando eventos…",
-                detalleSinPermiso: "Tu rol no puede ver la lista de eventos. Las ventas de hoy sí las ves en la pestaña Hoy.",
-                reintentar: { Task { await modelo.cargar(api: api) } }
-            ) { _ in
-                contenidoLista
+        GeometryReader { (geo: GeometryProxy) in
+            let anchoTarjeta: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoPanel) - 2 * Esp.margen
+            ScrollView {
+                AdminCargaView(
+                    pantalla: modelo.lista,
+                    textoCargando: "Cargando eventos…",
+                    detalleSinPermiso: "Tu rol no puede ver la lista de eventos. Las ventas de hoy sí las ves en la pestaña Hoy.",
+                    reintentar: { Task { await modelo.cargar(api: api) } }
+                ) { _ in
+                    contenidoLista(anchoTarjeta: anchoTarjeta)
+                }
+                .padding(.horizontal, Esp.margen)
+                .padding(.bottom, 24)
+                .frame(maxWidth: Adaptable.anchoPanel)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, Esp.margen)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
+            .refreshable { await modelo.cargar(api: api) }
         }
-        .refreshable { await modelo.cargar(api: api) }
     }
 
-    @ViewBuilder private var contenidoLista: some View {
+    @ViewBuilder
+    private func contenidoLista(anchoTarjeta: CGFloat) -> some View {
         let eventos = modelo.visibles
         if !modelo.ritmoDisponible {
             BannerAviso(
@@ -85,10 +110,27 @@ struct AdminEventosView: View {
         if eventos.isEmpty {
             vacio
         } else {
-            LazyVStack(spacing: 12) {
-                ForEach(eventos, id: \.id) { (evento: AdminEvento) in
-                    AdminEventoFila(evento: evento, ficha: modelo.ficha(de: evento)) {
-                        fichaAbierta = modelo.ficha(de: evento)
+            let grupos: [AdminGrupoEventos] = modelo.verProximos
+                ? AdminAgrupacion.agruparProximos(eventos)
+                : [AdminGrupoEventos(titulo: "", eventos: eventos)]
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach(grupos) { (grupo: AdminGrupoEventos) in
+                    if !grupo.titulo.isEmpty && grupo.titulo != AdminAgrupacion.tituloSinGrupos {
+                        Text(grupo.titulo)
+                            .font(Tipo.secundarioNegrita)
+                            .foregroundStyle(piel.tintaSuave)
+                            .padding(.top, Esp.s)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    ForEach(grupo.eventos, id: \.id) { (evento: AdminEvento) in
+                        AdminEventoFila(
+                            evento: evento,
+                            ficha: modelo.ficha(de: evento),
+                            anchoTarjeta: anchoTarjeta,
+                            resaltado: dosPaneles && modelo.eventoElegido == evento.id
+                        ) {
+                            abrir(evento)
+                        }
                     }
                 }
             }
@@ -98,12 +140,21 @@ struct AdminEventosView: View {
         }
     }
 
+    /// Con dos paneles el evento se abre a la derecha; si no, en una hoja.
+    private func abrir(_ evento: AdminEvento) {
+        if dosPaneles {
+            modelo.eventoElegido = evento.id
+        } else {
+            fichaAbierta = modelo.ficha(de: evento)
+        }
+    }
+
     @ViewBuilder private var vacio: some View {
         if !modelo.consultaTexto.isEmpty {
             EstadoVacioView(
                 icono: "magnifyingglass",
-                titulo: "Sin resultados",
-                detalle: "Ningún evento coincide con «\(modelo.consultaTexto)». Prueba con otro nombre, recinto o ciudad.",
+                titulo: "Nada con «\(modelo.consultaTexto)»",
+                detalle: "Buscamos en el nombre del evento, el recinto y la ciudad. Prueba con otra palabra.",
                 color: ColorModulo.morado)
         } else if modelo.verProximos {
             EstadoVacioView(
@@ -121,21 +172,53 @@ struct AdminEventosView: View {
                 color: ColorModulo.morado)
         }
     }
+
+    // MARK: Panel de la derecha
+
+    @ViewBuilder private var panelDetalle: some View {
+        if let ficha = modelo.fichaElegida {
+            AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes, incrustado: true)
+                .id(ficha.id)
+                .contenidoCentrado(maximo: Adaptable.anchoPanel)
+        } else {
+            EstadoVacioView(
+                icono: "calendar",
+                titulo: "Elige un evento",
+                detalle: "Toca uno de la lista para ver su venta, sus zonas y su dinero.",
+                color: ColorModulo.morado)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(piel.fondo.ignoresSafeArea())
+        }
+    }
 }
 
 // MARK: Renglón de evento
 
 struct AdminEventoFila: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let evento: AdminEvento
     let ficha: AdminEventoFicha?
+    /// Ancho de la tarjeta: con poco ancho (teléfono chico, panel de tableta) la etiqueta baja debajo del texto.
+    var anchoTarjeta: CGFloat = 390
+    /// Es el evento abierto en el panel de la derecha (tableta).
+    var resaltado = false
     let accion: () -> Void
 
     private var lugar: String {
-        var partes: [String] = []
-        if let r = evento.recinto { partes.append(r) }
-        if let c = evento.ciudad { partes.append(c) }
-        return partes.joined(separator: " · ")
+        AdminTextoSinCortes.lugar(recinto: evento.recinto, ciudad: evento.ciudad)
+    }
+
+    /// Con letra grande o tarjeta angosta, el título y la sede mandan y la etiqueta baja debajo de ellos.
+    private var apilada: Bool {
+        AdminDisposicion.tarjetaApilada(
+            escalaDeLetra: Adaptable.escalaDeLetra(tamanoLetra), anchoTarjeta: anchoTarjeta)
+    }
+
+    /// Agotado, Adelantado, Borrador… El semáforo del ritmo no va aquí: la tarjeta ya lo dice abajo, con su explicación.
+    private var etiqueta: AdminEtiquetaEvento? {
+        guard let calculada = AdminEtiquetaDeEvento.para(evento: evento, ficha: ficha) else { return nil }
+        return calculada.esDeRiesgo ? nil : calculada
     }
 
     var body: some View {
@@ -147,36 +230,58 @@ struct AdminEventoFila: View {
                 }
             }
             .tarjeta(piel, relleno: 14)
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                if resaltado {
+                    RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
+                        .stroke(piel.destacado, lineWidth: 2)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityHint("Abre el detalle del evento")
+        .accessibilityAddTraits(resaltado ? AccessibilityTraits.isSelected : AccessibilityTraits())
+    }
+
+    private func etiquetaVista(_ e: AdminEtiquetaEvento) -> some View {
+        AdminEtiquetita(texto: e.texto, color: e.tono.color(piel))
+    }
+
+    private var textos: some View {
+        VStack(alignment: .leading, spacing: Esp.mini) {
+            Text(AdminTextoSinCortes.sinHuerfano(evento.titulo))
+                .font(Tipografia.texto(17, .bold))
+                .foregroundStyle(piel.tinta)
+                .multilineTextAlignment(.leading)
+                .lineLimit(3)
+            if !lugar.isEmpty {
+                Text(lugar)
+                    .font(Tipografia.texto(14))
+                    .foregroundStyle(piel.tintaSuave)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+            }
+            Text(AdminTextoSinCortes.fechaYCuando(evento.inicia))
+                .font(Tipografia.texto(13))
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.leading)
+                .lineLimit(2)
+            if apilada, let etiqueta {
+                etiquetaVista(etiqueta)
+                    .padding(.top, Esp.mini)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var encabezado: some View {
         HStack(alignment: .top, spacing: 12) {
             AdminCuadroFecha(iso: evento.inicia)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(evento.titulo)
-                    .font(Tipografia.texto(17, .bold))
-                    .foregroundStyle(piel.tinta)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(2)
-                if !lugar.isEmpty {
-                    Text(lugar)
-                        .font(Tipografia.texto(14))
-                        .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(1)
-                }
-                Text(AdminFormato.fechaYCuando(evento.inicia))
-                    .font(Tipografia.texto(13))
-                    .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(1)
+            textos
+            if !apilada, let etiqueta {
+                etiquetaVista(etiqueta)
+                    .fixedSize(horizontal: true, vertical: false)
             }
-            Spacer(minLength: 8)
-            AdminEtiquetita(
-                texto: AdminEtiquetas.estadoEvento(evento.estado),
-                color: AdminEtiquetas.tonoEvento(evento.estado).color(piel))
         }
     }
 }
@@ -196,8 +301,12 @@ struct AdminCuadroFecha: View {
                 .font(Tipografia.cifra(22))
                 .foregroundStyle(piel.sobreDestacado)
         }
-        .frame(width: 52, height: 56)
+        .lineLimit(1)
+        .padding(.horizontal, Esp.mini)
+        .frame(minWidth: 52, minHeight: 56)
         .background(piel.destacado, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        // El cuadrito es un adorno de la fecha: la letra grande no lo agranda más que a la barra.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityHidden(true)
     }
 }
@@ -237,8 +346,9 @@ struct AdminEventoAvanceResumen: View {
                 esperado: riesgo == nil ? nil : ficha.ritmoEsperado,
                 color: color)
             Text(lineaBoletos)
-                .font(Tipografia.texto(13, .semibold).monospacedDigit())
+                .font(Tipografia.texto(13, .semibold))
                 .foregroundStyle(piel.tinta)
+                .tnum()
             if let riesgo {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: riesgo.icono)
@@ -260,24 +370,44 @@ struct AdminEventoAvanceResumen: View {
     }
 }
 
-// MARK: Ficha del evento (hoja)
+// MARK: Ficha del evento (hoja o panel)
 
-/// Los saltos del detalle: cada chip lleva a su sección.
-private enum AdminSaltoEvento: String, CaseIterable, Identifiable {
-    case resumen
-    case zonas
-    case dias
-    case dinero
+/// Lo que mide cada sección del detalle: dónde empieza (respecto al borde de arriba de lo que se ve) y cuánto mide.
+private struct AdminMedidaSeccion: Equatable {
+    var minY: CGFloat
+    var alto: CGFloat
+}
 
-    var id: String { rawValue }
+private struct AdminMedidasSeccionClave: PreferenceKey {
+    static let defaultValue: [String: AdminMedidaSeccion] = [:]
 
-    var titulo: String {
-        switch self {
-        case .resumen: return "Resumen"
-        case .zonas: return "Zonas"
-        case .dias: return "Días"
-        case .dinero: return "Dinero"
-        }
+    static func reduce(value: inout [String: AdminMedidaSeccion], nextValue: () -> [String: AdminMedidaSeccion]) {
+        value.merge(nextValue()) { (_: AdminMedidaSeccion, nueva: AdminMedidaSeccion) -> AdminMedidaSeccion in nueva }
+    }
+}
+
+private struct AdminAltoVistaClave: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+private let adminEspacioDetalle = "adminDetalleEvento"
+
+private extension View {
+    /// Avisa dónde está y cuánto mide esta sección dentro del desplazamiento del detalle.
+    func medirSeccion(_ id: String) -> some View {
+        background(
+            GeometryReader { (geo: GeometryProxy) in
+                Color.clear.preference(
+                    key: AdminMedidasSeccionClave.self,
+                    value: [id: AdminMedidaSeccion(
+                        minY: geo.frame(in: .named(adminEspacioDetalle)).minY,
+                        alto: geo.size.height)])
+            }
+        )
     }
 }
 
@@ -288,14 +418,17 @@ struct AdminEventoDetalleView: View {
     let ficha: AdminEventoFicha
     /// Abre la pestaña de órdenes ya filtrada por este evento (o por una de sus zonas).
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
+    /// Va en un panel al lado de la lista (tableta): sin botón de cerrar y sin cerrar nada al saltar a las órdenes.
+    var incrustado = false
     @State private var resumen = AdminEventoDetalleModelo()
     @State private var gruposAbiertos: Set<String> = []
+    /// El chip que está prendido: la sección que se está viendo.
+    @State private var activa = 0
+    @State private var alturaVista: CGFloat = 0
+    @State private var alturaUltima: CGFloat = 0
 
     private var lugar: String {
-        var partes: [String] = []
-        if let r = ficha.recinto { partes.append(r) }
-        if let c = ficha.ciudad { partes.append(c) }
-        return partes.joined(separator: " · ")
+        AdminTextoSinCortes.lugar(recinto: ficha.recinto, ciudad: ficha.ciudad)
     }
 
     private var filtroEvento: AdminEventoFiltro {
@@ -307,31 +440,56 @@ struct AdminEventoDetalleView: View {
     private var dias: [PromotorDia] { datos?.base.dias ?? [] }
     private var interno: AdminInterno? { datos?.interno }
 
-    private var saltos: [AdminSaltoEvento] {
-        var lista: [AdminSaltoEvento] = [.resumen]
-        if !zonas.isEmpty { lista.append(.zonas) }
-        if !dias.isEmpty { lista.append(.dias) }
-        if interno != nil { lista.append(.dinero) }
-        return lista
+    /// Los días con venta (un día en cero no dice nada).
+    private var diasConVenta: [PromotorDia] {
+        dias.filter { (d: PromotorDia) -> Bool in d.boletos > 0 || d.ingreso > 0 }
+    }
+
+    /// El evento no tiene ni una orden ligada. Mientras la ficha no llega no se sabe, y no se afirma.
+    private var sinOrdenes: Bool {
+        guard let totales = datos?.base.totales else { return false }
+        return totales.ordenes == 0
+    }
+
+    private var saltos: [AdminSeccionEvento] {
+        AdminSeccionesEvento.visibles(
+            hayZonas: !zonas.isEmpty, hayDias: !diasConVenta.isEmpty, sinOrdenes: sinOrdenes, conDinero: interno != nil)
+    }
+
+    /// Espacio al final para que hasta la última sección pueda subir al borde de arriba.
+    private var huecoFinal: CGFloat {
+        AdminSeccionesEvento.huecoFinal(alturaVista: alturaVista, alturaUltima: alturaUltima, relleno: Esp.l)
     }
 
     var body: some View {
-        ScrollViewReader { lector in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    cabecera
-                    if saltos.count > 1 {
-                        chipsDeSalto(lector)
+        ScrollViewReader { (lector: ScrollViewProxy) in
+            VStack(spacing: 0) {
+                filaFija(lector)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        cabecera
+                        seccionResumen
+                        seccionZonas
+                        seccionDias
+                        seccionDinero
+                        Color.clear.frame(height: huecoFinal)
                     }
-                    seccionResumen
-                    seccionZonas
-                    seccionDias
-                    seccionDinero
-                    datosGenerales
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.top, Esp.s)
+                    .padding(.bottom, Esp.l)
                 }
-                .padding(.horizontal, Esp.margen)
-                .padding(.top, 16)
-                .padding(.bottom, 32)
+                .coordinateSpace(.named(adminEspacioDetalle))
+                .background(
+                    GeometryReader { (geo: GeometryProxy) in
+                        Color.clear.preference(key: AdminAltoVistaClave.self, value: geo.size.height)
+                    }
+                )
+                .onPreferenceChange(AdminAltoVistaClave.self) { (alto: CGFloat) in
+                    if abs(alto - alturaVista) > 0.5 { alturaVista = alto }
+                }
+                .onPreferenceChange(AdminMedidasSeccionClave.self) { (medidas: [String: AdminMedidaSeccion]) in
+                    recalcular(medidas)
+                }
             }
         }
         .background(piel.fondo.ignoresSafeArea())
@@ -341,49 +499,95 @@ struct AdminEventoDetalleView: View {
         .presentationDragIndicator(.visible)
     }
 
-    // MARK: Cabecera
+    // MARK: Fila fija: chips de sección y cerrar
 
-    private var cabecera: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(ficha.titulo)
-                    .font(Tipografia.texto(24, .bold))
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(3)
-                    .multilineTextAlignment(.leading)
-                    .accessibilityAddTraits(.isHeader)
-                HStack(spacing: 8) {
-                    AdminEtiquetita(
-                        texto: AdminEtiquetas.estadoEvento(ficha.estado),
-                        color: AdminEtiquetas.tonoEvento(ficha.estado).color(piel))
-                    Text(AdminFormato.cuando(ficha.inicia))
-                        .font(Tipografia.texto(13, .semibold))
-                        .foregroundStyle(piel.tintaSuave)
+    /// Una sola fila que no se desplaza: los saltos (con el de la sección que se ve prendido) y, en la hoja, cerrar.
+    @ViewBuilder
+    private func filaFija(_ lector: ScrollViewProxy) -> some View {
+        if !incrustado || saltos.count > 1 {
+            HStack(spacing: Esp.s) {
+                if saltos.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Esp.s) {
+                            ForEach(Array(saltos.enumerated()), id: \.element.id) { indice, salto in
+                                AdminChip(titulo: salto.titulo, activo: indice == activa) {
+                                    saltar(a: salto, con: lector)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, Esp.margen)
+                    }
+                } else {
+                    Spacer(minLength: 0)
                 }
-                Text(Formato.fechaHora(ficha.inicia))
-                    .font(Tipografia.texto(15))
-                    .foregroundStyle(piel.tintaSuave)
-                if !lugar.isEmpty {
-                    Label(lugar, systemImage: "mappin.and.ellipse")
-                        .font(Tipografia.texto(15))
-                        .foregroundStyle(piel.tintaSuave)
+                if !incrustado {
+                    AdminBotonCerrar()
+                        .padding(.trailing, Esp.s)
                 }
             }
-            Spacer(minLength: 0)
-            AdminBotonCerrar()
+            .frame(minHeight: Alto.fila)
+            .padding(.top, incrustado ? 0 : Esp.m)
         }
     }
 
-    private func chipsDeSalto(_ lector: ScrollViewProxy) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(saltos) { (salto: AdminSaltoEvento) in
-                    AdminChip(titulo: salto.titulo, activo: false) {
-                        withAnimation { lector.scrollTo(salto.rawValue, anchor: .top) }
-                    }
-                }
+    private func saltar(a salto: AdminSeccionEvento, con lector: ScrollViewProxy) {
+        if let indice = saltos.firstIndex(of: salto) { activa = indice }
+        withAnimation { lector.scrollTo(salto.rawValue, anchor: .top) }
+    }
+
+    /// Qué chip se prende y cuánto mide la última sección, a partir de lo que reportan las secciones al desplazarse.
+    private func recalcular(_ medidas: [String: AdminMedidaSeccion]) {
+        let lista = saltos
+        var indices: [Int] = []
+        var visibles: [AdminSeccionVisible] = []
+        for (i, seccion) in lista.enumerated() {
+            indices.append(i)
+            if let medida = medidas[seccion.rawValue] {
+                visibles.append(AdminSeccionVisible(indice: i, desfase: Int(medida.minY.rounded())))
             }
         }
+        let nueva = AdminSeccionesEvento.activa(
+            indices: indices, visibles: visibles, umbral: Int(AdminSeccionesEvento.umbral))
+        if nueva != activa { activa = nueva }
+        if let ultima = lista.last, let medida = medidas[ultima.rawValue], abs(medida.alto - alturaUltima) > 0.5 {
+            alturaUltima = medida.alto
+        }
+    }
+
+    // MARK: Cabecera
+
+    /// Borrador, Agotado, Terminado…; el semáforo ya va en la tarjeta de ventas.
+    private var etiquetaCabecera: AdminEtiquetaEvento? {
+        guard let calculada = AdminEtiquetaDeEvento.para(ficha: ficha) else { return nil }
+        return calculada.esDeRiesgo ? nil : calculada
+    }
+
+    private var cabecera: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(AdminTextoSinCortes.sinHuerfano(ficha.titulo))
+                .font(Tipografia.texto(24, .bold))
+                .foregroundStyle(piel.tinta)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 8) {
+                if let etiqueta = etiquetaCabecera {
+                    AdminEtiquetita(texto: etiqueta.texto, color: etiqueta.tono.color(piel))
+                }
+                Text(AdminFormato.cuando(ficha.inicia))
+                    .font(Tipografia.texto(13, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+            Text(Formato.fechaHora(ficha.inicia))
+                .font(Tipografia.texto(15))
+                .foregroundStyle(piel.tintaSuave)
+            if !lugar.isEmpty {
+                Label(lugar, systemImage: "mappin.and.ellipse")
+                    .font(Tipografia.texto(15))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Resumen
@@ -391,7 +595,7 @@ struct AdminEventoDetalleView: View {
     @ViewBuilder private var seccionResumen: some View {
         VStack(alignment: .leading, spacing: 12) {
             if ficha.tieneVentas {
-                AdminEventoVentasDetalle(ficha: ficha)
+                AdminEventoVentasDetalle(ficha: ficha, mostrarIngresos: !sinOrdenes)
             } else {
                 BannerAviso(
                     texto: "Este evento todavía no tiene cifras de venta aquí. Solo se muestran los eventos próximos o de los últimos 30 días.",
@@ -404,9 +608,13 @@ struct AdminEventoDetalleView: View {
                     BannerAviso(texto: nota, tipo: .info, tamano: 13)
                 }
             }
-            botonVerOrdenes
+            if !sinOrdenes {
+                botonVerOrdenes
+            }
+            datosGenerales
         }
-        .id(AdminSaltoEvento.resumen.rawValue)
+        .medirSeccion(AdminSeccionEvento.resumen.rawValue)
+        .id(AdminSeccionEvento.resumen.rawValue)
     }
 
     @ViewBuilder private var botonVerOrdenes: some View {
@@ -421,7 +629,7 @@ struct AdminEventoDetalleView: View {
     }
 
     private func verOrdenes(_ consulta: AdminOrdenesConsulta) {
-        cerrar()
+        if !incrustado { cerrar() }
         alVerOrdenes(consulta)
     }
 
@@ -430,7 +638,9 @@ struct AdminEventoDetalleView: View {
     @ViewBuilder private var seccionZonas: some View {
         switch resumen.pantalla.estado {
         case .fallo(let mensaje, let sinSenal):
-            if !resumen.pantalla.sinPermiso {
+            if resumen.pantalla.sesionVencida {
+                AdminSesionVencidaView()
+            } else if !resumen.pantalla.sinPermiso {
                 VStack(alignment: .leading, spacing: 8) {
                     AdminSeccionTitulo(titulo: "Zonas")
                     EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
@@ -447,7 +657,8 @@ struct AdminEventoDetalleView: View {
         case .listo:
             if !zonas.isEmpty {
                 zonasListas
-                    .id(AdminSaltoEvento.zonas.rawValue)
+                    .medirSeccion(AdminSeccionEvento.zonas.rawValue)
+                    .id(AdminSeccionEvento.zonas.rawValue)
             }
         }
     }
@@ -478,7 +689,7 @@ struct AdminEventoDetalleView: View {
             VStack(spacing: 0) {
                 ForEach(Array(lista.enumerated()), id: \.element.id) { indice, zona in
                     if indice > 0 { Divider().overlay(piel.borde) }
-                    AdminFilaZona(zona: zona) { verOrdenes(ordenesDe(zona)) }
+                    AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes) { verOrdenes(ordenesDe(zona)) }
                 }
             }
             .tarjeta(piel, relleno: 14)
@@ -494,7 +705,7 @@ struct AdminEventoDetalleView: View {
     @ViewBuilder
     private func filaDeGrupo(_ grupo: AdminGrupoZonas) -> some View {
         if grupo.zonas.count == 1, let zona = grupo.zonas.first {
-            AdminFilaZona(zona: zona) { verOrdenes(ordenesDe(zona)) }
+            AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes) { verOrdenes(ordenesDe(zona)) }
         } else {
             let abierto = gruposAbiertos.contains(grupo.nombre)
             VStack(alignment: .leading, spacing: 0) {
@@ -513,7 +724,7 @@ struct AdminEventoDetalleView: View {
                     VStack(spacing: 0) {
                         ForEach(grupo.zonas, id: \.id) { (zona: PromotorZona) in
                             Divider().overlay(piel.borde)
-                            AdminFilaZona(zona: zona) { verOrdenes(ordenesDe(zona)) }
+                            AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes) { verOrdenes(ordenesDe(zona)) }
                                 .padding(.leading, 12)
                         }
                     }
@@ -542,15 +753,10 @@ struct AdminEventoDetalleView: View {
                     .foregroundStyle(piel.tinta)
             }
             AdminBarraAvance(avance: Double(grupo.porcentaje) / 100, color: ColorModulo.morado)
-            HStack {
-                Text("\(Formato.entero(grupo.vendidos)) de \(Formato.entero(grupo.capacidad)) boletos")
-                    .font(Tipografia.texto(13).monospacedDigit())
-                    .foregroundStyle(piel.tintaSuave)
-                Spacer(minLength: 8)
-                Text(AdminZonas.textoIngreso(vendidos: grupo.vendidos, ingreso: grupo.ingreso))
-                    .font(Tipografia.texto(13, .semibold).monospacedDigit())
-                    .foregroundStyle(piel.tinta)
-            }
+            AdminBoletosEIngreso(
+                boletos: "\(Formato.entero(grupo.vendidos)) de \(Formato.entero(grupo.capacidad)) boletos",
+                ingreso: AdminZonas.textoIngreso(
+                    vendidos: grupo.vendidos, ingreso: grupo.ingreso, mostrarIngreso: !sinOrdenes))
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
@@ -560,21 +766,28 @@ struct AdminEventoDetalleView: View {
     // MARK: Ventas por día
 
     @ViewBuilder private var seccionDias: some View {
-        if !dias.isEmpty {
-            let recientes = Array(dias.suffix(10).reversed())
+        if !diasConVenta.isEmpty && !sinOrdenes {
+            let recientes = Array(diasConVenta.suffix(10).reversed())
             VStack(alignment: .leading, spacing: 8) {
                 AdminSeccionTitulo(titulo: "Ventas por día")
                 VStack(spacing: 6) {
                     ForEach(recientes, id: \.id) { (dia: PromotorDia) in
-                        AdminFilaDato(
-                            titulo: PromotorFechas.etiquetaDia(dia.dia),
-                            valor: "\(AdminFormato.boletos(dia.boletos)) · \(Formato.pesos(dia.ingreso))")
+                        AdminFilaDato(titulo: PromotorFechas.etiquetaDia(dia.dia), valor: valorDelDia(dia))
                     }
                 }
                 .tarjeta(piel, relleno: 14)
             }
-            .id(AdminSaltoEvento.dias.rawValue)
+            .medirSeccion(AdminSeccionEvento.dias.rawValue)
+            .id(AdminSeccionEvento.dias.rawValue)
         }
+    }
+
+    /// «2 boletos · $1,000»; sin «0 boletos» cuando el día solo trae dinero.
+    private func valorDelDia(_ dia: PromotorDia) -> String {
+        var partes: [String] = []
+        if let boletos = AdminOrdenesTexto.boletos(dia.boletos) { partes.append(boletos) }
+        partes.append(Formato.pesos(dia.ingreso))
+        return partes.joined(separator: " · ")
     }
 
     // MARK: Dinero (solo para el equipo)
@@ -584,8 +797,9 @@ struct AdminEventoDetalleView: View {
             VStack(alignment: .leading, spacing: 8) {
                 AdminSeccionTitulo(titulo: "Dinero del evento")
                 VStack(spacing: 6) {
-                    if interno.sinCobros {
-                        Text("Todavía no hay cobros en este evento.")
+                    if sinOrdenes || interno.sinCobros {
+                        // Ocho renglones en $0 no ayudan a decidir nada: una sola frase, sin adivinar el motivo.
+                        Text(sinOrdenes ? AdminDineroTexto.sinOrdenes : AdminDineroTexto.sinCobros)
                             .font(Tipografia.texto(14))
                             .foregroundStyle(piel.tintaSuave)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -605,7 +819,8 @@ struct AdminEventoDetalleView: View {
                     .font(Tipografia.texto(12))
                     .foregroundStyle(piel.tintaSuave)
             }
-            .id(AdminSaltoEvento.dinero.rawValue)
+            .medirSeccion(AdminSeccionEvento.dinero.rawValue)
+            .id(AdminSeccionEvento.dinero.rawValue)
         }
     }
 
@@ -630,10 +845,53 @@ struct AdminEventoDetalleView: View {
     }
 }
 
+/// Boletos de una zona y lo que dejó: en un renglón; con letra grande o poco ancho, uno debajo del otro. Sin cifra de
+/// dinero (`ingreso` nulo) solo se dicen los boletos.
+private struct AdminBoletosEIngreso: View {
+    @Environment(\.piel) private var piel
+    let boletos: String
+    let ingreso: String?
+
+    private var textoBoletos: some View {
+        Text(boletos)
+            .font(Tipografia.texto(13))
+            .foregroundStyle(piel.tintaSuave)
+            .tnum()
+    }
+
+    private func textoIngreso(_ texto: String) -> some View {
+        Text(texto)
+            .font(Tipografia.texto(13, .semibold))
+            .foregroundStyle(piel.tinta)
+            .tnum()
+    }
+
+    var body: some View {
+        if let ingreso {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Esp.s) {
+                    textoBoletos
+                    Spacer(minLength: Esp.s)
+                    textoIngreso(ingreso)
+                }
+                VStack(alignment: .leading, spacing: Esp.mini) {
+                    textoBoletos
+                    textoIngreso(ingreso)
+                }
+            }
+        } else {
+            textoBoletos
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 /// Una zona con su avance. Con acción, se toca y lleva a las órdenes de esa zona.
 struct AdminFilaZona: View {
     @Environment(\.piel) private var piel
     let zona: PromotorZona
+    /// Con órdenes, lo que dejó la zona; sin órdenes en el evento no se pone cifra en cada fila.
+    var mostrarIngreso = true
     var alTocar: (() -> Void)? = nil
 
     var body: some View {
@@ -660,15 +918,10 @@ struct AdminFilaZona: View {
                     .foregroundStyle(piel.tinta)
             }
             AdminBarraAvance(avance: zona.fraccionVendida, color: ColorModulo.morado)
-            HStack {
-                Text("\(Formato.entero(zona.vendidos)) de \(Formato.entero(zona.capacidad)) boletos")
-                    .font(Tipografia.texto(13).monospacedDigit())
-                    .foregroundStyle(piel.tintaSuave)
-                Spacer(minLength: 8)
-                Text(AdminZonas.textoIngreso(vendidos: zona.vendidos, ingreso: zona.ingreso))
-                    .font(Tipografia.texto(13, .semibold).monospacedDigit())
-                    .foregroundStyle(piel.tinta)
-            }
+            AdminBoletosEIngreso(
+                boletos: "\(Formato.entero(zona.vendidos)) de \(Formato.entero(zona.capacidad)) boletos",
+                ingreso: AdminZonas.textoIngreso(
+                    vendidos: zona.vendidos, ingreso: zona.ingreso, mostrarIngreso: mostrarIngreso))
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
@@ -681,6 +934,8 @@ struct AdminFilaZona: View {
 struct AdminEventoVentasDetalle: View {
     @Environment(\.piel) private var piel
     let ficha: AdminEventoFicha
+    /// Sin órdenes no hay «Ingresos» que enseñar: lo dice una sola vez la sección de dinero.
+    var mostrarIngresos = true
 
     private var color: Color { (ficha.riesgo ?? .alCorriente).tono.color(piel) }
     private var colorTexto: Color { AdminColores.textoSobreTinte(color, piel: piel) }
@@ -706,13 +961,15 @@ struct AdminEventoVentasDetalle: View {
                     titulo: "Boletos vendidos",
                     valor: vendidosDeAforo,
                     color: piel.tinta)
-                AdminMiniDato(
-                    titulo: "Ingresos",
-                    valor: Formato.pesos(ficha.ingresos ?? 0),
-                    color: piel.tinta)
+                if mostrarIngresos {
+                    AdminMiniDato(
+                        titulo: "Ingresos",
+                        valor: Formato.pesos(ficha.ingresos ?? 0),
+                        color: piel.tinta)
+                }
             }
             if let real = ficha.porcentajeVendido, let esperado = ficha.porcentajeEsperado, ficha.riesgo != nil {
-                Text("Lleva \(Formato.pctTexto(real)) del aforo vendido; por la fecha del evento debería ir en \(Formato.pctTexto(esperado)).")
+                Text(AdminHoyTexto.textoDeAlerta(real: real, esperado: esperado, otras: 0))
                     .font(Tipografia.texto(14))
                     .foregroundStyle(piel.tintaSuave)
             }

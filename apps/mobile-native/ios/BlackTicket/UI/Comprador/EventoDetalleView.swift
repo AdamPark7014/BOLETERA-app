@@ -45,7 +45,7 @@ struct EventoDetalleView: View {
                 EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
                     Task { await modelo.cargar(api: sesion.comprador) }
                 })
-                .compradorAnchoLegible()
+                .compradorAnchoLegible(Adaptable.anchoForma)
             }
         case .listo(let evento):
             EventoContenido(modelo: modelo, evento: evento)
@@ -114,7 +114,8 @@ struct EventoContenido: View {
                 .padding(.top, Esp.s)
                 .padding(.bottom, Esp.l)
             }
-            .compradorAnchoLegible()
+            // La ficha es una columna centrada de 720 pt: en iPad y en iPhone acostado no se estira de lado a lado.
+            .compradorAnchoLegible(Adaptable.anchoPanel)
         }
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await modelo.cargar(api: sesion.comprador) }
@@ -151,7 +152,7 @@ struct EventoEncabezado: View {
                 }
                 .clipped()
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
+                CompradorFlujo {
                     Insignia(
                         texto: CategoriaEvento.nombre(evento.category),
                         color: CarteleraEstilo.color(evento.category),
@@ -167,7 +168,7 @@ struct EventoEncabezado: View {
                     .multilineTextAlignment(.leading)
                     .accessibilityAddTraits(.isHeader)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Esp.margen)
         }
     }
 }
@@ -177,29 +178,41 @@ struct EventoEncabezado: View {
 /// Una fila de la tarjeta de datos: ícono de color, texto y, si lleva, una flecha de acción.
 struct EventoInfoFila: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
     let icono: String
     let color: Color
     let titulo: String
     var detalle: String? = nil
     var accion: String? = nil
 
+    private var grande: Bool { Adaptable.esLetraGrande(tamano) }
+
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             IconoCuadro(sistema: icono, color: color, lado: 38)
             VStack(alignment: .leading, spacing: 2) {
+                // La fecha, la hora y la dirección llevan cifras tabulares y, con letra grande, bajan de renglón.
                 Text(titulo)
-                    .font(Tipografia.texto(16, .semibold))
+                    .font(Tipografia.cifra(16, .semibold))
                     .foregroundStyle(piel.tinta)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let detalle, !detalle.isEmpty {
                     Text(detalle)
-                        .font(Tipografia.texto(14))
+                        .font(Tipografia.cifra(14, .regular))
                         .foregroundStyle(piel.tintaSuave)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                // Con letra grande «Cómo llegar» pasa debajo del texto: ya no le quita el ancho.
+                if grande, let accion {
+                    Text(accion + " ↗")
+                        .font(Tipografia.texto(13, .semibold))
+                        .foregroundStyle(piel.acento)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let accion {
+            if !grande, let accion {
                 Text(accion)
                     .font(Tipografia.texto(13, .semibold))
                     .foregroundStyle(piel.acento)
@@ -230,11 +243,7 @@ struct EventoDatos: View {
 
     /// «Av. Río Churubusco, Ciudad de México»: la dirección y, solo si la dirección no la trae ya, la ciudad.
     private var detalleRecinto: String? {
-        let direccion: String = (evento.venueAddress ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let ciudad: String = (evento.city ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if direccion.isEmpty { return ciudad.isEmpty ? nil : ciudad }
-        if ciudad.isEmpty || direccion.localizedCaseInsensitiveContains(ciudad) { return direccion }
-        return direccion + ", " + ciudad
+        CompradorLogica.direccionSinRepetir(evento.venueAddress, evento.city)
     }
 
     var body: some View {
@@ -371,7 +380,7 @@ struct FotoArtista: View {
             Circle().fill(piel.destacado)
             Image(systemName: "person.fill")
                 .font(.system(size: lado * 0.42, weight: .semibold))
-                .foregroundStyle(Marca.doradoSuave)
+                .foregroundStyle(piel.acento)
                 .accessibilityHidden(true)
             if let url = enlaceSeguro(ruta) ?? Configuracion.urlImagen(ruta) {
                 AsyncImage(url: url) { (fase: AsyncImagePhase) in

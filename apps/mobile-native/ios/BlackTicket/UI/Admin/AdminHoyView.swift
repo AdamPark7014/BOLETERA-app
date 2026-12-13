@@ -22,20 +22,25 @@ struct AdminHoyView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    cabecera
-                    selectorPeriodo
-                    contenido
+            GeometryReader { (geo: GeometryProxy) in
+                // Dos columnas de tarjetas cuando el ancho útil lo permite (iPad, teléfono acostado); una en el teléfono.
+                let anchoUtil: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoPanel) - 2 * Esp.margen
+                let columnas: Int = AdminDisposicion.columnasDeTarjetas(anchoUtil: anchoUtil)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Esp.m) {
+                        cabecera
+                        selectorPeriodo
+                        contenido(columnas: columnas)
+                    }
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.top, Esp.s)
+                    .padding(.bottom, Esp.l)
+                    .frame(maxWidth: Adaptable.anchoPanel)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, Esp.margen)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
+                .background(piel.fondo.ignoresSafeArea())
+                .refreshable { await modelo.cargarTodo(api: api) }
             }
-            .background(piel.fondo.ignoresSafeArea())
-            .refreshable { await modelo.cargarTodo(api: api) }
             .toolbar(.hidden, for: .navigationBar)
             .task(id: AdminCicloID(activa: escena == .active, periodo: modelo.periodo)) {
                 guard escena == .active else { return }
@@ -85,7 +90,7 @@ struct AdminHoyView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(piel.tinta)
-                .frame(width: 44, height: 44)
+                .frame(width: Alto.toque, height: Alto.toque)
                 .background(piel.superficie, in: Circle())
                 .overlay(Circle().stroke(piel.borde, lineWidth: 1))
                 .contentShape(Circle())
@@ -117,25 +122,54 @@ struct AdminHoyView: View {
 
     // MARK: Contenido
 
-    @ViewBuilder private var contenido: some View {
+    /// Una columna en el teléfono: lo vendido, los indicadores, los canales y el ritmo, uno tras otro. Con dos columnas,
+    /// a la izquierda lo vendido y los indicadores; a la derecha los canales, la proyección y el ritmo.
+    @ViewBuilder
+    private func contenido(columnas: Int) -> some View {
         if modelo.resumen.sinPermiso && modelo.ritmo.sinPermiso {
             AdminSinPermisoView()
+        } else if columnas >= 2 {
+            HStack(alignment: .top, spacing: Esp.m) {
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    bloqueResumen(parte: .principal)
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    bloqueLateral
+                    bloqueRitmo
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
         } else {
-            bloqueResumen
+            bloqueResumen(parte: .todo)
             bloqueRitmo
         }
     }
 
-    private var bloqueResumen: some View {
+    private func bloqueResumen(parte: AdminParteResumen) -> some View {
         AdminCargaView(
             pantalla: modelo.resumen,
             textoCargando: "Cargando ventas…",
             reintentar: { Task { await modelo.cargarTodo(api: api) } }
-        ) { resumen in
+        ) { (resumen: AdminResumen) in
             AdminResumenContenido(
                 resumen: resumen,
                 periodo: modelo.periodo,
                 lineas: modelo.lineasDeComparacion,
+                parte: parte,
+                alVerOrdenes: alVerOrdenes)
+        }
+    }
+
+    /// La segunda columna del resumen (canales y proyección): solo se dibuja cuando el resumen ya llegó; si falla,
+    /// el aviso y el «Reintentar» salen una sola vez, en la primera columna.
+    @ViewBuilder private var bloqueLateral: some View {
+        if !modelo.resumen.sinPermiso, !modelo.resumen.sesionVencida, let resumen = modelo.resumen.valor {
+            AdminResumenContenido(
+                resumen: resumen,
+                periodo: modelo.periodo,
+                lineas: modelo.lineasDeComparacion,
+                parte: .lateral,
                 alVerOrdenes: alVerOrdenes)
         }
     }
@@ -170,18 +204,30 @@ struct AdminLogoMarca: View {
         Text("B")
             .font(Tipografia.titulo(26))
             .foregroundStyle(piel.doradoSobreDestacado)
-            .frame(width: 44, height: 44)
+            .frame(width: Alto.toque, height: Alto.toque)
             .background(piel.destacado, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            // La marca es un adorno de tamaño fijo: la letra grande no la saca de su cuadro.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .accessibilityHidden(true)
     }
 }
 
 // MARK: Resumen del periodo
 
+/// Qué parte del resumen se dibuja: todo en una columna, o la mitad de cada columna cuando hay dos.
+enum AdminParteResumen: Equatable {
+    /// Lo vendido y los indicadores (columna izquierda, o todo en una columna con `.todo`).
+    case principal
+    /// Los canales y la proyección (columna derecha).
+    case lateral
+    case todo
+}
+
 struct AdminResumenContenido: View {
     let resumen: AdminResumen
     let periodo: AdminPeriodo
     let lineas: [AdminLineaComparacion]
+    var parte: AdminParteResumen = .todo
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
 
     /// Las órdenes COMPLETADAS del periodo: la lista que respalda cada cifra de venta.
@@ -190,22 +236,26 @@ struct AdminResumenContenido: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            AdminTarjetaVendido(resumen: resumen, periodo: periodo, lineas: lineas) {
-                alVerOrdenes(ordenesDelPeriodo)
-            }
-            AdminRejillaKpis(resumen: resumen, periodo: periodo) {
-                alVerOrdenes(ordenesDelPeriodo)
-            }
-            if !resumen.canales.isEmpty {
-                AdminCanalesCard(canales: resumen.canales) { canal in
-                    var consulta = ordenesDelPeriodo
-                    consulta.canal = canal
-                    alVerOrdenes(consulta)
+        VStack(alignment: .leading, spacing: Esp.m) {
+            if parte != .lateral {
+                AdminTarjetaVendido(resumen: resumen, periodo: periodo, lineas: lineas) {
+                    alVerOrdenes(ordenesDelPeriodo)
+                }
+                AdminRejillaKpis(resumen: resumen, periodo: periodo) {
+                    alVerOrdenes(ordenesDelPeriodo)
                 }
             }
-            if let proyeccion = resumen.proyeccion, proyeccion.esExtrapolacion {
-                AdminProyeccionCard(proyeccion: proyeccion)
+            if parte != .principal {
+                if !resumen.canales.isEmpty {
+                    AdminCanalesCard(canales: resumen.canales) { (canal: String) in
+                        var consulta = ordenesDelPeriodo
+                        consulta.canal = canal
+                        alVerOrdenes(consulta)
+                    }
+                }
+                if let proyeccion = resumen.proyeccion, proyeccion.esExtrapolacion {
+                    AdminProyeccionCard(proyeccion: proyeccion)
+                }
             }
         }
     }
@@ -226,29 +276,62 @@ struct AdminTarjetaVendido: View {
         return periodo == .hoy ? AdminSerieLogica.veinticuatroHoras(base) : base
     }
 
-    private var sinVentas: Bool { resumen.ingresosBrutos.valor <= 0 }
+    private var hayVentasEnLaGrafica: Bool {
+        for punto in puntos where punto.valor > 0 { return true }
+        return false
+    }
+
+    /// Sin ventas todavía: la tarjeta dice una frase en lugar de «0 boletos · 0 órdenes» y de 24 barras vacías.
+    private var sinVentas: Bool {
+        AdminHoyTexto.sinVentasHoy(
+            ventas: resumen.ingresosBrutos.valor,
+            ordenes: resumen.ordenes.enteroValor,
+            hayVentasEnLaGrafica: hayVentasEnLaGrafica)
+    }
 
     private var lineaBoletos: String {
-        if periodo == .hoy && sinVentas { return "Todavía no hay ventas hoy" }
+        if sinVentas {
+            return periodo == .hoy ? AdminHoyTexto.lineaSinVentas : "Todavía no hay ventas en este periodo."
+        }
         let boletos = AdminFormato.boletos(resumen.boletos.enteroValor)
         return "\(boletos) · \(PromotorTexto.ordenes(resumen.ordenes.enteroValor))"
+    }
+
+    private var textoTitulo: some View {
+        Text(periodo.tituloVendido)
+            .font(Tipografia.texto(14, .semibold))
+            .foregroundStyle(piel.doradoSobreDestacado)
+    }
+
+    private var textoVerOrdenes: some View {
+        HStack(spacing: Esp.mini) {
+            Text("Ver órdenes")
+            Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+        }
+        .font(Tipografia.texto(13, .semibold))
+        .foregroundStyle(piel.doradoSobreDestacado)
+    }
+
+    /// «Vendido hoy» y «Ver órdenes» en un renglón; con letra grande, uno debajo del otro (nada se corta).
+    private var encabezado: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                textoTitulo
+                Spacer(minLength: Esp.s)
+                textoVerOrdenes
+            }
+            VStack(alignment: .leading, spacing: Esp.mini) {
+                textoTitulo
+                textoVerOrdenes
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     var body: some View {
         Button(action: alTocar) {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(periodo.tituloVendido)
-                        .font(Tipografia.texto(14, .semibold))
-                        .foregroundStyle(piel.doradoSobreDestacado)
-                    Spacer(minLength: 8)
-                    HStack(spacing: 4) {
-                        Text("Ver órdenes")
-                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
-                    }
-                    .font(Tipografia.texto(13, .semibold))
-                    .foregroundStyle(piel.doradoSobreDestacado)
-                }
+                encabezado
                 Text(Formato.moneda(resumen.ingresosBrutos.valor, centavos: false))
                     .font(Tipografia.cifra(44, .heavy))
                     .foregroundStyle(piel.sobreDestacado)
@@ -257,13 +340,15 @@ struct AdminTarjetaVendido: View {
                 Text(lineaBoletos)
                     .font(Tipografia.texto(15, .medium))
                     .foregroundStyle(piel.sobreDestacado)
+                    .multilineTextAlignment(.leading)
+                    .tnum()
                 comparaciones
                 grafica
             }
-            .padding(20)
+            .padding(Esp.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(piel.destacado, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(piel.destacado, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityElement(children: .combine)
@@ -272,10 +357,12 @@ struct AdminTarjetaVendido: View {
 
     @ViewBuilder private var comparaciones: some View {
         if periodo == .hoy {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Esp.mini / 2) {
                 ForEach(Array(lineas.enumerated()), id: \.offset) { _, linea in
                     Text(linea.texto)
-                        .font(Tipografia.texto(13, linea.tono == .neutro ? .regular : .semibold).monospacedDigit())
+                        .font(Tipografia.texto(13, linea.tono == .neutro ? .regular : .semibold))
+                        .tnum()
+                        .multilineTextAlignment(.leading)
                         .foregroundStyle(colorDe(linea.tono))
                 }
             }
@@ -294,14 +381,14 @@ struct AdminTarjetaVendido: View {
         }
     }
 
+    /// Sin ventas no se dibuja la gráfica: 24 barras vacías no dicen nada que la frase de arriba no diga.
     @ViewBuilder private var grafica: some View {
         let lista = puntos
-        if !lista.isEmpty {
+        if !lista.isEmpty && !sinVentas {
             VStack(spacing: 4) {
                 AdminGraficaBarras(
                     puntos: lista,
-                    color: piel.doradoSobreDestacado,
-                    textoSinDatos: resumen.sinVentas ? "Todavía no hay ventas en este periodo" : nil)
+                    color: piel.doradoSobreDestacado)
                 HStack {
                     Text(lista.first?.etiqueta ?? "")
                     Spacer()
@@ -315,8 +402,10 @@ struct AdminTarjetaVendido: View {
                 }
                 .font(Tipografia.texto(12))
                 .foregroundStyle(piel.sobreDestacado.opacity(0.7))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             }
-            .padding(.top, 12)
+            .padding(.top, Esp.m)
         }
     }
 }
@@ -371,12 +460,15 @@ struct AdminGraficaBarras: View {
 
 /// Órdenes, boletos, pagos aprobados, ticket promedio e ingresos netos. Cada cifra lleva a las órdenes del periodo.
 struct AdminRejillaKpis: View {
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let resumen: AdminResumen
     let periodo: AdminPeriodo
     let alTocar: () -> Void
 
+    /// Dos indicadores por renglón; con letra grande, uno por renglón y a lo ancho (la cifra y su variación no se cortan).
     private var columnas: [GridItem] {
-        [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+        let cuantas = Adaptable.esLetraGrande(tamanoLetra) ? 1 : 2
+        return Array(repeating: GridItem(.flexible(), spacing: 12), count: cuantas)
     }
 
     var body: some View {
@@ -449,21 +541,47 @@ struct AdminCanalesCard: View {
         }
     }
 
+    private func textoCanal(_ canal: AdminCanalIngreso) -> some View {
+        Text(canal.etiqueta)
+            .font(Tipografia.texto(15, .semibold))
+            .foregroundStyle(piel.tinta)
+            .multilineTextAlignment(.leading)
+    }
+
+    private func textoImporte(_ canal: AdminCanalIngreso) -> some View {
+        Text(Formato.moneda(canal.valor, centavos: false))
+            .font(Tipografia.cifra(15))
+            .foregroundStyle(piel.tinta)
+            .lineLimit(1)
+    }
+
+    private func textoPorcentaje(_ canal: AdminCanalIngreso) -> some View {
+        Text(AdminFormato.porcentaje(canal.porcentaje))
+            .font(Tipografia.cifra(13, .semibold))
+            .foregroundStyle(piel.tintaSuave)
+            .lineLimit(1)
+    }
+
+    /// Canal, importe y porcentaje en un renglón; si no caben (letra grande), el importe y el porcentaje bajan juntos.
     private func contenidoFila(_ canal: AdminCanalIngreso, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(canal.etiqueta)
-                    .font(Tipografia.texto(15, .semibold))
-                    .foregroundStyle(piel.tinta)
-                Spacer(minLength: 8)
-                Text(Formato.moneda(canal.valor, centavos: false))
-                    .font(Tipografia.cifra(15))
-                    .foregroundStyle(piel.tinta)
-                Text(AdminFormato.porcentaje(canal.porcentaje))
-                    .font(Tipografia.cifra(13, .semibold))
-                    .foregroundStyle(piel.tintaSuave)
-                    .frame(width: 52, alignment: .trailing)
+        VStack(alignment: .leading, spacing: Esp.mini) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
+                    textoCanal(canal)
+                    Spacer(minLength: Esp.s)
+                    textoImporte(canal)
+                    textoPorcentaje(canal)
+                        .frame(minWidth: Esp.xxl, alignment: .trailing)
+                }
+                VStack(alignment: .leading, spacing: Esp.mini) {
+                    textoCanal(canal)
+                    HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
+                        textoImporte(canal)
+                        textoPorcentaje(canal)
+                    }
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             AdminBarraAvance(avance: canal.porcentaje / 100, color: color)
         }
         .accessibilityElement(children: .combine)
@@ -488,6 +606,7 @@ struct AdminProyeccionCard: View {
                 Text("\(AdminFormato.boletos(proyeccion.boletos)) con el ritmo de estos \(proyeccion.diasTranscurridos) días")
                     .font(Tipografia.texto(13))
                     .foregroundStyle(piel.tintaSuave)
+                    .tnum()
             }
             Spacer(minLength: 0)
         }
@@ -530,17 +649,18 @@ struct AdminRitmoLista: View {
         let titulo = peor.riesgo == .critico
             ? "\(peor.titulo) va muy atrasado"
             : "\(peor.titulo) va atrasado"
-        var detalle = "Lleva \(Formato.pctTexto(peor.porcentajeVendido)) vendido y por la fecha debería ir en \(Formato.pctTexto(peor.porcentajeEsperado))."
-        if total > 1 { detalle += " Y \(total - 1) más van igual." }
+        // Los números se quedan pegados a su palabra: nada de «va en 67 %.» partido ni «%» solo en un renglón.
+        let detalle = AdminHoyTexto.textoDeAlerta(
+            real: peor.porcentajeVendido, esperado: peor.porcentajeEsperado, otras: max(0, total - 1))
         let colorTexto = AdminColores.textoSobreTinte(piel.aviso, piel: piel)
         return Button {
             abrir(peor)
         } label: {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: Esp.s) {
                 Image(systemName: peor.riesgo.icono)
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(piel.aviso)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Esp.mini) {
                     Text(titulo)
                         .font(Tipografia.texto(16, .bold))
                         .foregroundStyle(piel.tinta)
@@ -549,20 +669,21 @@ struct AdminRitmoLista: View {
                         .font(Tipografia.texto(14))
                         .foregroundStyle(piel.tintaSuave)
                         .multilineTextAlignment(.leading)
+                        .tnum()
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 4) {
+                HStack(spacing: Esp.mini) {
                     Text("Ver")
                     Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
                 }
                 .font(Tipografia.texto(14, .bold))
                 .foregroundStyle(colorTexto)
-                .frame(minHeight: 44)
+                .frame(minHeight: Alto.toque)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-            .background(piel.aviso.opacity(0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(piel.aviso, lineWidth: 1))
+            .padding(Esp.m)
+            .frame(maxWidth: .infinity, minHeight: Alto.fila, alignment: .leading)
+            .background(piel.aviso.opacity(0.14), in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.aviso, lineWidth: 1))
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityHint("Abre el detalle del evento")
@@ -592,8 +713,8 @@ struct AdminFilaRitmo: View {
     private var color: Color { evento.riesgo.tono.color(piel) }
     private var colorTexto: Color { AdminColores.textoSobreTinte(color, piel: piel) }
 
-    /// «sáb 14 dic · 20:00 · hoy»: el día se cuenta por calendario de México.
-    private var subtitulo: String { AdminFormato.fechaYCuando(evento.inicia) }
+    /// «sáb 14 dic · 20:00 · hoy»: el día se cuenta por calendario de México; el renglón solo se parte entre trozos.
+    private var subtitulo: String { AdminTextoSinCortes.fechaYCuando(evento.inicia) }
 
     private var ocupacion: String { Formato.pctTexto(evento.porcentajeVendido) }
 
@@ -601,42 +722,71 @@ struct AdminFilaRitmo: View {
         "\(Formato.entero(evento.vendidos)) de \(Formato.entero(evento.capacidad)) boletos"
     }
 
+    private var textoTitulo: some View {
+        Text(AdminTextoSinCortes.sinHuerfano(evento.titulo))
+            .font(Tipografia.texto(16, .semibold))
+            .foregroundStyle(piel.tinta)
+            .multilineTextAlignment(.leading)
+    }
+
+    private var textoSubtitulo: some View {
+        Text(subtitulo)
+            .font(Tipografia.texto(13))
+            .foregroundStyle(piel.tintaSuave)
+            .multilineTextAlignment(.leading)
+            .tnum()
+    }
+
+    private var textoOcupacion: some View {
+        Text(ocupacion)
+            .font(Tipografia.cifra(22))
+            .foregroundStyle(colorTexto)
+            .lineLimit(1)
+    }
+
+    /// Nombre, fecha y porcentaje: el porcentaje a la derecha; si no cabe (nombre largo, letra grande), debajo. Nunca se corta.
+    private var encabezado: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
+                VStack(alignment: .leading, spacing: Esp.mini / 2) {
+                    textoTitulo.lineLimit(2)
+                    textoSubtitulo.lineLimit(2)
+                }
+                Spacer(minLength: Esp.s)
+                textoOcupacion
+            }
+            VStack(alignment: .leading, spacing: Esp.mini / 2) {
+                textoTitulo.lineLimit(4)
+                textoSubtitulo.lineLimit(3)
+                textoOcupacion
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     var body: some View {
         Button(action: accion) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(evento.titulo)
-                            .font(Tipografia.texto(16, .semibold))
-                            .foregroundStyle(piel.tinta)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                        Text(subtitulo)
-                            .font(Tipografia.texto(13))
-                            .foregroundStyle(piel.tintaSuave)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 8)
-                    Text(ocupacion)
-                        .font(Tipografia.cifra(22))
-                        .foregroundStyle(colorTexto)
-                }
+            VStack(alignment: .leading, spacing: Esp.s) {
+                encabezado
                 AdminBarraAvance(
                     avance: evento.fraccionReal,
                     esperado: evento.capacidad > 0 ? evento.ritmoEsperado : nil,
                     color: color)
                 if evento.capacidad > 0 {
                     Text(vendidosDeAforo)
-                        .font(Tipografia.texto(13).monospacedDigit())
+                        .font(Tipografia.texto(13))
                         .foregroundStyle(piel.tintaSuave)
+                        .multilineTextAlignment(.leading)
+                        .tnum()
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: Esp.mini) {
                     Image(systemName: evento.riesgo.icono)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(colorTexto)
                     Text(evento.capacidad > 0 ? evento.riesgo.etiquetaCorta : "Sin boletos a la venta")
                         .font(Tipografia.texto(12, .bold))
                         .foregroundStyle(colorTexto)
+                        .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                 }
                 if let explicacion = evento.explicacionDelSemaforo {
@@ -644,11 +794,12 @@ struct AdminFilaRitmo: View {
                         .font(Tipografia.texto(12))
                         .foregroundStyle(piel.tintaSuave)
                         .multilineTextAlignment(.leading)
+                        .tnum()
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+            .padding(.horizontal, Esp.m)
+            .padding(.vertical, Esp.s + Esp.mini)
+            .frame(maxWidth: .infinity, minHeight: Alto.fila, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())

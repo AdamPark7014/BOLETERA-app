@@ -21,9 +21,8 @@ struct GrupoPerfil {
 /// versión.
 ///
 /// - Cerrar sesión pide confirmación en una hoja inferior.
-/// - Eliminar mi cuenta son dos pasos (explicación, luego escribir ELIMINAR). El API aún no tiene un endpoint para que
-///   la persona se dé de baja sola, así que el segundo paso abre un correo ya escrito a soporte. PENDIENTE del API:
-///   `DELETE /auth/me`; cuando exista, solo cambia `pedirBaja`.
+/// - Eliminar mi cuenta abre `EliminarCuentaHoja`: reconfirma con la contraseña (o con Apple o Google), enseña los
+///   boletos que se perderían y llama a `DELETE /auth/me`. Con el 200 borra todo lo del teléfono y sale a Entrar.
 /// - Apariencia (Automática / Clara / Oscura) solo cambia algo en el admin, que es el único con piel clara y oscura;
 ///   en los demás la fila dice «Siempre oscura» o «Siempre clara».
 @MainActor
@@ -37,13 +36,15 @@ struct PerfilEquipoView<Extra: View>: View {
     let cifras: [CifraPerfil]
     let gruposExtra: [GrupoPerfil]
     let conTitulo: Bool
+    /// Lo que un perfil necesita hacer ANTES de cerrar la sesión (la puerta sube lo escaneado sin señal y borra sus
+    /// listas). Se espera a que termine; el cierre sigue aunque falle.
+    let antesDeCerrarSesion: (() async -> Void)?
     let extra: () -> Extra
 
     @State private var confirmandoSalida = false
+    @State private var cerrandoSesion = false
     @State private var eligiendoApariencia = false
-    @State private var eliminarPaso1 = false
-    @State private var eliminarPaso2 = false
-    @State private var confirmacion = ""
+    @State private var eliminandoCuenta = false
     @State private var legal: PaginaLegal?
 
     init(
@@ -51,12 +52,14 @@ struct PerfilEquipoView<Extra: View>: View {
         cifras: [CifraPerfil] = [],
         gruposExtra: [GrupoPerfil] = [],
         conTitulo: Bool = true,
+        antesDeCerrarSesion: (() async -> Void)? = nil,
         @ViewBuilder extra: @escaping () -> Extra
     ) {
         self.escala = escala
         self.cifras = cifras
         self.gruposExtra = gruposExtra
         self.conTitulo = conTitulo
+        self.antesDeCerrarSesion = antesDeCerrarSesion
         self.extra = extra
     }
 
@@ -130,14 +133,13 @@ struct PerfilEquipoView<Extra: View>: View {
                         DatosFila(titulo: "Términos de uso", icono: "doc.text", accion: { legal = .terminos }),
                         DatosFila(titulo: "Aviso de privacidad", icono: "hand.raised", accion: { legal = .privacidad }),
                         DatosFila(titulo: "Eliminar mi cuenta", icono: "trash", chevron: false, peligro: true, accion: {
-                            confirmacion = ""
-                            eliminarPaso1 = true
+                            eliminandoCuenta = true
                         }),
                     ])
                 }
 
                 bloque {
-                    BotonBT(titulo: "Cerrar sesión", estilo: .secundario, icono: "rectangle.portrait.and.arrow.right") {
+                    BotonBT(titulo: "Cerrar sesión", estilo: .secundario, icono: "rectangle.portrait.and.arrow.right", cargando: cerrandoSesion) {
                         confirmandoSalida = true
                     }
                 }
@@ -157,7 +159,7 @@ struct PerfilEquipoView<Extra: View>: View {
             titulo: "¿Cerrar sesión?",
             mensaje: "Saldrás de tu cuenta en este teléfono. Para volver a entrar necesitas tu correo y tu contraseña. Los boletos guardados en este teléfono se borran.",
             textoAccion: "Cerrar sesión",
-            alConfirmar: { sesion.cerrarSesion() }
+            alConfirmar: { cerrarSesion() }
         )
         .hojaEleccion(
             $eligiendoApariencia,
@@ -167,29 +169,9 @@ struct PerfilEquipoView<Extra: View>: View {
             },
             alElegir: { opcion in Apariencia.compartida.elegir(ModoApariencia.deClave(opcion.clave)) }
         )
-        .hojaConfirmacion(
-            $eliminarPaso1,
-            titulo: "¿Eliminar tu cuenta?",
-            mensaje: "Pierdes el acceso a tus boletos, tu historial y tus datos. No se puede deshacer.",
-            textoAccion: "Continuar",
-            peligro: true,
-            alConfirmar: {
-                // La primera hoja se está cerrando: la segunda espera a que termine para que iOS la presente.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { eliminarPaso2 = true }
-            }
-        )
-        .hojaConfirmacion(
-            $eliminarPaso2,
-            titulo: "Confirma la baja",
-            mensaje: "Escribe ELIMINAR para pedirla. Se abre un correo a soporte con tu solicitud y te avisamos por correo cuando tu cuenta quede eliminada.",
-            textoAccion: "Pedir la baja",
-            peligro: true,
-            accionHabilitada: confirmaBajaDeCuenta(confirmacion),
-            alConfirmar: { pedirBaja() },
-            contenido: {
-                CampoBT(titulo: "Escribe ELIMINAR", texto: $confirmacion, mayusculas: .characters, corregir: false)
-            }
-        )
+        .sheet(isPresented: $eliminandoCuenta) {
+            EliminarCuentaHoja(sesion: sesion)
+        }
         .sheet(item: $legal) { pagina in
             VistaSafari(url: pagina.url).ignoresSafeArea()
         }
@@ -261,21 +243,30 @@ struct PerfilEquipoView<Extra: View>: View {
         .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
     }
 
-    private func pedirBaja() {
-        let usuario = sesion.usuario
-        if let url = Soporte.urlBajaDeCuenta(nombre: usuario?.nombreCompleto, correo: usuario?.email) {
-            abrirURL(url)
+    /// Primero lo que el perfil necesita hacer antes de salir (sin pasar de 8 s: la puerta lo acota por dentro), después el
+    /// cierre. Un segundo toque mientras tanto no hace nada.
+    private func cerrarSesion() {
+        guard !cerrandoSesion else { return }
+        cerrandoSesion = true
+        Task {
+            await antesDeCerrarSesion?()
+            sesion.cerrarSesion()
+            cerrandoSesion = false
         }
     }
 }
 
 extension PerfilEquipoView where Extra == EmptyView {
-    init(escala: CGFloat = 1, cifras: [CifraPerfil] = [], gruposExtra: [GrupoPerfil] = [], conTitulo: Bool = true) {
-        self.init(escala: escala, cifras: cifras, gruposExtra: gruposExtra, conTitulo: conTitulo, extra: { EmptyView() })
+    init(
+        escala: CGFloat = 1,
+        cifras: [CifraPerfil] = [],
+        gruposExtra: [GrupoPerfil] = [],
+        conTitulo: Bool = true,
+        antesDeCerrarSesion: (() async -> Void)? = nil
+    ) {
+        self.init(
+            escala: escala, cifras: cifras, gruposExtra: gruposExtra, conTitulo: conTitulo,
+            antesDeCerrarSesion: antesDeCerrarSesion, extra: { EmptyView() }
+        )
     }
-}
-
-/// ¿Escribió ELIMINAR? (sin importar mayúsculas ni espacios en los extremos).
-func confirmaBajaDeCuenta(_ texto: String) -> Bool {
-    texto.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare("ELIMINAR") == .orderedSame
 }

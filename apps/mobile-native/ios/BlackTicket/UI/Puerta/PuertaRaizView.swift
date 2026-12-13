@@ -33,6 +33,7 @@ struct PuertaRaizView: View {
 struct PuertaContenedorView: View {
     @Environment(SessionStore.self) var sesion
     @Environment(\.piel) var piel
+    @Environment(\.scenePhase) var fase
     @State var seleccion: String = PuertaDestino.escanear.rawValue
     @State var modelo = PuertaModelo()
     @State var red = MonitorRedPuerta()
@@ -73,12 +74,19 @@ struct PuertaContenedorView: View {
         }
         .task {
             await modelo.iniciar(api: sesion.api, usuarioId: sesion.usuario?.id ?? "sin-cuenta")
+            // Ya con la sesión puesta: lo vencido se borra y, si hace falta, las claves se piden otra vez.
+            modelo.alReanudar()
         }
         .onAppear {
             red.iniciar(alCambiar: { (hay: Bool) in modelo.cambioDeRed(hay) })
+            modelo.alReanudar()
         }
         .onDisappear {
             red.detener()
+        }
+        .onChange(of: fase) { _, nueva in
+            // Al volver a primer plano se revisa la hora de las claves contra el reloj real.
+            if nueva == .active { modelo.alReanudar() }
         }
         .onChange(of: modelo.eventoId) { _, nueva in
             // Sin función elegida solo Escanear tiene la lista para elegir una: se vuelve ahí.
@@ -102,6 +110,7 @@ struct PuertaContenedorView: View {
                     escala: 1.1,
                     cifras: cifrasDePerfil,
                     gruposExtra: gruposDePerfil,
+                    antesDeCerrarSesion: { await modelo.salirDeLaPuerta() },
                     extra: { AjustesEquipoView() }
                 )
                 .frame(maxWidth: 720)
