@@ -3,6 +3,29 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 13-12-2026, 03:15 (México) · claude-code · capataz ronda 7 (web)
+
+- Adam: «debes de llegar a diez de diez en todo» y «haz el capataz aún más riguroso para que quede impecable».
+  Sin desplegar.
+- Medición 6 (completa): tienda 5.2, admin 1.8, taquilla 7.6 con sesión buena (la primera nota de taquilla, 10, no
+  valió: la sesión de prueba venció y midió «Abrir turno»; antes de auditar correr `_bt-sesion-taquilla.mjs`).
+- Commit 30cac9e. Tienda: `bt.headline()` ya no recibe tamaños libres, elige escalón (`--bt-h1` 44/40/32,
+  `--bt-h2` 28/26/24, `--bt-h3` 22/20 en `globals.css`); `.app-shell__content` llena la pantalla (el pie brincaba,
+  CLS 0.22 → 0); 9 portadas propias en `public/demo/portadas` (ComfyUI local, originales en
+  `C:\dev\datos\proyectos-claude\black-ticket\portadas-demo-2026-12-13`); en la base de la demo los 9 eventos que
+  usaban Unsplash apuntan a ellas (cambiado por la API `PUT /events/manage/:id/media`; la siembra fuera del repo no).
+- Admin: `GET /venues/egress-overview` tardaba 18 s (recorre 57 mil butacas): se guarda por organización hasta que
+  cambie un plano o pasen 5 min, y Reportes pinta la venta sin esperarlo. Barra de módulos a la izquierda con el
+  teléfono acostado, panel con tabla sin tarjeta en el teléfono, título 30/32, controles de 40 px con ratón, cifras
+  clave como enlaces, filas de un renglón en tablas de hasta 5 columnas.
+- Taquilla: encabezado de dos renglones fijos en el teléfono y `.main` a pantalla completa (CLS 0.11/0.40 → 0),
+  borde 3:1 en los campos del arqueo, botones del corte a 56, miniaturas a 160 px, `CardHeader as="h2"`.
+- Las tres: espacios 6/10/14/18/22 → 8/12/16/20/24 y pesos 400/600/700/900 (cambio masivo por script en los scss).
+- Verificado: lint, tipos y 440 pruebas en verde; `format:check` solo marca archivos de la sesión de la app.
+- Pendiente: medición 7 completa y lo que marque; `EVENT_STOCK_IMAGES` (paquete shared) sigue con Unsplash como
+  respaldo de eventos sin imagen y en las miniaturas de taquilla.
+- Web: hecho · API: hecho (caché de salida) · Android / iOS: no aplica (pantallas web; la app la lleva otra sesión).
+
 ## 13-12-2026, 01:00 (México) · claude-code · rediseño para teléfono (admin, taquilla, tienda)
 
 - Adam: «si hazlo todo de la forma mas profesional posible. Que cada interacción sea igual de dinámica y bien hecha que
