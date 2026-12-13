@@ -127,7 +127,7 @@ main:focus-visible {
   border: 1px solid var(--line-strong, #34343a);
   border-radius: 999px;
   color: var(--text, #fff);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 

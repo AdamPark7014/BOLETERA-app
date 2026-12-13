@@ -11,7 +11,7 @@
 
 .muted {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
   color: var(--text-secondary);
 }
@@ -54,7 +54,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
 
   li + li::before {
@@ -80,7 +80,7 @@
   border: 1px solid var(--gold);
   color: var(--gold);
   font-weight: 700;
-  font-size: 15px;
+  font-size: 16px;
   padding: 8px 12px;
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
@@ -163,7 +163,7 @@
 }
 
 .seats {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -209,7 +209,7 @@
 
 .ok {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ok);
 }
 
@@ -227,7 +227,7 @@
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -303,7 +303,7 @@
   border-radius: 12px;
   background: var(--warn-wash);
   color: var(--warn);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* ------------------------------------------------------------ resumen */
@@ -335,7 +335,7 @@
   border-top: 1px solid var(--line);
 
   span {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
   }
 
@@ -359,7 +359,7 @@
     display: flex;
     align-items: center;
     cursor: pointer;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--gold);
   }
 
@@ -544,7 +544,7 @@
 }
 
 .label {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;

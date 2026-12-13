@@ -54,7 +54,7 @@
 .picker {
   display: grid;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
   select {
     min-height: 44px;
@@ -90,7 +90,7 @@
   text-align: left;
   cursor: pointer;
   strong {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
   }
   span {
@@ -155,7 +155,7 @@
 
 .eyebrow {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--gold);
   font-weight: 600;
 }
@@ -282,7 +282,7 @@
     background: transparent;
     color: var(--text-secondary);
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     &:focus-visible {

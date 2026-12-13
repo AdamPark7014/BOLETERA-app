@@ -192,7 +192,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .channelNum {
@@ -239,8 +239,8 @@
 
 .paceHead {
   padding-bottom: 8px;
-  color: #8a8a90;
-  font-size: 11px;
+  color: #9c9ca3;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 
@@ -277,7 +277,7 @@
 .paceNum {
   width: 90px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -310,7 +310,7 @@
 
 .activityTitle {
   overflow: hidden;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -330,7 +330,9 @@
 
 .alerts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  /* Flex: la última alerta nunca queda sola con un hueco al lado, crece a lo que sobra. */
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -400,7 +402,7 @@
   gap: 12px;
   padding-top: 4px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .page {
@@ -421,5 +423,30 @@
 @media (max-width: 700px) {
   .bars {
     height: 180px;
+  }
+}
+
+.alerts > li {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  /* Teléfono: las alertas pasan de lado, una a la vez; la tarjeta ya no ocupa toda la pantalla. */
+  .alerts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .alerts::-webkit-scrollbar {
+    display: none;
+  }
+
+  .alerts > li {
+    flex: 0 0 86%;
+    scroll-snap-align: start;
   }
 }

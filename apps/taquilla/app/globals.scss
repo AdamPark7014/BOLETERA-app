@@ -12,18 +12,19 @@
   --border-strong: var(--line-strong, #34343a);
   /* Quiosco: se lee de pie y con luz de pasillo, todo texto a 7:1 o más sobre las tarjetas. */
   --text-secondary: #bab4ab;
-  --text-tertiary: #a8a29a;
-  --bl-text-tertiary: #a8a29a;
+  --text-tertiary: #bab4ab;
+  --bl-text-tertiary: #bab4ab;
   /* Quiosco: nada por debajo de 16 px (se lee de pie, a un brazo y con prisa). */
   --bl-text-2xs: 16px;
   --bl-text-xs: 16px;
-  --bl-text-sm: 16px;
+  --bl-text-sm: 18px;
   --bl-text-md: 18px;
   --body-sm: 400 16px/22px var(--font-ui);
   --caption: 400 16px/22px var(--font-ui);
   --muted: var(--text-secondary);
   --muted-2: var(--text-tertiary);
-  --accent: var(--gold, #a68a6b);
+  /* Dorado un paso más claro: el texto negro encima llega a 7:1. */
+  --accent: #b89d80;
   --accent-hover: var(--gold-soft, #d9c2a3);
   --accent-fg: #000;
   --success: var(--ok, #4cc38a);
@@ -35,9 +36,9 @@
   --danger-border: var(--danger, #e5484d);
   --radius: 16px;
   --radius-sm: 12px;
-  --bl-accent: var(--gold, #a68a6b);
+  --bl-accent: #b89d80;
   --bl-accent-hover: var(--gold-soft, #d9c2a3);
-  --bl-accent-border: var(--gold, #a68a6b);
+  --bl-accent-border: #b89d80;
   --bl-accent-subtle: var(--gold-wash, rgba(166, 138, 107, 0.14));
   --bl-accent-text: var(--gold-soft, #d9c2a3);
   --bl-on-accent: #000;
@@ -49,6 +50,8 @@
   --bl-border: var(--line, #26262a);
   --bl-border-strong: var(--line-strong, #34343a);
   --bl-border-subtle: var(--line, #26262a);
+  /* Los componentes compartidos usan la misma letra que el resto de la taquilla (dos familias, no tres). */
+  --bl-font-sans: var(--font-ui, 'Roboto'), system-ui, sans-serif;
   --bl-radius-sm: 10px;
   --bl-radius-md: 14px;
   --bl-radius-lg: 20px;
@@ -103,4 +106,29 @@ button,
 input,
 select {
   font-family: inherit;
+}
+
+/* Quiosco: el borde de cada campo se distingue del fondo (3:1) y la letra del campo es de 18 px. */
+.bt-app input:not([type='checkbox']):not([type='radio']),
+.bt-app select,
+.bt-app textarea {
+  font-size: 18px;
+}
+
+/* El borde vive en la caja del campo (no en el input): 3:1 contra el fondo. */
+.bt-app [class*='Field-module'][class*='control'],
+.bt-app [class*='Input-module'][class*='field'],
+.bt-app [class*='SearchInput-module'][class*='field'],
+.bt-app [class*='Select-module'][class*='field'] {
+  border-color: #77777e;
+}
+
+.bt-app [class*='Field-module'][class*='hint'],
+.bt-app [class*='Input-module'][class*='hint'],
+.bt-app [class*='SearchInput-module'][class*='hint'] {
+  color: #bab4ab;
+}
+
+.bt-app [class*='SegmentedControl-module'][class*='group'] {
+  gap: 8px;
 }

@@ -151,6 +151,19 @@ export function AdminFrame({ children }: { children: ReactNode }) {
     hit?.scrollIntoView({ block: 'nearest' });
   }, [query, section]);
 
+  // Con el menú abierto en el teléfono, la página de atrás no se desplaza; al cambiar de pantalla se cierra.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [menuOpen]);
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname, sectionParam]);
+
   async function salir() {
     await logoutSession();
     router.replace('/login');
@@ -175,6 +188,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
     );
   }
 
+  const subTabs = eventId ? [] : (sections.find((g) => g.id === activeSection)?.items ?? []);
   const email = session.user?.email ?? null;
   const displayName = session.user?.name || email;
   const firstHref = sections[0]?.items[0]?.href ?? null;
@@ -371,6 +385,21 @@ export function AdminFrame({ children }: { children: ReactNode }) {
                 </Link>
               ) : null}
             </header>
+            {/* Teléfono: las pantallas del módulo actual quedan a un toque, sin abrir «Más». */}
+            {subTabs.length > 1 ? (
+              <nav className={styles.subTabs} aria-label="Pantallas de este módulo" data-scroll-x>
+                {subTabs.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    className={item.id === active ? styles.subTabOn : styles.subTab}
+                    aria-current={item.id === active ? 'page' : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+            ) : null}
             <div id="contenido-frame" className={styles.canvas}>
               {blocked ? (
                 <section>
@@ -384,6 +413,42 @@ export function AdminFrame({ children }: { children: ReactNode }) {
               )}
             </div>
           </div>
+
+          {/* Teléfono: los módulos principales viven abajo, al alcance del pulgar; el resto está en «Más». */}
+          {sections.length > 0 ? (
+            <nav className={styles.tabBar} aria-label="Módulos">
+              {sections.slice(0, 4).map((group) => {
+                const on = group.id === activeSection && !menuOpen;
+                return (
+                  <Link
+                    key={group.id}
+                    href={group.items[0]!.href}
+                    className={on ? styles.tabItemOn : styles.tabItem}
+                    aria-current={on ? 'page' : undefined}
+                  >
+                    <span className={styles.navIcon} data-icon={group.icon} aria-hidden="true">
+                      <ShellIcon name={group.icon} size={22} />
+                    </span>
+                    <span className={styles.tabText}>{group.label.split(' ')[0]}</span>
+                  </Link>
+                );
+              })}
+              <button
+                type="button"
+                className={menuOpen ? styles.tabItemOn : styles.tabItem}
+                aria-expanded={menuOpen}
+                aria-controls="menu-principal"
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                <span className={styles.navIcon} aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" />
+                  </svg>
+                </span>
+                <span className={styles.tabText}>Más</span>
+              </button>
+            </nav>
+          ) : null}
         </div>
       </FrameContext.Provider>
     </BlackTicketRoot>

@@ -41,7 +41,7 @@
 .crumb {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .crumbLink {
@@ -149,7 +149,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .channelNum {
@@ -170,14 +170,14 @@
 .tipKicker {
   margin: 0;
   color: var(--gold);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
 }
 
 .tipText {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -216,8 +216,8 @@
 
 .sectionHeadRow {
   padding-bottom: 8px;
-  color: #8a8a90;
-  font-size: 11px;
+  color: #9c9ca3;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 
@@ -273,7 +273,7 @@
   padding: 8px 0;
   border-top: 1px solid var(--line);
   color: var(--text);
-  font-size: 13px;
+  font-size: 14px;
   text-decoration: none;
 }
 
@@ -313,7 +313,7 @@
   padding: 12px;
   border: 1px solid var(--warn);
   border-radius: 12px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
 
   strong {
@@ -414,7 +414,7 @@
 
 .tipKicker {
   color: var(--gold-soft);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0;
 }

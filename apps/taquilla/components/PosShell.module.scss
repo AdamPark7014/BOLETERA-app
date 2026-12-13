@@ -42,7 +42,7 @@
 }
 
 .whoMain {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -50,7 +50,7 @@
 }
 
 .whoSub {
-  font-size: 16px;
+  font-size: 18px;
   color: var(--text-secondary, #a8a29a);
   white-space: nowrap;
   overflow: hidden;
@@ -76,7 +76,7 @@
   }
 
   strong {
-    font-size: 16px;
+    font-size: 18px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -93,7 +93,7 @@
   border: 1px solid var(--line-strong, #34343a);
   background: transparent;
   color: var(--text, #fff);
-  font-size: 16px;
+  font-size: 18px;
   text-decoration: none;
   white-space: nowrap;
 
@@ -115,7 +115,7 @@
 
 .clock {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--text, #fff);
@@ -210,7 +210,7 @@
 
 .eyebrow {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -294,7 +294,7 @@
 
   kbd {
     font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace);
-    font-size: 16px;
+    font-size: 18px;
     color: var(--text-secondary, #a39e94);
   }
 }
@@ -348,7 +348,7 @@ button.topBtn {
   padding: 0 12px;
   border-radius: 10px;
   color: var(--text, #fff);
-  font-size: 15px;
+  font-size: 16px;
   text-decoration: none;
   transition: background-color 160ms ease;
 
@@ -379,4 +379,63 @@ button.topBtn {
 .whoExtra {
   display: flex;
   margin-top: 2px;
+}
+
+/* Teléfono y tableta chica: el menú es una hoja a pantalla completa, con renglones grandes. */
+.menuItem,
+.menuItemOn {
+  min-height: 56px;
+  font-size: 18px;
+}
+
+@media (max-width: 640px) {
+  .menu {
+    position: fixed;
+    inset: 0;
+    top: 0;
+    right: 0;
+    min-width: 0;
+    padding: 72px 16px calc(24px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    background: var(--bg, #000);
+    box-shadow: none;
+    overflow-y: auto;
+    animation: menuIn 180ms ease;
+  }
+
+  .menuItem,
+  .menuItemOn {
+    min-height: 64px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--line, #26262a);
+    border-radius: 0;
+    font-size: 20px;
+  }
+
+  .menuClose {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 62;
+  }
+}
+
+@media (min-width: 641px) {
+  .menuClose {
+    display: none;
+  }
+}
+
+@keyframes menuIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
 }

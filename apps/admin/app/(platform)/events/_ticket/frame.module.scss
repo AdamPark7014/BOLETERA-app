@@ -3,6 +3,12 @@
   background: var(--ink);
   color: var(--text);
   font-family: var(--font-ui), Roboto, system-ui, sans-serif;
+  /* Una sola escala en todo el panel: 12, 14 y 16 para texto. */
+  --bl-text-2xs: 12px;
+  --bl-text-xs: 12px;
+  --bl-text-sm: 14px;
+  --bl-text-md: 14px;
+  --bl-text-lg: 16px;
 }
 
 .frame {
@@ -90,8 +96,8 @@
 .groupLabel {
   margin: 0;
   padding: 8px 12px 4px;
-  color: #8a8a90;
-  font-size: 11px;
+  color: #9c9ca3;
+  font-size: 12px;
   letter-spacing: 0.12em;
 }
 
@@ -193,7 +199,7 @@
   padding: 0 10px;
   border-radius: 8px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   text-decoration: none;
 }
 
@@ -244,7 +250,7 @@
   border-radius: 999px;
   background: var(--gold);
   color: #000;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -257,7 +263,7 @@
 
 .userName {
   overflow: hidden;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -265,7 +271,7 @@
 
 .userRole {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .logout {
@@ -351,7 +357,7 @@
   border-radius: 6px;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -398,7 +404,7 @@
   align-items: center;
   gap: 8px;
   margin-left: auto;
-  font-size: 13px;
+  font-size: 14px;
   white-space: nowrap;
 }
 
@@ -521,7 +527,7 @@
 
 .mono {
   font-family: var(--font-mono), 'Roboto Mono', monospace;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text);
 }
 
@@ -530,8 +536,8 @@
 }
 
 .tertiary {
-  color: #8a8a90;
-  font-size: 13px;
+  color: #9c9ca3;
+  font-size: 14px;
 }
 
 .danger {
@@ -609,13 +615,13 @@ button.row:hover {
 
 .rowMeta {
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
 .figure {
   color: var(--text);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -708,7 +714,7 @@ button.row:hover {
 
 .panelLink {
   color: var(--gold);
-  font-size: 13px;
+  font-size: 14px;
   text-decoration: none;
 }
 
@@ -738,7 +744,7 @@ button.row:hover {
 .kpiLabel {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .kpiValue {
@@ -867,8 +873,8 @@ button.row:hover {
   padding: 12px 16px;
   background: var(--card);
   border-bottom: 1px solid var(--line);
-  color: #8a8a90;
-  font-size: 11px;
+  color: #9c9ca3;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-align: left;
@@ -1070,7 +1076,7 @@ button.row:hover {
   .goldButton {
     min-height: 44px;
     padding: 0 12px;
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .canvas {
@@ -1133,12 +1139,12 @@ button.row:hover {
 
 .canvas :global([data-param]) > section > div:first-child > p:first-child {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
 }
 
 .canvas :global([data-param]) > section > div:first-child > p:last-child {
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.2;
   text-align: left;
@@ -1146,7 +1152,7 @@ button.row:hover {
 }
 
 .canvas :global([data-param]) > section > p {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .srOnly {
@@ -1182,7 +1188,7 @@ button.row:hover {
 .panelLinkButton {
   min-height: 32px;
   color: var(--gold);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* Táctil: enlaces y botones de texto con 44 px de alto y ancho mínimo (capataz: objetivo chico, 12-12-2026). */
@@ -1242,7 +1248,7 @@ button.row:hover {
 
 @media (max-width: 700px) {
   .table {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .table th,
@@ -1327,7 +1333,7 @@ button.row:hover {
 
 .formValue {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -1390,7 +1396,7 @@ button.row:hover {
 }
 
 .kpiNote {
-  color: #8a8a90;
+  color: #9c9ca3;
 }
 
 /* Cifras secundarias: más pequeñas, sin tarjeta. */
@@ -1869,5 +1875,364 @@ button.tabOn {
   .table .panelLink,
   .panelHead .panelLink {
     margin-block: 0;
+  }
+}
+
+/* =====================================================================
+   Teléfono como app (regla de Adam: «súper adaptada para móvil», 12-12-2026)
+   - Barra de pestañas abajo con los módulos principales y «Más».
+   - Menú a pantalla completa, con renglones de 16 px.
+   - La barra de arriba ya no se queda fija (dejaba poca pantalla útil).
+   - Tablas como listas de tarjetas; cifras en renglones; campos de 16 px.
+   ===================================================================== */
+.tabBar {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .tabBar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 60;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: rgba(8, 8, 9, 0.96);
+    backdrop-filter: blur(12px);
+  }
+
+  .tabItem,
+  .tabItemOn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      transform 120ms ease;
+  }
+
+  .tabItem:active,
+  .tabItemOn:active {
+    transform: scale(0.94);
+    background: var(--card);
+  }
+
+  .tabItemOn {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .tabItemOn .navIcon {
+    color: var(--gold);
+  }
+
+  .tabItem:focus-visible,
+  .tabItemOn:focus-visible {
+    outline: 2px solid var(--focus, var(--gold));
+    outline-offset: -2px;
+  }
+
+  /* El contenido deja libre el alto de la barra. */
+  .canvas {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    position: static;
+  }
+
+  .menuButton {
+    display: none;
+  }
+
+  /* Menú a pantalla completa, sobre la barra. */
+  .index {
+    inset: 0;
+    z-index: 55;
+    width: 100%;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+    transform: translateY(4%);
+    opacity: 0;
+    transition:
+      transform 200ms ease,
+      opacity 200ms ease,
+      visibility 0s linear 200ms;
+  }
+
+  .indexOpen {
+    transform: none;
+    opacity: 1;
+    box-shadow: none;
+    transition:
+      transform 200ms ease,
+      opacity 200ms ease;
+  }
+
+  .scrim {
+    display: none;
+  }
+
+  .navLink,
+  .navCurrent {
+    min-height: 52px;
+    font-size: 16px;
+  }
+
+  .subLink,
+  .subCurrent {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  /* Campos de 16 px: iOS ya no hace zoom al tocarlos. */
+  .canvas input,
+  .canvas select,
+  .canvas textarea,
+  .searchInput {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Cifras: una por renglón, etiqueta a la izquierda y valor a la derecha. */
+  .kpis {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    overflow: hidden;
+  }
+
+  .kpi {
+    flex: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    min-height: 56px;
+    padding: 14px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .kpi:last-child {
+    border-bottom: 0;
+  }
+
+  .kpiValue {
+    font-size: 24px;
+  }
+
+  .kpiNote {
+    flex-basis: 100%;
+  }
+
+  /* Tablas: cada fila es una tarjeta; el primer dato es el título y el resto va debajo, en línea. */
+  .tableWrap {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .table,
+  .table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 14px;
+    margin-bottom: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+  }
+
+  .table td,
+  .table th {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    font-size: 14px;
+  }
+
+  .table td:first-child {
+    grid-column: 1 / -1;
+    font-size: 16px;
+  }
+
+  /* Columna derecha alineada a la orilla; si el último dato queda solo, ocupa el renglón y se destaca. */
+  .table td:nth-child(odd):not(:first-child) {
+    justify-self: end;
+    text-align: right;
+  }
+
+  .table td:nth-child(even):last-child {
+    grid-column: 1 / -1;
+    justify-self: end;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .table td:empty {
+    display: none;
+  }
+}
+
+.subTabs {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .subTabs {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .subTabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .subTab,
+  .subTabOn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      transform 120ms ease;
+  }
+
+  .subTab:active,
+  .subTabOn:active {
+    transform: scale(0.96);
+  }
+
+  .subTabOn {
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* La barra de guardar se queda encima de las pestañas, no debajo. */
+  .saveBar {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 30;
+  }
+
+  .search {
+    min-height: 48px;
+  }
+}
+
+/* Tablet: cuatro cifras van de dos en dos (no tres y una sola). */
+@media (min-width: 641px) and (max-width: 1279px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Con ratón los controles miden 40 px (canon de panel); al tacto siguen en 44. */
+@media (pointer: fine) and (min-width: 901px) {
+  .ghostButton,
+  .goldButton,
+  .ghostLink,
+  .goldLink,
+  .search,
+  .canvas input:not([type='checkbox']):not([type='radio']),
+  .canvas select,
+  .canvas button:not([role='switch']) {
+    min-height: 40px;
+    height: auto;
+  }
+}
+
+@media (max-width: 900px) {
+  /* En el teléfono la barra de guardar va al final del formulario: fija tapaba campos. */
+  .saveBar,
+  .saveBar[data-dirty='true'] {
+    position: static;
+    margin-top: 16px;
+    padding: 16px 0;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Una celda con control (selector, botón) ocupa su propio renglón: no se encima con el dato vecino. */
+  .table td:has(select),
+  .table td:has(button),
+  .table td:has(input) {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    text-align: left;
+  }
+
+  .table td:has(select) + td,
+  .table td:has(button) + td {
+    grid-column: 1 / -1;
+    justify-self: start;
+    text-align: left;
+  }
+}
+
+@media (pointer: coarse) {
+  .search {
+    min-height: 48px;
+  }
+
+  .subList {
+    margin-top: 8px;
   }
 }

@@ -86,7 +86,7 @@
   display: grid;
   gap: 10px;
   dt {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--text-secondary);
   }
   dd {
@@ -124,13 +124,13 @@
   gap: 2px;
   min-width: 0;
   span {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--text-secondary);
     overflow-wrap: anywhere;
   }
 }
 
 .meta {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
 }

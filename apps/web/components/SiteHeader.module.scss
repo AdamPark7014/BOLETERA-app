@@ -136,7 +136,7 @@
     outline: 0;
     color: var(--text);
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
 
     &::placeholder {
       color: var(--text-secondary);
@@ -209,7 +209,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   color: var(--text);
   white-space: nowrap;

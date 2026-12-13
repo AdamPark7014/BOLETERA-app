@@ -850,7 +850,7 @@
   h3 {
     margin: 4px 0 0;
     color: var(--text-secondary, #a8a29a);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
@@ -875,7 +875,7 @@
   padding-top: 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   color: var(--text-secondary, #a8a29a);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -894,7 +894,7 @@
     border-radius: 10px;
     background: var(--panel, #0c0c0d);
     color: var(--text, #fff);
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
     list-style: none;
     transition: background-color 160ms ease;
@@ -938,7 +938,7 @@
     background: transparent;
     color: var(--text, #fff);
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
   }
 }
@@ -968,7 +968,7 @@
     border-radius: 999px;
     background: transparent;
     color: var(--text, #fff);
-    font-size: 13px;
+    font-size: 14px;
     transition:
       background-color 160ms ease,
       border-color 160ms ease;
@@ -986,7 +986,7 @@
     background: transparent;
     color: var(--text, #fff);
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     padding: 0 12px;
   }
 }
@@ -1064,7 +1064,7 @@
   text-transform: none;
   letter-spacing: 0;
   color: var(--text-secondary, #a8a29a);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .secItem,
@@ -1079,7 +1079,7 @@
   }
 
   input {
-    font-size: 13px;
+    font-size: 14px;
   }
 }
 
@@ -1142,7 +1142,7 @@
 
     small {
       color: var(--bl-text-disabled, #9ca3af);
-      font-size: 11px;
+      font-size: 12px;
     }
   }
 }
@@ -1177,7 +1177,7 @@
   align-items: center;
   gap: var(--bl-space-2);
   min-height: 40px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary, #a8a29a);
 
   input[type='range'] {
@@ -1205,7 +1205,7 @@
     border-radius: 6px;
     background: var(--bl-gray-900);
     color: var(--bl-text-inverse);
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
 
     &:hover:not(:disabled) {

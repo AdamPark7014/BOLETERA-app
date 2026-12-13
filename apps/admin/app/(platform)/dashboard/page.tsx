@@ -547,7 +547,7 @@ function Alertas({ data }: { data: DashboardData }) {
         </p>
       ) : null}
       {alerts.length > 0 ? (
-        <ul className={own.alerts}>
+        <ul className={own.alerts} data-scroll-x>
           {alerts.map((alert) => (
             <li
               key={alert.id}

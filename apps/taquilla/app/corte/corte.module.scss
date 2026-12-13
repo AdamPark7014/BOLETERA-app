@@ -1,7 +1,7 @@
 .shiftLine {
   margin: 0 0 12px;
   font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace);
-  font-size: 16px;
+  font-size: 18px;
   line-height: 16px;
   color: var(--text-secondary, #a39e94);
 }
@@ -96,7 +96,12 @@
   :global(button),
   :global([role='radio']) {
     min-height: 48px;
-    font-size: 16px;
+    font-size: 18px;
+  }
+  // Separadas: con el dedo no se toca la opción vecina.
+  :global([role='radiogroup']),
+  > :global(div) {
+    gap: 8px;
   }
 }
 
@@ -358,7 +363,7 @@
   border: 1px solid var(--line);
 
   span {
-    font-size: 16px;
+    font-size: 18px;
     font-weight: 600;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -378,7 +383,7 @@
   }
 
   small {
-    font-size: 16px;
+    font-size: 18px;
     color: var(--text-secondary);
   }
 }
@@ -462,7 +467,7 @@
 .heroBad > span:first-child {
   text-transform: none;
   letter-spacing: 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 500;
 }
 

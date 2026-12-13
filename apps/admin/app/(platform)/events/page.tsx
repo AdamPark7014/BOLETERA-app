@@ -132,7 +132,6 @@ function EventsBody() {
                   className={styles.rowLink}
                   role="link"
                   tabIndex={0}
-                  aria-label={`Abrir ${event.title}`}
                   onClick={() => router.push(`/events/${event.id}`)}
                   onKeyDown={(eventKey) => {
                     if (eventKey.key === 'Enter' || eventKey.key === ' ') {

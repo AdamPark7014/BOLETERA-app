@@ -113,7 +113,7 @@
 
 .heroBrand {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -126,7 +126,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(8px);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -154,7 +154,7 @@
   max-width: 42ch;
 
   @include bt.phone {
-    font-size: 15px;
+    font-size: 16px;
   }
 }
 
@@ -238,7 +238,7 @@
   margin: 0;
   padding: 48px 0;
   color: var(--text-secondary);
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .grid {
@@ -358,7 +358,7 @@
 }
 
 .catCount {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
@@ -432,7 +432,7 @@
 
 .cardDay {
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -498,7 +498,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35;
   color: var(--text-secondary);
 }
@@ -581,7 +581,7 @@
 
 .memberText {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   color: rgba(255, 255, 255, 0.78);
   max-width: 36ch;
 }
@@ -600,7 +600,7 @@
 }
 
 .countLabel {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 

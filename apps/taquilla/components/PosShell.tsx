@@ -98,7 +98,13 @@ export function PosShell({
       if (e.key === 'Escape') setMenuOpen(false);
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    // Con el menú abierto, la pantalla de atrás no se desplaza.
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
   }, [menuOpen]);
   const width = size ?? (wide ? 'wide' : 'sm');
   const pageClass =
@@ -372,6 +378,13 @@ export function PosShell({
                     onClick={() => setMenuOpen(false)}
                   />
                   <nav className={styles.menu} aria-label="Pantallas de la taquilla">
+                    <button
+                      type="button"
+                      className={`${styles.topBtn} ${styles.menuClose}`}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Cerrar
+                    </button>
                     {NAV_ITEMS.map((item) => (
                       <Link
                         key={item.href}
