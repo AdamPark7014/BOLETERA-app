@@ -52,6 +52,15 @@ enum Pieles {
         destacado: 0x000000, sobreDestacado: 0xF5F2EB,
         exito: 0x2F9E6B, aviso: 0xB86E0A, peligro: 0xC0392B, oscura: false))
 
+    /// Admin de noche: fondo #121210 y tinta clara. El dorado pasa a ser el acento (en claro es negro con
+    /// letra dorada) para que botones y enlaces sigan leyéndose; las tarjetas «destacadas» se levantan un
+    /// poco sobre el fondo en vez de hundirse en negro puro. Igual a Android (`Pieles.AdminOscuro`).
+    static let adminOscuro = Piel(hex: PielHex(
+        fondo: 0x121210, superficie: 0x1C1B18, borde: 0x2E2C27,
+        tinta: 0xF2EEE6, tintaSuave: 0xB3AB9D, acento: 0xC4A882, sobreAcento: 0x141414,
+        destacado: 0x2A2721, sobreDestacado: 0xF5F2EB,
+        exito: 0x5FD39B, aviso: 0xE6A94A, peligro: 0xF28B82, oscura: true))
+
     static let promotor = Piel(hex: PielHex(
         fondo: 0xF3F6F2, superficie: 0xFFFFFF, borde: 0xDDE6DF,
         tinta: 0x14201A, tintaSuave: 0x4F5D55, acento: 0x1E7A55, sobreAcento: 0xFFFFFF,
@@ -70,15 +79,22 @@ enum Pieles {
         destacado: 0x15803D, sobreDestacado: 0xFFFFFF,
         exito: 0x15803D, aviso: 0xB45309, peligro: 0xB91C1C, oscura: true))
 
-    static func de(_ perfil: Perfil) -> Piel {
+    /// Piel de reposo del perfil (la clara, para el admin).
+    static func de(_ perfil: Perfil) -> Piel { de(perfil, oscuro: false) }
+
+    /// Piel del perfil con la variante pedida; los perfiles de una sola piel ignoran `oscuro`.
+    static func de(_ perfil: Perfil, oscuro: Bool) -> Piel {
         switch perfil {
         case .comprador: return comprador
-        case .admin: return admin
+        case .admin: return oscuro ? adminOscuro : admin
         case .promotor: return promotor
         case .taquilla: return taquilla
         case .puerta: return puerta
         }
     }
+
+    /// ¿Este perfil tiene piel clara y oscura? Solo entonces el selector de Apariencia cambia algo.
+    static func tieneVariantes(_ perfil: Perfil) -> Bool { perfil == .admin }
 }
 
 extension Color {
@@ -149,10 +165,13 @@ extension Perfil {
     }
 
     /// Mismos colores que Android (`colorDePerfil`).
-    var color: Color {
+    var color: Color { color(oscuro: false) }
+
+    /// `oscuro = true` pide el tono para fondo oscuro: el admin pasa de tinta negra a dorado.
+    func color(oscuro: Bool) -> Color {
         switch self {
         case .comprador: return Color(hex: 0xA68A6B)
-        case .admin: return Color(hex: 0x141414)
+        case .admin: return oscuro ? Color(hex: 0xA68A6B) : Color(hex: 0x141414)
         case .promotor: return Color(hex: 0x1E7A55)
         case .taquilla: return Color(hex: 0xD9901F)
         case .puerta: return Color(hex: 0x15803D)

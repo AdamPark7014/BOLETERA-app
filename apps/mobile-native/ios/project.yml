@@ -31,6 +31,10 @@ settings:
     # En el simulador `localhost` es el Mac que lo corre; en un iPhone real hay que poner la IP o el dominio.
     API_BASE_URL: 'http://localhost:4001/api/v1'
     WEB_BASE_URL: 'http://localhost:3000'
+    # Ayuda del perfil: correo de soporte (marcador hasta que Adam dé el real) y WhatsApp (vacío = no se muestra la fila).
+    # Llegan por Info.plist (`SOPORTE_EMAIL`, `SOPORTE_WHATSAPP`), igual que en Android (`-PSOPORTE_EMAIL`).
+    SOPORTE_EMAIL: 'soporte@dominio.mx'
+    SOPORTE_WHATSAPP: ''
 
 targets:
   BlackTicket:
@@ -39,6 +43,10 @@ targets:
     sources:
       - path: BlackTicket
       - path: Resources/Assets.xcassets
+      # Archivo (la misma letra de la web y de Android): 4 pesos de texto y 3 condensados para títulos.
+      # Se registran en Info.plist (`UIAppFonts`); los nombres PostScript son únicos (ver README, «Letra»).
+      - path: Resources/Fonts
+        buildPhase: resources
       # Manifiesto de privacidad (Apple lo exige): declara el uso de UserDefaults y los datos que se piden.
       - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
@@ -46,8 +54,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: mx.boletera.mobile
         PRODUCT_NAME: BlackTicket
-        # Solo iPhone: la interfaz no se diseñó ni se probó para iPad.
-        TARGETED_DEVICE_FAMILY: '1'
+        # iPhone y iPad: en iPad la taquilla y el admin abren dos paneles (`horizontalSizeClass`).
+        TARGETED_DEVICE_FAMILY: '1,2'
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # `INFOPLIST_FILE` y no el bloque `info:`: con `info:` XcodeGen regenera la plist y borra
@@ -72,7 +80,7 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: mx.boletera.mobile.tests
-        TARGETED_DEVICE_FAMILY: '1'
+        TARGETED_DEVICE_FAMILY: '1,2'
         DEVELOPMENT_TEAM: ''
         CODE_SIGNING_ALLOWED: NO
         # XcodeGen los pone solo al depender de una app; se declaran igual para no depender de eso.

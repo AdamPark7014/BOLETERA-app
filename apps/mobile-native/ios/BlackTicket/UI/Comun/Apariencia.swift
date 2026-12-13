@@ -1,0 +1,90 @@
+import Observation
+import SwiftUI
+
+/// Cómo quiere ver la app quien la usa. Solo cuenta en las pieles que traen claro y oscuro (hoy, el admin).
+enum ModoApariencia: String, CaseIterable, Identifiable {
+    case automatico = "auto"
+    case claro = "claro"
+    case oscuro = "oscuro"
+
+    var id: String { rawValue }
+
+    var etiqueta: String {
+        switch self {
+        case .automatico: return "Automática"
+        case .claro: return "Clara"
+        case .oscuro: return "Oscura"
+        }
+    }
+
+    var detalle: String {
+        switch self {
+        case .automatico: return "Sigue el modo de tu teléfono"
+        case .claro: return "Fondo claro, como de día"
+        case .oscuro: return "Fondo oscuro, para el evento de noche"
+        }
+    }
+
+    static func deClave(_ clave: String?) -> ModoApariencia {
+        ModoApariencia.allCases.first { $0.rawValue == clave } ?? .automatico
+    }
+
+    /// ¿Se ve oscuro ahora? `sistemaOscuro` es el modo del teléfono, para el modo automático.
+    func resolverOscuro(sistemaOscuro: Bool) -> Bool {
+        switch self {
+        case .automatico: return sistemaOscuro
+        case .claro: return false
+        case .oscuro: return true
+        }
+    }
+
+    /// Esquema que se le pide a iOS: `nil` en automático (manda el teléfono).
+    var esquemaForzado: ColorScheme? {
+        switch self {
+        case .automatico: return nil
+        case .claro: return .light
+        case .oscuro: return .dark
+        }
+    }
+}
+
+/// Preferencia de apariencia, guardada en `UserDefaults` (no es un secreto). `modo` es observable: al cambiarlo,
+/// la piel de cada perfil se recalcula sola (`ModificadorPiel`).
+@Observable
+final class Apariencia {
+    static let compartida = Apariencia()
+    static let clave = "apariencia"
+
+    private(set) var modo: ModoApariencia
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.modo = ModoApariencia.deClave(defaults.string(forKey: Apariencia.clave))
+    }
+
+    func elegir(_ nuevo: ModoApariencia) {
+        defaults.set(nuevo.rawValue, forKey: Apariencia.clave)
+        modo = nuevo
+    }
+}
+
+/// Aplica la piel de un perfil: colores, acento y esquema claro u oscuro. Para el admin respeta la preferencia
+/// de Apariencia (Automática / Clara / Oscura); los demás perfiles son fijos por diseño.
+struct ModificadorPiel: ViewModifier {
+    let perfil: Perfil
+    @Environment(\.colorScheme) private var esquemaDelSistema
+
+    func body(content: Content) -> some View {
+        let variantes = Pieles.tieneVariantes(perfil)
+        let modo = Apariencia.compartida.modo
+        let oscuro = variantes ? modo.resolverOscuro(sistemaOscuro: esquemaDelSistema == .dark) : Pieles.de(perfil).oscura
+        let piel = Pieles.de(perfil, oscuro: oscuro)
+        let forzado: ColorScheme? = variantes ? modo.esquemaForzado : piel.esquema
+        content
+            .environment(\.piel, piel)
+            .tint(piel.acento)
+            .preferredColorScheme(forzado)
+    }
+}

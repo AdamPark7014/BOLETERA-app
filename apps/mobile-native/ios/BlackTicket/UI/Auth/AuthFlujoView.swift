@@ -11,7 +11,7 @@ struct AuthFlujoView: View {
                     CrearCuentaView()
                 }
         }
-        .tint(Marca.dorado)
+        .tint(Marca.doradoSuave)
     }
 }
 
@@ -39,7 +39,7 @@ struct LogoMarca: View {
 
     var body: some View {
         Text("B")
-            .font(Tipografia.titulo(lado * 0.62))
+            .font(.custom(Tipografia.Familia.condExtrabold, fixedSize: lado * 0.62))
             .foregroundStyle(Color.black)
             .frame(width: lado, height: lado)
             .background(Marca.dorado, in: RoundedRectangle(cornerRadius: lado * 0.25, style: .continuous))
@@ -47,7 +47,34 @@ struct LogoMarca: View {
     }
 }
 
+/// Franja con el mensaje del servidor o un aviso, bajo el título. Mide lo mismo con o sin mensaje (`altoMin`) para que
+/// un error nunca baje los campos ni el botón.
+struct ZonaMensaje: View {
+    @Environment(\.piel) private var piel
+    let intro: String
+    var error: String? = nil
+    var aviso: String? = nil
+    var altoMin: CGFloat = Esp.xxl + Esp.l
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if let error {
+                BannerAviso(texto: error, tipo: .error, tamano: 14)
+            } else if let aviso {
+                BannerAviso(texto: aviso, tipo: .exito, tamano: 14)
+            } else {
+                Text(intro).font(Tipo.cuerpo).foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: altoMin, alignment: .topLeading)
+        .animation(.easeInOut(duration: 0.15), value: error)
+        .animation(.easeInOut(duration: 0.15), value: aviso)
+    }
+}
+
 /// Entrar: correo, contraseña y dos salidas («¿Olvidaste tu contraseña?» y «Crea tu cuenta»).
+/// Los errores salen por campo, después de tocarlo o de intentar entrar; el botón nunca se apaga.
 @MainActor
 struct EntrarView: View {
     @Environment(SessionStore.self) private var sesion
@@ -58,96 +85,96 @@ struct EntrarView: View {
     @State private var modelo = AuthModelo()
     @State private var correo = ""
     @State private var contrasena = ""
-    @State private var olvidando = false
+    @State private var tocoCorreo = false
+    @State private var tocoClave = false
+    @State private var avisoOlvide: String?
 
-    private var puedeEntrar: Bool {
-        ValidadorRegistro.correoValido(correo) && contrasena.count >= 1 && !modelo.ocupado
+    private var errCorreo: String? {
+        if let avisoOlvide { return avisoOlvide }
+        return tocoCorreo ? ValidadorRegistro.errorCorreo(correo) : nil
+    }
+
+    private var errClave: String? {
+        tocoClave ? ValidadorRegistro.errorTexto(contrasena, falta: "Escribe tu contraseña.") : nil
     }
 
     var body: some View {
         ZStack {
             FondoAcceso()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    LogoMarca().padding(.top, 36)
-                    encabezado.padding(.top, 20)
-                    formulario.padding(.top, 28)
-                    avisos.padding(.top, 12)
-                    BotonPrincipal(titulo: "Entrar", cargando: modelo.ocupado, accion: entrar)
-                        .disabled(!puedeEntrar)
-                        .padding(.top, 12)
-                    pie.padding(.top, 36)
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        LogoMarca().padding(.top, Esp.xl)
+                        Text("Tu lugar\nte espera")
+                            .font(Tipo.display)
+                            .foregroundStyle(piel.tinta)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, Esp.m)
+                            .accessibilityAddTraits(.isHeader)
+                        ZonaMensaje(
+                            intro: "Entra para ver y mostrar tus boletos.",
+                            error: modelo.error, aviso: modelo.aviso
+                        )
+                        .padding(.top, Esp.s)
+                        formulario.padding(.top, Esp.m)
+                        BotonBT(titulo: "Entrar", cargando: modelo.ocupado, accion: entrar)
+                            .padding(.top, Esp.l)
+                        Spacer(minLength: Esp.l)
+                        pie.padding(.bottom, Esp.m)
+                    }
+                    .padding(.horizontal, Esp.margenForma)
+                    .frame(minHeight: geo.size.height, alignment: .topLeading)
                 }
-                .padding(.horizontal, 28)
-                .padding(.bottom, 24)
+                .scrollDismissesKeyboard(.interactively)
             }
-            .scrollDismissesKeyboard(.interactively)
         }
         .navigationBarHidden(true)
-        .sheet(isPresented: $olvidando) {
-            OlvideContrasenaHoja(correoInicial: correo)
-        }
         .onAppear {
             if let aviso = sesion.avisoDeEntrada { modelo.aviso = aviso }
         }
-    }
-
-    private var encabezado: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("TU LUGAR\nTE ESPERA")
-                .font(Tipografia.titulo(50))
-                .foregroundStyle(piel.tinta)
-                .lineSpacing(-4)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text("Entra con tu cuenta. Compradores, promotores y equipo usan la misma app.")
-                .font(Tipografia.texto(16))
-                .foregroundStyle(piel.tintaSuave)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        // El mensaje del servidor es del intento anterior: en cuanto se corrige algo, deja de verse.
+        .onChange(of: correo) { _, _ in limpiarMensajes() }
+        .onChange(of: contrasena) { _, _ in limpiarMensajes() }
     }
 
     private var formulario: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Esp.m) {
             CampoBT(
                 titulo: "Correo", texto: $correo, marcador: "tucorreo@ejemplo.com",
-                teclado: .emailAddress, contenido: .username, mayusculas: .never
+                teclado: .emailAddress, contenido: .username, mayusculas: .never,
+                error: errCorreo,
+                alPerderEnfoque: { if !correo.isEmpty { tocoCorreo = true } },
+                alAceptar: nil
             )
             CampoBT(
                 titulo: "Contraseña", texto: $contrasena, marcador: "Tu contraseña",
-                contenido: .password, mayusculas: .never, segura: true,
-                alAceptar: { if puedeEntrar { entrar() } }
+                contenido: .password, mayusculas: .never, error: errClave, segura: true,
+                alPerderEnfoque: { if !contrasena.isEmpty { tocoClave = true } },
+                alAceptar: { entrar() }
             )
             HStack {
                 Spacer()
-                BotonTexto(titulo: "¿Olvidaste tu contraseña?", color: Marca.doradoSuave) { olvidando = true }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var avisos: some View {
-        VStack(spacing: 8) {
-            if let error = modelo.error {
-                BannerAviso(texto: error, tipo: .error)
-            }
-            if let aviso = modelo.aviso {
-                BannerAviso(texto: aviso, tipo: .aviso)
+                Button(action: olvide) {
+                    Text("¿Olvidaste tu contraseña?")
+                        .font(Tipo.secundarioSemi)
+                        .foregroundStyle(piel.acento)
+                        .frame(minHeight: Alto.toque)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(EstiloPresionado())
             }
         }
     }
 
     private var pie: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Esp.mini) {
             Spacer()
-            Text("¿Primera vez?")
-                .font(Tipografia.texto(15))
-                .foregroundStyle(piel.tintaSuave)
+            Text("¿Primera vez?").font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
             Button(action: alCrearCuenta) {
                 Text("Crea tu cuenta")
-                    .font(Tipografia.texto(15, .bold))
-                    .foregroundStyle(Marca.doradoSuave)
-                    .frame(minHeight: 44)
+                    .font(Tipo.secundarioSemi)
+                    .foregroundStyle(piel.acento)
+                    .frame(minHeight: Alto.toque)
                     .contentShape(Rectangle())
             }
             .buttonStyle(EstiloPresionado())
@@ -155,69 +182,36 @@ struct EntrarView: View {
         }
     }
 
+    private func limpiarMensajes() {
+        avisoOlvide = nil
+        if modelo.error != nil { modelo.error = nil }
+        if modelo.aviso != nil { modelo.aviso = nil }
+    }
+
     private func entrar() {
-        guard puedeEntrar else { return }
-        let c = correo
+        tocoCorreo = true
+        tocoClave = true
+        avisoOlvide = nil
+        guard ValidadorRegistro.errorCorreo(correo) == nil, !contrasena.isEmpty, !modelo.ocupado else {
+            Haptica.aviso()
+            return
+        }
+        let c = correo.trimmingCharacters(in: .whitespacesAndNewlines)
         let p = contrasena
         Task { await modelo.entrar(sesion: sesion, correo: c, contrasena: p) }
     }
-}
 
-/// Hoja «¿Olvidaste tu contraseña?»: pide el correo y manda las instrucciones.
-@MainActor
-struct OlvideContrasenaHoja: View {
-    @Environment(SessionStore.self) private var sesion
-    @Environment(\.piel) private var piel
-    @Environment(\.dismiss) private var cerrar
-
-    let correoInicial: String
-
-    @State private var modelo = AuthModelo()
-    @State private var correo = ""
-    @State private var enviado = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Recupera tu contraseña")
-                .font(Tipografia.texto(22, .bold))
-                .foregroundStyle(piel.tinta)
-                .padding(.top, 24)
-            if enviado {
-                BannerAviso(texto: "Si el correo existe, te enviamos instrucciones. Revisa tu bandeja y la carpeta de spam.", tipo: .exito)
-                Spacer(minLength: 0)
-                BotonPrincipal(titulo: "Listo") { cerrar() }
-            } else {
-                Text("Escribe el correo de tu cuenta y te mandamos cómo crear una contraseña nueva.")
-                    .font(Tipografia.texto(15))
-                    .foregroundStyle(piel.tintaSuave)
-                CampoBT(
-                    titulo: "Correo", texto: $correo, marcador: "tucorreo@ejemplo.com",
-                    teclado: .emailAddress, contenido: .emailAddress, mayusculas: .never,
-                    error: nil, alAceptar: enviar
-                )
-                if let error = modelo.error {
-                    BannerAviso(texto: error, tipo: .error)
-                }
-                Spacer(minLength: 0)
-                BotonPrincipal(titulo: "Enviar instrucciones", cargando: modelo.ocupado, accion: enviar)
-                    .disabled(!ValidadorRegistro.correoValido(correo) || modelo.ocupado)
-            }
+    private func olvide() {
+        guard ValidadorRegistro.correoValido(correo) else {
+            tocoCorreo = true
+            avisoOlvide = "Escribe tu correo y vuelve a tocar «¿Olvidaste tu contraseña?»."
+            Haptica.aviso()
+            return
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(piel.fondo.ignoresSafeArea())
-        .presentationDetents([.height(420), .large])
-        .presentationDragIndicator(.visible)
-        .onAppear { correo = correoInicial }
-    }
-
-    private func enviar() {
-        guard ValidadorRegistro.correoValido(correo), !modelo.ocupado else { return }
-        let c = correo
+        let c = correo.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             if await modelo.olvideContrasena(sesion: sesion, correo: c) {
-                enviado = true
+                modelo.aviso = "Si el correo existe, te enviamos instrucciones. Revisa tu bandeja y la carpeta de spam."
                 Haptica.exito()
             }
         }

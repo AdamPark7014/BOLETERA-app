@@ -51,6 +51,32 @@ enum ValidadorRegistro {
         return e
     }
 
+    // MARK: Mensajes por campo (Entrar y Crear cuenta, igual que `ReglasRegistro` de Android)
+
+    /// Qué falta en el correo, o `nil` si está bien.
+    static func errorCorreo(_ c: String) -> String? {
+        if c.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Escribe tu correo." }
+        if !correoValido(c) { return "Revisa el correo: falta el @ o el dominio." }
+        return nil
+    }
+
+    static func errorCelular(_ c: String) -> String? {
+        if c.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Escribe tu celular." }
+        if celularDiezDigitos(c) == nil { return "El celular lleva 10 dígitos." }
+        return nil
+    }
+
+    /// `falta` es el mensaje si el campo está vacío («Escribe tu nombre.»).
+    static func errorTexto(_ c: String, falta: String) -> String? {
+        c.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? falta : nil
+    }
+
+    static func errorClaveNueva(_ c: String) -> String? {
+        if c.isEmpty { return "Escribe una contraseña." }
+        if c.count < contrasenaMinima || c.count > contrasenaMaxima { return "Necesita 8 caracteres o más." }
+        return nil
+    }
+
     static func correoValido(_ texto: String) -> Bool {
         let limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines)
         guard limpio.count <= 255 else { return false }

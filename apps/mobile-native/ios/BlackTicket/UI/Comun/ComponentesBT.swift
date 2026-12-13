@@ -1,0 +1,652 @@
+import SwiftUI
+import UIKit
+
+// Piezas únicas de la app (gemelas de `ui/comun/*` de Android): botón, fila, grupo, casilla, avatar, barra superior,
+// hojas inferiores y esqueletos de carga. Todas leen sus colores de `\.piel` y sus tamaños de `Escala.swift`,
+// así sirven en las cinco pieles y crecen con el tamaño de letra del sistema.
+
+// MARK: Botón único
+
+enum EstiloBoton {
+    case primario
+    case secundario
+    case texto
+}
+
+/// El botón de la app. 56 pt de alto y esquina de 14. No lo apagues para decir «falta algo»: déjalo activo y marca el
+/// campo con un mensaje al tocarlo. `peligro` lo pinta de rojo (cerrar sesión, borrar).
+struct BotonBT: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.isEnabled) private var habilitado
+
+    let titulo: String
+    var estilo: EstiloBoton = .primario
+    var icono: String? = nil
+    var cargando = false
+    var peligro = false
+    /// Para forzar un color (por ejemplo el de un perfil); `nil` usa el de la piel.
+    var color: Color? = nil
+    var alto: CGFloat = Alto.boton
+    /// Tamaño de letra; la taquilla lo sube a 20.
+    var tamano: CGFloat = 16
+    var accion: () -> Void
+
+    @State private var toques = 0
+
+    private var colorTinta: Color {
+        if let color { return color }
+        return peligro ? piel.peligro : piel.acento
+    }
+
+    var body: some View {
+        Button {
+            guard !cargando else { return }
+            toques += 1
+            accion()
+        } label: {
+            HStack(spacing: Esp.s) {
+                if cargando {
+                    ProgressView().tint(estilo == .primario ? piel.sobreAcento : colorTinta)
+                } else if let icono {
+                    Image(systemName: icono).font(Tipografia.texto(tamano, .semibold))
+                }
+                Text(titulo)
+                    .font(Tipografia.texto(tamano, .bold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.85)
+            }
+            .foregroundStyle(colorTexto)
+            .padding(.horizontal, estilo == .texto ? 0 : Esp.m)
+            .frame(maxWidth: .infinity, minHeight: estilo == .texto ? Alto.toque : alto)
+            .background {
+                switch estilo {
+                case .primario:
+                    RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).fill(relleno)
+                case .secundario:
+                    RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
+                        .stroke((peligro || color != nil) ? colorTinta : piel.borde, lineWidth: 1.5)
+                case .texto:
+                    Color.clear
+                }
+            }
+            .contentShape(Rectangle())
+            .opacity(habilitado ? 1 : 0.4)
+        }
+        .buttonStyle(EstiloPresionado())
+        .sensoryFeedback(.impact(weight: .light), trigger: toques)
+        .accessibilityLabel(titulo)
+    }
+
+    private var relleno: Color {
+        if let color { return color }
+        return peligro ? piel.peligro : piel.acento
+    }
+
+    private var colorTexto: Color {
+        switch estilo {
+        case .primario: return peligro && color == nil ? Color.white : piel.sobreAcento
+        case .secundario: return (peligro || color != nil) ? colorTinta : piel.tinta
+        case .texto: return colorTinta
+        }
+    }
+}
+
+// MARK: Filas y grupos
+
+/// Datos de una fila de lista; `GrupoBT` las dibuja con su divisor.
+struct DatosFila {
+    var titulo: String
+    /// Nombre de un SF Symbol.
+    var icono: String? = nil
+    var subtitulo: String? = nil
+    var valor: String? = nil
+    var chevron = true
+    var peligro = false
+    /// Color del círculo del ícono. `nil` = círculo de tinta de la piel.
+    var colorIcono: Color? = nil
+    /// Fila elegida o abierta: lleva una palomita a la derecha en lugar del chevron.
+    var marcada = false
+    var accion: (() -> Void)? = nil
+}
+
+/// Fila de lista de 56 pt (o más si lleva subtítulo): ícono en círculo, título, valor a la derecha, chevron y
+/// divisor que empieza donde empieza el texto. Toda la fila es la zona táctil. Sin `accion` solo informa.
+struct FilaBT: View {
+    @Environment(\.piel) private var piel
+    let datos: DatosFila
+    var divisor = true
+
+    private var colorTexto: Color { datos.peligro ? piel.peligro : piel.tinta }
+
+    var body: some View {
+        if let accion = datos.accion {
+            Button(action: accion) { contenido }
+                .buttonStyle(EstiloPresionado())
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(datos.marcada ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+        } else {
+            contenido
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var contenido: some View {
+        HStack(spacing: Esp.m) {
+            if let icono = datos.icono {
+                Image(systemName: icono)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(datos.colorIcono != nil ? Color.white : (datos.peligro ? piel.peligro : piel.tinta))
+                    .frame(width: 36, height: 36)
+                    .background(
+                        (datos.colorIcono ?? (datos.peligro ? piel.peligro : piel.tinta).opacity(0.10)),
+                        in: Circle()
+                    )
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(datos.titulo).font(Tipo.cuerpo).foregroundStyle(colorTexto).lineLimit(2)
+                if let sub = datos.subtitulo {
+                    Text(sub).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let valor = datos.valor {
+                Text(valor).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(1)
+            }
+            if datos.marcada {
+                Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(piel.acento)
+                    .accessibilityHidden(true)
+            } else if datos.chevron && datos.accion != nil {
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(piel.tintaSuave)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, Esp.m)
+        .padding(.vertical, Esp.s)
+        .frame(minHeight: datos.subtitulo != nil ? 72 : Alto.fila)
+        .contentShape(Rectangle())
+        .overlay(alignment: .bottom) {
+            if divisor {
+                Rectangle().fill(piel.borde).frame(height: 1)
+                    .padding(.leading, datos.icono != nil ? Esp.m + 36 + Esp.m : Esp.m)
+            }
+        }
+    }
+}
+
+/// Un título pequeño y una tarjeta con sus filas; quita el divisor de la última.
+struct GrupoBT: View {
+    @Environment(\.piel) private var piel
+    var titulo: String? = nil
+    let filas: [DatosFila]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            if let titulo {
+                Text(titulo)
+                    .font(Tipo.secundarioNegrita)
+                    .foregroundStyle(piel.tintaSuave)
+                    .padding(.horizontal, Esp.mini)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(filas.enumerated()), id: \.offset) { indice, fila in
+                    FilaBT(datos: fila, divisor: indice < filas.count - 1)
+                }
+            }
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+        }
+    }
+}
+
+// MARK: Casilla
+
+/// Casilla con la fila entera como zona táctil. El texto admite enlaces (`AttributedString` con `.link`): al tocar
+/// un enlace se avisa a `alAbrirEnlace` y la casilla no cambia.
+struct CasillaBT: View {
+    @Environment(\.piel) private var piel
+    @Binding var marcada: Bool
+    let texto: AttributedString
+    var etiquetaAccesible: String? = nil
+    var error: String? = nil
+    var alAbrirEnlace: ((URL) -> Void)? = nil
+
+    @State private var toques = 0
+
+    init(marcada: Binding<Bool>, texto: AttributedString, etiquetaAccesible: String? = nil, error: String? = nil, alAbrirEnlace: ((URL) -> Void)? = nil) {
+        self._marcada = marcada
+        self.texto = texto
+        self.etiquetaAccesible = etiquetaAccesible
+        self.error = error
+        self.alAbrirEnlace = alAbrirEnlace
+    }
+
+    init(marcada: Binding<Bool>, _ texto: String, error: String? = nil) {
+        self.init(marcada: marcada, texto: AttributedString(texto), etiquetaAccesible: texto, error: error)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.mini) {
+            HStack(alignment: .center, spacing: Esp.m) {
+                Button {
+                    marcada.toggle()
+                    toques += 1
+                } label: {
+                    Image(systemName: marcada ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 26))
+                        .foregroundStyle(marcada ? piel.acento : (error != nil ? piel.peligro : piel.tintaSuave))
+                        .frame(width: Alto.toque, height: Alto.toque)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(etiquetaAccesible ?? String(texto.characters))
+                .accessibilityValue(marcada ? "Marcada" : "Sin marcar")
+                .accessibilityAddTraits(.isButton)
+
+                Text(texto)
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+                    .tint(piel.acento)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .environment(\.openURL, OpenURLAction { url in
+                        if let alAbrirEnlace {
+                            alAbrirEnlace(url)
+                            return .handled
+                        }
+                        return .systemAction
+                    })
+            }
+            .frame(minHeight: Alto.fila)
+            .sensoryFeedback(.selection, trigger: toques)
+            if let error {
+                Text(error).font(Tipo.secundario).foregroundStyle(piel.peligro)
+                    .padding(.leading, Alto.toque + Esp.m)
+            }
+        }
+    }
+}
+
+// MARK: Avatar
+
+/// Iniciales de una persona: primera letra de las dos primeras palabras del NOMBRE. El correo solo se usa si no hay
+/// nombre (y entonces es una sola letra, la de antes de la @), para no dar «CD» a «comprador@demo…».
+func inicialesDe(nombre: String?, correo: String? = nil) -> String {
+    let palabras = (nombre ?? "").split(whereSeparator: { $0.isWhitespace }).map(String.init).filter { !$0.isEmpty }
+    if !palabras.isEmpty {
+        return palabras.prefix(2).compactMap { $0.first.map { String($0).uppercased() } }.joined()
+    }
+    let letra = (correo ?? "").trimmingCharacters(in: .whitespaces).first(where: { $0.isLetter || $0.isNumber })
+    return letra.map { String($0).uppercased() } ?? "?"
+}
+
+/// Círculo con las iniciales. `color` es el del perfil; el texto va en blanco.
+struct AvatarBT: View {
+    let iniciales: String
+    let color: Color
+    var tamano: CGFloat = 80
+
+    var body: some View {
+        Text(iniciales)
+            .font(.custom(Tipografia.Familia.bold, fixedSize: tamano * 0.35))
+            .foregroundStyle(Color.white)
+            .frame(width: tamano, height: tamano)
+            .background(color, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: Barra superior
+
+/// Una acción de la barra superior: ícono (SF Symbol) o texto.
+struct AccionBarra: Identifiable {
+    let id = UUID()
+    var etiqueta: String
+    var icono: String? = nil
+    var titulo: String? = nil
+    var accion: () -> Void
+}
+
+/// El encabezado único de toda pantalla. Arriba el «volver» (solo si hay a dónde volver) y las acciones; debajo el
+/// título en Archivo condensado de 28 con un subtítulo opcional de 14. `compacto` (teclado abierto) lo deja en un
+/// renglón. No pone el margen de la barra de estado: eso lo hace el `NavigationStack` o `safeAreaInset`.
+struct TopBarBT: View {
+    @Environment(\.piel) private var piel
+
+    let titulo: String
+    var subtitulo: String? = nil
+    var alAtras: (() -> Void)? = nil
+    var compacto = false
+    var margen: CGFloat = Esp.margen
+    var acciones: [AccionBarra] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if compacto {
+                HStack(spacing: 0) {
+                    if let alAtras { botonAtras(alAtras) }
+                    textoTitulo(lineas: 1)
+                    Spacer(minLength: Esp.s)
+                    botones
+                }
+                .frame(minHeight: Alto.toque)
+            } else {
+                if alAtras != nil {
+                    HStack(spacing: 0) {
+                        if let alAtras { botonAtras(alAtras) }
+                        Spacer(minLength: 0)
+                        botones
+                    }
+                    .frame(minHeight: Alto.toque)
+                } else {
+                    Spacer().frame(height: Esp.s)
+                }
+                HStack(alignment: .top, spacing: Esp.s) {
+                    VStack(alignment: .leading, spacing: Esp.mini) {
+                        textoTitulo(lineas: 2)
+                        if let subtitulo {
+                            Text(subtitulo).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if alAtras == nil { botones }
+                }
+            }
+        }
+        .padding(.horizontal, margen)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(HabilitarGestoDeVolver())
+    }
+
+    private func textoTitulo(lineas: Int) -> some View {
+        Text(titulo)
+            .font(Tipo.titulo)
+            .foregroundStyle(piel.tinta)
+            .lineLimit(lineas)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func botonAtras(_ accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(piel.tinta)
+                .frame(width: Alto.toque, height: Alto.toque, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Volver")
+    }
+
+    private var botones: some View {
+        HStack(spacing: Esp.s) {
+            ForEach(acciones) { a in
+                Button(action: a.accion) {
+                    Group {
+                        if let icono = a.icono {
+                            Image(systemName: icono).font(.system(size: 18, weight: .semibold))
+                        } else if let titulo = a.titulo {
+                            Text(titulo).font(Tipo.secundarioNegrita)
+                        }
+                    }
+                    .foregroundStyle(piel.acento)
+                    .frame(minWidth: Alto.toque, minHeight: Alto.toque)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(a.etiqueta)
+            }
+        }
+    }
+}
+
+/// Con la barra de navegación oculta iOS apaga el gesto de deslizar desde el borde para volver; esto lo devuelve.
+struct HabilitarGestoDeVolver: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controlador { Controlador() }
+    func updateUIViewController(_ uiViewController: Controlador, context: Context) {}
+
+    final class Controlador: UIViewController {
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            navigationController?.interactivePopGestureRecognizer?.delegate = nil
+            navigationController?.interactivePopGestureRecognizer?.isEnabled = (navigationController?.viewControllers.count ?? 0) > 1
+        }
+    }
+}
+
+// MARK: Hojas inferiores (el diálogo estándar de la app)
+
+private struct AlturaHojaKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Contenedor de una hoja que mide su contenido y se ajusta a esa altura (con `large` por si la letra es enorme).
+struct HojaAjustada<Contenido: View>: View {
+    @Environment(\.piel) private var piel
+    @State private var alto: CGFloat = 360
+    @ViewBuilder var contenido: () -> Contenido
+
+    var body: some View {
+        ScrollView {
+            contenido()
+                .padding(.horizontal, Esp.l)
+                .padding(.top, Esp.l)
+                .padding(.bottom, Esp.m)
+                .background(
+                    GeometryReader { g in
+                        Color.clear.preference(key: AlturaHojaKey.self, value: g.size.height)
+                    }
+                )
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onPreferenceChange(AlturaHojaKey.self) { alto = $0 + 12 }
+        .background(piel.fondo.ignoresSafeArea())
+        .presentationDetents([.height(min(max(alto, 200), 640)), .large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(Radio.hoja)
+    }
+}
+
+/// Una opción de `hojaEleccion`.
+struct OpcionHoja: Identifiable, Equatable {
+    var clave: String
+    var titulo: String
+    var detalle: String? = nil
+    var elegida = false
+    var id: String { clave }
+}
+
+private struct HojaConfirmacionView<Contenido: View>: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
+    let titulo: String
+    let mensaje: String
+    let textoAccion: String
+    let peligro: Bool
+    let accionHabilitada: Bool
+    let alConfirmar: () -> Void
+    @ViewBuilder let contenido: () -> Contenido
+
+    var body: some View {
+        HojaAjustada {
+            VStack(alignment: .leading, spacing: Esp.m) {
+                Text(titulo).font(Tipo.subtitulo).foregroundStyle(piel.tinta)
+                    .accessibilityAddTraits(.isHeader)
+                Text(mensaje).font(Tipo.cuerpo).foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+                contenido()
+                VStack(spacing: Esp.s) {
+                    BotonBT(titulo: textoAccion, estilo: .primario, peligro: peligro) {
+                        cerrar()
+                        alConfirmar()
+                    }
+                    .disabled(!accionHabilitada)
+                    BotonBT(titulo: "Cancelar", estilo: .secundario) { cerrar() }
+                }
+                .padding(.top, Esp.s)
+            }
+        }
+    }
+}
+
+private struct HojaEleccionView: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
+    let titulo: String
+    let opciones: [OpcionHoja]
+    let alElegir: (OpcionHoja) -> Void
+
+    var body: some View {
+        HojaAjustada {
+            VStack(alignment: .leading, spacing: Esp.m) {
+                Text(titulo).font(Tipo.subtitulo).foregroundStyle(piel.tinta)
+                    .accessibilityAddTraits(.isHeader)
+                GrupoBT(filas: opciones.map { opcion in
+                    DatosFila(
+                        titulo: opcion.titulo, subtitulo: opcion.detalle, chevron: false, marcada: opcion.elegida,
+                        accion: {
+                            alElegir(opcion)
+                            cerrar()
+                        }
+                    )
+                })
+                BotonBT(titulo: "Cerrar", estilo: .texto) { cerrar() }
+            }
+        }
+    }
+}
+
+extension View {
+    /// Confirmación en una hoja inferior (nunca un diálogo al centro). `contenido` va entre el mensaje y los botones
+    /// (por ejemplo, el campo donde se escribe ELIMINAR).
+    func hojaConfirmacion<Contenido: View>(
+        _ presentada: Binding<Bool>,
+        titulo: String,
+        mensaje: String,
+        textoAccion: String,
+        peligro: Bool = false,
+        accionHabilitada: Bool = true,
+        alConfirmar: @escaping () -> Void,
+        contenido: @escaping () -> Contenido
+    ) -> some View {
+        sheet(isPresented: presentada) {
+            HojaConfirmacionView(
+                titulo: titulo, mensaje: mensaje, textoAccion: textoAccion, peligro: peligro,
+                accionHabilitada: accionHabilitada, alConfirmar: alConfirmar, contenido: contenido
+            )
+        }
+    }
+
+    /// Lo mismo, sin contenido extra.
+    func hojaConfirmacion(
+        _ presentada: Binding<Bool>,
+        titulo: String,
+        mensaje: String,
+        textoAccion: String,
+        peligro: Bool = false,
+        alConfirmar: @escaping () -> Void
+    ) -> some View {
+        sheet(isPresented: presentada) {
+            HojaConfirmacionView(
+                titulo: titulo, mensaje: mensaje, textoAccion: textoAccion, peligro: peligro,
+                accionHabilitada: true, alConfirmar: alConfirmar, contenido: { EmptyView() }
+            )
+        }
+    }
+
+    /// Lista de opciones en una hoja inferior; la elegida lleva palomita. Al tocar una se cierra sola.
+    func hojaEleccion(
+        _ presentada: Binding<Bool>,
+        titulo: String,
+        opciones: [OpcionHoja],
+        alElegir: @escaping (OpcionHoja) -> Void
+    ) -> some View {
+        sheet(isPresented: presentada) {
+            HojaEleccionView(titulo: titulo, opciones: opciones, alElegir: alElegir)
+        }
+    }
+}
+
+// MARK: Esqueletos de carga
+
+/// Bloque gris que late mientras llega la información. Con «reducir movimiento» se queda quieto.
+struct Esqueleto: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.accessibilityReduceMotion) private var sinMovimiento
+    var ancho: CGFloat? = nil
+    var alto: CGFloat = 16
+    var radio: CGFloat = 8
+    @State private var claro = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radio, style: .continuous)
+            .fill(piel.borde)
+            .opacity(claro ? 0.45 : 0.9)
+            .frame(width: ancho, height: alto)
+            .frame(maxWidth: ancho == nil ? .infinity : nil, alignment: .leading)
+            .onAppear {
+                guard !sinMovimiento else { return }
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { claro = true }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Lista de filas de esqueleto para el primer arranque de una pantalla de lista.
+struct EsqueletoLista: View {
+    @Environment(\.piel) private var piel
+    var filas = 5
+    var alto: CGFloat = 72
+
+    var body: some View {
+        VStack(spacing: Esp.s) {
+            ForEach(0..<filas, id: \.self) { _ in
+                HStack(spacing: Esp.m) {
+                    Esqueleto(ancho: 48, alto: 48, radio: 12)
+                    VStack(alignment: .leading, spacing: Esp.s) {
+                        Esqueleto(alto: 16)
+                        Esqueleto(ancho: 140, alto: 12)
+                    }
+                }
+                .padding(Esp.m)
+                .frame(maxWidth: .infinity, minHeight: alto)
+                .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Cargando")
+    }
+}
+
+// MARK: Chip
+
+/// Etiqueta redondeada que se puede elegir (filtros de Buscar, sugerencias).
+struct ChipBT: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    var icono: String? = nil
+    var elegido = false
+    var accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            HStack(spacing: Esp.mini) {
+                if let icono { Image(systemName: icono).font(.system(size: 13, weight: .semibold)) }
+                Text(titulo).font(Tipo.secundarioSemi).lineLimit(1)
+            }
+            .foregroundStyle(elegido ? piel.sobreAcento : piel.tinta)
+            .padding(.horizontal, Esp.m)
+            .frame(minHeight: 40)
+            .background(elegido ? piel.acento : piel.superficie, in: Capsule())
+            .overlay(Capsule().stroke(elegido ? Color.clear : piel.borde, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel(titulo)
+        .accessibilityAddTraits(elegido ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+    }
+}

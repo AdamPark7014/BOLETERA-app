@@ -26,6 +26,20 @@
     <string>$(API_BASE_URL)</string>
     <key>WEB_BASE_URL</key>
     <string>$(WEB_BASE_URL)</string>
+    <key>SOPORTE_EMAIL</key>
+    <string>$(SOPORTE_EMAIL)</string>
+    <key>SOPORTE_WHATSAPP</key>
+    <string>$(SOPORTE_WHATSAPP)</string>
+    <key>UIAppFonts</key>
+    <array>
+        <string>Archivo-Regular.ttf</string>
+        <string>Archivo-Medium.ttf</string>
+        <string>Archivo-SemiBold.ttf</string>
+        <string>Archivo-Bold.ttf</string>
+        <string>ArchivoCondensed-SemiBold.ttf</string>
+        <string>ArchivoCondensed-Bold.ttf</string>
+        <string>ArchivoCondensed-ExtraBold.ttf</string>
+    </array>
     <key>NSCameraUsageDescription</key>
     <string>Black Ticket usa la cámara solo para leer el código QR de los boletos en la puerta del evento.</string>
     <key>UIApplicationSceneManifest</key>
@@ -39,10 +53,23 @@
     <dict>
         <key>UIColorName</key>
         <string>LaunchFondo</string>
+        <key>UIImageName</key>
+        <string>LaunchB</string>
+        <key>UIImageRespectsSafeAreaInsets</key>
+        <false/>
     </dict>
     <key>UISupportedInterfaceOrientations</key>
     <array>
         <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <key>UISupportedInterfaceOrientations~ipad</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationPortraitUpsideDown</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>NSAppTransportSecurity</key>
     <dict>

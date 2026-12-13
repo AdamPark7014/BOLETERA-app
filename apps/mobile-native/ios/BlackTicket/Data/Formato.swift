@@ -33,6 +33,36 @@ enum Formato {
         return f.string(from: NSNumber(value: valor)) ?? "$\(valor)"
     }
 
+    /// Una sola regla para el dinero de toda la interfaz: «$1,600» si son pesos exactos y «$1,234.50» si lleva
+    /// centavos. `decimales` fuerza esa cantidad (solo para columnas contables). Siempre pesos mexicanos.
+    /// Es la gemela de `FormatoEquipo.pesos` de Android.
+    static func pesos(_ valor: Double, decimales: Int? = nil) -> String {
+        let centavos = (valor * 100).rounded()
+        let exactos = abs(valor * 100 - centavos) < 1e-6 && centavos.truncatingRemainder(dividingBy: 100) == 0
+        let d = decimales ?? (exactos ? 0 : 2)
+        cerrojo.lock(); defer { cerrojo.unlock() }
+        let f: NumberFormatter
+        if let guardado = cacheMoneda[d] {
+            f = guardado
+        } else {
+            f = NumberFormatter()
+            f.locale = idioma
+            f.numberStyle = .currency
+            f.currencyCode = "MXN"
+            f.currencySymbol = "$"
+            f.minimumFractionDigits = d
+            f.maximumFractionDigits = d
+            cacheMoneda[d] = f
+        }
+        return f.string(from: NSNumber(value: valor)) ?? "$\(valor)"
+    }
+
+    /// EL formateador de precios del comprador: «$983», «$982.80», «$1,965.60». Sin centavos cuando son .00.
+    static func precio(_ valor: Double) -> String {
+        let centavos = (valor * 100).rounded()
+        return pesos(valor, decimales: centavos.truncatingRemainder(dividingBy: 100) == 0 ? 0 : 2)
+    }
+
     /// «1,234» (miles con coma).
     static func entero(_ valor: Int) -> String {
         cerrojo.lock(); defer { cerrojo.unlock() }

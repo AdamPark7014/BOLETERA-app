@@ -12,91 +12,45 @@ struct EstiloPresionado: ButtonStyle {
     }
 }
 
-/// Botón principal: color de acento de la piel, esquinas redondeadas, alto táctil.
-/// Taquilla lo pide más grande: `alto: 64`, `tamano: 19`.
+/// Botón principal (envoltorio de `BotonBT`, para el código que ya lo usaba): acento de la piel, 56 pt de alto.
+/// Taquilla lo pide más grande: `alto: 64`, `tamano: 20`.
 struct BotonPrincipal: View {
-    @Environment(\.piel) private var piel
-    @Environment(\.isEnabled) private var habilitado
-
     let titulo: String
     var icono: String? = nil
     var cargando = false
-    var alto: CGFloat = 52
-    var tamano: CGFloat = 17
-    var accion: () -> Void
-
-    var body: some View {
-        Button {
-            guard !cargando else { return }
-            accion()
-        } label: {
-            HStack(spacing: 8) {
-                if cargando {
-                    ProgressView().tint(piel.sobreAcento)
-                } else if let icono {
-                    Image(systemName: icono).font(.system(size: tamano, weight: .bold))
-                }
-                Text(titulo).font(Tipografia.texto(tamano, .bold)).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .foregroundStyle(piel.sobreAcento)
-            .frame(maxWidth: .infinity, minHeight: alto)
-            .background(piel.acento, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .opacity(habilitado ? 1 : 0.4)
-        }
-        .buttonStyle(EstiloPresionado())
-        .accessibilityLabel(titulo)
-    }
-}
-
-/// Botón secundario: contorno y letra de la piel.
-struct BotonSecundario: View {
-    @Environment(\.piel) private var piel
-    @Environment(\.isEnabled) private var habilitado
-
-    let titulo: String
-    var icono: String? = nil
-    var color: Color? = nil
-    var alto: CGFloat = 52
+    var alto: CGFloat = Alto.boton
     var tamano: CGFloat = 16
     var accion: () -> Void
 
     var body: some View {
-        let tono = color ?? piel.tinta
-        Button(action: accion) {
-            HStack(spacing: 8) {
-                if let icono { Image(systemName: icono).font(.system(size: tamano, weight: .semibold)) }
-                Text(titulo).font(Tipografia.texto(tamano, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .foregroundStyle(tono)
-            .frame(maxWidth: .infinity, minHeight: alto)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(color ?? piel.borde, lineWidth: 1.5)
-            )
-            .opacity(habilitado ? 1 : 0.4)
-        }
-        .buttonStyle(EstiloPresionado())
-        .accessibilityLabel(titulo)
+        BotonBT(titulo: titulo, estilo: .primario, icono: icono, cargando: cargando, alto: alto, tamano: tamano, accion: accion)
     }
 }
 
-/// Texto que se toca (ligas dentro de un párrafo, «Actualizar»…), con alto táctil de 44.
-struct BotonTexto: View {
-    @Environment(\.piel) private var piel
+/// Botón secundario (envoltorio de `BotonBT`): contorno y letra de la piel; `color` lo tiñe (p. ej. de peligro).
+struct BotonSecundario: View {
     let titulo: String
+    var icono: String? = nil
     var color: Color? = nil
-    var tamano: CGFloat = 15
+    var alto: CGFloat = Alto.boton
+    var tamano: CGFloat = 16
     var accion: () -> Void
 
     var body: some View {
-        Button(action: accion) {
-            Text(titulo)
-                .font(Tipografia.texto(tamano, .semibold))
-                .foregroundStyle(color ?? piel.acento)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(EstiloPresionado())
+        BotonBT(titulo: titulo, estilo: .secundario, icono: icono, color: color, alto: alto, tamano: tamano, accion: accion)
+    }
+}
+
+/// Texto que se toca (ligas dentro de un párrafo, «Actualizar»…), con alto táctil de 48.
+struct BotonTexto: View {
+    let titulo: String
+    var color: Color? = nil
+    var tamano: CGFloat = 16
+    var accion: () -> Void
+
+    var body: some View {
+        BotonBT(titulo: titulo, estilo: .texto, color: color, tamano: tamano, accion: accion)
+            .fixedSize(horizontal: true, vertical: false)
     }
 }
 
@@ -104,7 +58,7 @@ struct BotonTexto: View {
 
 extension View {
     /// Superficie de la piel con borde fino: la «tarjeta» de todas las pantallas.
-    func tarjeta(_ piel: Piel, relleno: CGFloat = 16, radio: CGFloat = 16) -> some View {
+    func tarjeta(_ piel: Piel, relleno: CGFloat = Esp.m, radio: CGFloat = Radio.tarjeta) -> some View {
         self
             .padding(relleno)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -115,12 +69,9 @@ extension View {
     }
 
     /// Aplica la piel de un perfil a toda la pantalla: colores, esquema claro u oscuro y acento.
+    /// El admin respeta la preferencia de Apariencia (Automática, Clara u Oscura).
     func conPiel(_ perfil: Perfil) -> some View {
-        let piel = Pieles.de(perfil)
-        return self
-            .environment(\.piel, piel)
-            .tint(piel.acento)
-            .preferredColorScheme(piel.esquema)
+        modifier(ModificadorPiel(perfil: perfil))
     }
 }
 
@@ -158,7 +109,9 @@ struct IconoCuadro: View {
 
 // MARK: Campos
 
-/// Campo de texto con su nombre arriba (no solo marcador: el marcador desaparece al escribir).
+/// Campo de texto con su nombre arriba (no solo marcador: el marcador desaparece al escribir), 56 pt de alto,
+/// esquina de 14. El error sale debajo, con ícono y en el color de peligro; la ayuda también.
+/// `formato` reescribe lo que se teclea (celular 3-3-4); `alPerderEnfoque` es donde se valida el campo.
 struct CampoBT: View {
     @Environment(\.piel) private var piel
     let titulo: String
@@ -170,19 +123,28 @@ struct CampoBT: View {
     /// `false` para códigos y folios: sin autocorrección del teclado.
     var corregir = true
     var error: String? = nil
+    /// Texto de ayuda pegado debajo del campo («Ahí te llegan tus boletos»).
+    var ayuda: String? = nil
+    /// Prefijo fijo a la izquierda («+52»).
+    var prefijo: String? = nil
     var segura = false
-    var tamano: CGFloat = 17
+    var tamano: CGFloat = 16
+    var formato: ((String) -> String)? = nil
+    var alPerderEnfoque: (() -> Void)? = nil
     var alAceptar: (() -> Void)? = nil
 
     @State private var visible = false
     @FocusState private var enfocado: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Esp.s) {
             Text(titulo)
-                .font(Tipografia.texto(max(13, tamano - 3), .semibold))
+                .font(Tipo.secundarioSemi)
                 .foregroundStyle(piel.tintaSuave)
-            HStack(spacing: 8) {
+            HStack(spacing: Esp.s) {
+                if let prefijo {
+                    Text(prefijo).font(Tipografia.texto(tamano, .semibold)).foregroundStyle(piel.tinta)
+                }
                 Group {
                     if segura && !visible {
                         SecureField(marcador, text: $texto)
@@ -203,21 +165,40 @@ struct CampoBT: View {
                     Button { visible.toggle() } label: {
                         Image(systemName: visible ? "eye.slash.fill" : "eye.fill")
                             .foregroundStyle(piel.tintaSuave)
-                            .frame(width: 36, height: 36)
+                            .frame(width: Alto.toque, height: Alto.toque)
                     }
                     .accessibilityLabel(visible ? "Ocultar contraseña" : "Mostrar contraseña")
                 }
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: max(50, tamano * 2.8))
-            .background(piel.superficie, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.horizontal, Esp.m)
+            .frame(minHeight: Alto.campo)
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.campo, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(error != nil ? piel.peligro : (enfocado ? piel.acento : piel.borde), lineWidth: enfocado ? 2 : 1)
+                RoundedRectangle(cornerRadius: Radio.campo, style: .continuous)
+                    .stroke(error != nil ? piel.peligro : (enfocado ? piel.acento : piel.borde), lineWidth: enfocado || error != nil ? 2 : 1)
             )
+            .contentShape(Rectangle())
+            .onTapGesture { enfocado = true }
             if let error {
-                Text(error).font(Tipografia.texto(13)).foregroundStyle(piel.peligro)
+                Label {
+                    Text(error).font(Tipo.secundario)
+                } icon: {
+                    Image(systemName: "exclamationmark.circle.fill").font(.system(size: 14))
+                }
+                .foregroundStyle(piel.peligro)
+                .accessibilityLabel("Error: \(error)")
+            } else if let ayuda {
+                Text(ayuda).font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
             }
+        }
+        .onChange(of: texto) { _, nuevo in
+            if let formato {
+                let f = formato(nuevo)
+                if f != nuevo { texto = f }
+            }
+        }
+        .onChange(of: enfocado) { _, ahora in
+            if !ahora { alPerderEnfoque?() }
         }
     }
 }
@@ -257,7 +238,8 @@ struct EstadoVacioView: View {
                 Text(detalle).font(Tipografia.texto(15)).foregroundStyle(piel.tintaSuave).multilineTextAlignment(.center)
             }
             if let accionTitulo, let accion {
-                BotonTexto(titulo: accionTitulo, accion: accion)
+                BotonBT(titulo: accionTitulo, estilo: .secundario, accion: accion)
+                    .frame(maxWidth: 280)
             }
         }
         .padding(.horizontal, 28)
@@ -280,10 +262,11 @@ struct EstadoErrorView: View {
                 .font(.system(size: 38, weight: .semibold))
                 .foregroundStyle(sinSenal ? piel.aviso : piel.peligro)
             Text(sinSenal ? "Sin señal" : "No se pudo cargar")
-                .font(Tipografia.texto(18, .bold)).foregroundStyle(piel.tinta)
+                .font(Tipo.subtitulo).foregroundStyle(piel.tinta)
             Text(mensaje).font(Tipografia.texto(15)).foregroundStyle(piel.tintaSuave).multilineTextAlignment(.center)
             if let reintentar {
-                BotonTexto(titulo: "Reintentar", accion: reintentar)
+                BotonBT(titulo: "Reintentar", estilo: .secundario, icono: "arrow.clockwise", accion: reintentar)
+                    .frame(maxWidth: 280)
             }
         }
         .padding(.horizontal, 28)
