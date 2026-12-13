@@ -156,7 +156,7 @@ final class CapturasUITests: XCTestCase {
                 tocar(campo)
                 pausa(1.2)
                 capturar("buscar-teclado")
-                campo.typeText("indie\n")
+                escribir(campo, "indie\n")
                 pausa(3.5)
                 capturar("buscar-resultados")
                 cerrarTeclado()
@@ -216,7 +216,7 @@ final class CapturasUITests: XCTestCase {
                 tocar(campo)
                 pausa(1.2)
                 capturar("ordenes-teclado")
-                campo.typeText("prueba\n")
+                escribir(campo, "prueba\n")
                 pausa(3.5)
                 cerrarTeclado()
                 capturar("ordenes-resultados")
@@ -306,7 +306,7 @@ final class CapturasUITests: XCTestCase {
             if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)
                 pausa(1.2)
-                campo.typeText(Self.correo("comprador"))
+                escribir(campo, Self.correo("comprador"))
                 capturar("entregar-teclado")
                 cerrarTeclado()
                 // La lupa o «Buscar» solo CONSULTA órdenes; «Entregar boletos» no se toca.
@@ -378,7 +378,7 @@ final class CapturasUITests: XCTestCase {
             if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)
                 pausa(1.2)
-                campo.typeText("comprador")
+                escribir(campo, "comprador")
                 pausa(1)
                 capturar("buscar-teclado")
                 cerrarTeclado()
@@ -453,7 +453,7 @@ final class CapturasUITests: XCTestCase {
         if let actual = campo.value as? String, !actual.isEmpty, !actual.hasPrefix("DEBUG") {
             campo.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: actual.count))
         }
-        campo.typeText(codigo)
+        escribir(campo, codigo)
         cerrarTeclado()
         if !tocarTexto("Probar", exacto: false) {
             omitir("\(captura): no se encontró el botón «Probar»")
@@ -728,6 +728,21 @@ final class CapturasUITests: XCTestCase {
     private func campoDeBusqueda() -> XCUIElement? {
         let candidatos = [app.searchFields.firstMatch, app.textFields.firstMatch]
         return candidatos.first { $0.exists }
+    }
+
+    /// Escribe en un campo asegurando antes que tenga el foco (a veces el primer toque no lo toma). Si no lo logra,
+    /// lo anota y sigue, para que una falla de foco no tumbe el recorrido entero.
+    private func escribir(_ campo: XCUIElement, _ texto: String) {
+        for _ in 0..<3 where !tieneFoco(campo) {
+            tocar(campo)
+            pausa(0.9)
+        }
+        if tieneFoco(campo) {
+            campo.typeText(texto)
+        } else {
+            omitir("no se pudo dar foco al campo para escribir «\(texto.trimmingCharacters(in: .whitespacesAndNewlines))»")
+            volcar("sin-foco")
+        }
     }
 
     /// ¿El campo tiene el teclado? (propiedad de accesibilidad de XCUITest que la API pública no expone).
