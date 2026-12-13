@@ -489,3 +489,22 @@ _bt-deformar.mjs` (1536 y 390, sin errores). Capataz eventos 9/10 sin graves (de
   de Google». Se creó el proyecto de Google Cloud `black-ticket-517618` y tres clientes; en Apple, el App ID
   `mx.boletera.mobile` con Sign in with Apple. Adam: «no, hasta que llegue a diez» sobre mandar a revisión de tiendas.
 - Sin desplegar. Detalle y pendientes en `.ai/RELEVO.md` (turno 13-12 13:30).
+
+## 13-12-2026 17:20 (México) · claude-code · iOS: capturas reales del simulador para el capataz
+
+- Pedido: capturas reales de la app iOS en iPhone y iPad para el capataz, sin Mac, con GitHub Actions. Reglas de Adam: no comprar,
+  cobrar ni registrar cuentas; la Puerta usa el modo de pruebas sin cámara (`#if DEBUG`, `demo:pase`).
+- Hecho: flujo `ios-capturas.yml` (commits 63bf9fd, f83a474, 39d6a9c, 807510f, a14992c, 7189b50, 0ce56bc, 6a07943, fedb5e3, 2dadb6b,
+  301cc02, ec53c34, 95d7a30). Corre el API real en el runner con la siembra de CI `seed-ci.ts` (datos falsos, contraseña por corrida,
+  nunca en GitHub; el seed real sigue fuera por la regla de seeders). Corrida completa 49169036896 (verde, app en 9eac0d9) y
+  taquilla 49174187273 (verde, 95d7a30).
+- Resultado: 340 PNG en `C:\dev\datos\capataz\boletera-app\2026-12-13-r2-ios\` con `INDICE.md` (perfiles auth, comprador, admin,
+  promotor, taquilla, puerta; iPhone vertical, horizontal, letra grande, oscuro en admin; iPad vertical y horizontal). Se miraron
+  varias con la vista: ninguna en blanco ni atorada en Entrar.
+- Verificación: las corridas se descargaron y se revisaron los `resumen-*.txt`; lo omitido y por qué está en el INDICE (botón Cobrar
+  y Cerrar caja bajo la barra en iPhone vertical y letra grande; ficha de evento en iPhone horizontal sin abrir).
+- Decisiones de Adam citadas: «NO compres, ni cobres, ni registres cuentas. Solo navega y abre y cancela hojas.»; el seed con
+  cuentas no va a GitHub (regla 10, 13-12).
+- No se desplegó nada (solo pruebas y flujo de CI). Cambios en la app: solo `#if DEBUG` (reinicio de sesión y campo demo de Puerta).
+- Pendiente: calificación del capataz; visto bueno de Adam para arreglar la barra de pestañas de iPhone y los textos de error de
+  cámara; confirmar el motor `seed-ci.ts`; `stash@{0}` sin borrar.

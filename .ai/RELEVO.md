@@ -6,6 +6,46 @@
 - **Tarea:** iOS: promotor, taquilla y puerta al nivel de Android (7a68b7e, run verde 49164793891). Bitácora en `BITACORA.md`.
 
 
+## Turno 13-12 (tarde-noche, 17:20 México) · claude-code · iOS: capturas reales del simulador en GitHub Actions
+
+- **Entregado:** `C:\dev\datos\capataz\boletera-app\2026-12-13-r2-ios\` con 340 PNG y `INDICE.md` (conteos por perfil y variante,
+  qué no se pudo y por qué, hallazgos). Perfiles: auth, comprador, admin, promotor, taquilla, puerta. Variantes: iPhone 16 Pro
+  vertical, horizontal, letra grande (todos), oscuro (solo admin) e iPad Pro 11 vertical y horizontal. Barra de estado a 9:41.
+- **Cómo se sacan:** `gh workflow run ios-capturas.yml --ref main` (opcional `-f grupos=iphone-vertical,iphone-horizontal,ipad`
+  y `-f perfiles=taquilla,...`). `.github/workflows/ios-capturas.yml` (macos-15, un job por grupo + `reunir`): compila la app
+  DEBUG, levanta **el API real del repo** en el runner (Postgres 16 por brew en 5433, Redis, migraciones, API Nest en
+  `localhost:4001`) y las UITests (`apps/mobile-native/ios/BlackTicketUITests/CapturasUITests.swift`) inician sesión con cada
+  cuenta de prueba y recorren las pantallas. Sin modo demo en la app. Scripts: `apps/mobile-native/ios/scripts/{api-ci.sh,capturas-ios.sh,simulador-capturas.py}`.
+- **Decisión sobre la siembra:** el `seed.ts` real con cuentas y contraseñas vive fuera de GitHub (regla 10 y AGENTS.md). Por eso se
+  creó `packages/database/scripts/seed-ci.ts`: datos obviamente falsos (ci.example.com), contraseña inventada en cada corrida
+  (`CI_SEED_PASSWORD`, enmascarada, nunca en el repo) y se niega a correr si `DATABASE_URL` no es localhost. Adam debe confirmar
+  que le parece bien este motor sin datos.
+- **Corridas:** base `49169036896` (verde, commit 9eac0d9, app con la ronda 3 y 7a68b7e de la otra sesión). Taquilla de `49174187273`
+  (verde, 95d7a30; misma app, la prueba ahora sigue la hoja «Retomaste el turno»). Las anteriores (`49147174859`, etc.) quedaron en
+  `datos\capataz\boletera-app\_pruebas-ios-2026-12-13\` y no se usan.
+- **Cambios míos en la app (solo `#if DEBUG`):** `SessionStore.swift` (argumento `-BT_REINICIAR_SESION` limpia sesión y `taquilla.*`),
+  `PuertaEscanerView.swift` (campo de demostración arriba con `-BT_DEMO_PUERTA_CAMPO 1`). Nada de lo que ve el usuario cambió.
+- **Seguridad respetada:** no se compró, cobró, registró, entregó ni transfirió nada. Las hojas de cobro se abren y se cancelan;
+  «Cerrar ese turno y abrir uno nuevo» nunca se toca.
+- **No se pudo capturar:** (1) hojas de cobro efectivo y tarjeta en iPhone vertical y letra grande: el botón «Cobrar $…» queda
+  tapado por la barra de pestañas (defecto de la app); (2) admin letra grande: tarjeta del evento bajo la barra (sin ficha ni
+  zonas del evento en esa variante); (3) comprador letra grande: primera tarjeta de «Música» bajo la barra (se usa otra);
+  (4) admin iPad vertical: una de las tarjetas no se pudo tocar, pero otra abrió la ficha (13 capturas); (5) admin iPhone
+  horizontal: la ficha del evento no se abrió (10 capturas; no se sabe si es defecto de la app o de la detección).
+- **Hallazgos para el capataz** (detalle y archivos en `INDICE.md`): la barra de abajo tapa Entrada/Salida de Puerta y los botones
+  «Cobrar» y «Cerrar caja» de Taquilla en iPhone vertical y letra grande (iPad ya usa riel y no pasa); causa probable
+  `MarcoConBarra` con `safeAreaInset` frente a contenido que llega al borde; en letra grande la barra parte «Órdenes»; en Puerta
+  horizontal el error de cámara se dibuja sobre los botones y el veredicto es más alto que la pantalla; en iPad vertical el texto
+  de error se sale del visor; texto técnico «Usa ?from=…» visible en Admin · Órdenes. **No se cambió el código visible de la app:**
+  pide el visto bueno de Adam.
+- **Commits de este trabajo (todos en main):** 63bf9fd, f83a474, 39d6a9c, 807510f, a14992c, 7189b50, 0ce56bc, 6a07943, fedb5e3,
+  2dadb6b, 301cc02, ec53c34, 95d7a30 (más este RELEVO y la bitácora).
+- **Notado, no tocado:** `stash@{0}` ("autostash", de un `pull --rebase --autostash` fallido de este arnés) guarda cambios de
+  otra sesión (Android/web); los archivos se restauraron a mano y el stash sigue sin borrarse (no hay orden de Adam). Hay cambios
+  sin commit de otra sesión en `apps/admin`, `apps/web`, `apps/taquilla` y un `MapaRecinto.swift` nuevo en iOS: no son de este turno.
+- **Pendiente:** que el capataz califique las capturas; decidir con Adam si se arregla la barra (iPhone) y los defectos 3 y 4;
+  repetir `ios-capturas.yml` tras cada ronda de diseño iOS.
+
 ## Turno 13-12 15:35 (México) · claude-code · iOS: promotor, taquilla y puerta (paridad con 307a157)
 
 - En main: 7a68b7e. Solo `apps/mobile-native/ios/` (BlackTicket y BlackTicketTests). **Run verde 49164793891: compila y 940
