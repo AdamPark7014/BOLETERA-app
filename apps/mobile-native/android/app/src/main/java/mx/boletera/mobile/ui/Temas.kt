@@ -92,6 +92,17 @@ fun TemaDePerfil(perfil: Perfil, content: @Composable () -> Unit) {
         )
     }
     CompositionLocalProvider(LocalPiel provides p) {
-        MaterialTheme(colorScheme = esquema, content = content)
+        MaterialTheme(colorScheme = esquema, typography = TipografiaMarca, content = content)
     }
+}
+
+/** Títulos de Material (display, headline y title grande) con la letra de la marca; el resto, Roboto. */
+private val TipografiaMarca: androidx.compose.material3.Typography = androidx.compose.material3.Typography().let { t ->
+    fun androidx.compose.ui.text.TextStyle.marca() = copy(fontFamily = Fuentes.Titulos)
+    t.copy(
+        displayLarge = t.displayLarge.marca(), displayMedium = t.displayMedium.marca(),
+        displaySmall = t.displaySmall.marca(), headlineLarge = t.headlineLarge.marca(),
+        headlineMedium = t.headlineMedium.marca(), headlineSmall = t.headlineSmall.marca(),
+        titleLarge = t.titleLarge.marca(),
+    )
 }
