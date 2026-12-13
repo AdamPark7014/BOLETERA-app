@@ -31,6 +31,8 @@ import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.colorDePerfil
+import mx.boletera.mobile.ui.comun.AvatarBT
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 
 /** Colores de cada pestaña: a color siempre, nunca grises (Vender ámbar, Entregar azul, Corte verde). */
 internal val ColorVender = Color(0xFFF2B54A)
@@ -56,7 +58,8 @@ internal data class Disposicion(
 ) {
     val apaisado: Boolean get() = altoDp < 480
     val dosPaneles: Boolean get() = anchoDp >= 840 || (apaisado && anchoDp >= 560)
-    val usarRiel: Boolean get() = anchoDp >= 840 || apaisado
+    /** Riel desde 600 dp (la misma regla del Admin, el Promotor y el comprador) o con el teléfono acostado. */
+    val usarRiel: Boolean get() = anchoDp >= mx.boletera.mobile.ui.comun.MedidasEquipo.CORTE_RIEL_DP || apaisado
 }
 
 @Composable
@@ -88,8 +91,14 @@ fun TaquillaApp(
     val pestana = PestanaTaquilla.valueOf(pestanaNombre)
     val enLinea = rememberEnLinea()
 
-    // 401: el servidor ya no reconoce la sesión; el contrato manda volver a Entrar.
-    LaunchedEffect(vm.sesionVencida) { if (vm.sesionVencida) onSalir() }
+    // 401: el servidor ya no reconoce la sesión; el contrato manda volver a Entrar. Se anota quién era para que Entrar
+    // diga «Tu sesión venció» (y no «Cerraste sesión»); el turno abierto y la venta en curso siguen en el teléfono.
+    LaunchedEffect(vm.sesionVencida) {
+        if (vm.sesionVencida) {
+            session.marcarSesionVencida()
+            onSalir()
+        }
+    }
     BackHandler(enabled = verPerfil) { verPerfil = false }
 
     val hayTurno = vm.turno != null
@@ -127,7 +136,8 @@ fun TaquillaApp(
             }
         },
     ) { pad ->
-        Row(Modifier.padding(pad).fillMaxSize()) {
+        // `consumeWindowInsets`: las barras ya van en `pad`; así el teclado (imePadding) no suma la barra dos veces.
+        Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
             if (mostrarNavegacion && disp.usarRiel) {
                 RielPestanas(pestana) { pestanaNombre = it.name }
             }
@@ -143,6 +153,8 @@ fun TaquillaApp(
                         disponibles = perfilesDisponibles(rol),
                         onCambiar = onCambiarPerfil,
                         onSalir = onSalir,
+                        // La cabecera ya dice «Perfil» con su flecha: no se repite el título.
+                        conTitulo = false,
                         extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
                     )
                     vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
@@ -239,22 +251,14 @@ private fun Cabecera(
         }
         if (!verPerfil) {
             Spacer(Modifier.width(12.dp))
-            // Letra de la tinta oscura de la piel sobre el ámbar del perfil: 7:1, se lee con luz de calle.
+            // El mismo avatar de toda la app (AvatarBT): letra oscura sobre el ámbar, 7:1; no se sale del círculo con letra grande.
             Box(
                 Modifier
                     .size(48.dp)
-                    .background(colorDePerfil(Perfil.TAQUILLA), CircleShape)
                     .clickable(role = Role.Button, onClickLabel = "Abrir perfil", onClick = onPerfil),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    iniciales,
-                    color = piel.sobreAcento,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = Fuentes.Texto,
-                    maxLines = 1,
-                )
+                AvatarBT(iniciales, colorDePerfil(Perfil.TAQUILLA), tamano = 48.dp, tamanoLetra = 18.sp)
             }
         }
     }
@@ -263,6 +267,8 @@ private fun Cabecera(
 @Composable
 private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -> Unit) {
     val piel = LocalPiel.current
+    // Con letra enorme las etiquetas no se cortan ni rebasan la barra: la letra de la navegación se acota a 1.3.
+    ConLetraAcotada {
     NavigationBar(containerColor = piel.superficie, contentColor = piel.tinta) {
         PestanaTaquilla.entries.forEach { p ->
             val activa = p == actual
@@ -295,12 +301,14 @@ private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -
             )
         }
     }
+    }
 }
 
 /** Riel lateral para el teléfono acostado y las tablets: las tres pestañas sin gastar alto. */
 @Composable
 private fun RielPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -> Unit) {
     val piel = LocalPiel.current
+    ConLetraAcotada {
     NavigationRail(containerColor = piel.superficie, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
         Spacer(Modifier.weight(1f))
         PestanaTaquilla.entries.forEach { p ->
@@ -331,6 +339,7 @@ private fun RielPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) ->
             )
         }
         Spacer(Modifier.weight(1f))
+    }
     }
 }
 

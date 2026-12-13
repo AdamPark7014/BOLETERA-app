@@ -55,6 +55,8 @@ sealed class ResultadoPuerta {
         val sinRed: Boolean = false,
         /** Sin señal, ¿se comprobó la firma del QR? Sí cuando la lista trae la clave del boleto (día del evento). */
         val firmaVerificada: Boolean = false,
+        /** Sin señal: cuándo se descargó la lista con la que se validó (ms). Se enseña como «lista de las 18:42». */
+        val listaMs: Long? = null,
     ) : ResultadoPuerta()
 
     /** El boleto NO pasa y se explica por qué, en palabras. */
@@ -419,8 +421,25 @@ class PuertaLocal(context: Context) {
         prefs.edit().putString("modo:$userId", modo.name).apply()
     }
 
-    /** Eliminar la cuenta: la función y el modo que tenía esta persona. */
+    /** La función elegida con su nombre: así se sabe cuál es aunque no haya señal para pedir la lista de funciones. */
+    fun funcionRecordada(userId: String): FuncionRecordada? = FuncionRecordada.deLinea(prefs.getString("funcion:$userId", null))
+
+    fun guardarFuncionRecordada(userId: String, funcion: FuncionRecordada?) {
+        prefs.edit().apply { if (funcion == null) remove("funcion:$userId") else putString("funcion:$userId", funcion.enLinea()) }.apply()
+    }
+
+    /** Las cifras de la sesión de esa función (escaneos, entradas, salidas, rechazos y el aforo conocido). */
+    fun contadores(userId: String, eventId: String): ContadoresPuerta =
+        ContadoresPuerta.deLinea(prefs.getString("cont:$userId:$eventId", null))
+
+    fun guardarContadores(userId: String, eventId: String, c: ContadoresPuerta) {
+        prefs.edit().putString("cont:$userId:$eventId", c.enLinea()).apply()
+    }
+
+    /** Eliminar la cuenta: la función, el modo y las cifras que tenía esta persona. */
     fun olvidar(userId: String) {
-        prefs.edit().remove("eventId:$userId").remove("modo:$userId").apply()
+        val editor = prefs.edit().remove("eventId:$userId").remove("modo:$userId").remove("funcion:$userId")
+        prefs.all.keys.filter { it.startsWith("cont:$userId:") }.forEach { editor.remove(it) }
+        editor.apply()
     }
 }

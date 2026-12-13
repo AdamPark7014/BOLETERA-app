@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -100,6 +101,9 @@ private fun descripcion(p: Perfil): String = when (p) {
     Perfil.PUERTA -> "Escanear boletos en el acceso"
 }
 
+/** Ancho máximo del perfil: la columna de filas no pasa de aquí y se centra. */
+private val ANCHO_MAXIMO_PERFIL = 640.dp
+
 /** Una cifra del encabezado del perfil: «12» / «Boletos vendidos». Cada perfil pasa las suyas (hasta tres). */
 data class CifraPerfil(val valor: String, val etiqueta: String)
 
@@ -156,6 +160,7 @@ fun PerfilEquipoScreen(
             .fillMaxSize()
             .background(piel.fondo)
             .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (conTitulo) {
             TopBarBT("Perfil")
@@ -163,7 +168,8 @@ fun PerfilEquipoScreen(
             Spacer(Modifier.height(Esp.M))
         }
 
-        Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen)) {
+        // En tableta y horizontal las filas no se estiran a 1,450 px: una columna centrada de ~640 dp (G1, G16).
+        Column(Modifier.widthIn(max = ANCHO_MAXIMO_PERFIL).fillMaxWidth().padding(horizontal = Esp.Margen)) {
             /* Encabezado, alineado a la izquierda. */
             Spacer(Modifier.height(Esp.M))
             // Avatar a la izquierda y los datos a su lado: el espacio de la derecha ya no queda vacío.

@@ -34,7 +34,13 @@ import mx.boletera.mobile.ui.LocalPiel
  * de sonido y vibración. Letra de 16 sp o más: se lee de pie.
  */
 @Composable
-fun ColumnScope.ExtraDePerfilEquipo(titulo: String, cifras: List<Pair<String, String>>) {
+fun ColumnScope.ExtraDePerfilEquipo(
+    titulo: String,
+    cifras: List<Pair<String, String>>,
+    /** Qué dice el interruptor de sonido: cada perfil lo explica con lo suyo (en la puerta no se cobra). */
+    detalleDeSonido: String = "Tonos al cobrar y al escanear",
+    detalleDeVibracion: String = "Un toque distinto por resultado",
+) {
     val piel = LocalPiel.current
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { AjustesDeEquipo.cargar(ctx) }
@@ -53,11 +59,11 @@ fun ColumnScope.ExtraDePerfilEquipo(titulo: String, cifras: List<Pair<String, St
     Column(
         Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Interruptor("Sonido", "Tonos al cobrar y al escanear", AjustesDeEquipo.sonido) {
+        Interruptor("Sonido", detalleDeSonido, AjustesDeEquipo.sonido) {
             AjustesDeEquipo.cambiarSonido(ctx, it)
             if (it) Retroalimentacion.sonar(ctx, Tono.TOQUE)
         }
-        Interruptor("Vibración", "Un toque distinto por resultado", AjustesDeEquipo.vibracion) {
+        Interruptor("Vibración", detalleDeVibracion, AjustesDeEquipo.vibracion) {
             AjustesDeEquipo.cambiarVibracion(ctx, it)
             if (it) Retroalimentacion.vibrar(ctx, longArrayOf(0, 60))
         }

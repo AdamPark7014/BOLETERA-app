@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -61,10 +62,14 @@ import mx.boletera.mobile.ui.admin.Esqueleto
 import mx.boletera.mobile.ui.admin.EstadoCarga
 import mx.boletera.mobile.ui.admin.EstadoError
 import mx.boletera.mobile.ui.admin.MiniaturaEvento
+import mx.boletera.mobile.ui.admin.ANCHO_MAXIMO_CONTENIDO_DP
 import mx.boletera.mobile.ui.admin.PullTodo
+import mx.boletera.mobile.ui.admin.RielEquipo
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.rememberCarga
 import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.ColumnaCentrada
+import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
@@ -117,7 +122,12 @@ private fun PromotorRaiz(
 ) {
     val piel = LocalPiel.current
     val promotor = remember(api) { PromotorApi(api) }
+    val configuracion = LocalConfiguration.current
+    // Tableta y teléfono acostado: riel a la izquierda (como el Admin) y contenido con tope de ancho, centrado (G1, G2).
+    val conRiel = usaRielEquipo(configuracion.screenWidthDp, configuracion.screenHeightDp)
     val alSinSesion = {
+        // 401: se anota quién era para que Entrar diga «Tu sesión venció» y no «Cerraste sesión».
+        session.marcarSesionVencida()
         session.logout()
         onSalir()
     }
@@ -155,10 +165,14 @@ private fun PromotorRaiz(
             }
         },
         bottomBar = {
-            BarraEquipo(visibles.map { destinos[it] }, visibles.indexOf(pestanaActual)) { pestana = visibles[it] }
+            if (!conRiel) BarraEquipo(visibles.map { destinos[it] }, visibles.indexOf(pestanaActual)) { pestana = visibles[it] }
         },
     ) { pad ->
-        Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+        Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+        if (conRiel) {
+            RielEquipo(visibles.map { destinos[it] }, visibles.indexOf(pestanaActual), { pestana = visibles[it] }, Modifier.fillMaxHeight())
+        }
+        Box(Modifier.weight(1f).fillMaxHeight()) {
             if (pestanaActual == PESTANA_PERFIL) {
                 PerfilEquipoScreen(
                     nombre = session.userName(),
@@ -181,7 +195,9 @@ private fun PromotorRaiz(
                     ),
                 )
             } else {
-                Column(Modifier.fillMaxSize().background(piel.fondo)) {
+                // El contenido no pasa de 720 dp y va centrado: en tableta ya no son botones y tarjetas de 1,450 px.
+                ColumnaCentrada(Modifier.background(piel.fondo), maximo = ANCHO_MAXIMO_CONTENIDO_DP.dp) {
+                Column(Modifier.fillMaxSize()) {
                     TopBarBT(
                         titulo = if (pestanaActual == PESTANA_ENTRADAS) "Entradas" else "Ventas",
                         subtitulo = saludo,
@@ -218,7 +234,9 @@ private fun PromotorRaiz(
                         }
                     }
                 }
+                }
             }
+        }
         }
     }
 }
@@ -232,6 +250,7 @@ private fun SinEventos(eventos: Carga<List<EventoLista>>, error: String?, nombre
     val piel = LocalPiel.current
     val contexto = LocalContext.current
     val scope = rememberCoroutineScope()
+    val apaisado = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     PullTodo(
         refrescando = eventos.refrescando,
         alJalar = { scope.launch { eventos.cargar(conIndicador = true) } },
@@ -248,39 +267,50 @@ private fun SinEventos(eventos: Carga<List<EventoLista>>, error: String?, nombre
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                IlustracionBoleto(Modifier.size(width = 208.dp, height = 144.dp))
-                Spacer(Modifier.height(Esp.L))
-                Cifra(
-                    if (error == null) "Aún no tienes eventos" else "No pudimos cargar tus eventos",
-                    28.sp,
-                    piel.tinta,
-                    maxLineas = 2,
-                    peso = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(Esp.S))
-                Texto(
-                    error ?: "Cuando el equipo de Black Ticket te dé acceso a uno, aquí verás sus ventas y sus entradas.",
-                    color = piel.tintaSuave,
-                    alineacion = TextAlign.Center,
-                )
-                Spacer(Modifier.height(Esp.L))
-                BotonBT("Actualizar", { scope.launch { eventos.cargar(conIndicador = true) } }, cargando = eventos.refrescando)
-                Spacer(Modifier.height(Esp.S))
-                BotonBT(
-                    "Escribir a Black Ticket",
-                    {
-                        val quien = listOfNotNull(nombre?.takeIf { it.isNotBlank() }, correo?.takeIf { it.isNotBlank() }).joinToString(" · ")
-                        escribirCorreo(
-                            contexto,
-                            CORREO_DE_SOPORTE,
-                            "Acceso de promotor a mis eventos",
-                            "Hola, entré a la app de promotor y todavía no veo ningún evento." +
-                                (if (quien.isNotBlank()) "\nMi cuenta: $quien" else "") +
-                                "\n¿Me pueden dar acceso?",
-                        )
-                    },
-                    estilo = EstiloBoton.Secundario,
-                )
+                val mensaje: @Composable (TextAlign) -> Unit = { alineacion ->
+                    Cifra(
+                        if (error == null) "Aún no tienes eventos" else "No pudimos cargar tus eventos",
+                        28.sp,
+                        piel.tinta,
+                        maxLineas = 2,
+                        peso = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(Esp.S))
+                    Texto(
+                        error ?: "Cuando el equipo de Black Ticket te dé acceso a uno, aquí verás sus ventas y sus entradas.",
+                        color = piel.tintaSuave,
+                        alineacion = alineacion,
+                    )
+                    Spacer(Modifier.height(Esp.L))
+                    BotonBT("Actualizar", { scope.launch { eventos.cargar(conIndicador = true) } }, cargando = eventos.refrescando)
+                    Spacer(Modifier.height(Esp.S))
+                    BotonBT(
+                        "Escribir a Black Ticket",
+                        {
+                            val quien = listOfNotNull(nombre?.takeIf { it.isNotBlank() }, correo?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                            escribirCorreo(
+                                contexto,
+                                CORREO_DE_SOPORTE,
+                                "Acceso de promotor a mis eventos",
+                                "Hola, entré a la app de promotor y todavía no veo ningún evento." +
+                                    (if (quien.isNotBlank()) "\nMi cuenta: $quien" else "") +
+                                    "\n¿Me pueden dar acceso?",
+                            )
+                        },
+                        estilo = EstiloBoton.Secundario,
+                    )
+                }
+                if (apaisado) {
+                    // Teléfono acostado: la ilustración al lado y los botones junto al texto, sin quedar bajo ninguna barra (G2).
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.L)) {
+                        IlustracionBoleto(Modifier.size(width = 168.dp, height = 116.dp))
+                        Column(Modifier.weight(1f)) { mensaje(TextAlign.Start) }
+                    }
+                } else {
+                    IlustracionBoleto(Modifier.size(width = 208.dp, height = 144.dp))
+                    Spacer(Modifier.height(Esp.L))
+                    mensaje(TextAlign.Center)
+                }
             }
         }
     }

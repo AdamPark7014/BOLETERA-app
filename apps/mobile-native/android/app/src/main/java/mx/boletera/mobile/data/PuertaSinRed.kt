@@ -282,6 +282,8 @@ class ValidadorLocal(
     private val eventId: String,
     private val lista: Map<String, EntradaManifiesto>,
     private val zoneId: String? = null,
+    /** Cuándo se descargó esta lista (ms): el PASE sin señal dice «lista de las 18:42». */
+    private val listaMs: Long? = null,
 ) {
     /** Último escaneo local de cada boleto (el que manda sobre el estado de la lista). */
     private val ultimo = HashMap<String, EscaneoLocal>()
@@ -378,6 +380,7 @@ class ValidadorLocal(
                             boletoSinDatos(qr.ticketId),
                             sinRed = true,
                             firmaVerificada = firmaVerificada,
+                            listaMs = listaMs,
                         ),
                         e,
                     )
@@ -398,7 +401,13 @@ class ValidadorLocal(
                     val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.SALIDA, zoneId)
                     ultimo[qr.ticketId] = e
                     ValidacionLocal(
-                        ResultadoPuerta.Pase(AccionPuerta.SALIDA, boletoSinDatos(qr.ticketId), sinRed = true, firmaVerificada = firmaVerificada),
+                        ResultadoPuerta.Pase(
+                            AccionPuerta.SALIDA,
+                            boletoSinDatos(qr.ticketId),
+                            sinRed = true,
+                            firmaVerificada = firmaVerificada,
+                            listaMs = listaMs,
+                        ),
                         e,
                     )
                 }
@@ -415,9 +424,9 @@ class ValidadorLocal(
         }
     }
 
-    /** Sin señal no hay nombre ni asiento: solo se sabe el id del boleto. */
+    /** Sin señal no hay nombre ni asiento: solo se sabe el id del boleto, escrito en el formato legible `BT-XXXXXX`. */
     private fun boletoSinDatos(ticketId: String) = PuertaBoleto(
-        codigo = ticketId.takeLast(8),
+        codigo = codigoLegible(ticketId),
         seccion = null,
         fila = null,
         asiento = null,

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comun.MedidasEquipo
 
 /*
  * Piezas de la taquilla. Vara de quiosco: letra mínima de 16 sp y botones de 64 dp o más,
@@ -254,7 +256,17 @@ internal fun Contador(
 
 /** Teclado numérico grande (fondo de caja, efectivo contado). Teclas: 0-9, punto y borrar. */
 @Composable
-internal fun TecladoNumerico(onTecla: (String) -> Unit, modifier: Modifier = Modifier, alturaTecla: Dp = AlturaBoton) {
+internal fun TecladoNumerico(
+    onTecla: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    alturaTecla: Dp = AlturaBoton,
+    /**
+     * `true`: las 4 filas se reparten el alto que da quien lo llama (el teclado nunca se sale de su espacio ni lo corta
+     * una barra fija); `alturaTecla` queda como mínimo. `false`: cada tecla mide al menos `alturaTecla`.
+     */
+    llenarAlto: Boolean = false,
+    separacion: Dp = 10.dp,
+) {
     val piel = LocalPiel.current
     val filas = listOf(
         listOf("1", "2", "3"),
@@ -262,20 +274,26 @@ internal fun TecladoNumerico(onTecla: (String) -> Unit, modifier: Modifier = Mod
         listOf("7", "8", "9"),
         listOf(".", "0", "⌫"),
     )
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // La letra de las teclas no pasa de 1.3 de escala: con letra enorme el número se saldría de su tecla de 56 dp.
+    val escala = LocalDensity.current.fontScale
+    val tamanoTecla = (30f * minOf(escala, MedidasEquipo.LETRA_TOPE) / escala).sp
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(separacion)) {
         filas.forEach { fila ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                (if (llenarAlto) Modifier.weight(1f) else Modifier).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(separacion),
+            ) {
                 fila.forEach { tecla ->
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = alturaTecla)
+                            .then(if (llenarAlto) Modifier.fillMaxHeight().heightIn(min = alturaTecla) else Modifier.heightIn(min = alturaTecla))
                             .background(piel.superficie, RoundedCornerShape(16.dp))
                             .border(1.dp, piel.borde, RoundedCornerShape(16.dp))
                             .clickable(role = Role.Button, onClickLabel = if (tecla == "⌫") "Borrar" else tecla) { onTecla(tecla) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Monto(tecla, tamano = 30.sp, color = piel.tinta)
+                        Monto(tecla, tamano = tamanoTecla, color = piel.tinta)
                     }
                 }
             }

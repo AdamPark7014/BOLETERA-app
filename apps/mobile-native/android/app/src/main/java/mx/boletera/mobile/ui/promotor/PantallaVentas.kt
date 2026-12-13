@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +51,7 @@ import mx.boletera.mobile.ui.compartirTexto
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Radio
 
 /** Cuántas zonas se ven sin abrir la lista completa. */
@@ -255,8 +257,10 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
     val contexto = LocalContext.current
     val scope = rememberCoroutineScope()
     var bajando by remember(r.id) { mutableStateOf(false) }
+    // Con letra grande dos botones de media pantalla cortan su texto: se apilan, cada uno de todo el ancho.
+    val apilados = LocalDensity.current.fontScale >= MedidasEquipo.LETRA_TOPE
 
-    Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + 4.dp), modifier = Modifier.fillMaxWidth()) {
+    val botonExcel: @Composable (Modifier) -> Unit = { modificador ->
         BotonBT(
             "Ventas en Excel",
             {
@@ -290,11 +294,13 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
                     }
                 }
             },
-            Modifier.weight(1f),
+            modificador,
             icono = Icons.Outlined.Download,
             cargando = bajando,
             anchoCompleto = false,
         )
+    }
+    val botonCompartir: @Composable (Modifier) -> Unit = { modificador ->
         BotonBT(
             "Compartir",
             {
@@ -304,10 +310,21 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
                     (if (slug != null) "\n" + eventShareUrl(BuildConfig.WEB_BASE_URL, slug) else "")
                 compartirTexto(contexto, r.titulo, texto)
             },
-            Modifier.weight(1f),
+            modificador,
             estilo = EstiloBoton.Secundario,
             icono = Icons.Outlined.Share,
             anchoCompleto = false,
         )
+    }
+    if (apilados) {
+        Column(verticalArrangement = Arrangement.spacedBy(Esp.S), modifier = Modifier.fillMaxWidth()) {
+            botonExcel(Modifier.fillMaxWidth())
+            botonCompartir(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + 4.dp), modifier = Modifier.fillMaxWidth()) {
+            botonExcel(Modifier.weight(1f))
+            botonCompartir(Modifier.weight(1f))
+        }
     }
 }

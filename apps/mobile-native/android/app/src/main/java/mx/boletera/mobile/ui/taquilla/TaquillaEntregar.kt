@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comun.ColumnaCentrada
+import mx.boletera.mobile.ui.comun.MedidasEquipo
 
 /** Entregar: buscar una orden (folio, correo o nombre) y marcarla como entregada. */
 @Composable
@@ -33,6 +35,8 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
     val foco = LocalFocusManager.current
     val puedeBuscar = vm.consulta.trim().length >= 2
 
+    // En tableta la búsqueda y la lista no se estiran de lado a lado: una columna centrada de 600 dp.
+    ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -135,6 +139,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                 }
             }
         }
+    }
     }
 
     vm.ordenPorEntregar?.let { orden -> HojaDeEntrega(vm, orden) }

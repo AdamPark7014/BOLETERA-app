@@ -79,6 +79,8 @@ import com.google.mlkit.vision.common.InputImage
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
+import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.ui.taquilla.AjustesDeEquipo
 import mx.boletera.mobile.ui.taquilla.AlturaBoton
@@ -146,10 +148,11 @@ internal fun EscanerScreen(
         return
     }
 
-    val color = when (vm.veredicto?.resultado) {
-        is ResultadoPuerta.Pase -> Color(0xFF4ADE80)
-        is ResultadoPuerta.Rechazo -> Color(0xFFFF6B6B)
-        is ResultadoPuerta.Aviso -> Color(0xFFFFB347)
+    // El marco usa el mismo tono que la hoja: un pase sin señal que no se pudo comprobar se ve ámbar, no verde.
+    val color = when (vm.veredicto?.resultado?.let(::tonoDeResultado)) {
+        TonoVeredicto.VERDE -> Color(0xFF4ADE80)
+        TonoVeredicto.ROJO -> Color(0xFFFF6B6B)
+        TonoVeredicto.AMBAR -> Color(0xFFFFB347)
         null -> Color.White
     }
     // Solo en la versión de pruebas: una pulsación larga sobre la ayuda muestra el campo de códigos de demostración.
@@ -182,6 +185,9 @@ internal fun EscanerScreen(
                 alineacion = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    // Con fondo oscuro: sobre una cámara clara el texto blanco no se perdía.
+                    .background(Color(0x99000000), RoundedCornerShape(12.dp))
                     .then(
                         if (BuildConfig.DEBUG) {
                             Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { demo = !demo }) }
@@ -189,7 +195,7 @@ internal fun EscanerScreen(
                             Modifier
                         },
                     )
-                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
             )
         }
 
@@ -229,9 +235,15 @@ internal fun EscanerScreen(
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
                         .padding(horizontal = 16.dp)
                         .padding(top = 8.dp, bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ControlesDeEscaner(vm, disp, linterna, tieneLinterna, { linterna = !linterna }, onHistorial, lateral = false, demo = demo)
+                    // En tableta los controles no se estiran a todo el ancho: una columna centrada de 600 dp (G16).
+                    Column(
+                        Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        ControlesDeEscaner(vm, disp, linterna, tieneLinterna, { linterna = !linterna }, onHistorial, lateral = false, demo = demo)
+                    }
                 }
             }
         }
@@ -275,16 +287,18 @@ private fun ControlesDeEscaner(
         )
     }
 
-    if (lateral || disp.letraGrande) {
-        InterruptorDeModo(vm, Modifier.fillMaxWidth())
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), content = botones)
-    } else {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InterruptorDeModo(vm, Modifier.weight(1f))
-            botones()
+    ConLetraAcotada {
+        if (lateral || disp.letraGrande) {
+            InterruptorDeModo(vm, Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), content = botones)
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InterruptorDeModo(vm, Modifier.weight(1f))
+                botones()
+            }
         }
+        if (BuildConfig.DEBUG && demo) CampoDeDemostracion(vm)
     }
-    if (BuildConfig.DEBUG && demo) CampoDeDemostracion(vm)
 }
 
 @Composable
@@ -401,7 +415,10 @@ private fun MarcoDeLectura(color: Color, libre: Rect, modifier: Modifier = Modif
     Canvas(modifier) {
         val zona = if (libre.width > 1f && libre.height > 1f) libre else Rect(0f, 0f, size.width, size.height)
         // Deja sitio al texto de ayuda de abajo: el cuadrado nunca lo tapa.
-        val lado = minOf(zona.width, zona.height - 56.dp.toPx()) * 0.82f
+        // Nunca pasa de 480 dp (en tableta el marco no se estira a todo el espacio) y siempre queda centrado.
+        val lado = (minOf(zona.width, zona.height - 56.dp.toPx()) * 0.82f)
+            .coerceAtMost(MedidasEquipo.ESCANER_MAX_DP.dp.toPx())
+            .coerceAtLeast(0f)
         val izquierda = zona.left + (zona.width - lado) / 2f
         val arriba = zona.top + (zona.height - 56.dp.toPx() - lado) / 2f + 4.dp.toPx()
         val radio = 28.dp.toPx()

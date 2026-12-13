@@ -7,6 +7,22 @@ import androidx.security.crypto.MasterKey
 import org.json.JSONObject
 import java.time.Instant
 
+/** Quién era la persona del equipo cuya sesión venció: con esto la pantalla de Entrar dice «Tu sesión venció». */
+data class SesionVencidaInfo(
+    val perfil: Perfil,
+    /** Su correo, para no volver a escribirlo; null si no se sabe. */
+    val correo: String?,
+    /** Entró con Google: en la pantalla de Entrar se le ofrece Google. */
+    val conGoogle: Boolean = false,
+)
+
+/** Lo que se le dice a quien venció en cada interfaz: qué se quedó guardado en el teléfono. Sin jerga. */
+fun textoDeSesionVencida(perfil: Perfil): String = when (perfil) {
+    Perfil.TAQUILLA -> "Entra de nuevo para seguir. Tu turno y tus ventas siguen guardados en este teléfono."
+    Perfil.PUERTA -> "Entra de nuevo para seguir. Lo que escaneaste sin señal sigue guardado y se envía al entrar."
+    else -> "Entra de nuevo para seguir donde te quedaste."
+}
+
 /**
  * Sesión del comprador (JWT), identidad de invitado y pase de fila por evento.
  * Todo cifrado: el token abre la cartera completa.
@@ -58,7 +74,39 @@ class SessionStore(context: Context) {
             .putString(KEY_USER_ID, userId)
             .putString(KEY_EMAIL, email)
             .putString(KEY_NAME, name)
+            .remove(KEY_VENCIDA_PERFIL).remove(KEY_VENCIDA_CORREO).remove(KEY_VENCIDA_GOOGLE)
             .apply()
+    }
+
+    /**
+     * El servidor dijo que la sesión ya no vale (401). Si era del equipo (taquilla, puerta, promotor, admin) se anota quién
+     * era (correo y perfil, nada secreto) ANTES de cerrar la sesión, para que la pantalla de Entrar diga «Tu sesión
+     * venció» y no «Cerraste sesión». El turno y la cola sin señal NO se tocan: viven aparte y siguen en el teléfono.
+     * Una sesión de comprador no se anota: su pantalla de Entrar es la de siempre.
+     */
+    fun marcarSesionVencida() {
+        val perfil = perfilActivo()
+        if (perfil == Perfil.COMPRADOR || !isLoggedIn()) return
+        prefs.edit()
+            .putString(KEY_VENCIDA_PERFIL, perfil.name)
+            .putString(KEY_VENCIDA_CORREO, userEmail().orEmpty())
+            .putBoolean(KEY_VENCIDA_GOOGLE, entroConGoogle())
+            .apply()
+    }
+
+    /** Quién era la persona del equipo cuya sesión venció; null si no hay nada que decir. */
+    fun sesionVencida(): SesionVencidaInfo? {
+        val perfil = prefs.getString(KEY_VENCIDA_PERFIL, null)
+            ?.let { runCatching { Perfil.valueOf(it) }.getOrNull() } ?: return null
+        return SesionVencidaInfo(
+            perfil = perfil,
+            correo = prefs.getString(KEY_VENCIDA_CORREO, null)?.takeIf { it.isNotBlank() },
+            conGoogle = prefs.getBoolean(KEY_VENCIDA_GOOGLE, false),
+        )
+    }
+
+    fun limpiarSesionVencida() {
+        prefs.edit().remove(KEY_VENCIDA_PERFIL).remove(KEY_VENCIDA_CORREO).remove(KEY_VENCIDA_GOOGLE).apply()
     }
 
     fun logout() {
@@ -188,7 +236,10 @@ class SessionStore(context: Context) {
         val raw = try {
             api.get("auth/me")
         } catch (e: ApiException) {
-            if (e.code == 401) logout()
+            if (e.code == 401) {
+                marcarSesionVencida()
+                logout()
+            }
             throw e
         }
         val u = JSONObject(raw)
@@ -199,7 +250,9 @@ class SessionStore(context: Context) {
         val o = JSONObject(raw)
         val token = o.getString("accessToken")
         val user = o.getJSONObject("user")
-        prefs.edit().putString(KEY_ACCESS, token).putString(KEY_METODO, metodo).remove(KEY_PERFIL).apply()
+        prefs.edit().putString(KEY_ACCESS, token).putString(KEY_METODO, metodo).remove(KEY_PERFIL)
+            .remove(KEY_VENCIDA_PERFIL).remove(KEY_VENCIDA_CORREO).remove(KEY_VENCIDA_GOOGLE)
+            .apply()
         guardarUsuario(user)
     }
 
@@ -234,6 +287,9 @@ class SessionStore(context: Context) {
         const val KEY_PERFIL = "perfilElegido"
         const val KEY_METODO = "metodoDeAcceso"
         const val KEY_BAJA = "cuentaEliminada"
+        const val KEY_VENCIDA_PERFIL = "sesionVencidaPerfil"
+        const val KEY_VENCIDA_CORREO = "sesionVencidaCorreo"
+        const val KEY_VENCIDA_GOOGLE = "sesionVencidaGoogle"
         const val METODO_CONTRASENA = "password"
         const val METODO_GOOGLE = "google"
     }

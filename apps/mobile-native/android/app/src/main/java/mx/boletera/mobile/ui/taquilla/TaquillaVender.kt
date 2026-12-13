@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comun.ColumnaCentrada
+import mx.boletera.mobile.ui.comun.MedidasEquipo
 
 /** Vender: zona, cantidad y cobro. Se acomoda según el aparato (ver `Disposicion`). */
 @Composable
@@ -111,6 +113,8 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
     } else {
         // Teléfono vertical: una columna que se desplaza y, abajo, la barra con cantidad, método y cobro.
         val controlesEnBarra = !disp.letraGrande
+        // Tableta vertical angosta (600–839 dp): la columna y la barra de cobro no se estiran, van centradas a 600 dp.
+        ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
         Column(Modifier.fillMaxSize()) {
             Column(
                 Modifier
@@ -141,6 +145,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                 Spacer(Modifier.height(8.dp))
             }
             BarraDeCobro(vm, enLinea, conControles = controlesEnBarra)
+        }
         }
     }
 

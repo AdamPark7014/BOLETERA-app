@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comun.ColumnaCentrada
+import mx.boletera.mobile.ui.comun.MedidasEquipo
 
 /**
  * Cobro: efectivo con cambio, tarjeta con referencia opcional, mixto (parte en efectivo, el resto con tarjeta)
@@ -294,12 +297,15 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit) {
     val piel = LocalPiel.current
     val disp = rememberDisposicion()
     val cobro = exito.cobro
+    // Las cifras grandes ya son enormes: con la letra del teléfono al 200 % no crecen más (no caben en una línea).
+    val escala = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    fun cifra(sp: Float) = (sp / escala).sp
     val encabezado: @Composable ColumnScope.() -> Unit = {
         Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = piel.exito, modifier = Modifier.size(if (disp.apaisado) 64.dp else 96.dp))
         Spacer(Modifier.height(4.dp))
-        Monto(if (exito.cortesia) "CORTESÍA" else "COBRADO", tamano = if (disp.apaisado) 36.sp else 48.sp, color = piel.exito)
+        Monto(if (exito.cortesia) "CORTESÍA" else "COBRADO", tamano = cifra(if (disp.apaisado) 36f else 48f), color = piel.exito)
         Texto("Folio", color = piel.tintaSuave)
-        Monto(cobro.folio.ifBlank { "—" }, tamano = 36.sp, color = piel.tinta)
+        Monto(cobro.folio.ifBlank { "—" }, tamano = cifra(36f), color = piel.tinta)
     }
     val detalle: @Composable ColumnScope.() -> Unit = {
         Column(
@@ -319,7 +325,7 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit) {
         if (exito.metodo == MetodoPago.EFECTIVO && exito.cambio != null && !exito.cortesia) {
             Spacer(Modifier.height(16.dp))
             Texto("Entrega de cambio", color = piel.tintaSuave)
-            Monto(dinero(exito.cambio), tamano = 56.sp, color = if (exito.cambio > 0) piel.acento else piel.tintaSuave)
+            Monto(dinero(exito.cambio), tamano = cifra(56f), color = if (exito.cambio > 0) piel.acento else piel.tintaSuave)
         }
         if (exito.totalCambioDistinto) {
             Spacer(Modifier.height(12.dp))
@@ -346,17 +352,19 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit) {
             }
         }
     } else {
-        Column(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                encabezado()
-                Spacer(Modifier.height(16.dp))
-                detalle()
-            }
-            Column(Modifier.fillMaxWidth().background(piel.superficie).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                BotonGrande("Nueva venta", onClick = onNueva, alto = AlturaBotonPrincipal)
+        ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    encabezado()
+                    Spacer(Modifier.height(16.dp))
+                    detalle()
+                }
+                Column(Modifier.fillMaxWidth().background(piel.superficie).padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    BotonGrande("Nueva venta", onClick = onNueva, alto = AlturaBotonPrincipal)
+                }
             }
         }
     }

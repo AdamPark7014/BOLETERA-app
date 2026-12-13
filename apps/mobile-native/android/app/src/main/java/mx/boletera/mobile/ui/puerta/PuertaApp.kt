@@ -32,9 +32,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +52,10 @@ import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.colorDePerfil
+import mx.boletera.mobile.ui.comun.AvatarBT
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
+import mx.boletera.mobile.ui.comun.MedidasEquipo
+import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.taquilla.AlturaBoton
 import mx.boletera.mobile.ui.taquilla.BotonContorno
 import mx.boletera.mobile.ui.taquilla.BotonGrande
@@ -109,7 +115,13 @@ fun PuertaApp(
     // también las borra: lo hace `SessionStore.logout`.)
     val alSalir: () -> Unit = { vm.salirDeLaPuerta(MotivoBorrado.CERRAR_SESION, onSalir) }
 
-    LaunchedEffect(vm.sesionVencida) { if (vm.sesionVencida) alSalir() }
+    // 401: se anota quién era para que Entrar diga «Tu sesión venció»; lo escaneado sin señal sigue en la cola del teléfono.
+    LaunchedEffect(vm.sesionVencida) {
+        if (vm.sesionVencida) {
+            session.marcarSesionVencida()
+            alSalir()
+        }
+    }
     LaunchedEffect(enLinea) { vm.cambioDeRed(enLinea) }
     BackHandler(enabled = verPerfil) { verPerfil = false }
 
@@ -128,7 +140,8 @@ fun PuertaApp(
 
     val hayFuncion = vm.eventoId != null
     val iniciales = iniciales(session.userName() ?: session.userEmail())
-    val usarRiel = disp.usarRiel
+    // Riel desde 600 dp o con el teléfono acostado (la misma regla del Admin y del Promotor).
+    val usarRiel = usaRielEquipo(disp.anchoDp, disp.altoDp) || disp.apaisado
     val mostrarNavegacion = hayFuncion && !verPerfil
 
     Box(Modifier.fillMaxSize()) {
@@ -147,7 +160,7 @@ fun PuertaApp(
                     val rol = session.userRole()
                     when {
                         verPerfil -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                            BarraSuperior("Perfil", enLinea, iniciales, atras = true, onPerfil = { verPerfil = false })
+                            BarraSuperior("Perfil", chipDe(vm, enLinea), iniciales, atras = true, onPerfil = { verPerfil = false })
                             PerfilEquipoScreen(
                                 nombre = session.userName(),
                                 correo = session.userEmail(),
@@ -157,7 +170,15 @@ fun PuertaApp(
                                 disponibles = perfilesDisponibles(rol),
                                 onCambiar = onCambiarPerfil,
                                 onSalir = alSalir,
-                                extra = { ExtraDePerfilEquipo("Esta sesión en la puerta", cifrasDeLaPuerta(vm)) },
+                                // El título «Perfil» ya lo dice la barra de arriba: no se repite.
+                                conTitulo = false,
+                                extra = {
+                                    ExtraDePerfilEquipo(
+                                        "Esta sesión en la puerta",
+                                        cifrasDeLaPuerta(vm, enLinea),
+                                        detalleDeSonido = "Un tono al escanear: pasa, rechazo o aviso",
+                                    )
+                                },
                             )
                         }
                         !hayFuncion -> ElegirFuncion(vm, enLinea, iniciales) { verPerfil = true }
@@ -170,7 +191,7 @@ fun PuertaApp(
                         }
                         pestana == PestanaPuerta.EN_VIVO -> Column(Modifier.fillMaxSize()) {
                             CabeceraDeFuncion(vm, enLinea, iniciales, onPerfil = { verPerfil = true }, onCambiarFuncion = { confirmarCambio = true })
-                            EnVivoScreen(vm)
+                            EnVivoScreen(vm, enLinea)
                         }
                         else -> Column(Modifier.fillMaxSize()) {
                             CabeceraDeFuncion(vm, enLinea, iniciales, onPerfil = { verPerfil = true }, onCambiarFuncion = { confirmarCambio = true })
@@ -188,7 +209,7 @@ fun PuertaApp(
                 visible = vm.veredicto,
                 onCerrar = vm::descartarVeredicto,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                alturaFraccion = if (disp.apaisado) 0.92f else 0.66f,
+                alturaFraccion = ReglasVeredicto.fraccionDeAlto(disp.apaisado, LocalDensity.current.fontScale),
             )
         }
     }
@@ -210,29 +231,43 @@ internal fun iniciales(nombre: String?): String =
     (nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
 
 /** Cifras de la sesión para el Perfil: función, escaneos y lo que queda por sincronizar. */
-private fun cifrasDeLaPuerta(vm: PuertaViewModel): List<Pair<String, String>> = buildList {
+private fun cifrasDeLaPuerta(vm: PuertaViewModel, enLinea: Boolean): List<Pair<String, String>> = buildList {
     vm.funcionActual()?.let { add("Función" to it.titulo) }
     add("Escaneos" to miles(vm.escaneos))
     add("Entradas" to miles(vm.entradas))
     add("Salidas" to miles(vm.salidas))
     add("Rechazos" to miles(vm.rechazos))
-    if (vm.pendientes > 0) add("Sin sincronizar" to miles(vm.pendientes))
+    // Mismo estado que dice el encabezado y En vivo: un solo origen (`estadoDeSincronizacion`).
+    add("Envío" to estadoDeSincronizacion(enLinea, vm.pendientes, vm.sincronizando))
+}
+
+/** El chip de señal del encabezado: «Sin señal · 3 por enviar». null cuando no hay nada que decir. */
+private fun chipDe(vm: PuertaViewModel, enLinea: Boolean): ChipSenal? =
+    chipDeSenal(enLinea, vm.pendientes, vm.sincronizando, vm.lista is EstadoLista.Lista)
+
+private fun colorDeTono(tono: TonoVeredicto): Color = when (tono) {
+    TonoVeredicto.VERDE -> ColorEscanear
+    TonoVeredicto.AMBAR -> AmbarSinSenal
+    TonoVeredicto.ROJO -> Color(0xFFFF8A80)
 }
 
 // ───────────────────────── Cabeceras ─────────────────────────
 
-/** Avatar de 48 dp con la letra oscura de la piel (la letra blanca sobre el verde no llegaba a 7:1). */
+/**
+ * Avatar de 48 dp: el mismo `AvatarBT` de toda la app (letra oscura sobre el verde claro, y la letra no crece con la
+ * del teléfono: «MA» cabe aun al 200 %).
+ */
 @Composable
 private fun BotonAvatar(iniciales: String, onClick: () -> Unit) {
     Box(
         Modifier
             .size(48.dp)
-            .background(Color(0xFF4ADE80), CircleShape)
             .border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+            .clip(CircleShape)
             .clickable(role = Role.Button, onClickLabel = "Abrir perfil", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(iniciales, color = Color(0xFF04210F), fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = Fuentes.Texto, maxLines = 1)
+        AvatarBT(iniciales, Color(0xFF4ADE80), tamano = 48.dp, tamanoLetra = 18.sp)
     }
 }
 
@@ -240,12 +275,13 @@ private fun BotonAvatar(iniciales: String, onClick: () -> Unit) {
 @Composable
 private fun BarraSuperior(
     titulo: String,
-    enLinea: Boolean,
+    chip: ChipSenal?,
     iniciales: String,
     atras: Boolean = false,
     onPerfil: () -> Unit,
 ) {
     val piel = LocalPiel.current
+    ConLetraAcotada {
     Row(
         Modifier.fillMaxWidth().background(piel.superficie).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -270,14 +306,15 @@ private fun BarraSuperior(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (!enLinea) {
+        if (chip != null) {
             Spacer(Modifier.width(8.dp))
-            Pastilla("Sin señal", AmbarSinSenal, conPunto = true)
+            Pastilla(chip.texto, colorDeTono(chip.tono), conPunto = true)
         }
         if (!atras) {
             Spacer(Modifier.width(12.dp))
             BotonAvatar(iniciales, onPerfil)
         }
+    }
     }
 }
 
@@ -288,16 +325,18 @@ private fun BarraSuperior(
 @Composable
 private fun CabeceraDeFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: String, onPerfil: () -> Unit, onCambiarFuncion: () -> Unit) {
     val piel = LocalPiel.current
-    Column(Modifier.fillMaxWidth().background(piel.superficie).statusBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FuncionElegida(vm, Modifier.weight(1f), onClick = onCambiarFuncion)
-            Spacer(Modifier.width(10.dp))
-            BotonAvatar(iniciales, onPerfil)
+    ConLetraAcotada {
+        Column(Modifier.fillMaxWidth().background(piel.superficie).statusBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FuncionElegida(vm, Modifier.weight(1f), onClick = onCambiarFuncion)
+                Spacer(Modifier.width(10.dp))
+                BotonAvatar(iniciales, onPerfil)
+            }
+            BandaSinRed(vm, enLinea)
         }
-        BandaSinRed(vm, enLinea)
     }
 }
 
@@ -306,6 +345,8 @@ private fun CabeceraDeFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: 
 private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, sobreCamara: Boolean = false, onClick: () -> Unit) {
     val piel = LocalPiel.current
     val funcion = vm.funcionActual()
+    // Con letra grande el nombre baja a dos renglones y se quitan fecha y sede: el nombre completo se lee (G15).
+    val escala = LocalDensity.current.fontScale
     Row(
         modifier
             .heightIn(min = 56.dp)
@@ -315,12 +356,18 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Texto(funcion?.titulo ?: "Función", peso = FontWeight.Bold, tamano = 17.sp, maxLineas = 1, color = Color.White)
+            Texto(
+                funcion?.titulo ?: "Elige una función",
+                peso = FontWeight.Bold,
+                tamano = 17.sp,
+                maxLineas = ReglasFuncion.lineasDeNombre(escala),
+                color = Color.White,
+            )
             val detalle = listOfNotNull(
                 fechaCorta(funcion?.inicio).takeIf { it.isNotBlank() },
                 funcion?.recinto,
             ).joinToString(" · ")
-            if (detalle.isNotBlank()) Texto(detalle, color = Color(0xFFD9DEE5), maxLineas = 1)
+            if (detalle.isNotBlank() && ReglasFuncion.conDetalle(escala)) Texto(detalle, color = Color(0xFFD9DEE5), maxLineas = 1)
         }
         Spacer(Modifier.width(6.dp))
         Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
@@ -338,17 +385,21 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
 @Composable
 private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
     val lista = vm.lista
-    val listaLista = lista is EstadoLista.Lista
+    val chip = chipDe(vm, enLinea)
     val (texto, color, icono) = when {
-        !enLinea && listaLista -> Triple("Sin señal · validando en el teléfono", AmbarSinSenal, Icons.Outlined.CloudOff)
-        !enLinea -> Triple("Sin señal y sin lista descargada: no se puede validar", Color(0xFFFF8A80), Icons.Outlined.CloudOff)
+        // Sin señal: el mismo texto del chip del encabezado («Sin señal · 3 por enviar»), no dos versiones.
+        !enLinea && chip != null -> Triple(
+            if (lista is EstadoLista.Lista) chip.texto else "${chip.texto}: no se puede validar",
+            colorDeTono(chip.tono),
+            Icons.Outlined.CloudOff,
+        )
         lista is EstadoLista.Descargando -> Triple(
             "Descargando la lista para trabajar sin señal… ${miles(lista.cargados)}",
             Color(0xFF7FC4FF),
             Icons.Outlined.CloudSync,
         )
-        vm.sincronizando -> Triple("Sincronizando ${miles(vm.pendientes)} escaneos…", Color(0xFF7FC4FF), Icons.Outlined.CloudSync)
-        vm.pendientes > 0 -> Triple("${miles(vm.pendientes)} escaneos sin señal por sincronizar", AmbarSinSenal, Icons.Outlined.CloudSync)
+        vm.sincronizando && chip != null -> Triple(chip.texto, Color(0xFF7FC4FF), Icons.Outlined.CloudSync)
+        vm.pendientes > 0 && chip != null -> Triple(chip.texto, colorDeTono(chip.tono), Icons.Outlined.CloudSync)
         vm.conflictos.isNotEmpty() -> Triple(
             "${vm.conflictos.size} ${if (vm.conflictos.size == 1) "boleto escaneado" else "boletos escaneados"} también en otra puerta",
             Color(0xFFFF8A80),
@@ -434,6 +485,7 @@ private fun AvisoDeClaves(texto: String) {
 /** Encima de la cámara, UNA fila: función, aforo dentro y avatar. Entrada/Salida bajó junto al pulgar. */
 @Composable
 private fun CabeceraDeCamara(vm: PuertaViewModel, enLinea: Boolean, iniciales: String, onPerfil: () -> Unit, onCambiarFuncion: () -> Unit) {
+    ConLetraAcotada {
     Column(Modifier.fillMaxWidth().statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -455,6 +507,7 @@ private fun CabeceraDeCamara(vm: PuertaViewModel, enLinea: Boolean, iniciales: S
             BotonAvatar(iniciales, onPerfil)
         }
         BandaSinRed(vm, enLinea)
+    }
     }
 }
 
@@ -498,6 +551,7 @@ internal fun InterruptorDeModo(vm: PuertaViewModel, modifier: Modifier = Modifie
 @Composable
 private fun BarraPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit) {
     val piel = LocalPiel.current
+    ConLetraAcotada {
     NavigationBar(containerColor = piel.superficie, contentColor = piel.tinta) {
         PestanaPuerta.entries.forEach { p ->
             val activa = p == actual
@@ -527,12 +581,14 @@ private fun BarraPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit
             )
         }
     }
+    }
 }
 
 /** Riel lateral: teléfono acostado y tablets. */
 @Composable
 private fun RielPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit) {
     val piel = LocalPiel.current
+    ConLetraAcotada {
     NavigationRail(containerColor = piel.superficie, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
         Spacer(Modifier.weight(1f))
         PestanaPuerta.entries.forEach { p ->
@@ -564,6 +620,7 @@ private fun RielPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit)
         }
         Spacer(Modifier.weight(1f))
     }
+    }
 }
 
 /** «¿Cambiar de función?»: cambiarla sin querer mientras hay fila no es poca cosa, así que se confirma. */
@@ -589,7 +646,7 @@ private fun HojaConfirmarCambio(titulo: String?, onCambiar: () -> Unit, onSeguir
 private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: String, onPerfil: () -> Unit) {
     val piel = LocalPiel.current
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        BarraSuperior("Puerta", enLinea, iniciales, onPerfil = onPerfil)
+        BarraSuperior("Puerta", chipDe(vm, enLinea), iniciales, onPerfil = onPerfil)
         when (val f = vm.funciones) {
             CargaPersonal.Cargando -> EstadoCargando(texto = "Cargando funciones…")
             is CargaPersonal.Falla -> EstadoError(f.error.mensaje, f.error.sinSenal, vm::cargarFunciones)
@@ -608,12 +665,13 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
                     val ordenadas = remember(f.datos) { ordenarFuncionesParaElegir(f.datos) }
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                         LazyColumn(
-                            Modifier.widthIn(max = 720.dp).fillMaxHeight(),
+                            Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp).fillMaxHeight(),
                             contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             item {
-                                Monto("¿QUÉ FUNCIÓN ESCANEAS?", tamano = 32.sp, color = piel.acento)
+                                // Puede ocupar dos renglones con letra grande: no se corta con «…».
+                                Texto("¿QUÉ FUNCIÓN ESCANEAS?", tamano = 28.sp, peso = FontWeight.Bold, color = piel.acento)
                                 Texto("Elígela una vez; la app la recuerda.", color = piel.tintaSuave)
                                 Spacer(Modifier.height(4.dp))
                             }

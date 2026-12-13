@@ -69,6 +69,12 @@ class PuertaViewModel(
     var modo by mutableStateOf(local.modo(userId))
         private set
 
+    /**
+     * La función elegida con su nombre, guardada en el teléfono: sin señal (o mientras baja la lista de funciones) la
+     * puerta sigue diciendo cuál es en vez de «Función». G8.
+     */
+    private var recordada by mutableStateOf(local.funcionRecordada(userId))
+
     // ── Escaneo ──
 
     var validando by mutableStateOf(false)
@@ -79,13 +85,17 @@ class PuertaViewModel(
     /** Los últimos 20 escaneos, el más nuevo primero: para revisar un veredicto que se pasó. */
     var historial by mutableStateOf<List<RegistroEscaneo>>(emptyList())
         private set
-    var escaneos by mutableIntStateOf(0)
+
+    // Las cifras de la sesión se leen del teléfono al abrir la función y se guardan con cada escaneo: girar la pantalla,
+    // cambiar de perfil o cerrar la app no las pierde, y hay un solo origen para Perfil, En vivo y la cabecera.
+    private val cifrasGuardadas = eventoId?.let { local.contadores(userId, it) } ?: ContadoresPuerta.Cero
+    var escaneos by mutableIntStateOf(cifrasGuardadas.escaneos)
         private set
-    var entradas by mutableIntStateOf(0)
+    var entradas by mutableIntStateOf(cifrasGuardadas.entradas)
         private set
-    var salidas by mutableIntStateOf(0)
+    var salidas by mutableIntStateOf(cifrasGuardadas.salidas)
         private set
-    var rechazos by mutableIntStateOf(0)
+    var rechazos by mutableIntStateOf(cifrasGuardadas.rechazos)
         private set
 
     // ── Sin señal ──
@@ -119,7 +129,7 @@ class PuertaViewModel(
         private set
 
     /** Aforo dentro: lo último del servidor, ajustado en el momento con cada entrada o salida. */
-    var dentro by mutableStateOf<Int?>(null)
+    var dentro by mutableStateOf<Int?>(cifrasGuardadas.dentro)
         private set
 
     // ── Buscar ──
@@ -160,7 +170,7 @@ class PuertaViewModel(
                 val lista = api.funciones()
                 funciones = CargaPersonal.Listo(lista)
                 // La función guardada pudo terminar o cambiarse de organización: si ya no está, se vuelve a elegir.
-                if (eventoId != null && lista.none { it.id == eventoId }) elegirFuncion(null)
+                if (eventoId != null && lista.none { it.id == eventoId }) elegirFuncion(null) else recordarFuncion()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -170,8 +180,35 @@ class PuertaViewModel(
         }
     }
 
+    /** La función elegida: de la lista que bajó o, si no hay (sin señal), la que el teléfono recuerda. */
     fun funcionActual(): PosFuncion? =
         (funciones as? CargaPersonal.Listo)?.datos?.firstOrNull { it.id == eventoId }
+            ?: recordada?.takeIf { it.id == eventoId }?.let { PosFuncion(it.id, it.titulo, it.inicio, it.recinto, emptyList(), emptyList()) }
+
+    /** Guarda el nombre de la función elegida para poder enseñarlo sin señal. */
+    private fun recordarFuncion() {
+        val f = (funciones as? CargaPersonal.Listo)?.datos?.firstOrNull { it.id == eventoId } ?: return
+        val r = FuncionRecordada(f.id, f.titulo, f.inicio, f.recinto)
+        if (r != recordada) {
+            recordada = r
+            local.guardarFuncionRecordada(userId, r)
+        }
+    }
+
+    /** Guarda las cifras de esta función: un solo lugar, el teléfono. */
+    private fun guardarCifras() {
+        val evento = eventoId ?: return
+        local.guardarContadores(userId, evento, ContadoresPuerta(escaneos, entradas, salidas, rechazos, dentro))
+    }
+
+    private fun cargarCifras(evento: String?) {
+        val c = evento?.let { local.contadores(userId, it) } ?: ContadoresPuerta.Cero
+        escaneos = c.escaneos
+        entradas = c.entradas
+        salidas = c.salidas
+        rechazos = c.rechazos
+        dentro = c.dentro
+    }
 
     fun elegirFuncion(id: String?) {
         val previa = eventoId
@@ -181,8 +218,18 @@ class PuertaViewModel(
         vigilante?.cancel()
         eventoId = id
         local.guardarEvento(userId, id)
+        if (id == null) {
+            recordada = null
+            local.guardarFuncionRecordada(userId, null)
+        } else {
+            recordarFuncion()
+        }
         enVivo = CargaPersonal.Cargando
-        dentro = null
+        // Cada función tiene sus cifras; las de la anterior se quedan guardadas con ella.
+        if (previa != id) {
+            cargarCifras(id)
+            historial = emptyList()
+        }
         busqueda = null
         consulta = ""
         veredicto = null
@@ -252,6 +299,9 @@ class PuertaViewModel(
         }
     }
 
+    /** Códigos que «demo:sinred» ya dejó pasar en esta sesión (solo versión de pruebas). */
+    private val demoSinRed = HashSet<String>()
+
     /** Solo en la versión de pruebas: «demo:pase», «demo:rechazo» y «demo:aviso» enseñan cada veredicto sin cámara. */
     fun leidoDeDemostracion(texto: String): Boolean {
         val t = texto.trim().lowercase()
@@ -269,11 +319,27 @@ class PuertaViewModel(
                 yaEntro = true,
             )
             "aviso" -> ResultadoPuerta.Aviso("SIN SEÑAL", "No se pudo validar el boleto. No se marcó. Vuelve a escanear.", TipoErrorPersonal.SIN_SENAL)
-            "sinred" -> ResultadoPuerta.Pase(
-                AccionPuerta.ENTRADA,
-                PuertaBoleto("cm4x9k2p7", null, null, null, null, null, null, null, null),
-                sinRed = true,
-            )
+            "sinred" -> {
+                // Igual que sin señal de verdad: el mismo boleto una segunda vez es «YA ENTRÓ», no otro PASE.
+                val codigo = codigoLegible("cm4x9k2p7")
+                if (!demoSinRed.add(codigo)) {
+                    ResultadoPuerta.Rechazo(
+                        "YA ENTRÓ",
+                        "Este boleto ya entró, en este teléfono.",
+                        "Posible reventa o copia. Habla con la persona o llama a supervisión.",
+                        codigo,
+                        yaEntro = true,
+                        sinRed = true,
+                    )
+                } else {
+                    ResultadoPuerta.Pase(
+                        AccionPuerta.ENTRADA,
+                        PuertaBoleto(codigo, null, null, null, null, null, null, null, null),
+                        sinRed = true,
+                        listaMs = System.currentTimeMillis() - 12 * 60_000L,
+                    )
+                }
+            }
             else -> return false
         }
         mostrar(r)
@@ -295,6 +361,7 @@ class PuertaViewModel(
         }
         if (r is ResultadoPuerta.Rechazo) rechazos++
         if (r !is ResultadoPuerta.Aviso) escaneos++
+        guardarCifras()
         val id = ++contadorVeredictos
         veredicto = VeredictoVisible(id, r)
         historial = (listOf(RegistroEscaneo(id, System.currentTimeMillis(), r)) + historial).take(ESCANEOS_EN_HISTORIAL)
@@ -329,6 +396,7 @@ class PuertaViewModel(
                 if (evento != eventoId) return@launch
                 enVivo = CargaPersonal.Listo(v)
                 dentro = v.dentro
+                guardarCifras()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -382,7 +450,7 @@ class PuertaViewModel(
         almacen.sanear(System.currentTimeMillis())
         val meta = almacen.meta()
         if (meta != null && meta.eventId == evento) {
-            val v = ValidadorLocal(evento, almacen.cargarLista())
+            val v = ValidadorLocal(evento, almacen.cargarLista(), listaMs = meta.descargadoMs)
             v.aplicar(almacen.registro())
             validador = v
             lista = EstadoLista.Lista(meta)
@@ -468,7 +536,7 @@ class PuertaViewModel(
                 almacen.reiniciarRegistro()
             }
             if (evento == eventoId) {
-                validador = ValidadorLocal(evento, entradas.associateBy { it.id })
+                validador = ValidadorLocal(evento, entradas.associateBy { it.id }, listaMs = meta.descargadoMs)
                 lista = EstadoLista.Lista(meta)
                 vigilarVencimiento(evento, meta)
             }

@@ -134,6 +134,7 @@ private fun RaizApp(initialIntent: Intent?) {
     val authUi by vm.authUi.collectAsState()
     val googleDisponible by vm.googleDisponible.collectAsState()
     val avisoContrasenaQuitada by vm.avisoContrasenaQuitada.collectAsState()
+    val vencida by vm.sesionVencida.collectAsState()
     var registrando by rememberSaveable { mutableStateOf(false) }
     // El selector de Google se dibuja sobre la Activity: la llamada sale de aquí (y se cancela si la pantalla se va),
     // no del ViewModel, que no debe guardar una Activity.
@@ -148,8 +149,9 @@ private fun RaizApp(initialIntent: Intent?) {
     LaunchedEffect(sesion.logueado) { if (sesion.logueado) vm.refrescarCuenta() }
 
     if (!sesion.logueado) {
-        TemaDePerfil(Perfil.COMPRADOR) {
-            if (registrando) {
+        // Si venció la sesión de una persona del equipo, Entrar usa la piel sobria de su interfaz y dice «Tu sesión venció».
+        TemaDePerfil(vencida?.perfil ?: Perfil.COMPRADOR) {
+            if (registrando && vencida == null) {
                 BackHandler { registrando = false }
                 RegistroScreen(
                     ui = authUi,
@@ -166,6 +168,7 @@ private fun RaizApp(initialIntent: Intent?) {
                     onCrearCuenta = { registrando = true; vm.limpiarAuth() },
                     googleDisponible = googleDisponible,
                     onGoogle = alGoogle,
+                    vencida = vencida,
                 )
             }
         }
@@ -761,6 +764,10 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     private val _authUi = MutableStateFlow(AuthUi())
     val authUi: StateFlow<AuthUi> = _authUi
 
+    /** La sesión de una persona del equipo venció: Entrar dice «Tu sesión venció» (G4). null = la pantalla de siempre. */
+    private val _sesionVencida = MutableStateFlow(if (session.isLoggedIn()) null else session.sesionVencida())
+    val sesionVencida: StateFlow<SesionVencidaInfo?> = _sesionVencida
+
     /**
      * «Continuar con Google» solo sale si la app trae su ID de cliente web (`-PGOOGLE_WEB_CLIENT_ID`) y mientras
      * el API no diga que Google no está configurado (503 `SOCIAL_LOGIN_NOT_CONFIGURED`).
@@ -920,6 +927,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
 
     private fun publicarSesion() {
         _sesion.value = SesionUi(session.isLoggedIn(), session.perfilActivo())
+        _sesionVencida.value = if (session.isLoggedIn()) null else session.sesionVencida()
     }
 
     fun limpiarAuth() { _authUi.value = AuthUi() }
@@ -1609,6 +1617,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         if (cuentaEliminada) {
             _cartera.value = EstadoCartera()
             _authUi.value = AuthUi(aviso = "Tu cuenta se eliminó.")
+        } else if (session.sesionVencida() != null) {
+            // Venció la sesión de una persona del equipo: la pantalla de Entrar lo dice con sus palabras (no «Cerraste sesión»).
+            _authUi.value = AuthUi()
         } else {
             _authUi.value = AuthUi(aviso = "Cerraste sesión. Tus boletos guardados siguen en el teléfono.")
         }

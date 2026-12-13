@@ -77,6 +77,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import mx.boletera.mobile.data.SesionVencidaInfo
+import mx.boletera.mobile.data.textoDeSesionVencida
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.letraGrande
@@ -299,13 +301,20 @@ fun LoginScreen(
     /** Hay ID de cliente de Google y el API lo acepta: se muestra «Continuar con Google». */
     googleDisponible: Boolean = false,
     onGoogle: () -> Unit = {},
+    /**
+     * La sesión de una persona del equipo venció (taquilla, puerta, promotor, admin): la pantalla lo dice («Tu sesión
+     * venció»), trae su correo, no ofrece «Crea tu cuenta» y avisa que su turno o su cola siguen en el teléfono. Sin
+     * esto es la pantalla de siempre del comprador.
+     */
+    vencida: SesionVencidaInfo? = null,
 ) {
     val piel = LocalPiel.current
     val foco = LocalFocusManager.current
     val teclado = LocalSoftwareKeyboardController.current
     val compacto = tecladoVisible()
     val grande = letraGrande()
-    var correo by rememberSaveable { mutableStateOf("") }
+    var correo by rememberSaveable { mutableStateOf(vencida?.correo.orEmpty()) }
+    val apoyo = if (vencida == null) "Entra para ver y mostrar tus boletos." else textoDeSesionVencida(vencida.perfil)
     var contrasena by rememberSaveable { mutableStateOf("") }
     var tocoCorreo by rememberSaveable { mutableStateOf(false) }
     var tocoClave by rememberSaveable { mutableStateOf(false) }
@@ -363,15 +372,20 @@ fun LoginScreen(
             Spacer(Modifier.height(Esp.L))
         }
         Text(
-            if (compacto) "Tu lugar te espera" else "Tu lugar\nte espera",
+            when {
+                vencida != null -> "Tu sesión venció"
+                compacto -> "Tu lugar te espera"
+                else -> "Tu lugar\nte espera"
+            },
             // Con letra grande el título deja de ser gigante: «te espera» a 96 sp no cabe en un teléfono.
-            style = if (compacto || grande) Tipo.Titulo else Tipo.Display,
+            style = if (compacto || grande || vencida != null) Tipo.Titulo else Tipo.Display,
             color = piel.tinta,
         )
     }
 
     val campos: @Composable () -> Unit = {
-        if (googleDisponible && !compacto) {
+        // El equipo que entra con contraseña no ve el botón de Google; el que entró con Google, sí.
+        if (googleDisponible && !compacto && (vencida == null || vencida.conGoogle)) {
             BloqueGoogle(ui) { foco.clearFocus(); uiOculto = null; avisoOlvide = null; onGoogle() }
         }
         CampoBT(
@@ -423,7 +437,8 @@ fun LoginScreen(
     val acciones: @Composable () -> Unit = {
         BotonBT("Entrar", onClick = { intentar() }, cargando = ui.busy)
         // Con el teclado arriba y el botón fijo, el enlace se esconde: ya no hay lugar y la persona está escribiendo.
-        if (!(compacto && botonFijo)) {
+        // Una persona del equipo con la sesión vencida ya tiene cuenta: no se le ofrece crear otra.
+        if (!(compacto && botonFijo) && vencida == null) {
             Spacer(Modifier.height(Esp.S))
             EnlaceCrearCuenta(onCrearCuenta)
         }
@@ -469,7 +484,7 @@ fun LoginScreen(
                             Column(Modifier.verticalScroll(rememberScrollState())) {
                                 marca()
                                 Spacer(Modifier.height(Esp.S))
-                                Text("Entra para ver y mostrar tus boletos.", style = Tipo.Cuerpo, color = piel.tintaSuave)
+                                Text(apoyo, style = Tipo.Cuerpo, color = piel.tintaSuave)
                             }
                         }
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -500,7 +515,7 @@ fun LoginScreen(
                         Spacer(Modifier.height(if (compacto) Esp.M else if (tableta) Esp.L else Esp.XXL))
                         marca()
                         Spacer(Modifier.height(Esp.S))
-                        ZonaMensaje("Entra para ver y mostrar tus boletos.", uiVisible, compacto, altoMin = Esp.XXL + Esp.L)
+                        ZonaMensaje(apoyo, uiVisible, compacto, altoMin = Esp.XXL + Esp.L)
                         Spacer(Modifier.height(Esp.M))
                         campos()
                     }

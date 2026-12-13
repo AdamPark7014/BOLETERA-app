@@ -18,6 +18,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Search
@@ -32,6 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -42,11 +46,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.data.*
+import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comun.ColumnaCentrada
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
+import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.taquilla.AlturaBoton
 import mx.boletera.mobile.ui.taquilla.AlturaBotonPrincipal
 import mx.boletera.mobile.ui.taquilla.BotonContorno
@@ -74,13 +83,27 @@ private val RojoDestello = Color(0xFFFF4D4D)
 private val AmbarDestello = Color(0xFFFFB347)
 
 /**
- * Cuánto dura el veredicto: un PASE 2.5 s (4 s si trae algo que revisar); un aviso 4 s.
- * Un RECHAZO NO se cierra solo: se queda hasta que la persona de la puerta lo toca, para que nunca se pase de largo.
+ * Cuánto dura el veredicto: un PASE 2.5 s (4 s si trae algo que revisar o se validó sin poder comprobar el código);
+ * un aviso 4 s. Un RECHAZO NO se cierra solo: se queda hasta que la persona de la puerta lo toca, para que nunca se
+ * pase de largo.
  */
 internal fun duracionDelVeredicto(r: ResultadoPuerta): Long? = when (r) {
-    is ResultadoPuerta.Pase -> if (!r.boleto.nota.isNullOrBlank()) 4000L else 2500L
+    is ResultadoPuerta.Pase -> if (!r.boleto.nota.isNullOrBlank() || (r.sinRed && !r.firmaVerificada)) 4000L else 2500L
     is ResultadoPuerta.Aviso -> 4000L
     is ResultadoPuerta.Rechazo -> null
+}
+
+/** El tono con el que se ve un resultado: un PASE sin poder comprobar el código NUNCA se ve verde completo. */
+internal fun tonoDeResultado(r: ResultadoPuerta): TonoVeredicto = when (r) {
+    is ResultadoPuerta.Pase -> presentacionDePase(r).tono
+    is ResultadoPuerta.Rechazo -> TonoVeredicto.ROJO
+    is ResultadoPuerta.Aviso -> TonoVeredicto.AMBAR
+}
+
+private fun colorDeSheet(t: TonoVeredicto): Color = when (t) {
+    TonoVeredicto.VERDE -> VerdePase
+    TonoVeredicto.AMBAR -> AmbarAviso
+    TonoVeredicto.ROJO -> RojoRechazo
 }
 
 /**
@@ -90,10 +113,10 @@ internal fun duracionDelVeredicto(r: ResultadoPuerta): Long? = when (r) {
 @Composable
 internal fun DestelloDeVeredicto(visible: VeredictoVisible?, modifier: Modifier = Modifier) {
     val alfa = remember { Animatable(0f) }
-    val color = when (visible?.resultado) {
-        is ResultadoPuerta.Pase -> VerdeDestello
-        is ResultadoPuerta.Rechazo -> RojoDestello
-        is ResultadoPuerta.Aviso -> AmbarDestello
+    val color = when (visible?.resultado?.let(::tonoDeResultado)) {
+        TonoVeredicto.VERDE -> VerdeDestello
+        TonoVeredicto.ROJO -> RojoDestello
+        TonoVeredicto.AMBAR -> AmbarDestello
         null -> Color.Transparent
     }
     LaunchedEffect(visible?.id) {
@@ -105,9 +128,13 @@ internal fun DestelloDeVeredicto(visible: VeredictoVisible?, modifier: Modifier 
 }
 
 /**
- * Hoja grande verde «Pase» (titular y lugar), roja con el motivo o ámbar con un aviso. El pase y el aviso se cierran
- * solos; el rechazo se queda hasta que se toca («Toca para cerrar»). Cada resultado suena y vibra distinto (ver el
- * ViewModel).
+ * Hoja grande verde «Pase», roja con el motivo o ámbar con un aviso (o con un pase sin señal que no se pudo comprobar).
+ * El pase y el aviso se cierran solos; el rechazo se queda hasta que se toca. Cada resultado suena y vibra distinto
+ * (ver el ViewModel).
+ *
+ * Tamaños: salen de `ReglasVeredicto.medidas` con el ancho y el alto reales de la hoja, así que en un teléfono, una
+ * tableta o un teléfono acostado la palabra llena el lugar sin salirse. La letra del teléfono se acota a 1.3 y la
+ * hoja se desplaza: con letra enorme nada queda fuera. Lo primero que se lee es la palabra y lo que hay que hacer.
  */
 @Composable
 internal fun VeredictoPuerta(
@@ -134,127 +161,195 @@ internal fun VeredictoPuerta(
         exit = slideOutVertically(targetOffsetY = { it }),
     ) {
         val v = ultimo ?: return@AnimatedVisibility
-        val (color, contenido) = when (val r = v.resultado) {
-            is ResultadoPuerta.Pase -> VerdePase to r
-            is ResultadoPuerta.Rechazo -> RojoRechazo to r
-            is ResultadoPuerta.Aviso -> AmbarAviso to r
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(alturaFraccion)
-                .background(color, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .clickable(role = Role.Button, onClickLabel = "Cerrar") { onCerrar(v.id) }
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            when (contenido) {
-                is ResultadoPuerta.Pase -> ContenidoDePase(contenido)
-                is ResultadoPuerta.Rechazo -> ContenidoDeRechazo(contenido)
-                is ResultadoPuerta.Aviso -> ContenidoDeAviso(contenido)
-            }
-            if (contenido is ResultadoPuerta.Rechazo) {
-                Spacer(Modifier.height(16.dp))
-                Texto("Toca para cerrar", color = Color.White, tamano = 18.sp, peso = FontWeight.SemiBold, alineacion = TextAlign.Center)
+        val tono = tonoDeResultado(v.resultado)
+        val color = colorDeSheet(tono)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val altoHoja = maxHeight * alturaFraccion
+            val medidas = ReglasVeredicto.medidas(maxWidth.value, altoHoja.value, palabraGrande(v.resultado))
+            ConLetraAcotada(ReglasVeredicto.LETRA_TOPE) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(altoHoja)
+                        .background(color, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                        .clickable(role = Role.Button, onClickLabel = "Cerrar") { onCerrar(v.id) }
+                        .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Column(
+                        Modifier.widthIn(max = medidas.anchoTextoDp.dp).fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        when (val r = v.resultado) {
+                            is ResultadoPuerta.Pase -> ContenidoDePase(r, medidas, conIcono = altoHoja >= 380.dp)
+                            is ResultadoPuerta.Rechazo -> ContenidoDeRechazo(r, medidas, conIcono = altoHoja >= 380.dp)
+                            is ResultadoPuerta.Aviso -> ContenidoDeAviso(r, medidas, conIcono = altoHoja >= 380.dp)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        // La hoja se cierra con un toque en cualquier parte, también el pase y el aviso (que se cierran solos).
+                        Texto("Toca para cerrar", color = Color.White.copy(alpha = 0.92f), tamano = 18.sp, peso = FontWeight.SemiBold, alineacion = TextAlign.Center)
+                    }
+                }
             }
         }
     }
 }
 
-/** El título grande se achica según su largo para que «REINGRESO» no se corte en un teléfono angosto. */
-private fun tamanoDeTitulo(titulo: String, maximo: Int): Int = when {
-    titulo.length <= 5 -> maximo
-    titulo.length <= 8 -> (maximo * 0.78f).toInt()
-    titulo.length <= 12 -> (maximo * 0.6f).toInt()
-    else -> (maximo * 0.46f).toInt()
+/** La palabra más larga del titular: de ella depende el tamaño (un titular de varias palabras baja de renglón). */
+private fun palabraGrande(r: ResultadoPuerta): String {
+    val titular = when (r) {
+        is ResultadoPuerta.Pase -> r.accion.titulo
+        is ResultadoPuerta.Rechazo -> r.titulo
+        is ResultadoPuerta.Aviso -> r.titulo
+    }
+    return titular.split(' ').maxByOrNull { it.length } ?: titular
 }
 
-/** «Sin señal · validado en el teléfono»: una franja que dice cómo se validó este boleto. */
+/**
+ * La palabra grande del veredicto. Su tamaño ya viene medido para el ancho de la hoja y no crece con la letra del
+ * teléfono (ya es enorme); un titular de varias palabras baja de renglón en vez de cortarse con «…».
+ */
 @Composable
-private fun FranjaSinRed(firmaVerificada: Boolean) {
-    Column(
-        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(14.dp)).padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Texto("Sin señal · validado en el teléfono", color = Color.White, peso = FontWeight.Bold, alineacion = TextAlign.Center)
-        // Con la clave del boleto (solo el día del evento) la firma del QR sí se comprueba sin señal.
+private fun PalabraGrande(texto: String, tamanoSp: Float) {
+    val escala = LocalDensity.current.fontScale
+    val tamano = (tamanoSp / escala).sp
+    Text(
+        texto,
+        color = Color.White,
+        fontSize = tamano,
+        lineHeight = tamano * 1.04f,
+        fontWeight = FontWeight.Bold,
+        fontFamily = Fuentes.Titulos,
+        textAlign = TextAlign.Center,
+        maxLines = 3,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** El ícono del veredicto: la forma también dice el resultado, no solo el color. */
+@Composable
+private fun IconoDeVeredicto(icono: ImageVector, tamano: Dp = 64.dp) {
+    Icon(icono, contentDescription = null, tint = Color.White, modifier = Modifier.size(tamano))
+    Spacer(Modifier.height(4.dp))
+}
+
+@Composable
+private fun ContenidoDePase(r: ResultadoPuerta.Pase, m: MedidasVeredicto, conIcono: Boolean) {
+    val b = r.boleto
+    val p = presentacionDePase(r)
+    val titularSp = m.titularSp.sp
+    if (conIcono) {
+        IconoDeVeredicto(if (p.tono == TonoVeredicto.AMBAR) Icons.Outlined.Warning else Icons.Outlined.Check)
+    }
+    PalabraGrande(p.palabra, m.palabraSp)
+    p.subpalabra?.let {
+        Spacer(Modifier.height(2.dp))
         Texto(
-            if (firmaVerificada) "Firma del QR comprobada." else "No se pudo comprobar la firma del QR sin señal.",
+            it,
             color = Color.White,
+            tamano = (m.titularSp * 0.9f).sp,
+            peso = FontWeight.Bold,
             alineacion = TextAlign.Center,
         )
     }
-}
-
-@Composable
-private fun ContenidoDePase(r: ResultadoPuerta.Pase) {
-    val b = r.boleto
-    Monto(r.accion.titulo, tamano = tamanoDeTitulo(r.accion.titulo, 88).sp, color = Color.White, alineacion = TextAlign.Center)
-    Spacer(Modifier.height(8.dp))
+    // Lo que hay que revisar va justo debajo de la palabra: es lo que cambia lo que hace la persona de la puerta.
+    if (!b.nota.isNullOrBlank()) {
+        Spacer(Modifier.height(12.dp))
+        Column(
+            Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.32f), RoundedCornerShape(16.dp)).padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Texto("Revisa antes de dejar pasar", color = Color.White, tamano = 16.sp, alineacion = TextAlign.Center)
+            Texto(b.nota, color = Color.White, tamano = (m.detalleSp * 0.95f).sp, peso = FontWeight.Bold, alineacion = TextAlign.Center)
+        }
+    }
+    Spacer(Modifier.height(10.dp))
     Texto(
         b.titular ?: if (r.sinRed) "Sin datos del titular (sin señal)" else "Sin nombre en el boleto",
         color = Color.White,
-        tamano = 30.sp,
+        tamano = titularSp,
         peso = FontWeight.Bold,
         alineacion = TextAlign.Center,
         maxLineas = 2,
     )
     if (!r.sinRed) {
         Spacer(Modifier.height(6.dp))
-        Texto(b.lugar, color = Color.White, tamano = 24.sp, alineacion = TextAlign.Center, maxLineas = 2)
-        b.tipo?.let { Texto(it, color = Color.White, tamano = 20.sp, alineacion = TextAlign.Center, maxLineas = 2) }
+        Texto(b.lugar, color = Color.White, tamano = (m.detalleSp * 1.05f).sp, alineacion = TextAlign.Center, maxLineas = 2)
+        b.tipo?.let { Texto(it, color = Color.White, tamano = (m.detalleSp * 0.9f).sp, alineacion = TextAlign.Center, maxLineas = 2) }
         b.funcion?.let { Texto(it, color = Color.White, tamano = 17.sp, alineacion = TextAlign.Center, maxLineas = 1) }
     } else {
-        Texto("Boleto ${b.codigo}", color = Color.White, tamano = 20.sp, alineacion = TextAlign.Center)
+        Texto(codigoLegible(b.codigo).let { if (it.isEmpty()) "Boleto" else "Boleto $it" }, color = Color.White, tamano = (m.detalleSp * 0.9f).sp, alineacion = TextAlign.Center)
     }
-    if (!b.nota.isNullOrBlank()) {
-        Spacer(Modifier.height(14.dp))
-        Column(
-            Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.32f), RoundedCornerShape(16.dp)).padding(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Texto("Revisa antes de dejar pasar", color = Color.White, tamano = 16.sp)
-            Texto(b.nota, color = Color.White, tamano = 21.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center)
-        }
-    }
-    if (r.sinRed) {
-        Spacer(Modifier.height(14.dp))
-        FranjaSinRed(r.firmaVerificada)
+    // Sin señal: qué se hizo y qué sigue, con palabras de la puerta (sin «firma del QR»).
+    p.explicacion?.let {
+        Spacer(Modifier.height(12.dp))
+        Texto(
+            it,
+            color = Color.White,
+            tamano = (m.detalleSp * 0.85f).coerceAtLeast(17f).sp,
+            peso = FontWeight.SemiBold,
+            alineacion = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.30f), RoundedCornerShape(14.dp)).padding(12.dp),
+        )
     }
 }
 
 @Composable
-private fun ContenidoDeRechazo(r: ResultadoPuerta.Rechazo) {
-    Monto(r.titulo, tamano = tamanoDeTitulo(r.titulo, 56).sp, color = Color.White, alineacion = TextAlign.Center)
-    Spacer(Modifier.height(12.dp))
-    Texto(r.detalle, color = Color.White, tamano = 26.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center)
+private fun ContenidoDeRechazo(r: ResultadoPuerta.Rechazo, m: MedidasVeredicto, conIcono: Boolean) {
+    if (conIcono) IconoDeVeredicto(Icons.Outlined.Close)
+    PalabraGrande(r.titulo, m.palabraSp)
+    Spacer(Modifier.height(10.dp))
+    Texto(r.detalle, color = Color.White, tamano = (m.titularSp * 0.9f).sp, peso = FontWeight.Bold, alineacion = TextAlign.Center)
     r.consejo?.let {
-        Spacer(Modifier.height(12.dp))
-        Texto(it, color = Color.White, tamano = 19.sp, alineacion = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        Texto(it, color = Color.White, tamano = (m.detalleSp * 0.85f).coerceAtLeast(17f).sp, alineacion = TextAlign.Center)
     }
     r.codigo?.let {
-        Spacer(Modifier.height(10.dp))
-        Texto("Boleto $it", color = Color.White, tamano = 16.sp)
+        Spacer(Modifier.height(8.dp))
+        Texto("Boleto ${codigoLegible(it)}", color = Color.White, tamano = 17.sp, alineacion = TextAlign.Center)
     }
     if (r.sinRed) {
-        Spacer(Modifier.height(14.dp))
-        FranjaSinRed(firmaVerificada = false)
+        Spacer(Modifier.height(10.dp))
+        Texto(
+            "Sin señal: se revisó con la lista del teléfono.",
+            color = Color.White,
+            tamano = 17.sp,
+            alineacion = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.30f), RoundedCornerShape(14.dp)).padding(10.dp),
+        )
     }
 }
 
+/**
+ * Un aviso no es del boleto: el titular tiene el mismo tamaño que los demás veredictos, abajo va en grande lo que hay
+ * que hacer («REPITE EL ESCANEO») y luego la explicación con palabras claras.
+ */
 @Composable
-private fun ContenidoDeAviso(r: ResultadoPuerta.Aviso) {
-    Monto(r.titulo, tamano = tamanoDeTitulo(r.titulo, 48).sp, color = Color.White, alineacion = TextAlign.Center)
+private fun ContenidoDeAviso(r: ResultadoPuerta.Aviso, m: MedidasVeredicto, conIcono: Boolean) {
+    if (conIcono) IconoDeVeredicto(Icons.Outlined.Warning)
+    PalabraGrande(r.titulo, m.palabraSp)
     Spacer(Modifier.height(12.dp))
-    Texto(r.detalle, color = Color.White, tamano = 24.sp, peso = FontWeight.SemiBold, alineacion = TextAlign.Center)
+    Texto(
+        accionDeAviso(r.tipo),
+        color = Color.White,
+        tamano = m.titularSp.sp,
+        peso = FontWeight.Bold,
+        alineacion = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.32f), RoundedCornerShape(16.dp)).padding(12.dp),
+    )
+    Spacer(Modifier.height(10.dp))
+    Texto(r.detalle, color = Color.White, tamano = (m.detalleSp * 0.95f).sp, peso = FontWeight.SemiBold, alineacion = TextAlign.Center)
 }
 
 // ───────────────────────── Historial de escaneos ─────────────────────────
 
-/** Los últimos 20 escaneos: hora, resultado y de quién era. Sirve para revisar un veredicto que se pasó de largo. */
+/**
+ * Los últimos 20 escaneos: hora (la del teléfono; con fecha si fue otro día), resultado, de quién era, la zona y el
+ * código con un solo formato. Sirve para revisar un veredicto que se pasó de largo.
+ */
 @Composable
 internal fun HojaDeHistorial(vm: PuertaViewModel, onCerrar: () -> Unit) {
     val piel = LocalPiel.current
@@ -263,15 +358,13 @@ internal fun HojaDeHistorial(vm: PuertaViewModel, onCerrar: () -> Unit) {
         if (vm.historial.isEmpty()) {
             Texto("Todavía no has escaneado nada en esta sesión.", color = piel.tintaSuave, modifier = Modifier.padding(bottom = 12.dp))
         }
+        val ahora = System.currentTimeMillis()
         vm.historial.forEach { r ->
-            val (color, titulo, detalle) = when (val x = r.resultado) {
-                is ResultadoPuerta.Pase -> Triple(
-                    piel.acento,
-                    x.accion.titulo,
-                    x.boleto.titular ?: if (x.sinRed) "Boleto ${x.boleto.codigo} · sin señal" else x.boleto.lugar,
-                )
-                is ResultadoPuerta.Rechazo -> Triple(Color(0xFFFF8A80), x.titulo, x.detalle)
-                is ResultadoPuerta.Aviso -> Triple(Color(0xFFFFB347), x.titulo, x.detalle)
+            val renglon = renglonDeHistorial(r.resultado)
+            val color = when (renglon.tono) {
+                TonoVeredicto.VERDE -> piel.acento
+                TonoVeredicto.AMBAR -> Color(0xFFFFB347)
+                TonoVeredicto.ROJO -> Color(0xFFFF8A80)
             }
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 6.dp).heightIn(min = 56.dp),
@@ -280,11 +373,12 @@ internal fun HojaDeHistorial(vm: PuertaViewModel, onCerrar: () -> Unit) {
                 Box(Modifier.size(14.dp).background(color, androidx.compose.foundation.shape.CircleShape))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Texto(titulo, peso = FontWeight.Bold, maxLineas = 1, color = color)
-                    Texto(detalle, color = piel.tintaSuave, maxLineas = 2)
+                    Texto(renglon.titulo, peso = FontWeight.Bold, maxLineas = 2, color = color)
+                    Texto(renglon.principal, color = piel.tinta, maxLineas = 2)
+                    renglon.apoyo?.let { Texto(it, color = piel.tintaSuave, maxLineas = 2) }
                 }
                 Spacer(Modifier.width(8.dp))
-                Texto(horaCorta(isoDeMs(r.ms)), color = piel.tinta, maxLineas = 1)
+                Texto(horaDeHistorial(r.ms, ahora), color = piel.tinta, maxLineas = 2, alineacion = TextAlign.End)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -295,11 +389,16 @@ internal fun HojaDeHistorial(vm: PuertaViewModel, onCerrar: () -> Unit) {
 // ───────────────────────── En vivo ─────────────────────────
 
 @Composable
-internal fun EnVivoScreen(vm: PuertaViewModel) {
+internal fun EnVivoScreen(vm: PuertaViewModel, enLinea: Boolean) {
     when (val r = vm.enVivo) {
         CargaPersonal.Cargando -> EstadoCargando(texto = "Cargando el conteo…")
         is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::refrescarEnVivo)
-        is CargaPersonal.Listo -> ConteoEnVivo(r.datos, dentroAhora = vm.dentro ?: r.datos.dentro)
+        is CargaPersonal.Listo -> ConteoEnVivo(
+            r.datos,
+            dentroAhora = vm.dentro ?: r.datos.dentro,
+            estadoDeEnvio = estadoDeSincronizacion(enLinea, vm.pendientes, vm.sincronizando),
+            chip = chipDeSenal(enLinea, vm.pendientes, vm.sincronizando, vm.lista is EstadoLista.Lista),
+        )
     }
 }
 
@@ -308,22 +407,32 @@ internal fun EnVivoScreen(vm: PuertaViewModel) {
  * entrar, ámbar = salidas. Las cifras llevan coma de millar (12,345).
  */
 @Composable
-private fun ConteoEnVivo(v: PuertaEnVivo, dentroAhora: Int) {
+private fun ConteoEnVivo(v: PuertaEnVivo, dentroAhora: Int, estadoDeEnvio: String, chip: ChipSenal?) {
     val piel = LocalPiel.current
     val verde = piel.acento
     val azul = Color(0xFF7FC4FF)
     val ambar = Color(0xFFF2B54A)
     val avance = if (v.esperados > 0) (v.entraron.toFloat() / v.esperados).coerceIn(0f, 1f) else 0f
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
     Column(
-        Modifier.widthIn(max = 720.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
+        // El mismo estado de envío que el encabezado y el Perfil: «Sin señal · 3 por enviar» / «Todo enviado».
+        Texto(
+            chip?.texto ?: estadoDeEnvio,
+            color = if (chip == null) piel.tintaSuave else Color(0xFFFFB347),
+            peso = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        if (chip != null) {
+            Texto(estadoDeEnvio, color = piel.tintaSuave, modifier = Modifier.padding(bottom = 8.dp))
+        }
         Column(
             Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Texto("Dentro ahora", color = piel.tintaSuave, tamano = 18.sp)
-            Monto(miles(dentroAhora), tamano = 96.sp, color = verde)
+            Monto(miles(dentroAhora), tamano = 80.sp, color = verde)
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().height(14.dp).background(piel.borde, RoundedCornerShape(7.dp))) {
                 Box(Modifier.fillMaxWidth(avance).fillMaxHeight().background(verde, RoundedCornerShape(7.dp)))
@@ -333,9 +442,12 @@ private fun ConteoEnVivo(v: PuertaEnVivo, dentroAhora: Int) {
         }
 
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Dato("Faltan por entrar", miles(v.faltan), azul, Modifier.weight(1f))
-            Dato("Han salido", miles(v.salieron), ambar, Modifier.weight(1f))
+        // Con letra grande las cifras se acotan: «12,345» no cabe en media pantalla a 200 %.
+        ConLetraAcotada {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Dato("Faltan por entrar", miles(v.faltan), azul, Modifier.weight(1f))
+                Dato("Han salido", miles(v.salieron), ambar, Modifier.weight(1f))
+            }
         }
         Spacer(Modifier.height(12.dp))
 
@@ -368,7 +480,7 @@ private fun Dato(etiqueta: String, valor: String, color: Color, modifier: Modifi
         modifier.background(piel.superficie, RoundedCornerShape(20.dp)).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Monto(valor, tamano = 44.sp, color = color)
+        Monto(valor, tamano = 36.sp, color = color)
         Texto(etiqueta, color = piel.tintaSuave, alineacion = TextAlign.Center)
     }
 }
@@ -397,6 +509,7 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
     val ambar = Color(0xFFF2B54A)
     val puedeBuscar = vm.consulta.trim().length >= 2
 
+    ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             InterruptorDeModo(vm, Modifier.fillMaxWidth(), sobreCamara = false)
@@ -468,6 +581,7 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
             }
         }
     }
+    }
 
     vm.porAdmitir?.let { b -> HojaDeAdmision(vm, b) }
 }
@@ -498,7 +612,7 @@ private fun TarjetaDeBoleto(b: PuertaBoletoBuscado, modo: ModoPuerta, onElegir: 
         }
         Spacer(Modifier.height(4.dp))
         Texto(listOfNotNull(b.tipo, b.lugar).joinToString(" · "), color = piel.tintaSuave, maxLineas = 2)
-        Texto("Código ${b.codigo}", color = piel.tintaSuave, maxLineas = 1)
+        Texto("Código ${codigoLegible(b.codigo)}", color = piel.tintaSuave, maxLineas = 1)
         if (!b.nota.isNullOrBlank()) Texto("Revisa: ${b.nota}", color = Color(0xFFFFB347), modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(12.dp))
         if (puede) {
