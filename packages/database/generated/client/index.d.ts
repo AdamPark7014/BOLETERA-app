@@ -177,6 +177,22 @@ export type Refund = $Result.DefaultSelection<Prisma.$RefundPayload>
  */
 export type User = $Result.DefaultSelection<Prisma.$UserPayload>
 /**
+ * Model UserIdentity
+ * Cuenta externa ligada a un usuario: Entrar con Google o con Apple desde las apps.
+ * `subject` es el `sub` firmado por el proveedor (no cambia aunque cambie el correo).
+ * Una cuenta eliminada pierde sus filas aquí, así que ese Google/Apple vuelve a ser un alta nueva.
+ */
+export type UserIdentity = $Result.DefaultSelection<Prisma.$UserIdentityPayload>
+/**
+ * Model SocialAuthProof
+ * Pruebas de un solo uso de Entrar con Google/Apple, compartidas entre réplicas del API.
+ * - `nonce`: lo emite `POST /auth/social/nonce`; se borra al usarlo y caduca a los 10 min.
+ * - `token`: huella del ID token (o su `jti`) ya aceptado, guardada hasta su `exp`, para que
+ * un token interceptado no se pueda presentar dos veces.
+ * `key` es siempre un SHA-256 en hexadecimal: la tabla no guarda nonces ni tokens en claro.
+ */
+export type SocialAuthProof = $Result.DefaultSelection<Prisma.$SocialAuthProofPayload>
+/**
  * Model Permission
  * 
  */
@@ -1412,6 +1428,26 @@ export class PrismaClient<
   get user(): Prisma.UserDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.userIdentity`: Exposes CRUD operations for the **UserIdentity** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more UserIdentities
+    * const userIdentities = await prisma.userIdentity.findMany()
+    * ```
+    */
+  get userIdentity(): Prisma.UserIdentityDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.socialAuthProof`: Exposes CRUD operations for the **SocialAuthProof** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more SocialAuthProofs
+    * const socialAuthProofs = await prisma.socialAuthProof.findMany()
+    * ```
+    */
+  get socialAuthProof(): Prisma.SocialAuthProofDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.permission`: Exposes CRUD operations for the **Permission** model.
     * Example usage:
     * ```ts
@@ -2231,6 +2267,8 @@ export namespace Prisma {
     Payment: 'Payment',
     Refund: 'Refund',
     User: 'User',
+    UserIdentity: 'UserIdentity',
+    SocialAuthProof: 'SocialAuthProof',
     Permission: 'Permission',
     RolePermission: 'RolePermission',
     UserPermission: 'UserPermission',
@@ -2284,7 +2322,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess"
+      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -4505,6 +4543,154 @@ export namespace Prisma {
           count: {
             args: Prisma.UserCountArgs<ExtArgs>
             result: $Utils.Optional<UserCountAggregateOutputType> | number
+          }
+        }
+      }
+      UserIdentity: {
+        payload: Prisma.$UserIdentityPayload<ExtArgs>
+        fields: Prisma.UserIdentityFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.UserIdentityFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.UserIdentityFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload>
+          }
+          findFirst: {
+            args: Prisma.UserIdentityFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.UserIdentityFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload>
+          }
+          findMany: {
+            args: Prisma.UserIdentityFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload>[]
+          }
+          create: {
+            args: Prisma.UserIdentityCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload>
+          }
+          createMany: {
+            args: Prisma.UserIdentityCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.UserIdentityCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload>[]
+          }
+          delete: {
+            args: Prisma.UserIdentityDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload>
+          }
+          update: {
+            args: Prisma.UserIdentityUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload>
+          }
+          deleteMany: {
+            args: Prisma.UserIdentityDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.UserIdentityUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.UserIdentityUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload>[]
+          }
+          upsert: {
+            args: Prisma.UserIdentityUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserIdentityPayload>
+          }
+          aggregate: {
+            args: Prisma.UserIdentityAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateUserIdentity>
+          }
+          groupBy: {
+            args: Prisma.UserIdentityGroupByArgs<ExtArgs>
+            result: $Utils.Optional<UserIdentityGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.UserIdentityCountArgs<ExtArgs>
+            result: $Utils.Optional<UserIdentityCountAggregateOutputType> | number
+          }
+        }
+      }
+      SocialAuthProof: {
+        payload: Prisma.$SocialAuthProofPayload<ExtArgs>
+        fields: Prisma.SocialAuthProofFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.SocialAuthProofFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.SocialAuthProofFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload>
+          }
+          findFirst: {
+            args: Prisma.SocialAuthProofFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.SocialAuthProofFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload>
+          }
+          findMany: {
+            args: Prisma.SocialAuthProofFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload>[]
+          }
+          create: {
+            args: Prisma.SocialAuthProofCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload>
+          }
+          createMany: {
+            args: Prisma.SocialAuthProofCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.SocialAuthProofCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload>[]
+          }
+          delete: {
+            args: Prisma.SocialAuthProofDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload>
+          }
+          update: {
+            args: Prisma.SocialAuthProofUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload>
+          }
+          deleteMany: {
+            args: Prisma.SocialAuthProofDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.SocialAuthProofUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.SocialAuthProofUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload>[]
+          }
+          upsert: {
+            args: Prisma.SocialAuthProofUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialAuthProofPayload>
+          }
+          aggregate: {
+            args: Prisma.SocialAuthProofAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateSocialAuthProof>
+          }
+          groupBy: {
+            args: Prisma.SocialAuthProofGroupByArgs<ExtArgs>
+            result: $Utils.Optional<SocialAuthProofGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.SocialAuthProofCountArgs<ExtArgs>
+            result: $Utils.Optional<SocialAuthProofCountAggregateOutputType> | number
           }
         }
       }
@@ -7224,6 +7410,8 @@ export namespace Prisma {
     payment?: PaymentOmit
     refund?: RefundOmit
     user?: UserOmit
+    userIdentity?: UserIdentityOmit
+    socialAuthProof?: SocialAuthProofOmit
     permission?: PermissionOmit
     rolePermission?: RolePermissionOmit
     userPermission?: UserPermissionOmit
@@ -8256,6 +8444,7 @@ export namespace Prisma {
     sessions: number
     userPermissions: number
     promoterAccess: number
+    identities: number
     memberships: number
     membershipCheckouts: number
   }
@@ -8268,6 +8457,7 @@ export namespace Prisma {
     sessions?: boolean | UserCountOutputTypeCountSessionsArgs
     userPermissions?: boolean | UserCountOutputTypeCountUserPermissionsArgs
     promoterAccess?: boolean | UserCountOutputTypeCountPromoterAccessArgs
+    identities?: boolean | UserCountOutputTypeCountIdentitiesArgs
     memberships?: boolean | UserCountOutputTypeCountMembershipsArgs
     membershipCheckouts?: boolean | UserCountOutputTypeCountMembershipCheckoutsArgs
   }
@@ -8330,6 +8520,13 @@ export namespace Prisma {
    */
   export type UserCountOutputTypeCountPromoterAccessArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: EventPromoterAccessWhereInput
+  }
+
+  /**
+   * UserCountOutputType without action
+   */
+  export type UserCountOutputTypeCountIdentitiesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: UserIdentityWhereInput
   }
 
   /**
@@ -46342,6 +46539,7 @@ export namespace Prisma {
     sessions?: boolean | User$sessionsArgs<ExtArgs>
     userPermissions?: boolean | User$userPermissionsArgs<ExtArgs>
     promoterAccess?: boolean | User$promoterAccessArgs<ExtArgs>
+    identities?: boolean | User$identitiesArgs<ExtArgs>
     memberships?: boolean | User$membershipsArgs<ExtArgs>
     membershipCheckouts?: boolean | User$membershipCheckoutsArgs<ExtArgs>
     _count?: boolean | UserCountOutputTypeDefaultArgs<ExtArgs>
@@ -46441,6 +46639,7 @@ export namespace Prisma {
     sessions?: boolean | User$sessionsArgs<ExtArgs>
     userPermissions?: boolean | User$userPermissionsArgs<ExtArgs>
     promoterAccess?: boolean | User$promoterAccessArgs<ExtArgs>
+    identities?: boolean | User$identitiesArgs<ExtArgs>
     memberships?: boolean | User$membershipsArgs<ExtArgs>
     membershipCheckouts?: boolean | User$membershipCheckoutsArgs<ExtArgs>
     _count?: boolean | UserCountOutputTypeDefaultArgs<ExtArgs>
@@ -46464,6 +46663,7 @@ export namespace Prisma {
       sessions: Prisma.$SessionPayload<ExtArgs>[]
       userPermissions: Prisma.$UserPermissionPayload<ExtArgs>[]
       promoterAccess: Prisma.$EventPromoterAccessPayload<ExtArgs>[]
+      identities: Prisma.$UserIdentityPayload<ExtArgs>[]
       memberships: Prisma.$MembershipPayload<ExtArgs>[]
       membershipCheckouts: Prisma.$MembershipCheckoutPayload<ExtArgs>[]
     }
@@ -46901,6 +47101,7 @@ export namespace Prisma {
     sessions<T extends User$sessionsArgs<ExtArgs> = {}>(args?: Subset<T, User$sessionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SessionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     userPermissions<T extends User$userPermissionsArgs<ExtArgs> = {}>(args?: Subset<T, User$userPermissionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserPermissionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     promoterAccess<T extends User$promoterAccessArgs<ExtArgs> = {}>(args?: Subset<T, User$promoterAccessArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    identities<T extends User$identitiesArgs<ExtArgs> = {}>(args?: Subset<T, User$identitiesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     memberships<T extends User$membershipsArgs<ExtArgs> = {}>(args?: Subset<T, User$membershipsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MembershipPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     membershipCheckouts<T extends User$membershipCheckoutsArgs<ExtArgs> = {}>(args?: Subset<T, User$membershipCheckoutsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MembershipCheckoutPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
@@ -47558,6 +47759,30 @@ export namespace Prisma {
   }
 
   /**
+   * User.identities
+   */
+  export type User$identitiesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+    where?: UserIdentityWhereInput
+    orderBy?: UserIdentityOrderByWithRelationInput | UserIdentityOrderByWithRelationInput[]
+    cursor?: UserIdentityWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: UserIdentityScalarFieldEnum | UserIdentityScalarFieldEnum[]
+  }
+
+  /**
    * User.memberships
    */
   export type User$membershipsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -47621,6 +47846,2081 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: UserInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model UserIdentity
+   */
+
+  export type AggregateUserIdentity = {
+    _count: UserIdentityCountAggregateOutputType | null
+    _min: UserIdentityMinAggregateOutputType | null
+    _max: UserIdentityMaxAggregateOutputType | null
+  }
+
+  export type UserIdentityMinAggregateOutputType = {
+    id: string | null
+    provider: string | null
+    subject: string | null
+    userId: string | null
+    email: string | null
+    createdAt: Date | null
+  }
+
+  export type UserIdentityMaxAggregateOutputType = {
+    id: string | null
+    provider: string | null
+    subject: string | null
+    userId: string | null
+    email: string | null
+    createdAt: Date | null
+  }
+
+  export type UserIdentityCountAggregateOutputType = {
+    id: number
+    provider: number
+    subject: number
+    userId: number
+    email: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type UserIdentityMinAggregateInputType = {
+    id?: true
+    provider?: true
+    subject?: true
+    userId?: true
+    email?: true
+    createdAt?: true
+  }
+
+  export type UserIdentityMaxAggregateInputType = {
+    id?: true
+    provider?: true
+    subject?: true
+    userId?: true
+    email?: true
+    createdAt?: true
+  }
+
+  export type UserIdentityCountAggregateInputType = {
+    id?: true
+    provider?: true
+    subject?: true
+    userId?: true
+    email?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type UserIdentityAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which UserIdentity to aggregate.
+     */
+    where?: UserIdentityWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of UserIdentities to fetch.
+     */
+    orderBy?: UserIdentityOrderByWithRelationInput | UserIdentityOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: UserIdentityWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` UserIdentities from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` UserIdentities.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned UserIdentities
+    **/
+    _count?: true | UserIdentityCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: UserIdentityMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: UserIdentityMaxAggregateInputType
+  }
+
+  export type GetUserIdentityAggregateType<T extends UserIdentityAggregateArgs> = {
+        [P in keyof T & keyof AggregateUserIdentity]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateUserIdentity[P]>
+      : GetScalarType<T[P], AggregateUserIdentity[P]>
+  }
+
+
+
+
+  export type UserIdentityGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: UserIdentityWhereInput
+    orderBy?: UserIdentityOrderByWithAggregationInput | UserIdentityOrderByWithAggregationInput[]
+    by: UserIdentityScalarFieldEnum[] | UserIdentityScalarFieldEnum
+    having?: UserIdentityScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: UserIdentityCountAggregateInputType | true
+    _min?: UserIdentityMinAggregateInputType
+    _max?: UserIdentityMaxAggregateInputType
+  }
+
+  export type UserIdentityGroupByOutputType = {
+    id: string
+    provider: string
+    subject: string
+    userId: string
+    email: string | null
+    createdAt: Date
+    _count: UserIdentityCountAggregateOutputType | null
+    _min: UserIdentityMinAggregateOutputType | null
+    _max: UserIdentityMaxAggregateOutputType | null
+  }
+
+  type GetUserIdentityGroupByPayload<T extends UserIdentityGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<UserIdentityGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof UserIdentityGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], UserIdentityGroupByOutputType[P]>
+            : GetScalarType<T[P], UserIdentityGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type UserIdentitySelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    provider?: boolean
+    subject?: boolean
+    userId?: boolean
+    email?: boolean
+    createdAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["userIdentity"]>
+
+  export type UserIdentitySelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    provider?: boolean
+    subject?: boolean
+    userId?: boolean
+    email?: boolean
+    createdAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["userIdentity"]>
+
+  export type UserIdentitySelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    provider?: boolean
+    subject?: boolean
+    userId?: boolean
+    email?: boolean
+    createdAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["userIdentity"]>
+
+  export type UserIdentitySelectScalar = {
+    id?: boolean
+    provider?: boolean
+    subject?: boolean
+    userId?: boolean
+    email?: boolean
+    createdAt?: boolean
+  }
+
+  export type UserIdentityOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "provider" | "subject" | "userId" | "email" | "createdAt", ExtArgs["result"]["userIdentity"]>
+  export type UserIdentityInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type UserIdentityIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type UserIdentityIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+
+  export type $UserIdentityPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "UserIdentity"
+    objects: {
+      user: Prisma.$UserPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      /**
+       * 'google' | 'apple'
+       */
+      provider: string
+      subject: string
+      userId: string
+      /**
+       * Correo que traía el token al ligar (informativo; para Apple puede ser de retransmisión).
+       */
+      email: string | null
+      createdAt: Date
+    }, ExtArgs["result"]["userIdentity"]>
+    composites: {}
+  }
+
+  type UserIdentityGetPayload<S extends boolean | null | undefined | UserIdentityDefaultArgs> = $Result.GetResult<Prisma.$UserIdentityPayload, S>
+
+  type UserIdentityCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<UserIdentityFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: UserIdentityCountAggregateInputType | true
+    }
+
+  export interface UserIdentityDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['UserIdentity'], meta: { name: 'UserIdentity' } }
+    /**
+     * Find zero or one UserIdentity that matches the filter.
+     * @param {UserIdentityFindUniqueArgs} args - Arguments to find a UserIdentity
+     * @example
+     * // Get one UserIdentity
+     * const userIdentity = await prisma.userIdentity.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends UserIdentityFindUniqueArgs>(args: SelectSubset<T, UserIdentityFindUniqueArgs<ExtArgs>>): Prisma__UserIdentityClient<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one UserIdentity that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {UserIdentityFindUniqueOrThrowArgs} args - Arguments to find a UserIdentity
+     * @example
+     * // Get one UserIdentity
+     * const userIdentity = await prisma.userIdentity.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends UserIdentityFindUniqueOrThrowArgs>(args: SelectSubset<T, UserIdentityFindUniqueOrThrowArgs<ExtArgs>>): Prisma__UserIdentityClient<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first UserIdentity that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserIdentityFindFirstArgs} args - Arguments to find a UserIdentity
+     * @example
+     * // Get one UserIdentity
+     * const userIdentity = await prisma.userIdentity.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends UserIdentityFindFirstArgs>(args?: SelectSubset<T, UserIdentityFindFirstArgs<ExtArgs>>): Prisma__UserIdentityClient<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first UserIdentity that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserIdentityFindFirstOrThrowArgs} args - Arguments to find a UserIdentity
+     * @example
+     * // Get one UserIdentity
+     * const userIdentity = await prisma.userIdentity.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends UserIdentityFindFirstOrThrowArgs>(args?: SelectSubset<T, UserIdentityFindFirstOrThrowArgs<ExtArgs>>): Prisma__UserIdentityClient<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more UserIdentities that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserIdentityFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all UserIdentities
+     * const userIdentities = await prisma.userIdentity.findMany()
+     * 
+     * // Get first 10 UserIdentities
+     * const userIdentities = await prisma.userIdentity.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const userIdentityWithIdOnly = await prisma.userIdentity.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends UserIdentityFindManyArgs>(args?: SelectSubset<T, UserIdentityFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a UserIdentity.
+     * @param {UserIdentityCreateArgs} args - Arguments to create a UserIdentity.
+     * @example
+     * // Create one UserIdentity
+     * const UserIdentity = await prisma.userIdentity.create({
+     *   data: {
+     *     // ... data to create a UserIdentity
+     *   }
+     * })
+     * 
+     */
+    create<T extends UserIdentityCreateArgs>(args: SelectSubset<T, UserIdentityCreateArgs<ExtArgs>>): Prisma__UserIdentityClient<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many UserIdentities.
+     * @param {UserIdentityCreateManyArgs} args - Arguments to create many UserIdentities.
+     * @example
+     * // Create many UserIdentities
+     * const userIdentity = await prisma.userIdentity.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends UserIdentityCreateManyArgs>(args?: SelectSubset<T, UserIdentityCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many UserIdentities and returns the data saved in the database.
+     * @param {UserIdentityCreateManyAndReturnArgs} args - Arguments to create many UserIdentities.
+     * @example
+     * // Create many UserIdentities
+     * const userIdentity = await prisma.userIdentity.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many UserIdentities and only return the `id`
+     * const userIdentityWithIdOnly = await prisma.userIdentity.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends UserIdentityCreateManyAndReturnArgs>(args?: SelectSubset<T, UserIdentityCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a UserIdentity.
+     * @param {UserIdentityDeleteArgs} args - Arguments to delete one UserIdentity.
+     * @example
+     * // Delete one UserIdentity
+     * const UserIdentity = await prisma.userIdentity.delete({
+     *   where: {
+     *     // ... filter to delete one UserIdentity
+     *   }
+     * })
+     * 
+     */
+    delete<T extends UserIdentityDeleteArgs>(args: SelectSubset<T, UserIdentityDeleteArgs<ExtArgs>>): Prisma__UserIdentityClient<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one UserIdentity.
+     * @param {UserIdentityUpdateArgs} args - Arguments to update one UserIdentity.
+     * @example
+     * // Update one UserIdentity
+     * const userIdentity = await prisma.userIdentity.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends UserIdentityUpdateArgs>(args: SelectSubset<T, UserIdentityUpdateArgs<ExtArgs>>): Prisma__UserIdentityClient<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more UserIdentities.
+     * @param {UserIdentityDeleteManyArgs} args - Arguments to filter UserIdentities to delete.
+     * @example
+     * // Delete a few UserIdentities
+     * const { count } = await prisma.userIdentity.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends UserIdentityDeleteManyArgs>(args?: SelectSubset<T, UserIdentityDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more UserIdentities.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserIdentityUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many UserIdentities
+     * const userIdentity = await prisma.userIdentity.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends UserIdentityUpdateManyArgs>(args: SelectSubset<T, UserIdentityUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more UserIdentities and returns the data updated in the database.
+     * @param {UserIdentityUpdateManyAndReturnArgs} args - Arguments to update many UserIdentities.
+     * @example
+     * // Update many UserIdentities
+     * const userIdentity = await prisma.userIdentity.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more UserIdentities and only return the `id`
+     * const userIdentityWithIdOnly = await prisma.userIdentity.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends UserIdentityUpdateManyAndReturnArgs>(args: SelectSubset<T, UserIdentityUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one UserIdentity.
+     * @param {UserIdentityUpsertArgs} args - Arguments to update or create a UserIdentity.
+     * @example
+     * // Update or create a UserIdentity
+     * const userIdentity = await prisma.userIdentity.upsert({
+     *   create: {
+     *     // ... data to create a UserIdentity
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the UserIdentity we want to update
+     *   }
+     * })
+     */
+    upsert<T extends UserIdentityUpsertArgs>(args: SelectSubset<T, UserIdentityUpsertArgs<ExtArgs>>): Prisma__UserIdentityClient<$Result.GetResult<Prisma.$UserIdentityPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of UserIdentities.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserIdentityCountArgs} args - Arguments to filter UserIdentities to count.
+     * @example
+     * // Count the number of UserIdentities
+     * const count = await prisma.userIdentity.count({
+     *   where: {
+     *     // ... the filter for the UserIdentities we want to count
+     *   }
+     * })
+    **/
+    count<T extends UserIdentityCountArgs>(
+      args?: Subset<T, UserIdentityCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], UserIdentityCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a UserIdentity.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserIdentityAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends UserIdentityAggregateArgs>(args: Subset<T, UserIdentityAggregateArgs>): Prisma.PrismaPromise<GetUserIdentityAggregateType<T>>
+
+    /**
+     * Group by UserIdentity.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserIdentityGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends UserIdentityGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: UserIdentityGroupByArgs['orderBy'] }
+        : { orderBy?: UserIdentityGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, UserIdentityGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetUserIdentityGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the UserIdentity model
+   */
+  readonly fields: UserIdentityFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for UserIdentity.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__UserIdentityClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the UserIdentity model
+   */
+  interface UserIdentityFieldRefs {
+    readonly id: FieldRef<"UserIdentity", 'String'>
+    readonly provider: FieldRef<"UserIdentity", 'String'>
+    readonly subject: FieldRef<"UserIdentity", 'String'>
+    readonly userId: FieldRef<"UserIdentity", 'String'>
+    readonly email: FieldRef<"UserIdentity", 'String'>
+    readonly createdAt: FieldRef<"UserIdentity", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * UserIdentity findUnique
+   */
+  export type UserIdentityFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+    /**
+     * Filter, which UserIdentity to fetch.
+     */
+    where: UserIdentityWhereUniqueInput
+  }
+
+  /**
+   * UserIdentity findUniqueOrThrow
+   */
+  export type UserIdentityFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+    /**
+     * Filter, which UserIdentity to fetch.
+     */
+    where: UserIdentityWhereUniqueInput
+  }
+
+  /**
+   * UserIdentity findFirst
+   */
+  export type UserIdentityFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+    /**
+     * Filter, which UserIdentity to fetch.
+     */
+    where?: UserIdentityWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of UserIdentities to fetch.
+     */
+    orderBy?: UserIdentityOrderByWithRelationInput | UserIdentityOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for UserIdentities.
+     */
+    cursor?: UserIdentityWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` UserIdentities from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` UserIdentities.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of UserIdentities.
+     */
+    distinct?: UserIdentityScalarFieldEnum | UserIdentityScalarFieldEnum[]
+  }
+
+  /**
+   * UserIdentity findFirstOrThrow
+   */
+  export type UserIdentityFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+    /**
+     * Filter, which UserIdentity to fetch.
+     */
+    where?: UserIdentityWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of UserIdentities to fetch.
+     */
+    orderBy?: UserIdentityOrderByWithRelationInput | UserIdentityOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for UserIdentities.
+     */
+    cursor?: UserIdentityWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` UserIdentities from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` UserIdentities.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of UserIdentities.
+     */
+    distinct?: UserIdentityScalarFieldEnum | UserIdentityScalarFieldEnum[]
+  }
+
+  /**
+   * UserIdentity findMany
+   */
+  export type UserIdentityFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+    /**
+     * Filter, which UserIdentities to fetch.
+     */
+    where?: UserIdentityWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of UserIdentities to fetch.
+     */
+    orderBy?: UserIdentityOrderByWithRelationInput | UserIdentityOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing UserIdentities.
+     */
+    cursor?: UserIdentityWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` UserIdentities from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` UserIdentities.
+     */
+    skip?: number
+    distinct?: UserIdentityScalarFieldEnum | UserIdentityScalarFieldEnum[]
+  }
+
+  /**
+   * UserIdentity create
+   */
+  export type UserIdentityCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+    /**
+     * The data needed to create a UserIdentity.
+     */
+    data: XOR<UserIdentityCreateInput, UserIdentityUncheckedCreateInput>
+  }
+
+  /**
+   * UserIdentity createMany
+   */
+  export type UserIdentityCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many UserIdentities.
+     */
+    data: UserIdentityCreateManyInput | UserIdentityCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * UserIdentity createManyAndReturn
+   */
+  export type UserIdentityCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * The data used to create many UserIdentities.
+     */
+    data: UserIdentityCreateManyInput | UserIdentityCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * UserIdentity update
+   */
+  export type UserIdentityUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+    /**
+     * The data needed to update a UserIdentity.
+     */
+    data: XOR<UserIdentityUpdateInput, UserIdentityUncheckedUpdateInput>
+    /**
+     * Choose, which UserIdentity to update.
+     */
+    where: UserIdentityWhereUniqueInput
+  }
+
+  /**
+   * UserIdentity updateMany
+   */
+  export type UserIdentityUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update UserIdentities.
+     */
+    data: XOR<UserIdentityUpdateManyMutationInput, UserIdentityUncheckedUpdateManyInput>
+    /**
+     * Filter which UserIdentities to update
+     */
+    where?: UserIdentityWhereInput
+    /**
+     * Limit how many UserIdentities to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * UserIdentity updateManyAndReturn
+   */
+  export type UserIdentityUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * The data used to update UserIdentities.
+     */
+    data: XOR<UserIdentityUpdateManyMutationInput, UserIdentityUncheckedUpdateManyInput>
+    /**
+     * Filter which UserIdentities to update
+     */
+    where?: UserIdentityWhereInput
+    /**
+     * Limit how many UserIdentities to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * UserIdentity upsert
+   */
+  export type UserIdentityUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+    /**
+     * The filter to search for the UserIdentity to update in case it exists.
+     */
+    where: UserIdentityWhereUniqueInput
+    /**
+     * In case the UserIdentity found by the `where` argument doesn't exist, create a new UserIdentity with this data.
+     */
+    create: XOR<UserIdentityCreateInput, UserIdentityUncheckedCreateInput>
+    /**
+     * In case the UserIdentity was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<UserIdentityUpdateInput, UserIdentityUncheckedUpdateInput>
+  }
+
+  /**
+   * UserIdentity delete
+   */
+  export type UserIdentityDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+    /**
+     * Filter which UserIdentity to delete.
+     */
+    where: UserIdentityWhereUniqueInput
+  }
+
+  /**
+   * UserIdentity deleteMany
+   */
+  export type UserIdentityDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which UserIdentities to delete
+     */
+    where?: UserIdentityWhereInput
+    /**
+     * Limit how many UserIdentities to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * UserIdentity without action
+   */
+  export type UserIdentityDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserIdentity
+     */
+    select?: UserIdentitySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserIdentity
+     */
+    omit?: UserIdentityOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserIdentityInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model SocialAuthProof
+   */
+
+  export type AggregateSocialAuthProof = {
+    _count: SocialAuthProofCountAggregateOutputType | null
+    _min: SocialAuthProofMinAggregateOutputType | null
+    _max: SocialAuthProofMaxAggregateOutputType | null
+  }
+
+  export type SocialAuthProofMinAggregateOutputType = {
+    id: string | null
+    kind: string | null
+    key: string | null
+    expiresAt: Date | null
+    createdAt: Date | null
+  }
+
+  export type SocialAuthProofMaxAggregateOutputType = {
+    id: string | null
+    kind: string | null
+    key: string | null
+    expiresAt: Date | null
+    createdAt: Date | null
+  }
+
+  export type SocialAuthProofCountAggregateOutputType = {
+    id: number
+    kind: number
+    key: number
+    expiresAt: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type SocialAuthProofMinAggregateInputType = {
+    id?: true
+    kind?: true
+    key?: true
+    expiresAt?: true
+    createdAt?: true
+  }
+
+  export type SocialAuthProofMaxAggregateInputType = {
+    id?: true
+    kind?: true
+    key?: true
+    expiresAt?: true
+    createdAt?: true
+  }
+
+  export type SocialAuthProofCountAggregateInputType = {
+    id?: true
+    kind?: true
+    key?: true
+    expiresAt?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type SocialAuthProofAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SocialAuthProof to aggregate.
+     */
+    where?: SocialAuthProofWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SocialAuthProofs to fetch.
+     */
+    orderBy?: SocialAuthProofOrderByWithRelationInput | SocialAuthProofOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: SocialAuthProofWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SocialAuthProofs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SocialAuthProofs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned SocialAuthProofs
+    **/
+    _count?: true | SocialAuthProofCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: SocialAuthProofMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: SocialAuthProofMaxAggregateInputType
+  }
+
+  export type GetSocialAuthProofAggregateType<T extends SocialAuthProofAggregateArgs> = {
+        [P in keyof T & keyof AggregateSocialAuthProof]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateSocialAuthProof[P]>
+      : GetScalarType<T[P], AggregateSocialAuthProof[P]>
+  }
+
+
+
+
+  export type SocialAuthProofGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SocialAuthProofWhereInput
+    orderBy?: SocialAuthProofOrderByWithAggregationInput | SocialAuthProofOrderByWithAggregationInput[]
+    by: SocialAuthProofScalarFieldEnum[] | SocialAuthProofScalarFieldEnum
+    having?: SocialAuthProofScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: SocialAuthProofCountAggregateInputType | true
+    _min?: SocialAuthProofMinAggregateInputType
+    _max?: SocialAuthProofMaxAggregateInputType
+  }
+
+  export type SocialAuthProofGroupByOutputType = {
+    id: string
+    kind: string
+    key: string
+    expiresAt: Date
+    createdAt: Date
+    _count: SocialAuthProofCountAggregateOutputType | null
+    _min: SocialAuthProofMinAggregateOutputType | null
+    _max: SocialAuthProofMaxAggregateOutputType | null
+  }
+
+  type GetSocialAuthProofGroupByPayload<T extends SocialAuthProofGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<SocialAuthProofGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof SocialAuthProofGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], SocialAuthProofGroupByOutputType[P]>
+            : GetScalarType<T[P], SocialAuthProofGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type SocialAuthProofSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    kind?: boolean
+    key?: boolean
+    expiresAt?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["socialAuthProof"]>
+
+  export type SocialAuthProofSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    kind?: boolean
+    key?: boolean
+    expiresAt?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["socialAuthProof"]>
+
+  export type SocialAuthProofSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    kind?: boolean
+    key?: boolean
+    expiresAt?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["socialAuthProof"]>
+
+  export type SocialAuthProofSelectScalar = {
+    id?: boolean
+    kind?: boolean
+    key?: boolean
+    expiresAt?: boolean
+    createdAt?: boolean
+  }
+
+  export type SocialAuthProofOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "kind" | "key" | "expiresAt" | "createdAt", ExtArgs["result"]["socialAuthProof"]>
+
+  export type $SocialAuthProofPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "SocialAuthProof"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      /**
+       * 'nonce' | 'token'
+       */
+      kind: string
+      key: string
+      expiresAt: Date
+      createdAt: Date
+    }, ExtArgs["result"]["socialAuthProof"]>
+    composites: {}
+  }
+
+  type SocialAuthProofGetPayload<S extends boolean | null | undefined | SocialAuthProofDefaultArgs> = $Result.GetResult<Prisma.$SocialAuthProofPayload, S>
+
+  type SocialAuthProofCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<SocialAuthProofFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: SocialAuthProofCountAggregateInputType | true
+    }
+
+  export interface SocialAuthProofDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['SocialAuthProof'], meta: { name: 'SocialAuthProof' } }
+    /**
+     * Find zero or one SocialAuthProof that matches the filter.
+     * @param {SocialAuthProofFindUniqueArgs} args - Arguments to find a SocialAuthProof
+     * @example
+     * // Get one SocialAuthProof
+     * const socialAuthProof = await prisma.socialAuthProof.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends SocialAuthProofFindUniqueArgs>(args: SelectSubset<T, SocialAuthProofFindUniqueArgs<ExtArgs>>): Prisma__SocialAuthProofClient<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one SocialAuthProof that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {SocialAuthProofFindUniqueOrThrowArgs} args - Arguments to find a SocialAuthProof
+     * @example
+     * // Get one SocialAuthProof
+     * const socialAuthProof = await prisma.socialAuthProof.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends SocialAuthProofFindUniqueOrThrowArgs>(args: SelectSubset<T, SocialAuthProofFindUniqueOrThrowArgs<ExtArgs>>): Prisma__SocialAuthProofClient<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SocialAuthProof that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialAuthProofFindFirstArgs} args - Arguments to find a SocialAuthProof
+     * @example
+     * // Get one SocialAuthProof
+     * const socialAuthProof = await prisma.socialAuthProof.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends SocialAuthProofFindFirstArgs>(args?: SelectSubset<T, SocialAuthProofFindFirstArgs<ExtArgs>>): Prisma__SocialAuthProofClient<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SocialAuthProof that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialAuthProofFindFirstOrThrowArgs} args - Arguments to find a SocialAuthProof
+     * @example
+     * // Get one SocialAuthProof
+     * const socialAuthProof = await prisma.socialAuthProof.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends SocialAuthProofFindFirstOrThrowArgs>(args?: SelectSubset<T, SocialAuthProofFindFirstOrThrowArgs<ExtArgs>>): Prisma__SocialAuthProofClient<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more SocialAuthProofs that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialAuthProofFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all SocialAuthProofs
+     * const socialAuthProofs = await prisma.socialAuthProof.findMany()
+     * 
+     * // Get first 10 SocialAuthProofs
+     * const socialAuthProofs = await prisma.socialAuthProof.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const socialAuthProofWithIdOnly = await prisma.socialAuthProof.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends SocialAuthProofFindManyArgs>(args?: SelectSubset<T, SocialAuthProofFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a SocialAuthProof.
+     * @param {SocialAuthProofCreateArgs} args - Arguments to create a SocialAuthProof.
+     * @example
+     * // Create one SocialAuthProof
+     * const SocialAuthProof = await prisma.socialAuthProof.create({
+     *   data: {
+     *     // ... data to create a SocialAuthProof
+     *   }
+     * })
+     * 
+     */
+    create<T extends SocialAuthProofCreateArgs>(args: SelectSubset<T, SocialAuthProofCreateArgs<ExtArgs>>): Prisma__SocialAuthProofClient<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many SocialAuthProofs.
+     * @param {SocialAuthProofCreateManyArgs} args - Arguments to create many SocialAuthProofs.
+     * @example
+     * // Create many SocialAuthProofs
+     * const socialAuthProof = await prisma.socialAuthProof.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends SocialAuthProofCreateManyArgs>(args?: SelectSubset<T, SocialAuthProofCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many SocialAuthProofs and returns the data saved in the database.
+     * @param {SocialAuthProofCreateManyAndReturnArgs} args - Arguments to create many SocialAuthProofs.
+     * @example
+     * // Create many SocialAuthProofs
+     * const socialAuthProof = await prisma.socialAuthProof.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many SocialAuthProofs and only return the `id`
+     * const socialAuthProofWithIdOnly = await prisma.socialAuthProof.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends SocialAuthProofCreateManyAndReturnArgs>(args?: SelectSubset<T, SocialAuthProofCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a SocialAuthProof.
+     * @param {SocialAuthProofDeleteArgs} args - Arguments to delete one SocialAuthProof.
+     * @example
+     * // Delete one SocialAuthProof
+     * const SocialAuthProof = await prisma.socialAuthProof.delete({
+     *   where: {
+     *     // ... filter to delete one SocialAuthProof
+     *   }
+     * })
+     * 
+     */
+    delete<T extends SocialAuthProofDeleteArgs>(args: SelectSubset<T, SocialAuthProofDeleteArgs<ExtArgs>>): Prisma__SocialAuthProofClient<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one SocialAuthProof.
+     * @param {SocialAuthProofUpdateArgs} args - Arguments to update one SocialAuthProof.
+     * @example
+     * // Update one SocialAuthProof
+     * const socialAuthProof = await prisma.socialAuthProof.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends SocialAuthProofUpdateArgs>(args: SelectSubset<T, SocialAuthProofUpdateArgs<ExtArgs>>): Prisma__SocialAuthProofClient<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more SocialAuthProofs.
+     * @param {SocialAuthProofDeleteManyArgs} args - Arguments to filter SocialAuthProofs to delete.
+     * @example
+     * // Delete a few SocialAuthProofs
+     * const { count } = await prisma.socialAuthProof.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends SocialAuthProofDeleteManyArgs>(args?: SelectSubset<T, SocialAuthProofDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SocialAuthProofs.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialAuthProofUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many SocialAuthProofs
+     * const socialAuthProof = await prisma.socialAuthProof.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends SocialAuthProofUpdateManyArgs>(args: SelectSubset<T, SocialAuthProofUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SocialAuthProofs and returns the data updated in the database.
+     * @param {SocialAuthProofUpdateManyAndReturnArgs} args - Arguments to update many SocialAuthProofs.
+     * @example
+     * // Update many SocialAuthProofs
+     * const socialAuthProof = await prisma.socialAuthProof.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more SocialAuthProofs and only return the `id`
+     * const socialAuthProofWithIdOnly = await prisma.socialAuthProof.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends SocialAuthProofUpdateManyAndReturnArgs>(args: SelectSubset<T, SocialAuthProofUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one SocialAuthProof.
+     * @param {SocialAuthProofUpsertArgs} args - Arguments to update or create a SocialAuthProof.
+     * @example
+     * // Update or create a SocialAuthProof
+     * const socialAuthProof = await prisma.socialAuthProof.upsert({
+     *   create: {
+     *     // ... data to create a SocialAuthProof
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the SocialAuthProof we want to update
+     *   }
+     * })
+     */
+    upsert<T extends SocialAuthProofUpsertArgs>(args: SelectSubset<T, SocialAuthProofUpsertArgs<ExtArgs>>): Prisma__SocialAuthProofClient<$Result.GetResult<Prisma.$SocialAuthProofPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of SocialAuthProofs.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialAuthProofCountArgs} args - Arguments to filter SocialAuthProofs to count.
+     * @example
+     * // Count the number of SocialAuthProofs
+     * const count = await prisma.socialAuthProof.count({
+     *   where: {
+     *     // ... the filter for the SocialAuthProofs we want to count
+     *   }
+     * })
+    **/
+    count<T extends SocialAuthProofCountArgs>(
+      args?: Subset<T, SocialAuthProofCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], SocialAuthProofCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a SocialAuthProof.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialAuthProofAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends SocialAuthProofAggregateArgs>(args: Subset<T, SocialAuthProofAggregateArgs>): Prisma.PrismaPromise<GetSocialAuthProofAggregateType<T>>
+
+    /**
+     * Group by SocialAuthProof.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialAuthProofGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends SocialAuthProofGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: SocialAuthProofGroupByArgs['orderBy'] }
+        : { orderBy?: SocialAuthProofGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, SocialAuthProofGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetSocialAuthProofGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the SocialAuthProof model
+   */
+  readonly fields: SocialAuthProofFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for SocialAuthProof.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__SocialAuthProofClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the SocialAuthProof model
+   */
+  interface SocialAuthProofFieldRefs {
+    readonly id: FieldRef<"SocialAuthProof", 'String'>
+    readonly kind: FieldRef<"SocialAuthProof", 'String'>
+    readonly key: FieldRef<"SocialAuthProof", 'String'>
+    readonly expiresAt: FieldRef<"SocialAuthProof", 'DateTime'>
+    readonly createdAt: FieldRef<"SocialAuthProof", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * SocialAuthProof findUnique
+   */
+  export type SocialAuthProofFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * Filter, which SocialAuthProof to fetch.
+     */
+    where: SocialAuthProofWhereUniqueInput
+  }
+
+  /**
+   * SocialAuthProof findUniqueOrThrow
+   */
+  export type SocialAuthProofFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * Filter, which SocialAuthProof to fetch.
+     */
+    where: SocialAuthProofWhereUniqueInput
+  }
+
+  /**
+   * SocialAuthProof findFirst
+   */
+  export type SocialAuthProofFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * Filter, which SocialAuthProof to fetch.
+     */
+    where?: SocialAuthProofWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SocialAuthProofs to fetch.
+     */
+    orderBy?: SocialAuthProofOrderByWithRelationInput | SocialAuthProofOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SocialAuthProofs.
+     */
+    cursor?: SocialAuthProofWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SocialAuthProofs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SocialAuthProofs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SocialAuthProofs.
+     */
+    distinct?: SocialAuthProofScalarFieldEnum | SocialAuthProofScalarFieldEnum[]
+  }
+
+  /**
+   * SocialAuthProof findFirstOrThrow
+   */
+  export type SocialAuthProofFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * Filter, which SocialAuthProof to fetch.
+     */
+    where?: SocialAuthProofWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SocialAuthProofs to fetch.
+     */
+    orderBy?: SocialAuthProofOrderByWithRelationInput | SocialAuthProofOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SocialAuthProofs.
+     */
+    cursor?: SocialAuthProofWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SocialAuthProofs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SocialAuthProofs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SocialAuthProofs.
+     */
+    distinct?: SocialAuthProofScalarFieldEnum | SocialAuthProofScalarFieldEnum[]
+  }
+
+  /**
+   * SocialAuthProof findMany
+   */
+  export type SocialAuthProofFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * Filter, which SocialAuthProofs to fetch.
+     */
+    where?: SocialAuthProofWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SocialAuthProofs to fetch.
+     */
+    orderBy?: SocialAuthProofOrderByWithRelationInput | SocialAuthProofOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing SocialAuthProofs.
+     */
+    cursor?: SocialAuthProofWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SocialAuthProofs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SocialAuthProofs.
+     */
+    skip?: number
+    distinct?: SocialAuthProofScalarFieldEnum | SocialAuthProofScalarFieldEnum[]
+  }
+
+  /**
+   * SocialAuthProof create
+   */
+  export type SocialAuthProofCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * The data needed to create a SocialAuthProof.
+     */
+    data: XOR<SocialAuthProofCreateInput, SocialAuthProofUncheckedCreateInput>
+  }
+
+  /**
+   * SocialAuthProof createMany
+   */
+  export type SocialAuthProofCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many SocialAuthProofs.
+     */
+    data: SocialAuthProofCreateManyInput | SocialAuthProofCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * SocialAuthProof createManyAndReturn
+   */
+  export type SocialAuthProofCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * The data used to create many SocialAuthProofs.
+     */
+    data: SocialAuthProofCreateManyInput | SocialAuthProofCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * SocialAuthProof update
+   */
+  export type SocialAuthProofUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * The data needed to update a SocialAuthProof.
+     */
+    data: XOR<SocialAuthProofUpdateInput, SocialAuthProofUncheckedUpdateInput>
+    /**
+     * Choose, which SocialAuthProof to update.
+     */
+    where: SocialAuthProofWhereUniqueInput
+  }
+
+  /**
+   * SocialAuthProof updateMany
+   */
+  export type SocialAuthProofUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update SocialAuthProofs.
+     */
+    data: XOR<SocialAuthProofUpdateManyMutationInput, SocialAuthProofUncheckedUpdateManyInput>
+    /**
+     * Filter which SocialAuthProofs to update
+     */
+    where?: SocialAuthProofWhereInput
+    /**
+     * Limit how many SocialAuthProofs to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * SocialAuthProof updateManyAndReturn
+   */
+  export type SocialAuthProofUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * The data used to update SocialAuthProofs.
+     */
+    data: XOR<SocialAuthProofUpdateManyMutationInput, SocialAuthProofUncheckedUpdateManyInput>
+    /**
+     * Filter which SocialAuthProofs to update
+     */
+    where?: SocialAuthProofWhereInput
+    /**
+     * Limit how many SocialAuthProofs to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * SocialAuthProof upsert
+   */
+  export type SocialAuthProofUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * The filter to search for the SocialAuthProof to update in case it exists.
+     */
+    where: SocialAuthProofWhereUniqueInput
+    /**
+     * In case the SocialAuthProof found by the `where` argument doesn't exist, create a new SocialAuthProof with this data.
+     */
+    create: XOR<SocialAuthProofCreateInput, SocialAuthProofUncheckedCreateInput>
+    /**
+     * In case the SocialAuthProof was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<SocialAuthProofUpdateInput, SocialAuthProofUncheckedUpdateInput>
+  }
+
+  /**
+   * SocialAuthProof delete
+   */
+  export type SocialAuthProofDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
+    /**
+     * Filter which SocialAuthProof to delete.
+     */
+    where: SocialAuthProofWhereUniqueInput
+  }
+
+  /**
+   * SocialAuthProof deleteMany
+   */
+  export type SocialAuthProofDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SocialAuthProofs to delete
+     */
+    where?: SocialAuthProofWhereInput
+    /**
+     * Limit how many SocialAuthProofs to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * SocialAuthProof without action
+   */
+  export type SocialAuthProofDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialAuthProof
+     */
+    select?: SocialAuthProofSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SocialAuthProof
+     */
+    omit?: SocialAuthProofOmit<ExtArgs> | null
   }
 
 
@@ -89409,6 +91709,29 @@ export namespace Prisma {
   export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
 
 
+  export const UserIdentityScalarFieldEnum: {
+    id: 'id',
+    provider: 'provider',
+    subject: 'subject',
+    userId: 'userId',
+    email: 'email',
+    createdAt: 'createdAt'
+  };
+
+  export type UserIdentityScalarFieldEnum = (typeof UserIdentityScalarFieldEnum)[keyof typeof UserIdentityScalarFieldEnum]
+
+
+  export const SocialAuthProofScalarFieldEnum: {
+    id: 'id',
+    kind: 'kind',
+    key: 'key',
+    expiresAt: 'expiresAt',
+    createdAt: 'createdAt'
+  };
+
+  export type SocialAuthProofScalarFieldEnum = (typeof SocialAuthProofScalarFieldEnum)[keyof typeof SocialAuthProofScalarFieldEnum]
+
+
   export const PermissionScalarFieldEnum: {
     id: 'id',
     key: 'key',
@@ -94047,6 +96370,7 @@ export namespace Prisma {
     sessions?: SessionListRelationFilter
     userPermissions?: UserPermissionListRelationFilter
     promoterAccess?: EventPromoterAccessListRelationFilter
+    identities?: UserIdentityListRelationFilter
     memberships?: MembershipListRelationFilter
     membershipCheckouts?: MembershipCheckoutListRelationFilter
   }
@@ -94085,6 +96409,7 @@ export namespace Prisma {
     sessions?: SessionOrderByRelationAggregateInput
     userPermissions?: UserPermissionOrderByRelationAggregateInput
     promoterAccess?: EventPromoterAccessOrderByRelationAggregateInput
+    identities?: UserIdentityOrderByRelationAggregateInput
     memberships?: MembershipOrderByRelationAggregateInput
     membershipCheckouts?: MembershipCheckoutOrderByRelationAggregateInput
   }
@@ -94126,6 +96451,7 @@ export namespace Prisma {
     sessions?: SessionListRelationFilter
     userPermissions?: UserPermissionListRelationFilter
     promoterAccess?: EventPromoterAccessListRelationFilter
+    identities?: UserIdentityListRelationFilter
     memberships?: MembershipListRelationFilter
     membershipCheckouts?: MembershipCheckoutListRelationFilter
   }, "id" | "email">
@@ -94190,6 +96516,121 @@ export namespace Prisma {
     resalePayoutClabeAt?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
     createdAt?: DateTimeWithAggregatesFilter<"User"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"User"> | Date | string
+  }
+
+  export type UserIdentityWhereInput = {
+    AND?: UserIdentityWhereInput | UserIdentityWhereInput[]
+    OR?: UserIdentityWhereInput[]
+    NOT?: UserIdentityWhereInput | UserIdentityWhereInput[]
+    id?: StringFilter<"UserIdentity"> | string
+    provider?: StringFilter<"UserIdentity"> | string
+    subject?: StringFilter<"UserIdentity"> | string
+    userId?: StringFilter<"UserIdentity"> | string
+    email?: StringNullableFilter<"UserIdentity"> | string | null
+    createdAt?: DateTimeFilter<"UserIdentity"> | Date | string
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }
+
+  export type UserIdentityOrderByWithRelationInput = {
+    id?: SortOrder
+    provider?: SortOrder
+    subject?: SortOrder
+    userId?: SortOrder
+    email?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    user?: UserOrderByWithRelationInput
+  }
+
+  export type UserIdentityWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    provider_subject?: UserIdentityProviderSubjectCompoundUniqueInput
+    userId_provider?: UserIdentityUserIdProviderCompoundUniqueInput
+    AND?: UserIdentityWhereInput | UserIdentityWhereInput[]
+    OR?: UserIdentityWhereInput[]
+    NOT?: UserIdentityWhereInput | UserIdentityWhereInput[]
+    provider?: StringFilter<"UserIdentity"> | string
+    subject?: StringFilter<"UserIdentity"> | string
+    userId?: StringFilter<"UserIdentity"> | string
+    email?: StringNullableFilter<"UserIdentity"> | string | null
+    createdAt?: DateTimeFilter<"UserIdentity"> | Date | string
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }, "id" | "provider_subject" | "userId_provider">
+
+  export type UserIdentityOrderByWithAggregationInput = {
+    id?: SortOrder
+    provider?: SortOrder
+    subject?: SortOrder
+    userId?: SortOrder
+    email?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: UserIdentityCountOrderByAggregateInput
+    _max?: UserIdentityMaxOrderByAggregateInput
+    _min?: UserIdentityMinOrderByAggregateInput
+  }
+
+  export type UserIdentityScalarWhereWithAggregatesInput = {
+    AND?: UserIdentityScalarWhereWithAggregatesInput | UserIdentityScalarWhereWithAggregatesInput[]
+    OR?: UserIdentityScalarWhereWithAggregatesInput[]
+    NOT?: UserIdentityScalarWhereWithAggregatesInput | UserIdentityScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"UserIdentity"> | string
+    provider?: StringWithAggregatesFilter<"UserIdentity"> | string
+    subject?: StringWithAggregatesFilter<"UserIdentity"> | string
+    userId?: StringWithAggregatesFilter<"UserIdentity"> | string
+    email?: StringNullableWithAggregatesFilter<"UserIdentity"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"UserIdentity"> | Date | string
+  }
+
+  export type SocialAuthProofWhereInput = {
+    AND?: SocialAuthProofWhereInput | SocialAuthProofWhereInput[]
+    OR?: SocialAuthProofWhereInput[]
+    NOT?: SocialAuthProofWhereInput | SocialAuthProofWhereInput[]
+    id?: StringFilter<"SocialAuthProof"> | string
+    kind?: StringFilter<"SocialAuthProof"> | string
+    key?: StringFilter<"SocialAuthProof"> | string
+    expiresAt?: DateTimeFilter<"SocialAuthProof"> | Date | string
+    createdAt?: DateTimeFilter<"SocialAuthProof"> | Date | string
+  }
+
+  export type SocialAuthProofOrderByWithRelationInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    key?: SortOrder
+    expiresAt?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type SocialAuthProofWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    kind_key?: SocialAuthProofKindKeyCompoundUniqueInput
+    AND?: SocialAuthProofWhereInput | SocialAuthProofWhereInput[]
+    OR?: SocialAuthProofWhereInput[]
+    NOT?: SocialAuthProofWhereInput | SocialAuthProofWhereInput[]
+    kind?: StringFilter<"SocialAuthProof"> | string
+    key?: StringFilter<"SocialAuthProof"> | string
+    expiresAt?: DateTimeFilter<"SocialAuthProof"> | Date | string
+    createdAt?: DateTimeFilter<"SocialAuthProof"> | Date | string
+  }, "id" | "kind_key">
+
+  export type SocialAuthProofOrderByWithAggregationInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    key?: SortOrder
+    expiresAt?: SortOrder
+    createdAt?: SortOrder
+    _count?: SocialAuthProofCountOrderByAggregateInput
+    _max?: SocialAuthProofMaxOrderByAggregateInput
+    _min?: SocialAuthProofMinOrderByAggregateInput
+  }
+
+  export type SocialAuthProofScalarWhereWithAggregatesInput = {
+    AND?: SocialAuthProofScalarWhereWithAggregatesInput | SocialAuthProofScalarWhereWithAggregatesInput[]
+    OR?: SocialAuthProofScalarWhereWithAggregatesInput[]
+    NOT?: SocialAuthProofScalarWhereWithAggregatesInput | SocialAuthProofScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"SocialAuthProof"> | string
+    kind?: StringWithAggregatesFilter<"SocialAuthProof"> | string
+    key?: StringWithAggregatesFilter<"SocialAuthProof"> | string
+    expiresAt?: DateTimeWithAggregatesFilter<"SocialAuthProof"> | Date | string
+    createdAt?: DateTimeWithAggregatesFilter<"SocialAuthProof"> | Date | string
   }
 
   export type PermissionWhereInput = {
@@ -101169,6 +103610,7 @@ export namespace Prisma {
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -101206,6 +103648,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -101243,6 +103686,7 @@ export namespace Prisma {
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -101280,6 +103724,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -101362,6 +103807,124 @@ export namespace Prisma {
     resalePayoutClabeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type UserIdentityCreateInput = {
+    id?: string
+    provider: string
+    subject: string
+    email?: string | null
+    createdAt?: Date | string
+    user: UserCreateNestedOneWithoutIdentitiesInput
+  }
+
+  export type UserIdentityUncheckedCreateInput = {
+    id?: string
+    provider: string
+    subject: string
+    userId: string
+    email?: string | null
+    createdAt?: Date | string
+  }
+
+  export type UserIdentityUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    provider?: StringFieldUpdateOperationsInput | string
+    subject?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    user?: UserUpdateOneRequiredWithoutIdentitiesNestedInput
+  }
+
+  export type UserIdentityUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    provider?: StringFieldUpdateOperationsInput | string
+    subject?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type UserIdentityCreateManyInput = {
+    id?: string
+    provider: string
+    subject: string
+    userId: string
+    email?: string | null
+    createdAt?: Date | string
+  }
+
+  export type UserIdentityUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    provider?: StringFieldUpdateOperationsInput | string
+    subject?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type UserIdentityUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    provider?: StringFieldUpdateOperationsInput | string
+    subject?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SocialAuthProofCreateInput = {
+    id?: string
+    kind: string
+    key: string
+    expiresAt: Date | string
+    createdAt?: Date | string
+  }
+
+  export type SocialAuthProofUncheckedCreateInput = {
+    id?: string
+    kind: string
+    key: string
+    expiresAt: Date | string
+    createdAt?: Date | string
+  }
+
+  export type SocialAuthProofUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    key?: StringFieldUpdateOperationsInput | string
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SocialAuthProofUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    key?: StringFieldUpdateOperationsInput | string
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SocialAuthProofCreateManyInput = {
+    id?: string
+    kind: string
+    key: string
+    expiresAt: Date | string
+    createdAt?: Date | string
+  }
+
+  export type SocialAuthProofUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    key?: StringFieldUpdateOperationsInput | string
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SocialAuthProofUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    key?: StringFieldUpdateOperationsInput | string
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type PermissionCreateInput = {
@@ -107949,6 +110512,12 @@ export namespace Prisma {
     none?: UserPermissionWhereInput
   }
 
+  export type UserIdentityListRelationFilter = {
+    every?: UserIdentityWhereInput
+    some?: UserIdentityWhereInput
+    none?: UserIdentityWhereInput
+  }
+
   export type MembershipListRelationFilter = {
     every?: MembershipWhereInput
     some?: MembershipWhereInput
@@ -107970,6 +110539,10 @@ export namespace Prisma {
   }
 
   export type UserPermissionOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type UserIdentityOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -108078,6 +110651,72 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumUserRoleFilter<$PrismaModel>
     _max?: NestedEnumUserRoleFilter<$PrismaModel>
+  }
+
+  export type UserIdentityProviderSubjectCompoundUniqueInput = {
+    provider: string
+    subject: string
+  }
+
+  export type UserIdentityUserIdProviderCompoundUniqueInput = {
+    userId: string
+    provider: string
+  }
+
+  export type UserIdentityCountOrderByAggregateInput = {
+    id?: SortOrder
+    provider?: SortOrder
+    subject?: SortOrder
+    userId?: SortOrder
+    email?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type UserIdentityMaxOrderByAggregateInput = {
+    id?: SortOrder
+    provider?: SortOrder
+    subject?: SortOrder
+    userId?: SortOrder
+    email?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type UserIdentityMinOrderByAggregateInput = {
+    id?: SortOrder
+    provider?: SortOrder
+    subject?: SortOrder
+    userId?: SortOrder
+    email?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type SocialAuthProofKindKeyCompoundUniqueInput = {
+    kind: string
+    key: string
+  }
+
+  export type SocialAuthProofCountOrderByAggregateInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    key?: SortOrder
+    expiresAt?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type SocialAuthProofMaxOrderByAggregateInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    key?: SortOrder
+    expiresAt?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type SocialAuthProofMinOrderByAggregateInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    key?: SortOrder
+    expiresAt?: SortOrder
+    createdAt?: SortOrder
   }
 
   export type RolePermissionListRelationFilter = {
@@ -113833,6 +116472,13 @@ export namespace Prisma {
     connect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
   }
 
+  export type UserIdentityCreateNestedManyWithoutUserInput = {
+    create?: XOR<UserIdentityCreateWithoutUserInput, UserIdentityUncheckedCreateWithoutUserInput> | UserIdentityCreateWithoutUserInput[] | UserIdentityUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: UserIdentityCreateOrConnectWithoutUserInput | UserIdentityCreateOrConnectWithoutUserInput[]
+    createMany?: UserIdentityCreateManyUserInputEnvelope
+    connect?: UserIdentityWhereUniqueInput | UserIdentityWhereUniqueInput[]
+  }
+
   export type MembershipCreateNestedManyWithoutUserInput = {
     create?: XOR<MembershipCreateWithoutUserInput, MembershipUncheckedCreateWithoutUserInput> | MembershipCreateWithoutUserInput[] | MembershipUncheckedCreateWithoutUserInput[]
     connectOrCreate?: MembershipCreateOrConnectWithoutUserInput | MembershipCreateOrConnectWithoutUserInput[]
@@ -113900,6 +116546,13 @@ export namespace Prisma {
     connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutUserInput | EventPromoterAccessCreateOrConnectWithoutUserInput[]
     createMany?: EventPromoterAccessCreateManyUserInputEnvelope
     connect?: EventPromoterAccessWhereUniqueInput | EventPromoterAccessWhereUniqueInput[]
+  }
+
+  export type UserIdentityUncheckedCreateNestedManyWithoutUserInput = {
+    create?: XOR<UserIdentityCreateWithoutUserInput, UserIdentityUncheckedCreateWithoutUserInput> | UserIdentityCreateWithoutUserInput[] | UserIdentityUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: UserIdentityCreateOrConnectWithoutUserInput | UserIdentityCreateOrConnectWithoutUserInput[]
+    createMany?: UserIdentityCreateManyUserInputEnvelope
+    connect?: UserIdentityWhereUniqueInput | UserIdentityWhereUniqueInput[]
   }
 
   export type MembershipUncheckedCreateNestedManyWithoutUserInput = {
@@ -114038,6 +116691,20 @@ export namespace Prisma {
     deleteMany?: EventPromoterAccessScalarWhereInput | EventPromoterAccessScalarWhereInput[]
   }
 
+  export type UserIdentityUpdateManyWithoutUserNestedInput = {
+    create?: XOR<UserIdentityCreateWithoutUserInput, UserIdentityUncheckedCreateWithoutUserInput> | UserIdentityCreateWithoutUserInput[] | UserIdentityUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: UserIdentityCreateOrConnectWithoutUserInput | UserIdentityCreateOrConnectWithoutUserInput[]
+    upsert?: UserIdentityUpsertWithWhereUniqueWithoutUserInput | UserIdentityUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: UserIdentityCreateManyUserInputEnvelope
+    set?: UserIdentityWhereUniqueInput | UserIdentityWhereUniqueInput[]
+    disconnect?: UserIdentityWhereUniqueInput | UserIdentityWhereUniqueInput[]
+    delete?: UserIdentityWhereUniqueInput | UserIdentityWhereUniqueInput[]
+    connect?: UserIdentityWhereUniqueInput | UserIdentityWhereUniqueInput[]
+    update?: UserIdentityUpdateWithWhereUniqueWithoutUserInput | UserIdentityUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: UserIdentityUpdateManyWithWhereWithoutUserInput | UserIdentityUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: UserIdentityScalarWhereInput | UserIdentityScalarWhereInput[]
+  }
+
   export type MembershipUpdateManyWithoutUserNestedInput = {
     create?: XOR<MembershipCreateWithoutUserInput, MembershipUncheckedCreateWithoutUserInput> | MembershipCreateWithoutUserInput[] | MembershipUncheckedCreateWithoutUserInput[]
     connectOrCreate?: MembershipCreateOrConnectWithoutUserInput | MembershipCreateOrConnectWithoutUserInput[]
@@ -114174,6 +116841,20 @@ export namespace Prisma {
     deleteMany?: EventPromoterAccessScalarWhereInput | EventPromoterAccessScalarWhereInput[]
   }
 
+  export type UserIdentityUncheckedUpdateManyWithoutUserNestedInput = {
+    create?: XOR<UserIdentityCreateWithoutUserInput, UserIdentityUncheckedCreateWithoutUserInput> | UserIdentityCreateWithoutUserInput[] | UserIdentityUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: UserIdentityCreateOrConnectWithoutUserInput | UserIdentityCreateOrConnectWithoutUserInput[]
+    upsert?: UserIdentityUpsertWithWhereUniqueWithoutUserInput | UserIdentityUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: UserIdentityCreateManyUserInputEnvelope
+    set?: UserIdentityWhereUniqueInput | UserIdentityWhereUniqueInput[]
+    disconnect?: UserIdentityWhereUniqueInput | UserIdentityWhereUniqueInput[]
+    delete?: UserIdentityWhereUniqueInput | UserIdentityWhereUniqueInput[]
+    connect?: UserIdentityWhereUniqueInput | UserIdentityWhereUniqueInput[]
+    update?: UserIdentityUpdateWithWhereUniqueWithoutUserInput | UserIdentityUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: UserIdentityUpdateManyWithWhereWithoutUserInput | UserIdentityUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: UserIdentityScalarWhereInput | UserIdentityScalarWhereInput[]
+  }
+
   export type MembershipUncheckedUpdateManyWithoutUserNestedInput = {
     create?: XOR<MembershipCreateWithoutUserInput, MembershipUncheckedCreateWithoutUserInput> | MembershipCreateWithoutUserInput[] | MembershipUncheckedCreateWithoutUserInput[]
     connectOrCreate?: MembershipCreateOrConnectWithoutUserInput | MembershipCreateOrConnectWithoutUserInput[]
@@ -114200,6 +116881,20 @@ export namespace Prisma {
     update?: MembershipCheckoutUpdateWithWhereUniqueWithoutUserInput | MembershipCheckoutUpdateWithWhereUniqueWithoutUserInput[]
     updateMany?: MembershipCheckoutUpdateManyWithWhereWithoutUserInput | MembershipCheckoutUpdateManyWithWhereWithoutUserInput[]
     deleteMany?: MembershipCheckoutScalarWhereInput | MembershipCheckoutScalarWhereInput[]
+  }
+
+  export type UserCreateNestedOneWithoutIdentitiesInput = {
+    create?: XOR<UserCreateWithoutIdentitiesInput, UserUncheckedCreateWithoutIdentitiesInput>
+    connectOrCreate?: UserCreateOrConnectWithoutIdentitiesInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type UserUpdateOneRequiredWithoutIdentitiesNestedInput = {
+    create?: XOR<UserCreateWithoutIdentitiesInput, UserUncheckedCreateWithoutIdentitiesInput>
+    connectOrCreate?: UserCreateOrConnectWithoutIdentitiesInput
+    upsert?: UserUpsertWithoutIdentitiesInput
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutIdentitiesInput, UserUpdateWithoutIdentitiesInput>, UserUncheckedUpdateWithoutIdentitiesInput>
   }
 
   export type RolePermissionCreateNestedManyWithoutPermissionInput = {
@@ -116841,6 +119536,7 @@ export namespace Prisma {
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -116877,6 +119573,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -126019,6 +128716,7 @@ export namespace Prisma {
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -126055,6 +128753,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -126633,6 +129332,7 @@ export namespace Prisma {
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -126669,6 +129369,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -128899,6 +131600,32 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type UserIdentityCreateWithoutUserInput = {
+    id?: string
+    provider: string
+    subject: string
+    email?: string | null
+    createdAt?: Date | string
+  }
+
+  export type UserIdentityUncheckedCreateWithoutUserInput = {
+    id?: string
+    provider: string
+    subject: string
+    email?: string | null
+    createdAt?: Date | string
+  }
+
+  export type UserIdentityCreateOrConnectWithoutUserInput = {
+    where: UserIdentityWhereUniqueInput
+    create: XOR<UserIdentityCreateWithoutUserInput, UserIdentityUncheckedCreateWithoutUserInput>
+  }
+
+  export type UserIdentityCreateManyUserInputEnvelope = {
+    data: UserIdentityCreateManyUserInput | UserIdentityCreateManyUserInput[]
+    skipDuplicates?: boolean
+  }
+
   export type MembershipCreateWithoutUserInput = {
     id?: string
     organizationId: string
@@ -129274,6 +132001,34 @@ export namespace Prisma {
     data: XOR<EventPromoterAccessUpdateManyMutationInput, EventPromoterAccessUncheckedUpdateManyWithoutUserInput>
   }
 
+  export type UserIdentityUpsertWithWhereUniqueWithoutUserInput = {
+    where: UserIdentityWhereUniqueInput
+    update: XOR<UserIdentityUpdateWithoutUserInput, UserIdentityUncheckedUpdateWithoutUserInput>
+    create: XOR<UserIdentityCreateWithoutUserInput, UserIdentityUncheckedCreateWithoutUserInput>
+  }
+
+  export type UserIdentityUpdateWithWhereUniqueWithoutUserInput = {
+    where: UserIdentityWhereUniqueInput
+    data: XOR<UserIdentityUpdateWithoutUserInput, UserIdentityUncheckedUpdateWithoutUserInput>
+  }
+
+  export type UserIdentityUpdateManyWithWhereWithoutUserInput = {
+    where: UserIdentityScalarWhereInput
+    data: XOR<UserIdentityUpdateManyMutationInput, UserIdentityUncheckedUpdateManyWithoutUserInput>
+  }
+
+  export type UserIdentityScalarWhereInput = {
+    AND?: UserIdentityScalarWhereInput | UserIdentityScalarWhereInput[]
+    OR?: UserIdentityScalarWhereInput[]
+    NOT?: UserIdentityScalarWhereInput | UserIdentityScalarWhereInput[]
+    id?: StringFilter<"UserIdentity"> | string
+    provider?: StringFilter<"UserIdentity"> | string
+    subject?: StringFilter<"UserIdentity"> | string
+    userId?: StringFilter<"UserIdentity"> | string
+    email?: StringNullableFilter<"UserIdentity"> | string | null
+    createdAt?: DateTimeFilter<"UserIdentity"> | Date | string
+  }
+
   export type MembershipUpsertWithWhereUniqueWithoutUserInput = {
     where: MembershipWhereUniqueInput
     update: XOR<MembershipUpdateWithoutUserInput, MembershipUncheckedUpdateWithoutUserInput>
@@ -129345,6 +132100,170 @@ export namespace Prisma {
     completedAt?: DateTimeNullableFilter<"MembershipCheckout"> | Date | string | null
     createdAt?: DateTimeFilter<"MembershipCheckout"> | Date | string
     updatedAt?: DateTimeFilter<"MembershipCheckout"> | Date | string
+  }
+
+  export type UserCreateWithoutIdentitiesInput = {
+    id?: string
+    email: string
+    emailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    firstName: string
+    lastName: string
+    profileImage?: string | null
+    phone?: string | null
+    role?: $Enums.UserRole
+    password?: string | null
+    passwordResetToken?: string | null
+    passwordResetAt?: Date | string | null
+    provider?: string | null
+    providerId?: string | null
+    twoFactorEnabled?: boolean
+    twoFactorSecret?: string | null
+    active?: boolean
+    lastLogin?: Date | string | null
+    loyaltyPoints?: number
+    resalePayoutClabe?: string | null
+    resalePayoutClabeAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization?: OrganizationCreateNestedOneWithoutUsersInput
+    orders?: OrderCreateNestedManyWithoutUserInput
+    reviews?: ReviewCreateNestedManyWithoutUserInput
+    fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
+    cart?: CartCreateNestedOneWithoutUserInput
+    wishlist?: WishlistCreateNestedManyWithoutUserInput
+    sessions?: SessionCreateNestedManyWithoutUserInput
+    userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    memberships?: MembershipCreateNestedManyWithoutUserInput
+    membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
+  }
+
+  export type UserUncheckedCreateWithoutIdentitiesInput = {
+    id?: string
+    email: string
+    emailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    firstName: string
+    lastName: string
+    profileImage?: string | null
+    phone?: string | null
+    role?: $Enums.UserRole
+    organizationId?: string | null
+    password?: string | null
+    passwordResetToken?: string | null
+    passwordResetAt?: Date | string | null
+    provider?: string | null
+    providerId?: string | null
+    twoFactorEnabled?: boolean
+    twoFactorSecret?: string | null
+    active?: boolean
+    lastLogin?: Date | string | null
+    loyaltyPoints?: number
+    resalePayoutClabe?: string | null
+    resalePayoutClabeAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    orders?: OrderUncheckedCreateNestedManyWithoutUserInput
+    reviews?: ReviewUncheckedCreateNestedManyWithoutUserInput
+    fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
+    cart?: CartUncheckedCreateNestedOneWithoutUserInput
+    wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
+    userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
+    membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
+  }
+
+  export type UserCreateOrConnectWithoutIdentitiesInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutIdentitiesInput, UserUncheckedCreateWithoutIdentitiesInput>
+  }
+
+  export type UserUpsertWithoutIdentitiesInput = {
+    update: XOR<UserUpdateWithoutIdentitiesInput, UserUncheckedUpdateWithoutIdentitiesInput>
+    create: XOR<UserCreateWithoutIdentitiesInput, UserUncheckedCreateWithoutIdentitiesInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutIdentitiesInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutIdentitiesInput, UserUncheckedUpdateWithoutIdentitiesInput>
+  }
+
+  export type UserUpdateWithoutIdentitiesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstName?: StringFieldUpdateOperationsInput | string
+    lastName?: StringFieldUpdateOperationsInput | string
+    profileImage?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+    password?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetToken?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    provider?: NullableStringFieldUpdateOperationsInput | string | null
+    providerId?: NullableStringFieldUpdateOperationsInput | string | null
+    twoFactorEnabled?: BoolFieldUpdateOperationsInput | boolean
+    twoFactorSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    active?: BoolFieldUpdateOperationsInput | boolean
+    lastLogin?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    loyaltyPoints?: IntFieldUpdateOperationsInput | number
+    resalePayoutClabe?: NullableStringFieldUpdateOperationsInput | string | null
+    resalePayoutClabeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneWithoutUsersNestedInput
+    orders?: OrderUpdateManyWithoutUserNestedInput
+    reviews?: ReviewUpdateManyWithoutUserNestedInput
+    fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
+    cart?: CartUpdateOneWithoutUserNestedInput
+    wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    sessions?: SessionUpdateManyWithoutUserNestedInput
+    userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    memberships?: MembershipUpdateManyWithoutUserNestedInput
+    membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutIdentitiesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstName?: StringFieldUpdateOperationsInput | string
+    lastName?: StringFieldUpdateOperationsInput | string
+    profileImage?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    password?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetToken?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    provider?: NullableStringFieldUpdateOperationsInput | string | null
+    providerId?: NullableStringFieldUpdateOperationsInput | string | null
+    twoFactorEnabled?: BoolFieldUpdateOperationsInput | boolean
+    twoFactorSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    active?: BoolFieldUpdateOperationsInput | boolean
+    lastLogin?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    loyaltyPoints?: IntFieldUpdateOperationsInput | number
+    resalePayoutClabe?: NullableStringFieldUpdateOperationsInput | string | null
+    resalePayoutClabeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    orders?: OrderUncheckedUpdateManyWithoutUserNestedInput
+    reviews?: ReviewUncheckedUpdateManyWithoutUserNestedInput
+    fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
+    cart?: CartUncheckedUpdateOneWithoutUserNestedInput
+    wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
+    userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
+    membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
 
   export type RolePermissionCreateWithoutPermissionInput = {
@@ -129514,6 +132433,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -129550,6 +132470,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -129623,6 +132544,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -129659,6 +132581,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -129722,6 +132645,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -129758,6 +132682,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -129810,6 +132735,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -129846,6 +132772,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -131385,6 +134312,7 @@ export namespace Prisma {
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -131421,6 +134349,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -131764,6 +134693,7 @@ export namespace Prisma {
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -131800,6 +134730,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -132060,6 +134991,7 @@ export namespace Prisma {
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -132096,6 +135028,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -132148,6 +135081,7 @@ export namespace Prisma {
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -132184,6 +135118,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -132220,6 +135155,7 @@ export namespace Prisma {
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -132256,6 +135192,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -132308,6 +135245,7 @@ export namespace Prisma {
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -132344,6 +135282,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -132513,6 +135452,7 @@ export namespace Prisma {
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -132549,6 +135489,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -132740,6 +135681,7 @@ export namespace Prisma {
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -132776,6 +135718,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -135946,6 +138889,7 @@ export namespace Prisma {
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
 
@@ -135982,6 +138926,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
 
@@ -136141,6 +139086,7 @@ export namespace Prisma {
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
 
@@ -136177,6 +139123,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
 
@@ -136658,6 +139605,7 @@ export namespace Prisma {
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
   }
 
@@ -136694,6 +139642,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
   }
 
@@ -136793,6 +139742,7 @@ export namespace Prisma {
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
   }
 
@@ -136829,6 +139779,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
   }
 
@@ -137477,6 +140428,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
     memberships?: MembershipCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
   }
@@ -137513,6 +140465,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
     memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
     membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
   }
@@ -137704,6 +140657,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -137740,6 +140694,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -138404,6 +141359,7 @@ export namespace Prisma {
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
     memberships?: MembershipUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
   }
@@ -138440,6 +141396,7 @@ export namespace Prisma {
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -142540,6 +145497,14 @@ export namespace Prisma {
     revokedAt?: Date | string | null
   }
 
+  export type UserIdentityCreateManyUserInput = {
+    id?: string
+    provider: string
+    subject: string
+    email?: string | null
+    createdAt?: Date | string
+  }
+
   export type MembershipCreateManyUserInput = {
     id?: string
     organizationId: string
@@ -142861,6 +145826,30 @@ export namespace Prisma {
     createdById?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type UserIdentityUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    provider?: StringFieldUpdateOperationsInput | string
+    subject?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type UserIdentityUncheckedUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    provider?: StringFieldUpdateOperationsInput | string
+    subject?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type UserIdentityUncheckedUpdateManyWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    provider?: StringFieldUpdateOperationsInput | string
+    subject?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type MembershipUpdateWithoutUserInput = {

@@ -22,7 +22,9 @@ describe('validateRegistration', () => {
   });
 
   it('acepta el celular con lada de país y sin celular', () => {
-    expect(validateRegistration({ ...ok, phone: '+52 (222) 123-4567' }).phone).toBe('+522221234567');
+    expect(validateRegistration({ ...ok, phone: '+52 (222) 123-4567' }).phone).toBe(
+      '+522221234567'
+    );
     expect(validateRegistration(ok).phone).toBeNull();
   });
 

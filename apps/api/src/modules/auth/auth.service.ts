@@ -47,7 +47,9 @@ export function validateRegistration(data: {
     throw new BadRequestException('La contraseña necesita 8 caracteres o más.');
   }
   if (data.acceptTerms === false) {
-    throw new BadRequestException('Para crear tu cuenta acepta los términos y el aviso de privacidad.');
+    throw new BadRequestException(
+      'Para crear tu cuenta acepta los términos y el aviso de privacidad.'
+    );
   }
   let phone: string | null = null;
   if (data.phone != null && String(data.phone).trim() !== '') {
@@ -91,6 +93,22 @@ export class AuthService {
       where: { id: user.id },
       data: { lastLogin: new Date(), updatedAt: user.updatedAt },
     });
+    return this.issueSession(user);
+  }
+
+  /**
+   * Sesión de la app o del panel: el token de acceso y el usuario, con la forma
+   * exacta que devuelve `login`. Lo comparten el inicio de sesión normal y los de
+   * Google y Apple (`SocialAuthService`) para que las apps lean una sola respuesta.
+   */
+  async issueSession(user: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    role: UserRole;
+    organizationId: string | null;
+  }) {
     const org = user.organizationId
       ? await this.prisma.organization.findUnique({
           where: { id: user.organizationId },

@@ -453,3 +453,15 @@ _bt-deformar.mjs` (1536 y 390, sin errores). Capataz eventos 9/10 sin graves (de
   `ResaleScreens.kt`, `TicketScreen.kt` y `WalletScreen.kt`, que no son de este turno). Sin emulador (lo usaba otro agente).
 - **Pendiente:** capturas del capataz con la matriz completa y los estados simulados; sembrar un evento con ventas reales
   para auditar el dinero; menor 12 (folio feo, es el `publicId` real) y menor 28 (colores de pestañas, decisión de diseño).
+
+## 13-12-2026 11:20 (México) · claude-code · API: entrar con Apple/Google, eliminar cuenta y claves de puerta del día
+
+- Adam aprobó (13-12): «si todo como lo acabas de decir». Apple y Google sí, el SMS después, y la firma del QR sin señal con claves solo del día.
+- Endpoints nuevos:
+  - `POST /auth/social/nonce`, `POST /auth/google` y `POST /auth/apple`: JWKS oficiales, nonce de un solo uso y token de un solo uso.
+  - `POST /auth/identities` (ligar con contraseña) y `DELETE /auth/me`: anonimiza en una transacción Serializable; 409 por boletos futuros, único admin o pagos pendientes.
+  - `GET /access/events/:id/manifest?keys=1`: la clave `k` de cada boleto, solo el día del evento y de la misma organización, con `no-store`. La ruta ahora filtra por organización.
+- Base de datos: migración `20261213161951_user_identity` (solo agrega `UserIdentity` y `SocialAuthProof`).
+- Variables nuevas: `GOOGLE_CLIENT_IDS`, `APPLE_AUDIENCES` y `SOCIAL_NONCE_REQUIRED`. Sin ellas responde 503. Los IDs los da de alta Adam en Google Cloud y Apple Developer.
+- Revisión en frío: 10 hallazgos, todos cerrados (incluida la toma de cuenta preparada al ligar por correo sin verificar). tsc en verde; jest de auth y access, 186 pruebas.
+- No se desplegó. Pendiente: las apps deben pedir el nonce. El SSO web `loginWithOauth` tiene el mismo riesgo de ligar por correo (está fuera de este cambio).

@@ -665,6 +665,23 @@ exports.Prisma.UserScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.UserIdentityScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  subject: 'subject',
+  userId: 'userId',
+  email: 'email',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.SocialAuthProofScalarFieldEnum = {
+  id: 'id',
+  kind: 'kind',
+  key: 'key',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.PermissionScalarFieldEnum = {
   id: 'id',
   key: 'key',
@@ -1559,6 +1576,8 @@ exports.Prisma.ModelName = {
   Payment: 'Payment',
   Refund: 'Refund',
   User: 'User',
+  UserIdentity: 'UserIdentity',
+  SocialAuthProof: 'SocialAuthProof',
   Permission: 'Permission',
   RolePermission: 'RolePermission',
   UserPermission: 'UserPermission',

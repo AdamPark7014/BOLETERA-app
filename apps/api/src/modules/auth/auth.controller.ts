@@ -14,12 +14,24 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { UserRole } from '@prisma/client';
 import type { Response } from 'express';
+import { AccountDeletionService, type DeleteAccountInput } from './account-deletion.service';
 import { AuthService } from './auth.service';
 import { InvitationsService } from './invitations.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { OrgAccessGuard } from './org-access.guard';
 import { Roles } from './roles.decorator';
 import { RolesGuard } from './roles.guard';
+import {
+  SocialAuthService,
+  type LinkIdentityInput,
+  type SocialLoginInput,
+} from './social-auth.service';
+import { SocialProofService } from './social-proof.service';
+
+/** `true`, `"true"` y `"1"` (lo que manda un query string) cuentan como sí. */
+function isTrue(value: unknown): boolean {
+  return value === true || value === 'true' || value === '1';
+}
 
 /** Petición autenticada con el tenant ya resuelto por OrgAccessGuard. */
 type ScopedRequest = {
@@ -32,7 +44,10 @@ type ScopedRequest = {
 export class AuthController {
   constructor(
     private auth: AuthService,
-    private invitations: InvitationsService
+    private invitations: InvitationsService,
+    private social: SocialAuthService,
+    private socialProof: SocialProofService,
+    private accountDeletion: AccountDeletionService
   ) {}
 
   @Post('login')
@@ -62,6 +77,71 @@ export class AuthController {
   @ApiBearerAuth()
   me(@Request() req: { user: { sub: string } }) {
     return this.auth.me(req.user.sub);
+  }
+
+  /**
+   * Eliminar mi cuenta (App Store y Google Play lo exigen). Anonimiza, no borra la
+   * fila: las órdenes y los boletos se conservan sin datos personales.
+   *
+   * Cuerpo: `{ password }` o, si la cuenta solo entra con Google/Apple,
+   * `{ provider, idToken, nonce? }` con un ID token de menos de 5 minutos.
+   * `confirmar=true` (query o cuerpo) acepta perder los boletos de eventos futuros.
+   */
+  @Delete('me')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete (anonymize) my own account' })
+  deleteMe(
+    @Request() req: { user: { sub: string } },
+    @Body() body: DeleteAccountInput | undefined,
+    @Query('confirmar') confirmarQuery?: string
+  ) {
+    const input = body ?? {};
+    const confirmar =
+      isTrue(confirmarQuery) || isTrue((input as { confirmar?: unknown }).confirmar);
+    return this.accountDeletion.deleteAccount(req.user.sub, { ...input, confirmar });
+  }
+
+  /**
+   * Nonce de un solo uso (10 min) para Entrar con Google/Apple. La app lo pide ANTES de
+   * abrir el SDK del proveedor, se lo pasa como `nonce` (en iOS con Apple, su SHA-256 en
+   * hexadecimal) y lo reenvía en claro al servidor junto con el ID token.
+   */
+  @Post('social/nonce')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Issue a single-use nonce for Google/Apple sign-in' })
+  socialNonce() {
+    return this.socialProof.issueNonce();
+  }
+
+  /**
+   * Ligar Google/Apple a mi cuenta desde el perfil. Pide la contraseña actual: es el único
+   * camino para que una cuenta de personal (ADMIN, SCANNER, TAQUILLA…) use Google/Apple.
+   */
+  @Post('identities')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Link a Google/Apple identity to my account (password required)' })
+  linkIdentity(@Request() req: { user: { sub: string } }, @Body() body: LinkIdentityInput) {
+    return this.social.linkIdentity(req.user.sub, body ?? {});
+  }
+
+  /** Entrar con Google desde las apps: recibe el ID token que entregó el SDK de Google. */
+  @Post('google')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Sign in with a Google ID token (mobile apps)' })
+  google(@Body() body: SocialLoginInput) {
+    return this.social.login('google', body ?? {});
+  }
+
+  /** Entrar con Apple desde las apps: ID token (identityToken) y, la primera vez, el nombre. */
+  @Post('apple')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Sign in with an Apple identity token (mobile apps)' })
+  apple(@Body() body: SocialLoginInput) {
+    return this.social.login('apple', body ?? {});
   }
 
   @Get('oauth/google/start')

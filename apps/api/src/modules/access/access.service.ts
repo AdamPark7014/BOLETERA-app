@@ -8,6 +8,7 @@ import {
 import { SalesChannel, TicketStatus } from '@prisma/client';
 import {
   buildQrPayload,
+  deriveTicketKeyHex,
   signEventManifest,
   ticketManifestDigest,
   verifyTicketSignature,
@@ -17,6 +18,7 @@ import { AuditService } from '../../common/audit.service';
 import { ticketTypeLabel } from '../../common/buyer-types';
 import { requireTicketQrSecret } from '../auth/jwt-secret';
 import { doorNamesMatch } from './access.names';
+import { MANIFEST_KEY_ROLES, isEventDay, keysExpireAt } from './access.manifest-keys';
 import {
   SCAN_REASON_ENTRY,
   SCAN_REASON_EXIT,
@@ -465,13 +467,66 @@ export class AccessService {
    *
    * Se devuelven solo `id`, estado abreviado y una huella de 12 hex: 45k boletos
    * caben en ~2 MB de JSON, que con gzip de transporte baja a unos cientos de KB.
+   *
+   * CLAVES DE FIRMA (`k`, opcional): con `withKeys` cada entrada trae la clave por
+   * boleto con la que se firma su QR rotativo (la misma que ya recibe el comprador
+   * en su cartera, `deriveTicketKeyHex`), para que el teléfono de la puerta valide la
+   * firma SIN señal. Decisión de Adam (13-12-2026): solo si el evento es de hoy, solo
+   * a roles de puerta de la organización del evento, y la app las borra al terminar.
+   * Sin `withKeys` la respuesta es la de siempre (la taquilla web guarda cada entrada
+   * tal cual en IndexedDB y no debe acabar con claves ahí). `k` no entra en `signature`:
+   * el teléfono no tiene el secreto para verificarla de todos modos; el canal es TLS
+   * más el token de sesión.
    */
-  async getEventManifest(eventId: string, opts: { cursor?: string; limit?: number } = {}) {
+  async getEventManifest(
+    eventId: string,
+    scope: { organizationId?: string | null; role?: string; userId?: string },
+    opts: { cursor?: string; limit?: number; withKeys?: boolean } = {},
+    now: Date = new Date()
+  ) {
+    // Defensa en profundidad: el controlador ya filtra por rol, el servicio no confía en él.
+    if (!MANIFEST_KEY_ROLES.has(scope.role ?? '')) {
+      throw new ForbiddenException('Tu rol no puede descargar la lista de la puerta');
+    }
+
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        organizationId: true,
+        startsAt: true,
+        endsAt: true,
+        timezone: true,
+        status: true,
+      },
     });
     if (!event) throw new NotFoundException('Event not found');
+    // Misma regla que el resto de la puerta (assertGateEvent): solo SUPER_ADMIN cruza organizaciones.
+    if (scope.role !== 'SUPER_ADMIN') {
+      if (!scope.organizationId || event.organizationId !== scope.organizationId) {
+        throw new ForbiddenException('Esta función es de otra organización');
+      }
+    }
+
+    // Las claves salen solo para el personal de puerta de la organización DUEÑA del
+    // evento (un SUPER_ADMIN ajeno ve la lista pero no recibe ninguna clave), solo el
+    // día del evento y nunca de uno cancelado.
+    let keys: { included: boolean; expiresAt: string | null; reason?: string } = {
+      included: false,
+      expiresAt: null,
+    };
+    if (opts.withKeys) {
+      if (!scope.organizationId || event.organizationId !== scope.organizationId) {
+        keys = { included: false, expiresAt: null, reason: 'OTHER_ORGANIZATION' };
+      } else if (event.status === 'CANCELLED') {
+        keys = { included: false, expiresAt: null, reason: 'EVENT_CANCELLED' };
+      } else if (!isEventDay(event, now)) {
+        keys = { included: false, expiresAt: null, reason: 'NOT_EVENT_DAY' };
+      } else {
+        keys = { included: true, expiresAt: keysExpireAt(event).toISOString() };
+      }
+    }
 
     const limit = Math.min(
       Math.max(Number(opts.limit) || MANIFEST_PAGE_SIZE, 1),
@@ -481,7 +536,7 @@ export class AccessService {
     // Se pide un elemento de más para saber si hay página siguiente sin contar.
     const rows = await this.prisma.ticket.findMany({
       where: { eventId, status: { in: MANIFEST_STATUSES } },
-      select: { id: true, status: true },
+      select: { id: true, status: true, keyEpoch: true },
       orderBy: { id: 'asc' },
       take: limit + 1,
       ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
@@ -491,12 +546,28 @@ export class AccessService {
     const nextCursor = rows.length > limit ? (page[page.length - 1]?.id ?? null) : null;
 
     const secret = requireTicketQrSecret();
-    const issuedAt = new Date().toISOString();
+    const issuedAt = now.toISOString();
     const entries = page.map((t) => ({
       id: t.id,
       st: t.status === TicketStatus.USED ? 'U' : 'S',
       h: ticketManifestDigest(t.id, eventId, t.status, secret),
     }));
+
+    if (keys.included) {
+      await this.audit.log({
+        action: 'access.manifest.keys_issued',
+        entityType: 'Event',
+        entityId: eventId,
+        organizationId: event.organizationId,
+        userId: scope.userId,
+        metadata: {
+          role: scope.role,
+          count: page.length,
+          firstPage: !opts.cursor,
+          expiresAt: keys.expiresAt,
+        },
+      });
+    }
 
     return {
       v: 1,
@@ -504,8 +575,17 @@ export class AccessService {
       issuedAt,
       count: entries.length,
       nextCursor,
-      entries,
+      // La época de la clave sale de la base (cambia al transferir el boleto): con otra
+      // época el teléfono validaría un código que la puerta online rechaza.
+      entries: keys.included
+        ? entries.map((e, i) => ({
+            ...e,
+            k: deriveTicketKeyHex(e.id, eventId, secret, page[i].keyEpoch ?? 0),
+          }))
+        : entries,
       signature: signEventManifest(eventId, issuedAt, entries, secret),
+      // Solo se anuncia cuando se pidieron las claves, para no cambiar la forma de siempre.
+      ...(opts.withKeys ? { keys } : {}),
     };
   }
 

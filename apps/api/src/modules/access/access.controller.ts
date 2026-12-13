@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Request, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
@@ -119,20 +120,40 @@ export class AccessController {
     });
   }
 
-  /** Manifiesto del evento para verificación en puerta sin red (F2-15). */
+  /**
+   * Manifiesto del evento para verificación en puerta sin red (F2-15).
+   *
+   * Solo de la organización del evento (SUPER_ADMIN cruza). Con `?keys=1` y si el
+   * evento es de hoy, cada entrada trae `k`, la clave del QR de ese boleto: por eso la
+   * respuesta nunca se guarda en cachés (`Cache-Control: no-store`).
+   */
   @Get('events/:eventId/manifest')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(...GATE_ROLES)
   @ApiBearerAuth()
   manifest(
+    @Request() req: { user: JwtUser },
+    @Res({ passthrough: true }) res: Response,
     @Param('eventId') eventId: string,
     @Query('cursor') cursor?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
+    @Query('keys') keys?: string
   ) {
-    return this.access.getEventManifest(eventId, {
-      cursor,
-      limit: limit ? Number(limit) : undefined,
-    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+    return this.access.getEventManifest(
+      eventId,
+      {
+        organizationId: req.user.organizationId ?? null,
+        role: req.user.role,
+        userId: req.user.sub,
+      },
+      {
+        cursor,
+        limit: limit ? Number(limit) : undefined,
+        withKeys: keys === '1' || keys === 'true',
+      }
+    );
   }
 
   /** Conciliación de un lote de escaneos hechos durante un corte de red (F2-15). */

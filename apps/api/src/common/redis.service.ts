@@ -51,6 +51,7 @@ export type LockOutcome = 'ACQUIRED' | 'TAKEN' | 'UNAVAILABLE';
 export class RedisService implements OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   private client: RedisClientType;
+  private subscriber: RedisClientType | null = null;
   private lastErrorLoggedAt = 0;
 
   constructor() {
@@ -203,6 +204,48 @@ export class RedisService implements OnModuleDestroy {
   }
 
   /**
+   * Publica un aviso en un canal (Pub/Sub). Es «dispara y olvida»: si Redis no está,
+   * no hay a quién avisar y quien publica sigue con su cambio local.
+   */
+  async publish(channel: string, message: string): Promise<boolean> {
+    if (!this.client.isReady) return false;
+    try {
+      await this.client.publish(channel, message);
+      return true;
+    } catch (error) {
+      this.logError(error as Error);
+      return false;
+    }
+  }
+
+  /**
+   * Se suscribe a un canal (Pub/Sub) con una conexión propia —una conexión en modo
+   * suscriptor no puede hacer otros comandos—. node-redis se vuelve a suscribir solo
+   * cuando se reconecta.
+   */
+  async subscribe(channel: string, handler: (message: string) => void): Promise<boolean> {
+    try {
+      if (!this.subscriber) {
+        const sub = this.client.duplicate();
+        sub.on('error', (error: Error) => this.logError(error));
+        this.subscriber = sub;
+        await sub.connect();
+      }
+      await this.subscriber.subscribe(channel, (message: string) => {
+        try {
+          handler(message);
+        } catch (error) {
+          this.logError(error as Error);
+        }
+      });
+      return true;
+    } catch (error) {
+      this.logError(error as Error);
+      return false;
+    }
+  }
+
+  /**
    * @deprecated Usa `acquireLock`, que distingue "ocupado" de "Redis caído".
    * Se mantiene para no romper llamadores fuera de este módulo.
    */
@@ -243,5 +286,6 @@ export class RedisService implements OnModuleDestroy {
 
   onModuleDestroy() {
     void this.client.quit().catch(() => undefined);
+    void this.subscriber?.quit().catch(() => undefined);
   }
 }

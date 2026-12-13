@@ -1,6 +1,7 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, OnModuleInit, Optional, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { RedisService } from '../../common/redis.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { requireJwtSecret } from './jwt-secret';
 
@@ -21,7 +22,10 @@ import { requireJwtSecret } from './jwt-secret';
  * organization.service al cambiar rol) se propagan por TTL.
  *
  * La caché es por proceso: con N instancias del API hay N cachés
- * independientes, pero el TTL acota la ventana igual en todas.
+ * independientes. Para que una baja o un cambio de rol surta efecto en TODAS al
+ * momento, `invalidateUserAuthCache()` además avisa por Redis Pub/Sub (canal
+ * `AUTH_CACHE_CHANNEL`) y cada instancia borra su entrada. Si Redis no está, el
+ * aviso se pierde y vale el TTL de arriba como cota.
  */
 
 export interface JwtPayload {
@@ -80,9 +84,28 @@ const TOKEN_ISSUANCE_SKEW_SECONDS = 60;
 
 const snapshotCache = new Map<string, { snapshot: AuthSnapshot | null; expiresAt: number }>();
 
-/** Fuerza la relectura del usuario en la siguiente petición (cambio de rol). */
+/** Canal de Redis Pub/Sub por el que las instancias se avisan que un usuario cambió. */
+export const AUTH_CACHE_CHANNEL = 'auth:user-invalidated';
+
+/** Quien publica el aviso a las demás instancias; lo registra `JwtStrategy` al arrancar. */
+let broadcastInvalidation: ((userId: string) => void) | null = null;
+
+/** Solo para pruebas: cambia (o quita) el publicador de avisos entre instancias. */
+export function setAuthCacheBroadcaster(fn: ((userId: string) => void) | null): void {
+  broadcastInvalidation = fn;
+}
+
+/**
+ * Fuerza la relectura del usuario en la siguiente petición (cambio de rol, baja):
+ * aquí y, por Redis, en las demás instancias del API.
+ */
 export function invalidateUserAuthCache(userId: string): void {
   snapshotCache.delete(userId);
+  try {
+    broadcastInvalidation?.(userId);
+  } catch {
+    // El aviso entre instancias es un refuerzo: nunca debe romper el cambio local.
+  }
 }
 
 /** Vacía la caché completa (útil en tests y en apagados controlados). */
@@ -100,12 +123,26 @@ function pruneExpired(now: number): void {
 }
 
 @Injectable()
-export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(private prisma: PrismaService) {
+export class JwtStrategy extends PassportStrategy(Strategy) implements OnModuleInit {
+  constructor(
+    private prisma: PrismaService,
+    // Opcional: sin Redis (o en pruebas) la caché sigue acotada por su TTL.
+    @Optional() private redis?: RedisService
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: requireJwtSecret(),
+    });
+  }
+
+  onModuleInit() {
+    const redis = this.redis;
+    if (!redis) return;
+    broadcastInvalidation = (userId) => void redis.publish(AUTH_CACHE_CHANNEL, userId);
+    // Sin `await`: si Redis tarda en conectar, el arranque del API no espera.
+    void redis.subscribe(AUTH_CACHE_CHANNEL, (userId) => {
+      if (userId) snapshotCache.delete(userId);
     });
   }
 

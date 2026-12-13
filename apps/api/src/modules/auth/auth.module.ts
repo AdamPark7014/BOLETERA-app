@@ -6,6 +6,7 @@ import { JwtModule, type JwtSignOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { PrismaModule } from '../prisma/prisma.module';
 import { NotificationModule } from '../notification/notification.module';
+import { AccountDeletionService } from './account-deletion.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { InvitationsService } from './invitations.service';
@@ -17,6 +18,9 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
 import { PermissionsGuard } from './permissions.guard';
 import { PermissionsService } from './permissions.service';
+import { SocialAuthService } from './social-auth.service';
+import { SocialProofService } from './social-proof.service';
+import { SocialTokenVerifier } from './social-token.verifier';
 import { StreamAuthGuard } from './stream-auth.guard';
 import { StreamTicketController } from './stream-ticket.controller';
 import { StreamTicketService } from './stream-ticket.service';
@@ -49,6 +53,10 @@ import { requireJwtSecret } from './jwt-secret';
     { provide: APP_INTERCEPTOR, useExisting: TenantContextInterceptor },
     AuthService,
     InvitationsService,
+    SocialTokenVerifier,
+    SocialProofService,
+    SocialAuthService,
+    AccountDeletionService,
     JwtStrategy,
     OptionalJwtAuthGuard,
     OrgAccessGuard,

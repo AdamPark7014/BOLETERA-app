@@ -1085,6 +1085,7 @@ model User {
   sessions            Session[]
   userPermissions     UserPermission[]
   promoterAccess      EventPromoterAccess[] @relation("PromoterAccessUser")
+  identities          UserIdentity[]
   memberships         Membership[]
   membershipCheckouts MembershipCheckout[]
 
@@ -1095,6 +1096,43 @@ model User {
   @@index([email])
   @@index([organizationId])
   @@index([role])
+}
+
+/// Cuenta externa ligada a un usuario: Entrar con Google o con Apple desde las apps.
+/// `subject` es el `sub` firmado por el proveedor (no cambia aunque cambie el correo).
+/// Una cuenta eliminada pierde sus filas aquí, así que ese Google/Apple vuelve a ser un alta nueva.
+model UserIdentity {
+  id        String   @id @default(cuid())
+  /// 'google' | 'apple'
+  provider  String   @db.VarChar(16)
+  subject   String   @db.VarChar(255)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Correo que traía el token al ligar (informativo; para Apple puede ser de retransmisión).
+  email     String?  @db.VarChar(255)
+  createdAt DateTime @default(now())
+
+  @@unique([provider, subject])
+  /// Una cuenta tiene como mucho un Google y un Apple: la fila de otro `sub` del mismo
+  /// proveedor no se agrega a escondidas (y este índice ya cubre la búsqueda por `userId`).
+  @@unique([userId, provider])
+}
+
+/// Pruebas de un solo uso de Entrar con Google/Apple, compartidas entre réplicas del API.
+///  - `nonce`: lo emite `POST /auth/social/nonce`; se borra al usarlo y caduca a los 10 min.
+///  - `token`: huella del ID token (o su `jti`) ya aceptado, guardada hasta su `exp`, para que
+///    un token interceptado no se pueda presentar dos veces.
+/// `key` es siempre un SHA-256 en hexadecimal: la tabla no guarda nonces ni tokens en claro.
+model SocialAuthProof {
+  id        String   @id @default(cuid())
+  /// 'nonce' | 'token'
+  kind      String   @db.VarChar(8)
+  key       String   @db.VarChar(64)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([kind, key])
+  @@index([expiresAt])
 }
 
 // ============================================================================

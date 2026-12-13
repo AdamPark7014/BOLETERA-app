@@ -64,15 +64,17 @@ describe('AccessService · admisión manual sin acentos', () => {
 
   it('sigue negando el paso con otro nombre y no llama al escaneo', async () => {
     const { service, scan } = build('José Pérez');
-    await expect(service.confirmManualAdmit({ ...base, confirmedName: 'Pedro Pérez' })).rejects.toBeInstanceOf(
-      BadRequestException
-    );
+    await expect(
+      service.confirmManualAdmit({ ...base, confirmedName: 'Pedro Pérez' })
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(scan).not.toHaveBeenCalled();
   });
 
   it('niega el paso si el boleto no tiene nombre', async () => {
     const { service, scan } = build(null);
-    await expect(service.confirmManualAdmit({ ...base, confirmedName: 'Ana' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.confirmManualAdmit({ ...base, confirmedName: 'Ana' })
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(scan).not.toHaveBeenCalled();
   });
 });

@@ -13,7 +13,10 @@ export function normalizeDoorName(value: string | null | undefined): string {
 }
 
 /** true si los dos nombres son el mismo ignorando acentos, mayúsculas y espacios repetidos; nunca con un nombre vacío. */
-export function doorNamesMatch(expected: string | null | undefined, got: string | null | undefined): boolean {
+export function doorNamesMatch(
+  expected: string | null | undefined,
+  got: string | null | undefined
+): boolean {
   const a = normalizeDoorName(expected);
   const b = normalizeDoorName(got);
   return a.length > 0 && a === b;

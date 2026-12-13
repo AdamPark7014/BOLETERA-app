@@ -163,6 +163,10 @@ services:
       # GUID del tenant de Azure. Los alias multi-tenant se rechazan en el API.
       MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
       OAUTH_ADMIN_REDIRECT_URI: ${OAUTH_ADMIN_REDIRECT_URI:-}
+      # --- Entrar con Google / Apple desde las apps (vacío = el endpoint responde 503) ---
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      APPLE_AUDIENCES: ${APPLE_AUDIENCES:-}
+      SOCIAL_NONCE_REQUIRED: ${SOCIAL_NONCE_REQUIRED:-true}
     depends_on:
       postgres:
         condition: service_healthy
