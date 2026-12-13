@@ -139,7 +139,7 @@ final class CapturasUITests: XCTestCase {
         subirAlInicio()
 
         // Ficha de un evento (el primero de la lista que se encuentre) y sus zonas.
-        if abrirEvento(["Final Regional", "Noche Indie", "Open Air", "Concierto Demo", "Clásico Regio"]) {
+        if abrirEvento(["Concierto de Prueba", "Noche Indie", "Función de hoy", "Stand-up", "Festival de Verano"]) {
             capturar("evento")
             _ = irAlFinal(maximo: 10)
             capturar("evento-zonas")
@@ -196,14 +196,14 @@ final class CapturasUITests: XCTestCase {
 
         if irAPestana("Eventos") {
             capturar("eventos")
-            if tocarTextoConDesplazamiento("Final Regional") {
+            if tocarTextoConDesplazamiento("Concierto de Prueba") {
                 pausa(2.5)
                 capturar("evento-detalle")
                 _ = irAlFinal(maximo: 8)
                 capturar("evento-detalle-zonas")
                 volver()
             } else {
-                omitir("evento-detalle: no se encontró «Final Regional» en Eventos")
+                omitir("evento-detalle: no se encontró «Concierto de Prueba» en Eventos")
                 volcar("sin-evento")
             }
         } else {
@@ -216,16 +216,16 @@ final class CapturasUITests: XCTestCase {
                 tocar(campo)
                 pausa(1.2)
                 capturar("ordenes-teclado")
-                campo.typeText("demo\n")
+                campo.typeText("prueba\n")
                 pausa(3.5)
                 cerrarTeclado()
                 capturar("ordenes-resultados")
-                if tocarTexto("SEED-ORD-WEB-001") {
+                if tocarTexto("CI-ORD-0001") || tocarTexto("Comprador de Prueba") {
                     pausa(2.5)
                     capturar("orden-detalle")
                     cerrarHoja()
                 } else {
-                    omitir("orden-detalle: no apareció SEED-ORD-WEB-001")
+                    omitir("orden-detalle: no apareció la orden CI-ORD-0001 ni su comprador")
                     volcar("sin-orden")
                 }
             } else {
@@ -245,7 +245,7 @@ final class CapturasUITests: XCTestCase {
         if irAPestana("Entradas") {
             capturar("entradas")
         } else {
-            omitir("entradas: la barra no trae Entradas (el promotor demo no tiene eventos asignados)")
+            omitir("entradas: la barra no trae Entradas")
         }
         perfilYCierreDeSesion()
     }
@@ -336,8 +336,8 @@ final class CapturasUITests: XCTestCase {
         guard iniciar(rol: "scanner") else { return }
         capturar("elegir-funcion")
 
-        guard tocarTexto("Final Regional") else {
-            omitir("escanear: no se encontró «Final Regional» para elegir la función")
+        guard tocarTexto("Función de hoy") else {
+            omitir("escanear: no se encontró «Función de hoy» para elegir la función")
             volcar("sin-funcion")
             perfilYCierreDeSesion()
             return
@@ -469,7 +469,8 @@ final class CapturasUITests: XCTestCase {
     // MARK: - Arranque y entrada
 
     private func lanzar(_ nombrePerfil: String) {
-        perfil = nombrePerfil
+        // La cuenta es `scanner`, pero el perfil de la app (y el nombre de las capturas) es «puerta».
+        perfil = nombrePerfil == "scanner" ? "puerta" : nombrePerfil
         XCUIDevice.shared.orientation = horizontal ? .landscapeLeft : .portrait
         app = XCUIApplication()
         var argumentos = ["-BT_REINICIAR_SESION", "1", "-AppleLanguages", "(es-MX)", "-AppleLocale", "es_MX"]
