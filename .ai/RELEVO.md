@@ -6,6 +6,11 @@
 - **Tarea:** admin por evento con portal del promotor; primeras correcciones del capataz. Bitácora en `BITACORA.md`.
 
 
+## Turno 13-12 01:00 · claude-code · rediseño para teléfono
+
+- En main (acd9c00), sin desplegar: admin con barra inferior y tarjetas, taquilla con letra de quiosco, tienda con una
+  sola escala. Detalle y pendientes en BITACORA.md (entrada del 13-12 01:00). Falta la segunda medición del capataz.
+
 ## 12-12-2026 (claude-code): promotor por evento, admin sin relleno y favicon
 
 - Regla de Adam: el admin interno ve todos los eventos y su margen; desde cada evento crea el usuario del promotor,

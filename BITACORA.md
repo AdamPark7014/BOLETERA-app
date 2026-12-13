@@ -3,6 +3,23 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 13-12-2026, 01:00 (México) · claude-code · rediseño para teléfono (admin, taquilla, tienda)
+
+- Adam: «si hazlo todo de la forma mas profesional posible. Que cada interacción sea igual de dinámica y bien hecha que
+  en web, pero súper adaptada para móvil. Revisa todo con el capataz para llegar a casi 10». Sin desplegar.
+- Commit acd9c00 en main. Admin: barra inferior de módulos + «Más» a pantalla completa, pantallas del módulo a un
+  toque (`subTabs`), tablas como tarjetas y cifras en renglones (todo en `_ticket/frame.module.scss`, al final), alertas
+  en carrusel, escala 12/14/16. Taquilla: cuerpo 18 px, menú hoja completa, `--bl-font-sans` = letra de la marca,
+  bordes de campo 3:1, dorado #b89d80. Tienda: 13/15/26 → 14/16/28 y `sizes` más grandes.
+- `devIndicators: false` en admin y taquilla: el distintivo de Next tapaba la pestaña «Inicio» y el capataz lo bloqueaba.
+- Capataz: tienda 3.7 → 4.5, taquilla 0 → 2.6, admin de 55 a 17 graves en la medición parcial. Capturas en
+  `C:\dev\datos\proyectos-claude\black-ticket\movil-2026-12-12`. Para capturar: `_bt-movil.mjs` en scripts/capataz.
+- Verificado: lint, tipos y 427 pruebas en verde. `format:check` solo marca 3 archivos de la sesión de la app móvil.
+- La PC se desconectó a media medición; servidores locales se prenden con `api-directo.ps1` (API desde dist, sin Redis)
+  y `pnpm run dev` en admin, taquilla y web.
+- Pendiente: segunda medición completa, CLS de tienda y taquilla, fotos propias de la demo, revisión a ojo.
+- Web: hecho · API: no aplica (solo pantallas) · Android / iOS: no aplica (los lleva la sesión de la app nativa).
+
 ## 12-12-2026, 21:45 · claude-code · capataz, rondas 2 y 3
 
 - Adam: «utiliza nuestros capataces y todo para llegar a 10 de 10». Sin desplegar.
