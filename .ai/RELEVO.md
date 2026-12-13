@@ -6,6 +6,20 @@
 - **Tarea:** admin por evento con portal del promotor; primeras correcciones del capataz. Bitácora en `BITACORA.md`.
 
 
+## Turno 13-12 (tarde) · claude-code · iOS: ronda 2 llevada a SwiftUI
+
+- En main: 73ce6e8 (base común) y f8c9b9e (comprador, admin, promotor, taquilla, puerta y sonido/háptica del equipo).
+  Todo en `apps/mobile-native/ios/`. Se compila y prueba solo en Actions (`ios-build.yml`); no hay Mac.
+  **Run verde 49101423226: compila y 646 pruebas pasan** (antes 376). https://github.com/AdamPark7014/BOLETERA-app/actions/runs/49101423226
+- Base: letra Archivo (copias con nombre PostScript único en `Resources/Fonts`), escala de 7 tamaños con Dynamic Type,
+  componentes únicos (`ComponentesBT.swift`), pantalla de arranque negra con B dorada, Entrar y Crear cuenta con errores
+  por campo, Perfil de los 5 perfiles, Apariencia (Automático/Claro/Oscuro) y admin oscuro. iPad y teléfono horizontal
+  habilitados (`TARGETED_DEVICE_FAMILY` 1,2).
+- Pendiente iOS: `DELETE /auth/me` (hoy «Eliminar mi cuenta» abre un correo a soporte), verificar el celular por código,
+  Google/Apple, correo y WhatsApp de soporte reales (`SOPORTE_EMAIL`/`SOPORTE_WHATSAPP` en `project.yml`), firma del QR
+  sin señal en la puerta (el manifiesto no trae clave), búsqueda con IA (token 401), `cashierId` en `session/start`.
+- Nada subido a TestFlight ni a tiendas; falta revisión a ojo del capataz en simulador.
+
 ## Turno 13-12 08:30 (México) · claude-code · app móvil nativa, ronda 2 del capataz
 
 - En main: 089d024/777ee21 (ícono 3D aprobado por Adam: boleto negro con filo dorado, con cuerpo; Android adaptativo +

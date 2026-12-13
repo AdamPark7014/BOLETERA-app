@@ -376,3 +376,20 @@ _bt-deformar.mjs` (1536 y 390, sin errores). Capataz eventos 9/10 sin graves (de
   datos existentes. La venta de abonos en mostrador solo por personal la decidió Claude por seguridad; la compra en
   línea con cobro es el siguiente paso.
 - **Encargos a Cursor/Codex:** ninguno en este turno (se hizo directo por ser urgente y pequeño).
+
+## 13-12-2026 (tarde, hora de México) · claude-code · iOS: ronda 2 del capataz llevada a SwiftUI
+
+- **Qué cambió:** `apps/mobile-native/ios/`, commits `73ce6e8` (base común) y `f8c9b9e` (los cinco perfiles). Gemelo del
+  `dbc8057` de Android. Base: letra Archivo (copias con nombre PostScript único porque los TTF de Android comparten el
+  mismo), escala de 7 tamaños con Dynamic Type, componentes únicos, arranque negro con B dorada, Entrar y Crear cuenta con
+  errores por campo y celular 3-3-4, Perfil de los 5 perfiles con Apariencia y admin oscuro, iPad y teléfono horizontal
+  habilitados. Comprador, admin, promotor, taquilla y puerta con lo mismo que Android (incluida la puerta sin señal con
+  cola persistente). Sonido y vibración del equipo con interruptor en el Perfil.
+- **Verificado:** `ios-build.yml` run 49101423226 en verde: compila para simulador y **646 pruebas pasan** (eran 376). El
+  primer run de la base (49097871328) falló una sola prueba (día de la semana mal escrito en un test: sáb 12 dic), corregida.
+- **No verificado:** nada visto en simulador ni en iPhone; la cámara, hápticos y sonido reales; revisión a ojo del capataz.
+- **Decisiones de Adam:** ninguna nueva; se siguió su encargo del día («lleva a iOS los arreglos de la ronda 2»).
+- **Pendiente:** API `DELETE /auth/me` (hoy «Eliminar mi cuenta» abre correo a soporte), verificación del celular por código,
+  Google/Apple, soporte real (`SOPORTE_EMAIL`/`SOPORTE_WHATSAPP`), firma del QR sin señal (el manifiesto no trae clave),
+  búsqueda con IA (401), `cashierId` en `session/start`, riel lateral en `MarcoConBarra`. No se subió nada a TestFlight ni a
+  tiendas (falta capataz 10/10 y capturas nuevas de tienda).

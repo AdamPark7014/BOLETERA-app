@@ -4,9 +4,9 @@ App nativa de iPhone con **un solo acceso** y una interfaz distinta por perfil. 
 (`../android`, Kotlin y Compose) y sigue el mismo contrato: `../APP-PERFILES.md`. Sin paquetes de terceros: SwiftUI,
 CryptoKit, CoreImage, VisionKit, AVFoundation, Swift Charts y Security (Llavero).
 
-> **Estado: escrita sin Mac y sin compilar nunca.** En la máquina donde se escribió no hay Xcode ni `swift`. Nada de lo
-> de aquí se ha compilado ni corrido todavía. La primera compilación real la hace el flujo
-> `.github/workflows/ios-build.yml` (ver «Cómo compilarla sin Mac»). Léelo todo antes de confiar en ella.
+> **Estado (13-12-2026): compila y sus 646 pruebas pasan en Actions** (run 49101423226, commit `f8c9b9e`), pero se escribió
+> **sin Mac**: nadie la ha visto en un simulador ni en un iPhone. Falta la revisión a ojo del capataz (matriz de iPhone y
+> iPad) y probar la cámara real. Léelo todo antes de confiar en ella.
 
 ## Perfiles
 
@@ -29,18 +29,20 @@ la misma cuenta se conservan; un cierre voluntario sí los borra).
 ```
 ios/
   project.yml                 XcodeGen: la ÚNICA definición del proyecto (BlackTicket.xcodeproj no se versiona)
-  Resources/                  Info.plist (a mano), PrivacyInfo.xcprivacy, Assets.xcassets
+  Resources/                  Info.plist (a mano), PrivacyInfo.xcprivacy, Assets.xcassets, Fonts/ (Archivo)
   scripts/                    elegir-simulador.py, resumen-pruebas.py (los usa el flujo de GitHub)
   BlackTicket/
     App/                      BlackTicketApp (@main), RootView (sesión, perfil, enlaces boletera://espera/<token>)
     Session/                  SessionStore, Perfil, Registro (validación), Llavero (Keychain)
     Crypto/                   RotatingTicketCode (HMAC-SHA256 del QR rotativo)
     Data/                     ApiClient, ApiError, JSON tolerante, Formato, modelos y lógica por perfil
-    UI/Comun/                 Temas (pieles), Tipografía, Componentes, Estados, Perfil
+    UI/Comun/                 Temas (pieles), Escala y Tipografía (letra Archivo, 7 tamaños), ComponentesBT (barra, botón,
+                              campo, fila, hojas), Apariencia (claro/oscuro), Enlaces (legal y soporte), Perfil del equipo,
+                              Retroalimentacion (sonido y vibración con interruptor)
     UI/Auth/                  Entrar, Crear cuenta (2 pasos), ¿Olvidaste tu contraseña?
     UI/Comprador/             Inicio, Buscar, Evento, Fila virtual, Checkout, Boletos, QR, Transferir, Reventa
     UI/Admin/  UI/Promotor/  UI/Taquilla/  UI/Puerta/
-  BlackTicketTests/           13 archivos de XCTest, unas 380 pruebas
+  BlackTicketTests/           19 archivos de XCTest, 646 pruebas (las de la ronda 2 son `*Ronda2Tests`)
 ```
 
 ## Cómo compilarla sin Mac
@@ -71,6 +73,41 @@ real `localhost` no sirve: hay que poner la IP del equipo o el dominio.
   reenvío y reventa; el total siempre sale del servidor.
 - Hojas con `presentationDetents` en vez de alertas centradas; estados de carga, vacío, error y sin señal; íconos SF
   Symbols a color por módulo; títulos en tipografía del sistema condensada (sin descargar fuentes).
+
+## Ronda 2 del capataz (13-12-2026): lo que se llevó de Android
+
+Gemelo de `dbc8057` (Android), con patrones de Apple: `NavigationStack`, hojas con `presentationDetents`,
+`.refreshable`, `.searchable`, `ShareLink`, `.sensoryFeedback`, `ViewThatFits`, `horizontalSizeClass` (iPad con dos
+paneles) y Dynamic Type.
+
+- **Letra**: Archivo (las mismas fuentes de Android). Los TTF de Android comparten el nombre PostScript «Archivo-SemiBold»,
+  así que `Resources/Fonts` trae **copias con nombre propio** (`Archivo-Regular`, `-Medium`, `-SemiBold`, `-Bold`,
+  `ArchivoCondensed-SemiBold/-Bold/-ExtraBold`), registradas en `UIAppFonts`. Una prueba abre las siete con `UIFont(name:)`.
+  Archivo no trae ▲ ▼ ✓: iOS los toma del sistema solo.
+- **Escala** (`Escala.swift`): 7 tamaños (48, 28, 24, 20, 16, 14, 12) que crecen con Dynamic Type; espacios 4/8/16/24/32/48;
+  alturas de 56 en campos, botones y filas.
+- **Componentes únicos**: `TopBarBT`, `BotonBT`, `CampoBT`, `FilaBT`/`GrupoBT`, `CasillaBT`, `ChipBT`, esqueletos, `hojaConfirmacion`.
+- **Arranque**: pantalla negra con la B dorada (`LaunchB`).
+- **Entrar y Crear cuenta**: error por campo, celular 3-3-4 con +52, términos y privacidad como enlaces, error del servidor en franja.
+- **Perfil** de los 5 perfiles: iniciales del nombre, cifras, Mi cuenta, Apariencia (Automático/Claro/Oscuro; el admin tiene
+  piel oscura), Ayuda, Legal, «Eliminar mi cuenta» en 2 pasos, Cerrar sesión con confirmación y versión.
+- **Comprador**: ficha con barra de compra fija y zonas por nivel; QR que cabe en horizontal; pestañas doradas; Buscar con
+  populares y filtros; Boletos por evento y «Tu boleto de hoy»; «¿Compraste sin cuenta?»; un solo formateador de precios
+  (`Formato.precio`); «Quitar anuncio» en Mis ventas; esqueletos, error con Reintentar y sin señal.
+- **Admin y promotor**: «vs. ayer» a la misma hora y días por calendario de México; un solo cálculo de porcentaje; cada cifra
+  abre su lista; Órdenes con «Últimas órdenes» y filtros; reembolso solo para ADMIN, SUPER_ADMIN y FINANCE; detalle de evento
+  con semáforo con texto; promotor con estado vacío, CSV con `ShareLink` y selector «1 de N».
+- **Taquilla**: «Retomaste el turno de …», iPad y horizontal, barra de cobro anclada, zonas por nivel con buscador,
+  «+ cargo + IVA», atajos $0/$500/$1,000, cortesía, descuento y retiro con PIN (el PIN nunca se guarda).
+- **Puerta**: validación **sin señal** (manifiesto, validación local, cola persistente en archivo, sincronización por lotes),
+  marco con línea animada, rechazo que no se cierra solo, historial de 20, Entrada/Salida junto al pulgar, sonido y vibración
+  con interruptor, y modo de pruebas sin cámara (`demo:pase|rechazo|aviso|sinred`, solo en `#if DEBUG`).
+
+Falta (con su motivo): «Eliminar mi cuenta» abre un correo a soporte porque el API no tiene `DELETE /auth/me`; verificar el
+celular por código y entrar con Google/Apple (no hay API); `SOPORTE_EMAIL` y `SOPORTE_WHATSAPP` en `project.yml` son de
+prueba; sin señal la puerta no puede verificar la firma del QR porque el manifiesto no trae la clave por boleto; búsqueda
+con IA apagada (la puerta de IA da 401); `session/start` no manda `cashierId` (Android sí); `MarcoConBarra` no tiene riel
+lateral en horizontal.
 
 ## Rutas del API que usa
 
@@ -114,8 +151,7 @@ Son hallazgos de leer los controladores; **no se cambió ningún código del API
 
 ## Qué NO se pudo comprobar
 
-- Que compile. Nadie ha corrido Xcode sobre este código. Puede fallar la generación con XcodeGen, la compilación o las pruebas.
-- Que las ~380 pruebas pasen (se calcularon a mano contra el código, una por una, pero no se ejecutaron).
+- Nada se ha visto en pantalla: compila y pasan las 646 pruebas en Actions, pero no hay capturas de simulador.
 - La cámara real: VisionKit, el respaldo de AVFoundation, linterna y permisos. Tampoco hápticos ni brillo máximo.
 - Que el QR rotativo lo acepte el escáner real (los vectores de firma coinciden con los de Android y con `packages/crypto`).
 - La interfaz a ojo: espaciados, colores en claro/oscuro, Dynamic Type, iPhone SE y Pro Max, VoiceOver.
