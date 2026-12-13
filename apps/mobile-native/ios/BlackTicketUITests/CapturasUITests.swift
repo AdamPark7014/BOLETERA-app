@@ -272,6 +272,18 @@ final class CapturasUITests: XCTestCase {
             omitir("abrir-caja: la hoja no apareció (¿ya había turno?)")
         }
 
+        // Si la caja ya estaba abierta en el servidor (otra variante del mismo runner la abrió), la app pregunta
+        // «Retomaste el turno de las …»: se ve y se sigue con ese turno. «Cerrar ese turno y abrir uno nuevo» NO se toca.
+        let retomar = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Retomaste el turno")).firstMatch
+        if retomar.waitForExistence(timeout: 5) {
+            capturar("retomar-turno")
+            if !tocarTexto("Seguir con este turno", exacto: true) {
+                omitir("retomar-turno: no se encontró «Seguir con este turno»")
+                volcar("sin-seguir-turno")
+            }
+            pausa(1.5)
+        }
+
         capturar("vender-inicio")
         // Cada zona dice «Quedan N»: se elige la primera que se encuentre.
         if tocarTextoConDesplazamiento("Quedan", intentos: 3) {
