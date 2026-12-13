@@ -1,10 +1,24 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-12-12
+- **Fecha:** 2026-12-13
 - **Rama:** main
 - **Tarea:** admin por evento con portal del promotor; primeras correcciones del capataz. Bitácora en `BITACORA.md`.
 
+
+## Turno 13-12 08:30 (México) · claude-code · app móvil nativa, ronda 2 del capataz
+
+- En main: 089d024/777ee21 (ícono 3D aprobado por Adam: boleto negro con filo dorado, con cuerpo; Android adaptativo +
+  monocromo, iOS AppIcon 1024) y dbc8057 (ronda 2 en Android: base común `ui/comun`, letra Archivo, splash negro, Perfil
+  con eliminar cuenta y Legal, y arreglos de comprador, admin/promotor, taquilla y puerta; API: `admin/orders` con
+  filtros y admisión manual sin acentos `access.names.ts`). 229 pruebas Android, 34 jest y tsc en verde. Sin desplegar.
+- Ronda 1 (capturas en `C:\dev\datos\capataz\boletera-app\2026-12-13-r1\REVISION-*.md`): Comprador 4.5, Admin 4.5,
+  Promotor 5.0, Taquilla 5.0, Puerta 5.5. Ronda 2: capturas con matriz completa en curso; luego revisores frescos.
+- Lección: un solo agente maneja el emulador (5554 = AVD nexara_phone); cuatro a la vez se pisaron y agotaron la RAM.
+- Decisiones pendientes de Adam: firma del QR sin señal (el manifiesto no trae clave por boleto); dar acceso de
+  promotor a un evento demo para capturarlo; endpoint DELETE /auth/me; SMS del celular; Google/Apple; soporte real
+  (correo/WhatsApp); referencia de tarjeta y `usedAt` en el API; `getEventManifest` sin filtro por organización.
+- iOS: paridad de la ronda 2 en curso (se compila en Actions, ios-build.yml).
 
 ## Turno 13-12 01:00 · claude-code · rediseño para teléfono
 
