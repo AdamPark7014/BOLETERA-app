@@ -3,37 +3,82 @@ package mx.boletera.mobile.ui
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.crypto.RotatingTicketCode
 import mx.boletera.mobile.data.WalletEvent
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.ui.comprador.CartelEvento
+import mx.boletera.mobile.ui.comprador.Tnum
+import mx.boletera.mobile.ui.comprador.VisualEvento
+import mx.boletera.mobile.ui.comprador.celdasBoleto
+import mx.boletera.mobile.ui.comprador.diaYHora
 
+private val Papel = Color(0xFFF5F2EB)
+private val TintaPapel = Color(0xFF111111)
+private val SuavePapel = Color(0xFF6B6359)
+private val CortePapel = Color(0xFFD8CFC2)
+
+/**
+ * Mi boleto (maqueta «4 · Comprador: Mi boleto»): tarjeta con la tinta del evento, zona/fila/asiento
+ * en grande, el QR rotativo en blanco con su cuenta atrás, y tres acciones: transferir, vender y PDF.
+ * El QR sigue firmándose en el teléfono (`RotatingTicketCode`): aquí solo cambia cómo se ve.
+ */
 @Composable
 fun TicketScreen(
     evento: WalletEvent,
     boleto: WalletTicket,
     sincronizada: Boolean,
     titularFallback: String?,
+    visual: VisualEvento,
+    indice: Int = 1,
+    total: Int = 1,
+    onAnterior: (() -> Unit)? = null,
+    onSiguiente: (() -> Unit)? = null,
     pdfBusy: Boolean = false,
     resendBusy: Boolean = false,
     aviso: String? = null,
     error: String? = null,
     onVolver: () -> Unit,
+    onTransferir: () -> Unit = {},
+    onVender: () -> Unit = {},
     onDescargarPdf: (() -> Unit)? = null,
     onReenviar: (() -> Unit)? = null,
 ) {
@@ -70,142 +115,271 @@ fun TicketScreen(
         label = "cuenta-atras",
     )
     val titular = boleto.holderName?.takeIf { it.isNotBlank() } ?: titularFallback
+    val celdas = celdasBoleto(boleto.section, boleto.row, boleto.seatNumber, boleto.gate, boleto.buyerType)
+    // Lo que no cupo en las tres celdas grandes (puerta, tipo de boleto) va en una línea chica.
+    val extras = listOfNotNull(
+        boleto.gate?.takeIf { g -> g.isNotBlank() && celdas.none { it.first == "Puerta" } }?.let { "Puerta $it" },
+        boleto.ticketType?.takeIf { it.isNotBlank() },
+        boleto.buyerType?.takeIf { b -> b.isNotBlank() && celdas.none { it.first == "Tipo" } },
+    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Marca.Fondo)
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .verticalScroll(rememberScrollState()),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onVolver) { Text("‹ Mis boletos", color = Marca.TintaSuave) }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(evento.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta, textAlign = TextAlign.Center)
-        evento.venue?.let {
-            Text(it, fontSize = 14.sp, color = Marca.TintaSuave, textAlign = TextAlign.Center)
-        }
-        Spacer(Modifier.height(20.dp))
-
-        if (!boleto.esUtilizable) {
-            EstadoNoUtilizable(boleto.status)
-        } else {
-            Surface(shape = RoundedCornerShape(20.dp), color = Marca.Carbon) {
-                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(
-                        bitmap = bitmap.asImageBitmap(),
-                        contentDescription =
-                            "Código de acceso del boleto ${boleto.code}. Cambia cada " +
-                                "${RotatingTicketCode.ROTATION_SECONDS} segundos.",
-                        modifier = Modifier.size(260.dp).clip(RoundedCornerShape(8.dp)),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    LinearProgressIndicator(
-                        progress = { progreso },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                        color = Marca.Dorado,
-                        trackColor = Marca.Borde,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Se renueva en ${(restanteMs / 1000) + 1} s",
-                        fontSize = 12.sp,
-                        color = Marca.TintaSuave,
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
-        titular?.let {
-            Text("Titular", fontSize = 12.sp, color = Marca.TintaSuave)
-            Text(it, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
-            Spacer(Modifier.height(8.dp))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Text(
-                boleto.ubicacion,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Marca.Tinta,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            boleto.buyerType?.let {
-                Spacer(Modifier.width(8.dp))
-                EtiquetaTipo(it)
-            }
-        }
-        boleto.gate?.let {
-            Text("Puerta $it", fontSize = 14.sp, color = Marca.DoradoSuave)
-        } ?: Text(
-            "Puerta según el recinto",
-            fontSize = 13.sp,
-            color = Marca.TintaSuave,
-        )
-        boleto.ticketType?.let {
-            Text(it, fontSize = 13.sp, color = Marca.TintaSuave)
-        }
-        Text(boleto.code, fontSize = 13.sp, fontFamily = FontFamily.Monospace, color = Marca.TintaSuave)
-
-        
-        Spacer(Modifier.height(12.dp))
-        aviso?.let { Text(it, color = Marca.Exito, fontSize = 13.sp, textAlign = TextAlign.Center) }
-        error?.let { Text(it, color = Marca.Peligro, fontSize = 13.sp, textAlign = TextAlign.Center) }
-        if (onDescargarPdf != null || onReenviar != null) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (onDescargarPdf != null) {
-                    OutlinedButton(
-                        onClick = onDescargarPdf,
-                        enabled = !pdfBusy,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Marca.Tinta),
-                    ) {
-                        Text(if (pdfBusy) "Descargando…" else "Descargar PDF")
-                    }
-                }
-                if (onReenviar != null) {
-                    Button(
-                        onClick = onReenviar,
-                        enabled = !resendBusy,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Marca.Dorado, contentColor = Marca.Negro),
-                    ) {
-                        Text(if (resendBusy) "Enviando…" else "Reenviar")
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = Marca.Carbon,
-            modifier = Modifier.fillMaxWidth(),
+        // Barra superior: volver, «Boleto 1 de 2» y, si hay varios, pasar al otro.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.padding(14.dp)) {
-                Text(
-                    if (sincronizada) "Funciona sin internet" else "Sin conexión · copia guardada",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = if (sincronizada) Marca.Exito else Marca.Aviso,
+            IconButton(onClick = onVolver, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver a Boletos", tint = Marca.Tinta)
+            }
+            Spacer(Modifier.weight(1f))
+            if (total > 1) {
+                IconButton(onClick = { onAnterior?.invoke() }, enabled = onAnterior != null, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                        contentDescription = "Boleto anterior",
+                        tint = if (onAnterior != null) Marca.Tinta else Marca.Borde,
+                    )
+                }
+            }
+            Text(
+                "Boleto $indice de $total",
+                style = Tnum,
+                fontSize = 14.sp,
+                color = Marca.TintaSuave,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (total > 1) {
+                IconButton(onClick = { onSiguiente?.invoke() }, enabled = onSiguiente != null, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = "Boleto siguiente",
+                        tint = if (onSiguiente != null) Marca.Tinta else Marca.Borde,
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.size(48.dp))
+        }
+
+        // La tarjeta del boleto.
+        Column(
+            Modifier
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Papel),
+        ) {
+            Box(Modifier.fillMaxWidth()) {
+                CartelEvento(visual.imagen, visual.tinta, Modifier.matchParentSize(), anchoPx = 900)
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.62f))),
+                    ),
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "El código se genera en este teléfono. Una captura no sirve: caduca en " +
-                        "${RotatingTicketCode.ROTATION_SECONDS} segundos.",
-                    fontSize = 12.sp,
-                    color = Marca.TintaSuave,
-                )
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        evento.title,
+                        fontFamily = Fuentes.Titulos,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 28.sp,
+                        lineHeight = 30.sp,
+                        color = Color(0xFFF5F2EB),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        listOfNotNull(diaYHora(evento.startsAt).takeIf { it.isNotEmpty() }, evento.venue).joinToString(" · "),
+                        style = Tnum,
+                        fontSize = 14.sp,
+                        color = Color(0xFFEDE3D3),
+                    )
+                }
+            }
+
+            if (boleto.esUtilizable) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    celdas.forEach { (etiqueta, valor) ->
+                        Column(Modifier.weight(1f)) {
+                            Text(etiqueta, fontSize = 12.sp, color = SuavePapel)
+                            Text(
+                                valor,
+                                modifier = Modifier.padding(top = 2.dp),
+                                style = Tnum,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TintaPapel,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                CortePunteado()
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.72f)
+                            .widthIn(max = 248.dp)
+                            .aspectRatio(1f)
+                            .background(Color.White, RoundedCornerShape(8.dp))
+                            .padding(10.dp),
+                    ) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            filterQuality = FilterQuality.None,
+                            contentDescription =
+                                "Código de acceso del boleto ${boleto.code}. Cambia cada " +
+                                    "${RotatingTicketCode.ROTATION_SECONDS} segundos.",
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LinearProgressIndicator(
+                            progress = { progreso },
+                            modifier = Modifier.width(120.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
+                            color = Marca.Dorado,
+                            trackColor = Color(0xFFE4DCCF),
+                            gapSize = 0.dp,
+                            drawStopIndicator = {},
+                        )
+                        Text(
+                            "Cambia en ${(restanteMs / 1000) + 1} s",
+                            style = Tnum,
+                            fontSize = 14.sp,
+                            color = Color(0xFF3D362D),
+                        )
+                    }
+                    Text(
+                        buildString {
+                            titular?.let { append(it).append(" · ") }
+                            append(if (sincronizada) "funciona sin señal" else "sin conexión, copia guardada")
+                        },
+                        fontSize = 13.sp,
+                        color = if (sincronizada) SuavePapel else Color(0xFF8A5A00),
+                        textAlign = TextAlign.Center,
+                    )
+                    if (extras.isNotEmpty()) {
+                        Text(extras.joinToString(" · "), fontSize = 13.sp, color = SuavePapel, textAlign = TextAlign.Center)
+                    }
+                    Text(
+                        boleto.code,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = SuavePapel,
+                    )
+                }
+            } else {
+                EstadoNoUtilizable(boleto.status, ubicacion = boleto.ubicacion)
             }
         }
+
+        // Acciones cuadradas.
+        Row(
+            Modifier.padding(horizontal = 20.dp).padding(top = 10.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AccionCuadrada("Transferir", Icons.AutoMirrored.Outlined.ArrowForward, boleto.esUtilizable, Modifier.weight(1f), onTransferir)
+            AccionCuadrada("Vender", Icons.Outlined.Sell, boleto.esUtilizable, Modifier.weight(1f), onVender)
+            // Sin Google Wallet en la app todavía: en su lugar, el PDF.
+            AccionCuadrada(
+                if (pdfBusy) "Descargando…" else "Descargar PDF",
+                Icons.Outlined.FileDownload,
+                onDescargarPdf != null && !pdfBusy,
+                Modifier.weight(1f),
+                onDescargarPdf ?: {},
+            )
+        }
+
+        aviso?.let {
+            Text(it, color = Marca.Exito, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp))
+        }
+        error?.let {
+            Text(it, color = Marca.Peligro, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp))
+        }
+        if (onReenviar != null) {
+            TextButton(
+                onClick = onReenviar,
+                enabled = !resendBusy,
+                modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
+            ) {
+                Text(if (resendBusy) "Enviando…" else "Reenviar los boletos a mi correo", color = Marca.DoradoSuave, fontSize = 14.sp)
+            }
+        }
+        Text(
+            "El brillo sube solo para que la puerta lo lea. Una captura de pantalla no sirve para entrar: el código caduca en ${RotatingTicketCode.ROTATION_SECONDS} segundos.",
+            modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp).padding(bottom = 16.dp),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = Color(0xFF9A9388),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Línea punteada con las dos muescas del corte, del color del fondo. */
+@Composable
+private fun CortePunteado() {
+    Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+        val y = size.height / 2
+        drawLine(
+            color = CortePapel,
+            start = Offset(16.dp.toPx(), y),
+            end = Offset(size.width - 16.dp.toPx(), y),
+            strokeWidth = 2.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 6.dp.toPx())),
+        )
+        drawCircle(Marca.Fondo, radius = 11.dp.toPx(), center = Offset(0f, y))
+        drawCircle(Marca.Fondo, radius = 11.dp.toPx(), center = Offset(size.width, y))
     }
 }
 
 @Composable
-private fun EstadoNoUtilizable(status: String) {
+private fun AccionCuadrada(
+    texto: String,
+    icono: ImageVector,
+    habilitada: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier
+            .heightIn(min = 76.dp)
+            .alpha(if (habilitada) 1f else 0.4f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF111111))
+            .border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(16.dp))
+            .clickable(enabled = habilitada, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+    ) {
+        Icon(icono, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(22.dp))
+        Text(
+            texto,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Marca.Tinta,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+        )
+    }
+}
+
+@Composable
+private fun EstadoNoUtilizable(status: String, ubicacion: String) {
     val (titulo, detalle) = when (status.uppercase()) {
         "USED" -> "Ya se usó" to "Este boleto se escaneó en la puerta."
         "REFUNDED" -> "Reembolsado" to "Se devolvió el importe; ya no da acceso."
@@ -213,11 +387,13 @@ private fun EstadoNoUtilizable(status: String) {
         "TRANSFERRED" -> "Transferido" to "El código lo tiene ahora otra cuenta."
         else -> "No disponible" to "Este boleto no está activo ($status)."
     }
-    Surface(shape = RoundedCornerShape(16.dp), color = Marca.Carbon, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(titulo, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta)
-            Spacer(Modifier.height(6.dp))
-            Text(detalle, fontSize = 14.sp, color = Marca.TintaSuave, textAlign = TextAlign.Center)
-        }
+    Column(
+        Modifier.fillMaxWidth().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(titulo, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TintaPapel)
+        Text(detalle, fontSize = 14.sp, color = SuavePapel, textAlign = TextAlign.Center)
+        Text(ubicacion, fontSize = 14.sp, color = SuavePapel)
     }
 }

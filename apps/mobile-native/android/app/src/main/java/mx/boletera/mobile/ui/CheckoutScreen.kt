@@ -28,6 +28,7 @@ import mx.boletera.mobile.data.CartQuote
 import mx.boletera.mobile.data.CreatedOrder
 import mx.boletera.mobile.data.PaymentConfig
 import mx.boletera.mobile.data.maximoParaTipo
+import mx.boletera.mobile.ui.comprador.Tnum
 import mx.boletera.mobile.data.validarTipos
 import java.text.NumberFormat
 import java.time.Instant
@@ -105,7 +106,7 @@ fun CheckoutScreen(
             .padding(20.dp),
     ) {
         TextButton(onClick = onVolver) { Text("‹ Volver", color = Marca.TintaSuave) }
-        Text("Pago", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta)
+        Text("Pago", fontFamily = Fuentes.Titulos, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta)
         Text(eventTitle, color = Marca.TintaSuave, fontSize = 14.sp)
         Text(seatSummary, color = Marca.Tinta, fontSize = 14.sp)
         Spacer(Modifier.height(8.dp))
@@ -113,7 +114,7 @@ fun CheckoutScreen(
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Total", color = Marca.TintaSuave, fontSize = 12.sp)
-                    Text(mxn.format(estimatedTotal), fontWeight = FontWeight.Bold, color = Marca.Tinta, fontSize = 20.sp)
+                    Text(mxn.format(estimatedTotal), style = Tnum, fontWeight = FontWeight.Bold, color = Marca.Tinta, fontSize = 20.sp)
                     Text(
                         if (cotizando) "Calculando el total…" else "Incluye cargos e IVA",
                         color = Marca.TintaSuave,

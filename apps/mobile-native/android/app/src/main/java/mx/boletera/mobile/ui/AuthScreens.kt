@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -148,11 +149,15 @@ fun LoginScreen(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(380.dp)
+                .height(600.dp)
                 .background(
+                    // El brillo se apaga en negro antes del borde de la caja: sin línea visible.
                     Brush.radialGradient(
-                        listOf(Color(0xFF3A2F22), Color(0xFF120F0B), Marca.Negro),
-                        radius = 900f,
+                        0f to Color(0xFF3A2F22),
+                        0.55f to Color(0xFF120F0B),
+                        1f to Marca.Negro,
+                        center = Offset(760f, 0f),
+                        radius = 1200f,
                     ),
                 ),
         )

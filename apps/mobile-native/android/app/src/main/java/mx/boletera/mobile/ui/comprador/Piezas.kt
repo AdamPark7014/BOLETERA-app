@@ -1,0 +1,200 @@
+package mx.boletera.mobile.ui.comprador
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.ui.Marca
+
+/* ── Cartel del evento: imagen del API sobre su tinta ── */
+
+/** Lo que hace falta para pintar el cartel de un evento: la imagen (si hay) y su tinta. */
+data class VisualEvento(val imagen: String?, val tinta: Pair<Color, Color>)
+
+/**
+ * Cartel a pantalla del contenedor. Debajo va siempre la tinta del evento (degradado), así que
+ * mientras la imagen baja, si no hay imagen o si falla, la tarjeta se ve completa y nunca vacía.
+ */
+@Composable
+fun CartelEvento(
+    url: String?,
+    tinta: Pair<Color, Color>,
+    modifier: Modifier = Modifier,
+    anchoPx: Int = 800,
+    descripcion: String? = null,
+) {
+    val final = remember(url, anchoPx) { urlImagen(url, BuildConfig.WEB_BASE_URL, anchoPx) }
+    Box(
+        modifier
+            .background(Brush.linearGradient(listOf(tinta.first, tinta.second)))
+            .then(if (descripcion != null) Modifier.semantics { contentDescription = descripcion } else Modifier),
+    ) {
+        if (final != null) {
+            AsyncImage(
+                model = final,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+/* ── Dictado por voz ── */
+
+/**
+ * Abre el dictado del teléfono en español de México y devuelve el texto. Si el teléfono no
+ * trae reconocimiento de voz, llama a `noDisponible` en vez de fallar. Devuelve la función
+ * que se llama al tocar el micrófono.
+ */
+@Composable
+fun rememberDictado(onTexto: (String) -> Unit, noDisponible: () -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val lanzador = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) {
+            val texto = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()?.trim().orEmpty()
+            if (texto.isNotEmpty()) onTexto(texto)
+        }
+    }
+    return {
+        val intento = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es-MX")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Dime qué buscas")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        try {
+            lanzador.launch(intento)
+        } catch (_: ActivityNotFoundException) {
+            noDisponible()
+        } catch (_: SecurityException) {
+            noDisponible()
+        }
+    }
+}
+
+/* ── Barra inferior: Inicio · Buscar · Boletos · Perfil, cada una con su color ── */
+
+/** Tinta propia de cada módulo cuando no está activo. Activo = dorado. */
+object TintasBarra {
+    val Fondo = Color(0xFF0D0D0D)
+    val Activo = Marca.Dorado
+    val Inicio = Color(0xFF8CC8A4)
+    val Buscar = Color(0xFF7FB4E0)
+    val Boletos = Marca.DoradoSuave
+    val Perfil = Color(0xFFE0937A)
+}
+
+class ItemBarra(
+    val ruta: String,
+    val etiqueta: String,
+    val icono: ImageVector,
+    val iconoActivo: ImageVector,
+    val tinta: Color,
+    val insignia: Int = 0,
+)
+
+fun itemsBarra(boletosProximos: Int): List<ItemBarra> = listOf(
+    ItemBarra("inicio", "Inicio", Icons.Outlined.Home, Icons.Filled.Home, TintasBarra.Inicio),
+    ItemBarra("buscar", "Buscar", Icons.Outlined.Search, Icons.Filled.Search, TintasBarra.Buscar),
+    ItemBarra(
+        "boletos", "Boletos", Icons.Outlined.ConfirmationNumber, Icons.Filled.ConfirmationNumber,
+        TintasBarra.Boletos, boletosProximos,
+    ),
+    ItemBarra("perfil", "Perfil", Icons.Outlined.Person, Icons.Filled.Person, TintasBarra.Perfil),
+)
+
+@Composable
+fun BarraComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) -> Unit) {
+    NavigationBar(containerColor = TintasBarra.Fondo, contentColor = Marca.Tinta, tonalElevation = 0.dp) {
+        items.forEach { item ->
+            val activo = rutaActual == item.ruta
+            NavigationBarItem(
+                selected = activo,
+                onClick = { onIr(item.ruta) },
+                icon = {
+                    BadgedBox(
+                        badge = {
+                            if (item.insignia > 0) {
+                                // Crema con aro del color de la barra: se distingue del ícono dorado que tapa.
+                                Badge(
+                                    containerColor = Marca.Tinta,
+                                    contentColor = Marca.Negro,
+                                    modifier = Modifier
+                                        .offset(x = 2.dp)
+                                        .border(1.5.dp, TintasBarra.Fondo, CircleShape),
+                                ) {
+                                    Text(
+                                        if (item.insignia > 9) "9+" else item.insignia.toString(),
+                                        style = Tnum,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            if (activo) item.iconoActivo else item.icono,
+                            contentDescription = if (item.insignia > 0) {
+                                "${item.etiqueta}, ${item.insignia} próximos"
+                            } else item.etiqueta,
+                        )
+                    }
+                },
+                label = { Text(item.etiqueta, fontSize = 12.sp, fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Medium) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = TintasBarra.Activo,
+                    selectedTextColor = TintasBarra.Activo,
+                    unselectedIconColor = item.tinta,
+                    unselectedTextColor = item.tinta,
+                    indicatorColor = TintasBarra.Activo.copy(alpha = 0.22f),
+                ),
+            )
+        }
+    }
+}

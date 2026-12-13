@@ -6,15 +6,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -34,6 +28,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.*
+import mx.boletera.mobile.ui.comprador.BarraComprador
+import mx.boletera.mobile.ui.comprador.BuscarScreen
+import mx.boletera.mobile.ui.comprador.BuscarState
+import mx.boletera.mobile.ui.comprador.FiltroInicio
+import mx.boletera.mobile.ui.comprador.InicioScreen
+import mx.boletera.mobile.ui.comprador.RespuestaInteligente
+import mx.boletera.mobile.ui.comprador.VisualEvento
+import mx.boletera.mobile.ui.comprador.aCard
+import mx.boletera.mobile.ui.comprador.busquedaInteligente
+import mx.boletera.mobile.ui.comprador.eventoYaPaso
+import mx.boletera.mobile.ui.comprador.itemsBarra
+import mx.boletera.mobile.ui.comprador.boletosProximos
+import mx.boletera.mobile.ui.comprador.tintaDeEvento
 import mx.boletera.mobile.ui.admin.AdminApp
 import mx.boletera.mobile.ui.promotor.PromotorApp
 import mx.boletera.mobile.ui.puerta.PuertaApp
@@ -41,9 +48,17 @@ import mx.boletera.mobile.ui.taquilla.TaquillaApp
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.activity.compose.BackHandler
+import android.widget.Toast
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,12 +81,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private sealed class Tab(val route: String, val label: String, val icon: ImageVector) {
-    data object Boletos : Tab("boletos", "Boletos", Icons.Outlined.ConfirmationNumber)
-    data object Cartelera : Tab("cartelera", "Cartelera", Icons.Outlined.Event)
-    data object Reventa : Tab("reventa", "Reventa", Icons.Outlined.SwapHoriz)
-    data object Cuenta : Tab("cuenta", "Cuenta", Icons.Outlined.Person)
+/** Destinos de la barra del comprador: Inicio · Buscar · Boletos · Perfil. La reventa ya no es pestaña. */
+private sealed class Tab(val route: String) {
+    data object Inicio : Tab("inicio")
+    data object Buscar : Tab("buscar")
+    data object Boletos : Tab("boletos")
+    data object Perfil : Tab("perfil")
 }
+
+/** Reventa: se entra desde un boleto (Vender), desde la ficha del evento o desde el perfil. */
+private const val RUTA_REVENTA = "reventa?ticket={ticket}&evento={evento}&eventoId={eventoId}&tab={tab}"
 
 /**
  * Una sola app y un solo login. Sin cuenta solo se ve Entrar / Crear cuenta; con cuenta,
@@ -121,11 +140,36 @@ private fun RaizApp(initialIntent: Intent?) {
 
 @Composable
 private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
+    val ctx = LocalContext.current
     val nav = rememberNavController()
-    val tabs = listOf(Tab.Boletos, Tab.Cartelera, Tab.Reventa, Tab.Cuenta)
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route.orEmpty()
-    val showBar = tabs.any { route == it.route || route.startsWith(it.route) }
+    val cartera by vm.cartera.collectAsState()
+    val catalogo by vm.catalogo.collectAsState()
+    val tabs = listOf(Tab.Inicio, Tab.Buscar, Tab.Boletos, Tab.Perfil)
+    // Con el teclado abierto (escribiendo en Buscar) la barra se esconde: no se monta sobre las teclas.
+    @OptIn(ExperimentalLayoutApi::class)
+    val tecladoAbierto = WindowInsets.isImeVisible
+    val showBar = tabs.any { route == it.route } && !(tecladoAbierto && route == Tab.Buscar.route)
+    // «Ahora» se relee cuando cambia la pantalla o la cartera: basta para la insignia y los filtros.
+    val ahora = remember(route, cartera.carteras, catalogo.events) { System.currentTimeMillis() }
+    val proximos = remember(cartera.carteras, ahora) { boletosProximos(cartera.carteras, ahora) }
+    val barra = remember(proximos) { itemsBarra(proximos) }
+    // Cartel y tinta de cada evento, a partir de la cartelera ya descargada (la cartera no trae imagen).
+    val visual: (String) -> VisualEvento = remember(catalogo.events) {
+        { id ->
+            val e = catalogo.events.firstOrNull { it.id == id }
+            VisualEvento(e?.image, tintaDeEvento(e?.category, id))
+        }
+    }
+
+    fun irATab(ruta: String) {
+        nav.navigate(ruta) {
+            popUpTo(Tab.Inicio.route) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     LaunchedEffect(Unit) {
         vm.bootstrap()
@@ -135,91 +179,130 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     Scaffold(
         containerColor = Marca.Fondo,
         bottomBar = {
-            if (showBar) {
-                NavigationBar(containerColor = Marca.Carbon, contentColor = Marca.Tinta) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = route == tab.route,
-                            onClick = {
-                                nav.navigate(tab.route) {
-                                    popUpTo(Tab.Boletos.route) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Marca.Dorado,
-                                selectedTextColor = Marca.Dorado,
-                                unselectedIconColor = Marca.TintaSuave,
-                                unselectedTextColor = Marca.TintaSuave,
-                                indicatorColor = Marca.Negro,
-                            ),
-                        )
-                    }
-                }
-            }
+            if (showBar) BarraComprador(items = barra, rutaActual = route, onIr = ::irATab)
         },
     ) { pad ->
-        NavHost(navController = nav, startDestination = Tab.Boletos.route, modifier = Modifier.padding(pad)) {
+        NavHost(
+            navController = nav,
+            startDestination = Tab.Inicio.route,
+            modifier = Modifier.padding(pad).consumeWindowInsets(pad),
+        ) {
+            composable(Tab.Inicio.route) {
+                val ciudad by vm.ciudad.collectAsState()
+                val tarjetas = remember(catalogo.events) { catalogo.events.map { it.aCard() } }
+                InicioScreen(
+                    nombre = vm.session.userName(),
+                    correo = vm.session.userEmail(),
+                    eventos = tarjetas,
+                    cargando = catalogo.cargando,
+                    error = catalogo.error,
+                    ciudad = ciudad,
+                    ahora = ahora,
+                    onCiudad = vm::elegirCiudad,
+                    onBuscar = { irATab(Tab.Buscar.route) },
+                    onDictado = { texto ->
+                        vm.buscarInteligente(texto)
+                        irATab(Tab.Buscar.route)
+                    },
+                    onAbrirEvento = { nav.navigate("evento/${Uri.encode(it.slug)}") },
+                    onPerfil = { irATab(Tab.Perfil.route) },
+                    onReintentar = vm::buscarEventos,
+                )
+            }
+            composable(Tab.Buscar.route) {
+                val b by vm.buscar.collectAsState()
+                val proximosEventos = remember(catalogo.events) { catalogo.events.map { it.aCard() } }
+                BuscarScreen(
+                    estado = b,
+                    proximos = proximosEventos,
+                    onTexto = vm::escribirBusqueda,
+                    onEnviar = { vm.buscarInteligente(b.consulta) },
+                    onDictado = vm::buscarInteligente,
+                    onSugerencia = vm::buscarInteligente,
+                    onLimpiar = { vm.escribirBusqueda("") },
+                    onAbrir = { nav.navigate("evento/${Uri.encode(it.slug)}") },
+                    onReintentar = { vm.buscarInteligente(b.consulta) },
+                )
+            }
             composable(Tab.Boletos.route) {
-                val estado by vm.cartera.collectAsState()
-                var abierto by remember { mutableStateOf<Pair<Wallet, WalletTicket>?>(null) }
+                LaunchedEffect(Unit) { vm.cargarCartera() }
+                WalletScreen(
+                    estado = cartera,
+                    visual = visual,
+                    ahora = ahora,
+                    onAgregarOrden = vm::agregarOrden,
+                    onAbrirBoleto = { _, t -> nav.navigate("boleto/${Uri.encode(t.id)}") },
+                    onRefrescar = vm::cargarCartera,
+                    onOlvidar = vm::olvidar,
+                    onReenviar = vm::reenviar,
+                    onVerCartelera = { irATab(Tab.Inicio.route) },
+                )
+            }
+            composable(
+                "boleto/{ticketId}",
+                arguments = listOf(navArgument("ticketId") { type = NavType.StringType }),
+            ) { entry ->
+                val ticketId = entry.arguments?.getString("ticketId").orEmpty()
+                val ticketUi by vm.ticketUi.collectAsState()
                 var transfer by remember { mutableStateOf<WalletTicket?>(null) }
-                val sel = abierto
-                if (sel != null) {
-                    val ticketUi by vm.ticketUi.collectAsState()
+                val hallado = remember(cartera.carteras, ticketId) {
+                    cartera.carteras.firstNotNullOfOrNull { w ->
+                        w.tickets.firstOrNull { it.id == ticketId }?.let { w to it }
+                    }
+                }
+                DisposableEffect(Unit) { onDispose { vm.limpiarTicketUi() } }
+                if (hallado == null) {
+                    // La cartera aún carga, o el boleto ya no está en ella (transferido, quitado).
+                    if (cartera.cargando) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = Marca.Dorado)
+                        }
+                    } else {
+                        LaunchedEffect(Unit) { nav.popBackStack() }
+                    }
+                } else {
+                    val (wallet, boleto) = hallado
+                    val hermanos = remember(wallet, boleto.id) { wallet.tickets.filter { it.esUtilizable || it.id == boleto.id } }
+                    val i = hermanos.indexOfFirst { it.id == boleto.id }.coerceAtLeast(0)
+                    fun irAlBoleto(otro: WalletTicket) {
+                        nav.navigate("boleto/${Uri.encode(otro.id)}") {
+                            popUpTo("boleto/{ticketId}") { inclusive = true }
+                        }
+                    }
                     TicketScreen(
-                        evento = sel.first.event,
-                        boleto = sel.second,
-                        sincronizada = estado.sincronizada,
-                        titularFallback = sel.second.holderName ?: vm.session.userName(),
+                        evento = wallet.event,
+                        boleto = boleto,
+                        sincronizada = cartera.sincronizada,
+                        titularFallback = boleto.holderName ?: vm.session.userName(),
+                        visual = visual(wallet.event.id),
+                        indice = i + 1,
+                        total = hermanos.size,
+                        onAnterior = hermanos.getOrNull(i - 1)?.let { prev -> { irAlBoleto(prev) } },
+                        onSiguiente = hermanos.getOrNull(i + 1)?.let { sig -> { irAlBoleto(sig) } },
                         pdfBusy = ticketUi.pdfBusy,
                         resendBusy = ticketUi.resendBusy,
                         aviso = ticketUi.aviso,
                         error = ticketUi.error,
                         onVolver = {
-                            abierto = null
-                            vm.limpiarTicketUi()
+                            nav.popBackStack()
                             vm.cargarCartera()
                         },
-                        onDescargarPdf = { vm.descargarPdf(sel.first, sel.second) },
-                        onReenviar = { vm.reenviarDesdeBoleto(sel.first) },
-                    )
-                } else {
-                    WalletScreen(
-                        estado = estado,
-                        onAgregarOrden = vm::agregarOrden,
-                        onAbrirBoleto = { w, t -> abierto = w to t },
-                        onRefrescar = vm::cargarCartera,
-                        onOlvidar = vm::olvidar,
-                        onTransferir = { transfer = it },
-                        onReenviar = vm::reenviar,
+                        onTransferir = { transfer = boleto },
+                        onVender = { nav.navigate("reventa?ticket=${Uri.encode(boleto.id)}") },
+                        onDescargarPdf = { vm.descargarPdf(wallet, boleto) },
+                        onReenviar = { vm.reenviarDesdeBoleto(wallet) },
                     )
                 }
                 TransferDialog(
                     open = transfer != null,
                     ticketLabel = transfer?.ubicacion.orEmpty(),
-                    busy = estado.cargando,
-                    error = estado.error,
+                    busy = cartera.cargando,
+                    error = cartera.error,
                     onDismiss = { transfer = null },
                     onConfirm = { email, msg ->
                         val t = transfer ?: return@TransferDialog
                         vm.transferir(t.id, email, msg) { transfer = null }
                     },
-                )
-            }
-            composable(Tab.Cartelera.route) {
-                val cat by vm.catalogo.collectAsState()
-                CatalogScreen(
-                    events = cat.events,
-                    cargando = cat.cargando,
-                    error = cat.error,
-                    query = cat.query,
-                    onQuery = vm::setQuery,
-                    onBuscar = vm::buscarEventos,
-                    onAbrir = { nav.navigate("evento/${it.slug}") },
                 )
             }
             composable(
@@ -231,7 +314,9 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 LaunchedEffect(slug) { vm.cargarEvento(slug) }
                 val ev = det.event
                 if (ev == null && det.cargando) {
-                    CircularProgressIndicator(color = Marca.Dorado)
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Marca.Dorado)
+                    }
                 } else if (ev != null) {
                     HumanChallengeDialog(
                         open = det.challengeOpen,
@@ -267,11 +352,15 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             },
                             onEspera = { offer ->
                                 vm.unirseEspera(ev.id, offer.id) {
-                                    nav.navigate(Tab.Cuenta.route)
+                                    val c = vm.cuenta.value
+                                    Toast.makeText(ctx, c.aviso ?: c.error ?: "Listo.", Toast.LENGTH_LONG).show()
                                 }
                             },
                             onPuntosVenta = { nav.navigate("puntos") },
                             onArtista = { nav.navigate("artista/$it") },
+                            onReventa = {
+                                nav.navigate("reventa?evento=${Uri.encode(ev.title)}&eventoId=${Uri.encode(ev.id)}")
+                            },
                         )
                     }
                 } else {
@@ -293,7 +382,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     error = art.error,
                     onReintentar = { vm.cargarArtista(slug) },
                     onVolver = { nav.popBackStack() },
-                    onAbrirEvento = { nav.navigate("evento/${it.slug}") },
+                    onAbrirEvento = { nav.navigate("evento/${Uri.encode(it.slug)}") },
                 )
             }
             composable("checkout") {
@@ -313,7 +402,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onVolver = { nav.popBackStack() },
                     onIrBoletos = {
                         vm.cargarCartera()
-                        nav.navigate(Tab.Boletos.route) { launchSingleTop = true }
+                        irATab(Tab.Boletos.route)
                     },
                     cantidad = chk.quantity,
                     tipos = chk.buyerTypes,
@@ -325,30 +414,66 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onRecotizar = vm::recotizar,
                 )
             }
-            composable(Tab.Reventa.route) {
+            composable(
+                RUTA_REVENTA,
+                arguments = listOf(
+                    navArgument("ticket") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("evento") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("eventoId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("tab") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
+            ) { entry ->
+                val ticket = entry.arguments?.getString("ticket")
+                val evento = entry.arguments?.getString("evento")
+                val eventoId = entry.arguments?.getString("eventoId")
+                val pestana = entry.arguments?.getString("tab")
                 val r by vm.reventa.collectAsState()
-                val cartera by vm.cartera.collectAsState()
-                LaunchedEffect(Unit) { vm.cargarReventa() }
+                LaunchedEffect(eventoId) { vm.cargarReventa(eventoId) }
+                val vendibles = remember(cartera.carteras, ahora) {
+                    cartera.carteras
+                        .filter { !eventoYaPaso(it.event.startsAt, ahora) }
+                        .flatMap { w -> w.tickets.map { w.event.title to it } }
+                        .filter { it.second.esUtilizable }
+                        .distinctBy { it.second.id }
+                }
+                // El API de reventa no manda el título: sale del catálogo por id de evento.
+                val listadoConTitulo = remember(r.listings, catalogo.events, eventoId, evento) {
+                    val titulos = catalogo.events.associate { it.id to it.title }
+                    r.listings.map { l ->
+                        if (l.eventTitle != null) l
+                        else l.copy(
+                            eventTitle = titulos[l.eventId]
+                                ?: evento?.takeIf { eventoId != null && eventoId == l.eventId },
+                        )
+                    }
+                }
                 ResaleScreen(
-                    listings = r.listings,
+                    listings = listadoConTitulo,
                     sales = r.sales,
                     loggedIn = vm.session.isLoggedIn(),
                     cargando = r.cargando,
                     error = r.error,
                     lastCheckout = r.lastCheckout,
-                    sellable = cartera.carteras.flatMap { it.tickets }.filter { it.esUtilizable },
+                    sellable = vendibles,
                     clabeMasked = r.clabeMasked,
                     clabeMsg = r.clabeMsg,
                     clabeBusy = r.clabeBusy,
-                    onRefresh = vm::cargarReventa,
+                    onRefresh = { vm.cargarReventa(eventoId) },
                     onBuy = { id -> vm.comprarReventa(id) },
                     onSell = { id, price -> vm.venderReventa(id, price) },
                     onSaveClabe = vm::guardarClabe,
-                    onLoginHint = { nav.navigate(Tab.Cuenta.route) },
+                    onLoginHint = { irATab(Tab.Perfil.route) },
+                    onVolver = { nav.popBackStack() },
+                    ticketInicial = ticket,
+                    eventoTitulo = evento,
+                    onVerTodas = {
+                        nav.navigate("reventa") { popUpTo(RUTA_REVENTA) { inclusive = true } }
+                    },
+                    aviso = r.aviso,
+                    pestanaInicial = if (pestana == "ventas") 2 else null,
                 )
             }
-            composable(Tab.Cuenta.route) {
-                val acc by vm.cuenta.collectAsState()
+            composable(Tab.Perfil.route) {
                 PerfilEquipoScreen(
                     nombre = vm.session.userName(),
                     correo = vm.session.userEmail(),
@@ -363,6 +488,9 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     // Igual que el pie de la web: dónde comprar en persona.
                     TextButton(onClick = { nav.navigate("puntos") }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Puntos de venta", color = Marca.Dorado, fontSize = 16.sp)
+                    }
+                    TextButton(onClick = { nav.navigate("reventa?tab=ventas") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Mis ventas en reventa", color = Marca.Dorado, fontSize = 16.sp)
                     }
                 }
             }
@@ -479,6 +607,8 @@ data class ResaleState(
     val clabeMasked: String? = null,
     val clabeMsg: String? = null,
     val clabeBusy: Boolean = false,
+    /** Mensaje de lo que acaba de pasar (p. ej. «Publicamos tu anuncio»). */
+    val aviso: String? = null,
 )
 
 data class TicketUiState(
@@ -528,6 +658,102 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     val sesion: StateFlow<SesionUi> = _sesion
     private val _authUi = MutableStateFlow(AuthUi())
     val authUi: StateFlow<AuthUi> = _authUi
+
+    /* ── Interfaz del comprador: ciudad de Inicio y pantalla Buscar ── */
+    private val prefsComprador = appContext.getSharedPreferences("boletera_comprador", android.content.Context.MODE_PRIVATE)
+    private val _ciudad = MutableStateFlow(prefsComprador.getString("ciudad", null))
+    /** Ciudad que eligió en Inicio; null = todas. Se recuerda entre aperturas. */
+    val ciudad: StateFlow<String?> = _ciudad
+    private val _buscar = MutableStateFlow(BuscarState())
+    val buscar: StateFlow<BuscarState> = _buscar
+    private var buscarJob: Job? = null
+
+    fun elegirCiudad(ciudad: String?) {
+        prefsComprador.edit().apply { if (ciudad == null) remove("ciudad") else putString("ciudad", ciudad) }.apply()
+        _ciudad.value = ciudad
+    }
+
+    /** Al escribir: resultados sencillos del buscador normal, con pausa de 350 ms entre letras. */
+    fun escribirBusqueda(texto: String) {
+        buscarJob?.cancel()
+        if (texto.isBlank()) {
+            _buscar.value = BuscarState(consulta = texto)
+            return
+        }
+        _buscar.value = _buscar.value.copy(
+            consulta = texto, cargando = true, error = null, buscado = false,
+            entendido = null, chips = emptyList(), inteligente = false,
+        )
+        buscarJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(350)
+            try {
+                val lista = buyer.listEvents(texto.trim(), limit = 20).map { it.aCard() }
+                _buscar.value = _buscar.value.copy(
+                    cargando = false, buscado = true, resultados = lista, parecidos = emptyList(), error = null,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _buscar.value = _buscar.value.copy(
+                    cargando = false,
+                    error = (e as? ApiException)?.message ?: "Sin señal. Intenta de nuevo.",
+                )
+            }
+        }
+    }
+
+    /**
+     * Al mandar (teclado o micrófono): el buscador inteligente entiende frases como
+     * «rock este sábado, menos de $800». Si falla, está saturado o no encuentra nada,
+     * se busca el texto tal cual en el buscador normal.
+     */
+    fun buscarInteligente(texto: String) {
+        val q = texto.trim()
+        if (q.isEmpty()) return
+        buscarJob?.cancel()
+        _buscar.value = _buscar.value.copy(consulta = q, cargando = true, error = null)
+        buscarJob = viewModelScope.launch {
+            val precios = _catalogo.value.events.associate { it.id to it.minPriceAllIn }.filterValues { it > 0 }
+            var respuesta: RespuestaInteligente? = null
+            try {
+                respuesta = api.busquedaInteligente(q, session.userId(), precios)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Tope de uso o sin buscador: se sigue con el normal.
+            }
+            if (respuesta != null && respuesta.resultados.isNotEmpty()) {
+                _buscar.value = BuscarState(
+                    consulta = q, buscado = true, entendido = respuesta.entendido, chips = respuesta.chips,
+                    inteligente = true, resultados = respuesta.resultados, parecidos = respuesta.parecidos,
+                )
+                return@launch
+            }
+            try {
+                // El inteligente no halló nada exacto: el normal busca el texto tal cual (un nombre, una ciudad).
+                val lista = buyer.listEvents(q, limit = 20).map { it.aCard() }
+                _buscar.value = if (lista.isEmpty() && respuesta != null && respuesta.parecidos.isNotEmpty()) {
+                    BuscarState(
+                        consulta = q, buscado = true, entendido = respuesta.entendido, chips = respuesta.chips,
+                        inteligente = true, parecidos = respuesta.parecidos,
+                    )
+                } else {
+                    BuscarState(
+                        consulta = q, buscado = true, entendido = respuesta?.entendido?.takeIf { lista.isNotEmpty() },
+                        chips = if (lista.isNotEmpty()) respuesta?.chips.orEmpty() else emptyList(),
+                        inteligente = respuesta != null && lista.isNotEmpty(), resultados = lista,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _buscar.value = _buscar.value.copy(
+                    cargando = false,
+                    error = (e as? ApiException)?.message ?: "Sin señal. Intenta de nuevo.",
+                )
+            }
+        }
+    }
 
     private fun publicarSesion() {
         _sesion.value = SesionUi(session.isLoggedIn(), session.perfilActivo())
@@ -1038,11 +1264,12 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         }
     }
 
-    fun cargarReventa() {
+    /** Anuncios de reventa; con `eventId` solo los de ese evento (viene de la ficha del evento). */
+    fun cargarReventa(eventId: String? = null, aviso: String? = null) {
         viewModelScope.launch {
-            _reventa.value = _reventa.value.copy(cargando = true, error = null)
+            _reventa.value = _reventa.value.copy(cargando = true, error = null, aviso = aviso)
             try {
-                val list = buyer.listResale()
+                val list = buyer.listResale(eventId = eventId)
                 val sales = if (session.isLoggedIn()) runCatching { buyer.myResaleSales() }.getOrNull() else null
                 val clabe = if (session.isLoggedIn()) runCatching { buyer.getResaleClabe().clabe }.getOrNull() else null
                 _reventa.value = ResaleState(
@@ -1050,6 +1277,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     sales = sales,
                     cargando = false,
                     clabeMasked = clabe,
+                    aviso = aviso,
                 )
             } catch (e: Exception) {
                 _reventa.value = _reventa.value.copy(
@@ -1140,7 +1368,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         viewModelScope.launch {
             try {
                 buyer.createResaleListing(ticketId, price)
-                cargarReventa()
+                cargarReventa(aviso = "Publicamos tu anuncio. Ya aparece en tus ventas.")
             } catch (e: Exception) {
                 _reventa.value = _reventa.value.copy(error = (e as? ApiException)?.message ?: e.message)
             }

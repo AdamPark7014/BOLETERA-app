@@ -30,6 +30,13 @@ data class CatalogEvent(
     val artists: List<ArtistRef> = emptyList(),
     /** Tipos de comprador activos (Niño, INAPAM…). Vacío = solo boleto general. */
     val buyerTypes: List<BuyerType> = emptyList(),
+    /** Categoría del API (MUSIC, SPORTS, THEATER…): de aquí salen los filtros de Inicio. */
+    val category: String? = null,
+    val genre: String? = null,
+    /** Cuándo abre la venta (solo viene en la ficha, no en la lista). */
+    val salesStartAt: String? = null,
+    /** El organizador permite revender boletos de este evento. */
+    val allowResale: Boolean = true,
 )
 
 data class OfferCard(
@@ -91,6 +98,8 @@ data class ResaleListing(
     val eventTitle: String?,
     val seatLabel: String?,
     val status: String?,
+    /** El API no manda el título, solo el id del evento del boleto; el título se resuelve con el catálogo. */
+    val eventId: String? = null,
 )
 
 data class ResaleCheckout(
@@ -346,31 +355,11 @@ class BuyerApi(
         )
     }
 
-    suspend fun listResale(limit: Int = 40): List<ResaleListing> {
-        val raw = api.get("resale/listings?limit=$limit", auth = false)
-        val root = JSONObject(raw)
-        val arr = when {
-            root.has("items") -> root.getJSONArray("items")
-            root.has("listings") -> root.getJSONArray("listings")
-            else -> JSONArray(raw)
-        }
-        return (0 until arr.length()).map { i ->
-            val o = arr.getJSONObject(i)
-            val event = o.optJSONObject("event")
-            val ticket = o.optJSONObject("ticket")
-            ResaleListing(
-                id = o.getString("id"),
-                askingPrice = o.optDouble("askingPrice", 0.0),
-                currency = o.optString("currency", "MXN"),
-                eventTitle = event?.optStringOrNull("title") ?: o.optStringOrNull("eventTitle"),
-                seatLabel = listOfNotNull(
-                    ticket?.optStringOrNull("section"),
-                    ticket?.optStringOrNull("row")?.let { "Fila $it" },
-                    ticket?.optStringOrNull("seatNumber")?.let { "Asiento $it" },
-                ).joinToString(" · ").ifBlank { o.optStringOrNull("seatLabel") },
-                status = o.optStringOrNull("status"),
-            )
-        }
+    /** Anuncios de reventa; con `eventId` solo los de ese evento (ficha del evento → «Comprar en reventa»). */
+    suspend fun listResale(limit: Int = 40, eventId: String? = null): List<ResaleListing> {
+        val filtro = if (eventId.isNullOrBlank()) "" else "&eventId=${java.net.URLEncoder.encode(eventId, "UTF-8")}"
+        val raw = api.get("resale/listings?limit=$limit$filtro", auth = false)
+        return parseResaleListings(raw)
     }
 
     suspend fun buyResale(listingId: String): ResaleCheckout {
@@ -551,4 +540,41 @@ class BuyerApi(
     /** Taquillas con horario y eventos próximos, agrupadas por ciudad. */
     suspend fun pointsOfSale(): List<CiudadPuntos> =
         parsePuntosVenta(api.get("discovery/points-of-sale", auth = false))
+}
+
+
+/**
+ * `GET resale/listings`: el API manda un arreglo pelón (`[]`); antes `JSONObject(raw)` tronaba
+ * y la reventa siempre decía «No se pudo cargar». También se acepta `{items}` y `{listings}`.
+ */
+fun parseResaleListings(raw: String): List<ResaleListing> {
+    val texto = raw.trim()
+    val arr = if (texto.startsWith("[")) {
+        JSONArray(texto)
+    } else {
+        val root = JSONObject(texto)
+        when {
+            root.has("items") -> root.getJSONArray("items")
+            root.has("listings") -> root.getJSONArray("listings")
+            else -> JSONArray()
+        }
+    }
+    return (0 until arr.length()).map { i ->
+        val o = arr.getJSONObject(i)
+        val event = o.optJSONObject("event")
+        val ticket = o.optJSONObject("ticket")
+        ResaleListing(
+            id = o.getString("id"),
+            askingPrice = o.optDouble("askingPrice", 0.0),
+            currency = o.optString("currency", "MXN"),
+            eventTitle = event?.optStringOrNull("title") ?: o.optStringOrNull("eventTitle"),
+            seatLabel = listOfNotNull(
+                ticket?.optStringOrNull("section"),
+                ticket?.optStringOrNull("row")?.let { "Fila $it" },
+                ticket?.optStringOrNull("seatNumber")?.let { "Asiento $it" },
+            ).joinToString(" · ").ifBlank { o.optStringOrNull("seatLabel") },
+            status = o.optStringOrNull("status"),
+            eventId = ticket?.optStringOrNull("eventId") ?: o.optStringOrNull("eventId"),
+        )
+    }
 }

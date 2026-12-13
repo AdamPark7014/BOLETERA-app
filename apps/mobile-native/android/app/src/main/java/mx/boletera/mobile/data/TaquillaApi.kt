@@ -181,17 +181,26 @@ fun milisDeIso(iso: String?): Long? {
     return millis
 }
 
-/** «vie 12 dic · 20:00» en la hora del teléfono. */
+/**
+ * Los eventos y los turnos son en México: se muestran en hora del Centro aunque el
+ * teléfono (o el emulador, que viene en UTC) tenga otra zona. Antes un evento de las
+ * 20:00 salía «02:00 del día siguiente» en un teléfono en UTC.
+ */
+private val ZONA_MX: TimeZone = TimeZone.getTimeZone("America/Mexico_City")
+
+/** «vie 12 dic · 20:00» en hora de México. */
 fun fechaCorta(iso: String?): String {
     val ms = milisDeIso(iso) ?: return ""
-    return SimpleDateFormat("EEE d MMM · HH:mm", Locale("es", "MX")).format(java.util.Date(ms))
+    return SimpleDateFormat("EEE d MMM · HH:mm", Locale("es", "MX"))
+        .apply { timeZone = ZONA_MX }
+        .format(java.util.Date(ms))
         .replace(".", "")
 }
 
-/** «18:42» en la hora del teléfono. */
+/** «18:42» en hora de México. */
 fun horaCorta(iso: String?): String {
     val ms = milisDeIso(iso) ?: return ""
-    return SimpleDateFormat("HH:mm", Locale("es", "MX")).format(java.util.Date(ms))
+    return SimpleDateFormat("HH:mm", Locale("es", "MX")).apply { timeZone = ZONA_MX }.format(java.util.Date(ms))
 }
 
 /** «hace 5 min», «hace 2 h», «hace unos segundos». */

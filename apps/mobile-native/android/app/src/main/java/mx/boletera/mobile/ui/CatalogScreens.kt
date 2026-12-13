@@ -1,18 +1,24 @@
 package mx.boletera.mobile.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,81 +30,14 @@ import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.data.eventShareUrl
 import mx.boletera.mobile.data.resumenPreciosPorTipo
 import mx.boletera.mobile.data.whatsappUrl
+import mx.boletera.mobile.ui.comprador.CartelEvento
+import mx.boletera.mobile.ui.comprador.Tnum
+import mx.boletera.mobile.ui.comprador.diaYHora
+import mx.boletera.mobile.ui.comprador.tintaDeEvento
 import java.text.NumberFormat
 import java.util.Locale
 
 private val mxn = NumberFormat.getCurrencyInstance(Locale("es", "MX"))
-
-@Composable
-fun CatalogScreen(
-    events: List<CatalogEvent>,
-    cargando: Boolean,
-    error: String?,
-    query: String,
-    onQuery: (String) -> Unit,
-    onBuscar: () -> Unit,
-    onAbrir: (CatalogEvent) -> Unit,
-) {
-    Column(
-        Modifier.fillMaxSize().background(Marca.Fondo).padding(horizontal = 20.dp),
-    ) {
-        Spacer(Modifier.height(20.dp))
-        Text("Cartelera", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta)
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQuery,
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                label = { Text("Buscar") },
-                colors = btFieldColors(),
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = onBuscar,
-                colors = ButtonDefaults.buttonColors(containerColor = Marca.Dorado, contentColor = Marca.Negro),
-            ) { Text("Ir") }
-        }
-        error?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, color = Marca.Peligro, fontSize = 13.sp)
-        }
-        if (cargando) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Marca.Dorado)
-            }
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(top = 16.dp, bottom = 88.dp),
-            ) {
-                items(events, key = { it.id }) { e ->
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Marca.Carbon,
-                        modifier = Modifier.fillMaxWidth().clickable { onAbrir(e) },
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(e.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Marca.Tinta)
-                            listOfNotNull(e.venueName, e.city).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
-                                Text(it, fontSize = 13.sp, color = Marca.TintaSuave)
-                            }
-                            e.startsAt?.let { Text(it.take(16).replace('T', ' '), fontSize = 12.sp, color = Marca.TintaSuave) }
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                if (e.minPriceAllIn > 0) "Desde ${mxn.format(e.minPriceAllIn)}" else "Ver zonas",
-                                color = Marca.Dorado,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -112,6 +51,8 @@ fun EventDetailScreen(
     onPuntosVenta: () -> Unit = {},
     /** Abre la página del artista (slug). */
     onArtista: (slug: String) -> Unit = {},
+    /** Reventa oficial, solo de este evento. */
+    onReventa: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var selected by remember { mutableStateOf<OfferCard?>(event.offers.firstOrNull { !it.agotada }) }
@@ -123,16 +64,46 @@ fun EventDetailScreen(
     val offer = selected
     val agotado = event.offers.isEmpty() || event.offers.all { it.agotada }
 
+    val tinta = remember(event.id, event.category) { tintaDeEvento(event.category, event.id) }
+
     Column(
         Modifier
             .fillMaxSize()
             .background(Marca.Fondo)
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .verticalScroll(rememberScrollState()),
     ) {
-        TextButton(onClick = onVolver) { Text("‹ Cartelera", color = Marca.TintaSuave) }
-        Spacer(Modifier.height(8.dp))
-        Text(event.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta)
+        // Cartel del evento a lo ancho, con el título encima y el regreso a un toque.
+        Box(Modifier.fillMaxWidth().height(260.dp)) {
+            CartelEvento(event.image, tinta, Modifier.matchParentSize(), anchoPx = 1000)
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent, Color.Black.copy(alpha = 0.92f))),
+                ),
+            )
+            IconButton(
+                onClick = onVolver,
+                modifier = Modifier.padding(8.dp).size(48.dp).align(Alignment.TopStart)
+                    .background(Color.Black.copy(alpha = 0.45f), CircleShape),
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = Marca.Tinta)
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    event.title,
+                    modifier = Modifier.semantics { heading() },
+                    fontFamily = Fuentes.Titulos,
+                    fontSize = 30.sp,
+                    lineHeight = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Marca.Tinta,
+                )
+                val cuando = diaYHora(event.startsAt)
+                if (cuando.isNotEmpty()) {
+                    Text(cuando, style = Tnum, fontSize = 14.sp, color = Color(0xFFD8D0C4))
+                }
+            }
+        }
+    Column(Modifier.padding(20.dp)) {
         // «Con: Artista A, Artista B»: cada nombre abre su página.
         if (event.artists.isNotEmpty()) {
             FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -231,7 +202,7 @@ fun EventDetailScreen(
                                         )
                                     }
                                 }
-                                Text(mxn.format(o.allInPrice), color = Marca.Dorado, fontWeight = FontWeight.Bold)
+                                Text(mxn.format(o.allInPrice), style = Tnum, color = Marca.Dorado, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -291,6 +262,25 @@ fun EventDetailScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Admisión general (misma zona)", color = Marca.TintaSuave) }
         }
+
+        // Boletos de otros compradores, solo de este evento (la reventa ya no es pestaña).
+        if (event.allowResale) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onReventa,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Marca.Dorado),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Marca.DoradoSuave),
+            ) { Text("Comprar en reventa", fontWeight = FontWeight.SemiBold) }
+            Text(
+                "Boletos de otros compradores, verificados, con QR nuevo al comprar.",
+                modifier = Modifier.padding(top = 6.dp),
+                fontSize = 12.sp,
+                color = Marca.TintaSuave,
+            )
+        }
+    }
     }
 }
 

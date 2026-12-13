@@ -30,6 +30,10 @@ internal fun parseCatalogEvent(o: JSONObject): CatalogEvent {
         boxOfficeHours = venue?.optStringOrNull("boxOfficeHours"),
         artists = parseArtistRefs(o.optJSONArray("artists")),
         buyerTypes = parseBuyerTypes(o.optJSONArray("buyerTypes")),
+        category = o.optStringOrNull("category"),
+        genre = o.optStringOrNull("genre"),
+        salesStartAt = o.optStringOrNull("salesStartAt"),
+        allowResale = o.optBoolean("allowResale", true),
     )
 }
 
