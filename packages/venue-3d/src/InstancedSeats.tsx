@@ -16,7 +16,7 @@ import { PhoneLights, pickPhones } from './PhoneLights';
 const _dummy = new THREE.Object3D();
 const _color = new THREE.Color();
 const _riserColor = new THREE.Color();
-const _concrete = new THREE.Color('#47443f');
+const _concrete = new THREE.Color('#2b2a2e');
 
 /** Número estable por butaca para variar ropa y tono sin parpadeos entre renders. */
 function hash(id: string) {
@@ -190,7 +190,7 @@ export function InstancedSeats({
       mesh.setMatrixAt(i, _dummy.matrix);
       // La grada toma el tono de su zona, oscurecido: de lejos se leen las zonas por color.
       // Concreto con apenas el tono de la zona: de lejos se distinguen, de cerca es grada real.
-      _riserColor.set(seat.color || BT.inkRaised).lerp(_concrete, 0.96);
+      _riserColor.set(seat.color || BT.inkRaised).lerp(_concrete, 0.76);
       mesh.setColorAt(i, _riserColor);
     }
     mesh.instanceMatrix.needsUpdate = true;

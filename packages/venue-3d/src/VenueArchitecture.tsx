@@ -280,11 +280,11 @@ export function VenueArchitecture({
             depthScale={0.6}
             minDepthThreshold={0.4}
             maxDepthThreshold={1.2}
-            color="#0c0b0d"
+            color="#18171b"
             metalness={0.25}
           />
         ) : (
-          <meshStandardMaterial color="#0c0b0d" roughness={0.5} metalness={0.2} />
+          <meshStandardMaterial color="#18171b" roughness={0.5} metalness={0.2} />
         )}
       </mesh>
 

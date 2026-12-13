@@ -27,8 +27,8 @@ export function SceneEffects({ quality }: { quality: RenderQuality }) {
   if (quality === 'medium') {
     return (
       <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur intensity={0.95} luminanceThreshold={0.78} luminanceSmoothing={0.25} />
-        <Vignette offset={0.32} darkness={0.62} />
+        <Bloom mipmapBlur intensity={0.7} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
+        <Vignette offset={0.3} darkness={0.42} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <SMAA />
       </EffectComposer>
@@ -37,8 +37,8 @@ export function SceneEffects({ quality }: { quality: RenderQuality }) {
   return (
     <EffectComposer multisampling={0}>
       <N8AO halfRes aoRadius={0.6} intensity={2.2} distanceFalloff={0.6} quality="medium" />
-      <Bloom mipmapBlur intensity={0.95} luminanceThreshold={0.78} luminanceSmoothing={0.25} />
-      <Vignette offset={0.32} darkness={0.62} />
+      <Bloom mipmapBlur intensity={0.7} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
+      <Vignette offset={0.3} darkness={0.42} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <SMAA />
     </EffectComposer>

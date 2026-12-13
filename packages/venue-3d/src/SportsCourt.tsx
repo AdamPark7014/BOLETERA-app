@@ -166,7 +166,7 @@ export function SportsCourt({
       {/* Duela con su borde de piso oscuro alrededor. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} receiveShadow>
         <planeGeometry args={[w * 1.18, d * 1.1]} />
-        <meshStandardMaterial color="#17171b" roughness={0.6} metalness={0.1} />
+        <meshStandardMaterial color="#26262c" roughness={0.6} metalness={0.1} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow>
         <planeGeometry args={[w, d]} />
@@ -174,7 +174,7 @@ export function SportsCourt({
           map={court ?? undefined}
           emissive="#ffffff"
           emissiveMap={court ?? undefined}
-          emissiveIntensity={0.45}
+          emissiveIntensity={0.16}
           roughness={0.32}
           metalness={0.05}
         />
@@ -244,7 +244,7 @@ export function SportsCourt({
         </mesh>
         <pointLight
           color="#ffe6c4"
-          intensity={6}
+          intensity={2.2}
           distance={d * 1.4}
           decay={2}
           position={[0, -bh, 0]}
@@ -255,7 +255,7 @@ export function SportsCourt({
         position={[0, boardY * 1.6, 0]}
         angle={0.9}
         penumbra={0.6}
-        intensity={22}
+        intensity={8}
         distance={boardY * 4}
         color="#fff3e2"
         castShadow={quality !== 'low'}

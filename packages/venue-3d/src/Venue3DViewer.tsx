@@ -21,6 +21,7 @@ import { SportsCourt } from './SportsCourt';
 import { SceneEffects } from './SceneEffects';
 import { detectQuality, prefersReducedMotion, type RenderQuality } from './quality';
 import { FREE_GRAY, InstancedSeats } from './InstancedSeats';
+import { SectionNameLabels } from './SectionNameLabels';
 import {
   StandingCrowd,
   mapToWorldFromSeats,
@@ -753,21 +754,21 @@ function Scene({
   const concertMood = stageKind !== 'field' && !heatBySeat && !occupancyMode;
   return (
     <>
-      <color attach="background" args={['#07070a']} />
+      <color attach="background" args={['#0a0a0d']} />
       {/* Humo de concierto: lo lejano se funde en penumbra cálida. */}
-      <fog attach="fog" args={['#0b0a0e', 18, 44]} />
-      <ambientLight intensity={0.4} />
+      <fog attach="fog" args={['#0d0c11', 26, 70]} />
+      <ambientLight intensity={0.78} />
       {/* Luz de sala a media intensidad, cálida, desde el techo. */}
       <directionalLight
         position={[6, 18, 9]}
-        intensity={1.45}
+        intensity={1.9}
         color="#ffe9cc"
         castShadow={quality !== 'low'}
         shadow-mapSize={quality === 'high' ? [2048, 2048] : [1024, 1024]}
         shadow-bias={-0.0004}
       />
-      <directionalLight position={[-8, 9, -6]} intensity={0.3} color="#9fb4ff" />
-      <hemisphereLight intensity={0.42} color="#fff4e0" groundColor="#08080a" />
+      <directionalLight position={[-8, 9, -6]} intensity={0.65} color="#9fb4ff" />
+      <hemisphereLight intensity={0.85} color="#fff4e0" groundColor="#16151a" />
 
       <VenueArchitecture
         seats={venueSeats}
@@ -812,6 +813,9 @@ function Scene({
         phones={concertMood}
       />
       <SelectedMarkers seats={seats} selectedIds={selectedIds} seatSize={seatSize} />
+      {mode !== 'seat' && !cameraShot?.key.startsWith('asiento') ? (
+        <SectionNameLabels seats={seats} seatSize={seatSize} />
+      ) : null}
       {gaZones && gaZones.length > 0 && toWorld ? (
         <StandingCrowd
           zones={gaZones}
@@ -867,7 +871,7 @@ function Scene({
         />
       ) : (
         <>
-          <PerspectiveCamera makeDefault position={[0, 11, 13.5]} fov={40} />
+          <PerspectiveCamera makeDefault position={[0, 10.2, 12.4]} fov={40} />
           <ConstrainedOrbit stageZ={stageZ} autoOrbit={autoOrbit} onUserInteract={onUserInteract} />
         </>
       )}
