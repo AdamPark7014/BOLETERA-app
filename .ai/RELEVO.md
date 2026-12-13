@@ -6,6 +6,29 @@
 - **Tarea:** admin por evento con portal del promotor; primeras correcciones del capataz. Bitácora en `BITACORA.md`.
 
 
+## Turno 13-12 13:30 (México) · claude-code · app: Apple/Google, eliminar cuenta, claves de puerta y ronda 3
+
+- Decisiones de Adam (13-12): Apple y Google sí; SMS después; firma del QR sin señal con claves solo del día; comprador
+  en oscuro; proyecto de Google Cloud «Black Ticket» con «Mi cuenta de facturación de Maps»; nada a revisión de tiendas
+  hasta 10/10.
+- En main, sin desplegar: aa8bafa (Android ronda 3 + búsqueda por nombre en `admin/orders`), 3fc1461 (API:
+  `POST /auth/social/nonce|google|apple|identities`, `DELETE /auth/me`, manifiesto `?keys=1`; migración
+  `20261213161951_user_identity`, solo agrega; variables `GOOGLE_CLIENT_IDS`, `APPLE_AUDIENCES`,
+  `SOCIAL_NONCE_REQUIRED`), deb9ab6 (Android: Google con Credential Manager, eliminar cuenta, puerta con claves; 369
+  pruebas) y 4d54cdb (iOS: lo mismo + ronda 3; run verde 49155900975 con 886 pruebas).
+- Revisión en frío del API: 10 hallazgos cerrados. Queda fuera: el SSO web `loginWithOauth` liga por correo a cualquier
+  rol (mismo riesgo, ticket aparte).
+- Consolas (hecho en el Chrome de Adam): Apple App ID `mx.boletera.mobile` con Sign in with Apple; Google Cloud
+  `black-ticket-517618` con clientes web, iOS y Android de pruebas. Identificadores en
+  `C:\dev\secrets\boletera\google-apple-login.md`; puestos en `apps/api/.env` local y en `~/.gradle/gradle.properties`
+  (`GOOGLE_WEB_CLIENT_ID`). Google quedó en modo Prueba: para publicar faltan dominio y aviso de privacidad. Falta el
+  cliente Android de producción (SHA-1 de la llave de subida y de Play).
+- Capataz: ronda 2 Comprador 5.5, Entrar 6.0, Admin 5.5 (`C:\dev\datos\capataz\boletera-app\2026-12-13-r2`). Faltan
+  capturas y revisión de promotor, taquilla y puerta, iOS en simulador (`ios-capturas.yml`) y la ronda 3 de capturas.
+- Pendiente: correo y WhatsApp de soporte reales (Adam); acceso de promotor a un evento demo; subida a TestFlight/Play
+  interna desde Actions cuando haya 10/10; `stash@{0}` (autostash de las 11:30) es duplicado ya recuperado: revisar y tirar.
+- Lección: no correr `git pull --autostash` mientras un agente escribe.
+
 ## Turno 13-12 (tarde) · claude-code · iOS: ronda 2 llevada a SwiftUI
 
 - En main: 73ce6e8 (base común) y f8c9b9e (comprador, admin, promotor, taquilla, puerta y sonido/háptica del equipo).

@@ -465,3 +465,12 @@ _bt-deformar.mjs` (1536 y 390, sin errores). Capataz eventos 9/10 sin graves (de
 - Variables nuevas: `GOOGLE_CLIENT_IDS`, `APPLE_AUDIENCES` y `SOCIAL_NONCE_REQUIRED`. Sin ellas responde 503. Los IDs los da de alta Adam en Google Cloud y Apple Developer.
 - Revisión en frío: 10 hallazgos, todos cerrados (incluida la toma de cuenta preparada al ligar por correo sin verificar). tsc en verde; jest de auth y access, 186 pruebas.
 - No se desplegó. Pendiente: las apps deben pedir el nonce. El SSO web `loginWithOauth` tiene el mismo riesgo de ligar por correo (está fuera de este cambio).
+
+## 13-12-2026 13:30 (México) · claude-code · apps: Google/Apple, eliminar cuenta, puerta con claves y consolas
+
+- Android deb9ab6 (369 pruebas) e iOS 4d54cdb (run 49155900975, 886 pruebas): entrar con Google (y Apple en iPhone),
+  eliminar mi cuenta con `DELETE /auth/me`, puerta sin señal con claves del día, ronda 3 de diseño en iOS.
+- Adam: «si la cuenta de maps esta perfecto va» y «Acepto la Política de Datos del Usuario de los Servicios de las APIs
+  de Google». Se creó el proyecto de Google Cloud `black-ticket-517618` y tres clientes; en Apple, el App ID
+  `mx.boletera.mobile` con Sign in with Apple. Adam: «no, hasta que llegue a diez» sobre mandar a revisión de tiendas.
+- Sin desplegar. Detalle y pendientes en `.ai/RELEVO.md` (turno 13-12 13:30).
