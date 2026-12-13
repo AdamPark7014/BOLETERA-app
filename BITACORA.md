@@ -3,6 +3,33 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 13-12-2026, 17:30 (México) · claude-code · capataz rondas 9 y 10 (admin) y mapas 3D, pasadas 1 a 5
+
+- Adam (13-12): «dale mucho énfasis a admin… tiene calificación mega hiper baja» y, de los mapas 3D, «yo le daría ahorita
+  un 5 de 10 y tienes que llegar a 10 de 10… haz que el capataz sea súper riguroso». Nada desplegado; no hay permiso.
+- Commits en main: 405f1aa (ronda 9: admin sin selector en teléfono, alertas plegadas, tarjetas en tablet; taquilla
+  `Field` 600; tienda con portadas `eager`), a0150f0 y 6417d6f (mapas 3D: número de cada sección sobre su grada como
+  sprite de tamaño fijo, gradas con el color de su zona, más luz, cámara más cerca, cancha sin quemarse) y a24fb6b
+  (ronda 10 del admin).
+- Medición del admin tras la ronda 9 (`C:\dev\datos\capataz\black-ticket-admin\2026-12-13_1556`): **0/10**, 28 bloqueos.
+  Causa: los datos de prueba ahora traen nombres de evento de 120 letras y correos largos, y las tablas en tarjeta se
+  rompían (texto fuera de su caja, encimado, desborde a 360). No era una regresión de la ronda 9.
+- Ronda 10 (a24fb6b): cero `text-overflow: ellipsis` ni `line-clamp` en marco, tablero, shell y equipo (regla de Adam:
+  nada cortado con puntos); `/orders` con `table-layout: fixed` y `<colgroup>`, canal bajo el estado; en teléfono cada
+  fila es una tarjeta con cada dato a todo lo ancho; en tablet táctil vuelve a ser tabla (filas de 52 px) en vez de
+  tarjetas a dos columnas; `role="group"` en los bloques de cifras con `aria-label`; `:active` en táctil; tablero con 3
+  filas de ritmo y barras de 72 px en teléfono; órdenes de 12 en 12. Lint, tipos y pruebas en verde.
+- Verificado a ojo con `C:\dev\scripts\capataz\_bt-pagina.mjs` (página completa con sesión): sin desborde a 390, 820 y
+  1366. Capturas en `C:\dev\datos\proyectos-claude\black-ticket\movil-2026-12-12\r13`.
+- Mapas 3D: capturas antes/después en `C:\dev\datos\proyectos-claude\black-ticket\mapas3d-2026-12-13`. Falta teatro,
+  teléfono, fondo del recinto y medir fps sin presión de memoria (la PC estaba sin RAM libre: 24 a 48 fps poco fiables).
+- Receta: la auditoría larga se lanza desprendida (`Start-Process pwsh -File <scratchpad>\cap-admin.ps1`, que escribe un
+  log y termina con `FIN <código>`), porque la sesión se cortó dos veces a media medición. La sesión de prueba del admin
+  se renueva con `node C:\dev\scripts\capataz\_bt-sesion-admin.mjs` (no imprime la contraseña).
+- Pendiente: leer la medición del admin tras la ronda 10, tienda (3 graves de imagen en el carrusel a 820/844),
+  taquilla (confirmar `canon-pesos`), medición completa final y revisión a ojo. Paridad: Web hecho; API sin cambios
+  (solo caché de salidas 30 min en 405f1aa); Android e iOS no aplica (son pantallas web del panel y el visor 3D web).
+
 ## 13-12-2026, 15:35 (México) · claude-code · app iOS: promotor, taquilla y puerta al nivel de Android
 
 - Commit 7a68b7e (solo `apps/mobile-native/ios`, sin tocar `BlackTicketUITests/`, `scripts/` ni `ios-capturas.yml`). Sin

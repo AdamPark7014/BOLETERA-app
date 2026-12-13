@@ -46,6 +46,17 @@
 - **Pendiente:** que el capataz califique las capturas; decidir con Adam si se arregla la barra (iPhone) y los defectos 3 y 4;
   repetir `ios-capturas.yml` tras cada ronda de diseño iOS.
 
+## Turno 13-12 17:30 (México) · claude-code · capataz rondas 9 y 10 del admin y mapas 3D
+
+- En main, sin desplegar: 405f1aa, a0150f0, 6417d6f, a24fb6b. Detalle en `BITACORA.md` (entrada 17:30).
+- Admin: la medición tras la ronda 9 dio 0/10 por datos de prueba largos; la ronda 10 (a24fb6b) lo corrige en
+  `events/_ticket/frame.module.scss` (bloque final), `orders/page.tsx`, `dashboard/*`, `shell.module.scss`,
+  `staff/staff.module.scss`. Medición nueva en curso: log `capataz-r11-admin.log` en el scratchpad de la sesión; el
+  informe queda en `C:\dev\datos\capataz\black-ticket-admin\<fecha>`.
+- Mapas 3D (`packages/venue-3d`): `SectionNameLabels.tsx` nuevo. El paquete solo tiene `check-types`.
+- No editar `C:\dev\scripts\capataz\capataz.mjs` ni `lib/`: el rigor se logra corrigiendo, no tocando la herramienta.
+- Sigue: leer la medición, tienda, taquilla, mapas 3D (teatro, teléfono, fondo), medición completa y revisión a ojo.
+
 ## Turno 13-12 15:35 (México) · claude-code · iOS: promotor, taquilla y puerta (paridad con 307a157)
 
 - En main: 7a68b7e. Solo `apps/mobile-native/ios/` (BlackTicket y BlackTicketTests). **Run verde 49164793891: compila y 940
