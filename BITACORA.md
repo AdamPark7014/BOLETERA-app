@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 13-12-2026, 10:40 (México) · claude-code · capataz ronda 8 (web)
+
+- Medición 7 (completa, 03:54): taquilla 9.9 (un menor: 5 pesos de letra en /corte), tienda 5.8, admin 3.4, accesos 10.
+- Commit 7406fc8, sin desplegar. Tienda: portada del inicio enmarcada como la del evento (margen, borde, tope 1,888 px),
+  velo solo bajo la letra (`.heroShade` media foto en escritorio, 62 % de abajo en teléfono), `sizes` de la portada a
+  400vw en teléfono (se veía ampliada 1.56×), borde de 1 px en `.cardMedia`, títulos de más de 24 letras sin mayúsculas
+  (`data-long`), `SearchBox` con `ariaLabel` (dos buscadores en /buscar).
+- Admin: en teléfono, módulo con más de 4 pantallas usa selector nativo (`.subPick`) y con 4 o menos las fichas se
+  acomodan en renglones; alertas del tablero apiladas; Ventas recientes enseña 4; recintos sin pasillos en un solo
+  aviso en Reportes; «No entra al panel»; cifras a 30/32; filas de tabla de 45 px con ratón y 48 en tablet; órdenes
+  de 15 en 15 con «Ver más»; «Qué puede hacer cada rol» plegado (`.fold`); el menú de cuenta ya no se sale a 1,180.
+- Trampa: al reconectarse la PC los `next dev` quedaron huérfanos y Turbopack no podía lanzar su proceso de Sass
+  (0xc0000142). Se arregla matando el proceso del puerto, borrando `apps/admin/.next/dev` y volviendo a prender.
+- El capataz no se toca desde aquí (el arnés bloqueó editarlo, con razón). Quedan dos avisos menores de la tienda que
+  son de medición y los decide Adam: «ritmo desparejo» (mide el aire a través de la fila de tarjetas que se desliza) y
+  «contenido chico en monitor» en la ficha (mide 517 px de la columna de texto; el contenido real son 1,340).
+- Verificado: lint, tipos y pruebas en verde. Medición 8 en curso.
+- Web: hecho · API: sin cambios · Android / iOS: no aplica (pantallas web; la app la lleva otra sesión).
+
 ## 13-12-2026, 04:10 (México) · claude-code · app Android: taquilla y puerta, ronda 2 del capataz
 
 - Adam: arreglar lo que el capataz tachó en TAQUILLA y PUERTA de la app nativa (`REVISION-taquilla-puerta.md`, ronda 1).
