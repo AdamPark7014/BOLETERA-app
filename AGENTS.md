@@ -39,3 +39,11 @@ Reglas completas: `C:\dev\scripts\relevo\PROTOCOLO-RELEVO.md`
 Estado vivo del proyecto: `.ai/RELEVO.md`
 
 <!-- RELEVO:FIN -->
+
+## Credenciales nunca en GitHub (Adam, 13-12-2026)
+
+- Ninguna credencial va al repo: llaves, tokens, contraseñas, certificados, `.env` reales, keystores, cuentas sembradas ni PINs.
+- Viven en local, en `C:\dev\secrets\<proyecto>`, o en un archivo ignorado por Git dentro del repo (`.env.local`, `*.local.json`).
+- Al servidor llegan por SSH/scp o por los secretos de GitHub Actions, nunca en un commit. Seeders: `C:\dev\scripts\ai-os\SEEDERS-FUERA-DE-GITHUB.md`.
+- En el repo solo van ejemplos vacíos (`.env.example`) y valores de prueba que digan que lo son.
+- Si una llave real llega a un commit, se rota de inmediato y se avisa a Adam; no basta con borrarla en el siguiente commit.
