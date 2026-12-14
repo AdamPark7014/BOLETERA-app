@@ -17,6 +17,7 @@ enum PromotorDestino: String {
 /// `RootView` la monta con la piel Promotor ya aplicada (`.conPiel(.promotor)`); aquí solo se lee `piel`.
 @MainActor
 struct PromotorRaizView: View {
+    @Environment(\.piel) private var piel
     @Environment(\.api) private var api
     @Environment(\.scenePhase) private var fase
 
@@ -26,14 +27,16 @@ struct PromotorRaizView: View {
 
     init() {}
 
+    /// Un solo acento para toda la barra: el verde del promotor (PR-07). Antes cada destino tenía su color y Perfil, en
+    /// rojo, parecía una alerta.
     private static func item(_ destino: PromotorDestino) -> ItemPestana {
         switch destino {
         case .ventas:
             return ItemPestana(id: destino.rawValue, titulo: "Ventas", icono: "chart.line.uptrend.xyaxis", color: ColorModulo.verde)
         case .entradas:
-            return ItemPestana(id: destino.rawValue, titulo: "Entradas", icono: "person.2.fill", color: ColorModulo.azul)
+            return ItemPestana(id: destino.rawValue, titulo: "Entradas", icono: "person.2.fill", color: ColorModulo.verde)
         case .perfil:
-            return ItemPestana(id: destino.rawValue, titulo: "Perfil", icono: "person.crop.circle.fill", color: ColorModulo.coral)
+            return ItemPestana(id: destino.rawValue, titulo: "Perfil", icono: "person.crop.circle.fill", color: ColorModulo.verde)
         }
     }
 
@@ -83,7 +86,17 @@ struct PromotorRaizView: View {
             }
         case .perfil:
             NavigationStack {
-                PerfilEquipoView(cifras: PromotorCifrasPerfil.cifras(eventos.estado.valor))
+                // El título de Perfil va en la misma columna y en la misma x que los de Ventas y Entradas (PR-03): una
+                // cabecera propia sobre el perfil común, que ya no pone su título.
+                PerfilEquipoView(cifras: PromotorCifrasPerfil.cifras(eventos.estado.valor), conTitulo: false)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        EncabezadoPantalla(titulo: "Perfil", tamano: 30)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 8)
+                            .padding(.bottom, 8)
+                            .columnaCentrada(maximo: PromotorMedidas.anchoMaximo)
+                            .background(piel.fondo)
+                    }
                     .toolbar(.hidden, for: .navigationBar)
             }
         }
@@ -101,16 +114,28 @@ struct PromotorMarcoEventos<Contenido: View>: View {
     let eventos: PromotorEventosModelo
     @ViewBuilder var contenido: (PromotorEvento) -> Contenido
 
+    /// Teléfono acostado: poca altura. El título se junta con el selector de evento en un solo renglón (PR-11).
+    @Environment(\.verticalSizeClass) private var claseVertical
+
     @State private var eligiendo = false
     @State private var actualizando = false
 
+    /// Solo con un evento a la vista y el teléfono acostado: sin evento (cargando, error, vacío) el título va aparte.
+    private var tituloEnLinea: Bool {
+        guard claseVertical == .compact else { return false }
+        if case .listo = eventos.estado { return eventos.actual != nil }
+        return false
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            EncabezadoPantalla(titulo: titulo, tamano: 30)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 8)
-                .columnaCentrada(maximo: MedidasEquipo.promotorMax)
+            if !tituloEnLinea {
+                EncabezadoPantalla(titulo: titulo, tamano: 30)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
+                    .columnaCentrada(maximo: PromotorMedidas.anchoMaximo)
+            }
             cuerpo
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -177,6 +202,7 @@ struct PromotorMarcoEventos<Contenido: View>: View {
             PromotorSelectorEvento(
                 evento: actual,
                 posicion: PromotorSelectorTexto.texto(actualId: actual.id, lista: lista, ahora: Date()),
+                titulo: tituloEnLinea ? titulo : nil,
                 puedeCambiar: lista.count > 1
             ) {
                 eligiendo = true

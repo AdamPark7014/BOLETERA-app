@@ -11,6 +11,16 @@ enum PromotorColores {
     static let azulEntradas = Color(hex: 0x1F7FD1)
 }
 
+/// Lo que mide la zona de contenido de Ventas y Entradas (sin el riel): con eso se decide si van en dos columnas.
+struct PromotorAnchoClave: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let siguiente: CGFloat = nextValue()
+        if siguiente > 0 { value = siguiente }
+    }
+}
+
 /// Anillo de avance con algo en el centro. La fracción va de 0 a 1.
 struct PromotorAnillo<Centro: View>: View {
     let fraccion: Double
@@ -142,6 +152,7 @@ struct PromotorActualizado: View {
                 Text(PromotorTiempo.haceTexto(desde: ultima, ahora: contexto.date))
                     .font(Tipografia.texto(13))
                     .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(2)
             }
             Spacer(minLength: 0)
             if let alActualizar {

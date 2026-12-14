@@ -4,12 +4,17 @@ import SwiftUI
 /// Con varios eventos dice «1 de 3 eventos» y es botón; con uno solo dice «Tu evento» y no hace nada.
 struct PromotorSelectorEvento: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let evento: PromotorEvento
     /// «1 de 3 eventos»; `nil` con un solo evento.
     var posicion: String? = nil
+    /// Con el teléfono acostado el título de la pantalla («VENTAS») va aquí, en el mismo renglón, y no encima (PR-11).
+    var titulo: String? = nil
     let puedeCambiar: Bool
     let accion: () -> Void
+
+    private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoLetra) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,56 +34,96 @@ struct PromotorSelectorEvento: View {
     }
 
     private var contenido: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(encabezado)
-                    .font(Tipografia.texto(12))
-                    .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(1)
-                Text(evento.titulo)
-                    .font(Tipografia.texto(18, .bold))
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(2)
-                Text(detalle)
-                    .font(Tipografia.texto(13))
-                    .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            AdminEtiquetita(texto: evento.etiquetaEstado, color: colorDelEstado)
-            if puedeCambiar {
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(piel.acento)
-                    .accessibilityHidden(true)
+        Group {
+            if letraGrande {
+                // Letra grande: los textos ocupan todo el ancho y la etiqueta de estado baja con la flecha (PR-04).
+                VStack(alignment: .leading, spacing: Esp.s) {
+                    textos
+                    HStack(spacing: 12) {
+                        etiquetaEstado
+                        Spacer(minLength: 0)
+                        flecha
+                    }
+                }
+            } else {
+                HStack(spacing: 12) {
+                    if let titulo {
+                        Text(titulo.uppercased())
+                            .font(Tipografia.titulo(24))
+                            .foregroundStyle(piel.tinta)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    textos
+                    etiquetaEstado
+                    flecha
+                }
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(minHeight: 64)
+        .padding(.vertical, titulo == nil ? 10 : 6)
+        .frame(minHeight: titulo == nil ? 64 : 52)
         .contentShape(Rectangle())
-        // Centrado con el resto del contenido (720 pt); el fondo y el separador siguen de lado a lado.
-        .columnaCentrada(maximo: MedidasEquipo.promotorMax, alineacion: .center)
+        // Centrado con el resto del contenido; el fondo y el separador siguen de lado a lado.
+        .columnaCentrada(maximo: PromotorMedidas.anchoMaximo, alineacion: .center)
+    }
+
+    private var textos: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(encabezado)
+                .font(Tipografia.texto(12))
+                .foregroundStyle(piel.tintaSuave)
+                .lineLimit(letraGrande ? 2 : 1)
+            Text(evento.titulo)
+                .font(Tipografia.texto(18, .bold))
+                .foregroundStyle(piel.tinta)
+                .lineLimit(letraGrande ? 3 : 2)
+            // La fecha y el lugar van en renglones propios: el lugar no se pierde al cortar la fecha.
+            Text(cuando)
+                .font(Tipografia.texto(13))
+                .foregroundStyle(piel.tintaSuave)
+                .lineLimit(letraGrande ? 4 : 2)
+            if !lugar.isEmpty {
+                Text(lugar)
+                    .font(Tipografia.texto(13))
+                    .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(letraGrande ? 3 : 1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var etiquetaEstado: some View {
+        AdminEtiquetita(texto: evento.etiquetaEstado, color: colorDelEstado)
+    }
+
+    @ViewBuilder
+    private var flecha: some View {
+        if puedeCambiar {
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(piel.acento)
+                .accessibilityHidden(true)
+        }
     }
 
     private var encabezado: String {
-        guard puedeCambiar else { return "Tu evento" }
-        if let posicion { return "\(posicion) · toca para cambiar" }
-        return "Evento · toca para cambiar"
+        PromotorEncabezadoTexto.texto(posicion: posicion, puedeCambiar: puedeCambiar, letraGrande: letraGrande)
     }
 
-    /// «sáb 12 dic, 9:00 p. m. · mañana», y la sede si la hay.
-    private var detalle: String {
-        let cuando = PromotorSelectorTexto.cuando(evento, ahora: Date())
-        let lugar = evento.lugar
-        return lugar.isEmpty ? cuando : "\(cuando) · \(lugar)"
+    /// «sáb 12 dic, 9:00 p. m. · mañana», con los puntos pegados a sus palabras.
+    private var cuando: String {
+        PromotorTextoLinea.pegarSeparadores(PromotorSelectorTexto.cuando(evento, ahora: Date()))
     }
+
+    private var lugar: String { evento.lugar }
 
     private var colorDelEstado: Color {
         switch evento.estado.uppercased() {
         case "LIVE": return piel.exito
         case "SCHEDULED": return piel.acento
-        case "CANCELLED": return piel.peligro
+        case "CANCELLED": return piel.peligroTexto
         case "RESCHEDULED": return piel.aviso
         default: return piel.tintaSuave
         }
@@ -145,11 +190,11 @@ struct PromotorHojaEventos: View {
                     Text(evento.titulo)
                         .font(Tipografia.texto(16, .semibold))
                         .foregroundStyle(piel.tinta)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     Text(detalleDe(evento))
                         .font(Tipografia.texto(13))
                         .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(1)
+                        .lineLimit(3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if activo {
@@ -173,6 +218,6 @@ struct PromotorHojaEventos: View {
             PromotorSelectorTexto.cuando(evento, ahora: Date()),
             "\(Formato.pctTexto(evento.porcentajeVendido)) vendido",
         ]
-        return partes.joined(separator: " · ")
+        return PromotorTextoLinea.pegarSeparadores(partes.joined(separator: " · "))
     }
 }

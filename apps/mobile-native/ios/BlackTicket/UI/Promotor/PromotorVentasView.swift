@@ -23,6 +23,8 @@ struct PromotorVentasView: View {
     @State private var preparando = false
     @State private var archivo: PromotorArchivoListo?
     @State private var mensaje: MensajeHoja?
+    /// Ancho de la zona de contenido: hasta que se mide se supone un teléfono de pie (una columna).
+    @State private var ancho: CGFloat = 390
 
     var body: some View {
         ScrollView {
@@ -31,11 +33,19 @@ struct PromotorVentasView: View {
                 contenido
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+            .columnaCentrada(maximo: PromotorMedidas.anchoMaximo)
         }
         .background(piel.fondo)
+        .background(
+            GeometryReader { (geo: GeometryProxy) in
+                Color.clear.preference(key: PromotorAnchoClave.self, value: geo.size.width)
+            }
+        )
+        .onPreferenceChange(PromotorAnchoClave.self) { (nuevo: CGFloat) in
+            if nuevo > 0 && nuevo != ancho { ancho = nuevo }
+        }
         .promotorVigilar(eventoId: evento.id, eventos: eventos, resumen: resumen)
         .hojaMensaje($mensaje)
         .onChange(of: evento.id) { _, _ in
@@ -61,11 +71,13 @@ struct PromotorVentasView: View {
                 PromotorVentasContenido(
                     datos: datos,
                     titulo: evento.titulo,
+                    dosColumnas: PromotorMedidas.usaDosColumnas(ancho: ancho),
                     metrica: $metrica,
                     preparando: preparando,
                     archivo: archivo,
                     actualizado: resumen.actualizado,
                     refrescando: resumen.refrescando,
+                    alActualizar: reintentar,
                     alPrepararCsv: prepararCsv
                 )
             }
@@ -128,27 +140,37 @@ struct PromotorVentasView: View {
 private struct PromotorVentasContenido: View {
     let datos: PromotorResumen
     let titulo: String
+    /// iPad y teléfono acostado: el héroe a un lado y zonas y ritmo al otro (PR-03).
+    let dosColumnas: Bool
     @Binding var metrica: PromotorMetrica
     let preparando: Bool
     let archivo: PromotorArchivoListo?
     let actualizado: Date?
     let refrescando: Bool
+    let alActualizar: () -> Void
     let alPrepararCsv: () -> Void
 
     var body: some View {
         VStack(spacing: 14) {
-            PromotorActualizado(actualizado: actualizado, refrescando: refrescando)
-            PromotorHeroVentas(totales: datos.totales)
-            if let nota = PromotorNotaDinero.texto(totales: datos.totales) {
-                BannerAviso(texto: nota, tipo: .info, tamano: 13)
+            // «Actualizar» a mano también en Ventas, igual que en Entradas (PR-09).
+            PromotorActualizado(actualizado: actualizado, refrescando: refrescando, alActualizar: alActualizar)
+            if dosColumnas {
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(spacing: 14) {
+                        PromotorHeroVentas(totales: datos.totales)
+                        notaDeDinero
+                    }
+                    .frame(maxWidth: .infinity)
+                    VStack(spacing: 14) {
+                        zonasYRitmo
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            } else {
+                PromotorHeroVentas(totales: datos.totales)
+                notaDeDinero
+                zonasYRitmo
             }
-            PromotorTituloSeccion("Por zona")
-            PromotorZonasCard(zonas: datos.zonas)
-            PromotorTituloSeccion("Ritmo de venta")
-            PromotorRitmoCard(
-                dias: datos.dias,
-                faltan: max(0, datos.totales.capacidad - datos.totales.vendidos),
-                empieza: datos.evento.empieza)
             PromotorTituloSeccion("Ventas por día")
             PromotorGraficaDias(dias: datos.dias, metrica: $metrica)
             PromotorCompartirVentas(
@@ -160,6 +182,24 @@ private struct PromotorVentasContenido: View {
                 alPrepararCsv: alPrepararCsv)
         }
     }
+
+    @ViewBuilder
+    private var notaDeDinero: some View {
+        if let nota = PromotorNotaDinero.texto(totales: datos.totales) {
+            BannerAviso(texto: nota, tipo: .info, tamano: 13)
+        }
+    }
+
+    @ViewBuilder
+    private var zonasYRitmo: some View {
+        PromotorTituloSeccion("Por zona")
+        PromotorZonasCard(zonas: datos.zonas)
+        PromotorTituloSeccion("Ritmo de venta")
+        PromotorRitmoCard(
+            dias: datos.dias,
+            faltan: max(0, datos.totales.capacidad - datos.totales.vendidos),
+            empieza: datos.evento.empieza)
+    }
 }
 
 // MARK: Tarjeta héroe
@@ -167,6 +207,7 @@ private struct PromotorVentasContenido: View {
 /// Tarjeta verde oscuro: boletos vendidos del aforo con barra, ingreso de boletos, órdenes, apartados y disponibles.
 struct PromotorHeroVentas: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let totales: PromotorTotales
 
     var body: some View {
@@ -249,12 +290,37 @@ struct PromotorHeroVentas: View {
         totales.valorVendido > 0 && abs(totales.valorVendido - totales.ingresoBoletos) >= 1
     }
 
+    /// Letra normal: tres columnas. Letra grande: un renglón por cifra, etiqueta arriba y valor abajo; en columnas
+    /// «Apartados» y «Disponibles» se partían a media palabra (PR-02).
+    @ViewBuilder
     private var cifrasChicas: some View {
-        HStack(alignment: .top, spacing: 12) {
-            cifraChica("Órdenes", totales.ordenes)
-            cifraChica("Apartados", totales.apartados)
-            cifraChica("Disponibles", totales.disponibles)
+        if Adaptable.esLetraGrande(tamanoLetra) {
+            VStack(alignment: .leading, spacing: 12) {
+                filaChica("Órdenes", totales.ordenes)
+                filaChica("Apartados", totales.apartados)
+                filaChica("Disponibles", totales.disponibles)
+            }
+        } else {
+            HStack(alignment: .top, spacing: 12) {
+                cifraChica("Órdenes", totales.ordenes)
+                cifraChica("Apartados", totales.apartados)
+                cifraChica("Disponibles", totales.disponibles)
+            }
         }
+    }
+
+    private func filaChica(_ etiqueta: String, _ valor: Int) -> some View {
+        EtiquetaValorBT {
+            Text(etiqueta)
+                .font(Tipografia.texto(14))
+                .foregroundStyle(piel.sobreDestacado.opacity(0.8))
+        } valor: {
+            Text(Formato.entero(valor))
+                .font(Tipografia.cifra(22, .bold))
+                .foregroundStyle(piel.sobreDestacado)
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func cifraChica(_ etiqueta: String, _ valor: Int) -> some View {
@@ -262,6 +328,8 @@ struct PromotorHeroVentas: View {
             Text(etiqueta)
                 .font(Tipografia.texto(13))
                 .foregroundStyle(piel.sobreDestacado.opacity(0.8))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(Formato.entero(valor))
                 .font(Tipografia.cifra(22, .bold))
                 .foregroundStyle(piel.sobreDestacado)
@@ -347,7 +415,7 @@ struct PromotorFilaZona: View {
             }
             PromotorBarra(fraccion: zona.fraccionVendida, color: ColorModulo.verde)
             HStack(spacing: 8) {
-                Text("\(Formato.entero(zona.vendidos)) de \(Formato.entero(zona.capacidad)) · \(Formato.pctTexto(zona.porcentajeVendido))")
+                Text(PromotorTextoLinea.pegarSeparadores("\(Formato.entero(zona.vendidos)) de \(Formato.entero(zona.capacidad)) · \(Formato.pctTexto(zona.porcentajeVendido))"))
                     .font(Tipografia.texto(12))
                     .foregroundStyle(piel.tintaSuave)
                 Spacer(minLength: 0)
@@ -374,6 +442,7 @@ struct PromotorFilaZona: View {
 /// vendería lo que falta si sigue así.
 struct PromotorRitmoCard: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let dias: [PromotorDia]
     let faltan: Int
     let empieza: String?
@@ -383,10 +452,19 @@ struct PromotorRitmoCard: View {
         let ritmo = PromotorRitmoLogica.ritmo(dias: dias, ahora: ahora)
         VStack(alignment: .leading, spacing: 12) {
             if ritmo.hayVentas {
-                HStack(alignment: .top, spacing: 12) {
-                    dato("Hoy hasta ahora", Formato.entero(ritmo.hoy))
-                    dato("Ayer", Formato.entero(ritmo.ayer))
-                    dato("Promedio 7 días", PromotorRitmoLogica.textoPromedio(ritmo.promedio7))
+                if Adaptable.esLetraGrande(tamanoLetra) {
+                    // Letra grande: una cifra por renglón, sin partir las etiquetas.
+                    VStack(alignment: .leading, spacing: 12) {
+                        dato("Hoy hasta ahora", Formato.entero(ritmo.hoy))
+                        dato("Ayer", Formato.entero(ritmo.ayer))
+                        dato("Promedio 7 días", PromotorRitmoLogica.textoPromedio(ritmo.promedio7))
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 12) {
+                        dato("Hoy hasta ahora", Formato.entero(ritmo.hoy))
+                        dato("Ayer", Formato.entero(ritmo.ayer))
+                        dato("Promedio 7 días", PromotorRitmoLogica.textoPromedio(ritmo.promedio7))
+                    }
                 }
                 if let frase = PromotorRitmoLogica.frase(
                     faltan: faltan, promedio: ritmo.promedio7, empieza: empieza, ahora: ahora) {
@@ -462,12 +540,22 @@ struct PromotorGraficaDias: View {
     }
 
     private var grafica: some View {
-        Chart(puntos) { punto in
+        let conEtiquetas: Bool = PromotorEtiquetasGrafica.mostrar(puntos: puntos.count, metrica: metrica)
+        return Chart(puntos) { punto in
             BarMark(
                 x: .value("Día", punto.fecha, unit: .day),
                 y: .value(metrica.titulo, punto.valor)
             )
             .foregroundStyle(piel.acento)
+            .annotation(position: .top, alignment: .center, spacing: 2) {
+                if conEtiquetas {
+                    Text(PromotorEtiquetasGrafica.texto(punto.valor, metrica: metrica))
+                        .font(Tipo.etiqueta)
+                        .foregroundStyle(piel.tintaSuave)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
         }
         .chartYAxis {
             AxisMarks(position: .leading)
@@ -519,7 +607,7 @@ struct PromotorFilaDia: View {
                 Text(PromotorFechas.etiquetaDia(dia.dia))
                     .font(Tipografia.texto(15, .medium))
                     .foregroundStyle(piel.tinta)
-                Text("\(PromotorTexto.boletos(dia.boletos)) · \(PromotorTexto.ordenes(dia.ordenes))")
+                Text(PromotorTextoLinea.pegarSeparadores("\(PromotorTexto.boletos(dia.boletos)) · \(PromotorTexto.ordenes(dia.ordenes))"))
                     .font(Tipografia.texto(12))
                     .foregroundStyle(piel.tintaSuave)
             }

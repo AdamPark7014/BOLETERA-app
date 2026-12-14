@@ -12,6 +12,9 @@ struct PromotorEntradasView: View {
     let eventos: PromotorEventosModelo
     let resumen: PromotorResumenModelo
 
+    /// Ancho de la zona de contenido: hasta que se mide se supone un teléfono de pie (una columna).
+    @State private var ancho: CGFloat = 390
+
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
@@ -24,11 +27,19 @@ struct PromotorEntradasView: View {
                 contenido
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+            .columnaCentrada(maximo: PromotorMedidas.anchoMaximo)
         }
         .background(piel.fondo)
+        .background(
+            GeometryReader { (geo: GeometryProxy) in
+                Color.clear.preference(key: PromotorAnchoClave.self, value: geo.size.width)
+            }
+        )
+        .onPreferenceChange(PromotorAnchoClave.self) { (nuevo: CGFloat) in
+            if nuevo > 0 && nuevo != ancho { ancho = nuevo }
+        }
         .promotorVigilar(eventoId: evento.id, eventos: eventos, resumen: resumen)
     }
 
@@ -43,7 +54,8 @@ struct PromotorEntradasView: View {
             case .fallo(let detalle, let sinSenal):
                 EstadoErrorView(mensaje: detalle, sinSenal: sinSenal, reintentar: actualizar)
             case .listo(let datos):
-                PromotorEntradasContenido(totales: datos.totales)
+                PromotorEntradasContenido(
+                    totales: datos.totales, dosColumnas: PromotorMedidas.usaDosColumnas(ancho: ancho))
             }
         }
     }
@@ -57,7 +69,10 @@ struct PromotorEntradasView: View {
 
 private struct PromotorEntradasContenido: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let totales: PromotorTotales
+    /// iPad y teléfono acostado: el anillo a un lado y los datos al otro (PR-03).
+    let dosColumnas: Bool
 
     var body: some View {
         if totales.vendidos == 0 {
@@ -68,27 +83,59 @@ private struct PromotorEntradasContenido: View {
                 color: PromotorColores.azulEntradas
             )
             .tarjeta(piel)
+        } else if dosColumnas {
+            HStack(alignment: .top, spacing: 16) {
+                PromotorAnilloEntradas(totales: totales)
+                    .frame(maxWidth: .infinity)
+                VStack(spacing: 14) {
+                    datoUltimaHora
+                    datoPorEntrar
+                    notaAlPie
+                }
+                .frame(maxWidth: .infinity)
+            }
         } else {
             VStack(spacing: 14) {
                 PromotorAnilloEntradas(totales: totales)
-                HStack(alignment: .top, spacing: 12) {
-                    PromotorDato(
-                        etiqueta: "Última hora",
-                        valor: "+\(Formato.entero(totales.adentroUltimaHora))",
-                        color: PromotorColores.azulEntradas
-                    )
-                    PromotorDato(
-                        etiqueta: "Por entrar",
-                        valor: Formato.entero(totales.porEntrar),
-                        color: piel.tinta
-                    )
+                if Adaptable.esLetraGrande(tamanoLetra) {
+                    VStack(spacing: 12) {
+                        datoUltimaHora
+                        datoPorEntrar
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 12) {
+                        datoUltimaHora
+                        datoPorEntrar
+                    }
                 }
-                Text(nota)
-                    .font(Tipografia.texto(13))
-                    .foregroundStyle(piel.tintaSuave)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                notaAlPie
             }
         }
+    }
+
+    /// Sin entradas en la última hora es un 0 neutro: un «+0» en azul parecía un movimiento que no hubo (PR-13).
+    private var datoUltimaHora: some View {
+        PromotorDato(
+            etiqueta: "Última hora",
+            valor: PromotorEntradasTexto.ultimaHora(totales.adentroUltimaHora),
+            color: PromotorEntradasTexto.ultimaHoraTieneMovimiento(totales.adentroUltimaHora)
+                ? PromotorColores.azulEntradas : piel.tinta
+        )
+    }
+
+    private var datoPorEntrar: some View {
+        PromotorDato(
+            etiqueta: "Por entrar",
+            valor: Formato.entero(totales.porEntrar),
+            color: piel.tinta
+        )
+    }
+
+    private var notaAlPie: some View {
+        Text(nota)
+            .font(Tipografia.texto(13))
+            .foregroundStyle(piel.tintaSuave)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var nota: String {
@@ -102,6 +149,7 @@ private struct PromotorEntradasContenido: View {
 /// Anillo grande: personas dentro sobre boletos vendidos.
 struct PromotorAnilloEntradas: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let totales: PromotorTotales
 
     var body: some View {
@@ -118,13 +166,18 @@ struct PromotorAnilloEntradas: View {
                         .foregroundStyle(piel.sobreDestacado)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
+                    // Centrado y sin partirse a media palabra, también con letra grande.
                     Text("personas dentro")
                         .font(Tipografia.texto(14))
                         .foregroundStyle(piel.sobreDestacado.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
                 }
                 .padding(.horizontal, 24)
+                .frame(maxWidth: .infinity)
             }
-            .frame(width: 190, height: 190)
+            .frame(width: lado, height: lado)
             Text("\(Formato.pctTexto(totales.porcentajeAdentro)) de los \(Formato.entero(totales.vendidos)) boletos vendidos")
                 .font(Tipografia.texto(14))
                 .foregroundStyle(piel.sobreDestacado)
@@ -138,5 +191,9 @@ struct PromotorAnilloEntradas: View {
         .accessibilityLabel(
             "\(totales.adentro) personas dentro, \(totales.porcentajeAdentro) por ciento de los \(totales.vendidos) boletos vendidos."
         )
+    }
+
+    private var lado: CGFloat {
+        PromotorEntradasTexto.ladoDelAnillo(adentro: totales.adentro, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
     }
 }
