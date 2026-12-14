@@ -101,6 +101,18 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen) {
         }
 
         Spacer(Modifier.height(16.dp))
+        // «Retirar efectivo» saca dinero de la caja a media jornada (pide el PIN del gerente).
+        BotonContorno("Retirar efectivo de la caja", onClick = vm::abrirRetiro, icono = Icons.Outlined.Savings, color = ColorCorte)
+        Spacer(Modifier.height(10.dp))
+        // Verde sólido y con letra oscura: es una acción principal, no se debe ver apagada.
+        BotonGrande(
+            "Cerrar turno",
+            onClick = vm::abrirCierre,
+            fondo = ColorCorte,
+            tinta = piel.sobreAcento,
+            alto = AlturaBotonPrincipal,
+        )
+        Spacer(Modifier.height(16.dp))
         Texto("Últimas ventas", tamano = 20.sp, peso = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         if (r.recientes.isEmpty()) {
@@ -117,12 +129,7 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen) {
                             listOfNotNull(
                                 horaCorta(v.creada).takeIf { it.isNotBlank() },
                                 "${v.boletos} ${if (v.boletos == 1) "boleto" else "boletos"}",
-                                when {
-                                    v.cortesia -> "Cortesía"
-                                    v.metodo == "CARD" -> "Tarjeta"
-                                    v.metodo == "CASH" -> "Efectivo"
-                                    else -> null
-                                },
+                                etiquetaDeMetodoDeVenta(v, vm.mixtoDe(v.orderId)),
                                 vm.referenciaDe(v.orderId)?.let { "ref. $it" },
                             ).joinToString(" · "),
                             color = piel.tintaSuave,
@@ -134,18 +141,6 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen) {
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        // «Retirar efectivo» saca dinero de la caja a media jornada (pide el PIN del gerente).
-        BotonContorno("Retirar efectivo de la caja", onClick = vm::abrirRetiro, icono = Icons.Outlined.Savings, color = ColorCorte)
-        Spacer(Modifier.height(10.dp))
-        // Verde sólido y con letra oscura: es una acción principal, no se debe ver apagada.
-        BotonGrande(
-            "Cerrar turno",
-            onClick = vm::abrirCierre,
-            fondo = ColorCorte,
-            tinta = piel.sobreAcento,
-            alto = AlturaBotonPrincipal,
-        )
         Spacer(Modifier.height(12.dp))
     }
     }

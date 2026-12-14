@@ -27,11 +27,8 @@ import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.enlaceSeguro
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.text.NumberFormat
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-private val mxn = NumberFormat.getCurrencyInstance(Locale("es", "MX"))
 
 /** Un solo cliente para las fotos: sin librería de imágenes, pocas fotos y chicas. */
 private val clienteImagenes: OkHttpClient by lazy {
@@ -171,7 +168,7 @@ fun ArtistScreen(
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    if (e.minPriceAllIn > 0) "Desde ${mxn.format(e.minPriceAllIn)}" else "Ver zonas",
+                                    if (e.minPriceAllIn > 0) "Desde ${mx.boletera.mobile.data.Dinero.pesosAuto(e.minPriceAllIn)}" else "Ver zonas",
                                     color = Marca.Dorado,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp,

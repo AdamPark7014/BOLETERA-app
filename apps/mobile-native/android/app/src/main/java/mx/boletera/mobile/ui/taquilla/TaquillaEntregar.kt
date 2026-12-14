@@ -2,6 +2,8 @@ package mx.boletera.mobile.ui.taquilla
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -119,13 +121,28 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
             is CargaPersonal.Listo -> {
                 val visibles = vm.ordenesVisibles(r.datos)
                 if (visibles.isEmpty()) {
-                    EstadoVacio(
-                        Icons.Outlined.Search,
-                        if (r.datos.isEmpty()) "No encontramos esa orden" else "Ninguna es de esta función",
-                        if (r.datos.isEmpty()) "Revisa el folio o el correo, o prueba con el nombre."
-                        else "Hay ${r.datos.size} ${if (r.datos.size == 1) "orden" else "órdenes"} de otras funciones. Toca «Ver todas» para verlas.",
-                        ColorEntregar,
-                    )
+                    // Desplazable: en horizontal (216 dp libres) el mensaje y el botón no se cortan (TQ-G6).
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        EstadoVacio(
+                            Icons.Outlined.Search,
+                            if (r.datos.isEmpty()) "No encontramos esa orden" else "Ninguna es de esta función",
+                            if (r.datos.isEmpty()) "Revisa el folio o el correo, o prueba con el nombre."
+                            else "Hay ${r.datos.size} ${if (r.datos.size == 1) "orden" else "órdenes"} de otras funciones.",
+                            ColorEntregar,
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        )
+                        if (r.datos.isNotEmpty()) {
+                            // La única salida es un botón de verdad, no una palabra en negrita dentro de un aviso.
+                            BotonGrande(
+                                "Ver ${if (r.datos.size == 1) "la orden" else "las ${r.datos.size} órdenes"}",
+                                onClick = { vm.cambiarFiltroDeEntrega(false) },
+                                fondo = ColorEntregar,
+                                tinta = piel.sobreAcento,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
                 } else {
                     // Las que faltan por entregar van arriba; las ya entregadas quedan al final.
                     LazyColumn(
@@ -166,10 +183,15 @@ private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit) {
         // «2 × Pista General»: lo que se le va a entregar, sin tener que abrir la orden.
         Texto(resumenDeBoletos(orden.boletos), color = piel.tinta, peso = FontWeight.SemiBold, maxLineas = 3)
         Spacer(Modifier.height(12.dp))
-        if (orden.entregada) {
-            Pastilla("Entregada · ${horaCorta(orden.entregadaEn)}".trimEnd(' ', '·'), piel.exito, conPunto = true)
-        } else {
-            BotonGrande("Entregar boletos", onEntregar, fondo = ColorEntregar, tinta = piel.sobreAcento)
+        when {
+            orden.entregada -> Pastilla("Entregada · ${horaCorta(orden.entregadaEn)}".trimEnd(' ', '·'), piel.exito, conPunto = true)
+            // Entregar nada es un error silencioso (TQ-G5): sin boletos no hay botón, solo la razón y la salida.
+            !puedeEntregarse(orden) -> {
+                Pastilla("Sin boletos asignados", piel.aviso)
+                Spacer(Modifier.height(8.dp))
+                Texto("No hay nada que entregar. Avisa a tu supervisor o a soporte.", color = piel.tintaSuave)
+            }
+            else -> BotonGrande("Entregar boletos", onEntregar, fondo = ColorEntregar, tinta = piel.sobreAcento)
         }
     }
 }
@@ -177,7 +199,23 @@ private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit) {
 @Composable
 private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
     val piel = LocalPiel.current
-    HojaInferior(onCerrar = vm::cancelarEntrega) {
+    HojaInferior(
+        onCerrar = vm::cancelarEntrega,
+        pie = {
+            vm.errorEntrega?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(bottom = 8.dp)) }
+            BotonGrande(
+                "Sí, entregar",
+                onClick = vm::confirmarEntrega,
+                habilitado = puedeEntregarse(orden),
+                fondo = ColorEntregar,
+                tinta = piel.sobreAcento,
+                cargando = vm.entregando,
+                alto = AlturaBotonPrincipal,
+            )
+            Spacer(Modifier.height(8.dp))
+            BotonContorno("Cancelar", vm::cancelarEntrega, habilitado = !vm.entregando)
+        },
+    ) {
         Texto("¿Entregar estos boletos?", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
         Texto(orden.comprador, tamano = 20.sp, peso = FontWeight.SemiBold)
         Texto("Folio ${orden.folio} · ${orden.funcion}", color = piel.tintaSuave)
@@ -185,7 +223,8 @@ private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
         orden.boletos.forEach { b ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Texto(if (b.lugar == "GA") "Entrada general" else b.lugar, modifier = Modifier.weight(1f))
-                Texto(b.codigo, color = piel.tintaSuave)
+                // El código técnico completo no le sirve a nadie en la ventanilla: los últimos cuatro bastan para distinguir.
+                Texto(codigoCorto(b.codigo), color = piel.tintaSuave)
             }
         }
         if (orden.boletos.isEmpty()) Texto("Esta orden no trae boletos.", color = piel.aviso)
@@ -194,17 +233,5 @@ private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
             color = piel.aviso,
             modifier = Modifier.padding(top = 12.dp),
         )
-        vm.errorEntrega?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(top = 8.dp)) }
-        Spacer(Modifier.height(16.dp))
-        BotonGrande(
-            "Sí, entregar",
-            onClick = vm::confirmarEntrega,
-            fondo = ColorEntregar,
-            tinta = piel.sobreAcento,
-            cargando = vm.entregando,
-            alto = AlturaBotonPrincipal,
-        )
-        Spacer(Modifier.height(10.dp))
-        BotonContorno("Cancelar", vm::cancelarEntrega, habilitado = !vm.entregando)
     }
 }

@@ -192,7 +192,7 @@ class TaquillaViewModel(
                 val abierto = api.abrirTurno(t.id, userId, fondo)
                 val nuevo = PosTurnoLocal(abierto.sessionId, abierto.fondo, abierto.inicio)
                 local.guardarTurno(userId, nuevo)
-                retomado = if (abierto.retomado) RetomadoInfo(abierto.inicio, abierto.fondo) else null
+                retomado = if (abierto.retomado) RetomadoInfo(abierto.inicio, abierto.fondo, fondoPedido = fondo) else null
                 cierreMostrado = null
                 turno = nuevo
                 cargarFunciones()
@@ -284,8 +284,12 @@ class TaquillaViewModel(
         cotizar()
     }
 
-    /** Cortesía, código y efectivo del mixto son de UNA venta: no pasan a la siguiente. */
+    /**
+     * Cortesía, código, método y efectivo del mixto son de UNA venta: no pasan a la siguiente. El método vuelve a
+     * Efectivo (capataz r3, TQ-B2): con prisa, un cajero que no mira el selector no cobra con el de la venta anterior.
+     */
     private fun limpiarExtrasDeVenta() {
+        metodo = MetodoPago.EFECTIVO
         cortesia = null
         codigoPromo = ""
         efectivoMixtoTexto = ""
@@ -562,6 +566,10 @@ class TaquillaViewModel(
                 if (referencia.isNotBlank() && venta.metodo != MetodoPago.EFECTIVO && !venta.cortesia) {
                     local.guardarReferencia(cobro.orderId, referencia)
                 }
+                if (venta.metodo == MetodoPago.MIXTO && !venta.cortesia) {
+                    val efectivo = venta.efectivoMixto ?: 0.0
+                    local.guardarMixto(cobro.orderId, efectivo, redondear2(cobro.total - efectivo))
+                }
                 exito = ExitoVenta(
                     cobro = cobro,
                     metodo = venta.metodo,
@@ -688,6 +696,8 @@ class TaquillaViewModel(
 
     /** Referencia de tarjeta que tecleó la persona en esta venta (solo vive en este teléfono). */
     fun referenciaDe(orderId: String): String? = local.referencia(orderId)
+
+    fun mixtoDe(orderId: String): Pair<Double, Double>? = local.mixto(orderId)
 
     fun abrirRetiro() {
         errorRetiro = null
@@ -817,7 +827,8 @@ data class ExitoVenta(
 )
 
 /** Lo que se le dice a la persona cuando el servidor le devolvió un turno que ya estaba abierto. */
-data class RetomadoInfo(val inicio: String?, val fondo: Double)
+/** `fondoPedido` es lo que tecleó la persona al abrir; si el turno ya tenía otro fondo, hay que decirle que el suyo no se aplicó. */
+data class RetomadoInfo(val inicio: String?, val fondo: Double, val fondoPedido: Double = fondo)
 
 data class CortesiaAutorizada(val motivo: String, val pin: String)
 

@@ -160,7 +160,10 @@ fun TaquillaApp(
                     vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
                     !hayTurno -> AbrirTurnoScreen(vm)
                     else -> when (pestana) {
-                        PestanaTaquilla.VENDER -> VenderScreen(vm, enLinea, disp)
+                        PestanaTaquilla.VENDER -> VenderScreen(vm, enLinea, disp, onIrACorte = {
+                            pestanaNombre = PestanaTaquilla.CORTE.name
+                            vm.cargarResumen()
+                        })
                         PestanaTaquilla.ENTREGAR -> EntregarScreen(vm)
                         PestanaTaquilla.CORTE -> CorteScreen(vm)
                     }
@@ -352,7 +355,20 @@ private fun HojaTurnoRetomado(vm: TaquillaViewModel, info: RetomadoInfo) {
     val piel = LocalPiel.current
     val largo = turnoDemasiadoLargo(info.inicio)
     val cuando = if (esDeHoyEnMexico(info.inicio)) "las ${horaCorta(info.inicio)}" else fechaHoraTurno(info.inicio)
-    HojaInferior(onCerrar = vm::seguirConTurnoRetomado) {
+    // TQ-G8: el botón principal es «Seguir con este turno» (lo que el cajero casi siempre quiere). Cerrar el turno viejo
+    // es la salida de abajo y pasa por el corte con conteo de efectivo; con un turno de más de 12 h se pinta en ámbar.
+    HojaInferior(
+        onCerrar = vm::seguirConTurnoRetomado,
+        pie = {
+            BotonGrande("Seguir con este turno", onClick = vm::seguirConTurnoRetomado, alto = AlturaBotonPrincipal)
+            Spacer(Modifier.height(10.dp))
+            BotonContorno(
+                "Cerrar ese turno y abrir uno nuevo",
+                vm::cerrarTurnoRetomado,
+                color = if (largo) piel.aviso else piel.tinta,
+            )
+        },
+    ) {
         Texto(
             if (info.inicio == null) "Retomaste un turno abierto" else "Retomaste el turno de $cuando",
             tamano = 22.sp,
@@ -363,6 +379,10 @@ private fun HojaTurnoRetomado(vm: TaquillaViewModel, info: RetomadoInfo) {
             "Ya tenías una caja abierta con ${dinero(info.fondo)} de fondo. Lo que vendas se suma a ese corte.",
             color = piel.tintaSuave,
         )
+        textoFondoNoAplicado(info.fondoPedido, info.fondo)?.let {
+            Spacer(Modifier.height(8.dp))
+            Texto(it, color = piel.aviso, peso = FontWeight.SemiBold)
+        }
         if (largo) {
             Spacer(Modifier.height(10.dp))
             Row(
@@ -370,16 +390,6 @@ private fun HojaTurnoRetomado(vm: TaquillaViewModel, info: RetomadoInfo) {
             ) {
                 Texto("Lleva más de $HORAS_TURNO_LARGO horas abierto. Conviene cerrarlo y empezar uno nuevo.", color = piel.aviso, peso = FontWeight.SemiBold)
             }
-        }
-        Spacer(Modifier.height(16.dp))
-        if (largo) {
-            BotonGrande("Cerrar ese turno y abrir uno nuevo", onClick = vm::cerrarTurnoRetomado, alto = AlturaBotonPrincipal)
-            Spacer(Modifier.height(10.dp))
-            BotonContorno("Seguir con este turno", vm::seguirConTurnoRetomado)
-        } else {
-            BotonGrande("Seguir con este turno", onClick = vm::seguirConTurnoRetomado, alto = AlturaBotonPrincipal)
-            Spacer(Modifier.height(10.dp))
-            BotonContorno("Cerrar ese turno y abrir uno nuevo", vm::cerrarTurnoRetomado)
         }
     }
 }

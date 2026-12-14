@@ -82,16 +82,8 @@ object FormatoEquipo {
      * «$1,234.50» si lleva centavos. Pasar `decimales` fuerza esa cantidad (solo para columnas contables).
      * Siempre pesos mexicanos.
      */
-    fun pesos(valor: Double, decimales: Int? = null): String {
-        val centavos = decimales ?: if (Math.abs(valor * 100.0 - Math.round(valor * 100.0)) < 1e-6 &&
-            Math.round(valor * 100.0) % 100L == 0L
-        ) 0 else 2
-        val f = NumberFormat.getCurrencyInstance(LOCALE)
-        f.currency = Currency.getInstance("MXN")
-        f.minimumFractionDigits = centavos
-        f.maximumFractionDigits = centavos
-        return f.format(valor)
-    }
+    fun pesos(valor: Double, decimales: Int? = null): String =
+        if (decimales == null) Dinero.pesosAuto(valor) else Dinero.pesos(valor, decimales)
 
     /** «1,234». */
     fun entero(n: Int): String = NumberFormat.getIntegerInstance(LOCALE).format(n)

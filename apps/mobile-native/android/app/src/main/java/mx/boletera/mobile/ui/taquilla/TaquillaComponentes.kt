@@ -373,10 +373,19 @@ internal fun EstadoVacio(icono: ImageVector, titulo: String, detalle: String, co
     }
 }
 
-/** Hoja inferior: todos los diálogos de la taquilla son así (no ventanas flotantes). */
+/**
+ * Hoja inferior: todos los diálogos de la taquilla son así (no ventanas flotantes).
+ *
+ * `pie` es la zona FIJA de abajo (confirmar y cancelar): nunca se desplaza ni queda fuera de pantalla, con el
+ * contenido a cualquier tamaño de letra o en horizontal (TQ-G3). El resto se desplaza arriba de ella.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HojaInferior(onCerrar: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun HojaInferior(
+    onCerrar: () -> Unit,
+    pie: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val piel = LocalPiel.current
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -389,13 +398,22 @@ internal fun HojaInferior(onCerrar: () -> Unit, content: @Composable ColumnScope
         Column(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp),
-            content = content,
-        )
+                .padding(horizontal = 20.dp),
+        ) {
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = if (pie == null) 20.dp else 8.dp),
+                content = content,
+            )
+            if (pie != null) {
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp), content = pie)
+            }
+        }
     }
 }
 

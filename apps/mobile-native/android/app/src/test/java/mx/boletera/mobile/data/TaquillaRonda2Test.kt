@@ -106,7 +106,7 @@ class TaquillaRonda2Test {
 
     @Test
     fun desgloseNombraSoloLoQueHay() {
-        assertEquals("${dinero(780.0)} + cargo ${dinero(120.0)} + IVA ${dinero(82.8)}", desgloseDeTotal(780.0, 120.0, 82.8))
+        assertEquals("${dinero(780.0)} + cargo por servicio ${dinero(120.0)} + IVA ${dinero(82.8)}", desgloseDeTotal(780.0, 120.0, 82.8))
         assertEquals(dinero(100.0), desgloseDeTotal(100.0, 0.0, 0.0))
         assertTrue(desgloseDeTotal(100.0, 10.0, 0.0, descuento = 20.0).endsWith("− descuento ${dinero(20.0)}"))
     }

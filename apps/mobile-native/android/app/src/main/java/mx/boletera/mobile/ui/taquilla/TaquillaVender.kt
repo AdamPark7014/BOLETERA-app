@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -31,11 +33,12 @@ import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 
 /** Vender: zona, cantidad y cobro. Se acomoda según el aparato (ver `Disposicion`). */
 @Composable
-internal fun VenderScreen(vm: TaquillaViewModel, enLinea: Boolean, disp: Disposicion) {
+internal fun VenderScreen(vm: TaquillaViewModel, enLinea: Boolean, disp: Disposicion, onIrACorte: () -> Unit = {}) {
     val exito = vm.exito
     if (exito != null) {
         VentaCobradaScreen(exito, onNueva = vm::nuevaVenta)
@@ -48,7 +51,7 @@ internal fun VenderScreen(vm: TaquillaViewModel, enLinea: Boolean, disp: Disposi
             if (f.datos.isEmpty()) {
                 SinFunciones(vm::cargarFunciones)
             } else {
-                VentaArmada(vm, f.datos, enLinea, disp)
+                VentaArmada(vm, f.datos, enLinea, disp, onIrACorte)
             }
         }
     }
@@ -71,9 +74,10 @@ private fun SinFunciones(onActualizar: () -> Unit) {
 }
 
 @Composable
-private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLinea: Boolean, disp: Disposicion) {
+private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLinea: Boolean, disp: Disposicion, onIrACorte: () -> Unit) {
     val funcion = vm.funcionActual() ?: return
     var eligiendoFuncion by rememberSaveable { mutableStateOf(false) }
+    var verOpciones by rememberSaveable { mutableStateOf(false) }
     val columnasZonas = when {
         disp.letraGrande -> 1
         disp.dosPaneles && !disp.apaisado -> 3
@@ -90,7 +94,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
-                BannerTurnoLargo(vm)
+                BannerTurnoLargo(vm, onIrACorte)
                 SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.apaisado) { eligiendoFuncion = true }
                 Spacer(Modifier.height(if (disp.apaisado) 10.dp else 16.dp))
                 if (funcion.ofertas.isEmpty()) {
@@ -105,50 +109,44 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                 funcion = funcion,
                 enLinea = enLinea,
                 disp = disp,
+                onOpciones = { verOpciones = true },
                 modifier = Modifier
                     .width(if (disp.apaisado) 320.dp else 400.dp)
                     .fillMaxHeight(),
             )
         }
     } else {
-        // Teléfono vertical: una columna que se desplaza y, abajo, la barra con cantidad, método y cobro.
-        val controlesEnBarra = !disp.letraGrande
+        // Teléfono vertical: una columna que se desplaza y, abajo, la barra con cantidad y cobro. El método se elige en
+        // la hoja de cobro (siempre alcanzable, también con letra grande); Cortesía y Código, en «Más» de la barra.
         // Tableta vertical angosta (600–839 dp): la columna y la barra de cobro no se estiran, van centradas a 600 dp.
         ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
-        Column(Modifier.fillMaxSize()) {
-            Column(
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                BannerTurnoLargo(vm)
-                SelectorDeFuncion(funcion, funciones.size > 1, compacta = false) { eligiendoFuncion = true }
-                Spacer(Modifier.height(16.dp))
-                TituloDeSeccion("Zona")
-                if (funcion.ofertas.isEmpty()) {
-                    Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
-                } else {
-                    SelectorDeZonas(vm, funcion.ofertas, columnasZonas)
-                }
-                BloqueDeDescuentos(vm, funcion)
-                if (!controlesEnBarra) {
-                    // Con letra grande los controles salen de la barra (que se comería la pantalla) y pasan al desplazamiento.
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    BannerTurnoLargo(vm, onIrACorte)
+                    SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.letraGrande) { eligiendoFuncion = true }
                     Spacer(Modifier.height(12.dp))
-                    TituloDeSeccion("Cantidad")
-                    CantidadDeBoletos(vm, compacto = false)
-                    Spacer(Modifier.height(12.dp))
-                    TituloDeSeccion("Pago")
-                    SelectorDeMetodo(vm, conIconos = false)
+                    TituloDeSeccion("Zona")
+                    if (funcion.ofertas.isEmpty()) {
+                        Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
+                    } else {
+                        SelectorDeZonas(vm, funcion.ofertas, columnasZonas)
+                    }
+                    BloqueDeDescuentos(vm, funcion)
+                    Spacer(Modifier.height(8.dp))
                 }
-                OpcionesExtra(vm)
-                Spacer(Modifier.height(8.dp))
+                BarraDeCobro(vm, enLinea, conCantidad = true, onOpciones = { verOpciones = true })
             }
-            BarraDeCobro(vm, enLinea, conControles = controlesEnBarra)
-        }
         }
     }
 
+    if (verOpciones) {
+        HojaOpcionesExtra(vm, onCerrar = { verOpciones = false })
+    }
     if (eligiendoFuncion) {
         HojaElegirFuncion(funciones, vm.funcionId, onElegir = {
             vm.elegirFuncion(it)
@@ -157,26 +155,38 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
     }
 }
 
-/** Turno que no es de hoy o lleva más de 12 h: se dice con su fecha, en ámbar. Ya no se retoma en silencio. */
+/**
+ * Turno que no es de hoy o lleva más de 12 h: se dice con su fecha, en UNA línea y con la acción a un toque
+ * («Cerrar turno» lleva al Corte). Antes eran 90 px fijos de explicación que se comían la lista de zonas (TQ-G2).
+ */
 @Composable
-private fun BannerTurnoLargo(vm: TaquillaViewModel) {
+private fun BannerTurnoLargo(vm: TaquillaViewModel, onIrACorte: () -> Unit) {
     val piel = LocalPiel.current
     val inicio = vm.turno?.inicio ?: return
     val noEsDeHoy = !esDeHoyEnMexico(inicio)
     val largo = turnoDemasiadoLargo(inicio)
     if (!noEsDeHoy && !largo) return
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 10.dp)
-            .background(piel.aviso.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
-        Texto(
-            "${etiquetaDeTurno(inicio)}. ${if (largo) "Lleva más de $HORAS_TURNO_LARGO h abierto: ciérralo en Corte." else ""}".trim(),
-            color = piel.aviso,
-            peso = FontWeight.SemiBold,
-        )
+    ConLetraAcotada {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
+                .background(piel.aviso.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = "Ir al corte", onClick = onIrACorte)
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Texto(
+                if (largo) "${etiquetaDeTurno(inicio)} · más de $HORAS_TURNO_LARGO h" else etiquetaDeTurno(inicio),
+                color = piel.aviso,
+                peso = FontWeight.SemiBold,
+                maxLineas = 2,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Texto(if (largo) "Cerrar turno ›" else "Ver corte ›", color = piel.aviso, peso = FontWeight.Bold, maxLineas = 1)
+        }
     }
 }
 
@@ -328,7 +338,7 @@ private val METODOS = listOf(
 )
 
 @Composable
-private fun SelectorDeMetodo(vm: TaquillaViewModel, conIconos: Boolean, modifier: Modifier = Modifier) {
+internal fun SelectorDeMetodo(vm: TaquillaViewModel, conIconos: Boolean, modifier: Modifier = Modifier) {
     SelectorSegmentado(
         opciones = METODOS.map { (m, icono) -> m.etiqueta to icono },
         elegida = METODOS.indexOfFirst { it.first == vm.metodo }.coerceAtLeast(0),
@@ -340,7 +350,7 @@ private fun SelectorDeMetodo(vm: TaquillaViewModel, conIconos: Boolean, modifier
 
 /** Cortesía y código de descuento: piden el PIN del gerente y quedan a la vista con «Quitar». */
 @Composable
-private fun OpcionesExtra(vm: TaquillaViewModel) {
+private fun OpcionesExtra(vm: TaquillaViewModel, alTocar: () -> Unit = {}) {
     val piel = LocalPiel.current
     if (vm.zonaActual() == null) return
     Spacer(Modifier.height(12.dp))
@@ -350,16 +360,32 @@ private fun OpcionesExtra(vm: TaquillaViewModel) {
             texto = if (vm.cortesia != null) "Cortesía · Quitar" else "Cortesía",
             activa = vm.cortesia != null,
             modifier = Modifier.weight(1f),
-        ) { if (vm.cortesia != null) vm.quitarCortesia() else vm.pedirAutorizacion(TipoAutorizacion.CORTESIA) }
+        ) {
+            alTocar()
+            if (vm.cortesia != null) vm.quitarCortesia() else vm.pedirAutorizacion(TipoAutorizacion.CORTESIA)
+        }
         ChipDeOpcion(
             icono = Icons.Outlined.LocalOffer,
             texto = if (vm.codigoPromo.isNotBlank()) "${vm.codigoPromo} · Quitar" else "Código",
             activa = vm.codigoPromo.isNotBlank(),
             modifier = Modifier.weight(1f),
-        ) { if (vm.codigoPromo.isNotBlank()) vm.quitarCodigo() else vm.pedirAutorizacion(TipoAutorizacion.CODIGO) }
+        ) {
+            alTocar()
+            if (vm.codigoPromo.isNotBlank()) vm.quitarCodigo() else vm.pedirAutorizacion(TipoAutorizacion.CODIGO)
+        }
     }
     if (vm.cortesia != null) {
         Texto("Cortesía autorizada: no se cobra. Motivo: ${vm.cortesia?.motivo}", color = piel.aviso, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** «Más» de la barra de cobro: Cortesía y Código, a un toque y sin ocupar lugar en la lista de zonas (TQ-G2). */
+@Composable
+private fun HojaOpcionesExtra(vm: TaquillaViewModel, onCerrar: () -> Unit) {
+    HojaInferior(onCerrar = onCerrar) {
+        Texto("Más opciones de la venta", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+        OpcionesExtra(vm, alTocar = onCerrar)
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -385,9 +411,13 @@ private fun ChipDeOpcion(icono: ImageVector, texto: String, activa: Boolean, mod
 
 // ───────────────────────── Carrito (panel derecho) y barra de cobro ─────────────────────────
 
-/** Panel derecho de tablet y teléfono acostado: lo vendido, cantidad, método y cobrar, siempre a la vista. */
+/**
+ * Panel derecho de tablet y teléfono acostado: lo vendido, cantidad y cobrar, siempre a la vista. En tableta traen
+ * también el método y las opciones en el desplazamiento; en el teléfono acostado (360 dp de alto) la cantidad sube a la
+ * barra y el método y las opciones van en la hoja de cobro y en «Más», para que nada quede fuera de alcance (TQ-B2).
+ */
 @Composable
-private fun PanelDeCarrito(vm: TaquillaViewModel, funcion: PosFuncion, enLinea: Boolean, disp: Disposicion, modifier: Modifier) {
+private fun PanelDeCarrito(vm: TaquillaViewModel, funcion: PosFuncion, enLinea: Boolean, disp: Disposicion, onOpciones: () -> Unit, modifier: Modifier) {
     val piel = LocalPiel.current
     val zona = vm.zonaActual()
     val compacto = disp.apaisado
@@ -406,87 +436,111 @@ private fun PanelDeCarrito(vm: TaquillaViewModel, funcion: PosFuncion, enLinea: 
                 Texto(zona.nombre, tamano = 18.sp, peso = FontWeight.SemiBold, maxLineas = 2)
                 Monto(dinero(zona.precio).removeSuffix(".00") + " c/u", tamano = 24.sp, color = piel.acento)
             }
-            Spacer(Modifier.height(if (compacto) 8.dp else 14.dp))
-            Texto("Cantidad", color = piel.tintaSuave, peso = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            CantidadDeBoletos(vm, compacto = compacto)
-            Spacer(Modifier.height(if (compacto) 8.dp else 14.dp))
-            Texto("Pago", color = piel.tintaSuave, peso = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            SelectorDeMetodo(vm, conIconos = !compacto)
+            if (!compacto) {
+                Spacer(Modifier.height(14.dp))
+                Texto("Cantidad", color = piel.tintaSuave, peso = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                CantidadDeBoletos(vm, compacto = false)
+                Spacer(Modifier.height(14.dp))
+                Texto("Pago", color = piel.tintaSuave, peso = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                SelectorDeMetodo(vm, conIconos = true)
+            } else {
+                zona?.libres?.takeIf { it in 1..20 }?.let {
+                    Texto("Quedan $it en esta zona", color = piel.aviso, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
             BloqueDeDescuentos(vm, funcion)
-            OpcionesExtra(vm)
+            if (!compacto) OpcionesExtra(vm)
             Spacer(Modifier.height(8.dp))
         }
-        BarraDeCobro(vm, enLinea, conControles = false)
+        BarraDeCobro(vm, enLinea, conCantidad = compacto, onOpciones = if (compacto) onOpciones else null)
     }
 }
 
 /**
- * Lo de abajo: de dónde sale el total («$780 + cargo + IVA») y el botón de cobrar. En teléfono vertical lleva
- * además el método y el contador de cantidad: `[− N +] [Cobrar $X]` sin salir de la barra.
+ * Lo de abajo: de dónde sale el total («$780 + cargo por servicio + IVA») y una sola fila de acción:
+ * `[− N +] [Cobrar $X] [Más]`. El método de pago NO vive aquí: se elige en la hoja de cobro (TQ-B2). La barra no
+ * crece con la letra del teléfono más allá de 1.3: con 2.0 se comería la lista (TQ-G2), y aun así se lee a un metro.
  */
 @Composable
-private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conControles: Boolean) {
+private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conCantidad: Boolean, onOpciones: (() -> Unit)?) {
     val piel = LocalPiel.current
     val cot = vm.cotizacion
     val total = vm.totalVenta()
-    val zona = vm.zonaActual()
     val cortesia = vm.cortesia != null
-    val texto = when {
-        zona == null -> "Elige una zona"
-        vm.avisoDeTipos() != null -> "Revisa los descuentos"
-        cot is Cotizacion.Calculando -> "Calculando…"
-        cot is Cotizacion.Falla -> "Calcular el total otra vez"
-        cortesia && total != null -> "Registrar cortesía"
-        total != null -> "Cobrar ${dinero(total)}"
-        else -> "Cobrar"
-    }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(piel.superficie)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-    ) {
-        when {
-            cot is Cotizacion.Falla -> Texto(cot.mensaje, color = piel.aviso, modifier = Modifier.padding(bottom = 6.dp))
-            !enLinea -> Texto("Sin señal: no se puede cobrar hasta que vuelva.", color = piel.aviso, modifier = Modifier.padding(bottom = 6.dp))
-            cot is Cotizacion.Lista -> {
-                Texto(
-                    if (cortesia) "Cortesía: sin cobro (valor ${dinero(cot.total)})" else cot.desglose(),
-                    color = piel.tintaSuave,
-                    maxLineas = 2,
-                    modifier = Modifier.padding(bottom = 6.dp),
+    val texto = textoDeCobrar(
+        hayZona = vm.zonaActual() != null,
+        avisoDeTipos = vm.avisoDeTipos() != null,
+        cotizando = cot is Cotizacion.Calculando,
+        fallo = cot is Cotizacion.Falla,
+        cortesia = cortesia,
+        total = total,
+    )
+    ConLetraAcotada {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(piel.superficie)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            when {
+                cot is Cotizacion.Falla -> Texto(cot.mensaje, color = piel.aviso, maxLineas = 2, modifier = Modifier.padding(bottom = 6.dp))
+                !enLinea -> Texto("Sin señal: no se puede cobrar hasta que vuelva.", color = piel.aviso, maxLineas = 2, modifier = Modifier.padding(bottom = 6.dp))
+                cot is Cotizacion.Lista -> {
+                    Texto(
+                        if (cortesia) "Cortesía: sin cobro (valor ${dinero(cot.total)})" else cot.desglose(),
+                        color = piel.tintaSuave,
+                        maxLineas = 2,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                    if (cot.descuento > 0.004 && !cortesia) {
+                        Texto("Incluye descuento de ${dinero(cot.descuento)}", color = piel.exito, maxLineas = 1, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (conCantidad) {
+                    Contador(
+                        valor = vm.cantidad,
+                        onMenos = { vm.cambiarCantidad(-1) },
+                        onMas = { vm.cambiarCantidad(1) },
+                        puedeBajar = vm.cantidad > 1,
+                        puedeSubir = vm.zonaActual() != null && vm.cantidad < vm.maximoDeBoletos(),
+                        compacto = true,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                }
+                BotonGrande(
+                    texto = texto,
+                    onClick = if (cot is Cotizacion.Falla) vm::cotizar else vm::abrirCobro,
+                    habilitado = cot is Cotizacion.Falla || (total != null && enLinea),
+                    alto = AlturaBotonPrincipal,
+                    modifier = Modifier.weight(1f),
                 )
-                if (cot.descuento > 0.004 && !cortesia) {
-                    Texto("Incluye descuento de ${dinero(cot.descuento)}", color = piel.exito, modifier = Modifier.padding(bottom = 6.dp))
+                if (onOpciones != null && vm.zonaActual() != null) {
+                    Spacer(Modifier.width(8.dp))
+                    BotonMas(activa = cortesia || vm.codigoPromo.isNotBlank(), onClick = onOpciones)
                 }
             }
         }
-        if (conControles) {
-            SelectorDeMetodo(vm, conIconos = false)
-            Spacer(Modifier.height(8.dp))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (conControles) {
-                val zonaActual = vm.zonaActual()
-                Contador(
-                    valor = vm.cantidad,
-                    onMenos = { vm.cambiarCantidad(-1) },
-                    onMas = { vm.cambiarCantidad(1) },
-                    puedeBajar = vm.cantidad > 1,
-                    puedeSubir = zonaActual != null && vm.cantidad < vm.maximoDeBoletos(),
-                    compacto = true,
-                )
-                Spacer(Modifier.width(10.dp))
-            }
-            BotonGrande(
-                texto = texto,
-                onClick = if (cot is Cotizacion.Falla) vm::cotizar else vm::abrirCobro,
-                habilitado = cot is Cotizacion.Falla || (total != null && enLinea),
-                alto = AlturaBotonPrincipal,
-                modifier = if (conControles) Modifier.weight(1f) else Modifier.weight(1f),
-            )
-        }
+    }
+}
+
+/** «⋯» de la barra: abre Cortesía y Código. Con una de las dos puesta lleva un punto, para que no se olvide. */
+@Composable
+private fun BotonMas(activa: Boolean, onClick: () -> Unit) {
+    val piel = LocalPiel.current
+    val forma = RoundedCornerShape(16.dp)
+    Box(
+        Modifier
+            .size(AlturaBotonPrincipal)
+            .background(if (activa) piel.destacado else piel.fondo, forma)
+            .border(if (activa) 2.dp else 1.dp, if (activa) piel.acento else piel.borde, forma)
+            .clickable(role = Role.Button, onClickLabel = "Más opciones: cortesía y código", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = if (activa) piel.acento else piel.tinta, modifier = Modifier.size(30.dp))
+        if (activa) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(10.dp).background(piel.acento, CircleShape))
     }
 }

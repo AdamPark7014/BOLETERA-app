@@ -90,8 +90,12 @@ internal fun AbrirTurnoScreen(vm: TaquillaViewModel) {
     val alTeclear: (String) -> Unit = { fondoTexto = teclear(fondoTexto, it); vm.limpiarErrorAbrir() }
     val alEscribir: (String) -> Unit = { fondoTexto = filtrarMonto(it); vm.limpiarErrorAbrir() }
 
+    // El monto y los atajos son dos piezas: en horizontal los atajos van FUERA del desplazamiento, sobre el botón,
+    // para que no los corte nadie (TQ-G1). En vertical van juntas dentro del encabezado que mide el teclado.
     val resumen: @Composable () -> Unit = {
-        ResumenDeFondo(fondoTexto, alElegir)
+        ResumenDeFondo(fondoTexto)
+        Spacer(Modifier.height(8.dp))
+        AtajosDeFondo(fondoTexto, alElegir)
     }
     val campo: @Composable () -> Unit = {
         CampoBT(
@@ -119,7 +123,9 @@ internal fun AbrirTurnoScreen(vm: TaquillaViewModel) {
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
-                    ) { resumen() }
+                    ) { ResumenDeFondo(fondoTexto) }
+                    Spacer(Modifier.height(8.dp))
+                    AtajosDeFondo(fondoTexto, alElegir)
                     Spacer(Modifier.height(10.dp))
                     Column(Modifier.fillMaxWidth(), content = pie)
                 }
@@ -183,9 +189,9 @@ internal fun AbrirTurnoScreen(vm: TaquillaViewModel) {
     }
 }
 
-/** Título, pregunta, monto y atajos de $0 / $500 / $1,000. Su alto es el real: el teclado ocupa lo que sobra. */
+/** Título, pregunta y monto tecleado. Su alto es el real: el teclado ocupa lo que sobra. */
 @Composable
-private fun ResumenDeFondo(fondoTexto: String, alElegir: (String) -> Unit) {
+private fun ResumenDeFondo(fondoTexto: String) {
     val piel = LocalPiel.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Monto("ABRIR TURNO", tamano = 30.sp, color = piel.acento)
@@ -201,21 +207,28 @@ private fun ResumenDeFondo(fondoTexto: String, alElegir: (String) -> Unit) {
             Texto("Fondo de caja inicial", color = piel.tintaSuave)
             Monto(montoTecleado(fondoTexto), tamano = 44.sp, color = piel.acento, alineacion = TextAlign.Center)
         }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("0" to "$0", "500" to "$500", "1000" to "$1,000").forEach { (valor, etiqueta) ->
-                val elegido = fondoTexto == valor
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 56.dp)
-                        .background(if (elegido) piel.acento else piel.superficie, RoundedCornerShape(14.dp))
-                        .border(1.dp, if (elegido) piel.acento else piel.borde, RoundedCornerShape(14.dp))
-                        .clickable(role = Role.Button, onClickLabel = "Fondo de $etiqueta") { alElegir(valor) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Monto(etiqueta, tamano = 24.sp, color = if (elegido) piel.sobreAcento else piel.tinta)
-                }
+    }
+}
+
+/** Atajos de $0 / $500 / $1,000: lo más común se abre con dos toques. Los montos salen del formateador único. */
+@Composable
+private fun AtajosDeFondo(fondoTexto: String, alElegir: (String) -> Unit) {
+    val piel = LocalPiel.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(0.0, 500.0, 1000.0).forEach { monto ->
+            val valor = monto.toLong().toString()
+            val etiqueta = billete(monto)
+            val elegido = fondoTexto == valor
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 56.dp)
+                    .background(if (elegido) piel.acento else piel.superficie, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (elegido) piel.acento else piel.borde, RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Fondo de $etiqueta") { alElegir(valor) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Monto(etiqueta, tamano = 24.sp, color = if (elegido) piel.sobreAcento else piel.tinta)
             }
         }
     }

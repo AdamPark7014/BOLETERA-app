@@ -6,7 +6,6 @@ import org.json.JSONObject
 import java.io.IOException
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -78,20 +77,11 @@ fun redondear2(n: Double): Double =
     if (n.isNaN() || n.isInfinite()) 0.0
     else BigDecimal.valueOf(n).setScale(2, RoundingMode.HALF_UP).toDouble()
 
-/** «$1,234.50» (es-MX). */
-fun dinero(n: Double): String {
-    val f = NumberFormat.getCurrencyInstance(Locale("es", "MX"))
-    f.maximumFractionDigits = 2
-    f.minimumFractionDigits = 2
-    return f.format(redondear2(n))
-}
+/** «$1,234.50»: dos decimales, para totales y desgloses. Un solo formateador: `Dinero`. */
+fun dinero(n: Double): String = Dinero.pesos(redondear2(n), 2)
 
-/** «$500» o «$1,000»: para los botones de billete. */
-fun billete(n: Double): String {
-    val f = NumberFormat.getNumberInstance(Locale("es", "MX"))
-    f.maximumFractionDigits = if (n == Math.floor(n)) 0 else 2
-    return "$" + f.format(n)
-}
+/** «$500» o «$1,000»: para los botones de billete (sin centavos si son pesos exactos). */
+fun billete(n: Double): String = Dinero.pesosAuto(n)
 
 data class CambioEfectivo(
     val total: Double,
@@ -129,6 +119,15 @@ fun opcionesEfectivoRapido(total: Double): List<Double> {
     if (de100 > monto) candidatos.add(de100)
     for (b in listOf(50.0, 100.0, 200.0, 500.0, 1000.0)) if (b >= monto) candidatos.add(b)
     return candidatos.take(6)
+}
+
+/**
+ * Atajos del efectivo de un pago mixto (TQ-G3): billetes comunes que dejan algo para la tarjeta, de menor a mayor,
+ * máximo cuatro. Un total chico no ofrece atajos (solo «Otro monto»).
+ */
+fun opcionesEfectivoMixto(total: Double): List<Double> {
+    val monto = redondear2(total)
+    return listOf(100.0, 200.0, 500.0, 1000.0).filter { it < monto - 0.005 }.take(4)
 }
 
 /** «125.5» → 125.5; vacío o basura → null. */
@@ -266,6 +265,8 @@ data class PosVentaReciente(
     val boletos: Int,
     val creada: String?,
     val cortesia: Boolean,
+    /** Partes del pago (`paymentParts` del API): método y monto. Vacío si el API no las manda. */
+    val partes: List<Pair<String, Double>> = emptyList(),
 )
 
 data class PosResumen(
@@ -433,6 +434,13 @@ internal fun parsePosResumen(raw: String): PosResumen {
                 boletos = v.optInt("quantity", 0),
                 creada = v.optStringOrNull("createdAt"),
                 cortesia = v.optBoolean("isComp", false),
+                partes = v.optJSONArray("paymentParts")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { j ->
+                        val p = arr.optJSONObject(j) ?: return@mapNotNull null
+                        val monto = p.optDouble("amount", 0.0)
+                        if (monto > 0) p.optString("method").uppercase() to monto else null
+                    }
+                } ?: emptyList(),
             )
         },
     )
@@ -685,6 +693,38 @@ class TaquillaLocal(context: Context) {
     }
 
     fun referencia(orderId: String): String? = prefs.getString("ref:$orderId", null)?.takeIf { it.isNotBlank() }
+
+    /**
+     * Cuánto fue en efectivo y cuánto con tarjeta en una venta mixta de este teléfono. El API de «Últimas ventas» marca
+     * la orden como CASH aunque parte sea tarjeta; mientras no mande `paymentParts`, esto evita rotularla «Efectivo».
+     */
+    fun guardarMixto(orderId: String, efectivo: Double, tarjeta: Double) {
+        prefs.edit().putString("mixto:$orderId", "$efectivo|$tarjeta").apply()
+    }
+
+    fun mixto(orderId: String): Pair<Double, Double>? {
+        val partes = prefs.getString("mixto:$orderId", null)?.split("|") ?: return null
+        val e = partes.getOrNull(0)?.toDoubleOrNull() ?: return null
+        val t = partes.getOrNull(1)?.toDoubleOrNull() ?: return null
+        return e to t
+    }
+}
+
+/**
+ * Cómo se rotula una venta en «Últimas ventas» (TQ-G4): su método REAL, con el mixto como mixto («Mixto · $100 ef. + $467
+ * tj.»). Primero lo que diga el API (`paymentParts`); si no lo manda, lo que anotó este teléfono al cobrar.
+ */
+fun etiquetaDeMetodoDeVenta(v: PosVentaReciente, mixtoLocal: Pair<Double, Double>? = null): String? {
+    if (v.cortesia) return "Cortesía"
+    val efectivo = v.partes.filter { it.first == "CASH" }.sumOf { it.second }
+    val tarjeta = v.partes.filter { it.first == "CARD" }.sumOf { it.second }
+    val mixto = if (efectivo > 0.004 && tarjeta > 0.004) efectivo to tarjeta else mixtoLocal?.takeIf { it.first > 0.004 && it.second > 0.004 }
+    if (mixto != null) return "Mixto · ${billete(mixto.first)} ef. + ${billete(mixto.second)} tj."
+    return when (v.metodo) {
+        "CARD" -> "Tarjeta"
+        "CASH" -> "Efectivo"
+        else -> null
+    }
 }
 
 // ───────────────────────── Etiqueta del turno ─────────────────────────
@@ -819,10 +859,52 @@ fun ordenesDeLaFuncion(ordenes: List<PosOrden>, titulo: String?): List<PosOrden>
 /** «$780.00 + cargo $120.00 + IVA $82.80». Las partes en cero no se nombran. */
 fun desgloseDeTotal(subtotal: Double, cargos: Double, impuestos: Double, descuento: Double = 0.0): String {
     val partes = mutableListOf(dinero(subtotal))
-    if (cargos > 0.004) partes += "cargo ${dinero(cargos)}"
+    if (cargos > 0.004) partes += "cargo por servicio ${dinero(cargos)}"
     if (impuestos > 0.004) partes += "IVA ${dinero(impuestos)}"
     val base = partes.joinToString(" + ")
     return if (descuento > 0.004) "$base − descuento ${dinero(descuento)}" else base
+}
+
+/**
+ * Lo primero que se lee en la pantalla de éxito (TQ-B1). En efectivo o mixto con cambio, el cambio a entregar; en
+ * cualquier otro caso (tarjeta, cortesía, pago exacto) el total cobrado.
+ */
+data class HeroDeExito(val etiqueta: String, val monto: Double, val esCambio: Boolean)
+
+fun heroDeExito(metodo: MetodoPago, cortesia: Boolean, cambio: Double?, total: Double): HeroDeExito = when {
+    cortesia -> HeroDeExito("Se cobró", 0.0, false)
+    cambio != null && cambio > 0.004 && metodo != MetodoPago.TARJETA -> HeroDeExito("Entrega de cambio", redondear2(cambio), true)
+    cambio != null && metodo == MetodoPago.EFECTIVO -> HeroDeExito("Pago exacto, sin cambio", redondear2(total), false)
+    else -> HeroDeExito("Total cobrado", redondear2(total), false)
+}
+
+/** «Tu fondo de $500 no se aplicó: el turno ya tenía $0.» Null si el fondo tecleado coincide con el del turno retomado. */
+fun textoFondoNoAplicado(pedido: Double, delTurno: Double): String? =
+    if (Math.abs(pedido - delTurno) < 0.005) null
+    else "Tu fondo de ${billete(pedido)} no se aplicó: el turno ya tenía ${billete(delTurno)}."
+
+/** Una orden se puede entregar si no se entregó ya y trae boletos (TQ-G5: entregar nada es un error silencioso). */
+fun puedeEntregarse(orden: PosOrden): Boolean = !orden.entregada && orden.boletos.isNotEmpty()
+
+/** «BLT-591E3E3D19A1159E» → «••••1159»: se distingue un boleto de otro sin dictar un identificador técnico. */
+fun codigoCorto(codigo: String): String = if (codigo.length <= 4) codigo else "••••" + codigo.takeLast(4)
+
+/** Lo que dice el botón de la barra de cobro según el estado de la venta (una sola regla, probada en la JVM). */
+fun textoDeCobrar(
+    hayZona: Boolean,
+    avisoDeTipos: Boolean,
+    cotizando: Boolean,
+    fallo: Boolean,
+    cortesia: Boolean,
+    total: Double?,
+): String = when {
+    !hayZona -> "Elige una zona"
+    avisoDeTipos -> "Revisa los descuentos"
+    cotizando -> "Calculando…"
+    fallo -> "Calcular el total otra vez"
+    cortesia && total != null -> "Registrar cortesía"
+    total != null -> "Cobrar ${dinero(total)}"
+    else -> "Cobrar"
 }
 
 /** Efectivo del mixto: lo tecleado, acotado entre 0 y el total. Vacío = 0. */
