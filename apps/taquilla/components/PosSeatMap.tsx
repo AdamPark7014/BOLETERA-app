@@ -464,7 +464,7 @@ export function PosSeatMap({
             <em>{selected.length}</em>
           </li>
         </ul>
-        {levels.length > 0 && (
+        {!view3d && levels.length > 0 && (
           <div className={styles.levelBar} role="toolbar" aria-label="Niveles">
             <button
               type="button"
@@ -485,36 +485,42 @@ export function PosSeatMap({
             ))}
           </div>
         )}
-        <button
-          type="button"
-          className={heatMode === 'price' ? styles.levelActive : styles.levelBtn}
-          onClick={() => toggleHeat('price')}
-          aria-pressed={heatMode === 'price'}
-          title="Colorea asientos por precio de oferta"
-          disabled={!(priceRange.max > 0)}
-        >
-          Precio
-        </button>
-        <button
-          type="button"
-          className={heatMode === 'view' ? styles.levelActive : styles.levelBtn}
-          onClick={() => toggleHeat('view')}
-          aria-pressed={heatMode === 'view'}
-          title="Colorea asientos por calidad de vista"
-        >
-          Vista
-        </button>
-        <button
-          type="button"
-          className={showEgress ? styles.levelActive : styles.levelBtn}
-          onClick={() => setShowEgress((v) => !v)}
-          aria-pressed={showEgress}
-          aria-controls="pos-egress-legend pos-egress-status"
-          title="Rutas de salida por sección"
-          disabled={!(projected.aisles.length || projected.exits.length || projected.stairs.length)}
-        >
-          Salidas
-        </button>
+        {!view3d && (
+          <>
+            <button
+              type="button"
+              className={heatMode === 'price' ? styles.levelActive : styles.levelBtn}
+              onClick={() => toggleHeat('price')}
+              aria-pressed={heatMode === 'price'}
+              title="Colorea asientos por precio de oferta"
+              disabled={!(priceRange.max > 0)}
+            >
+              Precio
+            </button>
+            <button
+              type="button"
+              className={heatMode === 'view' ? styles.levelActive : styles.levelBtn}
+              onClick={() => toggleHeat('view')}
+              aria-pressed={heatMode === 'view'}
+              title="Colorea asientos por calidad de vista"
+            >
+              Vista
+            </button>
+            <button
+              type="button"
+              className={showEgress ? styles.levelActive : styles.levelBtn}
+              onClick={() => setShowEgress((v) => !v)}
+              aria-pressed={showEgress}
+              aria-controls="pos-egress-legend pos-egress-status"
+              title="Rutas de salida por sección"
+              disabled={
+                !(projected.aisles.length || projected.exits.length || projected.stairs.length)
+              }
+            >
+              Salidas
+            </button>
+          </>
+        )}
         <span className={live ? styles.liveOn : styles.liveOff}>
           {live ? 'En vivo' : 'Actualiza cada 30 s'}
         </span>

@@ -1411,25 +1411,27 @@ function VentaFlow() {
 
               {seatMode ? (
                 <div className={styles.mapPane}>
-                  <div className={styles.mapHead}>
-                    <span>
-                      {selectedSeats.length
-                        ? `${selectedSeats.length} ${selectedSeats.length === 1 ? 'asiento elegido' : 'asientos elegidos'}`
-                        : 'Toca los asientos en el plano'}
-                      {holdExpiresAt && ttlLeft > 0
-                        ? ` · ${holdIds.length} apartados · ${Math.floor(ttlLeft / 60)}:${String(ttlLeft % 60).padStart(2, '0')}`
-                        : ''}
-                    </span>
-                    {selectedSeats.length > 0 ? (
-                      <button
-                        type="button"
-                        className={styles.pill}
-                        onClick={() => void reserveSelection()}
-                      >
-                        Apartar {selectedSeats.length}
-                      </button>
-                    ) : null}
-                  </div>
+                  {selectedSeats.length > 0 || (holdExpiresAt && ttlLeft > 0) ? (
+                    <div className={styles.mapHead}>
+                      <span>
+                        {selectedSeats.length
+                          ? `${selectedSeats.length} ${selectedSeats.length === 1 ? 'asiento elegido' : 'asientos elegidos'}`
+                          : 'Toca los asientos en el plano'}
+                        {holdExpiresAt && ttlLeft > 0
+                          ? ` · ${holdIds.length} apartados · ${Math.floor(ttlLeft / 60)}:${String(ttlLeft % 60).padStart(2, '0')}`
+                          : ''}
+                      </span>
+                      {selectedSeats.length > 0 ? (
+                        <button
+                          type="button"
+                          className={styles.pill}
+                          onClick={() => void reserveSelection()}
+                        >
+                          Apartar {selectedSeats.length}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <PosSeatMap
                     eventId={eventId}
                     mapData={mapData}
