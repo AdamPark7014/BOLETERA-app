@@ -195,9 +195,17 @@ private fun cifrasDelTurno(vm: TaquillaViewModel): List<Pair<String, String>> {
 
 /** «Caja 1 · Turno de Ana». Sin turno, solo la caja. */
 internal fun tituloDeCaja(terminal: String?, nombre: String?, hayTurno: Boolean): String {
-    val caja = terminal?.takeIf { it.isNotBlank() } ?: "Caja"
+    val caja = nombreLegibleDeCaja(terminal)
     val primero = nombre?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
     return if (hayTurno && primero != null) "$caja · Turno de $primero" else caja
+}
+
+/** «TAQ-01» es un código de sistema: se lee «Caja 1» (capataz r3, TQ-M3). Un nombre propio («Puerta norte») se respeta. */
+internal fun nombreLegibleDeCaja(terminal: String?): String {
+    val t = terminal?.trim().orEmpty()
+    if (t.isEmpty()) return "Caja"
+    val m = Regex("^[A-Za-z]{2,5}[-_ ]?0*(\\d+)$").find(t) ?: return t
+    return "Caja ${m.groupValues[1]}"
 }
 
 internal fun iniciales(nombre: String?): String =

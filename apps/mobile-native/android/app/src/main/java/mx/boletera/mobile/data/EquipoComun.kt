@@ -101,11 +101,12 @@ object FormatoEquipo {
     /** «42 %» con el espacio fino de la maqueta. */
     fun pctTexto(pct: Int): String = "$pct %"
 
-    /** «▲ 12 %» o «▼ 8 %»; null cuando no hay con qué comparar. */
+    /** «▲ 12 %» o «▼ 8 %»; null cuando no hay con qué comparar. Más de 999 % se dice «más de 999 %» (capataz r3, A3-M1: «▲ 606153 %»). */
     fun variacion(pct: Double?): String? {
         if (pct == null) return null
         val flecha = if (pct >= 0) "▲" else "▼"
-        return "$flecha ${abs(pct).roundToInt()} %"
+        val n = abs(pct).roundToInt()
+        return if (n > 999) "$flecha más de 999 %" else "$flecha $n %"
     }
 
     /** «1 boleto» / «3 boletos». */

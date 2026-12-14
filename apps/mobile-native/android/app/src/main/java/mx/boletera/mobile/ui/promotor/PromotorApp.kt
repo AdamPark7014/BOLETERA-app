@@ -386,13 +386,18 @@ private fun ConEvento(
         promotor.tiposDeComprador(actual.id)
     }
 
+    // Fija solo una barra de 48 dp con el nombre del evento y el cambio; la tarjeta completa va dentro de lo que se
+    // desplaza. Antes el selector se comía entre el 29 y el 46 % de la pantalla (capataz r3, P3-G1).
+    val tarjetaDelEvento: @Composable () -> Unit = {
+        SelectorEvento(actual, indice = lista.indexOf(actual) + 1, total = lista.size, margen = false) { hoja = true }
+    }
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        SelectorEvento(actual, indice = lista.indexOf(actual) + 1, total = lista.size) { hoja = true }
+        BarraDeEvento(actual, puedeCambiar = lista.size > 1) { hoja = true }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (pestana == PESTANA_VENTAS) {
-                VentasPantalla(resumen, tipos, promotor, snackbar)
+                VentasPantalla(resumen, tipos, promotor, snackbar, encabezado = tarjetaDelEvento)
             } else {
-                EntradasPantalla(resumen)
+                EntradasPantalla(resumen, encabezado = tarjetaDelEvento)
             }
         }
     }
@@ -447,12 +452,33 @@ private fun ConEvento(
     }
 }
 
+/** La barra fija de 48 dp: el nombre del evento en un renglón y el ícono de cambio. */
+@Composable
+private fun BarraDeEvento(evento: EventoLista, puedeCambiar: Boolean, onClick: () -> Unit) {
+    val piel = LocalPiel.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(piel.superficie)
+            .then(if (puedeCambiar) Modifier.clickable(role = Role.Button, onClickLabel = "Cambiar de evento", onClick = onClick) else Modifier)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = Esp.Margen),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Texto(evento.titulo, peso = FontWeight.SemiBold, maxLineas = 1, modifier = Modifier.weight(1f))
+        if (puedeCambiar) {
+            Spacer(Modifier.width(Esp.S))
+            Icon(Icons.Outlined.UnfoldMore, contentDescription = "Cambiar de evento", tint = VerdePromotor)
+        }
+    }
+}
+
 /**
  * El evento que estás viendo, con su arte, su fecha y «1 de 3 eventos». Toda la tarjeta se toca para
  * cambiar de evento (con un solo evento no hay a dónde cambiar y no se toca).
  */
 @Composable
-private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, onClick: () -> Unit) {
+private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, margen: Boolean = true, onClick: () -> Unit) {
     val piel = LocalPiel.current
     val puedeCambiar = total > 1
     val forma = RoundedCornerShape(Radio.Tarjeta)
@@ -461,7 +487,7 @@ private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, onClick
         .filter { it.isNotBlank() }.joinToString(" · ")
     Row(
         Modifier
-            .padding(horizontal = Esp.Margen, vertical = Esp.S)
+            .then(if (margen) Modifier.padding(horizontal = Esp.Margen, vertical = Esp.S) else Modifier)
             .fillMaxWidth()
             .clip(forma)
             .background(piel.superficie, forma)

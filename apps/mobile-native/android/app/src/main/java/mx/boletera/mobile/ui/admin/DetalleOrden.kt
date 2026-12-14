@@ -5,11 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Phone
@@ -78,6 +80,8 @@ internal fun DetalleOrden(
     alSinSesion: () -> Unit,
     alCambiar: () -> Unit,
     onCerrar: () -> Unit,
+    /** Tableta: la orden va como panel al lado de la lista y no como hoja que tapa (capataz r3, A3-G2). */
+    enPanel: Boolean = false,
 ) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
@@ -127,7 +131,7 @@ internal fun DetalleOrden(
         }
     }
 
-    HojaBT(onCerrar = onCerrar, estado = hoja) {
+    val contenidoOrden: @Composable ColumnScope.() -> Unit = {
         val letraGrande = LocalDensity.current.fontScale > LETRA_GRANDE
         Column(
             Modifier
@@ -309,6 +313,18 @@ internal fun DetalleOrden(
                 }
             }
         }
+    }
+    if (enPanel) {
+        Column(Modifier.fillMaxSize().background(piel.superficie)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Esp.S), horizontalArrangement = Arrangement.End) {
+                androidx.compose.material3.IconButton(onClick = onCerrar, modifier = Modifier.size(48.dp)) {
+                    androidx.compose.material3.Icon(Icons.Outlined.Close, contentDescription = "Cerrar la orden", tint = piel.tintaSuave)
+                }
+            }
+            contenidoOrden()
+        }
+    } else {
+        HojaBT(onCerrar = onCerrar, estado = hoja, contenido = contenidoOrden)
     }
 }
 

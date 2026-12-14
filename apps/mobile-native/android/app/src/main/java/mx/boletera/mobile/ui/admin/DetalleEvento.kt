@@ -315,6 +315,43 @@ internal fun notaDeDinero(r: ResumenEvento): String? {
     }
 }
 
+/**
+ * Lo que dice la tarjeta del dinero de un evento (capataz r3, P3-G2): la etiqueta, la cifra grande y, si hace falta,
+ * una segunda línea. Cuando lo cobrado por órdenes es menos de la mitad de lo vendido a precio de lista, la cifra grande se llama
+ * «Cobrado por órdenes» (lo que de verdad se midió) y el valor de lista pasa a segunda línea; antes la cifra de $20,220
+ * se leía como «ingreso» junto a 10,874 boletos vendidos.
+ */
+internal class TextoIngreso(val etiqueta: String, val cifra: String, val segunda: String?)
+
+internal fun textoIngresoDelHero(r: ResumenEvento): TextoIngreso {
+    val t = r.totales
+    return when {
+        t.ordenes == 0 -> TextoIngreso("Ingreso de boletos", "Sin órdenes", notaDeDinero(r))
+        t.valorVendido > 0.0 && t.ingresoBoletos < t.valorVendido * 0.5 ->
+            TextoIngreso(
+                "Cobrado por órdenes",
+                FormatoEquipo.pesos(t.ingresoBoletos),
+                "A precio de lista lo vendido vale ${FormatoEquipo.pesos(t.valorVendido)}.",
+            )
+        else -> TextoIngreso("Ingreso de boletos", FormatoEquipo.pesos(t.ingresoBoletos), notaDeDinero(r))
+    }
+}
+
+/** Lo que va a la derecha de cada zona: nada cuando el monto no se puede mostrar (un solo aviso por sección lo explica). */
+internal fun ingresoDeZonaEnFila(z: ZonaResumen): String? = when {
+    z.vendidos == 0 -> "–"
+    z.ingreso <= 0.0 -> null
+    else -> FormatoEquipo.pesos(z.ingreso)
+}
+
+/** Una sola frase para todas las zonas con boletos vendidos y sin orden ligada, en lugar de repetir «Sin órdenes» en cada fila. */
+internal fun avisoZonasSinOrden(zonas: List<ZonaResumen>): String? {
+    val n = zonas.count { it.vendidos > 0 && it.ingreso <= 0.0 }
+    if (n == 0) return null
+    return if (n == 1) "1 zona con boletos vendidos no tiene orden ligada, por eso no muestra monto."
+    else "$n zonas con boletos vendidos no tienen orden ligada, por eso no muestran monto."
+}
+
 private val Marca_Dorado = mx.boletera.mobile.ui.Marca.DoradoSuave
 
 @Composable
@@ -488,33 +525,52 @@ internal fun VentasPorDia(r: ResumenEvento, color: Color, modifier: Modifier = M
             Carta { Texto("Todavía no hay ventas por orden en los últimos 60 días.", color = piel.tintaSuave) }
         } else {
             Carta {
-                val ultimos = r.dias.takeLast(30)
-                MiniBarras(
-                    valores = ultimos.map { it.ingreso },
-                    color = color,
-                    pista = piel.borde,
-                    modifier = Modifier.height(64.dp),
-                    destacarUltima = true,
-                )
-                Spacer(Modifier.height(Esp.S))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Texto(FormatoEquipo.diaCorto(ultimos.first().dia), tam = 12.sp, color = piel.tintaSuave, tabular = true)
-                    Texto(FormatoEquipo.diaCorto(ultimos.last().dia), tam = 12.sp, color = piel.tintaSuave, tabular = true)
+                // Con uno o dos días de venta una gráfica es relleno (un bloque lleno y la misma fecha en los dos extremos): solo
+                // las filas con el número (capataz r3, P3-G3). Desde tres días, la gráfica.
+                if (usaBarrasPorDia(conVenta.size)) {
+                    val ultimos = r.dias.takeLast(30)
+                    MiniBarras(
+                        valores = ultimos.map { it.ingreso },
+                        color = color,
+                        pista = piel.borde,
+                        modifier = Modifier.height(64.dp),
+                        destacarUltima = true,
+                    )
+                    Spacer(Modifier.height(Esp.S))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Texto(FormatoEquipo.diaCorto(ultimos.first().dia), tam = 12.sp, color = piel.tintaSuave, tabular = true)
+                        Texto(FormatoEquipo.diaCorto(ultimos.last().dia), tam = 12.sp, color = piel.tintaSuave, tabular = true)
+                    }
+                    Spacer(Modifier.height(Esp.S))
+                    Divisor()
                 }
-                Spacer(Modifier.height(Esp.S))
-                Divisor()
+                // Con letra grande el día va solo en su renglón y las dos cifras debajo: «dom 13 dic» no se parte en tres líneas.
+                val apilado = LocalDensity.current.fontScale >= 1.3f
                 conVenta.takeLast(7).reversed().forEach { d ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Texto(FormatoEquipo.diaCorto(d.dia), Modifier.weight(1f), color = piel.tintaSuave)
-                        Texto(FormatoEquipo.boletos(d.boletos), tam = 14.sp, color = piel.tintaSuave, tabular = true)
-                        Spacer(Modifier.width(Esp.M))
-                        Texto(FormatoEquipo.pesos(d.ingreso), peso = FontWeight.SemiBold, tabular = true, modifier = Modifier.widthIn(min = 88.dp), alineacion = androidx.compose.ui.text.style.TextAlign.End)
+                    if (apilado) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = Esp.S)) {
+                            Texto(FormatoEquipo.diaCorto(d.dia), color = piel.tintaSuave, maxLineas = 1)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Texto(FormatoEquipo.boletos(d.boletos), tam = 14.sp, color = piel.tintaSuave, tabular = true)
+                                Texto(FormatoEquipo.pesos(d.ingreso), peso = FontWeight.SemiBold, tabular = true, alineacion = androidx.compose.ui.text.style.TextAlign.End)
+                            }
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Texto(FormatoEquipo.diaCorto(d.dia), Modifier.weight(1f), color = piel.tintaSuave, maxLineas = 1)
+                            Texto(FormatoEquipo.boletos(d.boletos), tam = 14.sp, color = piel.tintaSuave, tabular = true)
+                            Spacer(Modifier.width(Esp.M))
+                            Texto(FormatoEquipo.pesos(d.ingreso), peso = FontWeight.SemiBold, tabular = true, modifier = Modifier.widthIn(min = 88.dp), alineacion = androidx.compose.ui.text.style.TextAlign.End)
+                        }
                     }
                 }
             }
         }
     }
 }
+
+/** ¿Hay suficientes días de venta para dibujar barras? Con uno o dos, la gráfica es un bloque sin información (P3-G3). */
+internal fun usaBarrasPorDia(diasConVenta: Int): Boolean = diasConVenta >= 3
 
 @Composable
 private fun SeccionDinero(i: InternoEvento, sinOrdenes: Boolean) {

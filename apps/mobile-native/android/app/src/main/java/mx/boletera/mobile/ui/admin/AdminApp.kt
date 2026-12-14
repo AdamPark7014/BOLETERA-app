@@ -282,6 +282,14 @@ private fun AdminRaiz(
                     }
                 } else if (abierto != null) {
                     Centrado { detalleDe(abierto, true) }
+                } else if (pestana == PESTANA_ORDENES && conRiel && configuracion.screenWidthDp >= 780 && configuracion.screenHeightDp >= 600) {
+                    // Tableta: la lista de órdenes y la orden elegida lado a lado, sin el tope de 720 dp.
+                    OrdenesPantalla(
+                        lista = ordenes,
+                        eventos = listaEventos,
+                        rol = session.userRole(),
+                        enPanel = true,
+                    )
                 } else {
                     Centrado {
                         when (pestana) {

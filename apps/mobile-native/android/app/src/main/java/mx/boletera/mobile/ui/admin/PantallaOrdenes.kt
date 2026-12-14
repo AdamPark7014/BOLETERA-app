@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
@@ -248,6 +249,8 @@ internal fun OrdenesPantalla(
     lista: ListaOrdenes,
     eventos: List<EventoLista>,
     rol: String?,
+    /** Tableta: la lista a la izquierda y la orden elegida como panel a la derecha (capataz r3, A3-G2). */
+    enPanel: Boolean = false,
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
@@ -289,7 +292,8 @@ internal fun OrdenesPantalla(
     val eventoElegido = eventos.firstOrNull { it.id == f.eventoId }
     val claveFecha = claveDeFecha(f, ahora)
 
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    Row(Modifier.fillMaxSize().background(piel.fondo)) {
+    Column(Modifier.weight(if (enPanel) 0.5f else 1f).fillMaxHeight()) {
         PullTodo(
             refrescando = lista.refrescando,
             alJalar = { scope.launch { lista.cargar(conIndicador = true) } },
@@ -416,6 +420,36 @@ internal fun OrdenesPantalla(
         }
     }
 
+    if (enPanel) {
+        Box(Modifier.width(1.dp).fillMaxHeight().background(piel.borde))
+        Box(Modifier.weight(0.5f).fillMaxHeight()) {
+            val o = abierta
+            if (o != null) {
+                key(o.id) {
+                    DetalleOrden(
+                        orden = o,
+                        admin = lista.api,
+                        rol = rol,
+                        alSinSesion = lista.alSinSesion,
+                        alCambiar = { scope.launch { lista.cargar() } },
+                        onCerrar = { abierta = null },
+                        enPanel = true,
+                    )
+                }
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EstadoVacio(
+                        icono = Icons.Outlined.TouchApp,
+                        titulo = "Elige una orden",
+                        frase = "Toca una de la lista para ver a quién se vendió, qué boletos lleva y qué puedes hacer con ella.",
+                        color = piel.tinta,
+                    )
+                }
+            }
+        }
+    }
+    }
+
     when (hoja) {
         Hoja.ESTADO -> EleccionBT(
             titulo = "Estado de la orden",
@@ -453,7 +487,7 @@ internal fun OrdenesPantalla(
         null -> Unit
     }
 
-    abierta?.let { o ->
+    if (!enPanel) abierta?.let { o ->
         DetalleOrden(
             orden = o,
             admin = lista.api,

@@ -47,7 +47,9 @@ import mx.boletera.mobile.ui.admin.PullTodo
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.TituloSeccion
 import mx.boletera.mobile.ui.admin.VentasPorDia
-import mx.boletera.mobile.ui.admin.notaDeDinero
+import mx.boletera.mobile.ui.admin.avisoZonasSinOrden
+import mx.boletera.mobile.ui.admin.ingresoDeZonaEnFila
+import mx.boletera.mobile.ui.admin.textoIngresoDelHero
 import mx.boletera.mobile.ui.compartirTexto
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.EstiloBoton
@@ -68,6 +70,8 @@ internal fun VentasPantalla(
     tipos: Carga<VentasPorTipo>,
     promotor: PromotorApi,
     snackbar: SnackbarHostState,
+    /** La tarjeta del evento: va como primer elemento de lo que se desplaza, no fija (capataz r3, P3-G1). */
+    encabezado: @Composable () -> Unit = {},
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
@@ -89,6 +93,7 @@ internal fun VentasPantalla(
                 .padding(bottom = Esp.L),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
+            encabezado()
             CargaVista(
                 carga = resumen,
                 alReintentar = { scope.launch { resumen.cargar(conIndicador = true) } },
@@ -146,9 +151,10 @@ private fun ContenidoVentas(r: ResumenEvento, tipos: Carga<VentasPorTipo>, promo
             Spacer(Modifier.height(Esp.M))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.16f)))
             Spacer(Modifier.height(Esp.M - 2.dp))
-            Texto("Ingreso de boletos", color = apagado, tam = 14.sp)
-            Cifra(if (t.ordenes == 0) "Sin órdenes" else FormatoEquipo.pesos(t.ingresoBoletos), 28.sp, Color.White)
-            notaDeDinero(r)?.let {
+            val ingreso = textoIngresoDelHero(r)
+            Texto(ingreso.etiqueta, color = apagado, tam = 14.sp)
+            Cifra(ingreso.cifra, 28.sp, Color.White)
+            ingreso.segunda?.let {
                 Texto(it, color = apagado, tam = 14.sp, modifier = Modifier.padding(top = Esp.Mini))
             }
         }
@@ -217,6 +223,10 @@ private fun PorZona(r: ResumenEvento) {
             if (i > 0) Divisor(Modifier.padding(vertical = Esp.S + 4.dp))
             FilaZona(z)
         }
+        avisoZonasSinOrden(r.zonas)?.let {
+            Spacer(Modifier.height(Esp.S + Esp.Mini))
+            Texto(it, color = piel.tintaSuave, tam = 14.sp)
+        }
         if (ordenadas.size > ZONAS_VISIBLES) {
             Spacer(Modifier.height(Esp.S))
             BotonBT(
@@ -247,13 +257,9 @@ private fun FilaZona(z: ZonaResumen) {
             tabular = true,
             maxLineas = 1,
         )
-        Texto(
-            if (z.vendidos > 0 && z.ingreso <= 0.0) "Sin órdenes" else if (z.vendidos == 0) "–" else FormatoEquipo.pesos(z.ingreso),
-            color = piel.tintaSuave,
-            tam = 14.sp,
-            tabular = true,
-            maxLineas = 1,
-        )
+        ingresoDeZonaEnFila(z)?.let {
+            Texto(it, color = piel.tintaSuave, tam = 14.sp, tabular = true, maxLineas = 1)
+        }
     }
 }
 

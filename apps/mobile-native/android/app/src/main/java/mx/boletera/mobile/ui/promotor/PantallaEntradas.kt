@@ -41,7 +41,7 @@ import mx.boletera.mobile.ui.comun.Radio
  * Es el conteo de boletos escaneados en el acceso (`totals.checkedIn` y `checkedInLastHour`).
  */
 @Composable
-internal fun EntradasPantalla(resumen: Carga<ResumenEvento>) {
+internal fun EntradasPantalla(resumen: Carga<ResumenEvento>, encabezado: @Composable () -> Unit = {}) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
     PullTodo(
@@ -58,6 +58,7 @@ internal fun EntradasPantalla(resumen: Carga<ResumenEvento>) {
                 .padding(bottom = Esp.L),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
+            encabezado()
             CargaVista(
                 carga = resumen,
                 alReintentar = { scope.launch { resumen.cargar(conIndicador = true) } },
@@ -70,6 +71,16 @@ internal fun EntradasPantalla(resumen: Carga<ResumenEvento>) {
             ) { r -> ContenidoEntradas(r) }
         }
     }
+}
+
+/** El anillo crece con la letra (hasta 1.5×) para que la cifra de dentro no toque el aro (capataz r3, P3-G4). */
+internal fun ladoDelAnillo(fontScale: Float): Float = 176f * fontScale.coerceIn(1f, 1.5f)
+
+/** Tamaño en sp de la cifra del anillo: 48 como mucho y el que haga falta para que quepa en el 80 % del aro, con la letra del sistema. */
+internal fun tamCifraDelAnillo(caracteres: Int, fontScale: Float): Float {
+    val escala = fontScale.coerceAtLeast(1f)
+    val ancho = ladoDelAnillo(fontScale) * 0.8f
+    return minOf(48f, ancho / (0.56f * caracteres.coerceAtLeast(1) * escala))
 }
 
 @Composable
@@ -100,20 +111,32 @@ private fun ContenidoEntradas(r: ResumenEvento) {
                 progreso = t.adentro.toFloat() / t.vendidos,
                 color = MentaPromotor,
                 pista = Color.White.copy(alpha = 0.16f),
-                modifier = Modifier.size(176.dp),
+                modifier = Modifier.size(ladoDelAnillo(LocalDensity.current.fontScale).dp),
                 grosor = 14.dp,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Cifra(FormatoEquipo.entero(t.adentro), 48.sp, Color.White)
-                    Texto("personas dentro", color = piel.sobreDestacado, tam = 14.sp)
-                }
+                // Dentro del anillo solo la cifra; la etiqueta va debajo, centrada, y con letra grande ya no se encima
+                // sobre el trazo (capataz r3, P3-G4). La cifra se encoge para no tocar el aro con cinco dígitos.
+                val cifra = FormatoEquipo.entero(t.adentro)
+                Cifra(cifra, tamCifraDelAnillo(cifra.length, LocalDensity.current.fontScale).sp, Color.White, maxLineas = 1)
             }
-            Spacer(Modifier.height(Esp.M))
+            Spacer(Modifier.height(Esp.S + Esp.Mini))
+            Texto(
+                "personas dentro",
+                color = piel.sobreDestacado,
+                tam = 14.sp,
+                alineacion = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+                maxLineas = 2,
+            )
+            Spacer(Modifier.height(Esp.Mini))
             Texto(
                 "${FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(t.adentro, t.vendidos))} de los ${FormatoEquipo.entero(t.vendidos)} boletos vendidos",
                 color = piel.sobreDestacado,
                 tam = 14.sp,
                 tabular = true,
+                alineacion = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+                maxLineas = 3,
             )
         }
 
