@@ -70,6 +70,15 @@ internal fun grupoDeZona(nombre: String): String {
 /** Ventas de un día (día de México, «2026-12-12»). */
 data class DiaVenta(val dia: String, val ordenes: Int, val boletos: Int, val ingreso: Double)
 
+/**
+ * La puerta de un día (día de México, «2026-12-12»): cuántos entraron y cuántos salieron (`door` del resumen).
+ * Solo lecturas válidas; el reingreso cuenta como entrada. «Adentro» es lo que queda: nunca baja de cero.
+ */
+data class DiaPuerta(val dia: String, val entradas: Int, val salidas: Int) {
+    val adentro: Int
+        get() = (entradas - salidas).coerceAtLeast(0)
+}
+
 data class TotalesEvento(
     val capacidad: Int,
     val vendidos: Int,
@@ -113,6 +122,8 @@ data class ResumenEvento(
     val zonas: List<ZonaResumen>,
     val dias: List<DiaVenta>,
     val interno: InternoEvento?,
+    /** Entradas y salidas por día; vacío si no hubo lecturas (o si el API es de antes de que existiera). */
+    val puerta: List<DiaPuerta> = emptyList(),
 ) {
     val lugar: String
         get() = listOfNotNull(sede, ciudad).filter { it.isNotBlank() }.joinToString(" · ")
@@ -212,7 +223,18 @@ internal fun parseResumen(raw: String): ResumenEvento {
                 netoPromotor = it.optDouble("promoterNet", 0.0),
             )
         },
+        puerta = parsePuerta(o.optJSONArray("door")),
     )
+}
+
+/** `door` del resumen: un renglón por día con lecturas, del más viejo al más nuevo (así lo manda el API). */
+internal fun parsePuerta(arr: JSONArray?): List<DiaPuerta> {
+    if (arr == null) return emptyList()
+    return (0 until arr.length()).mapNotNull { i ->
+        val d = arr.optJSONObject(i) ?: return@mapNotNull null
+        val dia = d.optStringOrNull("day") ?: return@mapNotNull null
+        DiaPuerta(dia = dia, entradas = d.optInt("entries"), salidas = d.optInt("exits"))
+    }.sortedBy { it.dia }
 }
 
 private const val SEIS_HORAS_MS = 6 * 60 * 60 * 1000L

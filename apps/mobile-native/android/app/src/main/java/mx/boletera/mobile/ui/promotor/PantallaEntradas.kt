@@ -12,10 +12,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import mx.boletera.mobile.data.DiaPuerta
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.ResumenEvento
 import mx.boletera.mobile.ui.LocalPiel
@@ -24,10 +26,13 @@ import mx.boletera.mobile.ui.admin.Carga
 import mx.boletera.mobile.ui.admin.CargaVista
 import mx.boletera.mobile.ui.admin.Carta
 import mx.boletera.mobile.ui.admin.Cifra
+import mx.boletera.mobile.ui.admin.Divisor
 import mx.boletera.mobile.ui.admin.Esqueleto
 import mx.boletera.mobile.ui.admin.EstadoVacio
+import mx.boletera.mobile.ui.admin.FilaDato
 import mx.boletera.mobile.ui.admin.PullTodo
 import mx.boletera.mobile.ui.admin.Texto
+import mx.boletera.mobile.ui.admin.TituloSeccion
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 
@@ -119,6 +124,47 @@ private fun ContenidoEntradas(r: ResumenEvento) {
         if (t.adentro == 0) {
             Texto("Todavía no entra nadie.", color = piel.tintaSuave, tam = 14.sp)
         }
+        // Un evento de varias fechas se lee día por día; sin lecturas todavía, la sección no aparece.
+        if (r.puerta.isNotEmpty()) PuertaPorDia(r.puerta)
+    }
+}
+
+/**
+ * «Puerta por día»: por cada fecha, cuántos entraron, cuántos salieron y cuántos quedan adentro (entradas menos
+ * salidas, nunca menos de cero; el reingreso cuenta como entrada). Las cifras las cuenta el API (`door`).
+ * Con letra grande los tres datos se apilan en renglones para que ninguna etiqueta se corte.
+ */
+@Composable
+private fun PuertaPorDia(puerta: List<DiaPuerta>) {
+    val piel = LocalPiel.current
+    // Desde 1.15× tres columnas de ~90 dp ya no dan para cinco cifras: se apilan.
+    val apilado = LocalDensity.current.fontScale >= 1.15f
+    TituloSeccion("Puerta por día")
+    Carta {
+        puerta.forEachIndexed { i, d ->
+            if (i > 0) Divisor(Modifier.padding(vertical = Esp.S + 4.dp))
+            Texto(FormatoEquipo.diaCorto(d.dia), peso = FontWeight.SemiBold, maxLineas = 1)
+            Spacer(Modifier.height(Esp.S))
+            if (apilado) {
+                FilaDato("Entraron", FormatoEquipo.entero(d.entradas))
+                FilaDato("Salieron", FormatoEquipo.entero(d.salidas))
+                FilaDato("Adentro", FormatoEquipo.entero(d.adentro), fuerte = true, colorValor = VerdePromotor)
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                    CifraDePuerta("Entraron", d.entradas, piel.tinta, Modifier.weight(1f))
+                    CifraDePuerta("Salieron", d.salidas, piel.tinta, Modifier.weight(1f))
+                    CifraDePuerta("Adentro", d.adentro, VerdePromotor, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CifraDePuerta(etiqueta: String, valor: Int, color: Color, modifier: Modifier) {
+    Column(modifier) {
+        Cifra(FormatoEquipo.entero(valor), 24.sp, color)
+        Texto(etiqueta, color = LocalPiel.current.tintaSuave, tam = 14.sp, maxLineas = 1)
     }
 }
 

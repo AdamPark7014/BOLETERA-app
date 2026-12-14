@@ -381,12 +381,16 @@ private fun ConEvento(
     val actual = eventoActual(lista, elegido)
     var hoja by remember { mutableStateOf(false) }
     val resumen = rememberCarga(actual.id, REFRESCO_MS, alSinSesion) { promotor.resumen(actual.id) }
+    // Ventas por tipo de comprador: otra llamada (otra tabla en el API) que solo se pide con la pestaña Ventas a la vista.
+    val tipos = rememberCarga("tipos-${actual.id}", REFRESCO_MS, alSinSesion, activa = pestana == PESTANA_VENTAS) {
+        promotor.tiposDeComprador(actual.id)
+    }
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
         SelectorEvento(actual, indice = lista.indexOf(actual) + 1, total = lista.size) { hoja = true }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (pestana == PESTANA_VENTAS) {
-                VentasPantalla(resumen, promotor, snackbar)
+                VentasPantalla(resumen, tipos, promotor, snackbar)
             } else {
                 EntradasPantalla(resumen)
             }

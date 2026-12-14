@@ -26,6 +26,7 @@ import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.PromotorApi
 import mx.boletera.mobile.data.ResumenEvento
+import mx.boletera.mobile.data.VentasPorTipo
 import mx.boletera.mobile.data.ZonaResumen
 import mx.boletera.mobile.data.clasificarError
 import mx.boletera.mobile.data.eventShareUrl
@@ -64,6 +65,7 @@ private const val ZONAS_VISIBLES = 5
 @Composable
 internal fun VentasPantalla(
     resumen: Carga<ResumenEvento>,
+    tipos: Carga<VentasPorTipo>,
     promotor: PromotorApi,
     snackbar: SnackbarHostState,
 ) {
@@ -71,7 +73,11 @@ internal fun VentasPantalla(
     val scope = rememberCoroutineScope()
     PullTodo(
         refrescando = resumen.refrescando,
-        alJalar = { scope.launch { resumen.cargar(conIndicador = true) } },
+        // Al jalar se vuelve a pedir también lo de tipos de comprador (si aún no cargó, se queda como está).
+        alJalar = {
+            scope.launch { resumen.cargar(conIndicador = true) }
+            scope.launch { tipos.cargar() }
+        },
         modifier = Modifier.fillMaxSize(),
     ) {
         Column(
@@ -93,13 +99,13 @@ internal fun VentasPantalla(
                         Esqueleto(Modifier.fillMaxWidth().height(152.dp), RoundedCornerShape(Radio.Tarjeta))
                     }
                 },
-            ) { r -> ContenidoVentas(r, promotor, snackbar) }
+            ) { r -> ContenidoVentas(r, tipos, promotor, snackbar) }
         }
     }
 }
 
 @Composable
-private fun ContenidoVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: SnackbarHostState) {
+private fun ContenidoVentas(r: ResumenEvento, tipos: Carga<VentasPorTipo>, promotor: PromotorApi, snackbar: SnackbarHostState) {
     val piel = LocalPiel.current
     val t = r.totales
     val apagado = piel.sobreDestacado.copy(alpha = 0.78f)
@@ -154,6 +160,9 @@ private fun ContenidoVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: S
         // Por zona: la que más deja, primero.
         TituloSeccion("Por zona")
         PorZona(r)
+
+        // Adulto, niño, INAPAM…: solo con dos tipos o más y con ventas (ver SeccionTiposDeComprador).
+        SeccionTiposDeComprador(tipos, r.id)
 
         TituloSeccion("Ventas por día")
         VentasPorDia(r, VerdePromotor)

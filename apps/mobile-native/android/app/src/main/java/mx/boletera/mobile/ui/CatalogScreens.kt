@@ -53,8 +53,10 @@ import mx.boletera.mobile.data.EstadoAsiento
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.HoldResult
 import mx.boletera.mobile.data.OfferCard
+import mx.boletera.mobile.data.cantidadDeEspera
 import mx.boletera.mobile.data.eventShareUrl
 import mx.boletera.mobile.data.mapsUrl
+import mx.boletera.mobile.data.ofertaDeEspera
 import mx.boletera.mobile.data.resumenPreciosPorTipo
 import mx.boletera.mobile.data.whatsappUrl
 import mx.boletera.mobile.ui.comprador.Adaptable
@@ -133,18 +135,33 @@ fun EventDetailScreen(
     /** Se pide cuando el mapa se acerca lo bastante para ver asientos: ahí se leen sus estados. */
     onNecesitaAsientos: () -> Unit = {},
     onReintentarAsientos: () -> Unit = {},
+    /**
+     * Solo desde el aviso de la lista de espera: la zona y los boletos que se ofrecieron llegan ya elegidos. La
+     * compra sigue siendo la de siempre (apartar → pago con «¿Quiénes van?»); si la zona ya se agotó, queda la de siempre.
+     */
+    ofertaInicial: String? = null,
+    cantidadInicial: Int? = null,
 ) {
     val ctx = LocalContext.current
     val niveles = remember(event.offers) { agruparZonas(event.offers) }
+    val ofertaAviso = remember(event.id, ofertaInicial) { ofertaDeEspera(event.offers, ofertaInicial) }
     var selected by remember(event.id) {
-        mutableStateOf<OfferCard?>(niveles.firstOrNull { !it.agotado }?.zonas?.firstOrNull { !it.oferta.agotada }?.oferta)
+        mutableStateOf<OfferCard?>(
+            ofertaAviso ?: niveles.firstOrNull { !it.agotado }?.zonas?.firstOrNull { !it.oferta.agotada }?.oferta,
+        )
     }
-    var qty by remember(event.id) { mutableIntStateOf(1) }
+    var qty by remember(event.id) { mutableIntStateOf(if (ofertaAviso != null) cantidadDeEspera(cantidadInicial) else 1) }
     var code by remember { mutableStateOf("") }
     var mejorLugar by remember { mutableStateOf(true) }
     // Todos los niveles cerrados al llegar: veinte zonas iguales no se enseñan de golpe (capataz r2, G-04).
     // La zona más barata ya viene elegida, así que comprar sigue siendo «Comprar» en dos toques.
-    var abiertos by remember(event.id) { mutableStateOf(emptySet<String>()) }
+    var abiertos by remember(event.id) {
+        // Con la zona de la lista de espera elegida, su nivel llega abierto para verla.
+        mutableStateOf(
+            if (ofertaAviso == null) emptySet<String>()
+            else niveles.filter { n -> !n.esUnaZona && n.zonas.any { it.oferta.id == ofertaAviso.id } }.map { it.nombre }.toSet(),
+        )
+    }
     var busy by remember { mutableStateOf(false) }
     // Mapa: asientos elegidos en él y «centra esta zona» cuando la zona se elige desde la lista.
     var asientos by remember(event.id) { mutableStateOf<List<AsientoElegido>>(emptyList()) }

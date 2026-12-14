@@ -12,7 +12,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import mx.boletera.mobile.data.WaitlistClaim
 
 @Composable
 fun AccountScreen(
@@ -112,50 +111,6 @@ fun AccountScreen(
         Spacer(Modifier.height(12.dp))
         // Igual que el pie de la web: dónde comprar en persona.
         TextButton(onClick = onPuntosVenta) { Text("Puntos de venta", color = Marca.Dorado) }
-    }
-}
-
-@Composable
-fun WaitlistClaimScreen(
-    claim: WaitlistClaim?,
-    cargando: Boolean,
-    error: String?,
-    onConvert: () -> Unit,
-    onPagar: () -> Unit,
-    onVolver: () -> Unit,
-) {
-    Column(Modifier.fillMaxSize().background(Marca.Fondo).padding(20.dp)) {
-        TextButton(onClick = onVolver) { Text("‹ Volver", color = Marca.TintaSuave) }
-        Text("Lista de espera", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta)
-        Spacer(Modifier.height(12.dp))
-        when {
-            cargando -> CircularProgressIndicator(color = Marca.Dorado)
-            error != null -> Text(error, color = Marca.Peligro)
-            claim == null -> Text("No encontramos ese enlace.", color = Marca.TintaSuave)
-            else -> {
-                Text(claim.eventTitle ?: "Tu lugar liberado", fontWeight = FontWeight.SemiBold, color = Marca.Tinta, fontSize = 18.sp)
-                claim.expiresAt?.let {
-                    Text("Válido hasta $it", color = Marca.Aviso, fontSize = 13.sp)
-                }
-                Text("Estado: ${claim.status ?: "activo"}", color = Marca.TintaSuave, fontSize = 13.sp)
-                Spacer(Modifier.height(16.dp))
-                if (claim.holdIds.isEmpty()) {
-                    Button(
-                        onClick = onConvert,
-                        colors = ButtonDefaults.buttonColors(containerColor = Marca.Dorado, contentColor = Marca.Negro),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Apartar al precio original") }
-                } else {
-                    Text("Apartado listo · ${claim.holdIds.size} boleto(s)", color = Marca.Exito)
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = onPagar,
-                        colors = ButtonDefaults.buttonColors(containerColor = Marca.Dorado, contentColor = Marca.Negro),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Continuar al pago") }
-                }
-            }
-        }
     }
 }
 

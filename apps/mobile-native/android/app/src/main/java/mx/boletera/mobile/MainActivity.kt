@@ -12,6 +12,7 @@ import mx.boletera.mobile.ui.comun.Apariencia
 import mx.boletera.mobile.ui.comun.AvisoBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CardMembership
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Sell
 import mx.boletera.mobile.ui.comprador.Adaptable
@@ -123,6 +124,12 @@ private sealed class Tab(val route: String) {
     data object Boletos : Tab("boletos")
     data object Perfil : Tab("perfil")
 }
+
+/** Ficha del evento; `oferta` y `cantidad` solo llegan desde el aviso de la lista de espera. */
+private const val RUTA_EVENTO = "evento/{slug}?oferta={oferta}&cantidad={cantidad}"
+
+/** Abonos de temporada; `tab=mis` abre «Mis abonos». */
+private const val RUTA_ABONOS = "abonos?tab={tab}"
 
 /** Reventa: se entra desde un boleto (Vender), desde la ficha del evento o desde el perfil. */
 private const val RUTA_REVENTA = "reventa?ticket={ticket}&evento={evento}&eventoId={eventoId}&tab={tab}"
@@ -386,10 +393,17 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 )
             }
             composable(
-                "evento/{slug}",
-                arguments = listOf(navArgument("slug") { type = NavType.StringType }),
+                RUTA_EVENTO,
+                arguments = listOf(
+                    navArgument("slug") { type = NavType.StringType },
+                    // Solo desde el aviso de la lista de espera: la zona y los boletos que se ofrecieron.
+                    navArgument("oferta") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("cantidad") { type = NavType.IntType; defaultValue = 0 },
+                ),
             ) { entry ->
                 val slug = entry.arguments?.getString("slug").orEmpty()
+                val ofertaAviso = entry.arguments?.getString("oferta")
+                val cantidadAviso = entry.arguments?.getInt("cantidad")?.takeIf { it > 0 }
                 val det by vm.detalle.collectAsState()
                 val mapaUi by vm.mapa.collectAsState()
                 val guardados by vm.guardados.collectAsState()
@@ -425,6 +439,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     } else {
                         EventDetailScreen(
                             event = ev,
+                            ofertaInicial = ofertaAviso,
+                            cantidadInicial = cantidadAviso,
                             cargando = det.cargando,
                             error = det.error,
                             onVolver = { nav.popBackStack() },
@@ -582,6 +598,13 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val filasCompras = buildList {
                     add(
                         DatosFila(
+                            "Abonos de temporada", Icons.Outlined.CardMembership,
+                            subtitulo = "Compra y consulta tus abonos",
+                            onClick = { nav.navigate("abonos") },
+                        ),
+                    )
+                    add(
+                        DatosFila(
                             "Mis ventas en reventa", Icons.Outlined.Sell,
                             subtitulo = if (activas > 0) "$activas ${if (activas == 1) "anuncio activo" else "anuncios activos"}" else "Boletos que pusiste a la venta",
                             onClick = { nav.navigate("reventa?tab=ventas") },
@@ -633,13 +656,69 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 WaitlistClaimScreen(
                     claim = w.claim,
                     cargando = w.cargando,
-                    error = w.error,
-                    onConvert = { vm.convertirEspera(token) },
-                    onPagar = {
-                        vm.checkoutDesdeEspera()
-                        nav.navigate("checkout")
+                    falla = w.falla,
+                    // La compra es la normal: la ficha llega con la zona y los boletos ofrecidos ya elegidos, y al
+                    // pagar se elige quiénes van (adulto, niño…). Nada se cobra desde el aviso.
+                    onComprar = { destino ->
+                        val c = w.claim
+                        val ruta = buildString {
+                            append("evento/${Uri.encode(destino)}")
+                            val oferta = c?.offerId
+                            val sep = if (oferta.isNullOrBlank()) "?" else "?oferta=${Uri.encode(oferta)}&"
+                            append(sep).append("cantidad=${cantidadDeEspera(c?.quantity)}")
+                        }
+                        nav.navigate(ruta)
                     },
+                    onReintentar = { vm.abrirEspera(token) },
+                    onVerCartelera = { irATab(Tab.Inicio.route) },
+                    onVolver = { if (!nav.popBackStack()) irATab(Tab.Inicio.route) },
+                )
+            }
+            composable(
+                RUTA_ABONOS,
+                arguments = listOf(navArgument("tab") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                val ui by vm.abonos.ui.collectAsState()
+                val tab = if (entry.arguments?.getString("tab") == "mis") 1 else 0
+                LaunchedEffect(Unit) { vm.abonos.cargar() }
+                AbonosScreen(
+                    ui = ui,
+                    tabInicial = tab,
                     onVolver = { nav.popBackStack() },
+                    onReintentar = { vm.abonos.cargar(forzar = true) },
+                    onReintentarMis = vm.abonos::cargarMisAbonos,
+                    onPagar = { abono, cantidad, metodo ->
+                        vm.abonos.comprar(abono, cantidad, metodo) { compra ->
+                            nav.navigate("abono-pago/${Uri.encode(compra.publicId)}")
+                        }
+                    },
+                )
+            }
+            composable(
+                "abono-pago/{publicId}",
+                arguments = listOf(navArgument("publicId") { type = NavType.StringType }),
+            ) { entry ->
+                val id = entry.arguments?.getString("publicId").orEmpty()
+                val pago by vm.abonos.pago.collectAsState()
+                val alcance = rememberCoroutineScope()
+                LaunchedEffect(id) { vm.abonos.abrirPago(id) }
+                AbonoPagoScreen(
+                    publicId = id,
+                    pago = pago,
+                    leer = { vm.abonos.refrescarPago(id) },
+                    sigue = vm.abonos::sigueEsperando,
+                    urlDelBanco = vm.abonos::urlDelBancoPorAbrir,
+                    onAbrirBanco = { url -> openCustomTab(ctx, url) },
+                    onSimular = vm.abonos::simularPago,
+                    onVolver = {
+                        vm.abonos.cerrarPago()
+                        nav.popBackStack()
+                    },
+                    onVerMisAbonos = {
+                        vm.abonos.cerrarPago()
+                        nav.navigate("abonos?tab=mis") { popUpTo(RUTA_ABONOS) { inclusive = true } }
+                    },
+                    onReintentar = { alcance.launch { vm.abonos.refrescarPago(id) } },
                 )
             }
         }
@@ -741,7 +820,13 @@ data class PuntosState(
     val cargando: Boolean = false,
     val error: String? = null,
 )
-data class WaitlistState(val claim: WaitlistClaim? = null, val cargando: Boolean = false, val error: String? = null)
+data class WaitlistState(
+    val claim: WaitlistClaim? = null,
+    val cargando: Boolean = false,
+    val error: String? = null,
+    /** Por qué no se pudo abrir el aviso (enlace que no existe, turno vencido, sin señal…). */
+    val falla: FallaEspera? = null,
+)
 
 class AppViewModel(context: android.content.Context) : ViewModel() {
     private val appContext = context.applicationContext
@@ -749,6 +834,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     val api = ApiClient(session)
     private val buyer = BuyerApi(api, session)
     private val walletRepo = WalletRepository(appContext)
+
+    /** Abonos de temporada: venta, pago y «Mis abonos». */
+    val abonos = AbonosControl(buyer, viewModelScope) { sesionVencidaDelComprador() }
 
     private val _cartera = MutableStateFlow(EstadoCartera())
     val cartera: StateFlow<EstadoCartera> = _cartera
@@ -1703,6 +1791,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         // nada que conservar en memoria (los boletos guardados también se fueron del teléfono).
         val cuentaEliminada = session.tomarCuentaEliminada()
         session.logout()
+        abonos.limpiar()
         _cuenta.value = AccountState()
         if (cuentaEliminada) {
             _cartera.value = EstadoCartera()
@@ -1740,45 +1829,21 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             _waitlist.value = WaitlistState(cargando = true)
             try {
                 _waitlist.value = WaitlistState(claim = buyer.waitlistClaim(token))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _waitlist.value = WaitlistState(error = (e as? ApiException)?.message ?: e.message)
+                _waitlist.value = WaitlistState(error = (e as? ApiException)?.message ?: e.message, falla = fallaDeEspera(e))
             }
         }
     }
 
-    fun convertirEspera(token: String) {
-        viewModelScope.launch {
-            _waitlist.value = _waitlist.value.copy(cargando = true, error = null)
-            try {
-                buyer.convertWaitlistClaim(token)
-                _waitlist.value = WaitlistState(claim = buyer.waitlistClaim(token))
-            } catch (e: Exception) {
-                _waitlist.value = _waitlist.value.copy(
-                    cargando = false,
-                    error = (e as? ApiException)?.message ?: e.message,
-                )
-            }
-        }
-    }
-
-    fun checkoutDesdeEspera() {
-        val claim = _waitlist.value.claim ?: return
-        val eventId = claim.eventId ?: return
-        viewModelScope.launch {
-            val config = runCatching { buyer.paymentConfig(eventId) }.getOrNull()
-            _checkout.value = CheckoutState(
-                eventId = eventId,
-                eventTitle = claim.eventTitle.orEmpty(),
-                offerId = claim.offerId,
-                holdIds = claim.holdIds,
-                seatSummary = "${claim.holdIds.size} boleto(s) · lista de espera",
-                estimatedTotal = 0.0,
-                expiresAt = claim.expiresAt,
-                config = config,
-                quantity = claim.holdIds.size,
-            )
-            cotizar()
-        }
+    /** 401 en una compra: el token ya no vale. Se dice con palabras claras y se vuelve a Entrar. */
+    fun sesionVencidaDelComprador() {
+        session.logout()
+        abonos.limpiar()
+        _cuenta.value = AccountState()
+        _authUi.value = AuthUi(aviso = "Tu sesión venció. Entra de nuevo para seguir.")
+        publicarSesion()
     }
 
     class Factory(private val context: android.content.Context) : ViewModelProvider.Factory {

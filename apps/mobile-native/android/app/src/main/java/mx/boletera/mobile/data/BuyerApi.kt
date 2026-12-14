@@ -133,6 +133,14 @@ data class WaitlistClaim(
     val holdIds: List<String>,
     val offerId: String?,
     val eventId: String?,
+    /** Para abrir la ficha del evento y comprar con el flujo normal (con «¿Quiénes van?»). */
+    val eventSlug: String? = null,
+    /** Cuántos boletos le ofrecieron. */
+    val quantity: Int = 1,
+    val eventImage: String? = null,
+    val eventStartsAt: String? = null,
+    /** Precio original de cada boleto, si el API lo manda. */
+    val facePrice: Double? = null,
 )
 
 data class WaitingRoomConfig(
@@ -491,35 +499,65 @@ class BuyerApi(
         return JSONObject(api.post("waitlist/join", body, auth = false))
     }
 
-    suspend fun waitlistClaim(token: String): WaitlistClaim {
-        val raw = api.get("waitlist/claim/$token", auth = false)
-        val o = JSONObject(raw)
-        val holds = o.optJSONArray("holdIds") ?: o.optJSONArray("holds")
-        val holdIds = if (holds == null) emptyList()
-        else (0 until holds.length()).mapNotNull {
-            when (val v = holds.get(it)) {
-                is String -> v
-                is JSONObject -> v.optString("id").takeIf { id -> id.isNotBlank() }
-                else -> null
-            }
-        }
-        return WaitlistClaim(
-            token = token,
-            eventTitle = o.optJSONObject("event")?.optStringOrNull("title")
-                ?: o.optStringOrNull("eventTitle"),
-            expiresAt = o.optStringOrNull("expiresAt") ?: o.optStringOrNull("claimExpiresAt"),
-            status = o.optStringOrNull("status"),
-            holdIds = holdIds,
-            offerId = o.optStringOrNull("offerId"),
-            eventId = o.optStringOrNull("eventId")
-                ?: o.optJSONObject("event")?.optStringOrNull("id"),
-        )
-    }
+    suspend fun waitlistClaim(token: String): WaitlistClaim =
+        parseWaitlistClaim(token, api.get("waitlist/claim/$token", auth = false))
 
     suspend fun convertWaitlistClaim(token: String): WaitlistClaim {
         api.post("waitlist/claim/$token/convert", JSONObject(), auth = false)
         return waitlistClaim(token)
     }
+
+    // ── Abonos de temporada ──
+
+    /**
+     * Slug de la organización para pedir sus abonos. Primero `tenant/current` (lo que hace la web); si no responde,
+     * la organización del primer evento del catálogo. null = el API respondió pero no dice cuál es; si las dos
+     * llamadas fallan por red, se lanza el error (así la pantalla dice «sin señal» y no «no hay abonos»).
+     */
+    suspend fun slugDeOrganizacion(): String? {
+        var fallo: Exception? = null
+        val tenant = try {
+            api.get("tenant/current", auth = false)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            fallo = e
+            null
+        }
+        slugDeTenant(tenant)?.let { return it }
+        val eventos = try {
+            api.get("discovery/events?limit=1", auth = false)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            fallo = fallo ?: e
+            null
+        }
+        slugDeEventos(eventos)?.let { return it }
+        if (tenant == null && eventos == null && fallo != null) throw fallo
+        return null
+    }
+
+    suspend fun abonosPublicos(orgSlug: String): CatalogoAbonos =
+        parseCatalogoAbonos(api.get("season/public/${java.net.URLEncoder.encode(orgSlug, "UTF-8")}", auth = false))
+
+    suspend fun comprarAbono(abonoId: String, cantidad: Int, metodo: String): CompraAbono {
+        val body = JSONObject()
+            .put("seasonPassId", abonoId)
+            .put("quantity", acotarCantidadAbonos(cantidad))
+            .put("paymentMethod", metodo)
+        return parseCompraAbono(api.post("season/checkout", body))
+    }
+
+    suspend fun compraDeAbono(publicId: String): CompraAbono =
+        parseCompraAbono(api.get("season/checkout/${java.net.URLEncoder.encode(publicId, "UTF-8")}"))
+
+    /** Solo existe en modo demo; fuera de demo el API responde 404. */
+    suspend fun simularPagoDeAbono(publicId: String) {
+        api.post("season/checkout/${java.net.URLEncoder.encode(publicId, "UTF-8")}/demo-confirm", JSONObject())
+    }
+
+    suspend fun misAbonos(): List<AbonoComprado> = parseMisAbonos(api.get("season/mine"))
 
     suspend fun transferTicket(ticketId: String, toEmail: String, message: String?) {
         val body = JSONObject()
