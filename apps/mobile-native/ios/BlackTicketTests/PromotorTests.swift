@@ -155,7 +155,8 @@ final class PromotorTests: XCTestCase {
         let r = try decodificar(PromotorResumen.self, resumenDelEquipo)
 
         let etiquetas = Set(Mirror(reflecting: r).children.compactMap { $0.label })
-        XCTAssertEqual(etiquetas, Set(["evento", "totales", "zonas", "dias"]))
+        // `puerta` es el campo público `door` (entradas y salidas por día); no trae nada de `internal`.
+        XCTAssertEqual(etiquetas, Set(["evento", "totales", "zonas", "dias", "puerta"]))
 
         // Cifras que solo existen dentro de `internal`: no aparecen en ninguna parte del modelo.
         let volcado = String(describing: r)
