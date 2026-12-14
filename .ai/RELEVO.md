@@ -6,6 +6,13 @@
 - **Tarea:** iOS ronda 3 del capataz: barra de pestañas en su renglón, BLOQUEO y GRAVE de iOS y capturas r3 (454 PNG en `datos/capataz/boletera-app/2026-12-13-r3-ios`). Últimas pruebas `ios-build.yml` 49214545282: 1199, 0 fallas. Bitácora en `BITACORA.md`.
 
 
+## Turno 14-12 17:05 (México) · claude-code · web: promotor Ventas cruzadas, selector de evento, textos largos del admin
+
+- En main: 886b3f9, e44297a, 9e1e779. Nada desplegado. Detalle en `BITACORA.md` (entrada 14-12 14:00–17:05).
+- API nueva: `GET /promoter/events/:eventId/sales-matrix`. Las apps aún no la usan (paridad pendiente en Android e iOS).
+- Sigue: tienda (títulos recortados en portada, compra, cuenta), supervisor, puerta, capataz completo y capturas para Adam.
+- La API local en :4000 corre `dist` reconstruido contra `blackticket_demo`; web, admin y taquilla son de otro hilo.
+
 ## Turno 14-12 13:45 (México) · claude-code · iOS ronda 3 del capataz (barra, BLOQUEO/GRAVE de iOS, capturas r3)
 
 - En main (iOS, todo con trailer `Agente: claude-code`): 4faa6fe, 9abef32, 409712c, 9093f43, 67ab12b, 9c0b814, ad8b737,

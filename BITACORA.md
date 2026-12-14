@@ -676,3 +676,31 @@ _bt-deformar.mjs` (1536 y 390, sin errores). Capataz eventos 9/10 sin graves (de
 - No se desplegó nada (solo pruebas y flujo de CI). Cambios en la app: solo `#if DEBUG` (reinicio de sesión y campo demo de Puerta).
 - Pendiente: calificación del capataz; visto bueno de Adam para arreglar la barra de pestañas de iPhone y los textos de error de
   cámara; confirmar el motor `seed-ci.ts`; `stash@{0}` sin borrar.
+
+## 14-12-2026 14:00–17:05 (México) · claude-code · web: promotor Ventas cruzadas, selector de evento y textos largos del admin
+
+- **Qué pidió Adam (14-12):** «no está bien jerarquizado, de qué te sirven gráficos con un solo dato, debes ver fusionamientos de
+  venta por zonas todo bien hecho» y, sobre el selector de evento del promotor partido en seis renglones, «y esto no se ve
+  bien, revisa todas las cosas así que debamos corregir».
+- **Commits en main (BOLETERA-app, nada desplegado):**
+  - 886b3f9: API `GET /promoter/events/:eventId/sales-matrix` (zona × día × canal × tipo de comprador; sin cargo ni comisión,
+    sin cortesías, 404 sin acceso) y `SalesMatrix` en el portal del promotor y en la ficha del evento del admin: tabla de zonas
+    cruzadas (Canal / Tipo de comprador / Día, en Boletos o Dinero, con totales y «Del total»), «Cómo se vendió» y «Ritmo de
+    venta». Con una sola columna o menos de tres días no se dibuja gráfica: se escribe. `BuyerTypes.tsx` se quitó (lo cubre la
+    tabla). En teléfono, una tarjeta por zona.
+  - e44297a: Zonas del promotor = «Lo que queda por vender» (vendidos, apartados, disponibles, precio y dinero por vender);
+    Entradas sin tres ceros antes de abrir puertas; Reportes sin repetir las barras por zona (solo en la hoja impresa).
+  - 9e1e779: «Cambiar de evento» junto al título (lista ancha con fecha y recinto, el actual primero, cierra con Escape o al
+    tocar fuera); admin sin `text-overflow: ellipsis` ni `line-clamp` en calendario, ventas recientes de la ficha,
+    liquidaciones, promociones, auditoría, organización y artistas; Analítica con tarjetas de indicadores y barra por evento;
+    `formatDeltaPercent` dice «N veces más» desde +900 %.
+- **Verificación:** `tsc --noEmit` de apps/admin y apps/api en 0; jest de `promoter-portal` 15 de 15; a ojo en 1536×735 y 390×844
+  con el evento «Gran Festival Internacional…». Detector de textos largos `C:\dev\scripts\capataz\_bt-largos.mjs` sobre 15 rutas
+  del admin, 4 de taquilla y 5 de tienda. No se corrieron lint, format:check ni pruebas de raíz, ni el capataz.
+- **Solo en la base local `blackticket_demo`:** las 8 órdenes de ese evento se repartieron entre canales, días y tipos de
+  comprador para poder probar los cruces.
+- **Pendiente:** títulos recortados en la portada de la tienda (`home.module.scss`, `EventDiscoveryPanel.module.scss`,
+  `CartBar`, `event.module.scss`), pasos de compra y cuenta, supervisor y puerta; volver a medir con el capataz; Adam aún no
+  decide si Finanzas conserva la lectura de reembolsos.
+- **Paridad:** Web hecho · API hecho · Android pendiente (tabla cruzada `sales-matrix` y «lo que queda por vender») · iOS
+  pendiente (lo mismo).
