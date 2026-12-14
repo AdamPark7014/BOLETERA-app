@@ -28,6 +28,22 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - Pendiente: capturas y revisión a ojo del mapa; comparar con Ticketmaster, SeatGeek y AXS.
   Paridad: Web hecho; API sin cambios; Android hecho (0ca7782); iOS hecho en código y CI, pendiente su revisión visual.
 
+## 13-12-2026, 19:50 (México) · claude-code · capataz rondas 11 a 13 (admin) y mapas 3D, pasada 6
+
+- **Qué cambió (repo BOLETERA-app, main, sin desplegar):**
+  - `ee0634a` ronda 11 del admin: Órdenes en 4 columnas (folio y fecha, evento, comprador, total y estado), filas más bajas en tablet, respuesta al toque en todos los botones y tablero del teléfono más corto.
+  - `6e874eb` ronda 12: selector de periodo y filas de ritmo de venta como listas reales, Órdenes de 8 en 8, filas de 48 px en tablet táctil.
+  - `e234057` ronda 13: tarjeta de ritmo de venta más compacta en teléfono (33.5 % del alto; el límite es 35 %).
+  - `e13cd38` mapas 3D, pasada 6: los rótulos llevan el nombre completo (nunca puntos suspensivos), el nivel alto muestra su número real («Nivel 300 · 305» → 305, antes todos decían 300), un solo rótulo por piso de palcos puesto en el tramo del centro, las gradas altas van casi en concreto (ya no son muros de color) y los filtros del visor bajan de renglón en teléfono en vez de cortarse.
+- **Medición del capataz (admin):** de 0/10 (28 bloqueos, por los títulos de 121 letras de los datos de prueba) a 7.4 → 8.7 → **9.7/10 en la matriz completa de 11 tamaños** tras la ronda 12 (0 bloqueos, 0 graves, 2 menores). Informe: `C:\dev\datos\capataz\black-ticket-admin\2026-12-13_1856`. La ronda 13 corrige uno de los dos menores y aún no se vuelve a medir.
+- **Menor que queda en admin:** `canon-filas` en /orders a 820/844/1180: filas de 81 px porque el nombre del evento de 121 letras baja de renglón y cortar texto está prohibido. Hay que encontrar un acomodo honesto o pedirle la excepción a Adam.
+- **Mapas 3D, revisión a ojo:** teatro (obra-clasica-gdl), arena con escenario (noche-indie-cdmx) y arena en teléfono 390×844 (clasico-regio). Capturas en `C:\dev\datos\proyectos-claude\black-ticket\mapas3d-2026-12-13\v7`, `v8` y `v9`. Cuadros por segundo: 89 a 150 con la máquina libre.
+- **Qué decidió Adam:** «nuestra interpretación de mapeo sea súper bien hecha… Yo le daría ahorita un 5 de 10 y tienes que llegar a 10 de 10» y «cuando ya acabes todo, enséñame las capturas de todo lo que llevas… Me dices qué faltaba». No ha dado permiso de desplegar.
+- **Verificación:** `pnpm run lint`, `check-types` y `test` en 0 antes de las rondas 11 y 12; ronda 13 y pasada 6 con `tsc` del paquete y prettier.
+- **Herramientas nuevas (junto al capataz, no lo modifican):** `_bt-pagina.mjs` (captura de página completa), `_bt-filas.mjs` (altos de fila) y `_bt-alto.mjs` (alto de una tarjeta) en `C:\dev\scripts\capataz`.
+- **Pendiente:** volver a medir admin; tienda (3 graves de imagen en el carrusel a 820/844 y el ritmo de la portada); taquilla (confirmar canon-pesos); fondo del recinto y más pulido del 3D; medición completa final y capturas para Adam. A las 19:40 los servidores locales y Docker estaban apagados por la limpieza de la PC: hay que levantarlos antes de medir.
+- **Paridad:** Web: hecho (visor 3D y admin). API: no aplica (solo pantalla). Android e iOS: pendiente de revisar si el visor nativo usa los mismos nombres cortos de sección (lo lleva la sesión de las apps).
+
 ## 13-12-2026, 17:30 (México) · claude-code · capataz rondas 9 y 10 (admin) y mapas 3D, pasadas 1 a 5
 
 - Adam (13-12): «dale mucho énfasis a admin… tiene calificación mega hiper baja» y, de los mapas 3D, «yo le daría ahorita

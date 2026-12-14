@@ -61,6 +61,13 @@
 - **Pendiente:** que el capataz califique las capturas; decidir con Adam si se arregla la barra (iPhone) y los defectos 3 y 4;
   repetir `ios-capturas.yml` tras cada ronda de diseño iOS.
 
+## Turno 13-12 19:50 (México) · claude-code · admin a 9.7 y mapas 3D, pasada 6
+
+- En main, sin desplegar: ee0634a, 6e874eb, e234057 (admin, rondas 11 a 13) y e13cd38 (mapas 3D, pasada 6). Detalle en `BITACORA.md` (entrada 19:50).
+- Admin: 9.7/10 en los 11 tamaños (informe `2026-12-13_1856`). Falta volver a medir tras la ronda 13 y resolver `canon-filas` de /orders en tablet.
+- Siguiente paso: levantar Docker y los servidores (API 4000, web 3040, admin 3001, taquilla 3002), medir admin, arreglar tienda (carrusel a 820/844), confirmar taquilla y seguir con el 3D (fondo del recinto). Al cerrar: capturas de todo y lista de faltantes para Adam.
+- No tocar el capataz (`capataz.mjs`, `lib/`). No desplegar sin el sí de Adam y 10/10.
+
 ## Turno 13-12 17:30 (México) · claude-code · capataz rondas 9 y 10 del admin y mapas 3D
 
 - En main, sin desplegar: 405f1aa, a0150f0, 6417d6f, a24fb6b. Detalle en `BITACORA.md` (entrada 17:30).
