@@ -170,14 +170,10 @@
 
 .heroLine {
   margin: 0;
-  font-size: 18px;
-  line-height: 1.4;
+  font-size: 16px;
+  line-height: 1.45;
   color: rgba(255, 255, 255, 0.82);
   max-width: 42ch;
-
-  @include bt.phone {
-    font-size: 16px;
-  }
 }
 
 .heroActions {
@@ -306,6 +302,48 @@
 
   @include bt.phone {
     flex-basis: 168px;
+  }
+}
+
+/*
+ * Tablet y escritorio: la fila enseña solo tarjetas completas (4, 5 o 6 según el ancho) y el resto está en
+ * «Ver todos». Así ninguna tarjeta queda cortada a la mitad en la orilla. En teléfono se desliza con el dedo.
+ */
+@media (min-width: 641px) {
+  .rail {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+    scroll-snap-type: none;
+    padding-bottom: 0;
+  }
+
+  .railItem {
+    min-width: 0;
+  }
+
+  .railItem:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .rail {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .railItem:nth-child(5) {
+    display: flex;
+  }
+}
+
+@media (min-width: 1366px) {
+  .rail {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .railItem:nth-child(6) {
+    display: flex;
   }
 }
 

@@ -34,6 +34,8 @@ export function RecommendedForYou() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ viewedEventIds: viewed, limit: 8 }),
+      // Si las recomendaciones tardan, la sección se quita: nunca se queda «cargando» sin fin.
+      signal: AbortSignal.timeout(6000),
     })
       .then((r) => (r.ok ? r.json() : null))
       .then(

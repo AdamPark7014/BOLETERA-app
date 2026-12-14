@@ -12,7 +12,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Field, TicketButton } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
@@ -51,6 +51,8 @@ function OrdenesBody() {
   const [nonce, setNonce] = useState(0);
   const token = session.token;
   const canSee = hasCapability(session.role, 'orders.view');
+  // Abierta desde un evento («Órdenes» en su menú): solo las de ese evento.
+  const eventId = useSearchParams().get('evento');
 
   useEffect(() => {
     if (!token || !canSee) {
@@ -59,7 +61,10 @@ function OrdenesBody() {
     }
     let alive = true;
     setError(null);
-    adminApi<unknown>('/admin/orders', token)
+    adminApi<unknown>(
+      eventId ? `/admin/orders?eventId=${encodeURIComponent(eventId)}` : '/admin/orders',
+      token
+    )
       .then((payload) => {
         if (!alive) return;
         const page = readOrderRows(payload);
@@ -76,7 +81,7 @@ function OrdenesBody() {
     return () => {
       alive = false;
     };
-  }, [token, canSee, session.status, nonce]);
+  }, [token, canSee, session.status, nonce, eventId]);
 
   if (session.status === 'anonymous') return <AnonymousView />;
   if (session.status === 'no-org') return <NoOrgView />;
@@ -101,7 +106,9 @@ function OrdenesBody() {
   }
   if (loading || !token) return <p className={styles.quiet}>Cargando órdenes.</p>;
 
-  return <OrdersList token={token} orders={rows} total={total} hasMore={hasMore} />;
+  return (
+    <OrdersList token={token} orders={rows} total={total} hasMore={hasMore} eventId={eventId} />
+  );
 }
 
 function OrdersList({
@@ -109,11 +116,13 @@ function OrdersList({
   orders,
   total,
   hasMore,
+  eventId,
 }: {
   token: string;
   orders: OrderListRow[];
   total: number | null;
   hasMore: boolean;
+  eventId: string | null;
 }) {
   const router = useRouter();
   // De 15 en 15: la primera pantalla enseña lo que se alcanza a leer; el resto está a un toque.
@@ -216,7 +225,12 @@ function OrdersList({
   return (
     <section>
       <header className={styles.sectionHead}>
-        <h1 className={styles.sectionTitle}>Órdenes</h1>
+        <h1 className={styles.sectionTitle}>{eventId ? 'Órdenes del evento' : 'Órdenes'}</h1>
+        {eventId ? (
+          <Link href={`/events/${eventId}`} className={styles.cellLink}>
+            Volver al evento
+          </Link>
+        ) : null}
         <p className={styles.quiet}>
           {formatCount(orders.length)} más recientes
           {hasMore || (total != null && total > orders.length)
