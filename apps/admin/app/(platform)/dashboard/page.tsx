@@ -160,6 +160,7 @@ function TableroDatos({ canChannels, canCreate }: { canChannels: boolean; canCre
           <button
             type="button"
             className={own.ghostBtn}
+            data-refresh
             disabled={data.isRefreshing}
             onClick={data.refetchAll}
           >
@@ -577,7 +578,7 @@ function Alertas({ data }: { data: DashboardData }) {
           ))}
         </ul>
       ) : null}
-      {alerts.length > 2 && !all ? (
+      {alerts.length > 1 && !all ? (
         <button type="button" className={own.moreAlerts} onClick={() => setAll(true)}>
           Ver las {formatCount(alerts.length)} alertas
         </button>

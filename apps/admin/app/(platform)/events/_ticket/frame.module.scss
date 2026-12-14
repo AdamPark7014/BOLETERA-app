@@ -2384,6 +2384,17 @@ button.kpi:focus-visible {
   .table td .rowMeta {
     line-height: 18px;
   }
+
+  /* Tablas de pocas columnas: nombre y dato secundario en el mismo renglón, para que la fila no crezca. */
+  .table tr:not(:has(> :nth-child(6))) td .rowMeta {
+    display: inline;
+    margin-left: 8px;
+  }
+
+  .table tr:not(:has(> :nth-child(6))) td .rowTitle,
+  .table tr:not(:has(> :nth-child(6))) td .cellLink {
+    display: inline;
+  }
 }
 
 /* La pantalla actual también responde al pasar el mouse. */
@@ -2440,6 +2451,17 @@ button.kpi:focus-visible {
   .table td .rowMeta {
     line-height: 18px;
   }
+
+  /* Tablas de pocas columnas: nombre y dato secundario en el mismo renglón, para que la fila no crezca. */
+  .table tr:not(:has(> :nth-child(6))) td .rowMeta {
+    display: inline;
+    margin-left: 8px;
+  }
+
+  .table tr:not(:has(> :nth-child(6))) td .rowTitle,
+  .table tr:not(:has(> :nth-child(6))) td .cellLink {
+    display: inline;
+  }
 }
 
 /* Con ratón ninguna fila baja de 36 px (canon de panel: 32 a 48). */
@@ -2476,30 +2498,11 @@ button.kpi:focus-visible {
 /* Columnas fijas: menos relleno a los lados y el importe puede bajar la moneda a otro renglón antes que cortarse. */
 .tableFixed th,
 .tableFixed td {
-  padding-inline: 10px;
+  padding-inline: 8px;
 }
 
 .tableFixed .num {
   white-space: normal;
-}
-
-/* Tablet: el folio necesita más ancho para caber en un renglón. */
-@media (min-width: 641px) and (max-width: 1180px) {
-  .tableFixed col:nth-child(1) {
-    width: 23% !important;
-  }
-
-  .tableFixed col:nth-child(2) {
-    width: 31% !important;
-  }
-
-  .tableFixed col:nth-child(3) {
-    width: 21% !important;
-  }
-
-  .tableFixed col:nth-child(5) {
-    width: 15% !important;
-  }
 }
 
 @media (max-width: 640px) {
@@ -2508,7 +2511,7 @@ button.kpi:focus-visible {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 12px;
+    gap: 8px 12px;
   }
 
   .table td,
@@ -2545,5 +2548,87 @@ button.kpi:focus-visible {
   .canvas a[class]:active {
     transform: scale(0.98);
     filter: brightness(0.86);
+  }
+}
+
+/* Órdenes: importe arriba y estado con canal debajo, a la derecha. En el teléfono van en un renglón. */
+.orderEnd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+}
+
+/* Tablet: el folio necesita más ancho para caber en un renglón. */
+@media (min-width: 641px) and (max-width: 1180px) {
+  .tableFixed col:nth-child(1) {
+    width: 24% !important;
+  }
+
+  .tableFixed col:nth-child(2) {
+    width: 36% !important;
+  }
+
+  .tableFixed col:nth-child(3),
+  .tableFixed col:nth-child(4) {
+    width: 20% !important;
+  }
+}
+
+.orderState {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+}
+
+@media (max-width: 640px) {
+  .table td.cardFull {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .orderEnd {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .orderState {
+    justify-content: flex-start;
+  }
+
+  /* Folio y fecha en un renglón. */
+  .tableFixed td:first-child .rowMeta {
+    display: inline;
+    margin-left: 8px;
+    font-size: 14px;
+  }
+}
+
+/* Todo control cambia con una transición corta; con «movimiento reducido», de golpe. */
+.canvas a,
+.canvas button {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas a,
+  .canvas button {
+    transition: none;
+  }
+}
+
+/* Órdenes con ratón: dos renglones por fila caben en 48 px. */
+@media (pointer: fine) and (min-width: 1181px) {
+  .table.tableFixed td {
+    padding-block: 2px;
   }
 }

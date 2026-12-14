@@ -1346,3 +1346,21 @@
     transition: none !important;
   }
 }
+
+/* Navegación y barra: todo enlace y botón cambia con una transición corta. */
+.shell a,
+.shell button {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell a,
+  .shell button {
+    transition: none;
+  }
+}

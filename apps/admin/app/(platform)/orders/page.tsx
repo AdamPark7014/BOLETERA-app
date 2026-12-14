@@ -356,20 +356,18 @@ function OrdersList({
         <div className={`${styles.tableWrap} ${bt.block}`} data-scroll-x>
           <table className={`${styles.table} ${styles.tableFixed}`} aria-label="Órdenes recientes">
             <colgroup>
-              <col style={{ width: '16%' }} />
-              <col style={{ width: '36%' }} />
+              <col style={{ width: '15%' }} />
+              <col style={{ width: '45%' }} />
               <col style={{ width: '22%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '16%' }} />
+              <col style={{ width: '18%' }} />
             </colgroup>
             <thead>
               <tr>
                 <th scope="col">Folio</th>
                 <th scope="col">Evento</th>
                 <th scope="col">Comprador</th>
-                <th scope="col">Estado</th>
                 <th scope="col" className={styles.num}>
-                  Total
+                  Total y estado
                 </th>
               </tr>
             </thead>
@@ -396,24 +394,27 @@ function OrdersList({
                       <p className={styles.rowMeta}>{formatWhen(o.createdAt)}</p>
                     </td>
                     <td>{o.eventTitle}</td>
-                    <td>
-                      <p className={styles.rowTitle}>{o.buyerName || 'Sin nombre'}</p>
-                      <p className={`${styles.rowMeta} ${styles.breakAny}`}>{o.buyerEmail}</p>
+                    <td title={o.buyerEmail || undefined}>
+                      <p className={styles.rowTitle}>
+                        {o.buyerName || o.buyerEmail || 'Sin nombre'}
+                      </p>
                     </td>
-                    <td title={meta.hint} className={styles.cardEnd}>
-                      <span className={chip}>{meta.label}</span>
-                      <p className={styles.rowMeta}>{channelWord(o.channel)}</p>
-                    </td>
-                    <td className={styles.num}>
-                      <strong
-                        style={
-                          o.status === 'REFUNDED' || o.status === 'CANCELLED'
-                            ? { color: 'var(--text-secondary)', textDecoration: 'line-through' }
-                            : undefined
-                        }
-                      >
-                        {formatMoney(o.amount, o.currency)}
-                      </strong>
+                    <td className={`${styles.num} ${styles.cardFull}`} title={meta.hint}>
+                      <div className={styles.orderEnd}>
+                        <strong
+                          style={
+                            o.status === 'REFUNDED' || o.status === 'CANCELLED'
+                              ? { color: 'var(--text-secondary)', textDecoration: 'line-through' }
+                              : undefined
+                          }
+                        >
+                          {formatMoney(o.amount, o.currency)}
+                        </strong>
+                        <span className={styles.orderState}>
+                          <span className={chip}>{meta.label}</span>
+                          <span className={styles.rowMeta}>{channelWord(o.channel)}</span>
+                        </span>
+                      </div>
                     </td>
                   </tr>
                 );

@@ -447,7 +447,7 @@
   }
 
   /* Ventas recientes: las cuatro últimas; el resto está en «Ver órdenes». */
-  .activity > li:nth-child(n + 4) {
+  .activity > li:nth-child(n + 3) {
     display: none;
   }
 
@@ -455,7 +455,7 @@
     height: 72px;
   }
 
-  .alerts:not([data-all]) > li:nth-child(n + 3) {
+  .alerts:not([data-all]) > li:nth-child(n + 2) {
     display: none;
   }
 
@@ -477,7 +477,12 @@
   }
 
   /* Ritmo de venta: los cuatro eventos más próximos; el resto está en «Ver eventos». */
-  .paceTable > a:nth-of-type(n + 4) {
+  .paceTable > a:nth-of-type(n + 3) {
+    display: none;
+  }
+
+  /* En el teléfono las cifras se refrescan al cambiar de periodo; el botón sobra en la primera pantalla. */
+  .ghostBtn[data-refresh] {
     display: none;
   }
 }
