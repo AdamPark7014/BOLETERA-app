@@ -34,7 +34,7 @@ on:
   workflow_dispatch:
     inputs:
       grupos:
-        description: 'Grupos separados por coma: iphone-vertical, iphone-horizontal, ipad (vacío = los tres)'
+        description: 'Grupos separados por coma: iphone-vertical, iphone-horizontal, ipad (vertical y horizontal), ipad-horizontal (solo acostado) (vacío = iphone-vertical, iphone-horizontal e ipad)'
         required: false
         default: ''
         type: string
@@ -66,14 +66,15 @@ jobs:
         run: |
           set -euo pipefail
           TODOS="iphone-vertical iphone-horizontal ipad"
+          VALIDOS="$TODOS ipad-horizontal"
           ELEGIDOS=""
           if [ -z "${GRUPOS_ENTRADA// /}" ]; then
             ELEGIDOS="$TODOS"
           else
             for g in $(echo "$GRUPOS_ENTRADA" | tr ',' ' '); do
-              case " $TODOS " in
+              case " $VALIDOS " in
                 *" $g "*) ELEGIDOS="$ELEGIDOS $g" ;;
-                *) echo "::error::Grupo desconocido '$g' (usa: $TODOS)"; exit 1 ;;
+                *) echo "::error::Grupo desconocido '$g' (usa: $VALIDOS)"; exit 1 ;;
               esac
             done
           fi

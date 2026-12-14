@@ -230,9 +230,13 @@ struct TaquillaEntregarView: View {
             Text(textoBoletos(orden.boletos.count) + " · " + Formato.moneda(orden.total))
                 .font(Tipografia.texto(17))
                 .foregroundStyle(piel.tintaSuave)
-            Text(TaquillaEntregas.resumenDeBoletos(orden.boletos))
-                .font(Tipografia.texto(17, .semibold))
-                .foregroundStyle(piel.tinta)
+            // El resumen de lugares solo se pone cuando la lista de abajo no los muestra todos (más de 6): si no, el
+            // mismo lugar salía dos veces en la tarjeta.
+            if orden.boletos.count > 6 {
+                Text(TaquillaEntregas.resumenDeBoletos(orden.boletos))
+                    .font(Tipografia.texto(17, .semibold))
+                    .foregroundStyle(piel.tinta)
+            }
             boletos(orden)
             if let texto = orden.textoDeEntrega(usuarioId: modelo.usuarioId) {
                 BannerAviso(texto: texto, tipo: .exito, tamano: 17)

@@ -5,6 +5,7 @@
 #   grupos:  iphone-vertical    iPhone 16 Pro vertical, con letra grande y admin en oscuro
 #            iphone-horizontal  iPhone 16 Pro horizontal
 #            ipad               iPad de 11" (o 13") vertical y horizontal
+#            ipad-horizontal    iPad de 11" (o 13") solo horizontal (para repetir esa parte sin rehacer la vertical)
 #
 # Entorno (lo pone el flujo): IOS_DIR, OUT_DIR (PNG), LOGS_DIR, RESULTS_DIR, DERIVED, BT_CLAVE (contraseña demo);
 # opcionales: PERFILES (lista separada por comas; vacío = todos: auth,comprador,admin,promotor,taquilla,puerta).
@@ -40,8 +41,12 @@ case "$GRUPO" in
     FAMILIA=ipad
     VARIANTES=("vertical|vertical|0|light|" "horizontal|horizontal|0|light|")
     ;;
+  ipad-horizontal)
+    FAMILIA=ipad
+    VARIANTES=("horizontal|horizontal|0|light|")
+    ;;
   *)
-    echo "::error::Grupo desconocido '$GRUPO' (usa iphone-vertical, iphone-horizontal o ipad)"
+    echo "::error::Grupo desconocido '$GRUPO' (usa iphone-vertical, iphone-horizontal, ipad o ipad-horizontal)"
     exit 2
     ;;
 esac

@@ -36,6 +36,14 @@ final class AuthRonda4Tests: XCTestCase {
         XCTAssertLessThanOrEqual(AuthDisposicion.anchoColumna, 480)
     }
 
+    func testElCampoEnfocadoSePegaArribaSoloEnUnTelefonoAcostado() {
+        // Acostado, el teclado y el botón anclado dejan ~130 pt: el campo (con su etiqueta y su error) va arriba.
+        XCTAssertEqual(AuthDisposicion.ancla(forma: .telefonoAcostado), .top)
+        XCTAssertEqual(AuthDisposicion.ancla(forma: .telefono), .center)
+        XCTAssertEqual(AuthDisposicion.ancla(forma: .tabletaVertical), .center)
+        XCTAssertEqual(AuthDisposicion.ancla(forma: .tabletaHorizontal), .center)
+    }
+
     // MARK: Cabecera
 
     func testConElTecladoAbiertoEnUnTelefonoLaCabeceraEsSoloElLogo() {

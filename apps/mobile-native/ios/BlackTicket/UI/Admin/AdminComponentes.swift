@@ -184,7 +184,13 @@ struct AdminTituloBarra: ViewModifier {
                 // Un solo sistema de títulos (ADM-12): a la izquierda, en mayúsculas y en la letra de la marca, igual
                 // que «Hoy» y que «Perfil». Solo las hojas con botones a los lados lo llevan al centro.
                 ToolbarItem(placement: centrado ? ToolbarItemPlacement.principal : ToolbarItemPlacement.topBarLeading) {
-                    texto
+                    // A la izquierda la barra de iOS 26 reparte el ancho que sobra y, con un texto que puede encogerse,
+                    // lo dejaba en un círculo («EV…»): se pide su ancho entero.
+                    if centrado {
+                        texto
+                    } else {
+                        texto.fixedSize(horizontal: true, vertical: false)
+                    }
                 }
             }
             .toolbarBackground(piel.fondo, for: .navigationBar)

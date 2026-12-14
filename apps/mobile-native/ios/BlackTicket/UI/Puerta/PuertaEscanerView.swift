@@ -131,7 +131,8 @@ struct PuertaEscanerView: View {
     }
 
     private func lienzo(_ disposicionDePantalla: Disposicion) -> some View {
-        ZStack {
+        let enVertical: Bool = disposicionDePantalla == .vertical
+        return ZStack {
             if sinCamara {
                 piel.fondo.ignoresSafeArea()
             } else {
@@ -151,12 +152,13 @@ struct PuertaEscanerView: View {
                     }
                 }
             #if DEBUG
-            .overlay(alignment: .top) {
-                // El campo vive arriba, bajo la cabecera: abajo lo tapa la barra de pestañas.
+            .overlay(alignment: enVertical ? Alignment.bottom : Alignment.top) {
+                // De pie, en el hueco libre sobre los controles (arriba se encimaba con el título del modo; la barra de
+                // pestañas ya no tapa nada). En iPad y acostado sigue arriba, bajo la cabecera.
                 if demoVisible {
                     campoDemo
                         .frame(maxWidth: 520)
-                        .padding(.top, 84)
+                        .padding(enVertical ? Edge.Set.bottom : Edge.Set.top, enVertical ? 100 : 84)
                         .padding(.horizontal, Esp.margen)
                 }
             }

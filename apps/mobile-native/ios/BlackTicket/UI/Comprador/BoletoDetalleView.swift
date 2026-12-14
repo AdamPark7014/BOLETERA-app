@@ -523,7 +523,7 @@ struct DatosDelBoleto: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "lock.fill").foregroundStyle(ColorModulo.oro)
-                Text("El código se genera en este teléfono. Una captura no sirve: caduca en \(RotatingTicketCode.rotationSeconds) segundos.")
+                Text("El código se genera en este \(TextosSalida.aparatoActual()). Una captura no sirve: caduca en \(RotatingTicketCode.rotationSeconds) segundos.")
                     .font(Tipografia.cifra(14, .regular))
                     .foregroundStyle(piel.tintaSuave)
                     .frame(maxWidth: .infinity, alignment: .leading)

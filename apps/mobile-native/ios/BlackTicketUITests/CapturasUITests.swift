@@ -187,10 +187,12 @@ final class CapturasUITests: XCTestCase {
         let apellido = app.textFields.element(boundBy: 1)
         let correo = campoConMarcador("tucorreo@ejemplo.com", respaldo: 2)
         let celular = campoConMarcador("222 123 4567", respaldo: 3)
-        let lleno = llenar(nombre, "Prueba")
-            && llenar(apellido, "Muestra")
-            && llenar(correo, "registro-prueba@ci.example.com")
-            && llenar(celular, "2221234567")
+        let lleno = llenarEncadenado([
+            (nombre, "Prueba"),
+            (apellido, "Muestra"),
+            (correo, "registro-prueba@ci.example.com"),
+            (celular, "2221234567")
+        ])
         if !lleno {
             omitir("crear-cuenta-paso2: no se pudieron llenar los cuatro campos del paso 1")
             volcar("sin-llenar-registro")
@@ -836,7 +838,7 @@ final class CapturasUITests: XCTestCase {
             guard tarjeta.waitForExistence(timeout: 6) else { continue }
             _ = desplazarHasta(tarjeta, maximo: 4)
             guard tocar(tarjeta) else { continue }
-            let qr = porEtiqueta("El código se genera en este teléfono")
+            let qr = porEtiqueta("El código se genera en este")
             let transferir = botonPorEtiqueta("Transferir")
             let reventa = botonPorEtiqueta("Poner en reventa")
             if buscar([qr, transferir, reventa], timeout: 12) != nil {
@@ -1091,7 +1093,10 @@ final class CapturasUITests: XCTestCase {
 
     /// Resultados de la búsqueda de la puerta + hojas de tres boletos distintos (sin pasar, ya entró, con nota).
     private func puertaBuscarResultados() {
-        let filas = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Pruebas. Código"))
+        // Cada fila lleva el identificador `puerta.buscar.resultado.<código>` (la etiqueta cuelga de un contenedor, no de
+        // un botón: buscar «Pruebas. Código» entre los botones nunca encuentra nada).
+        let filas = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "puerta.buscar.resultado."))
         guard filas.firstMatch.waitForExistence(timeout: 12) else {
             omitir("buscar-resultados: la búsqueda «pruebas» no devolvió boletos")
             volcar("sin-resultados-puerta")
@@ -1244,15 +1249,16 @@ final class CapturasUITests: XCTestCase {
             XCTFail("No apareció el campo de contraseña")
             return false
         }
-        // Con el teléfono acostado (o con el teclado en pantalla en algunos simuladores) el teclado del correo tapa la
-        // contraseña: se cierra antes de tocarla.
+        // Con el teléfono (o el iPad) acostado el teclado del correo tapa la contraseña: se pulsa la tecla «siguiente»,
+        // que pasa el foco a la contraseña sin tocar nada de la pantalla (la app la deja a la vista sobre el teclado).
+        // Si esa tecla no aparece, se cierra el teclado.
         if horizontal || !campoClave.isHittable {
-            cerrarTeclado()
+            if !pulsarSiguiente() { cerrarTeclado() }
             pausa(0.8)
         }
         // En un simulador recién creado el primer toque a veces no da foco: se repite (centro y borde izquierdo) hasta 5 veces.
-        var conFoco = false
-        for _ in 0..<5 {
+        var conFoco = tieneFoco(campoClave)
+        for _ in 0..<5 where !conFoco {
             tocar(campoClave)
             pausa(1.0)
             if tieneFoco(campoClave) { conFoco = true; break }
@@ -1424,6 +1430,29 @@ final class CapturasUITests: XCTestCase {
         return escrito
     }
 
+    /// Llena varios campos seguidos de un mismo formulario. El primero se trae a la vista y se toca; los demás reciben
+    /// el foco con la tecla «siguiente» del campo anterior (con el teclado abierto, el botón anclado y el teclado tapan
+    /// los campos de abajo: tocarlos no es fiable y la app los trae a la vista ella sola). Si la tecla no pasó el foco,
+    /// se cae al toque de siempre.
+    private func llenarEncadenado(_ campos: [(campo: XCUIElement, texto: String)]) -> Bool {
+        var escritos = 0
+        for (i, par) in campos.enumerated() {
+            guard par.campo.waitForExistence(timeout: 6) else { return false }
+            if i > 0 && tieneFoco(par.campo) {
+                par.campo.typeText(par.texto)
+            } else {
+                _ = desplazarHasta(par.campo, maximo: 5)
+                escribir(par.campo, par.texto)
+            }
+            guard tieneFoco(par.campo) || app.keyboards.count > 0 else { return false }
+            escritos += 1
+            if i < campos.count - 1 { pulsarSiguiente() }
+        }
+        cerrarTeclado()
+        pausa(0.5)
+        return escritos == campos.count
+    }
+
     // MARK: - Navegación
 
     /// Toca una pestaña por su título. La barra del comprador es la nativa (`tabBars`); las demás son botones con la
@@ -1435,6 +1464,8 @@ final class CapturasUITests: XCTestCase {
             guard let boton = pestana(titulo) else {
                 // En iPad, con la búsqueda activa la barra de pestañas se esconde: se sale de la búsqueda y se reintenta.
                 if intento == 0 { salirDeLaBusqueda() }
+                // Dentro de la ficha de un evento (o de un boleto) la barra se esconde a propósito: se vuelve atrás.
+                if intento == 1 { volver() }
                 continue
             }
             encontrada = true
@@ -1651,9 +1682,26 @@ final class CapturasUITests: XCTestCase {
         (elemento.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
     }
 
+    /// Pulsa la tecla «siguiente» del teclado (identificador `Next:`; en español la etiqueta sale en minúsculas). No
+    /// existe «Ir»/«Go» aquí a propósito: esa tecla ENVÍA el formulario (Entrar, Crear cuenta) y esta suite nunca lo hace.
+    @discardableResult
+    private func pulsarSiguiente() -> Bool {
+        guard app.keyboards.count > 0 else { return false }
+        let tecla = app.keyboards.buttons.matching(
+            NSPredicate(format: "identifier == %@ OR label IN[c] %@", "Next:", ["siguiente", "next"])).firstMatch
+        guard tecla.exists else { return false }
+        tecla.tap()
+        pausa(0.8)
+        return true
+    }
+
+    /// Cierra el teclado. Teclas que solo cierran o buscan (nunca «Ir»/«Go», que envía formularios); si no hay, un
+    /// gesto hacia abajo, y si el teclado sigue (iPhone acostado: el centro de la pantalla cae entre columnas), un
+    /// arrastre hacia abajo sobre la columna del formulario, que cierra el teclado «interactivamente».
     private func cerrarTeclado() {
         guard app.keyboards.count > 0 else { return }
-        for nombre in ["Return", "return", "Intro", "Listo", "Done", "Buscar", "Search", "Ir", "Go", "Siguiente"] {
+        for nombre in ["Return", "return", "Intro", "intro", "Listo", "listo", "Hecho", "hecho", "Done", "done",
+                       "Buscar", "buscar", "Search", "search"] {
             let tecla = app.keyboards.buttons[nombre]
             if tecla.exists {
                 tecla.tap()
@@ -1663,6 +1711,12 @@ final class CapturasUITests: XCTestCase {
         }
         app.swipeDown()
         pausa(0.8)
+        if app.keyboards.count > 0 {
+            let desde = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.2))
+            let hasta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.98))
+            desde.press(forDuration: 0.05, thenDragTo: hasta)
+            pausa(0.8)
+        }
     }
 
     // MARK: - Desplazamiento
@@ -1693,6 +1747,22 @@ final class CapturasUITests: XCTestCase {
             deslizarAbajo(0.7)
             pausa(0.4)
         }
+    }
+
+    /// Trae a la vista un elemento que existe pero quedó fuera de la pantalla: el sentido del gesto lo da dónde está
+    /// (arriba del borde visible → la lista baja; si no, sube). Devuelve si quedó tocable.
+    private func traerAVista(_ elemento: XCUIElement, maximo: Int = 8) -> Bool {
+        let alto = app.windows.firstMatch.frame.height
+        for _ in 0..<maximo {
+            if elemento.exists && elemento.isHittable { return true }
+            if elemento.frame.midY < alto * 0.25 {
+                deslizarAbajo(0.40)
+            } else {
+                deslizarArriba(0.40)
+            }
+            pausa(0.6)
+        }
+        return elemento.exists && elemento.isHittable
     }
 
     /// Desliza hasta que el elemento exista y se pueda tocar (primero hacia abajo en la pantalla; si se pasó, hacia
@@ -1767,7 +1837,23 @@ final class CapturasUITests: XCTestCase {
         if elemento.isHittable {
             elemento.tap()
         } else {
+            // Una fila que existe en la lista pero quedó fuera de la pantalla (arriba o abajo) no se toca «a ciegas»:
+            // se desplaza hasta traerla a la vista.
+            let ventana = app.windows.firstMatch.frame
+            let marco = elemento.frame
+            if marco.height > 0, marco.midY < 0 || marco.midY > ventana.height {
+                if traerAVista(elemento) {
+                    elemento.tap()
+                    return true
+                }
+            }
             if tapadoPorLaBarra(elemento) {
+                // La app ya no deja que la barra tape contenido (el contenido termina sobre ella): un elemento en esa
+                // franja está recortado, más abajo del borde visible. Primero se desplaza hasta traerlo a la vista.
+                if traerAVista(elemento) {
+                    elemento.tap()
+                    return true
+                }
                 // Si solo una parte queda bajo la barra, se toca la parte que sí se ve (nunca el centro: caería en la barra).
                 guard let punto = puntoVisibleSobreLaBarra(elemento) else {
                     omitir("NO SE PUDO TOCAR «\(elemento.label)»: queda tapado por la barra de pestañas (defecto de la app)")

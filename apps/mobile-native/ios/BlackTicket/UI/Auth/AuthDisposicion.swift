@@ -93,6 +93,13 @@ enum AuthDisposicion {
         borde == .reposo ? 1 : 2
     }
 
+    /// Dónde queda el campo enfocado dentro del área visible de la columna del formulario. En un teléfono acostado el teclado
+    /// y el botón «Entrar» anclado dejan unos 130 pt: el campo se pega ARRIBA (campo, etiqueta y error caben); en el resto
+    /// se centra.
+    static func ancla(forma: FormaAuth) -> UnitPoint {
+        forma == .telefonoAcostado ? .top : .center
+    }
+
     /// El gris del marcador, aclarado lo justo para llegar a 4.5:1 sobre el fondo del campo.
     static func marcadorLegible(sobre fondo: UInt32) -> UInt32 {
         colorLegible(base: marcadorBase, sobre: fondo, minimo: contrasteMarcador)

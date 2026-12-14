@@ -238,7 +238,9 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
             FondoAcceso()
             ScrollViewReader { (proxy: ScrollViewProxy) in
                 disposicion(forma: forma, cabecera: cabecera)
-                    .environment(\.centrarCampo, { (campo: AuthCampo) in centrar(campo, con: proxy) })
+                    .environment(\.centrarCampo, { (campo: AuthCampo) in
+                        centrar(campo, con: proxy, ancla: AuthDisposicion.ancla(forma: forma))
+                    })
             }
         }
         // La ventana se mide SIN el teclado: que se abra no cambia el acomodo (un iPad acostado no pasa a «teléfono»).
@@ -254,10 +256,10 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         .siguiendoTeclado($teclado)
     }
 
-    private func centrar(_ campo: AuthCampo, con proxy: ScrollViewProxy) {
+    private func centrar(_ campo: AuthCampo, con proxy: ScrollViewProxy, ancla: UnitPoint) {
         DispatchQueue.main.asyncAfter(deadline: .now() + AuthDisposicion.esperaCentrado) {
             withAnimation(.easeOut(duration: 0.2)) {
-                proxy.scrollTo(campo, anchor: .center)
+                proxy.scrollTo(campo, anchor: ancla)
             }
         }
     }

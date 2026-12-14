@@ -413,6 +413,8 @@ struct BarraPestanas: View {
                         Image(systemName: item.icono)
                             .font(.system(size: tamanoIcono, weight: .semibold))
                             .foregroundStyle(item.color)
+                            // Alto fijo: cada símbolo mide distinto y, sin él, las etiquetas quedaban a distinta altura.
+                            .frame(height: tamanoIcono + 4)
                         Text(item.titulo)
                             .font(Tipografia.texto(tamanoTexto, activo ? .bold : .medium))
                             .foregroundStyle(activo ? piel.tinta : piel.tintaSuave)
