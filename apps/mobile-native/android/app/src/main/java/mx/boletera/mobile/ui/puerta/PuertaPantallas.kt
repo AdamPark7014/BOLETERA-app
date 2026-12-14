@@ -167,6 +167,8 @@ internal fun VeredictoPuerta(
             val altoHoja = maxHeight * alturaFraccion
             val medidas = ReglasVeredicto.medidas(maxWidth.value, altoHoja.value, palabraGrande(v.resultado))
             ConLetraAcotada(ReglasVeredicto.LETRA_TOPE) {
+                // «Toca para cerrar» va FIJO al pie de la hoja y lo demás se desplaza encima: con el teléfono a 1x vertical,
+                // acostado o con letra grande, la pista nunca queda fuera de pantalla ni reducida a una raya (PU-G1).
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -174,24 +176,34 @@ internal fun VeredictoPuerta(
                         .background(color, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                         .clickable(role = Role.Button, onClickLabel = "Cerrar") { onCerrar(v.id) }
                         .navigationBarsPadding()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 16.dp, bottom = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
                 ) {
-                    Column(
-                        Modifier.widthIn(max = medidas.anchoTextoDp.dp).fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        when (val r = v.resultado) {
-                            is ResultadoPuerta.Pase -> ContenidoDePase(r, medidas, conIcono = altoHoja >= 380.dp)
-                            is ResultadoPuerta.Rechazo -> ContenidoDeRechazo(r, medidas, conIcono = altoHoja >= 380.dp)
-                            is ResultadoPuerta.Aviso -> ContenidoDeAviso(r, medidas, conIcono = altoHoja >= 380.dp)
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Column(
+                            Modifier
+                                .widthIn(max = medidas.anchoTextoDp.dp)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            when (val r = v.resultado) {
+                                is ResultadoPuerta.Pase -> ContenidoDePase(r, medidas, conIcono = altoHoja >= 380.dp)
+                                is ResultadoPuerta.Rechazo -> ContenidoDeRechazo(r, medidas, conIcono = altoHoja >= 380.dp)
+                                is ResultadoPuerta.Aviso -> ContenidoDeAviso(r, medidas, conIcono = altoHoja >= 380.dp)
+                            }
                         }
-                        Spacer(Modifier.height(14.dp))
-                        // La hoja se cierra con un toque en cualquier parte, también el pase y el aviso (que se cierran solos).
-                        Texto("Toca para cerrar", color = Color.White.copy(alpha = 0.92f), tamano = 18.sp, peso = FontWeight.SemiBold, alineacion = TextAlign.Center)
                     }
+                    // La hoja se cierra con un toque en cualquier parte, también el pase y el aviso (que se cierran solos).
+                    Texto(
+                        "Toca para cerrar",
+                        color = Color.White.copy(alpha = 0.92f),
+                        tamano = 18.sp,
+                        peso = FontWeight.SemiBold,
+                        alineacion = TextAlign.Center,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
         }

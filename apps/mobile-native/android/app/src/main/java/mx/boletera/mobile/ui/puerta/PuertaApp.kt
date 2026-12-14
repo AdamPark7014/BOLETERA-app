@@ -155,6 +155,8 @@ fun PuertaApp(
             Row(Modifier.padding(pad).fillMaxSize()) {
                 if (mostrarNavegacion && usarRiel) {
                     RielPuerta(pestana) { pestanaNombre = it.name }
+                    // Borde del riel: fondo sólido y un filete, también sobre la cámara (PU-B1).
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(piel.borde))
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     val rol = session.userRole()

@@ -27,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -86,6 +87,7 @@ import mx.boletera.mobile.ui.taquilla.AjustesDeEquipo
 import mx.boletera.mobile.ui.taquilla.AlturaBoton
 import mx.boletera.mobile.ui.taquilla.BotonContorno
 import mx.boletera.mobile.ui.taquilla.BotonGrande
+import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.taquilla.Disposicion
 import mx.boletera.mobile.ui.taquilla.Monto
 import mx.boletera.mobile.ui.taquilla.Pastilla
@@ -155,6 +157,9 @@ internal fun EscanerScreen(
         TonoVeredicto.AMBAR -> Color(0xFFFFB347)
         null -> Color.White
     }
+    // Con riel (tableta, teléfono acostado) no hay barra de abajo que reparta los insets: la pila de controles y el aviso
+    // los respetan ellos mismos, o la barra de tareas de una tableta los tapa (PU-B1) y la de gestos choca con el aviso.
+    val conRiel = usaRielEquipo(disp.anchoDp, disp.altoDp) || disp.apaisado
     // Solo en la versión de pruebas: una pulsación larga sobre la ayuda muestra el campo de códigos de demostración.
     var demo by rememberSaveable { mutableStateOf(false) }
     var libre by remember { mutableStateOf(Rect.Zero) }
@@ -171,6 +176,7 @@ internal fun EscanerScreen(
             onLectura = vm::leido,
             onLinternaDisponible = { tieneLinterna = it },
             modifier = Modifier.fillMaxSize(),
+            comoTextura = conRiel,
         )
         MarcoDeLectura(color = color, libre = libre.translate(-origen.x, -origen.y), modifier = Modifier.fillMaxSize())
 
@@ -204,7 +210,7 @@ internal fun EscanerScreen(
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))) { cabecera() }
                     Box(
-                        Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { libre = it.boundsInWindow() },
+                        Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().onGloballyPositioned { libre = it.boundsInWindow() },
                         content = centro,
                     )
                 }
@@ -233,6 +239,7 @@ internal fun EscanerScreen(
                     Modifier
                         .fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+                        .then(if (conRiel) Modifier.navigationBarsPadding() else Modifier)
                         .padding(horizontal = 16.dp)
                         .padding(top = 8.dp, bottom = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -470,13 +477,21 @@ private fun CamaraQr(
     onLectura: (String) -> Unit,
     onLinternaDisponible: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Con riel lateral (tableta, teléfono acostado) la vista de la cámara va como textura y recortada a su caja: con
+     * la superficie «de rendimiento» la imagen se desbordaba bajo el riel y su fondo quedaba en blanco de cámara (PU-B1).
+     */
+    comoTextura: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val dueno = LocalLifecycleOwner.current
     val alLeer by rememberUpdatedState(onLectura)
     val alSaberLinterna by rememberUpdatedState(onLinternaDisponible)
-    val vista = remember {
+    val vista = remember(comoTextura) {
         PreviewView(ctx).apply {
+            if (comoTextura) implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            clipToOutline = true
+            clipChildren = true
             scaleType = PreviewView.ScaleType.FILL_CENTER
             keepScreenOn = true // en la puerta la pantalla no se apaga mientras se escanea
         }
@@ -523,7 +538,7 @@ private fun CamaraQr(
         camara?.cameraControl?.enableTorch(linterna)
     }
 
-    AndroidView(factory = { vista }, modifier = modifier)
+    AndroidView(factory = { vista }, modifier = modifier.clipToBounds())
 }
 
 /** Cada cuadro de la cámara pasa por ML Kit; la primera lectura con texto se manda a la puerta. */

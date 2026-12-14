@@ -301,7 +301,8 @@ class ReglasPuertaTest {
 
     @Test
     fun laHojaCubreMasConLetraGrandeOAcostado() {
-        assertEquals(0.66f, ReglasVeredicto.fraccionDeAlto(apaisado = false, fontScale = 1.0f), 0.001f)
+        // 0.66 → 0.80 (PU-G1): a 1x vertical la hoja se cortaba y la pista «Toca para cerrar» quedaba fuera.
+        assertEquals(0.80f, ReglasVeredicto.fraccionDeAlto(apaisado = false, fontScale = 1.0f), 0.001f)
         assertEquals(0.86f, ReglasVeredicto.fraccionDeAlto(apaisado = false, fontScale = 2.0f), 0.001f)
         assertEquals(0.92f, ReglasVeredicto.fraccionDeAlto(apaisado = true, fontScale = 1.0f), 0.001f)
     }

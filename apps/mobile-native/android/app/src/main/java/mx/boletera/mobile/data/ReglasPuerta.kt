@@ -233,11 +233,15 @@ object ReglasVeredicto {
         )
     }
 
-    /** Qué parte del alto cubre la hoja: más con letra grande o en horizontal, para que la instrucción no se corte. */
+    /**
+     * Qué parte del alto cubre la hoja: más con letra grande o en horizontal, para que la instrucción no se corte.
+     * A 1x vertical subió de 0.66 a 0.80: con 0.66 el rechazo «YA / ENTRÓ» y el aviso quedaban cortados y la pista
+     * «Toca para cerrar» fuera de pantalla (capataz r3, PU-G1).
+     */
     fun fraccionDeAlto(apaisado: Boolean, fontScale: Float): Float = when {
         apaisado -> 0.92f
         fontScale >= 1.3f -> 0.86f
-        else -> 0.66f
+        else -> 0.80f
     }
 }
 
