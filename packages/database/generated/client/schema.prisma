@@ -2008,6 +2008,7 @@ model SeasonPass {
 
   events    SeasonPassEvent[]
   purchases SeasonPassPurchase[]
+  checkouts SeasonPassCheckout[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2043,6 +2044,34 @@ model SeasonPassPurchase {
 
   @@index([seasonPassId])
   @@index([buyerEmail])
+  @@index([seasonPassId, status])
+}
+
+/// Compra de abono en línea por el comprador con sesión. Cobra por el mismo camino que las órdenes
+/// (intent, IPN y confirmación demo); al pagarse crea el `SeasonPassPurchase` y ocupa el cupo.
+model SeasonPassCheckout {
+  id             String        @id @default(cuid())
+  publicId       String        @unique
+  organizationId String
+  seasonPassId   String
+  seasonPass     SeasonPass    @relation(fields: [seasonPassId], references: [id], onDelete: Cascade)
+  userId         String
+  status         OrderStatus   @default(PENDING)
+  quantity       Int           @default(1)
+  amount         Decimal       @db.Decimal(12, 2)
+  currency       Currency      @default(MXN)
+  paymentMethod  PaymentMethod @default(CARD)
+  buyerEmail     String        @db.VarChar(255)
+  buyerName      String
+  paymentId      String?
+  purchaseId     String?       @unique
+  expiresAt      DateTime
+  completedAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([organizationId, status, createdAt])
+  @@index([userId, status])
   @@index([seasonPassId, status])
 }
 

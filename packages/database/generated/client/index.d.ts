@@ -313,6 +313,12 @@ export type SeasonPassEvent = $Result.DefaultSelection<Prisma.$SeasonPassEventPa
  */
 export type SeasonPassPurchase = $Result.DefaultSelection<Prisma.$SeasonPassPurchasePayload>
 /**
+ * Model SeasonPassCheckout
+ * Compra de abono en línea por el comprador con sesión. Cobra por el mismo camino que las órdenes
+ * (intent, IPN y confirmación demo); al pagarse crea el `SeasonPassPurchase` y ocupa el cupo.
+ */
+export type SeasonPassCheckout = $Result.DefaultSelection<Prisma.$SeasonPassCheckoutPayload>
+/**
  * Model OrgInvitation
  * Invitación explícita a un rol con privilegios dentro de una organización.
  * El SSO autentica; la elevación de rol SOLO ocurre contra una invitación viva.
@@ -1688,6 +1694,16 @@ export class PrismaClient<
   get seasonPassPurchase(): Prisma.SeasonPassPurchaseDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.seasonPassCheckout`: Exposes CRUD operations for the **SeasonPassCheckout** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more SeasonPassCheckouts
+    * const seasonPassCheckouts = await prisma.seasonPassCheckout.findMany()
+    * ```
+    */
+  get seasonPassCheckout(): Prisma.SeasonPassCheckoutDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.orgInvitation`: Exposes CRUD operations for the **OrgInvitation** model.
     * Example usage:
     * ```ts
@@ -2293,6 +2309,7 @@ export namespace Prisma {
     SeasonPass: 'SeasonPass',
     SeasonPassEvent: 'SeasonPassEvent',
     SeasonPassPurchase: 'SeasonPassPurchase',
+    SeasonPassCheckout: 'SeasonPassCheckout',
     OrgInvitation: 'OrgInvitation',
     EventDisclosure: 'EventDisclosure',
     MembershipPlan: 'MembershipPlan',
@@ -2322,7 +2339,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess"
+      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -6470,6 +6487,80 @@ export namespace Prisma {
           }
         }
       }
+      SeasonPassCheckout: {
+        payload: Prisma.$SeasonPassCheckoutPayload<ExtArgs>
+        fields: Prisma.SeasonPassCheckoutFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.SeasonPassCheckoutFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.SeasonPassCheckoutFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload>
+          }
+          findFirst: {
+            args: Prisma.SeasonPassCheckoutFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.SeasonPassCheckoutFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload>
+          }
+          findMany: {
+            args: Prisma.SeasonPassCheckoutFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload>[]
+          }
+          create: {
+            args: Prisma.SeasonPassCheckoutCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload>
+          }
+          createMany: {
+            args: Prisma.SeasonPassCheckoutCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.SeasonPassCheckoutCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload>[]
+          }
+          delete: {
+            args: Prisma.SeasonPassCheckoutDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload>
+          }
+          update: {
+            args: Prisma.SeasonPassCheckoutUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload>
+          }
+          deleteMany: {
+            args: Prisma.SeasonPassCheckoutDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.SeasonPassCheckoutUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.SeasonPassCheckoutUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload>[]
+          }
+          upsert: {
+            args: Prisma.SeasonPassCheckoutUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SeasonPassCheckoutPayload>
+          }
+          aggregate: {
+            args: Prisma.SeasonPassCheckoutAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateSeasonPassCheckout>
+          }
+          groupBy: {
+            args: Prisma.SeasonPassCheckoutGroupByArgs<ExtArgs>
+            result: $Utils.Optional<SeasonPassCheckoutGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.SeasonPassCheckoutCountArgs<ExtArgs>
+            result: $Utils.Optional<SeasonPassCheckoutCountAggregateOutputType> | number
+          }
+        }
+      }
       OrgInvitation: {
         payload: Prisma.$OrgInvitationPayload<ExtArgs>
         fields: Prisma.OrgInvitationFieldRefs
@@ -7436,6 +7527,7 @@ export namespace Prisma {
     seasonPass?: SeasonPassOmit
     seasonPassEvent?: SeasonPassEventOmit
     seasonPassPurchase?: SeasonPassPurchaseOmit
+    seasonPassCheckout?: SeasonPassCheckoutOmit
     orgInvitation?: OrgInvitationOmit
     eventDisclosure?: EventDisclosureOmit
     membershipPlan?: MembershipPlanOmit
@@ -8693,11 +8785,13 @@ export namespace Prisma {
   export type SeasonPassCountOutputType = {
     events: number
     purchases: number
+    checkouts: number
   }
 
   export type SeasonPassCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     events?: boolean | SeasonPassCountOutputTypeCountEventsArgs
     purchases?: boolean | SeasonPassCountOutputTypeCountPurchasesArgs
+    checkouts?: boolean | SeasonPassCountOutputTypeCountCheckoutsArgs
   }
 
   // Custom InputTypes
@@ -8723,6 +8817,13 @@ export namespace Prisma {
    */
   export type SeasonPassCountOutputTypeCountPurchasesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: SeasonPassPurchaseWhereInput
+  }
+
+  /**
+   * SeasonPassCountOutputType without action
+   */
+  export type SeasonPassCountOutputTypeCountCheckoutsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SeasonPassCheckoutWhereInput
   }
 
 
@@ -74660,6 +74761,7 @@ export namespace Prisma {
     venue?: boolean | SeasonPass$venueArgs<ExtArgs>
     events?: boolean | SeasonPass$eventsArgs<ExtArgs>
     purchases?: boolean | SeasonPass$purchasesArgs<ExtArgs>
+    checkouts?: boolean | SeasonPass$checkoutsArgs<ExtArgs>
     _count?: boolean | SeasonPassCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["seasonPass"]>
 
@@ -74733,6 +74835,7 @@ export namespace Prisma {
     venue?: boolean | SeasonPass$venueArgs<ExtArgs>
     events?: boolean | SeasonPass$eventsArgs<ExtArgs>
     purchases?: boolean | SeasonPass$purchasesArgs<ExtArgs>
+    checkouts?: boolean | SeasonPass$checkoutsArgs<ExtArgs>
     _count?: boolean | SeasonPassCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type SeasonPassIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -74751,6 +74854,7 @@ export namespace Prisma {
       venue: Prisma.$VenuePayload<ExtArgs> | null
       events: Prisma.$SeasonPassEventPayload<ExtArgs>[]
       purchases: Prisma.$SeasonPassPurchasePayload<ExtArgs>[]
+      checkouts: Prisma.$SeasonPassCheckoutPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -75168,6 +75272,7 @@ export namespace Prisma {
     venue<T extends SeasonPass$venueArgs<ExtArgs> = {}>(args?: Subset<T, SeasonPass$venueArgs<ExtArgs>>): Prisma__VenueClient<$Result.GetResult<Prisma.$VenuePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     events<T extends SeasonPass$eventsArgs<ExtArgs> = {}>(args?: Subset<T, SeasonPass$eventsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SeasonPassEventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     purchases<T extends SeasonPass$purchasesArgs<ExtArgs> = {}>(args?: Subset<T, SeasonPass$purchasesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SeasonPassPurchasePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    checkouts<T extends SeasonPass$checkoutsArgs<ExtArgs> = {}>(args?: Subset<T, SeasonPass$checkoutsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -75674,6 +75779,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: SeasonPassPurchaseScalarFieldEnum | SeasonPassPurchaseScalarFieldEnum[]
+  }
+
+  /**
+   * SeasonPass.checkouts
+   */
+  export type SeasonPass$checkoutsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
+    where?: SeasonPassCheckoutWhereInput
+    orderBy?: SeasonPassCheckoutOrderByWithRelationInput | SeasonPassCheckoutOrderByWithRelationInput[]
+    cursor?: SeasonPassCheckoutWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: SeasonPassCheckoutScalarFieldEnum | SeasonPassCheckoutScalarFieldEnum[]
   }
 
   /**
@@ -77893,6 +78022,1271 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: SeasonPassPurchaseInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model SeasonPassCheckout
+   */
+
+  export type AggregateSeasonPassCheckout = {
+    _count: SeasonPassCheckoutCountAggregateOutputType | null
+    _avg: SeasonPassCheckoutAvgAggregateOutputType | null
+    _sum: SeasonPassCheckoutSumAggregateOutputType | null
+    _min: SeasonPassCheckoutMinAggregateOutputType | null
+    _max: SeasonPassCheckoutMaxAggregateOutputType | null
+  }
+
+  export type SeasonPassCheckoutAvgAggregateOutputType = {
+    quantity: number | null
+    amount: Decimal | null
+  }
+
+  export type SeasonPassCheckoutSumAggregateOutputType = {
+    quantity: number | null
+    amount: Decimal | null
+  }
+
+  export type SeasonPassCheckoutMinAggregateOutputType = {
+    id: string | null
+    publicId: string | null
+    organizationId: string | null
+    seasonPassId: string | null
+    userId: string | null
+    status: $Enums.OrderStatus | null
+    quantity: number | null
+    amount: Decimal | null
+    currency: $Enums.Currency | null
+    paymentMethod: $Enums.PaymentMethod | null
+    buyerEmail: string | null
+    buyerName: string | null
+    paymentId: string | null
+    purchaseId: string | null
+    expiresAt: Date | null
+    completedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type SeasonPassCheckoutMaxAggregateOutputType = {
+    id: string | null
+    publicId: string | null
+    organizationId: string | null
+    seasonPassId: string | null
+    userId: string | null
+    status: $Enums.OrderStatus | null
+    quantity: number | null
+    amount: Decimal | null
+    currency: $Enums.Currency | null
+    paymentMethod: $Enums.PaymentMethod | null
+    buyerEmail: string | null
+    buyerName: string | null
+    paymentId: string | null
+    purchaseId: string | null
+    expiresAt: Date | null
+    completedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type SeasonPassCheckoutCountAggregateOutputType = {
+    id: number
+    publicId: number
+    organizationId: number
+    seasonPassId: number
+    userId: number
+    status: number
+    quantity: number
+    amount: number
+    currency: number
+    paymentMethod: number
+    buyerEmail: number
+    buyerName: number
+    paymentId: number
+    purchaseId: number
+    expiresAt: number
+    completedAt: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type SeasonPassCheckoutAvgAggregateInputType = {
+    quantity?: true
+    amount?: true
+  }
+
+  export type SeasonPassCheckoutSumAggregateInputType = {
+    quantity?: true
+    amount?: true
+  }
+
+  export type SeasonPassCheckoutMinAggregateInputType = {
+    id?: true
+    publicId?: true
+    organizationId?: true
+    seasonPassId?: true
+    userId?: true
+    status?: true
+    quantity?: true
+    amount?: true
+    currency?: true
+    paymentMethod?: true
+    buyerEmail?: true
+    buyerName?: true
+    paymentId?: true
+    purchaseId?: true
+    expiresAt?: true
+    completedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type SeasonPassCheckoutMaxAggregateInputType = {
+    id?: true
+    publicId?: true
+    organizationId?: true
+    seasonPassId?: true
+    userId?: true
+    status?: true
+    quantity?: true
+    amount?: true
+    currency?: true
+    paymentMethod?: true
+    buyerEmail?: true
+    buyerName?: true
+    paymentId?: true
+    purchaseId?: true
+    expiresAt?: true
+    completedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type SeasonPassCheckoutCountAggregateInputType = {
+    id?: true
+    publicId?: true
+    organizationId?: true
+    seasonPassId?: true
+    userId?: true
+    status?: true
+    quantity?: true
+    amount?: true
+    currency?: true
+    paymentMethod?: true
+    buyerEmail?: true
+    buyerName?: true
+    paymentId?: true
+    purchaseId?: true
+    expiresAt?: true
+    completedAt?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type SeasonPassCheckoutAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SeasonPassCheckout to aggregate.
+     */
+    where?: SeasonPassCheckoutWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SeasonPassCheckouts to fetch.
+     */
+    orderBy?: SeasonPassCheckoutOrderByWithRelationInput | SeasonPassCheckoutOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: SeasonPassCheckoutWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SeasonPassCheckouts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SeasonPassCheckouts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned SeasonPassCheckouts
+    **/
+    _count?: true | SeasonPassCheckoutCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: SeasonPassCheckoutAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: SeasonPassCheckoutSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: SeasonPassCheckoutMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: SeasonPassCheckoutMaxAggregateInputType
+  }
+
+  export type GetSeasonPassCheckoutAggregateType<T extends SeasonPassCheckoutAggregateArgs> = {
+        [P in keyof T & keyof AggregateSeasonPassCheckout]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateSeasonPassCheckout[P]>
+      : GetScalarType<T[P], AggregateSeasonPassCheckout[P]>
+  }
+
+
+
+
+  export type SeasonPassCheckoutGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SeasonPassCheckoutWhereInput
+    orderBy?: SeasonPassCheckoutOrderByWithAggregationInput | SeasonPassCheckoutOrderByWithAggregationInput[]
+    by: SeasonPassCheckoutScalarFieldEnum[] | SeasonPassCheckoutScalarFieldEnum
+    having?: SeasonPassCheckoutScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: SeasonPassCheckoutCountAggregateInputType | true
+    _avg?: SeasonPassCheckoutAvgAggregateInputType
+    _sum?: SeasonPassCheckoutSumAggregateInputType
+    _min?: SeasonPassCheckoutMinAggregateInputType
+    _max?: SeasonPassCheckoutMaxAggregateInputType
+  }
+
+  export type SeasonPassCheckoutGroupByOutputType = {
+    id: string
+    publicId: string
+    organizationId: string
+    seasonPassId: string
+    userId: string
+    status: $Enums.OrderStatus
+    quantity: number
+    amount: Decimal
+    currency: $Enums.Currency
+    paymentMethod: $Enums.PaymentMethod
+    buyerEmail: string
+    buyerName: string
+    paymentId: string | null
+    purchaseId: string | null
+    expiresAt: Date
+    completedAt: Date | null
+    createdAt: Date
+    updatedAt: Date
+    _count: SeasonPassCheckoutCountAggregateOutputType | null
+    _avg: SeasonPassCheckoutAvgAggregateOutputType | null
+    _sum: SeasonPassCheckoutSumAggregateOutputType | null
+    _min: SeasonPassCheckoutMinAggregateOutputType | null
+    _max: SeasonPassCheckoutMaxAggregateOutputType | null
+  }
+
+  type GetSeasonPassCheckoutGroupByPayload<T extends SeasonPassCheckoutGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<SeasonPassCheckoutGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof SeasonPassCheckoutGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], SeasonPassCheckoutGroupByOutputType[P]>
+            : GetScalarType<T[P], SeasonPassCheckoutGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type SeasonPassCheckoutSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    publicId?: boolean
+    organizationId?: boolean
+    seasonPassId?: boolean
+    userId?: boolean
+    status?: boolean
+    quantity?: boolean
+    amount?: boolean
+    currency?: boolean
+    paymentMethod?: boolean
+    buyerEmail?: boolean
+    buyerName?: boolean
+    paymentId?: boolean
+    purchaseId?: boolean
+    expiresAt?: boolean
+    completedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    seasonPass?: boolean | SeasonPassDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["seasonPassCheckout"]>
+
+  export type SeasonPassCheckoutSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    publicId?: boolean
+    organizationId?: boolean
+    seasonPassId?: boolean
+    userId?: boolean
+    status?: boolean
+    quantity?: boolean
+    amount?: boolean
+    currency?: boolean
+    paymentMethod?: boolean
+    buyerEmail?: boolean
+    buyerName?: boolean
+    paymentId?: boolean
+    purchaseId?: boolean
+    expiresAt?: boolean
+    completedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    seasonPass?: boolean | SeasonPassDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["seasonPassCheckout"]>
+
+  export type SeasonPassCheckoutSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    publicId?: boolean
+    organizationId?: boolean
+    seasonPassId?: boolean
+    userId?: boolean
+    status?: boolean
+    quantity?: boolean
+    amount?: boolean
+    currency?: boolean
+    paymentMethod?: boolean
+    buyerEmail?: boolean
+    buyerName?: boolean
+    paymentId?: boolean
+    purchaseId?: boolean
+    expiresAt?: boolean
+    completedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    seasonPass?: boolean | SeasonPassDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["seasonPassCheckout"]>
+
+  export type SeasonPassCheckoutSelectScalar = {
+    id?: boolean
+    publicId?: boolean
+    organizationId?: boolean
+    seasonPassId?: boolean
+    userId?: boolean
+    status?: boolean
+    quantity?: boolean
+    amount?: boolean
+    currency?: boolean
+    paymentMethod?: boolean
+    buyerEmail?: boolean
+    buyerName?: boolean
+    paymentId?: boolean
+    purchaseId?: boolean
+    expiresAt?: boolean
+    completedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type SeasonPassCheckoutOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "publicId" | "organizationId" | "seasonPassId" | "userId" | "status" | "quantity" | "amount" | "currency" | "paymentMethod" | "buyerEmail" | "buyerName" | "paymentId" | "purchaseId" | "expiresAt" | "completedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["seasonPassCheckout"]>
+  export type SeasonPassCheckoutInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    seasonPass?: boolean | SeasonPassDefaultArgs<ExtArgs>
+  }
+  export type SeasonPassCheckoutIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    seasonPass?: boolean | SeasonPassDefaultArgs<ExtArgs>
+  }
+  export type SeasonPassCheckoutIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    seasonPass?: boolean | SeasonPassDefaultArgs<ExtArgs>
+  }
+
+  export type $SeasonPassCheckoutPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "SeasonPassCheckout"
+    objects: {
+      seasonPass: Prisma.$SeasonPassPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      publicId: string
+      organizationId: string
+      seasonPassId: string
+      userId: string
+      status: $Enums.OrderStatus
+      quantity: number
+      amount: Prisma.Decimal
+      currency: $Enums.Currency
+      paymentMethod: $Enums.PaymentMethod
+      buyerEmail: string
+      buyerName: string
+      paymentId: string | null
+      purchaseId: string | null
+      expiresAt: Date
+      completedAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["seasonPassCheckout"]>
+    composites: {}
+  }
+
+  type SeasonPassCheckoutGetPayload<S extends boolean | null | undefined | SeasonPassCheckoutDefaultArgs> = $Result.GetResult<Prisma.$SeasonPassCheckoutPayload, S>
+
+  type SeasonPassCheckoutCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<SeasonPassCheckoutFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: SeasonPassCheckoutCountAggregateInputType | true
+    }
+
+  export interface SeasonPassCheckoutDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['SeasonPassCheckout'], meta: { name: 'SeasonPassCheckout' } }
+    /**
+     * Find zero or one SeasonPassCheckout that matches the filter.
+     * @param {SeasonPassCheckoutFindUniqueArgs} args - Arguments to find a SeasonPassCheckout
+     * @example
+     * // Get one SeasonPassCheckout
+     * const seasonPassCheckout = await prisma.seasonPassCheckout.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends SeasonPassCheckoutFindUniqueArgs>(args: SelectSubset<T, SeasonPassCheckoutFindUniqueArgs<ExtArgs>>): Prisma__SeasonPassCheckoutClient<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one SeasonPassCheckout that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {SeasonPassCheckoutFindUniqueOrThrowArgs} args - Arguments to find a SeasonPassCheckout
+     * @example
+     * // Get one SeasonPassCheckout
+     * const seasonPassCheckout = await prisma.seasonPassCheckout.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends SeasonPassCheckoutFindUniqueOrThrowArgs>(args: SelectSubset<T, SeasonPassCheckoutFindUniqueOrThrowArgs<ExtArgs>>): Prisma__SeasonPassCheckoutClient<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SeasonPassCheckout that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SeasonPassCheckoutFindFirstArgs} args - Arguments to find a SeasonPassCheckout
+     * @example
+     * // Get one SeasonPassCheckout
+     * const seasonPassCheckout = await prisma.seasonPassCheckout.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends SeasonPassCheckoutFindFirstArgs>(args?: SelectSubset<T, SeasonPassCheckoutFindFirstArgs<ExtArgs>>): Prisma__SeasonPassCheckoutClient<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SeasonPassCheckout that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SeasonPassCheckoutFindFirstOrThrowArgs} args - Arguments to find a SeasonPassCheckout
+     * @example
+     * // Get one SeasonPassCheckout
+     * const seasonPassCheckout = await prisma.seasonPassCheckout.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends SeasonPassCheckoutFindFirstOrThrowArgs>(args?: SelectSubset<T, SeasonPassCheckoutFindFirstOrThrowArgs<ExtArgs>>): Prisma__SeasonPassCheckoutClient<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more SeasonPassCheckouts that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SeasonPassCheckoutFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all SeasonPassCheckouts
+     * const seasonPassCheckouts = await prisma.seasonPassCheckout.findMany()
+     * 
+     * // Get first 10 SeasonPassCheckouts
+     * const seasonPassCheckouts = await prisma.seasonPassCheckout.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const seasonPassCheckoutWithIdOnly = await prisma.seasonPassCheckout.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends SeasonPassCheckoutFindManyArgs>(args?: SelectSubset<T, SeasonPassCheckoutFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a SeasonPassCheckout.
+     * @param {SeasonPassCheckoutCreateArgs} args - Arguments to create a SeasonPassCheckout.
+     * @example
+     * // Create one SeasonPassCheckout
+     * const SeasonPassCheckout = await prisma.seasonPassCheckout.create({
+     *   data: {
+     *     // ... data to create a SeasonPassCheckout
+     *   }
+     * })
+     * 
+     */
+    create<T extends SeasonPassCheckoutCreateArgs>(args: SelectSubset<T, SeasonPassCheckoutCreateArgs<ExtArgs>>): Prisma__SeasonPassCheckoutClient<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many SeasonPassCheckouts.
+     * @param {SeasonPassCheckoutCreateManyArgs} args - Arguments to create many SeasonPassCheckouts.
+     * @example
+     * // Create many SeasonPassCheckouts
+     * const seasonPassCheckout = await prisma.seasonPassCheckout.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends SeasonPassCheckoutCreateManyArgs>(args?: SelectSubset<T, SeasonPassCheckoutCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many SeasonPassCheckouts and returns the data saved in the database.
+     * @param {SeasonPassCheckoutCreateManyAndReturnArgs} args - Arguments to create many SeasonPassCheckouts.
+     * @example
+     * // Create many SeasonPassCheckouts
+     * const seasonPassCheckout = await prisma.seasonPassCheckout.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many SeasonPassCheckouts and only return the `id`
+     * const seasonPassCheckoutWithIdOnly = await prisma.seasonPassCheckout.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends SeasonPassCheckoutCreateManyAndReturnArgs>(args?: SelectSubset<T, SeasonPassCheckoutCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a SeasonPassCheckout.
+     * @param {SeasonPassCheckoutDeleteArgs} args - Arguments to delete one SeasonPassCheckout.
+     * @example
+     * // Delete one SeasonPassCheckout
+     * const SeasonPassCheckout = await prisma.seasonPassCheckout.delete({
+     *   where: {
+     *     // ... filter to delete one SeasonPassCheckout
+     *   }
+     * })
+     * 
+     */
+    delete<T extends SeasonPassCheckoutDeleteArgs>(args: SelectSubset<T, SeasonPassCheckoutDeleteArgs<ExtArgs>>): Prisma__SeasonPassCheckoutClient<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one SeasonPassCheckout.
+     * @param {SeasonPassCheckoutUpdateArgs} args - Arguments to update one SeasonPassCheckout.
+     * @example
+     * // Update one SeasonPassCheckout
+     * const seasonPassCheckout = await prisma.seasonPassCheckout.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends SeasonPassCheckoutUpdateArgs>(args: SelectSubset<T, SeasonPassCheckoutUpdateArgs<ExtArgs>>): Prisma__SeasonPassCheckoutClient<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more SeasonPassCheckouts.
+     * @param {SeasonPassCheckoutDeleteManyArgs} args - Arguments to filter SeasonPassCheckouts to delete.
+     * @example
+     * // Delete a few SeasonPassCheckouts
+     * const { count } = await prisma.seasonPassCheckout.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends SeasonPassCheckoutDeleteManyArgs>(args?: SelectSubset<T, SeasonPassCheckoutDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SeasonPassCheckouts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SeasonPassCheckoutUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many SeasonPassCheckouts
+     * const seasonPassCheckout = await prisma.seasonPassCheckout.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends SeasonPassCheckoutUpdateManyArgs>(args: SelectSubset<T, SeasonPassCheckoutUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SeasonPassCheckouts and returns the data updated in the database.
+     * @param {SeasonPassCheckoutUpdateManyAndReturnArgs} args - Arguments to update many SeasonPassCheckouts.
+     * @example
+     * // Update many SeasonPassCheckouts
+     * const seasonPassCheckout = await prisma.seasonPassCheckout.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more SeasonPassCheckouts and only return the `id`
+     * const seasonPassCheckoutWithIdOnly = await prisma.seasonPassCheckout.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends SeasonPassCheckoutUpdateManyAndReturnArgs>(args: SelectSubset<T, SeasonPassCheckoutUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one SeasonPassCheckout.
+     * @param {SeasonPassCheckoutUpsertArgs} args - Arguments to update or create a SeasonPassCheckout.
+     * @example
+     * // Update or create a SeasonPassCheckout
+     * const seasonPassCheckout = await prisma.seasonPassCheckout.upsert({
+     *   create: {
+     *     // ... data to create a SeasonPassCheckout
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the SeasonPassCheckout we want to update
+     *   }
+     * })
+     */
+    upsert<T extends SeasonPassCheckoutUpsertArgs>(args: SelectSubset<T, SeasonPassCheckoutUpsertArgs<ExtArgs>>): Prisma__SeasonPassCheckoutClient<$Result.GetResult<Prisma.$SeasonPassCheckoutPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of SeasonPassCheckouts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SeasonPassCheckoutCountArgs} args - Arguments to filter SeasonPassCheckouts to count.
+     * @example
+     * // Count the number of SeasonPassCheckouts
+     * const count = await prisma.seasonPassCheckout.count({
+     *   where: {
+     *     // ... the filter for the SeasonPassCheckouts we want to count
+     *   }
+     * })
+    **/
+    count<T extends SeasonPassCheckoutCountArgs>(
+      args?: Subset<T, SeasonPassCheckoutCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], SeasonPassCheckoutCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a SeasonPassCheckout.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SeasonPassCheckoutAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends SeasonPassCheckoutAggregateArgs>(args: Subset<T, SeasonPassCheckoutAggregateArgs>): Prisma.PrismaPromise<GetSeasonPassCheckoutAggregateType<T>>
+
+    /**
+     * Group by SeasonPassCheckout.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SeasonPassCheckoutGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends SeasonPassCheckoutGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: SeasonPassCheckoutGroupByArgs['orderBy'] }
+        : { orderBy?: SeasonPassCheckoutGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, SeasonPassCheckoutGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetSeasonPassCheckoutGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the SeasonPassCheckout model
+   */
+  readonly fields: SeasonPassCheckoutFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for SeasonPassCheckout.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__SeasonPassCheckoutClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    seasonPass<T extends SeasonPassDefaultArgs<ExtArgs> = {}>(args?: Subset<T, SeasonPassDefaultArgs<ExtArgs>>): Prisma__SeasonPassClient<$Result.GetResult<Prisma.$SeasonPassPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the SeasonPassCheckout model
+   */
+  interface SeasonPassCheckoutFieldRefs {
+    readonly id: FieldRef<"SeasonPassCheckout", 'String'>
+    readonly publicId: FieldRef<"SeasonPassCheckout", 'String'>
+    readonly organizationId: FieldRef<"SeasonPassCheckout", 'String'>
+    readonly seasonPassId: FieldRef<"SeasonPassCheckout", 'String'>
+    readonly userId: FieldRef<"SeasonPassCheckout", 'String'>
+    readonly status: FieldRef<"SeasonPassCheckout", 'OrderStatus'>
+    readonly quantity: FieldRef<"SeasonPassCheckout", 'Int'>
+    readonly amount: FieldRef<"SeasonPassCheckout", 'Decimal'>
+    readonly currency: FieldRef<"SeasonPassCheckout", 'Currency'>
+    readonly paymentMethod: FieldRef<"SeasonPassCheckout", 'PaymentMethod'>
+    readonly buyerEmail: FieldRef<"SeasonPassCheckout", 'String'>
+    readonly buyerName: FieldRef<"SeasonPassCheckout", 'String'>
+    readonly paymentId: FieldRef<"SeasonPassCheckout", 'String'>
+    readonly purchaseId: FieldRef<"SeasonPassCheckout", 'String'>
+    readonly expiresAt: FieldRef<"SeasonPassCheckout", 'DateTime'>
+    readonly completedAt: FieldRef<"SeasonPassCheckout", 'DateTime'>
+    readonly createdAt: FieldRef<"SeasonPassCheckout", 'DateTime'>
+    readonly updatedAt: FieldRef<"SeasonPassCheckout", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * SeasonPassCheckout findUnique
+   */
+  export type SeasonPassCheckoutFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
+    /**
+     * Filter, which SeasonPassCheckout to fetch.
+     */
+    where: SeasonPassCheckoutWhereUniqueInput
+  }
+
+  /**
+   * SeasonPassCheckout findUniqueOrThrow
+   */
+  export type SeasonPassCheckoutFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
+    /**
+     * Filter, which SeasonPassCheckout to fetch.
+     */
+    where: SeasonPassCheckoutWhereUniqueInput
+  }
+
+  /**
+   * SeasonPassCheckout findFirst
+   */
+  export type SeasonPassCheckoutFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
+    /**
+     * Filter, which SeasonPassCheckout to fetch.
+     */
+    where?: SeasonPassCheckoutWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SeasonPassCheckouts to fetch.
+     */
+    orderBy?: SeasonPassCheckoutOrderByWithRelationInput | SeasonPassCheckoutOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SeasonPassCheckouts.
+     */
+    cursor?: SeasonPassCheckoutWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SeasonPassCheckouts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SeasonPassCheckouts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SeasonPassCheckouts.
+     */
+    distinct?: SeasonPassCheckoutScalarFieldEnum | SeasonPassCheckoutScalarFieldEnum[]
+  }
+
+  /**
+   * SeasonPassCheckout findFirstOrThrow
+   */
+  export type SeasonPassCheckoutFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
+    /**
+     * Filter, which SeasonPassCheckout to fetch.
+     */
+    where?: SeasonPassCheckoutWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SeasonPassCheckouts to fetch.
+     */
+    orderBy?: SeasonPassCheckoutOrderByWithRelationInput | SeasonPassCheckoutOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SeasonPassCheckouts.
+     */
+    cursor?: SeasonPassCheckoutWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SeasonPassCheckouts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SeasonPassCheckouts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SeasonPassCheckouts.
+     */
+    distinct?: SeasonPassCheckoutScalarFieldEnum | SeasonPassCheckoutScalarFieldEnum[]
+  }
+
+  /**
+   * SeasonPassCheckout findMany
+   */
+  export type SeasonPassCheckoutFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
+    /**
+     * Filter, which SeasonPassCheckouts to fetch.
+     */
+    where?: SeasonPassCheckoutWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SeasonPassCheckouts to fetch.
+     */
+    orderBy?: SeasonPassCheckoutOrderByWithRelationInput | SeasonPassCheckoutOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing SeasonPassCheckouts.
+     */
+    cursor?: SeasonPassCheckoutWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SeasonPassCheckouts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SeasonPassCheckouts.
+     */
+    skip?: number
+    distinct?: SeasonPassCheckoutScalarFieldEnum | SeasonPassCheckoutScalarFieldEnum[]
+  }
+
+  /**
+   * SeasonPassCheckout create
+   */
+  export type SeasonPassCheckoutCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
+    /**
+     * The data needed to create a SeasonPassCheckout.
+     */
+    data: XOR<SeasonPassCheckoutCreateInput, SeasonPassCheckoutUncheckedCreateInput>
+  }
+
+  /**
+   * SeasonPassCheckout createMany
+   */
+  export type SeasonPassCheckoutCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many SeasonPassCheckouts.
+     */
+    data: SeasonPassCheckoutCreateManyInput | SeasonPassCheckoutCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * SeasonPassCheckout createManyAndReturn
+   */
+  export type SeasonPassCheckoutCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * The data used to create many SeasonPassCheckouts.
+     */
+    data: SeasonPassCheckoutCreateManyInput | SeasonPassCheckoutCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * SeasonPassCheckout update
+   */
+  export type SeasonPassCheckoutUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
+    /**
+     * The data needed to update a SeasonPassCheckout.
+     */
+    data: XOR<SeasonPassCheckoutUpdateInput, SeasonPassCheckoutUncheckedUpdateInput>
+    /**
+     * Choose, which SeasonPassCheckout to update.
+     */
+    where: SeasonPassCheckoutWhereUniqueInput
+  }
+
+  /**
+   * SeasonPassCheckout updateMany
+   */
+  export type SeasonPassCheckoutUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update SeasonPassCheckouts.
+     */
+    data: XOR<SeasonPassCheckoutUpdateManyMutationInput, SeasonPassCheckoutUncheckedUpdateManyInput>
+    /**
+     * Filter which SeasonPassCheckouts to update
+     */
+    where?: SeasonPassCheckoutWhereInput
+    /**
+     * Limit how many SeasonPassCheckouts to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * SeasonPassCheckout updateManyAndReturn
+   */
+  export type SeasonPassCheckoutUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * The data used to update SeasonPassCheckouts.
+     */
+    data: XOR<SeasonPassCheckoutUpdateManyMutationInput, SeasonPassCheckoutUncheckedUpdateManyInput>
+    /**
+     * Filter which SeasonPassCheckouts to update
+     */
+    where?: SeasonPassCheckoutWhereInput
+    /**
+     * Limit how many SeasonPassCheckouts to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * SeasonPassCheckout upsert
+   */
+  export type SeasonPassCheckoutUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
+    /**
+     * The filter to search for the SeasonPassCheckout to update in case it exists.
+     */
+    where: SeasonPassCheckoutWhereUniqueInput
+    /**
+     * In case the SeasonPassCheckout found by the `where` argument doesn't exist, create a new SeasonPassCheckout with this data.
+     */
+    create: XOR<SeasonPassCheckoutCreateInput, SeasonPassCheckoutUncheckedCreateInput>
+    /**
+     * In case the SeasonPassCheckout was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<SeasonPassCheckoutUpdateInput, SeasonPassCheckoutUncheckedUpdateInput>
+  }
+
+  /**
+   * SeasonPassCheckout delete
+   */
+  export type SeasonPassCheckoutDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
+    /**
+     * Filter which SeasonPassCheckout to delete.
+     */
+    where: SeasonPassCheckoutWhereUniqueInput
+  }
+
+  /**
+   * SeasonPassCheckout deleteMany
+   */
+  export type SeasonPassCheckoutDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SeasonPassCheckouts to delete
+     */
+    where?: SeasonPassCheckoutWhereInput
+    /**
+     * Limit how many SeasonPassCheckouts to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * SeasonPassCheckout without action
+   */
+  export type SeasonPassCheckoutDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SeasonPassCheckout
+     */
+    select?: SeasonPassCheckoutSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SeasonPassCheckout
+     */
+    omit?: SeasonPassCheckoutOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SeasonPassCheckoutInclude<ExtArgs> | null
   }
 
 
@@ -92128,6 +93522,30 @@ export namespace Prisma {
   export type SeasonPassPurchaseScalarFieldEnum = (typeof SeasonPassPurchaseScalarFieldEnum)[keyof typeof SeasonPassPurchaseScalarFieldEnum]
 
 
+  export const SeasonPassCheckoutScalarFieldEnum: {
+    id: 'id',
+    publicId: 'publicId',
+    organizationId: 'organizationId',
+    seasonPassId: 'seasonPassId',
+    userId: 'userId',
+    status: 'status',
+    quantity: 'quantity',
+    amount: 'amount',
+    currency: 'currency',
+    paymentMethod: 'paymentMethod',
+    buyerEmail: 'buyerEmail',
+    buyerName: 'buyerName',
+    paymentId: 'paymentId',
+    purchaseId: 'purchaseId',
+    expiresAt: 'expiresAt',
+    completedAt: 'completedAt',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type SeasonPassCheckoutScalarFieldEnum = (typeof SeasonPassCheckoutScalarFieldEnum)[keyof typeof SeasonPassCheckoutScalarFieldEnum]
+
+
   export const OrgInvitationScalarFieldEnum: {
     id: 'id',
     organizationId: 'organizationId',
@@ -98458,6 +99876,7 @@ export namespace Prisma {
     venue?: XOR<VenueNullableScalarRelationFilter, VenueWhereInput> | null
     events?: SeasonPassEventListRelationFilter
     purchases?: SeasonPassPurchaseListRelationFilter
+    checkouts?: SeasonPassCheckoutListRelationFilter
   }
 
   export type SeasonPassOrderByWithRelationInput = {
@@ -98482,6 +99901,7 @@ export namespace Prisma {
     venue?: VenueOrderByWithRelationInput
     events?: SeasonPassEventOrderByRelationAggregateInput
     purchases?: SeasonPassPurchaseOrderByRelationAggregateInput
+    checkouts?: SeasonPassCheckoutOrderByRelationAggregateInput
   }
 
   export type SeasonPassWhereUniqueInput = Prisma.AtLeast<{
@@ -98510,6 +99930,7 @@ export namespace Prisma {
     venue?: XOR<VenueNullableScalarRelationFilter, VenueWhereInput> | null
     events?: SeasonPassEventListRelationFilter
     purchases?: SeasonPassPurchaseListRelationFilter
+    checkouts?: SeasonPassCheckoutListRelationFilter
   }, "id" | "organizationId_slug">
 
   export type SeasonPassOrderByWithAggregationInput = {
@@ -98689,6 +100110,128 @@ export namespace Prisma {
     status?: EnumSeasonPassPurchaseStatusWithAggregatesFilter<"SeasonPassPurchase"> | $Enums.SeasonPassPurchaseStatus
     seatSection?: StringNullableWithAggregatesFilter<"SeasonPassPurchase"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"SeasonPassPurchase"> | Date | string
+  }
+
+  export type SeasonPassCheckoutWhereInput = {
+    AND?: SeasonPassCheckoutWhereInput | SeasonPassCheckoutWhereInput[]
+    OR?: SeasonPassCheckoutWhereInput[]
+    NOT?: SeasonPassCheckoutWhereInput | SeasonPassCheckoutWhereInput[]
+    id?: StringFilter<"SeasonPassCheckout"> | string
+    publicId?: StringFilter<"SeasonPassCheckout"> | string
+    organizationId?: StringFilter<"SeasonPassCheckout"> | string
+    seasonPassId?: StringFilter<"SeasonPassCheckout"> | string
+    userId?: StringFilter<"SeasonPassCheckout"> | string
+    status?: EnumOrderStatusFilter<"SeasonPassCheckout"> | $Enums.OrderStatus
+    quantity?: IntFilter<"SeasonPassCheckout"> | number
+    amount?: DecimalFilter<"SeasonPassCheckout"> | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFilter<"SeasonPassCheckout"> | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodFilter<"SeasonPassCheckout"> | $Enums.PaymentMethod
+    buyerEmail?: StringFilter<"SeasonPassCheckout"> | string
+    buyerName?: StringFilter<"SeasonPassCheckout"> | string
+    paymentId?: StringNullableFilter<"SeasonPassCheckout"> | string | null
+    purchaseId?: StringNullableFilter<"SeasonPassCheckout"> | string | null
+    expiresAt?: DateTimeFilter<"SeasonPassCheckout"> | Date | string
+    completedAt?: DateTimeNullableFilter<"SeasonPassCheckout"> | Date | string | null
+    createdAt?: DateTimeFilter<"SeasonPassCheckout"> | Date | string
+    updatedAt?: DateTimeFilter<"SeasonPassCheckout"> | Date | string
+    seasonPass?: XOR<SeasonPassScalarRelationFilter, SeasonPassWhereInput>
+  }
+
+  export type SeasonPassCheckoutOrderByWithRelationInput = {
+    id?: SortOrder
+    publicId?: SortOrder
+    organizationId?: SortOrder
+    seasonPassId?: SortOrder
+    userId?: SortOrder
+    status?: SortOrder
+    quantity?: SortOrder
+    amount?: SortOrder
+    currency?: SortOrder
+    paymentMethod?: SortOrder
+    buyerEmail?: SortOrder
+    buyerName?: SortOrder
+    paymentId?: SortOrderInput | SortOrder
+    purchaseId?: SortOrderInput | SortOrder
+    expiresAt?: SortOrder
+    completedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    seasonPass?: SeasonPassOrderByWithRelationInput
+  }
+
+  export type SeasonPassCheckoutWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    publicId?: string
+    purchaseId?: string
+    AND?: SeasonPassCheckoutWhereInput | SeasonPassCheckoutWhereInput[]
+    OR?: SeasonPassCheckoutWhereInput[]
+    NOT?: SeasonPassCheckoutWhereInput | SeasonPassCheckoutWhereInput[]
+    organizationId?: StringFilter<"SeasonPassCheckout"> | string
+    seasonPassId?: StringFilter<"SeasonPassCheckout"> | string
+    userId?: StringFilter<"SeasonPassCheckout"> | string
+    status?: EnumOrderStatusFilter<"SeasonPassCheckout"> | $Enums.OrderStatus
+    quantity?: IntFilter<"SeasonPassCheckout"> | number
+    amount?: DecimalFilter<"SeasonPassCheckout"> | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFilter<"SeasonPassCheckout"> | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodFilter<"SeasonPassCheckout"> | $Enums.PaymentMethod
+    buyerEmail?: StringFilter<"SeasonPassCheckout"> | string
+    buyerName?: StringFilter<"SeasonPassCheckout"> | string
+    paymentId?: StringNullableFilter<"SeasonPassCheckout"> | string | null
+    expiresAt?: DateTimeFilter<"SeasonPassCheckout"> | Date | string
+    completedAt?: DateTimeNullableFilter<"SeasonPassCheckout"> | Date | string | null
+    createdAt?: DateTimeFilter<"SeasonPassCheckout"> | Date | string
+    updatedAt?: DateTimeFilter<"SeasonPassCheckout"> | Date | string
+    seasonPass?: XOR<SeasonPassScalarRelationFilter, SeasonPassWhereInput>
+  }, "id" | "publicId" | "purchaseId">
+
+  export type SeasonPassCheckoutOrderByWithAggregationInput = {
+    id?: SortOrder
+    publicId?: SortOrder
+    organizationId?: SortOrder
+    seasonPassId?: SortOrder
+    userId?: SortOrder
+    status?: SortOrder
+    quantity?: SortOrder
+    amount?: SortOrder
+    currency?: SortOrder
+    paymentMethod?: SortOrder
+    buyerEmail?: SortOrder
+    buyerName?: SortOrder
+    paymentId?: SortOrderInput | SortOrder
+    purchaseId?: SortOrderInput | SortOrder
+    expiresAt?: SortOrder
+    completedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: SeasonPassCheckoutCountOrderByAggregateInput
+    _avg?: SeasonPassCheckoutAvgOrderByAggregateInput
+    _max?: SeasonPassCheckoutMaxOrderByAggregateInput
+    _min?: SeasonPassCheckoutMinOrderByAggregateInput
+    _sum?: SeasonPassCheckoutSumOrderByAggregateInput
+  }
+
+  export type SeasonPassCheckoutScalarWhereWithAggregatesInput = {
+    AND?: SeasonPassCheckoutScalarWhereWithAggregatesInput | SeasonPassCheckoutScalarWhereWithAggregatesInput[]
+    OR?: SeasonPassCheckoutScalarWhereWithAggregatesInput[]
+    NOT?: SeasonPassCheckoutScalarWhereWithAggregatesInput | SeasonPassCheckoutScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"SeasonPassCheckout"> | string
+    publicId?: StringWithAggregatesFilter<"SeasonPassCheckout"> | string
+    organizationId?: StringWithAggregatesFilter<"SeasonPassCheckout"> | string
+    seasonPassId?: StringWithAggregatesFilter<"SeasonPassCheckout"> | string
+    userId?: StringWithAggregatesFilter<"SeasonPassCheckout"> | string
+    status?: EnumOrderStatusWithAggregatesFilter<"SeasonPassCheckout"> | $Enums.OrderStatus
+    quantity?: IntWithAggregatesFilter<"SeasonPassCheckout"> | number
+    amount?: DecimalWithAggregatesFilter<"SeasonPassCheckout"> | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyWithAggregatesFilter<"SeasonPassCheckout"> | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodWithAggregatesFilter<"SeasonPassCheckout"> | $Enums.PaymentMethod
+    buyerEmail?: StringWithAggregatesFilter<"SeasonPassCheckout"> | string
+    buyerName?: StringWithAggregatesFilter<"SeasonPassCheckout"> | string
+    paymentId?: StringNullableWithAggregatesFilter<"SeasonPassCheckout"> | string | null
+    purchaseId?: StringNullableWithAggregatesFilter<"SeasonPassCheckout"> | string | null
+    expiresAt?: DateTimeWithAggregatesFilter<"SeasonPassCheckout"> | Date | string
+    completedAt?: DateTimeNullableWithAggregatesFilter<"SeasonPassCheckout"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"SeasonPassCheckout"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"SeasonPassCheckout"> | Date | string
   }
 
   export type OrgInvitationWhereInput = {
@@ -105941,6 +107484,7 @@ export namespace Prisma {
     venue?: VenueCreateNestedOneWithoutSeasonPassesInput
     events?: SeasonPassEventCreateNestedManyWithoutSeasonPassInput
     purchases?: SeasonPassPurchaseCreateNestedManyWithoutSeasonPassInput
+    checkouts?: SeasonPassCheckoutCreateNestedManyWithoutSeasonPassInput
   }
 
   export type SeasonPassUncheckedCreateInput = {
@@ -105963,6 +107507,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     events?: SeasonPassEventUncheckedCreateNestedManyWithoutSeasonPassInput
     purchases?: SeasonPassPurchaseUncheckedCreateNestedManyWithoutSeasonPassInput
+    checkouts?: SeasonPassCheckoutUncheckedCreateNestedManyWithoutSeasonPassInput
   }
 
   export type SeasonPassUpdateInput = {
@@ -105985,6 +107530,7 @@ export namespace Prisma {
     venue?: VenueUpdateOneWithoutSeasonPassesNestedInput
     events?: SeasonPassEventUpdateManyWithoutSeasonPassNestedInput
     purchases?: SeasonPassPurchaseUpdateManyWithoutSeasonPassNestedInput
+    checkouts?: SeasonPassCheckoutUpdateManyWithoutSeasonPassNestedInput
   }
 
   export type SeasonPassUncheckedUpdateInput = {
@@ -106007,6 +107553,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: SeasonPassEventUncheckedUpdateManyWithoutSeasonPassNestedInput
     purchases?: SeasonPassPurchaseUncheckedUpdateManyWithoutSeasonPassNestedInput
+    checkouts?: SeasonPassCheckoutUncheckedUpdateManyWithoutSeasonPassNestedInput
   }
 
   export type SeasonPassCreateManyInput = {
@@ -106195,6 +107742,152 @@ export namespace Prisma {
     status?: EnumSeasonPassPurchaseStatusFieldUpdateOperationsInput | $Enums.SeasonPassPurchaseStatus
     seatSection?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SeasonPassCheckoutCreateInput = {
+    id?: string
+    publicId: string
+    organizationId: string
+    userId: string
+    status?: $Enums.OrderStatus
+    quantity?: number
+    amount: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    paymentMethod?: $Enums.PaymentMethod
+    buyerEmail: string
+    buyerName: string
+    paymentId?: string | null
+    purchaseId?: string | null
+    expiresAt: Date | string
+    completedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    seasonPass: SeasonPassCreateNestedOneWithoutCheckoutsInput
+  }
+
+  export type SeasonPassCheckoutUncheckedCreateInput = {
+    id?: string
+    publicId: string
+    organizationId: string
+    seasonPassId: string
+    userId: string
+    status?: $Enums.OrderStatus
+    quantity?: number
+    amount: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    paymentMethod?: $Enums.PaymentMethod
+    buyerEmail: string
+    buyerName: string
+    paymentId?: string | null
+    purchaseId?: string | null
+    expiresAt: Date | string
+    completedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type SeasonPassCheckoutUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    publicId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    status?: EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
+    quantity?: IntFieldUpdateOperationsInput | number
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
+    buyerEmail?: StringFieldUpdateOperationsInput | string
+    buyerName?: StringFieldUpdateOperationsInput | string
+    paymentId?: NullableStringFieldUpdateOperationsInput | string | null
+    purchaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    seasonPass?: SeasonPassUpdateOneRequiredWithoutCheckoutsNestedInput
+  }
+
+  export type SeasonPassCheckoutUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    publicId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    seasonPassId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    status?: EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
+    quantity?: IntFieldUpdateOperationsInput | number
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
+    buyerEmail?: StringFieldUpdateOperationsInput | string
+    buyerName?: StringFieldUpdateOperationsInput | string
+    paymentId?: NullableStringFieldUpdateOperationsInput | string | null
+    purchaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SeasonPassCheckoutCreateManyInput = {
+    id?: string
+    publicId: string
+    organizationId: string
+    seasonPassId: string
+    userId: string
+    status?: $Enums.OrderStatus
+    quantity?: number
+    amount: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    paymentMethod?: $Enums.PaymentMethod
+    buyerEmail: string
+    buyerName: string
+    paymentId?: string | null
+    purchaseId?: string | null
+    expiresAt: Date | string
+    completedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type SeasonPassCheckoutUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    publicId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    status?: EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
+    quantity?: IntFieldUpdateOperationsInput | number
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
+    buyerEmail?: StringFieldUpdateOperationsInput | string
+    buyerName?: StringFieldUpdateOperationsInput | string
+    paymentId?: NullableStringFieldUpdateOperationsInput | string | null
+    purchaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SeasonPassCheckoutUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    publicId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    seasonPassId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    status?: EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
+    quantity?: IntFieldUpdateOperationsInput | number
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
+    buyerEmail?: StringFieldUpdateOperationsInput | string
+    buyerName?: StringFieldUpdateOperationsInput | string
+    paymentId?: NullableStringFieldUpdateOperationsInput | string | null
+    purchaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type OrgInvitationCreateInput = {
@@ -112008,7 +113701,17 @@ export namespace Prisma {
     none?: SeasonPassPurchaseWhereInput
   }
 
+  export type SeasonPassCheckoutListRelationFilter = {
+    every?: SeasonPassCheckoutWhereInput
+    some?: SeasonPassCheckoutWhereInput
+    none?: SeasonPassCheckoutWhereInput
+  }
+
   export type SeasonPassPurchaseOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type SeasonPassCheckoutOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -112179,6 +113882,79 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumSeasonPassPurchaseStatusFilter<$PrismaModel>
     _max?: NestedEnumSeasonPassPurchaseStatusFilter<$PrismaModel>
+  }
+
+  export type SeasonPassCheckoutCountOrderByAggregateInput = {
+    id?: SortOrder
+    publicId?: SortOrder
+    organizationId?: SortOrder
+    seasonPassId?: SortOrder
+    userId?: SortOrder
+    status?: SortOrder
+    quantity?: SortOrder
+    amount?: SortOrder
+    currency?: SortOrder
+    paymentMethod?: SortOrder
+    buyerEmail?: SortOrder
+    buyerName?: SortOrder
+    paymentId?: SortOrder
+    purchaseId?: SortOrder
+    expiresAt?: SortOrder
+    completedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SeasonPassCheckoutAvgOrderByAggregateInput = {
+    quantity?: SortOrder
+    amount?: SortOrder
+  }
+
+  export type SeasonPassCheckoutMaxOrderByAggregateInput = {
+    id?: SortOrder
+    publicId?: SortOrder
+    organizationId?: SortOrder
+    seasonPassId?: SortOrder
+    userId?: SortOrder
+    status?: SortOrder
+    quantity?: SortOrder
+    amount?: SortOrder
+    currency?: SortOrder
+    paymentMethod?: SortOrder
+    buyerEmail?: SortOrder
+    buyerName?: SortOrder
+    paymentId?: SortOrder
+    purchaseId?: SortOrder
+    expiresAt?: SortOrder
+    completedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SeasonPassCheckoutMinOrderByAggregateInput = {
+    id?: SortOrder
+    publicId?: SortOrder
+    organizationId?: SortOrder
+    seasonPassId?: SortOrder
+    userId?: SortOrder
+    status?: SortOrder
+    quantity?: SortOrder
+    amount?: SortOrder
+    currency?: SortOrder
+    paymentMethod?: SortOrder
+    buyerEmail?: SortOrder
+    buyerName?: SortOrder
+    paymentId?: SortOrder
+    purchaseId?: SortOrder
+    expiresAt?: SortOrder
+    completedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SeasonPassCheckoutSumOrderByAggregateInput = {
+    quantity?: SortOrder
+    amount?: SortOrder
   }
 
   export type OrgInvitationOrganizationIdEmailCompoundUniqueInput = {
@@ -117592,6 +119368,13 @@ export namespace Prisma {
     connect?: SeasonPassPurchaseWhereUniqueInput | SeasonPassPurchaseWhereUniqueInput[]
   }
 
+  export type SeasonPassCheckoutCreateNestedManyWithoutSeasonPassInput = {
+    create?: XOR<SeasonPassCheckoutCreateWithoutSeasonPassInput, SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput> | SeasonPassCheckoutCreateWithoutSeasonPassInput[] | SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput[]
+    connectOrCreate?: SeasonPassCheckoutCreateOrConnectWithoutSeasonPassInput | SeasonPassCheckoutCreateOrConnectWithoutSeasonPassInput[]
+    createMany?: SeasonPassCheckoutCreateManySeasonPassInputEnvelope
+    connect?: SeasonPassCheckoutWhereUniqueInput | SeasonPassCheckoutWhereUniqueInput[]
+  }
+
   export type SeasonPassEventUncheckedCreateNestedManyWithoutSeasonPassInput = {
     create?: XOR<SeasonPassEventCreateWithoutSeasonPassInput, SeasonPassEventUncheckedCreateWithoutSeasonPassInput> | SeasonPassEventCreateWithoutSeasonPassInput[] | SeasonPassEventUncheckedCreateWithoutSeasonPassInput[]
     connectOrCreate?: SeasonPassEventCreateOrConnectWithoutSeasonPassInput | SeasonPassEventCreateOrConnectWithoutSeasonPassInput[]
@@ -117604,6 +119387,13 @@ export namespace Prisma {
     connectOrCreate?: SeasonPassPurchaseCreateOrConnectWithoutSeasonPassInput | SeasonPassPurchaseCreateOrConnectWithoutSeasonPassInput[]
     createMany?: SeasonPassPurchaseCreateManySeasonPassInputEnvelope
     connect?: SeasonPassPurchaseWhereUniqueInput | SeasonPassPurchaseWhereUniqueInput[]
+  }
+
+  export type SeasonPassCheckoutUncheckedCreateNestedManyWithoutSeasonPassInput = {
+    create?: XOR<SeasonPassCheckoutCreateWithoutSeasonPassInput, SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput> | SeasonPassCheckoutCreateWithoutSeasonPassInput[] | SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput[]
+    connectOrCreate?: SeasonPassCheckoutCreateOrConnectWithoutSeasonPassInput | SeasonPassCheckoutCreateOrConnectWithoutSeasonPassInput[]
+    createMany?: SeasonPassCheckoutCreateManySeasonPassInputEnvelope
+    connect?: SeasonPassCheckoutWhereUniqueInput | SeasonPassCheckoutWhereUniqueInput[]
   }
 
   export type OrganizationUpdateOneRequiredWithoutSeasonPassesNestedInput = {
@@ -117652,6 +119442,20 @@ export namespace Prisma {
     deleteMany?: SeasonPassPurchaseScalarWhereInput | SeasonPassPurchaseScalarWhereInput[]
   }
 
+  export type SeasonPassCheckoutUpdateManyWithoutSeasonPassNestedInput = {
+    create?: XOR<SeasonPassCheckoutCreateWithoutSeasonPassInput, SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput> | SeasonPassCheckoutCreateWithoutSeasonPassInput[] | SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput[]
+    connectOrCreate?: SeasonPassCheckoutCreateOrConnectWithoutSeasonPassInput | SeasonPassCheckoutCreateOrConnectWithoutSeasonPassInput[]
+    upsert?: SeasonPassCheckoutUpsertWithWhereUniqueWithoutSeasonPassInput | SeasonPassCheckoutUpsertWithWhereUniqueWithoutSeasonPassInput[]
+    createMany?: SeasonPassCheckoutCreateManySeasonPassInputEnvelope
+    set?: SeasonPassCheckoutWhereUniqueInput | SeasonPassCheckoutWhereUniqueInput[]
+    disconnect?: SeasonPassCheckoutWhereUniqueInput | SeasonPassCheckoutWhereUniqueInput[]
+    delete?: SeasonPassCheckoutWhereUniqueInput | SeasonPassCheckoutWhereUniqueInput[]
+    connect?: SeasonPassCheckoutWhereUniqueInput | SeasonPassCheckoutWhereUniqueInput[]
+    update?: SeasonPassCheckoutUpdateWithWhereUniqueWithoutSeasonPassInput | SeasonPassCheckoutUpdateWithWhereUniqueWithoutSeasonPassInput[]
+    updateMany?: SeasonPassCheckoutUpdateManyWithWhereWithoutSeasonPassInput | SeasonPassCheckoutUpdateManyWithWhereWithoutSeasonPassInput[]
+    deleteMany?: SeasonPassCheckoutScalarWhereInput | SeasonPassCheckoutScalarWhereInput[]
+  }
+
   export type SeasonPassEventUncheckedUpdateManyWithoutSeasonPassNestedInput = {
     create?: XOR<SeasonPassEventCreateWithoutSeasonPassInput, SeasonPassEventUncheckedCreateWithoutSeasonPassInput> | SeasonPassEventCreateWithoutSeasonPassInput[] | SeasonPassEventUncheckedCreateWithoutSeasonPassInput[]
     connectOrCreate?: SeasonPassEventCreateOrConnectWithoutSeasonPassInput | SeasonPassEventCreateOrConnectWithoutSeasonPassInput[]
@@ -117678,6 +119482,20 @@ export namespace Prisma {
     update?: SeasonPassPurchaseUpdateWithWhereUniqueWithoutSeasonPassInput | SeasonPassPurchaseUpdateWithWhereUniqueWithoutSeasonPassInput[]
     updateMany?: SeasonPassPurchaseUpdateManyWithWhereWithoutSeasonPassInput | SeasonPassPurchaseUpdateManyWithWhereWithoutSeasonPassInput[]
     deleteMany?: SeasonPassPurchaseScalarWhereInput | SeasonPassPurchaseScalarWhereInput[]
+  }
+
+  export type SeasonPassCheckoutUncheckedUpdateManyWithoutSeasonPassNestedInput = {
+    create?: XOR<SeasonPassCheckoutCreateWithoutSeasonPassInput, SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput> | SeasonPassCheckoutCreateWithoutSeasonPassInput[] | SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput[]
+    connectOrCreate?: SeasonPassCheckoutCreateOrConnectWithoutSeasonPassInput | SeasonPassCheckoutCreateOrConnectWithoutSeasonPassInput[]
+    upsert?: SeasonPassCheckoutUpsertWithWhereUniqueWithoutSeasonPassInput | SeasonPassCheckoutUpsertWithWhereUniqueWithoutSeasonPassInput[]
+    createMany?: SeasonPassCheckoutCreateManySeasonPassInputEnvelope
+    set?: SeasonPassCheckoutWhereUniqueInput | SeasonPassCheckoutWhereUniqueInput[]
+    disconnect?: SeasonPassCheckoutWhereUniqueInput | SeasonPassCheckoutWhereUniqueInput[]
+    delete?: SeasonPassCheckoutWhereUniqueInput | SeasonPassCheckoutWhereUniqueInput[]
+    connect?: SeasonPassCheckoutWhereUniqueInput | SeasonPassCheckoutWhereUniqueInput[]
+    update?: SeasonPassCheckoutUpdateWithWhereUniqueWithoutSeasonPassInput | SeasonPassCheckoutUpdateWithWhereUniqueWithoutSeasonPassInput[]
+    updateMany?: SeasonPassCheckoutUpdateManyWithWhereWithoutSeasonPassInput | SeasonPassCheckoutUpdateManyWithWhereWithoutSeasonPassInput[]
+    deleteMany?: SeasonPassCheckoutScalarWhereInput | SeasonPassCheckoutScalarWhereInput[]
   }
 
   export type SeasonPassCreateNestedOneWithoutEventsInput = {
@@ -117724,6 +119542,20 @@ export namespace Prisma {
     upsert?: SeasonPassUpsertWithoutPurchasesInput
     connect?: SeasonPassWhereUniqueInput
     update?: XOR<XOR<SeasonPassUpdateToOneWithWhereWithoutPurchasesInput, SeasonPassUpdateWithoutPurchasesInput>, SeasonPassUncheckedUpdateWithoutPurchasesInput>
+  }
+
+  export type SeasonPassCreateNestedOneWithoutCheckoutsInput = {
+    create?: XOR<SeasonPassCreateWithoutCheckoutsInput, SeasonPassUncheckedCreateWithoutCheckoutsInput>
+    connectOrCreate?: SeasonPassCreateOrConnectWithoutCheckoutsInput
+    connect?: SeasonPassWhereUniqueInput
+  }
+
+  export type SeasonPassUpdateOneRequiredWithoutCheckoutsNestedInput = {
+    create?: XOR<SeasonPassCreateWithoutCheckoutsInput, SeasonPassUncheckedCreateWithoutCheckoutsInput>
+    connectOrCreate?: SeasonPassCreateOrConnectWithoutCheckoutsInput
+    upsert?: SeasonPassUpsertWithoutCheckoutsInput
+    connect?: SeasonPassWhereUniqueInput
+    update?: XOR<XOR<SeasonPassUpdateToOneWithWhereWithoutCheckoutsInput, SeasonPassUpdateWithoutCheckoutsInput>, SeasonPassUncheckedUpdateWithoutCheckoutsInput>
   }
 
   export type OrganizationCreateNestedOneWithoutInvitationsInput = {
@@ -119939,6 +121771,7 @@ export namespace Prisma {
     venue?: VenueCreateNestedOneWithoutSeasonPassesInput
     events?: SeasonPassEventCreateNestedManyWithoutSeasonPassInput
     purchases?: SeasonPassPurchaseCreateNestedManyWithoutSeasonPassInput
+    checkouts?: SeasonPassCheckoutCreateNestedManyWithoutSeasonPassInput
   }
 
   export type SeasonPassUncheckedCreateWithoutOrganizationInput = {
@@ -119960,6 +121793,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     events?: SeasonPassEventUncheckedCreateNestedManyWithoutSeasonPassInput
     purchases?: SeasonPassPurchaseUncheckedCreateNestedManyWithoutSeasonPassInput
+    checkouts?: SeasonPassCheckoutUncheckedCreateNestedManyWithoutSeasonPassInput
   }
 
   export type SeasonPassCreateOrConnectWithoutOrganizationInput = {
@@ -120993,6 +122827,7 @@ export namespace Prisma {
     organization: OrganizationCreateNestedOneWithoutSeasonPassesInput
     events?: SeasonPassEventCreateNestedManyWithoutSeasonPassInput
     purchases?: SeasonPassPurchaseCreateNestedManyWithoutSeasonPassInput
+    checkouts?: SeasonPassCheckoutCreateNestedManyWithoutSeasonPassInput
   }
 
   export type SeasonPassUncheckedCreateWithoutVenueInput = {
@@ -121014,6 +122849,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     events?: SeasonPassEventUncheckedCreateNestedManyWithoutSeasonPassInput
     purchases?: SeasonPassPurchaseUncheckedCreateNestedManyWithoutSeasonPassInput
+    checkouts?: SeasonPassCheckoutUncheckedCreateNestedManyWithoutSeasonPassInput
   }
 
   export type SeasonPassCreateOrConnectWithoutVenueInput = {
@@ -137193,6 +139029,56 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type SeasonPassCheckoutCreateWithoutSeasonPassInput = {
+    id?: string
+    publicId: string
+    organizationId: string
+    userId: string
+    status?: $Enums.OrderStatus
+    quantity?: number
+    amount: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    paymentMethod?: $Enums.PaymentMethod
+    buyerEmail: string
+    buyerName: string
+    paymentId?: string | null
+    purchaseId?: string | null
+    expiresAt: Date | string
+    completedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput = {
+    id?: string
+    publicId: string
+    organizationId: string
+    userId: string
+    status?: $Enums.OrderStatus
+    quantity?: number
+    amount: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    paymentMethod?: $Enums.PaymentMethod
+    buyerEmail: string
+    buyerName: string
+    paymentId?: string | null
+    purchaseId?: string | null
+    expiresAt: Date | string
+    completedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type SeasonPassCheckoutCreateOrConnectWithoutSeasonPassInput = {
+    where: SeasonPassCheckoutWhereUniqueInput
+    create: XOR<SeasonPassCheckoutCreateWithoutSeasonPassInput, SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput>
+  }
+
+  export type SeasonPassCheckoutCreateManySeasonPassInputEnvelope = {
+    data: SeasonPassCheckoutCreateManySeasonPassInput | SeasonPassCheckoutCreateManySeasonPassInput[]
+    skipDuplicates?: boolean
+  }
+
   export type OrganizationUpsertWithoutSeasonPassesInput = {
     update: XOR<OrganizationUpdateWithoutSeasonPassesInput, OrganizationUncheckedUpdateWithoutSeasonPassesInput>
     create: XOR<OrganizationCreateWithoutSeasonPassesInput, OrganizationUncheckedCreateWithoutSeasonPassesInput>
@@ -137433,6 +139319,46 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"SeasonPassPurchase"> | Date | string
   }
 
+  export type SeasonPassCheckoutUpsertWithWhereUniqueWithoutSeasonPassInput = {
+    where: SeasonPassCheckoutWhereUniqueInput
+    update: XOR<SeasonPassCheckoutUpdateWithoutSeasonPassInput, SeasonPassCheckoutUncheckedUpdateWithoutSeasonPassInput>
+    create: XOR<SeasonPassCheckoutCreateWithoutSeasonPassInput, SeasonPassCheckoutUncheckedCreateWithoutSeasonPassInput>
+  }
+
+  export type SeasonPassCheckoutUpdateWithWhereUniqueWithoutSeasonPassInput = {
+    where: SeasonPassCheckoutWhereUniqueInput
+    data: XOR<SeasonPassCheckoutUpdateWithoutSeasonPassInput, SeasonPassCheckoutUncheckedUpdateWithoutSeasonPassInput>
+  }
+
+  export type SeasonPassCheckoutUpdateManyWithWhereWithoutSeasonPassInput = {
+    where: SeasonPassCheckoutScalarWhereInput
+    data: XOR<SeasonPassCheckoutUpdateManyMutationInput, SeasonPassCheckoutUncheckedUpdateManyWithoutSeasonPassInput>
+  }
+
+  export type SeasonPassCheckoutScalarWhereInput = {
+    AND?: SeasonPassCheckoutScalarWhereInput | SeasonPassCheckoutScalarWhereInput[]
+    OR?: SeasonPassCheckoutScalarWhereInput[]
+    NOT?: SeasonPassCheckoutScalarWhereInput | SeasonPassCheckoutScalarWhereInput[]
+    id?: StringFilter<"SeasonPassCheckout"> | string
+    publicId?: StringFilter<"SeasonPassCheckout"> | string
+    organizationId?: StringFilter<"SeasonPassCheckout"> | string
+    seasonPassId?: StringFilter<"SeasonPassCheckout"> | string
+    userId?: StringFilter<"SeasonPassCheckout"> | string
+    status?: EnumOrderStatusFilter<"SeasonPassCheckout"> | $Enums.OrderStatus
+    quantity?: IntFilter<"SeasonPassCheckout"> | number
+    amount?: DecimalFilter<"SeasonPassCheckout"> | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFilter<"SeasonPassCheckout"> | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodFilter<"SeasonPassCheckout"> | $Enums.PaymentMethod
+    buyerEmail?: StringFilter<"SeasonPassCheckout"> | string
+    buyerName?: StringFilter<"SeasonPassCheckout"> | string
+    paymentId?: StringNullableFilter<"SeasonPassCheckout"> | string | null
+    purchaseId?: StringNullableFilter<"SeasonPassCheckout"> | string | null
+    expiresAt?: DateTimeFilter<"SeasonPassCheckout"> | Date | string
+    completedAt?: DateTimeNullableFilter<"SeasonPassCheckout"> | Date | string | null
+    createdAt?: DateTimeFilter<"SeasonPassCheckout"> | Date | string
+    updatedAt?: DateTimeFilter<"SeasonPassCheckout"> | Date | string
+  }
+
   export type SeasonPassCreateWithoutEventsInput = {
     id?: string
     name: string
@@ -137452,6 +139378,7 @@ export namespace Prisma {
     organization: OrganizationCreateNestedOneWithoutSeasonPassesInput
     venue?: VenueCreateNestedOneWithoutSeasonPassesInput
     purchases?: SeasonPassPurchaseCreateNestedManyWithoutSeasonPassInput
+    checkouts?: SeasonPassCheckoutCreateNestedManyWithoutSeasonPassInput
   }
 
   export type SeasonPassUncheckedCreateWithoutEventsInput = {
@@ -137473,6 +139400,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     purchases?: SeasonPassPurchaseUncheckedCreateNestedManyWithoutSeasonPassInput
+    checkouts?: SeasonPassCheckoutUncheckedCreateNestedManyWithoutSeasonPassInput
   }
 
   export type SeasonPassCreateOrConnectWithoutEventsInput = {
@@ -137643,6 +139571,7 @@ export namespace Prisma {
     organization?: OrganizationUpdateOneRequiredWithoutSeasonPassesNestedInput
     venue?: VenueUpdateOneWithoutSeasonPassesNestedInput
     purchases?: SeasonPassPurchaseUpdateManyWithoutSeasonPassNestedInput
+    checkouts?: SeasonPassCheckoutUpdateManyWithoutSeasonPassNestedInput
   }
 
   export type SeasonPassUncheckedUpdateWithoutEventsInput = {
@@ -137664,6 +139593,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     purchases?: SeasonPassPurchaseUncheckedUpdateManyWithoutSeasonPassNestedInput
+    checkouts?: SeasonPassCheckoutUncheckedUpdateManyWithoutSeasonPassNestedInput
   }
 
   export type EventUpsertWithoutSeasonPassEventsInput = {
@@ -137824,6 +139754,7 @@ export namespace Prisma {
     organization: OrganizationCreateNestedOneWithoutSeasonPassesInput
     venue?: VenueCreateNestedOneWithoutSeasonPassesInput
     events?: SeasonPassEventCreateNestedManyWithoutSeasonPassInput
+    checkouts?: SeasonPassCheckoutCreateNestedManyWithoutSeasonPassInput
   }
 
   export type SeasonPassUncheckedCreateWithoutPurchasesInput = {
@@ -137845,6 +139776,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: SeasonPassEventUncheckedCreateNestedManyWithoutSeasonPassInput
+    checkouts?: SeasonPassCheckoutUncheckedCreateNestedManyWithoutSeasonPassInput
   }
 
   export type SeasonPassCreateOrConnectWithoutPurchasesInput = {
@@ -137882,6 +139814,7 @@ export namespace Prisma {
     organization?: OrganizationUpdateOneRequiredWithoutSeasonPassesNestedInput
     venue?: VenueUpdateOneWithoutSeasonPassesNestedInput
     events?: SeasonPassEventUpdateManyWithoutSeasonPassNestedInput
+    checkouts?: SeasonPassCheckoutUpdateManyWithoutSeasonPassNestedInput
   }
 
   export type SeasonPassUncheckedUpdateWithoutPurchasesInput = {
@@ -137903,6 +139836,111 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: SeasonPassEventUncheckedUpdateManyWithoutSeasonPassNestedInput
+    checkouts?: SeasonPassCheckoutUncheckedUpdateManyWithoutSeasonPassNestedInput
+  }
+
+  export type SeasonPassCreateWithoutCheckoutsInput = {
+    id?: string
+    name: string
+    slug: string
+    description?: string | null
+    seasonLabel: string
+    startsAt: Date | string
+    endsAt: Date | string
+    price: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    maxQuantity?: number
+    soldQuantity?: number
+    benefits?: NullableJsonNullValueInput | InputJsonValue
+    active?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutSeasonPassesInput
+    venue?: VenueCreateNestedOneWithoutSeasonPassesInput
+    events?: SeasonPassEventCreateNestedManyWithoutSeasonPassInput
+    purchases?: SeasonPassPurchaseCreateNestedManyWithoutSeasonPassInput
+  }
+
+  export type SeasonPassUncheckedCreateWithoutCheckoutsInput = {
+    id?: string
+    organizationId: string
+    venueId?: string | null
+    name: string
+    slug: string
+    description?: string | null
+    seasonLabel: string
+    startsAt: Date | string
+    endsAt: Date | string
+    price: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    maxQuantity?: number
+    soldQuantity?: number
+    benefits?: NullableJsonNullValueInput | InputJsonValue
+    active?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    events?: SeasonPassEventUncheckedCreateNestedManyWithoutSeasonPassInput
+    purchases?: SeasonPassPurchaseUncheckedCreateNestedManyWithoutSeasonPassInput
+  }
+
+  export type SeasonPassCreateOrConnectWithoutCheckoutsInput = {
+    where: SeasonPassWhereUniqueInput
+    create: XOR<SeasonPassCreateWithoutCheckoutsInput, SeasonPassUncheckedCreateWithoutCheckoutsInput>
+  }
+
+  export type SeasonPassUpsertWithoutCheckoutsInput = {
+    update: XOR<SeasonPassUpdateWithoutCheckoutsInput, SeasonPassUncheckedUpdateWithoutCheckoutsInput>
+    create: XOR<SeasonPassCreateWithoutCheckoutsInput, SeasonPassUncheckedCreateWithoutCheckoutsInput>
+    where?: SeasonPassWhereInput
+  }
+
+  export type SeasonPassUpdateToOneWithWhereWithoutCheckoutsInput = {
+    where?: SeasonPassWhereInput
+    data: XOR<SeasonPassUpdateWithoutCheckoutsInput, SeasonPassUncheckedUpdateWithoutCheckoutsInput>
+  }
+
+  export type SeasonPassUpdateWithoutCheckoutsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    seasonLabel?: StringFieldUpdateOperationsInput | string
+    startsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    endsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    maxQuantity?: IntFieldUpdateOperationsInput | number
+    soldQuantity?: IntFieldUpdateOperationsInput | number
+    benefits?: NullableJsonNullValueInput | InputJsonValue
+    active?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutSeasonPassesNestedInput
+    venue?: VenueUpdateOneWithoutSeasonPassesNestedInput
+    events?: SeasonPassEventUpdateManyWithoutSeasonPassNestedInput
+    purchases?: SeasonPassPurchaseUpdateManyWithoutSeasonPassNestedInput
+  }
+
+  export type SeasonPassUncheckedUpdateWithoutCheckoutsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    venueId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    seasonLabel?: StringFieldUpdateOperationsInput | string
+    startsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    endsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    price?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    maxQuantity?: IntFieldUpdateOperationsInput | number
+    soldQuantity?: IntFieldUpdateOperationsInput | number
+    benefits?: NullableJsonNullValueInput | InputJsonValue
+    active?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    events?: SeasonPassEventUncheckedUpdateManyWithoutSeasonPassNestedInput
+    purchases?: SeasonPassPurchaseUncheckedUpdateManyWithoutSeasonPassNestedInput
   }
 
   export type OrganizationCreateWithoutInvitationsInput = {
@@ -141762,6 +143800,7 @@ export namespace Prisma {
     venue?: VenueUpdateOneWithoutSeasonPassesNestedInput
     events?: SeasonPassEventUpdateManyWithoutSeasonPassNestedInput
     purchases?: SeasonPassPurchaseUpdateManyWithoutSeasonPassNestedInput
+    checkouts?: SeasonPassCheckoutUpdateManyWithoutSeasonPassNestedInput
   }
 
   export type SeasonPassUncheckedUpdateWithoutOrganizationInput = {
@@ -141783,6 +143822,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: SeasonPassEventUncheckedUpdateManyWithoutSeasonPassNestedInput
     purchases?: SeasonPassPurchaseUncheckedUpdateManyWithoutSeasonPassNestedInput
+    checkouts?: SeasonPassCheckoutUncheckedUpdateManyWithoutSeasonPassNestedInput
   }
 
   export type SeasonPassUncheckedUpdateManyWithoutOrganizationInput = {
@@ -142272,6 +144312,7 @@ export namespace Prisma {
     organization?: OrganizationUpdateOneRequiredWithoutSeasonPassesNestedInput
     events?: SeasonPassEventUpdateManyWithoutSeasonPassNestedInput
     purchases?: SeasonPassPurchaseUpdateManyWithoutSeasonPassNestedInput
+    checkouts?: SeasonPassCheckoutUpdateManyWithoutSeasonPassNestedInput
   }
 
   export type SeasonPassUncheckedUpdateWithoutVenueInput = {
@@ -142293,6 +144334,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: SeasonPassEventUncheckedUpdateManyWithoutSeasonPassNestedInput
     purchases?: SeasonPassPurchaseUncheckedUpdateManyWithoutSeasonPassNestedInput
+    checkouts?: SeasonPassCheckoutUncheckedUpdateManyWithoutSeasonPassNestedInput
   }
 
   export type SeasonPassUncheckedUpdateManyWithoutVenueInput = {
@@ -146352,6 +148394,26 @@ export namespace Prisma {
     createdAt?: Date | string
   }
 
+  export type SeasonPassCheckoutCreateManySeasonPassInput = {
+    id?: string
+    publicId: string
+    organizationId: string
+    userId: string
+    status?: $Enums.OrderStatus
+    quantity?: number
+    amount: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    paymentMethod?: $Enums.PaymentMethod
+    buyerEmail: string
+    buyerName: string
+    paymentId?: string | null
+    purchaseId?: string | null
+    expiresAt: Date | string
+    completedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
   export type SeasonPassEventUpdateWithoutSeasonPassInput = {
     id?: StringFieldUpdateOperationsInput | string
     event?: EventUpdateOneRequiredWithoutSeasonPassEventsNestedInput
@@ -146401,6 +148463,66 @@ export namespace Prisma {
     status?: EnumSeasonPassPurchaseStatusFieldUpdateOperationsInput | $Enums.SeasonPassPurchaseStatus
     seatSection?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SeasonPassCheckoutUpdateWithoutSeasonPassInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    publicId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    status?: EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
+    quantity?: IntFieldUpdateOperationsInput | number
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
+    buyerEmail?: StringFieldUpdateOperationsInput | string
+    buyerName?: StringFieldUpdateOperationsInput | string
+    paymentId?: NullableStringFieldUpdateOperationsInput | string | null
+    purchaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SeasonPassCheckoutUncheckedUpdateWithoutSeasonPassInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    publicId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    status?: EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
+    quantity?: IntFieldUpdateOperationsInput | number
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
+    buyerEmail?: StringFieldUpdateOperationsInput | string
+    buyerName?: StringFieldUpdateOperationsInput | string
+    paymentId?: NullableStringFieldUpdateOperationsInput | string | null
+    purchaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SeasonPassCheckoutUncheckedUpdateManyWithoutSeasonPassInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    publicId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    status?: EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
+    quantity?: IntFieldUpdateOperationsInput | number
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    paymentMethod?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
+    buyerEmail?: StringFieldUpdateOperationsInput | string
+    buyerName?: StringFieldUpdateOperationsInput | string
+    paymentId?: NullableStringFieldUpdateOperationsInput | string | null
+    purchaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type MembershipCreateManyPlanInput = {

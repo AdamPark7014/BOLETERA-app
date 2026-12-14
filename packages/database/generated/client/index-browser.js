@@ -1006,6 +1006,27 @@ exports.Prisma.SeasonPassPurchaseScalarFieldEnum = {
   createdAt: 'createdAt'
 };
 
+exports.Prisma.SeasonPassCheckoutScalarFieldEnum = {
+  id: 'id',
+  publicId: 'publicId',
+  organizationId: 'organizationId',
+  seasonPassId: 'seasonPassId',
+  userId: 'userId',
+  status: 'status',
+  quantity: 'quantity',
+  amount: 'amount',
+  currency: 'currency',
+  paymentMethod: 'paymentMethod',
+  buyerEmail: 'buyerEmail',
+  buyerName: 'buyerName',
+  paymentId: 'paymentId',
+  purchaseId: 'purchaseId',
+  expiresAt: 'expiresAt',
+  completedAt: 'completedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.OrgInvitationScalarFieldEnum = {
   id: 'id',
   organizationId: 'organizationId',
@@ -1602,6 +1623,7 @@ exports.Prisma.ModelName = {
   SeasonPass: 'SeasonPass',
   SeasonPassEvent: 'SeasonPassEvent',
   SeasonPassPurchase: 'SeasonPassPurchase',
+  SeasonPassCheckout: 'SeasonPassCheckout',
   OrgInvitation: 'OrgInvitation',
   EventDisclosure: 'EventDisclosure',
   MembershipPlan: 'MembershipPlan',
