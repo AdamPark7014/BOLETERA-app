@@ -1,5 +1,6 @@
 'use client';
 
+import { cityIfNew } from '@/lib/venue-place';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -339,7 +340,9 @@ export function CarteleraBoard({
                   <span className={styles.meta}>
                     {whenLabel(event.startsAt)}
                     {event.venue?.name ? ` · ${event.venue.name}` : ''}
-                    {event.venue?.city ? ` · ${event.venue.city}` : ''}
+                    {cityIfNew(event.venue?.name, event.venue?.city)
+                      ? ` · ${event.venue?.city}`
+                      : ''}
                   </span>
                 </span>
                 {price > 0 ? (

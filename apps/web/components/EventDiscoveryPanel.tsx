@@ -1,5 +1,6 @@
 'use client';
 
+import { cityIfNew } from '@/lib/venue-place';
 import { useEffect, useMemo, useRef, useState, type ElementType, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
@@ -315,7 +316,9 @@ export function EventDiscoveryPanel({
             <p className={styles.heroSupport}>
               {fmtDate(featured.startsAt).full} · {fmtDate(featured.startsAt).time}
               {featured.venue?.name ? ` · ${featured.venue.name}` : ''}
-              {featured.venue?.city ? `, ${featured.venue.city}` : ''}
+              {cityIfNew(featured.venue?.name, featured.venue?.city)
+                ? `, ${featured.venue?.city}`
+                : ''}
             </p>
             <div className={styles.heroCta}>
               <span className={styles.cta}>Comprar boletos</span>

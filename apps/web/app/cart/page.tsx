@@ -1,5 +1,6 @@
 'use client';
 
+import { venuePlace } from '@/lib/venue-place';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -219,7 +220,9 @@ export default function CartPage() {
                               )}
                             </h2>
                             <p className={styles.meta}>
-                              {[item.venueName, item.venueCity, when].filter(Boolean).join(' · ')}
+                              {[venuePlace(item.venueName, item.venueCity), when]
+                                .filter(Boolean)
+                                .join(' · ')}
                             </p>
                           </div>
                           <div

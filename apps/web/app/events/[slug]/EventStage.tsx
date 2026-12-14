@@ -1,5 +1,6 @@
 'use client';
 
+import { venuePlace } from '@/lib/venue-place';
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -114,7 +115,7 @@ export function EventStage({
   const orderedOffers = sortOffersForDisplay(offers);
   const tones = offerTones(orderedOffers);
   const [stage, setStage] = useState<'ficha' | 'zona'>('ficha');
-  const place = [venueName, venueCity].filter(Boolean).join(', ');
+  const place = venuePlace(venueName, venueCity, ', ');
   const announced = minPriceAllIn && minPriceAllIn > 0 ? minPriceAllIn : minPrice;
   const hasOffer = offers.length > 0;
   const stock = availability(orderedOffers);

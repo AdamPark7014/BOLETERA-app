@@ -661,12 +661,19 @@
 .memberArt {
   position: absolute !important;
   inset: 0;
+  object-fit: cover;
+  object-position: center 62%;
 }
 
 .memberShade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.3) 70%);
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.72) 32%,
+    rgba(0, 0, 0, 0.18) 75%
+  );
 }
 
 .memberCopy {

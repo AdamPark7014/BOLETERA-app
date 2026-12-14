@@ -210,11 +210,21 @@ export function drawSectionLayer(
         if (sy < minY) minY = sy;
         if (sy > maxY) maxY = sy;
       }
-      return { paint: p, w: maxX - minX, h: maxY - minY };
+      // Área real del polígono (en pantalla): en una sección en diagonal la caja envolvente es mucho más ancha
+      // que la sección, y el rótulo con precio se salía encima de las vecinas.
+      let area = 0;
+      const pts = p.shape.points;
+      for (let i = 0; i < pts.length; i++) {
+        const [x0, y0] = pts[i]!;
+        const [x1, y1] = pts[(i + 1) % pts.length]!;
+        area += x0 * y1 - x1 * y0;
+      }
+      area = (Math.abs(area) / 2) * scale * scale;
+      return { paint: p, w: maxX - minX, h: maxY - minY, area };
     })
     .sort((a, b) => b.w * b.h - a.w * a.h);
 
-  for (const { paint, w, h } of order) {
+  for (const { paint, w, h, area } of order) {
     if (w < 28 || h < 14) continue;
     let cx = paint.shape.centroid[0] * scale + tx;
     let cy = paint.shape.centroid[1] * scale + ty;
@@ -222,14 +232,13 @@ export function drawSectionLayer(
 
     const room = Math.max(w * 1.1, 56);
     ctx.font = TITLE_FONT;
-    let title = paint.title;
-    while (title.length > 3 && ctx.measureText(title).width + 16 > room) {
-      title = `${title.slice(0, -2).trimEnd()}…`;
-    }
+    // Nunca se corta un nombre con puntos: si no cabe a este acercamiento, aparece al acercar.
+    const title = paint.title;
     const titleWidth = ctx.measureText(title).width;
+    if (titleWidth + 16 > room) continue;
     ctx.font = SUB_FONT;
     const subWidth = ctx.measureText(paint.subtitle).width;
-    const withSub = h >= 34 && subWidth + 16 <= room;
+    const withSub = h >= 34 && subWidth + 16 <= Math.min(room, area / Math.max(h, 1));
     const boxW = Math.max(titleWidth, withSub ? subWidth : 0) + 16;
     const boxH = withSub ? 32 : 20;
 

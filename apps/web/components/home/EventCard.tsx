@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { venuePlace } from '@/lib/venue-place';
 import Link from 'next/link';
 import { StageArt } from '@boletera/ui';
 import {
@@ -32,7 +33,7 @@ export function EventCard({ event, eager = false }: { event: CardEvent; eager?: 
   // Las fotos de Unsplash se piden grandes: la tarjeta es vertical y recorta una portada horizontal.
   const img = sizedImage(event.image || event.bannerImage, 1600);
   const when = dateBlock(event.startsAt);
-  const place = [event.venue?.name, event.venue?.city].filter(Boolean).join(' · ');
+  const place = venuePlace(event.venue?.name, event.venue?.city);
 
   return (
     <Link href={`/events/${event.slug}`} className={styles.card}>

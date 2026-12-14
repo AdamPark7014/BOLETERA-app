@@ -89,7 +89,15 @@ const SIGHTLINE_MAX_SEATS = 12_000;
 /** Duración del latido de una butaca perdida en un 409. */
 const CONFLICT_PULSE_MS = 6000;
 
-type Offer = { id: string; zone: string; name?: string; basePrice: string };
+type Offer = {
+  id: string;
+  zone: string;
+  name?: string;
+  basePrice: string;
+  remainingQuantity?: number | null;
+  isAvailable?: boolean | null;
+  allInPrice?: number;
+};
 
 export type SelectedSeatInfo = {
   seatId: string;
@@ -97,6 +105,8 @@ export type SelectedSeatInfo = {
   sectionName: string;
   sectionSlug: string;
   price: number;
+  /** Precio final con cargos, el que se enseña; `price` es el base que viaja al carrito. */
+  shownPrice?: number;
   offerId: string;
 };
 
@@ -204,6 +214,18 @@ export function SeatMapViewer({
     [offers, sectionMeta]
   );
 
+  /** Precio que se enseña: el final con cargos, el mismo de la lista «Zonas» (el base queda para el carrito). */
+  const shownPriceOf = useCallback(
+    (sectionId: string) => {
+      const meta = sectionMeta.get(sectionId);
+      const offer = resolveOfferForSection(offers, meta?.slug ?? '', meta?.name) as
+        | Offer
+        | undefined;
+      return offer ? Number(offer.allInPrice ?? offer.basePrice) : 0;
+    },
+    [offers, sectionMeta]
+  );
+
   const offerIdOf = useCallback(
     (sectionId: string) => {
       const meta = sectionMeta.get(sectionId);
@@ -240,10 +262,11 @@ export function SeatMapViewer({
         restricted: Boolean(p.visibility?.restrictedView),
         premium: Boolean(p.visibility?.premiumView),
         price: priceOf(p.sectionId),
+        shownPrice: shownPriceOf(p.sectionId),
         offerId: offerIdOf(p.sectionId),
       } satisfies RenderSeat;
     });
-  }, [projected.seats, scene.map, sectionMeta, priceOf, offerIdOf]);
+  }, [projected.seats, scene.map, sectionMeta, priceOf, shownPriceOf, offerIdOf]);
 
   const indexById = useMemo(() => {
     const m = new Map<string, number>();
@@ -511,12 +534,27 @@ export function SeatMapViewer({
 
   const sectionPaints: SectionPaint[] = useMemo(() => {
     return sectionShapes.map((shape) => {
-      const stat = derived.bySection.get(shape.id) ?? { free: 0, total: shape.seatCount };
-      const occupancy = stat.total ? 1 - stat.free / stat.total : 1;
+      const mapped = derived.bySection.get(shape.id);
+      // Zona sin butacas dibujadas (pista de pie, admisión general): no está «agotada» por no tener asientos en
+      // el plano; manda lo que diga su oferta, igual que en la lista «Zonas».
+      const meta = sectionMeta.get(shape.id);
+      const offer = mapped
+        ? undefined
+        : (resolveOfferForSection(offers, meta?.slug ?? '', meta?.name) as Offer | undefined);
+      const offerOpen = !!offer && offer.isAvailable !== false && offer.remainingQuantity !== 0;
+      const stat =
+        mapped ??
+        (offerOpen
+          ? {
+              free: offer?.remainingQuantity ?? 1,
+              total: Math.max(shape.seatCount, offer?.remainingQuantity ?? 1),
+            }
+          : { free: 0, total: shape.seatCount });
+      const occupancy = mapped ? (stat.total ? 1 - stat.free / stat.total : 1) : offerOpen ? 0 : 1;
       const dimmed =
         (levelFilter !== 'ALL' && (shape.levelId ?? '') !== levelFilter) ||
         (sectionFilter !== 'ALL' && sectionFilter !== shape.id);
-      const price = priceOf(shape.id);
+      const price = shownPriceOf(shape.id);
       return {
         shape,
         // Alejado: color de la zona si hay lugar (se apaga un poco conforme se llena, sin perder el tono de la
@@ -529,7 +567,9 @@ export function SeatMapViewer({
         subtitle:
           stat.free > 0
             ? price
-              ? `desde ${formatPrice(price)}`
+              ? mapped
+                ? `desde ${formatPrice(price)}`
+                : formatPrice(price)
               : `${stat.free} libres`
             : 'Agotada',
         // Trama diagonal además del color: el «agotado» no puede depender solo
@@ -537,7 +577,16 @@ export function SeatMapViewer({
         hatched: stat.total > 0 && stat.free === 0,
       } satisfies SectionPaint;
     });
-  }, [sectionShapes, derived.bySection, zoneTone, priceOf, levelFilter, sectionFilter]);
+  }, [
+    sectionShapes,
+    derived.bySection,
+    zoneTone,
+    shownPriceOf,
+    levelFilter,
+    sectionFilter,
+    sectionMeta,
+    offers,
+  ]);
 
   // ---------------------------------------------------------------------------
   // Canvas + gestos
@@ -740,7 +789,7 @@ export function SeatMapViewer({
       }
       onToggle(seat.id);
       setStatusMessage(
-        `${seat.row ? `Fila ${seat.row}, ` : ''}butaca ${seat.label}, ${seat.sectionName}, ${formatPrice(seat.price)}${currency && currency !== 'MXN' ? ` ${currency}` : ''}. Agregada.`
+        `${seat.row ? `Fila ${seat.row}, ` : ''}butaca ${seat.label}, ${seat.sectionName}, ${formatPrice(seat.shownPrice)}${currency && currency !== 'MXN' ? ` ${currency}` : ''}. Agregada.`
       );
     },
     [seats, statusAt, selectedSet, selected.length, maxSelect, onToggle, currency]
@@ -942,13 +991,14 @@ export function SeatMapViewer({
           sectionName: seat.sectionName,
           sectionSlug: sectionMeta.get(seat.sectionId)?.slug ?? '',
           price: seat.price,
+          shownPrice: seat.shownPrice,
           offerId: seat.offerId,
         };
       })
-      .filter((x): x is SelectedSeatInfo => Boolean(x));
+      .filter((x) => x !== null);
   }, [selected, indexById, seats, sectionMeta]);
 
-  const selectionTotalValue = selectedInfo.reduce((s, x) => s + x.price, 0);
+  const selectionTotalValue = selectedInfo.reduce((s, x) => s + (x.shownPrice ?? x.price), 0);
   const focused = focusedIndex >= 0 ? seats[focusedIndex] : null;
   const focusedStatus = focusedIndex >= 0 ? statusAt(focusedIndex) : null;
 
@@ -1202,7 +1252,7 @@ export function SeatMapViewer({
             Todo el venue
           </button>
           {visibleSections.map((sec) => {
-            const price = priceOf(sec.id);
+            const price = shownPriceOf(sec.id);
             const stat = derived.bySection.get(sec.id);
             return (
               <button
@@ -1641,7 +1691,7 @@ export function SeatMapViewer({
           región viva aquí haría que todo se dijera dos veces. */}
       <p className={compact && !focused ? styles.srOnly : styles.focus}>
         {focused
-          ? `${focused.row ? `Fila ${focused.row}, ` : ''}butaca ${focused.label}, ${focused.sectionName}, ${formatPrice(focused.price)}${currency && currency !== 'MXN' ? ` ${currency}` : ''}${focused.accessible ? ', lugar accesible' : ''}${
+          ? `${focused.row ? `Fila ${focused.row}, ` : ''}butaca ${focused.label}, ${focused.sectionName}, ${formatPrice(focused.shownPrice)}${currency && currency !== 'MXN' ? ` ${currency}` : ''}${focused.accessible ? ', lugar accesible' : ''}${
               focusedStatus === 'available'
                 ? ', disponible'
                 : focusedStatus === 'held'
@@ -1690,7 +1740,7 @@ export function SeatMapViewer({
                   <div>
                     <strong>{item.label}</strong>
                     <span>
-                      {item.sectionName} · {formatPrice(item.price)}
+                      {item.sectionName} · {formatPrice(item.shownPrice ?? item.price)}
                     </span>
                   </div>
                   <button

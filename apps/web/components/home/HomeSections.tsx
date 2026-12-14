@@ -8,6 +8,7 @@ import {
   priceLabel,
   sizedImage,
 } from '@/lib/event-display';
+import { venuePlace } from '@/lib/venue-place';
 import type { CardEvent } from './EventCard';
 import styles from './home.module.scss';
 
@@ -32,7 +33,7 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
   const img = event.bannerImage || event.image;
   const price = advertisedPrice(event);
   const stock = availability(event.offers);
-  const place = [event.venue?.name, event.venue?.city].filter(Boolean).join(', ');
+  const place = venuePlace(event.venue?.name, event.venue?.city, ', ');
   const scarce = stock.soldOut
     ? 'Agotado'
     : stock.label.startsWith('Últimos')
@@ -93,7 +94,13 @@ export function HomeHeroSkeleton() {
 export function MembershipBand() {
   return (
     <section className={styles.member} aria-labelledby="membresia-title">
-      <StageArt seed="membresia-black" fade={false} className={styles.memberArt} />
+      <Image
+        src="/hero/04-experience.jpg"
+        alt=""
+        fill
+        sizes="(max-width: 1400px) 100vw, 1400px"
+        className={styles.memberArt}
+      />
       <span className={styles.memberShade} />
       <div className={styles.memberCopy}>
         <h2 className={styles.memberTitle} id="membresia-title">

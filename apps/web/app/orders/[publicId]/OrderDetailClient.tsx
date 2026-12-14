@@ -1,5 +1,6 @@
 'use client';
 
+import { cityIfNew } from '@/lib/venue-place';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -431,7 +432,9 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                   {order.event.venue && (
                     <p>
                       {order.event.venue.name}
-                      {order.event.venue.city ? ` · ${order.event.venue.city}` : ''}
+                      {cityIfNew(order.event.venue.name, order.event.venue.city)
+                        ? ` · ${order.event.venue.city}`
+                        : ''}
                     </p>
                   )}
                   <p className={styles.amount}>

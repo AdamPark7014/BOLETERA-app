@@ -36,6 +36,8 @@ export type RenderSeat = {
   premium: boolean;
   /** Precio de la oferta de su sección, resuelto una sola vez. */
   price: number;
+  /** Precio final con cargos (el que se enseña). */
+  shownPrice: number;
   offerId: string;
 };
 
