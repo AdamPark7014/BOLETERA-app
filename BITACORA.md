@@ -3,6 +3,31 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 13-12-2026, 18:20 (México) · claude-code · app iOS: mapa nativo del recinto en la ficha del evento (paridad con Android 0ca7782)
+
+- Encargo: llevar a iOS el mapa del recinto que Android ya tenía (SwiftUI `Canvas`, sin WKWebView), con las mismas
+  constantes y reglas: encuadre 0.86, 48 pt táctiles, asientos visibles desde 5 pt y elegibles desde 14 pt, paleta de
+  nivel, prioridad de letreros, polígono derivado (contorno de filas o casco convexo inflado 0.7 del paso), mismos textos.
+- Commits en main: f35733e (mapa, integración en la ficha y pruebas) y 004f02b (arreglo de una prueba: el ayudante que
+  arma la sesión debe correr en el hilo principal). Run de `ios-build.yml` **verde: 49182906239, 1032 pruebas, 0 fallas**
+  (antes 940: 92 nuevas). La primera corrida (49181024199) compiló la app a la primera y cayó solo por el error de esa prueba.
+- Qué hay: mapa arriba de la lista de zonas con leyenda (color + precio, trama rayada y texto en agotadas); zonas
+  tocables, pastilla anclada con precio y disponibles; lista y mapa sincronizados en los dos sentidos; pellizco, arrastre
+  con inercia (mejora sobre Android), doble toque, +/− y «Ver todo» (en «Ver todo» el dedo sigue moviendo la página);
+  asientos numerados con fila y número, fichas «Tus asientos» quitables y resumen en la barra de compra; esqueleto,
+  «Sin señal» con Reintentar y «Este recinto no tiene mapa»; VoiceOver con un elemento por zona; «Reducir movimiento»;
+  iPad y horizontal en dos paneles (mapa y lista) con la lista desplazándose a la zona elegida en el mapa (mejora).
+- Datos: mapa en `seatMap.snapshotData` de la ficha (se lee fuera del hilo principal; hasta 6 MB y 17,600 asientos);
+  estados por `GET inventory/:eventId/seats` (5000 por página, solo al acercar); apartar con `seatIds`; el 409 con
+  asientos dice «Alguien más apartó uno de esos asientos. Mira el mapa y elige otros.» y relee los estados.
+- Pruebas nuevas (`BlackTicketTests/Mapa*Tests.swift`): todos los casos de Android (lectura del mapa, cámara, letreros,
+  zonas, selección) más modelo de la ficha, estados y cuerpo del apartado.
+- **No verificado a ojo:** no hay Mac ni simulador local; solo compila y pruebas de lógica en CI. Faltan las capturas
+  del capataz con `ios-capturas.yml` (de otra sesión) para la matriz de §2o (iPhone vertical y horizontal, iPad, letra
+  1.3 y 2.0, VoiceOver) y medir los 60 fps en dispositivo. Sin calificación del capataz todavía.
+- Pendiente: capturas y revisión a ojo del mapa; comparar con Ticketmaster, SeatGeek y AXS.
+  Paridad: Web hecho; API sin cambios; Android hecho (0ca7782); iOS hecho en código y CI, pendiente su revisión visual.
+
 ## 13-12-2026, 17:30 (México) · claude-code · capataz rondas 9 y 10 (admin) y mapas 3D, pasadas 1 a 5
 
 - Adam (13-12): «dale mucho énfasis a admin… tiene calificación mega hiper baja» y, de los mapas 3D, «yo le daría ahorita

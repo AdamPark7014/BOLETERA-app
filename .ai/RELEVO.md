@@ -3,8 +3,23 @@
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-13
 - **Rama:** main
-- **Tarea:** iOS: promotor, taquilla y puerta al nivel de Android (7a68b7e, run verde 49164793891). Bitácora en `BITACORA.md`.
+- **Tarea:** iOS: mapa nativo del recinto al nivel de Android (f35733e, 004f02b; run verde 49182906239, 1032 pruebas). Bitácora en `BITACORA.md`.
 
+
+## Turno 13-12 18:20 (México) · claude-code · iOS: mapa nativo del recinto (paridad con Android 0ca7782)
+
+- **Entregado:** f35733e y 004f02b en main. `ios-build.yml` verde, run **49182906239, 1032 pruebas** (940 + 92 nuevas).
+  Detalle en `BITACORA.md` (13-12, 18:20).
+- **Dónde está:** lógica pura en `apps/mobile-native/ios/BlackTicket/Data/Mapa*.swift` (`MapaRecinto`, `MapaCamara`,
+  `MapaZonas`, `MapaLetreros`, `MapaSeleccion`, `MapaEstado`); UI en `UI/Comprador/Mapa/` (`MapaRecintoView`,
+  `MapaControl`, `MapaGestos`, `MapaPintura`, `MapaPiezas`, `MapaDeFicha`); integración en `EventoModelo`,
+  `EventoDetalleView` (una columna / dos paneles), `EventoZonasView`, `EventoBarraAccion`, `ApiComprador`
+  (`eventoConMapa`, `paginaDeAsientos`, `apartar` con `asientos`) y `CompraTextos.asientoTomado`.
+- **Reglas que no se tocan:** la regla de negocio sigue en la API; zona = oferta con `section.slug == offer.zone`; sin
+  WKWebView; los gestos son una capa UIKit para que el arrastre de un dedo en «Ver todo» pase al ScrollView.
+- **No se pudo:** ver la pantalla (sin Mac/simulador local). Pendiente: capturas con `ios-capturas.yml` (otra sesión;
+  no se tocó `BlackTicketUITests`, `scripts` ni ese workflow) y revisión del capataz; 60 fps sin medir.
+- **No tocado:** Android, API, web, paquetes, `stash@{0}` (autostash previo).
 
 ## Turno 13-12 (tarde-noche, 17:20 México) · claude-code · iOS: capturas reales del simulador en GitHub Actions
 
