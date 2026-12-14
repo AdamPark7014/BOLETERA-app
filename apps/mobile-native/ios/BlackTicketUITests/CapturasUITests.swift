@@ -1297,8 +1297,16 @@ final class CapturasUITests: XCTestCase {
             XCTFail("No apareció la pantalla Entrar para \(rol)")
             return false
         }
-        tocar(correo)
-        pausa(0.6)
+        // Recién abierta la app, el primer toque a veces no da el foco (iPad acostado): se reintenta antes de escribir.
+        for _ in 0..<4 where !tieneFoco(correo) {
+            tocar(correo)
+            pausa(0.9)
+        }
+        guard tieneFoco(correo) else {
+            volcar("sin-foco-correo")
+            XCTFail("El campo del correo no tomó el foco para \(rol)")
+            return false
+        }
         correo.typeText(Self.correo(rol))
         let campoClave = app.secureTextFields.firstMatch
         guard campoClave.waitForExistence(timeout: 8) else {
