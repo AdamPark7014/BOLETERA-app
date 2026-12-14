@@ -31,6 +31,30 @@ describe('SmartSearchService', () => {
     expect(short.source).toBe('deterministic');
   });
 
+  it('suggest trae artistas reales con enlace a su página, filtrados por organización', async () => {
+    const artistFind = jest
+      .fn()
+      .mockResolvedValue([{ name: 'Banda Uno', slug: 'banda-uno', image: null, genre: 'Rock' }]);
+    const prisma = {
+      event: { findMany: jest.fn().mockResolvedValue([]) },
+      venue: { findMany: jest.fn().mockResolvedValue([]) },
+      artist: { findMany: artistFind },
+    };
+    const svc = new SmartSearchService(prisma as never, {} as never, {} as never);
+    const res = await svc.suggest({ orgId: 'org-1', q: 'banda' });
+    expect(res.artists).toEqual([
+      {
+        type: 'artist',
+        name: 'Banda Uno',
+        slug: 'banda-uno',
+        image: null,
+        genre: 'Rock',
+        href: '/artistas/banda-uno',
+      },
+    ]);
+    expect(artistFind.mock.calls[0][0].where.organizationId).toBe('org-1');
+  });
+
   it('assistantAvailable refleja si Claude está configurado', () => {
     expect(build({ isConfigured: false }).svc.assistantAvailable()).toBe(false);
     expect(build({ isConfigured: true }).svc.assistantAvailable()).toBe(true);

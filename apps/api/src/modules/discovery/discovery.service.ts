@@ -491,6 +491,7 @@ export class DiscoveryService {
           { venue: { name: { contains: q, mode: 'insensitive' } } },
           { venue: { city: { contains: q, mode: 'insensitive' } } },
           { genre: { contains: q, mode: 'insensitive' } },
+          { artists: { some: { artist: { name: { contains: q, mode: 'insensitive' } } } } },
         ],
       },
       take,

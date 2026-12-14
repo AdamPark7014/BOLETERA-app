@@ -377,7 +377,7 @@ export class SmartSearchService {
     if (q.length < 2) return { events: [], venues: [], cities: [], artists: [] };
     const take = Math.min(Math.max(params.limit ?? 6, 1), 10);
 
-    const [events, venues] = await Promise.all([
+    const [events, venues, artistRows] = await Promise.all([
       this.prisma.event.findMany({
         where: {
           AND: [
@@ -414,6 +414,29 @@ export class SmartSearchService {
         take: 5,
         select: { id: true, slug: true, name: true, city: true },
       }),
+      // Artistas reales (página /artistas/:slug), solo si tienen algún evento público próximo.
+      this.prisma.artist.findMany({
+        where: {
+          organizationId: params.orgId,
+          OR: [
+            { name: { contains: q, mode: 'insensitive' } },
+            { genre: { contains: q, mode: 'insensitive' } },
+          ],
+          events: {
+            some: {
+              event: {
+                AND: [
+                  publicCatalogEventWhere(),
+                  { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] } },
+                ],
+              },
+            },
+          },
+        },
+        take: 4,
+        orderBy: { name: 'asc' },
+        select: { name: true, slug: true, image: true, genre: true },
+      }),
     ]);
 
     const citySet = new Map<string, number>();
@@ -422,10 +445,14 @@ export class SmartSearchService {
         citySet.set(v.city, (citySet.get(v.city) ?? 0) + 1);
       }
     }
-    const artists = events
-      .filter((e) => fuzzyIncludes(e.title, q))
-      .slice(0, 4)
-      .map((e) => ({ name: e.title, slug: e.slug, type: 'artist' as const }));
+    const artists = (artistRows ?? []).map((a) => ({
+      type: 'artist' as const,
+      name: a.name,
+      slug: a.slug,
+      image: a.image,
+      genre: a.genre,
+      href: `/artistas/${a.slug}`,
+    }));
 
     return {
       events: events.map((e) => ({

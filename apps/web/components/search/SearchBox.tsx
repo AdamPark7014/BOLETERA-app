@@ -160,10 +160,10 @@ export function SearchBox({
             title: c.title,
             href: `/buscar?q=${encodeURIComponent(q)}&city=${encodeURIComponent(c.title)}`,
           })),
-          ...(data.artists || []).map((a: { name: string; slug: string }) => ({
+          ...(data.artists || []).map((a: { name: string; slug: string; href?: string }) => ({
             type: 'artist' as const,
             title: a.name,
-            href: `/events/${a.slug}`,
+            href: a.href ?? `/artistas/${a.slug}`,
           })),
         ];
         setItems(next.length ? next : buildStatic(q));
