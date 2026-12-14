@@ -22,6 +22,7 @@ struct CrearCuentaView: View {
     @State private var tocoCelular = false
     @State private var tocoClave = false
     @State private var legal: PaginaLegal?
+    @FocusState private var enfoque: AuthCampo?
 
     private var errNombre: String? {
         (intentoPaso1 || tocoNombre) ? ValidadorRegistro.errorTexto(datos.nombre, falta: "Escribe tu nombre.") : nil
@@ -54,41 +55,13 @@ struct CrearCuentaView: View {
     }
 
     var body: some View {
-        ZStack {
-            FondoAcceso()
-            VStack(spacing: 0) {
-                TopBarBT(
-                    titulo: paso == 1 ? "Crea tu cuenta" : "Protege tu cuenta",
-                    subtitulo: "Paso \(paso) de 2",
-                    alAtras: atras,
-                    margen: Esp.margenForma
-                )
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Esp.m) {
-                        ZonaMensaje(
-                            intro: paso == 1
-                                ? "Tus boletos quedan en tu perfil y los ves en cualquier teléfono."
-                                : "Con esta contraseña entras desde cualquier teléfono.",
-                            error: modelo.error, aviso: modelo.aviso, altoMin: Esp.xxl
-                        )
-                        if paso == 1 {
-                            // Con Apple o Google la cuenta se crea con un toque; el formulario sigue debajo.
-                            BloqueSocialView(modelo: modelo)
-                            paso1
-                        } else {
-                            paso2
-                        }
-                    }
-                    .padding(.horizontal, Esp.margenForma)
-                    .padding(.top, Esp.s)
-                    .padding(.bottom, Esp.m)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                pie
-            }
-            // Un formulario no se estira en iPad ni en un iPhone acostado: tope de ancho y centrado.
-            .contenidoCentrado(maximo: Adaptable.anchoForma)
-        }
+        // El acomodo lo decide `MarcoAcceso`: en teléfono «Continuar» / «Crear cuenta» quedan fijos abajo; acostado, el encabezado
+        // a un lado y los campos al otro; en iPad, una columna de ancho fijo con el botón pegado bajo los campos.
+        MarcoAcceso(
+            marca: { (cabecera: CabeceraAuth) in encabezado(cabecera) },
+            formulario: { formulario },
+            acciones: { (_: Bool) in pie }
+        )
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $legal) { pagina in
@@ -110,19 +83,54 @@ struct CrearCuentaView: View {
         }
     }
 
+    /// Volver, título y «Paso N de 2» y el mensaje. Con el teclado abierto en un teléfono queda en un renglón.
+    private func encabezado(_ cabecera: CabeceraAuth) -> some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            TopBarBT(
+                titulo: paso == 1 ? "Crea tu cuenta" : "Protege tu cuenta",
+                subtitulo: "Paso \(paso) de 2",
+                alAtras: atras,
+                compacto: cabecera == .minima,
+                margen: 0
+            )
+            MensajeAcceso(
+                cabecera: cabecera,
+                intro: paso == 1
+                    ? "Tus boletos quedan en tu perfil y los ves en cualquier teléfono."
+                    : "Con esta contraseña entras desde cualquier teléfono.",
+                error: modelo.error, aviso: modelo.aviso, altoMin: Esp.xxl
+            )
+        }
+    }
+
+    @ViewBuilder private var formulario: some View {
+        if paso == 1 {
+            // Con Apple o Google la cuenta se crea con un toque; el formulario sigue debajo.
+            VStack(alignment: .leading, spacing: Esp.m) {
+                BloqueSocialView(modelo: modelo)
+                paso1
+            }
+        } else {
+            paso2
+        }
+    }
+
     private var paso1: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: Esp.m) { campoNombre; campoApellido }
                 VStack(alignment: .leading, spacing: Esp.m) { campoNombre; campoApellido }
             }
-            CampoBT(
+            CampoAcceso(
+                id: .correo, identificador: "auth-registro-correo", enfoque: $enfoque,
                 titulo: "Correo", texto: $datos.correo, marcador: "tucorreo@ejemplo.com",
                 teclado: .emailAddress, contenido: .emailAddress, mayusculas: .never,
                 error: errCorreo, ayuda: "Ahí te llegan tus boletos y recibos.",
+                siguiente: .celular,
                 alPerderEnfoque: { if !datos.correo.isEmpty { tocoCorreo = true } }
             )
-            CampoBT(
+            CampoAcceso(
+                id: .celular, identificador: "auth-registro-celular", enfoque: $enfoque,
                 titulo: "Celular", texto: $datos.celular, marcador: "222 123 4567",
                 teclado: .numberPad, contenido: .telephoneNumber, mayusculas: .never,
                 error: errCelular, ayuda: "Para avisarte de cambios en tu evento.", prefijo: "+52",
@@ -133,22 +141,29 @@ struct CrearCuentaView: View {
     }
 
     private var campoNombre: some View {
-        CampoBT(
-            titulo: "Nombre", texto: $datos.nombre, contenido: .givenName, mayusculas: .words,
-            error: errNombre, alPerderEnfoque: { if !datos.nombre.isEmpty { tocoNombre = true } }
+        CampoAcceso(
+            id: .nombre, identificador: "auth-registro-nombre", enfoque: $enfoque,
+            titulo: "Nombre", texto: $datos.nombre, marcador: "Tu nombre",
+            contenido: .givenName, mayusculas: .words,
+            error: errNombre, siguiente: .apellido,
+            alPerderEnfoque: { if !datos.nombre.isEmpty { tocoNombre = true } }
         )
     }
 
     private var campoApellido: some View {
-        CampoBT(
-            titulo: "Apellido", texto: $datos.apellido, contenido: .familyName, mayusculas: .words,
-            error: errApellido, alPerderEnfoque: { if !datos.apellido.isEmpty { tocoApellido = true } }
+        CampoAcceso(
+            id: .apellido, identificador: "auth-registro-apellido", enfoque: $enfoque,
+            titulo: "Apellido", texto: $datos.apellido, marcador: "Tu apellido",
+            contenido: .familyName, mayusculas: .words,
+            error: errApellido, siguiente: .correo,
+            alPerderEnfoque: { if !datos.apellido.isEmpty { tocoApellido = true } }
         )
     }
 
     private var paso2: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
-            CampoBT(
+            CampoAcceso(
+                id: .contrasenaNueva, identificador: "auth-registro-contrasena", enfoque: $enfoque,
                 titulo: "Contraseña", texto: $datos.contrasena, marcador: "8 caracteres o más",
                 contenido: .newPassword, mayusculas: .never, error: errClave, segura: true,
                 alPerderEnfoque: { if !datos.contrasena.isEmpty { tocoClave = true } }
@@ -191,6 +206,7 @@ struct CrearCuentaView: View {
         return texto
     }
 
+    /// El botón principal del paso: en teléfono va fijo abajo; en iPad, pegado bajo los campos.
     private var pie: some View {
         VStack(spacing: Esp.s) {
             if paso == 1 {
@@ -203,6 +219,7 @@ struct CrearCuentaView: View {
                         Haptica.aviso()
                     }
                 }
+                .accessibilityIdentifier("auth-registro-continuar")
             } else {
                 BotonBT(titulo: "Crear cuenta", cargando: modelo.ocupado) {
                     intentoPaso2 = true
@@ -213,9 +230,8 @@ struct CrearCuentaView: View {
                     let d = datos
                     Task { await modelo.registrar(sesion: sesion, datos: d) }
                 }
+                .accessibilityIdentifier("auth-registro-crear")
             }
         }
-        .padding(.horizontal, Esp.margenForma)
-        .padding(.vertical, Esp.m)
     }
 }
