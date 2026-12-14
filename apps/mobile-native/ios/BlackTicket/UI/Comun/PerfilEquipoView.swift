@@ -6,7 +6,7 @@ struct CifraPerfil: Equatable {
     var etiqueta: String
 }
 
-/// Grupo de filas propio de un perfil (por ejemplo «Compras» en el comprador). Va después de «Cambiar de interfaz».
+/// Grupo de filas propio de un perfil (por ejemplo «Compras» en el comprador). Va después de «Cambiar de modo».
 struct GrupoPerfil {
     var titulo: String? = nil
     var filas: [DatosFila]
@@ -16,7 +16,7 @@ struct GrupoPerfil {
 /// `ui/PerfilEquipo.kt`).
 ///
 /// De arriba abajo: título «Perfil», encabezado a la izquierda (avatar con las iniciales del NOMBRE, nombre, correo;
-/// el equipo ve además su rol y organización, el comprador no), hasta tres cifras del perfil, «Cambiar de interfaz»,
+/// el equipo ve además su rol y organización, el comprador no), hasta tres cifras del perfil, «Cambiar de modo»,
 /// los grupos propios, Mi cuenta (celular y Apariencia), Ayuda, Legal con «Eliminar mi cuenta», «Cerrar sesión» y la
 /// versión.
 ///
@@ -39,8 +39,12 @@ struct PerfilEquipoView<Extra: View>: View {
     /// Lo que un perfil necesita hacer ANTES de cerrar la sesión (la puerta sube lo escaneado sin señal y borra sus
     /// listas). Se espera a que termine; el cierre sigue aunque falle.
     let antesDeCerrarSesion: (() async -> Void)?
+    /// Una advertencia propia del perfil que se agrega al texto de «¿Cerrar sesión?» (la taquilla: «Hay una caja abierta con
+    /// $X»; la puerta: «Hay N escaneos sin enviar»). `nil` = ninguna.
+    let avisoCierre: String?
     let extra: () -> Extra
 
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var confirmandoSalida = false
     @State private var cerrandoSesion = false
     @State private var eligiendoApariencia = false
@@ -53,6 +57,7 @@ struct PerfilEquipoView<Extra: View>: View {
         gruposExtra: [GrupoPerfil] = [],
         conTitulo: Bool = true,
         antesDeCerrarSesion: (() async -> Void)? = nil,
+        avisoCierre: String? = nil,
         @ViewBuilder extra: @escaping () -> Extra
     ) {
         self.escala = escala
@@ -60,6 +65,7 @@ struct PerfilEquipoView<Extra: View>: View {
         self.gruposExtra = gruposExtra
         self.conTitulo = conTitulo
         self.antesDeCerrarSesion = antesDeCerrarSesion
+        self.avisoCierre = avisoCierre
         self.extra = extra
     }
 
@@ -102,7 +108,7 @@ struct PerfilEquipoView<Extra: View>: View {
 
                 if sesion.perfilesAlcanzables.count > 1 {
                     bloque {
-                        GrupoBT(titulo: "Cambiar de interfaz", filas: sesion.perfilesAlcanzables.map { p in
+                        GrupoBT(titulo: "Cambiar de modo", filas: sesion.perfilesAlcanzables.map { p in
                             let esActivo = p == activo
                             return DatosFila(
                                 titulo: p.etiqueta, icono: p.icono, subtitulo: p.descripcion, chevron: !esActivo,
@@ -132,6 +138,11 @@ struct PerfilEquipoView<Extra: View>: View {
                     GrupoBT(titulo: "Legal", filas: [
                         DatosFila(titulo: "Términos de uso", icono: "doc.text", accion: { legal = .terminos }),
                         DatosFila(titulo: "Aviso de privacidad", icono: "hand.raised", accion: { legal = .privacidad }),
+                    ])
+                }
+                // «Eliminar mi cuenta» va aparte de Legal: es la única acción que no se deshace.
+                bloque {
+                    GrupoBT(filas: [
                         DatosFila(titulo: "Eliminar mi cuenta", icono: "trash", chevron: false, peligro: true, accion: {
                             eliminandoCuenta = true
                         }),
@@ -156,11 +167,14 @@ struct PerfilEquipoView<Extra: View>: View {
         }
         .scrollIndicators(.hidden)
         .background(piel.fondo.ignoresSafeArea())
+        .scrimBarraEstado()
         .hojaConfirmacion(
             $confirmandoSalida,
             titulo: "¿Cerrar sesión?",
-            mensaje: "Saldrás de tu cuenta en este teléfono. Para volver a entrar necesitas tu correo y tu contraseña. Los boletos guardados en este teléfono se borran.",
+            mensaje: TextosSalida.mensaje(
+                perfil: activo, aparato: TextosSalida.aparatoActual(), aviso: avisoCierre),
             textoAccion: "Cerrar sesión",
+            peligro: true,
             alConfirmar: { cerrarSesion() }
         )
         .hojaEleccion(
@@ -223,6 +237,37 @@ struct PerfilEquipoView<Extra: View>: View {
     }
 
     private var cifrasDelPerfil: some View {
+        Group {
+            if Adaptable.esLetraGrande(tamanoLetra) {
+                cifrasApiladas
+            } else {
+                cifrasEnFila
+            }
+        }
+        .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
+    }
+
+    /// Con letra grande cada cifra va en su renglón (etiqueta y valor apilados): en columnas, «Escaneos» se partía.
+    private var cifrasApiladas: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(cifras.prefix(3).enumerated()), id: \.offset) { indice, cifra in
+                if indice > 0 {
+                    Rectangle().fill(piel.borde).frame(height: 1)
+                }
+                VStack(alignment: .leading, spacing: Esp.mini) {
+                    Text(cifra.valor).font(Tipo.grande).monospacedDigit().foregroundStyle(piel.tinta)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Text(cifra.etiqueta).font(Tipo.etiqueta).foregroundStyle(piel.tintaSuave).lineLimit(3)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Esp.m)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private var cifrasEnFila: some View {
         HStack(spacing: 0) {
             ForEach(Array(cifras.prefix(3).enumerated()), id: \.offset) { indice, cifra in
                 if indice > 0 {
@@ -241,8 +286,6 @@ struct PerfilEquipoView<Extra: View>: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
     }
 
     /// Primero lo que el perfil necesita hacer antes de salir (sin pasar de 8 s: la puerta lo acota por dentro), después el
@@ -264,11 +307,33 @@ extension PerfilEquipoView where Extra == EmptyView {
         cifras: [CifraPerfil] = [],
         gruposExtra: [GrupoPerfil] = [],
         conTitulo: Bool = true,
-        antesDeCerrarSesion: (() async -> Void)? = nil
+        antesDeCerrarSesion: (() async -> Void)? = nil,
+        avisoCierre: String? = nil
     ) {
         self.init(
             escala: escala, cifras: cifras, gruposExtra: gruposExtra, conTitulo: conTitulo,
-            antesDeCerrarSesion: antesDeCerrarSesion, extra: { EmptyView() }
+            antesDeCerrarSesion: antesDeCerrarSesion, avisoCierre: avisoCierre, extra: { EmptyView() }
         )
+    }
+}
+
+/// El texto de «¿Cerrar sesión?» según quién sale y desde qué aparato. Función pura: se prueba sin pantalla.
+enum TextosSalida {
+    /// «teléfono» o «iPad»: el texto nunca dice «teléfono» en una tableta.
+    @MainActor
+    static func aparatoActual() -> String {
+        UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "teléfono"
+    }
+
+    static func mensaje(perfil: Perfil, aparato: String, aviso: String?) -> String {
+        var texto = "Saldrás de tu cuenta en este \(aparato). Para volver a entrar necesitas tu correo y tu contraseña."
+        // Solo el comprador guarda boletos en el aparato.
+        if perfil == .comprador {
+            texto += " Los boletos guardados en este \(aparato) se borran."
+        }
+        if let aviso, !aviso.isEmpty {
+            texto += " " + aviso
+        }
+        return texto
     }
 }

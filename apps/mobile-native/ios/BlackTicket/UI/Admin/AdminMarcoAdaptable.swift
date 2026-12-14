@@ -56,13 +56,12 @@ struct AdminMarcoAdaptable<Contenido: View>: View {
             if conRiel {
                 AdminRielNavegacion(items: items, seleccion: $seleccion)
             }
-            contenido(actuales)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if !conRiel {
-                        AdminBarraNavegacion(items: items, seleccion: $seleccion)
-                    }
-                }
+            // La barra ocupa su propio renglón (no un `safeAreaInset`): ver `BarraInferior.swift`.
+            ContenidoConBarraInferior(conRiel: conRiel) {
+                AdminBarraNavegacion(items: items, seleccion: $seleccion)
+            } contenido: {
+                contenido(actuales)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(piel.fondo.ignoresSafeArea())

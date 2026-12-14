@@ -470,16 +470,16 @@ struct MarcoConBarra<Contenido: View>: View {
             if conRiel {
                 AdminRielNavegacion(items: items, seleccion: $seleccion)
             }
-            contenido()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if !conRiel {
-                        BarraPestanas(
-                            items: items, seleccion: $seleccion, alto: alto, tamanoTexto: tamanoTexto, tamanoIcono: tamanoIcono
-                        )
-                        .letraAcotada()
-                    }
-                }
+            // La barra ocupa su propio renglón (no un `safeAreaInset`): el contenido termina arriba de ella y sus
+            // barras de acción y listas ya cuentan con ella. Ver `BarraInferior.swift`.
+            ContenidoConBarraInferior(conRiel: conRiel) {
+                BarraPestanas(
+                    items: items, seleccion: $seleccion, alto: alto, tamanoTexto: tamanoTexto, tamanoIcono: tamanoIcono
+                )
+                .letraAcotada()
+            } contenido: {
+                contenido()
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(piel.fondo.ignoresSafeArea())

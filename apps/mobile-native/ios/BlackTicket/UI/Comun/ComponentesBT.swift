@@ -118,12 +118,12 @@ struct FilaBT: View {
     let datos: DatosFila
     var divisor = true
 
-    private var colorTexto: Color { datos.peligro ? piel.peligro : piel.tinta }
+    /// El rojo de peligro como texto: aclarado lo justo para llegar a 4.5:1 sobre la tarjeta (en la puerta daba 2.65:1).
+    private var colorTexto: Color { datos.peligro ? piel.peligroTexto : piel.tinta }
 
-    /// Con letra grande el texto ocupa varios renglones: el ícono se alinea con el primero y no queda flotando al centro.
-    private var alineacion: VerticalAlignment {
-        Adaptable.escalaDeLetra(tamanoLetra) > Adaptable.letraAccionesEnPagina && datos.subtitulo != nil ? .top : .center
-    }
+    /// Con letra grande el valor baja debajo del título: así ni el título se parte a media palabra («Aparienci/a») ni el
+    /// valor se corta («Siempre o…»). El chevron queda centrado en el alto de la fila.
+    private var apilar: Bool { Adaptable.esLetraGrande(tamanoLetra) && datos.valor != nil }
 
     var body: some View {
         if let accion = datos.accion {
@@ -138,14 +138,14 @@ struct FilaBT: View {
     }
 
     private var contenido: some View {
-        HStack(alignment: alineacion, spacing: Esp.m) {
+        HStack(alignment: .center, spacing: Esp.m) {
             if let icono = datos.icono {
                 Image(systemName: icono)
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(datos.colorIcono != nil ? Color.white : (datos.peligro ? piel.peligro : piel.tinta))
+                    .foregroundStyle(datos.colorIcono != nil ? Color.white : (datos.peligro ? piel.peligroTexto : piel.tinta))
                     .frame(width: 36, height: 36)
                     .background(
-                        (datos.colorIcono ?? (datos.peligro ? piel.peligro : piel.tinta).opacity(0.10)),
+                        (datos.colorIcono ?? (datos.peligro ? piel.peligroTexto : piel.tinta).opacity(0.10)),
                         in: Circle()
                     )
                     .accessibilityHidden(true)
@@ -153,11 +153,14 @@ struct FilaBT: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(datos.titulo).font(Tipo.cuerpo).foregroundStyle(colorTexto).lineLimit(2)
                 if let sub = datos.subtitulo {
-                    Text(sub).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
+                    Text(sub).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(3)
+                }
+                if apilar, let valor = datos.valor {
+                    Text(valor).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(3)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let valor = datos.valor {
+            if !apilar, let valor = datos.valor {
                 // Tope de 160 pt y sin peso: con peso, el espacio que el valor no usa dejaba la flecha corrida a la izquierda.
                 Text(valor).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(1)
                     .frame(maxWidth: 160, alignment: .trailing)
@@ -388,6 +391,7 @@ struct TopBarBT: View {
     private func textoTitulo(lineas: Int) -> some View {
         Text(titulo)
             .font(Tipo.titulo)
+            .textCase(.uppercase)
             .foregroundStyle(piel.tinta)
             .lineLimit(lineas)
             .accessibilityAddTraits(.isHeader)
