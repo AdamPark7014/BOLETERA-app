@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -191,11 +192,12 @@ fun PuertaApp(
                         ) {
                             CabeceraDeCamara(vm, enLinea, iniciales, onPerfil = { verPerfil = true }, onCambiarFuncion = { confirmarCambio = true })
                         }
-                        pestana == PestanaPuerta.EN_VIVO -> Column(Modifier.fillMaxSize()) {
+                        // Con riel (acostado o tableta) nadie más reparte el inset de abajo: la barra de gestos ya no tapa «Dejar pasar».
+                        pestana == PestanaPuerta.EN_VIVO -> Column(Modifier.fillMaxSize().then(if (usarRiel) Modifier.navigationBarsPadding() else Modifier)) {
                             CabeceraDeFuncion(vm, enLinea, iniciales, onPerfil = { verPerfil = true }, onCambiarFuncion = { confirmarCambio = true })
                             EnVivoScreen(vm, enLinea)
                         }
-                        else -> Column(Modifier.fillMaxSize()) {
+                        else -> Column(Modifier.fillMaxSize().then(if (usarRiel) Modifier.navigationBarsPadding() else Modifier)) {
                             CabeceraDeFuncion(vm, enLinea, iniciales, onPerfil = { verPerfil = true }, onCambiarFuncion = { confirmarCambio = true })
                             BuscarScreen(vm)
                         }
@@ -235,10 +237,14 @@ internal fun iniciales(nombre: String?): String =
 /** Cifras de la sesión para el Perfil: función, escaneos y lo que queda por sincronizar. */
 private fun cifrasDeLaPuerta(vm: PuertaViewModel, enLinea: Boolean): List<Pair<String, String>> = buildList {
     vm.funcionActual()?.let { add("Función" to it.titulo) }
+    // De ESTE teléfono: «Han entrado» de En vivo es el total del evento entre todas las puertas. «Dentro ahora» es el
+    // mismo número que el encabezado y En vivo (un solo origen: `vm.dentro`), y los avisos van aparte de los rechazos.
+    vm.dentro?.let { add("Dentro ahora" to miles(it)) }
     add("Escaneos" to miles(vm.escaneos))
-    add("Entradas" to miles(vm.entradas))
-    add("Salidas" to miles(vm.salidas))
+    add("Entradas (este teléfono)" to miles(vm.entradas))
+    add("Salidas (este teléfono)" to miles(vm.salidas))
     add("Rechazos" to miles(vm.rechazos))
+    if (vm.avisos > 0) add("Avisos (no se marcó)" to miles(vm.avisos))
     // Mismo estado que dice el encabezado y En vivo: un solo origen (`estadoDeSincronizacion`).
     add("Envío" to estadoDeSincronizacion(enLinea, vm.pendientes, vm.sincronizando))
 }
@@ -349,6 +355,8 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
     val funcion = vm.funcionActual()
     // Con letra grande el nombre baja a dos renglones y se quitan fecha y sede: el nombre completo se lee (G15).
     val escala = LocalDensity.current.fontScale
+    // Acostado la píldora va en una línea (nombre · fecha): el alto es del resultado, no del encabezado (PU-G3).
+    val acostado = LocalConfiguration.current.screenHeightDp < 480
     Row(
         modifier
             .heightIn(min = 56.dp)
@@ -369,7 +377,7 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
                 fechaCorta(funcion?.inicio).takeIf { it.isNotBlank() },
                 funcion?.recinto,
             ).joinToString(" · ")
-            if (detalle.isNotBlank() && ReglasFuncion.conDetalle(escala)) Texto(detalle, color = Color(0xFFD9DEE5), maxLineas = 1)
+            if (detalle.isNotBlank() && ReglasFuncion.conDetalle(escala) && !acostado) Texto(detalle, color = Color(0xFFD9DEE5), maxLineas = 1)
         }
         Spacer(Modifier.width(6.dp))
         Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
@@ -592,6 +600,7 @@ private fun RielPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit)
     val piel = LocalPiel.current
     ConLetraAcotada {
     NavigationRail(containerColor = piel.superficie, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
+        // Los destinos abajo, junto al pulgar, y no flotando a media altura (PU-M11).
         Spacer(Modifier.weight(1f))
         PestanaPuerta.entries.forEach { p ->
             val activa = p == actual
@@ -620,7 +629,7 @@ private fun RielPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit)
                 modifier = Modifier.heightIn(min = 64.dp),
             )
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(8.dp))
     }
     }
 }

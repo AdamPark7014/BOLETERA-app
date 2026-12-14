@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -365,8 +366,21 @@ private fun ContenidoDeAviso(r: ResultadoPuerta.Aviso, m: MedidasVeredicto, conI
 @Composable
 internal fun HojaDeHistorial(vm: PuertaViewModel, onCerrar: () -> Unit) {
     val piel = LocalPiel.current
-    HojaInferior(onCerrar = onCerrar) {
-        Texto("Últimos escaneos", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+    // «Cerrar» arriba (la X) y también FIJO al pie: la lista se desplaza entre las dos y nunca lo tapa, ni en horizontal
+    // ni a 2.0 (PU-G7).
+    HojaInferior(
+        onCerrar = onCerrar,
+        pie = { BotonContorno("Cerrar", onCerrar) },
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Texto("Últimos escaneos", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.weight(1f).padding(vertical = 8.dp), maxLineas = 2)
+            Box(
+                Modifier.size(AlturaBoton).tocable("Cerrar", true, onCerrar),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.Close, contentDescription = "Cerrar", tint = piel.tinta, modifier = Modifier.size(28.dp))
+            }
+        }
         if (vm.historial.isEmpty()) {
             Texto("Todavía no has escaneado nada en esta sesión.", color = piel.tintaSuave, modifier = Modifier.padding(bottom = 12.dp))
         }
@@ -386,15 +400,14 @@ internal fun HojaDeHistorial(vm: PuertaViewModel, onCerrar: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Texto(renglon.titulo, peso = FontWeight.Bold, maxLineas = 2, color = color)
-                    Texto(renglon.principal, color = piel.tinta, maxLineas = 2)
-                    renglon.apoyo?.let { Texto(it, color = piel.tintaSuave, maxLineas = 2) }
+                    // Sin elipsis a la fuerza: con letra grande el renglón baja de línea y se lee completo.
+                    Texto(renglon.principal, color = piel.tinta, maxLineas = 4)
+                    renglon.apoyo?.let { Texto(it, color = piel.tintaSuave, maxLineas = 4) }
                 }
                 Spacer(Modifier.width(8.dp))
                 Texto(horaDeHistorial(r.ms, ahora), color = piel.tinta, maxLineas = 2, alineacion = TextAlign.End)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        BotonContorno("Cerrar", onCerrar)
     }
 }
 
@@ -520,50 +533,67 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
     val foco = LocalFocusManager.current
     val ambar = Color(0xFFF2B54A)
     val puedeBuscar = vm.consulta.trim().length >= 2
+    // Con el teléfono acostado el selector Entrada/Salida va junto al campo: el resultado ya no se queda en una franja (PU-G3).
+    val apaisado = LocalConfiguration.current.screenHeightDp < 480
 
-    ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
+    val campo: @Composable (Modifier) -> Unit = { m ->
+        OutlinedTextField(
+            value = vm.consulta,
+            onValueChange = { vm.consulta = it },
+            modifier = m.heightIn(min = AlturaBoton),
+            placeholder = { Texto("Nombre, correo o código", color = piel.tintaSuave) },
+            singleLine = true,
+            textStyle = TextStyle(color = piel.tinta, fontSize = 18.sp),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = {
+                foco.clearFocus()
+                vm.buscar()
+            }),
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = ambar,
+                unfocusedBorderColor = piel.borde,
+                cursorColor = ambar,
+                focusedContainerColor = piel.superficie,
+                unfocusedContainerColor = piel.superficie,
+            ),
+        )
+    }
+    val botonBuscar: @Composable () -> Unit = {
+        Box(
+            Modifier
+                .size(AlturaBoton)
+                .background(if (puedeBuscar) ambar else piel.superficie, RoundedCornerShape(16.dp))
+                .tocable("Buscar", puedeBuscar) {
+                    foco.clearFocus()
+                    vm.buscar()
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.Search,
+                contentDescription = "Buscar",
+                tint = if (puedeBuscar) Color(0xFF1A1205) else piel.tintaSuave,
+                modifier = Modifier.size(30.dp),
+            )
+        }
+    }
+
+    ColumnaCentrada(Modifier, maximo = (if (apaisado) 760 else MedidasEquipo.COLUMNA_MAX_DP).dp) {
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            InterruptorDeModo(vm, Modifier.fillMaxWidth(), sobreCamara = false)
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = vm.consulta,
-                    onValueChange = { vm.consulta = it },
-                    modifier = Modifier.weight(1f).heightIn(min = AlturaBoton),
-                    placeholder = { Texto("Nombre, correo o código", color = piel.tintaSuave) },
-                    singleLine = true,
-                    textStyle = TextStyle(color = piel.tinta, fontSize = 18.sp),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {
-                        foco.clearFocus()
-                        vm.buscar()
-                    }),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ambar,
-                        unfocusedBorderColor = piel.borde,
-                        cursorColor = ambar,
-                        focusedContainerColor = piel.superficie,
-                        unfocusedContainerColor = piel.superficie,
-                    ),
-                )
-                Box(
-                    Modifier
-                        .size(AlturaBoton)
-                        .background(if (puedeBuscar) ambar else piel.superficie, RoundedCornerShape(16.dp))
-                        .tocable("Buscar", puedeBuscar) {
-                            foco.clearFocus()
-                            vm.buscar()
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Outlined.Search,
-                        contentDescription = "Buscar",
-                        tint = if (puedeBuscar) Color(0xFF1A1205) else piel.tintaSuave,
-                        modifier = Modifier.size(30.dp),
-                    )
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (apaisado) 6.dp else 12.dp)) {
+            if (apaisado) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    InterruptorDeModo(vm, Modifier.weight(0.8f), sobreCamara = false)
+                    campo(Modifier.weight(1.2f))
+                    botonBuscar()
+                }
+            } else {
+                InterruptorDeModo(vm, Modifier.fillMaxWidth(), sobreCamara = false)
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    campo(Modifier.weight(1f))
+                    botonBuscar()
                 }
             }
         }
@@ -581,12 +611,20 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
                 if (r.datos.isEmpty()) {
                     EstadoVacio(Icons.Outlined.Search, "Sin resultados", "Prueba con otro nombre o con el correo de la compra.", ambar)
                 } else {
+                    val grupos = remember(r.datos) { agruparPorTitular(r.datos) }
                     LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(r.datos, key = { it.id }) { b -> TarjetaDeBoleto(b, vm.modo) { vm.pedirAdmision(b) } }
+                        items(grupos, key = { g -> g.boletos.first().id }) { g ->
+                            if (g.boletos.size == 1) {
+                                val b = g.boletos.first()
+                                TarjetaDeBoleto(b, vm.modo) { vm.pedirAdmision(b) }
+                            } else {
+                                TarjetaDeGrupo(g, vm.modo) { vm.pedirAdmision(g.quePasan(vm.modo)) }
+                            }
+                        }
                         item { Spacer(Modifier.height(12.dp)) }
                     }
                 }
@@ -595,7 +633,58 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
     }
     }
 
-    vm.porAdmitir?.let { b -> HojaDeAdmision(vm, b) }
+    if (vm.porAdmitir.isNotEmpty()) HojaDeAdmision(vm, vm.porAdmitir)
+}
+
+/**
+ * Varios boletos de la misma persona (PU-G4): un solo resumen, la lista de lugares y UN botón que deja pasar a todos los
+ * que faltan con una sola confirmación de identificación.
+ */
+@Composable
+private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, onElegir: () -> Unit) {
+    val piel = LocalPiel.current
+    val pasan = g.quePasan(modo)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(piel.superficie, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+    ) {
+        Texto(g.titular ?: "Sin nombre", tamano = 20.sp, peso = FontWeight.Bold, maxLineas = 2)
+        g.correo?.let { Texto(it, color = piel.tintaSuave, maxLineas = 2) }
+        Texto(g.resumen, color = piel.tinta, peso = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(8.dp))
+        g.boletos.forEach { b ->
+            val colorEstado = when (b.estado.uppercase()) {
+                "SOLD" -> piel.acento
+                "USED" -> Color(0xFFF2B54A)
+                else -> Color(0xFFFF8A80)
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).background(colorEstado, androidx.compose.foundation.shape.CircleShape))
+                Spacer(Modifier.width(10.dp))
+                Texto(listOfNotNull(b.tipo, b.lugar).joinToString(" · "), color = piel.tintaSuave, maxLineas = 2, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                Texto(b.estadoLegible, color = colorEstado, maxLineas = 1)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        if (pasan.isNotEmpty()) {
+            val verbo = if (modo == ModoPuerta.ENTRADA) "Dejar pasar" else "Registrar salida"
+            BotonGrande(
+                if (pasan.size == 1) verbo else "$verbo a los ${pasan.size}",
+                onElegir,
+                fondo = if (modo == ModoPuerta.ENTRADA) VerdePase else AmbarAviso,
+                tinta = Color.White,
+            )
+        } else {
+            Texto(
+                if (modo == ModoPuerta.ENTRADA) "Ya entraron todos" else "Todavía no entra ninguno",
+                color = piel.tintaSuave,
+                peso = FontWeight.SemiBold,
+            )
+        }
+    }
 }
 
 @Composable
@@ -635,13 +724,11 @@ private fun TarjetaDeBoleto(b: PuertaBoletoBuscado, modo: ModoPuerta, onElegir: 
                 tinta = Color.White,
             )
         } else {
-            // «Ya entró» o «Revendido»: el botón se ve y dice por qué no pasa, en rojo y sin poder tocarse.
-            BotonGrande(
+            // «Ya entró» o «Revendido»: no es un botón (no se puede tocar): una línea que dice por qué no pasa (PU-M5).
+            Texto(
                 b.motivoDeBloqueo(modo),
-                onClick = {},
-                habilitado = false,
-                apagadoFondo = if (b.estado.uppercase() == "SOLD") null else RojoRechazo,
-                apagadoTinta = if (b.estado.uppercase() == "SOLD") null else Color.White,
+                color = if (b.estado.uppercase() == "SOLD") piel.tintaSuave else rojoClaro,
+                peso = FontWeight.SemiBold,
             )
         }
     }
@@ -652,13 +739,32 @@ private fun TarjetaDeBoleto(b: PuertaBoletoBuscado, modo: ModoPuerta, onElegir: 
  * escribe distinto) y el botón solo se activa cuando se marca «Vi su identificación».
  */
 @Composable
-private fun HojaDeAdmision(vm: PuertaViewModel, b: PuertaBoletoBuscado) {
+private fun HojaDeAdmision(vm: PuertaViewModel, boletos: List<PuertaBoletoBuscado>) {
     val piel = LocalPiel.current
+    val b = boletos.first()
+    // La llave incluye cuántos faltan: si uno se registró y otro falló, la hoja vuelve a pedir lo que falta sin repetir.
     var nombre by rememberSaveable(b.id) { mutableStateOf(b.nombreParaConfirmar) }
     var vioIdentificacion by rememberSaveable(b.id) { mutableStateOf(false) }
     val entrada = vm.modo == ModoPuerta.ENTRADA
+    val verbo = if (entrada) "Dejar pasar" else "Registrar salida"
 
-    HojaInferior(onCerrar = vm::cancelarAdmision) {
+    HojaInferior(
+        onCerrar = vm::cancelarAdmision,
+        // El botón y Cancelar van fijos al pie: con el teclado, letra grande o acostado siguen a la vista.
+        pie = {
+            BotonGrande(
+                if (boletos.size > 1) "$verbo a los ${boletos.size}" else verbo,
+                onClick = { vm.admitir(nombre) },
+                habilitado = nombre.isNotBlank() && vioIdentificacion,
+                cargando = vm.admitiendo,
+                fondo = if (entrada) VerdePase else AmbarAviso,
+                tinta = Color.White,
+                alto = AlturaBotonPrincipal,
+            )
+            Spacer(Modifier.height(10.dp))
+            BotonContorno("Cancelar", vm::cancelarAdmision, habilitado = !vm.admitiendo)
+        },
+    ) {
         Texto(
             if (entrada) "Confirma quién es" else "Confirma la salida",
             tamano = 22.sp,
@@ -666,9 +772,16 @@ private fun HojaDeAdmision(vm: PuertaViewModel, b: PuertaBoletoBuscado) {
             modifier = Modifier.padding(vertical = 8.dp),
         )
         Texto(b.titular ?: "Sin nombre en el boleto", tamano = 20.sp, peso = FontWeight.SemiBold, maxLineas = 2)
-        Texto(listOfNotNull(b.tipo, b.lugar).joinToString(" · "), color = piel.tintaSuave)
-        if (!b.nota.isNullOrBlank()) {
-            Texto("Revisa: ${b.nota}", color = Color(0xFFFFB347), modifier = Modifier.padding(top = 6.dp))
+        if (boletos.size > 1) {
+            Texto("${boletos.size} boletos, una sola confirmación:", color = piel.tintaSuave, modifier = Modifier.padding(top = 2.dp))
+            boletos.forEach { x ->
+                Texto("· " + listOfNotNull(x.tipo, x.lugar).joinToString(" · "), color = piel.tintaSuave, maxLineas = 2)
+            }
+        } else {
+            Texto(listOfNotNull(b.tipo, b.lugar).joinToString(" · "), color = piel.tintaSuave)
+        }
+        boletos.mapNotNull { it.nota?.takeIf { n -> n.isNotBlank() } }.distinct().forEach { n ->
+            Texto("Revisa: $n", color = Color(0xFFFFB347), modifier = Modifier.padding(top = 6.dp))
         }
         Spacer(Modifier.height(14.dp))
         Texto("Nombre en su identificación (corrígelo si lo escribe distinto):", color = piel.tintaSuave)
@@ -709,17 +822,5 @@ private fun HojaDeAdmision(vm: PuertaViewModel, b: PuertaBoletoBuscado) {
             Texto("Vi su identificación", peso = FontWeight.SemiBold, tamano = 18.sp)
         }
         vm.errorAdmision?.let { Texto(it, color = Color(0xFFFF8A80), modifier = Modifier.padding(top = 8.dp)) }
-        Spacer(Modifier.height(14.dp))
-        BotonGrande(
-            if (entrada) "Dejar pasar" else "Registrar salida",
-            onClick = { vm.admitir(nombre) },
-            habilitado = nombre.isNotBlank() && vioIdentificacion,
-            cargando = vm.admitiendo,
-            fondo = if (entrada) VerdePase else AmbarAviso,
-            tinta = Color.White,
-            alto = AlturaBotonPrincipal,
-        )
-        Spacer(Modifier.height(10.dp))
-        BotonContorno("Cancelar", vm::cancelarAdmision, habilitado = !vm.admitiendo)
     }
 }

@@ -176,8 +176,19 @@ data class FuncionRecordada(val id: String, val titulo: String, val inicio: Stri
 }
 
 /** Las cifras de la sesión de la puerta: sobreviven a girar el teléfono, cambiar de perfil o cerrar la app. */
-data class ContadoresPuerta(val escaneos: Int, val entradas: Int, val salidas: Int, val rechazos: Int, val dentro: Int?) {
-    fun enLinea(): String = "$escaneos|$entradas|$salidas|$rechazos|${dentro ?: ""}"
+data class ContadoresPuerta(
+    val escaneos: Int,
+    val entradas: Int,
+    val salidas: Int,
+    val rechazos: Int,
+    val dentro: Int?,
+    /**
+     * Escaneos que NO marcaron nada («no se pudo validar», sin señal): se cuentan aparte de los rechazos, que sí son un
+     * boleto que no debe pasar (capataz r3, PU-G5). Va al final para que las líneas guardadas antes se sigan leyendo.
+     */
+    val avisos: Int = 0,
+) {
+    fun enLinea(): String = "$escaneos|$entradas|$salidas|$rechazos|${dentro ?: ""}|$avisos"
 
     companion object {
         val Cero = ContadoresPuerta(0, 0, 0, 0, null)
@@ -186,7 +197,7 @@ data class ContadoresPuerta(val escaneos: Int, val entradas: Int, val salidas: I
             val p = linea?.split('|') ?: return Cero
             if (p.size < 4) return Cero
             val n = p.take(4).map { it.toIntOrNull() ?: return Cero }
-            return ContadoresPuerta(n[0], n[1], n[2], n[3], p.getOrNull(4)?.toIntOrNull())
+            return ContadoresPuerta(n[0], n[1], n[2], n[3], p.getOrNull(4)?.toIntOrNull(), p.getOrNull(5)?.toIntOrNull() ?: 0)
         }
     }
 }

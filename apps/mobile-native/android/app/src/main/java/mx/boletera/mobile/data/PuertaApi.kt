@@ -403,6 +403,38 @@ class PuertaApi(private val api: ApiClient) {
         }
 }
 
+/**
+ * Los boletos de una misma persona en la búsqueda manual (capataz r3, PU-G4): «Ana García Ruiz · 5 boletos · 2 ya
+ * entraron · 3 sin usar». Con un grupo, el portero confirma la identificación UNA vez y deja pasar a todos los que
+ * faltan (4 toques en vez de 15). Sin titular no se agrupa: cada boleto sin nombre es su propio grupo.
+ */
+data class GrupoDeBusqueda(val titular: String?, val correo: String?, val boletos: List<PuertaBoletoBuscado>) {
+    val yaEntraron: Int get() = boletos.count { it.estado.uppercase() == "USED" }
+    val sinUsar: Int get() = boletos.count { it.estado.uppercase() == "SOLD" }
+
+    /** Los que pueden pasar en este modo (en Salida, los que ya entraron). */
+    fun quePasan(modo: ModoPuerta): List<PuertaBoletoBuscado> = boletos.filter { it.puedePasar(modo) }
+
+    /** «5 boletos · 2 ya entraron · 3 sin usar»: solo lo que tiene algo que decir. */
+    val resumen: String
+        get() = buildList {
+            add(if (boletos.size == 1) "1 boleto" else "${boletos.size} boletos")
+            if (yaEntraron > 0) add(if (yaEntraron == 1) "1 ya entró" else "$yaEntraron ya entraron")
+            if (sinUsar > 0) add(if (sinUsar == 1) "1 sin usar" else "$sinUsar sin usar")
+        }.joinToString(" · ")
+}
+
+/** Agrupa por titular y correo (sin distinguir mayúsculas), en el orden en que aparece cada persona. */
+fun agruparPorTitular(lista: List<PuertaBoletoBuscado>): List<GrupoDeBusqueda> {
+    val grupos = LinkedHashMap<String, MutableList<PuertaBoletoBuscado>>()
+    lista.forEach { b ->
+        val nombre = b.titular?.trim()?.lowercase().orEmpty()
+        val clave = if (nombre.isEmpty()) "sin:${b.id}" else "$nombre|${b.correo?.trim()?.lowercase().orEmpty()}"
+        grupos.getOrPut(clave) { mutableListOf() }.add(b)
+    }
+    return grupos.values.map { g -> GrupoDeBusqueda(g.first().titular, g.firstNotNullOfOrNull { it.correo }, g.toList()) }
+}
+
 /** Evento y modo de esta puerta: identificadores, no secretos. Por cuenta. */
 class PuertaLocal(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("boletera_puerta", Context.MODE_PRIVATE)

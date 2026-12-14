@@ -98,6 +98,10 @@ class PuertaViewModel(
     var rechazos by mutableIntStateOf(cifrasGuardadas.rechazos)
         private set
 
+    /** Escaneos que no marcaron nada (sin señal, «no se pudo validar»): aparte de los rechazos (PU-G5). */
+    var avisos by mutableIntStateOf(cifrasGuardadas.avisos)
+        private set
+
     // ── Sin señal ──
 
     /** La UI avisa si hay red (ConnectivityManager). Sin red se valida en el teléfono si hay lista. */
@@ -137,7 +141,8 @@ class PuertaViewModel(
     var consulta by mutableStateOf("")
     var busqueda by mutableStateOf<CargaPersonal<List<PuertaBoletoBuscado>>?>(null)
         private set
-    var porAdmitir by mutableStateOf<PuertaBoletoBuscado?>(null)
+    /** Los boletos que se van a dejar pasar con UNA confirmación de identificación (uno, o todos los de una persona). */
+    var porAdmitir by mutableStateOf<List<PuertaBoletoBuscado>>(emptyList())
         private set
     var admitiendo by mutableStateOf(false)
         private set
@@ -198,7 +203,7 @@ class PuertaViewModel(
     /** Guarda las cifras de esta función: un solo lugar, el teléfono. */
     private fun guardarCifras() {
         val evento = eventoId ?: return
-        local.guardarContadores(userId, evento, ContadoresPuerta(escaneos, entradas, salidas, rechazos, dentro))
+        local.guardarContadores(userId, evento, ContadoresPuerta(escaneos, entradas, salidas, rechazos, dentro, avisos))
     }
 
     private fun cargarCifras(evento: String?) {
@@ -207,6 +212,7 @@ class PuertaViewModel(
         entradas = c.entradas
         salidas = c.salidas
         rechazos = c.rechazos
+        avisos = c.avisos
         dentro = c.dentro
     }
 
@@ -342,11 +348,14 @@ class PuertaViewModel(
             }
             else -> return false
         }
-        mostrar(r)
+        // Los veredictos de demostración se enseñan pero NO cuentan: antes inflaban «Entradas» y «Rechazos» del Perfil y el
+        // aforo del encabezado (8 entradas contra 5 en el servidor), y las cifras ya no concilian con En vivo (PU-G5).
+        mostrar(r, contar = false)
         return true
     }
 
-    private fun mostrar(r: ResultadoPuerta) {
+    /** Suma un resultado a las cifras de la sesión y al aforo, sin enseñar veredicto ni sonar. */
+    private fun contarSinMostrar(r: ResultadoPuerta) {
         marcarSesion(r)
         if (r is ResultadoPuerta.Pase) {
             // El contador sube o baja al instante; el servidor lo confirma en el siguiente refresco.
@@ -360,8 +369,13 @@ class PuertaViewModel(
             if (r.accion == AccionPuerta.SALIDA) salidas++ else entradas++
         }
         if (r is ResultadoPuerta.Rechazo) rechazos++
+        if (r is ResultadoPuerta.Aviso) avisos++
         if (r !is ResultadoPuerta.Aviso) escaneos++
         guardarCifras()
+    }
+
+    private fun mostrar(r: ResultadoPuerta, contar: Boolean = true) {
+        if (contar) contarSinMostrar(r)
         val id = ++contadorVeredictos
         veredicto = VeredictoVisible(id, r)
         historial = (listOf(RegistroEscaneo(id, System.currentTimeMillis(), r)) + historial).take(ESCANEOS_EN_HISTORIAL)
@@ -752,40 +766,63 @@ class PuertaViewModel(
         }
     }
 
-    fun pedirAdmision(boleto: PuertaBoletoBuscado) {
+    fun pedirAdmision(boleto: PuertaBoletoBuscado) = pedirAdmision(listOf(boleto))
+
+    fun pedirAdmision(boletos: List<PuertaBoletoBuscado>) {
+        if (boletos.isEmpty()) return
         errorAdmision = null
-        porAdmitir = boleto
+        porAdmitir = boletos
     }
 
     fun cancelarAdmision() {
         if (admitiendo) return
-        porAdmitir = null
+        porAdmitir = emptyList()
         errorAdmision = null
     }
 
+    /**
+     * Deja pasar (o registra la salida de) todos los boletos elegidos con la misma identificación confirmada. Cada uno va
+     * por la misma ruta del API que un boleto suelto; si uno falla se detiene y se dice cuál, y los ya registrados no se
+     * repiten. El veredicto grande es el del último; el resto solo suma a los contadores.
+     */
     fun admitir(nombreConfirmado: String) {
         val evento = eventoId ?: return
-        val boleto = porAdmitir ?: return
-        if (admitiendo || nombreConfirmado.isBlank()) return
+        val boletos = porAdmitir
+        if (boletos.isEmpty() || admitiendo || nombreConfirmado.isBlank()) return
         admitiendo = true
         errorAdmision = null
         viewModelScope.launch {
             try {
-                val r = api.admitirManual(evento, boleto.id, nombreConfirmado, modo)
-                when (r) {
-                    is ResultadoPuerta.Aviso -> {
+                val pendientes = boletos.toMutableList()
+                var ultimo: ResultadoPuerta? = null
+                while (pendientes.isNotEmpty()) {
+                    val boleto = pendientes.first()
+                    val r = api.admitirManual(evento, boleto.id, nombreConfirmado, modo)
+                    if (r is ResultadoPuerta.Aviso) {
                         marcarSesion(r)
                         errorAdmision = r.detalle
+                        porAdmitir = pendientes.toList()
+                        break
                     }
-                    else -> {
-                        porAdmitir = null
+                    pendientes.removeAt(0)
+                    if (r is ResultadoPuerta.Rechazo) {
+                        // Un rechazo en medio del grupo se enseña ya: el portero tiene que ver por qué ese boleto no pasa.
+                        porAdmitir = emptyList()
                         mostrar(r)
-                        if (r is ResultadoPuerta.Pase) {
-                            // Ya entró: la búsqueda se refresca para que el estado del boleto quede al día.
-                            buscar()
-                        }
+                        buscar()
+                        break
+                    }
+                    if (pendientes.isEmpty()) {
+                        porAdmitir = emptyList()
+                        mostrar(r)
+                        // Ya entró: la búsqueda se refresca para que el estado de los boletos quede al día.
+                        if (r is ResultadoPuerta.Pase) buscar()
+                    } else {
+                        contarSinMostrar(r)
+                        ultimo = r
                     }
                 }
+                if (ultimo != null && pendientes.isNotEmpty()) buscar()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
