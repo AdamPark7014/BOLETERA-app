@@ -39,16 +39,16 @@ enum ResultadoPuerta: Equatable {
     case rechazo(RechazoPuerta)
     case aviso(AvisoPuerta)
 
-    /// Cuánto se queda la hoja si nadie la toca: un pase 2.5 s (4 s si trae algo que revisar) y un aviso 4 s.
-    /// Un RECHAZO no se cierra solo (`nil`): se queda hasta que la persona de la puerta lo toca, para que nunca se
-    /// pase de largo (capataz, ronda 1, hallazgo 14).
+    /// Cuánto se queda la hoja si nadie la toca: un pase limpio 1.5 s (4 s si trae algo que revisar). Un RECHAZO y un
+    /// AVISO no se cierran solos (`nil`): se quedan hasta que la persona de la puerta los toca, para que nunca se
+    /// pase de largo (capataz, ronda 1, hallazgo 14; ronda 2, PU-16).
     var segundosVisible: Double? {
         switch self {
         case .pase(_, let boleto):
             let hayNota = !(boleto.nota ?? "").isEmpty
-            return hayNota ? 4 : 2.5
+            return hayNota ? ReglasPuerta.segundosPaseConAviso : ReglasPuerta.segundosPaseLimpio
         case .aviso:
-            return 4
+            return nil
         case .rechazo:
             return nil
         }
