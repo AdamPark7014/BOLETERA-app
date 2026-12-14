@@ -20,6 +20,7 @@
   width: 248px;
   flex: none;
   height: 100vh;
+  overflow-y: auto;
   box-sizing: border-box;
   padding: 24px 16px;
   background: var(--panel);
@@ -54,17 +55,62 @@
 .picker {
   display: grid;
   gap: 8px;
+  min-width: 0;
   font-size: 14px;
   color: var(--text-secondary);
-  select {
-    min-height: 44px;
-    padding: 0 12px;
-    border-radius: 10px;
-    border: 1px solid var(--line-strong);
-    background: var(--ink);
+}
+
+// Selector propio en vez de <select>: un nombre largo se parte en renglones dentro de la barra y no se sale encima
+// del contenido.
+.pickerBtn,
+.pickerItem,
+.pickerOn {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--ink);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pickerCaret {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.pickerList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.pickerItem {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+
+  &:hover {
+    background: var(--elevated, #242424);
     color: var(--text);
-    font: inherit;
   }
+}
+
+.pickerOn {
+  border-color: var(--gold);
 }
 
 .nav {

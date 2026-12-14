@@ -50,6 +50,7 @@ function Portal() {
   const [numbers, setNumbers] = useState<Numbers | null>(null);
   const [error, setError] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   const moduleId = (MODULES.find((m) => m.id === params.get('m'))?.id ??
@@ -131,16 +132,40 @@ function Portal() {
             <span>Portal del promotor</span>
           </div>
           {events && events.length > 1 ? (
-            <label className={styles.picker}>
-              <span>Evento</span>
-              <select value={eventId ?? ''} onChange={(e) => go({ e: e.target.value })}>
-                {events.map((ev) => (
-                  <option key={ev.id} value={ev.id}>
-                    {ev.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className={styles.picker}>
+              <span id="promotor-evento">Evento</span>
+              <button
+                type="button"
+                className={styles.pickerBtn}
+                aria-haspopup="listbox"
+                aria-expanded={pickerOpen}
+                aria-labelledby="promotor-evento"
+                onClick={() => setPickerOpen((v) => !v)}
+              >
+                <span>{events.find((ev) => ev.id === eventId)?.title ?? 'Elige un evento'}</span>
+                <span className={styles.pickerCaret} aria-hidden>
+                  {pickerOpen ? '▴' : '▾'}
+                </span>
+              </button>
+              {pickerOpen ? (
+                <ul className={styles.pickerList} role="listbox" aria-labelledby="promotor-evento">
+                  {events.map((ev) => (
+                    <li key={ev.id} role="option" aria-selected={ev.id === eventId}>
+                      <button
+                        type="button"
+                        className={ev.id === eventId ? styles.pickerOn : styles.pickerItem}
+                        onClick={() => {
+                          setPickerOpen(false);
+                          go({ e: ev.id });
+                        }}
+                      >
+                        {ev.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
           ) : null}
           <ul className={styles.nav}>
             {MODULES.map((m) => (
