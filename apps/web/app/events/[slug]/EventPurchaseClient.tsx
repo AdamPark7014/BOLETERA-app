@@ -32,6 +32,17 @@ import { secondsUntil } from '@/lib/payment-window';
 import { releaseHolds } from '@/lib/release-holds';
 import styles from './event.module.scss';
 
+/**
+ * Punto de color de un grupo de zonas: si sus secciones tienen varios precios (y por eso varios colores en el plano),
+ * el punto enseña todos, para que el plano y la lista digan lo mismo.
+ */
+function groupSwatch(colors: (string | undefined)[]): string | undefined {
+  const unique = [...new Set(colors.filter((c): c is string => Boolean(c)))];
+  if (unique.length <= 1) return unique[0];
+  const step = 100 / unique.length;
+  return `conic-gradient(${unique.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`).join(', ')})`;
+}
+
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 type Offer = {
@@ -1205,7 +1216,7 @@ export function EventPurchaseClient({
                   >
                     <i
                       className={styles.toneDot}
-                      style={{ background: tones.get(group.items[0]!.id) }}
+                      style={{ background: groupSwatch(group.items.map((o) => tones.get(o.id))) }}
                       aria-hidden="true"
                     />
                     <span className={styles.optionCopy}>

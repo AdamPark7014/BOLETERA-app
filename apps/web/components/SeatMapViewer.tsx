@@ -195,11 +195,6 @@ export function SeatMapViewer({
     return m;
   }, [map.sections]);
 
-  const zoneLegendColors = useMemo(
-    () => Array.from(new Set(map.sections.map((sec) => sec.color).filter(Boolean))) as string[],
-    [map.sections]
-  );
-
   const priceOf = useCallback(
     (sectionId: string) => {
       const meta = sectionMeta.get(sectionId);
@@ -320,7 +315,7 @@ export function SeatMapViewer({
   const fitPadding = () => {
     const w = gestures.containerRef.current?.clientWidth ?? 800;
     // En el teléfono los controles van en fila arriba: el plano se encuadra debajo de ellos.
-    return w < 520 ? { x: 16, top: 68, bottom: 44 } : { x: 32, top: 32, bottom: 32 };
+    return w < 520 ? { x: 16, top: 68, bottom: 44 } : { x: 20, top: 20, bottom: 20 };
   };
   /** Mientras el usuario no mueva el mapa, se reencuadra al cambiar el tamaño. */
   const autoFitRef = useRef(true);
@@ -444,26 +439,35 @@ export function SeatMapViewer({
     [seats, levelFilter, sectionFilter, priceCap, accessibleOnly]
   );
 
+  /** Color de la zona de una sección: el mismo punto de color de la lista «Zonas». */
+  const zoneTone = useCallback(
+    (sectionId: string): string => {
+      const meta = sectionMeta.get(sectionId);
+      const offer = resolveOfferForSection(offers, meta?.slug ?? '', meta?.name);
+      return (offer && tones.get(offer.id)) || meta?.color || '#8EAFD0';
+    },
+    [sectionMeta, offers, tones]
+  );
+
   const fillAt = useCallback(
     (index: number, status: SeatStatus, dimmed: boolean): string => {
       const seat = seats[index];
-      // Regla de Adam (12-12-2026): libre en gris, ocupado con el color de su zona en el plano.
-      // Dorado solo en «Tu selección».
-      if (status === 'selected') return '#A68A6B';
+      // Regla de Adam (14-12-2026, «era al revés, grises ocupados, color libres»): libre con el color de su zona,
+      // ocupado en gris. Blanco solo en «Tu selección».
+      if (status === 'selected') return '#FFFFFF';
       if (dimmed) return '#141416';
       if (status === 'unknown') return '#1C1C1F';
       if (status === 'blocked') return '#2A2A2E';
-      if (status === 'sold' || status === 'held')
-        return sectionMeta.get(seat.sectionId)?.color || '#3A342C';
+      if (status === 'sold' || status === 'held') return TAKEN_GRAY;
       // «Vista»: calidad de visión del asiento sobre rampa neutra.
       const score = heatMode === 'view' ? sightlineBySeat?.get(seat.id) : undefined;
       if (typeof score === 'number') {
         const t = score > 1 ? score / 100 : score;
         return mixColor('#2A323C', '#E3E8EC', Math.max(0, Math.min(1, t)));
       }
-      return FREE_GRAY;
+      return zoneTone(seat.sectionId);
     },
-    [seats, sectionMeta, heatMode, sightlineBySeat]
+    [seats, zoneTone, heatMode, sightlineBySeat]
   );
 
   /**
@@ -513,14 +517,11 @@ export function SeatMapViewer({
         (levelFilter !== 'ALL' && (shape.levelId ?? '') !== levelFilter) ||
         (sectionFilter !== 'ALL' && sectionFilter !== shape.id);
       const price = priceOf(shape.id);
-      // Color de su zona (maqueta): por precio y, si todas cuestan igual, por zona.
-      const meta = sectionMeta.get(shape.id);
-      const zoneOffer = resolveOfferForSection(offers, meta?.slug ?? '', meta?.name);
-      const tier = (zoneOffer && tones.get(zoneOffer.id)) || 'rgba(255,255,255,0.85)';
       return {
         shape,
-        // Alejado: gris si está libre y se va pintando del color de la zona conforme se llena.
-        fill: mixColor(FREE_GRAY_ZONE, meta?.color || tier, Math.min(1, occupancy)),
+        // Alejado: color de la zona si hay lugar (se apaga un poco conforme se llena, sin perder el tono de la
+        // lista «Zonas») y gris cuando está agotada.
+        fill: mixColor(zoneTone(shape.id), TAKEN_GRAY, occupancy >= 1 ? 1 : occupancy * 0.4),
         outline: sectionFilter === shape.id ? '#FFFFFF' : '#000000',
         dimmed,
         // «Gradería 2do nivel · 204» se rotula «204»: decenas de secciones no caben con nombre.
@@ -536,16 +537,7 @@ export function SeatMapViewer({
         hatched: stat.total > 0 && stat.free === 0,
       } satisfies SectionPaint;
     });
-  }, [
-    sectionShapes,
-    derived.bySection,
-    tones,
-    offers,
-    sectionMeta,
-    priceOf,
-    levelFilter,
-    sectionFilter,
-  ]);
+  }, [sectionShapes, derived.bySection, zoneTone, priceOf, levelFilter, sectionFilter]);
 
   // ---------------------------------------------------------------------------
   // Canvas + gestos
@@ -1014,12 +1006,12 @@ export function SeatMapViewer({
         <div className={styles.toolbar}>
           <ul className={styles.legend} aria-label="Leyenda de estados">
             <li>
-              <LegendMark kind="available" />
-              Libre <em>{derived.counts.available}</em>
+              <LegendMark kind="available" zoneColors={[...tones.values()]} />
+              Libre (color de su zona) <em>{derived.counts.available}</em>
             </li>
             <li>
-              <LegendMark kind="sold" zoneColors={zoneLegendColors} />
-              Ocupada (color de su zona) <em>{derived.counts.sold + derived.counts.held}</em>
+              <LegendMark kind="sold" />
+              Ocupada <em>{derived.counts.sold + derived.counts.held}</em>
             </li>
             <li>
               <LegendMark kind="selected" />
@@ -1415,8 +1407,10 @@ export function SeatMapViewer({
               dominantBaseline="central"
               fontFamily="Roboto, system-ui, sans-serif"
               fontWeight={600}
-              fontSize={Math.max(11, Math.min(22, stageDepth * 0.2))}
-              letterSpacing={3}
+              // En unidades del plano y proporcional al escenario: con un tamaño fijo, en una arena grande el rótulo
+              // quedaba de dos pixeles y se leía como una raya.
+              fontSize={Math.max(11, Math.min(stageDepth * 0.42, stage.width / 8.5))}
+              letterSpacing={Math.max(1, stage.width / 90)}
               fill={stageIsField ? 'rgba(255,255,255,0.55)' : '#C9B59A'}
             >
               {stageIsField ? 'CANCHA' : 'ESCENARIO'}
@@ -1730,9 +1724,8 @@ export function SeatMapViewer({
  * color (WCAG 1.4.1), así que la leyenda enseña exactamente la silueta que
  * dibuja el canvas.
  */
-/** Butaca libre (regla de Adam: lo libre en gris, lo ocupado con el color de su zona). */
-const FREE_GRAY = '#8A8A92';
-const FREE_GRAY_ZONE = '#4A4A50';
+/** Butaca ocupada (regla de Adam, 14-12-2026: lo ocupado en gris, lo libre con el color de su zona). */
+const TAKEN_GRAY = '#3F3F45';
 
 function LegendMark({
   kind,
@@ -1751,10 +1744,10 @@ function LegendMark({
   }
   const fill =
     kind === 'available'
-      ? FREE_GRAY
+      ? (zoneColors?.[0] ?? '#8EAFD0')
       : kind === 'held' || kind === 'sold'
-        ? (zoneColors?.[0] ?? '#3A342C')
-        : '#A68A6B';
+        ? TAKEN_GRAY
+        : '#FFFFFF';
   return (
     <svg {...common} className={styles.legendMark}>
       <rect x={1.5} y={2.5} width={11} height={9} rx={1.5} fill={fill} />

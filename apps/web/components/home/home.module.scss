@@ -97,14 +97,12 @@
    El resto de la foto queda limpia. */
 .heroShade {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 50%;
-  background: linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.86) 0%,
-    rgba(0, 0, 0, 0.5) 55%,
-    rgba(0, 0, 0, 0) 100%
-  );
+  inset: 0;
+  // Dos velos: el de la izquierda y uno abajo, donde va la letra. Con solo el lateral el título quedaba sobre los
+  // músicos y la fecha no se leía.
+  background:
+    linear-gradient(0deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.45) 26%, rgba(0, 0, 0, 0) 52%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.4) 28%, rgba(0, 0, 0, 0) 50%);
 
   @include bt.phone {
     inset: auto 0 0 0;
@@ -376,6 +374,24 @@
 
   .railItem:nth-child(6) {
     display: flex;
+  }
+}
+
+// Con menos eventos que columnas la fila se reparte entre los que hay: cinco eventos en seis columnas dejaban un
+// hueco a la derecha que parecía una tarjeta faltante.
+@media (min-width: 1024px) {
+  .rail:not(:has(> .railItem:nth-child(5))) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1366px) {
+  .rail:not(:has(> .railItem:nth-child(6))) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .rail:not(:has(> .railItem:nth-child(5))) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

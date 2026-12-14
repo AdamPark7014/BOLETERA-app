@@ -47,19 +47,19 @@ export function seatInstanceColor(
   if (blocked) return _color.set(BT.inkOverlay);
   if (selected) return _color.set(BT.gold);
   if (heat) return _color.set(heat);
-  // Regla de Adam (12-12-2026): lo ocupado toma el color de su zona y lo libre queda en gris.
-  if (seat.status === 'sold' || seat.status === 'held') return zoneColor(seat);
+  // Regla de Adam (14-12-2026, «era al revés, grises ocupados, color libres»): lo libre lleva el color de su zona
+  // y lo ocupado queda en gris.
+  if (seat.status === 'sold' || seat.status === 'held') return _color.set(TAKEN_GRAY);
   if (isResale(seat)) return _color.set(BT.moneyOut);
   if (isAccessibleSeat(seat)) return _color.set(BT.seatAccess);
-  if (seat.visibility?.restrictedView) return _color.set(FREE_GRAY_DIM);
-  if (seat.visibility?.premiumView) return _color.set(FREE_GRAY_LIGHT);
-  return _color.set(FREE_GRAY);
+  const zone = zoneColor(seat);
+  if (seat.visibility?.restrictedView) return zone.offsetHSL(0, -0.1, -0.12);
+  if (seat.visibility?.premiumView) return zone.offsetHSL(0, 0.04, 0.06);
+  return zone;
 }
 
-/** Gris de butaca libre (y sus variantes de vista restringida y preferente). */
-export const FREE_GRAY = '#6b6b72';
-const FREE_GRAY_DIM = '#4e4e54';
-const FREE_GRAY_LIGHT = '#8a8a92';
+/** Gris de butaca ocupada. */
+export const TAKEN_GRAY = '#4a4a50';
 
 function zoneColor(seat: LaidOutSeat): THREE.Color {
   return _color.set(seat.color || BT.seatSoldLine);
@@ -72,10 +72,11 @@ export function personColors(
   body: THREE.Color,
   head: THREE.Color
 ) {
-  const base = zone || BT.seatSoldLine;
+  // El público va en gris (ocupado): el color queda para lo que todavía se puede comprar.
+  void zone;
   const l = (((r >>> 3) % 21) - 10) / 100;
-  body.set(base).offsetHSL(0, -0.08, -0.12 + l);
-  head.set(base).offsetHSL(0, 0, 0.04 + l * 0.5);
+  body.set(TAKEN_GRAY).offsetHSL(0, 0, -0.06 + l);
+  head.set(TAKEN_GRAY).offsetHSL(0, 0, 0.1 + l * 0.5);
 }
 
 function disabledSeat(seat: LaidOutSeat) {

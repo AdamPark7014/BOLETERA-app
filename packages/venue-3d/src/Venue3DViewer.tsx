@@ -20,7 +20,7 @@ import { ConcertStage } from './ConcertStage';
 import { SportsCourt } from './SportsCourt';
 import { SceneEffects } from './SceneEffects';
 import { detectQuality, prefersReducedMotion, type RenderQuality } from './quality';
-import { FREE_GRAY, InstancedSeats } from './InstancedSeats';
+import { TAKEN_GRAY, InstancedSeats } from './InstancedSeats';
 import { SectionNameLabels } from './SectionNameLabels';
 import {
   StandingCrowd,
@@ -1447,7 +1447,7 @@ export function Venue3DViewer({
                     ? heatScale(VIEW_HEAT_STOPS)
                     : heatMode === 'price'
                       ? heatScale(PRICE_HEAT_STOPS)
-                      : { background: FREE_GRAY }
+                      : zoneSwatch(sections.map((s) => s.color))
               }
             />
             {heatMode === 'occupancy'
@@ -1456,7 +1456,7 @@ export function Venue3DViewer({
                 ? 'Libre · por vista'
                 : heatMode === 'price'
                   ? 'Libre · por precio'
-                  : 'Libre'}
+                  : 'Libre (color de su zona)'}
           </li>
           {onToggleSeat && (
             <li>
@@ -1465,8 +1465,7 @@ export function Venue3DViewer({
           )}
           {heatMode === 'off' && (
             <li>
-              <i className={styles.legSold} style={zoneSwatch(sections.map((s) => s.color))} />{' '}
-              Ocupado (color de su zona)
+              <i className={styles.legSold} style={{ background: TAKEN_GRAY }} /> Ocupado
             </li>
           )}
         </ul>

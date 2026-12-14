@@ -350,7 +350,7 @@
 .viewport {
   position: relative;
   // Alto = ancho × proporción del plano + el margen de los controles: sin medio marco vacío.
-  height: clamp(320px, calc(100cqw * var(--map-ratio, 0.6) + 80px), min(62vh, 560px));
+  height: clamp(320px, calc(100cqw * var(--map-ratio, 0.6) + 80px), min(78vh, 720px));
 
   @media (max-width: 519px) {
     // En el teléfono los controles van arriba en fila: más margen.
@@ -637,7 +637,7 @@
     border: 0;
     background: transparent;
     // Mismo cálculo que el visor completo: el alto sigue la forma del plano.
-    height: clamp(260px, calc(100cqw * var(--map-ratio, 0.6) + 72px), min(62vh, 560px));
+    height: clamp(260px, calc(100cqw * var(--map-ratio, 0.6) + 72px), min(78vh, 720px));
   }
 
   .focus {
