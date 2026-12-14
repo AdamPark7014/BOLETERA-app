@@ -95,12 +95,13 @@ struct BarraFuncionPuerta: View {
                         .lineLimit(ReglasFuncion.lineasDeNombre(escalaDeLetra: escalaDeLetra))
                         .truncationMode(.tail)
                     if !detalle.isEmpty {
-                        // Dos renglones: la fecha y la sede se leen completas, sin «Aren…» (PU-21).
+                        // Hasta tres renglones: la fecha y la sede se leen completas, sin «Aren…» (PU-21). En la columna
+                        // angosta del iPad el detalle ocupa tres y con dos salía «Arena Ci…».
                         Text(detalle)
                             .font(Tipo.secundario)
                             .foregroundStyle(sobreCamara ? piel.tinta.opacity(0.85) : piel.tintaSuave)
-                            .lineLimit(2)
-                            .truncationMode(.tail)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -174,6 +174,48 @@ final class AdminAgrupacionTests: XCTestCase {
         XCTAssertEqual(total, 7)
     }
 
+    /// Las líneas de la lista llevan identificadores propios y distintos (antes la posición se repetía en cada grupo y
+    /// `LazyVStack` dejaba los meses vacíos o con tarjetas de otro grupo), y no se pierde ni se repite ningún evento.
+    func testLasLineasDeLaListaTienenIdentificadoresUnicosYTodosLosEventos() {
+        let lista = [
+            eventoRonda3("hoy", "2026-12-14T02:00:00.000Z"),
+            eventoRonda3("en3", "2026-12-17T02:00:00.000Z"),
+            eventoRonda3("en10", "2026-12-24T02:00:00.000Z"),
+            eventoRonda3("en12", "2026-12-26T02:00:00.000Z"),
+            eventoRonda3("ene1", "2027-01-10T02:00:00.000Z"),
+            eventoRonda3("ene2", "2027-01-20T02:00:00.000Z"),
+            eventoRonda3("feb", "2027-02-10T02:00:00.000Z"),
+        ]
+        let grupos = AdminAgrupacion.agruparProximos(lista, ahora: ahora)
+        for columnas in 1...3 {
+            let lineas = AdminLineaEventos.armar(grupos: grupos, columnas: columnas)
+            let ids = lineas.map { (l: AdminLineaEventos) -> String in l.id }
+            XCTAssertEqual(Set(ids).count, ids.count, "Identificadores repetidos con \(columnas) columnas: \(ids)")
+            var vistos: [String] = []
+            var encabezados: [String] = []
+            for linea in lineas {
+                switch linea {
+                case .encabezado(let titulo): encabezados.append(titulo)
+                case .fila(_, let eventos): vistos += eventos.map { (e: AdminEvento) -> String in e.id }
+                }
+            }
+            XCTAssertEqual(vistos, lista.map { (e: AdminEvento) -> String in e.id }, "Con \(columnas) columnas")
+            XCTAssertEqual(encabezados, ["Próximos 7 días", "Diciembre 2026", "Enero 2027", "Febrero 2027"])
+        }
+        // Con dos columnas: 4 encabezados y una fila por grupo (la semana, diciembre y enero traen dos; febrero uno).
+        let dos = AdminLineaEventos.armar(grupos: grupos, columnas: 2)
+        XCTAssertEqual(dos.count, 4 + 4)
+    }
+
+    func testUnaListaCortaNoLlevaEncabezado() {
+        let lista = [eventoRonda3("a", "2026-12-20T02:00:00.000Z"), eventoRonda3("b", "2027-02-01T02:00:00.000Z")]
+        let lineas = AdminLineaEventos.armar(grupos: AdminAgrupacion.agruparProximos(lista, ahora: ahora), columnas: 1)
+        XCTAssertEqual(lineas.count, 2)
+        for linea in lineas {
+            if case .encabezado = linea { XCTFail("No debe haber encabezado") }
+        }
+    }
+
     func testLosEventosSinFechaVanAlFinalYNoSePierden() {
         var lista: [AdminEvento] = []
         for i in 1...6 {

@@ -129,17 +129,17 @@ struct AdminEventosView: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            let lineas: [AdminLineaEventos] = AdminLineaEventos.armar(grupos: grupos, columnas: columnas)
             LazyVStack(alignment: .leading, spacing: 12) {
-                ForEach(grupos) { (grupo: AdminGrupoEventos) in
-                    if !grupo.titulo.isEmpty && grupo.titulo != AdminAgrupacion.tituloSinGrupos {
-                        Text(grupo.titulo)
+                ForEach(lineas) { (linea: AdminLineaEventos) in
+                    switch linea {
+                    case .encabezado(let titulo):
+                        Text(titulo)
                             .font(Tipo.secundarioNegrita)
                             .foregroundStyle(piel.tintaSuave)
                             .padding(.top, Esp.s)
                             .accessibilityAddTraits(.isHeader)
-                    }
-                    let renglones: [[AdminEvento]] = Adaptable.partirEnFilas(grupo.eventos, columnas: columnas)
-                    ForEach(Array(renglones.enumerated()), id: \.offset) { (_: Int, fila: [AdminEvento]) in
+                    case .fila(_, let fila):
                         HStack(alignment: .top, spacing: 12) {
                             ForEach(fila, id: \.id) { (evento: AdminEvento) in
                                 AdminEventoFila(

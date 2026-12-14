@@ -151,7 +151,10 @@ final class PuertaRonda4Tests: XCTestCase {
 
     func testSinHaceCuantoNoTocaTextosSinEl() {
         XCTAssertEqual(ReglasPuerta.sinHaceCuanto("Sin nada que quitar."), "Sin nada que quitar.")
-        XCTAssertEqual(ReglasPuerta.sinHaceCuanto("Entró a las 9:41 p. m. (hace 2 h)."), "Entró a las 9:41 p. m..")
+        // Un solo punto al final (antes quedaba «p. m..», con el de la abreviatura y el de la frase).
+        XCTAssertEqual(ReglasPuerta.sinHaceCuanto("Entró a las 9:41 p. m. (hace 2 h)."), "Entró a las 9:41 p. m.")
+        XCTAssertEqual(ReglasPuerta.sinHaceCuanto("Entró a las 9:41 p. m. (hace 2 h), por ti."), "Entró a las 9:41 p. m., por ti.")
+        XCTAssertEqual(ReglasPuerta.sinHaceCuanto("Esperando..."), "Esperando...")
     }
 
     // MARK: PU-18 · el lugar no deja letras huérfanas

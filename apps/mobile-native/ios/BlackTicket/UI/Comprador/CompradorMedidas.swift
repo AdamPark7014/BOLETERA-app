@@ -158,7 +158,8 @@ struct CompradorRiel: View {
             .padding(.horizontal, Esp.s)
             .padding(.vertical, Esp.mini / 2)
             .background(piel.acento, in: Capsule())
-            .offset(x: Esp.s, y: -Esp.mini)
+            // Sin desplazarla a la derecha: el riel recorta lo que pasa de su ancho y el «3» salía cortado.
+            .offset(x: 0, y: -Esp.mini)
             .accessibilityHidden(true)
     }
 }

@@ -205,7 +205,9 @@ enum ReglasPuerta {
     /// Quita el «(hace 4 min)» de un texto: en el veredicto dice cuánto pasó desde el primer escaneo, pero en el historial
     /// se quedaría congelado y mentiría una hora después (PU-22).
     static func sinHaceCuanto(_ texto: String) -> String {
-        texto.replacingOccurrences(of: " \\(hace [^)]*\\)", with: "", options: .regularExpression)
+        let sin = texto.replacingOccurrences(of: " \\(hace [^)]*\\)", with: "", options: .regularExpression)
+        // «a las 9:41 p. m. (hace 2 h).» quedaba en «p. m..»: el punto de la abreviatura y el del final de la frase.
+        return sin.replacingOccurrences(of: "(?<!\\.)\\.\\.$", with: ".", options: .regularExpression)
     }
 
     /// Lo que enseña un renglón del historial de escaneos: nombre o lugar, código con un solo formato y la señal.

@@ -137,6 +137,39 @@ struct AdminGrupoEventos: Equatable, Identifiable {
     var id: String { titulo }
 }
 
+/// Una línea de la lista de eventos: el encabezado de un periodo o una fila de tarjetas. La lista es UNA sola colección
+/// plana con identificador propio de cada línea: con `ForEach` dentro de `ForEach` y la posición como identificador,
+/// `LazyVStack` repetía los mismos números en cada grupo y dejaba los meses vacíos o con tarjetas de otro grupo
+/// (capturas del iPad y del iPhone, ronda 3).
+enum AdminLineaEventos: Equatable, Identifiable {
+    case encabezado(String)
+    case fila(grupo: String, eventos: [AdminEvento])
+
+    var id: String {
+        switch self {
+        case .encabezado(let titulo):
+            return "encabezado|\(titulo)"
+        case .fila(let grupo, let eventos):
+            return "fila|\(grupo)|" + eventos.map { (e: AdminEvento) -> String in e.id }.joined(separator: ",")
+        }
+    }
+
+    /// Las líneas de los grupos, con `columnas` tarjetas por fila. El grupo sin título (o el «Próximos» de una lista
+    /// corta) no lleva encabezado.
+    static func armar(grupos: [AdminGrupoEventos], columnas: Int) -> [AdminLineaEventos] {
+        var lineas: [AdminLineaEventos] = []
+        for grupo in grupos {
+            if !grupo.titulo.isEmpty && grupo.titulo != AdminAgrupacion.tituloSinGrupos {
+                lineas.append(.encabezado(grupo.titulo))
+            }
+            for fila in Adaptable.partirEnFilas(grupo.eventos, columnas: columnas) {
+                lineas.append(.fila(grupo: grupo.titulo, eventos: fila))
+            }
+        }
+        return lineas
+    }
+}
+
 enum AdminAgrupacion {
 
     /// Hasta cuántos eventos caben en una sola lista sin encabezados por periodo.
