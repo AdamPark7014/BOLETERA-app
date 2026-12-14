@@ -27,6 +27,7 @@ export function SiteFooter() {
           <Link href="/artistas">Artistas</Link>
           <Link href="/venues">Recintos</Link>
           <Link href="/membresias">Membresías</Link>
+          <Link href="/abonos">Abonos</Link>
         </nav>
         <nav className={styles.nav} aria-label="Legal">
           <p className={styles.navTitle}>Legal</p>
