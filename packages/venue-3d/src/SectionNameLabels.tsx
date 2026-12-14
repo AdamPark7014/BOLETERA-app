@@ -6,14 +6,23 @@ import * as THREE from 'three';
 import { BT } from './btTokens';
 import type { LaidOutSeat } from './bowlLayout';
 
-/** «Platea 103» → «103»; «Palco Oro» se queda igual. De lejos solo cabe lo corto. */
+/**
+ * «Platea 103» → «103»; «Nivel 300 · 305» → «305»; «Palcos primeros · Centro» → «Palcos primeros».
+ * De lejos solo cabe lo corto, pero nunca se corta un nombre con puntos suspensivos.
+ */
 export function shortSectionName(name: string): string {
-  // «Platea 101 · Vista lateral»: la nota de visibilidad no va en el rótulo.
-  const base = name.split(/\s[·|–-]\s/)[0]!.trim();
+  const parts = name.split(/\s[·|–-]\s/).map((p) => p.trim());
+  // El código de la sección puede venir después del nivel («Nivel 300 · 305»).
+  const code = parts.find((p, i) => i > 0 && /^\d+[A-Za-z]?$/.test(p));
+  if (code) return code;
+  // «Platea 101 · Vista lateral»: la nota de visibilidad o el lado no van en el rótulo.
+  const base = parts[0]!;
   const m = /(\d+[A-Za-z]?)$/.exec(base);
   if (m && base.length > 6) return m[1]!;
-  return base.length > 14 ? `${base.slice(0, 13)}…` : base;
+  return base;
 }
+
+const centre = (name: string) => (/\s[·|–-]\s(Centro|Central)$/i.test(name) ? 1 : 0);
 
 /** Rótulo pintado una vez en un lienzo: letra clara con contorno oscuro, nítida a 2x. */
 function labelTexture(text: string): { tex: THREE.CanvasTexture; aspect: number } {
@@ -69,17 +78,26 @@ export function SectionNameLabels({
         a.n++;
       } else acc.set(s.section, { x: s.px, z: s.pz, y: s.py, n: 1 });
     }
-    return [...acc.entries()]
-      .filter(([, a]) => a.n >= 8)
-      .sort((a, b) => b[1].n - a[1].n)
-      .slice(0, max)
-      .map(([name, a]) => ({
-        key: name,
-        ...labelTexture(shortSectionName(name)),
-        x: a.x / a.n,
-        y: a.y + Math.max(0.25, seatSize * 3),
-        z: a.z / a.n,
-      }));
+    // Un rótulo por nombre: «Palcos primeros · Derecha / Centro / Izquierda» comparten uno solo, puesto
+    // sobre el tramo con más butacas, para que no se encimen tres letreros iguales.
+    const seen = new Set<string>();
+    return (
+      [...acc.entries()]
+        .filter(([, a]) => a.n >= 8)
+        // Primero el tramo del centro (en un teatro de herradura los pisos quedan uno sobre otro al fondo y sus
+        // rótulos no se enciman); después, el de más butacas.
+        .sort((a, b) => centre(b[0]) - centre(a[0]) || b[1].n - a[1].n)
+        .map(([name, a]) => [name, a, shortSectionName(name)] as const)
+        .filter(([, , text]) => (seen.has(text) ? false : (seen.add(text), true)))
+        .slice(0, max)
+        .map(([name, a, text]) => ({
+          key: name,
+          ...labelTexture(text),
+          x: a.x / a.n,
+          y: a.y + Math.max(0.25, seatSize * 3),
+          z: a.z / a.n,
+        }))
+    );
   }, [seats, max, seatSize]);
 
   useEffect(() => () => labels.forEach((l) => l.tex.dispose()), [labels]);

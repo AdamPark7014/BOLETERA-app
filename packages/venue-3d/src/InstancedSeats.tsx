@@ -190,7 +190,10 @@ export function InstancedSeats({
       mesh.setMatrixAt(i, _dummy.matrix);
       // La grada toma el tono de su zona, oscurecido: de lejos se leen las zonas por color.
       // Concreto con apenas el tono de la zona: de lejos se distinguen, de cerca es grada real.
-      _riserColor.set(seat.color || BT.inkRaised).lerp(_concrete, 0.76);
+      // Cuanto más alta la grada, más concreto y menos color: un muro alto pintado de su zona se come la vista.
+      _riserColor
+        .set(seat.color || BT.inkRaised)
+        .lerp(_concrete, Math.min(0.96, 0.76 + 0.2 * Math.min(1, seat.py / (2.2 * k))));
       mesh.setColorAt(i, _riserColor);
     }
     mesh.instanceMatrix.needsUpdate = true;

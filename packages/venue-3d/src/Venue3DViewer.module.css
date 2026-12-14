@@ -297,7 +297,7 @@
 }
 
 /*
- * Teléfono: cada barra es una tira de una sola línea que se desliza con el dedo, y la leyenda
+ * Teléfono: cada barra va en su renglón (y baja a otro si no cabe), y la leyenda
  * de secciones se queda en la lista de zonas de la página. Así la escena no queda tapada.
  */
 @media (max-width: 600px) {
@@ -317,17 +317,9 @@
     margin-left: 0;
   }
 
+  /* Los filtros se acomodan en renglones: ninguno queda cortado ni escondido a la derecha. */
   .levelBar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 0 8px;
-    scroll-padding-inline: 8px;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .levelBar::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
   }
 
   .levelBtn,
