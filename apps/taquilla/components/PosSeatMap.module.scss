@@ -19,7 +19,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--bl-space-2);
   padding: var(--bl-space-2) var(--bl-space-3);
   background: rgba(255, 255, 255, 0.03);
@@ -52,6 +51,8 @@
 
 .levelBar {
   display: flex;
+  flex: 1 1 0;
+  min-width: 0;
   flex-wrap: wrap;
   gap: var(--bl-space-1-5);
 }
@@ -69,9 +70,10 @@
 }
 
 .levelActive {
-  background: rgba(225, 29, 72, 0.22);
-  border-color: rgba(225, 29, 72, 0.55);
-  color: var(--bl-accent-border);
+  // Dorado de la marca, igual que «Plano / Vista 3D»: el rojo se leía como error.
+  background: rgba(198, 165, 109, 0.2);
+  border-color: #c6a56d;
+  color: #ecd9b0;
 }
 
 .viewHeatBar {
@@ -159,7 +161,7 @@
 .mapShell {
   position: relative;
   // El plano es lo principal de la venta con asiento: ocupa lo que quede de la pantalla.
-  height: clamp(420px, calc(100vh - 300px), 900px);
+  height: clamp(340px, calc(100vh - 340px), 900px);
   touch-action: none;
   cursor: grab;
   overflow: hidden;
@@ -227,19 +229,22 @@
   overflow: auto;
 
   .mapShell {
-    height: calc(100vh - 150px);
+    height: calc(100vh - 180px);
   }
 }
 
 .viewSwitch,
 .zoom {
   display: inline-flex;
+  flex: none;
+  align-items: center;
   gap: 4px;
 
   button {
     min-height: 44px;
     min-width: 44px;
-    padding: 0 16px;
+    padding: 0 12px;
+    white-space: nowrap;
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: #17171a;
@@ -360,4 +365,12 @@
   color: rgba(250, 250, 250, 0.5);
   border: 1px dashed rgba(255, 255, 255, 0.12);
   border-radius: var(--bl-radius-md);
+}
+
+.mapFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bl-space-2) var(--bl-space-4);
 }

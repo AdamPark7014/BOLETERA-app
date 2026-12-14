@@ -518,9 +518,7 @@
 .recentMain {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 
   &::first-letter {
     text-transform: uppercase;

@@ -314,7 +314,7 @@ export function PosSeatMap({
     window.addEventListener('resize', read);
     return () => window.removeEventListener('resize', read);
   }, []);
-  const viewerHeight = big ? Math.max(420, winH - 150) : Math.max(420, Math.min(900, winH - 300));
+  const viewerHeight = big ? Math.max(420, winH - 180) : Math.max(340, Math.min(900, winH - 340));
 
   const seats3d = useMemo(() => {
     if (!view3d) return [];
@@ -448,22 +448,22 @@ export function PosSeatMap({
         </p>
       )}
       <div className={styles.toolbar}>
-        <ul className={styles.legend}>
-          <li>
-            <span className={`${styles.dot} ${styles.dotAvailable}`} /> Libre{' '}
-            <em>{counts.available}</em>
-          </li>
-          <li>
-            <span className={`${styles.dot} ${styles.dotHeld}`} /> Apartado <em>{counts.held}</em>
-          </li>
-          <li>
-            <span className={`${styles.dot} ${styles.dotSold}`} /> Vendido <em>{counts.sold}</em>
-          </li>
-          <li>
-            <span className={`${styles.dot} ${styles.dotSelected}`} /> Seleccionado{' '}
-            <em>{selected.length}</em>
-          </li>
-        </ul>
+        <div className={styles.viewSwitch} role="group" aria-label="Vista del recinto">
+          <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
+            Plano
+          </button>
+          <button
+            type="button"
+            aria-pressed={view3d}
+            disabled={viewer3dError}
+            onClick={() => setView3d(true)}
+          >
+            Vista 3D
+          </button>
+          <button type="button" aria-pressed={big} onClick={() => setBig((v) => !v)}>
+            {big ? 'Cerrar' : 'Ampliar'}
+          </button>
+        </div>
         {!view3d && levels.length > 0 && (
           <div className={styles.levelBar} role="toolbar" aria-label="Niveles">
             <button
@@ -487,16 +487,17 @@ export function PosSeatMap({
         )}
         {!view3d && (
           <>
-            <button
-              type="button"
-              className={heatMode === 'price' ? styles.levelActive : styles.levelBtn}
-              onClick={() => toggleHeat('price')}
-              aria-pressed={heatMode === 'price'}
-              title="Colorea asientos por precio de oferta"
-              disabled={!(priceRange.max > 0)}
-            >
-              Precio
-            </button>
+            {priceRange.max > 0 ? (
+              <button
+                type="button"
+                className={heatMode === 'price' ? styles.levelActive : styles.levelBtn}
+                onClick={() => toggleHeat('price')}
+                aria-pressed={heatMode === 'price'}
+                title="Colorea asientos por precio de oferta"
+              >
+                Precio
+              </button>
+            ) : null}
             <button
               type="button"
               className={heatMode === 'view' ? styles.levelActive : styles.levelBtn}
@@ -506,40 +507,20 @@ export function PosSeatMap({
             >
               Vista
             </button>
-            <button
-              type="button"
-              className={showEgress ? styles.levelActive : styles.levelBtn}
-              onClick={() => setShowEgress((v) => !v)}
-              aria-pressed={showEgress}
-              aria-controls="pos-egress-legend pos-egress-status"
-              title="Rutas de salida por sección"
-              disabled={
-                !(projected.aisles.length || projected.exits.length || projected.stairs.length)
-              }
-            >
-              Salidas
-            </button>
+            {projected.aisles.length || projected.exits.length || projected.stairs.length ? (
+              <button
+                type="button"
+                className={showEgress ? styles.levelActive : styles.levelBtn}
+                onClick={() => setShowEgress((v) => !v)}
+                aria-pressed={showEgress}
+                aria-controls="pos-egress-legend pos-egress-status"
+                title="Rutas de salida por sección"
+              >
+                Salidas
+              </button>
+            ) : null}
           </>
         )}
-        <span className={live ? styles.liveOn : styles.liveOff}>
-          {live ? 'En vivo' : 'Actualiza cada 30 s'}
-        </span>
-        <div className={styles.viewSwitch} role="group" aria-label="Vista del recinto">
-          <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
-            Plano
-          </button>
-          <button
-            type="button"
-            aria-pressed={view3d}
-            disabled={viewer3dError}
-            onClick={() => setView3d(true)}
-          >
-            Vista 3D
-          </button>
-          <button type="button" aria-pressed={big} onClick={() => setBig((v) => !v)}>
-            {big ? 'Cerrar' : 'Ampliar'}
-          </button>
-        </div>
       </div>
 
       {heatMode === 'price' && priceRange.max > 0 && (
@@ -995,6 +976,29 @@ export function PosSeatMap({
           </svg>
         </div>
       )}
+
+      {/* La leyenda va debajo: arriba solo quedan los botones y el plano gana alto. */}
+      <div className={styles.mapFoot}>
+        <ul className={styles.legend}>
+          <li>
+            <span className={`${styles.dot} ${styles.dotAvailable}`} /> Libre{' '}
+            <em>{counts.available}</em>
+          </li>
+          <li>
+            <span className={`${styles.dot} ${styles.dotHeld}`} /> Apartado <em>{counts.held}</em>
+          </li>
+          <li>
+            <span className={`${styles.dot} ${styles.dotSold}`} /> Vendido <em>{counts.sold}</em>
+          </li>
+          <li>
+            <span className={`${styles.dot} ${styles.dotSelected}`} /> Seleccionado{' '}
+            <em>{selected.length}</em>
+          </li>
+        </ul>
+        <span className={live ? styles.liveOn : styles.liveOff}>
+          {live ? 'En vivo' : 'Actualiza cada 30 s'}
+        </span>
+      </div>
 
       <p className={styles.focusHint}>
         {focused

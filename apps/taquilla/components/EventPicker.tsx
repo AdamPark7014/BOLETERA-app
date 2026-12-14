@@ -116,10 +116,8 @@ export function EventPicker({
                   <span className={styles.eventText}>
                     <strong>{row.title}</strong>
                     <small>{whenLabel(row.startsAt)}</small>
-                    <small>
-                      {row.venue?.name ?? 'Recinto por confirmar'}
-                      {price > 0 ? ` · desde ${formatTicketAmount(price)}` : ''}
-                    </small>
+                    <small>{row.venue?.name ?? 'Recinto por confirmar'}</small>
+                    {price > 0 ? <small>Desde {formatTicketAmount(price)}</small> : null}
                   </span>
                   {showHotkeys && i < 9 ? <kbd>{i + 1}</kbd> : null}
                 </button>

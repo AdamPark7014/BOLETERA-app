@@ -375,9 +375,7 @@
     font-size: 52px;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   small {

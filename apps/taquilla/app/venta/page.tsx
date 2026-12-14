@@ -1207,7 +1207,7 @@ function VentaFlow() {
               <div className={styles.headRow}>
                 <h2 className={styles.label}>
                   {seatMode
-                    ? offer && stage !== 'ZONE'
+                    ? offer && stage !== 'ZONE' && selectedSeats.length > 0
                       ? `Sección · ${offerName(offer)}`
                       : 'Elige asiento'
                     : stage === 'ZONE'
@@ -1487,10 +1487,13 @@ function VentaFlow() {
           {inSale ? (
             <div className={styles.lines}>
               <div className={styles.line}>
+                {/* Con el plano abierto y sin asientos aún no hay renglón que cobrar: «0 × sección» confundía. */}
                 <span>
-                  {ticketCount} × {offerName(offer)}
+                  {ticketCount > 0
+                    ? `${ticketCount} × ${offerName(offer)}`
+                    : 'Toca los asientos en el plano'}
                 </span>
-                <span>{formatTicketAmount(subtotal)}</span>
+                <span>{ticketCount > 0 ? formatTicketAmount(subtotal) : ''}</span>
               </div>
               {extras.length ? (
                 <div className={styles.lineSub}>
