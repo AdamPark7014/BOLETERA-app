@@ -86,6 +86,7 @@ final class MapaSeleccionTests: XCTestCase {
 
     // MARK: Apartar con asientos
 
+    @MainActor
     private func apiConRespuestas(
         _ responder: @escaping (URLRequest) -> (codigo: Int, cuerpo: String)
     ) -> ApiComprador {
