@@ -166,9 +166,7 @@
   align-items: center;
   gap: var(--bl-space-1-5);
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .badge {

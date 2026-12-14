@@ -566,19 +566,14 @@
     font-weight: var(--weight-bold);
     line-height: var(--leading-snug);
     transition: color var(--duration-fast);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    overflow-wrap: anywhere;
   }
 
   > p {
     margin: var(--bl-space-0);
     font-size: var(--text-xs);
     color: var(--text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -668,18 +663,14 @@
     font-size: var(--bl-text-xl);
     font-weight: var(--weight-bold);
     transition: color var(--duration-fast);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   > p:last-child {
     margin: var(--space-3xs) 0 0;
     font-size: var(--text-base);
     color: var(--text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 }
 

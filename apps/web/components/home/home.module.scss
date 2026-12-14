@@ -561,14 +561,12 @@
   top: 10px;
   max-width: calc(100% - 20px);
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 14px;
   background: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(8px);
   font-size: 12px;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 
   &[data-out] {
     color: var(--text-secondary);
@@ -588,10 +586,7 @@
 }
 
 .cardTitle {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 16px;
   font-weight: 600;
   line-height: 1.3;
@@ -602,10 +597,6 @@
 .cardMeta {
   /* Dos renglones en vez de cortar en un renglón: el recinto y la ciudad se leen completos y el texto
      recortado ya no se mete bajo la tarjeta vecina (capataz, 12-12-2026). */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 1.35;
