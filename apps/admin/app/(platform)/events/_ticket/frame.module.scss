@@ -847,7 +847,8 @@ button.row:hover {
 }
 
 .chipDanger {
-  color: var(--danger);
+  // El rojo del sistema da 4.45:1 sobre la tarjeta en letra de 12 px; aclarado pasa de 4.5:1.
+  color: color-mix(in srgb, var(--danger) 80%, #fff);
 }
 
 .chipGold {
