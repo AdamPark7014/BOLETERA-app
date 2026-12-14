@@ -1,13 +1,22 @@
 import SwiftUI
 
 /// Entregar: busca la orden y entrega los boletos con un toque y una confirmación.
+///
+/// Identificadores de accesibilidad estables (`TaquillaIds`): el buscador, «Buscar», la lista de resultados, cada orden
+/// (`taquilla.entregar.orden.<id>`), su botón «Entregar boletos» (`taquilla.entregar.entregar.<id>`) y la confirmación
+/// (`taquilla.entregar.confirmacion`, `.confirmar` y `.cancelar`). Con ellos el capturador arma el recorrido completo:
+/// resultados, detalle de la orden y entrega.
 @MainActor
 struct TaquillaEntregarView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.verticalSizeClass) private var claseVertical
     let caja: TaquillaCaja
     let modelo: TaquillaEntregarModelo
     /// Título de la función que se está vendiendo; con él se ofrece el filtro «Solo esta función».
     var tituloFuncion: String? = nil
+
+    /// Se tocó «Buscar» con menos de 2 letras: el campo lo dice (el botón no se apaga).
+    @State private var faltaTexto = false
 
     var body: some View {
         NavigationStack {
@@ -21,9 +30,8 @@ struct TaquillaEntregarView: View {
                     buscador
                     resultados
                 }
-                .padding(16)
-                // En iPad no se estira de lado a lado: una columna centrada de 600 pt.
-                .columnaCentrada()
+                // El mismo ancho máximo y la misma x de título que Vender, Corte y Perfil (TQ-09).
+                .taquillaColumna()
             }
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await modelo.actualizar() }
@@ -48,7 +56,10 @@ struct TaquillaEntregarView: View {
     private var buscador: some View {
         let enlace = Binding<String>(
             get: { modelo.consulta },
-            set: { modelo.consulta = $0 }
+            set: { nuevo in
+                modelo.consulta = nuevo
+                if faltaTexto { faltaTexto = false }
+            }
         )
         return CampoBT(
             titulo: "Folio, nombre, correo o celular",
@@ -56,21 +67,33 @@ struct TaquillaEntregarView: View {
             marcador: "Al menos 2 letras o números",
             mayusculas: .never,
             corregir: false,
+            error: faltaTexto ? "Escribe al menos 2 letras o números." : nil,
             tamano: 20,
             alAceptar: { buscar() }
         )
+        .accessibilityIdentifier(TaquillaIds.entregarBuscador)
     }
 
     private var barraBuscar: some View {
         TaquillaBarraInferior {
-            BotonPrincipal(titulo: "Buscar", icono: "magnifyingglass", cargando: modelo.buscando, alto: 64, tamano: 19) {
+            BotonPrincipal(
+                titulo: "Buscar",
+                icono: "magnifyingglass",
+                cargando: modelo.buscando,
+                alto: claseVertical == .compact ? 56 : 64,
+                tamano: 19
+            ) {
                 buscar()
             }
-            .disabled(!modelo.puedeBuscar)
+            .accessibilityIdentifier(TaquillaIds.entregarBuscar)
         }
     }
 
     private func buscar() {
+        if !modelo.puedeBuscar {
+            faltaTexto = true
+            return
+        }
         Task { await modelo.buscar() }
     }
 
@@ -96,6 +119,8 @@ struct TaquillaEntregarView: View {
                 accionTitulo: "Reintentar",
                 accion: { buscar() }
             )
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(TaquillaIds.entregarError)
         case .listo(let ordenes):
             if ordenes.isEmpty {
                 TaquillaMensaje(
@@ -103,6 +128,8 @@ struct TaquillaEntregarView: View {
                     titulo: "No encontramos órdenes",
                     detalle: "No hay resultados para «\(modelo.terminoBuscado)». Revisa el folio o el nombre."
                 )
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(TaquillaIds.entregarVacio)
             } else {
                 listaDeOrdenes(ordenes)
             }
@@ -134,12 +161,11 @@ struct TaquillaEntregarView: View {
                 .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.tintaSuave)
             if visibles.isEmpty {
+                // «Ver todas» ya está en el filtro de arriba: no se repite el botón aquí.
                 TaquillaMensaje(
                     icono: "tray",
                     titulo: "Ninguna orden de esta función",
-                    detalle: "Hay \(textoOrdenes(ordenes.count)) de otras funciones. Toca «Ver todas» para verlas.",
-                    accionTitulo: "Ver todas",
-                    accion: { modelo.soloFuncion = false }
+                    detalle: "Hay \(textoOrdenes(ordenes.count)) de otras funciones. Toca «Ver todas», arriba, para verlas."
                 )
             } else {
                 ForEach(visibles) { orden in
@@ -147,6 +173,8 @@ struct TaquillaEntregarView: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(TaquillaIds.entregarResultados)
     }
 
     /// «Solo X · Ver todas»: por omisión se ven las órdenes de la función que se está vendiendo.
@@ -169,6 +197,7 @@ struct TaquillaEntregarView: View {
                 .font(Tipografia.texto(17, .bold))
                 .foregroundStyle(piel.acento)
                 .frame(minHeight: 44)
+                .accessibilityIdentifier(TaquillaIds.entregarFiltro)
             }
             .tarjeta(piel, relleno: 12)
         }
@@ -176,11 +205,12 @@ struct TaquillaEntregarView: View {
 
     private func tarjetaOrden(_ orden: TaquillaOrden) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            EtiquetaValorBT(espacio: 8) {
                 Text(orden.comprador)
                     .font(Tipografia.texto(21, .bold))
                     .foregroundStyle(piel.tinta)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            } valor: {
                 if !orden.folio.isEmpty {
                     Text(orden.folio)
                         .font(Tipografia.codigo(17))
@@ -206,14 +236,17 @@ struct TaquillaEntregarView: View {
             boletos(orden)
             if let texto = orden.textoDeEntrega(usuarioId: modelo.usuarioId) {
                 BannerAviso(texto: texto, tipo: .exito, tamano: 17)
+                    .accessibilityIdentifier(TaquillaIds.entregarHecho)
             } else {
                 BotonPrincipal(titulo: "Entregar boletos", icono: "shippingbox.fill", alto: 64, tamano: 19) {
                     modelo.pedirEntrega(orden)
                 }
+                .accessibilityIdentifier(TaquillaIds.botonEntregar(orden.id))
             }
         }
         .tarjeta(piel)
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(TaquillaIds.orden(orden.id))
     }
 
     @ViewBuilder
@@ -298,10 +331,12 @@ struct TaquillaEntregaHoja: View {
             }
             .padding(16)
             .columnaCentrada()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(TaquillaIds.entregarConfirmacion)
         }
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            TaquillaBarraInferior {
+            TaquillaBarraInferior(enFilaApaisado: true) {
                 BotonPrincipal(
                     titulo: "Entregar",
                     icono: "checkmark.circle.fill",
@@ -311,10 +346,12 @@ struct TaquillaEntregaHoja: View {
                 ) {
                     Task { await modelo.confirmarEntrega() }
                 }
+                .accessibilityIdentifier(TaquillaIds.entregarConfirmar)
                 BotonTexto(titulo: "Cancelar", color: piel.tintaSuave, tamano: 17) {
                     modelo.cancelarEntrega()
                 }
                 .disabled(modelo.entregando != nil)
+                .accessibilityIdentifier(TaquillaIds.entregarCancelar)
             }
         }
         .presentationDetents([.medium, .large])

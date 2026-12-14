@@ -2,6 +2,10 @@ import SwiftUI
 
 /// Corte: cuánto efectivo debe haber en la caja, cómo va el turno y el cierre.
 /// Se actualiza solo cada 30 segundos mientras la pantalla está a la vista, y al jalar hacia abajo.
+///
+/// El dinero (fondo, ventas, retiros, total) va en una tarjeta y los conteos («4 ventas», «0 cortesías») y la hora de
+/// inicio en otra: un conteo no se lee como una cifra de dinero. La hora va en 12 horas, como en el resto de la app.
+/// «Cerrar caja» es un botón de peligro con contorno rojo (menos peso que «Cobrar») y del ancho de la columna.
 @MainActor
 struct TaquillaCorteView: View {
     @Environment(\.piel) private var piel
@@ -26,9 +30,8 @@ struct TaquillaCorteView: View {
                     TaquillaCabecera(titulo: "Corte", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal)
                     contenido
                 }
-                .padding(16)
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
+                // El mismo ancho máximo y la misma x de título que Vender, Entregar y Perfil (TQ-09).
+                .taquillaColumna()
             }
             .refreshable { await modelo.cargar() }
             .background(piel.fondo.ignoresSafeArea())
@@ -147,13 +150,21 @@ struct TaquillaCorteView: View {
                     TaquillaFilaDato(titulo: "Retiros", valor: "−" + Formato.moneda(r.retiros), color: piel.aviso)
                 }
                 TaquillaFilaDato(titulo: "Ventas con tarjeta", valor: Formato.moneda(r.tarjeta))
-                TaquillaFilaDato(titulo: "Cortesías", valor: Formato.entero(r.cortesias))
                 Divider().overlay(piel.borde)
                 TaquillaFilaDato(titulo: "Total vendido", valor: Formato.moneda(r.ventaTotal), resaltar: true)
-                TaquillaFilaDato(titulo: "Ventas", valor: Formato.entero(r.transacciones))
+            }
+            .tarjeta(piel)
+
+            // Conteos y hora: aparte del dinero.
+            VStack(alignment: .leading, spacing: 12) {
                 if r.inicio != nil || caja.inicioDelTurno != nil {
-                    TaquillaFilaDato(titulo: "Turno", valor: etiquetaDelTurno(r))
+                    Text(TaquillaTextos.desdeCuando(inicio: r.inicio ?? caja.inicioDelTurno))
+                        .font(Tipografia.texto(17))
+                        .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                TaquillaFilaDato(titulo: "Ventas del turno", valor: TaquillaTextos.conteoVentas(r.transacciones))
+                TaquillaFilaDato(titulo: "Cortesías", valor: TaquillaTextos.conteoCortesias(r.cortesias))
             }
             .tarjeta(piel)
 
@@ -172,12 +183,6 @@ struct TaquillaCorteView: View {
 
             recientes(r.recientes)
         }
-    }
-
-    /// «Desde las 11:22» si es de hoy; «Desde vie 11 dic 11:22» si no.
-    private func etiquetaDelTurno(_ r: TaquillaResumen) -> String {
-        let etiqueta = TaquillaTurno.etiqueta(r.inicio ?? caja.inicioDelTurno)
-        return etiqueta.replacingOccurrences(of: "Turno desde ", with: "Desde ")
     }
 
     private func recientes(_ ventas: [TaquillaVentaReciente]) -> some View {
@@ -232,13 +237,17 @@ struct TaquillaCorteView: View {
 
     // MARK: Cerrar
 
+    /// «Cerrar caja»: botón de peligro (contorno y letra rojos), del ancho de la columna y con menos peso que «Cobrar».
     @ViewBuilder
     private var barraCerrar: some View {
         if caja.abierta, let resumen = modelo.estado.valor {
             TaquillaBarraInferior {
-                BotonPrincipal(titulo: "Cerrar caja", icono: "lock.fill", alto: 64, tamano: 19) {
+                BotonSecundario(titulo: "Cerrar caja", icono: "lock.fill", color: piel.peligroTexto, alto: 64, tamano: 19) {
                     empezarCierre(con: resumen)
                 }
+                .accessibilityIdentifier("taquilla.corte.cerrar-caja")
+                .frame(maxWidth: MedidasEquipo.perfilMax - 2 * Esp.margen)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -271,11 +280,12 @@ struct TaquillaReporteCierre: View {
         VStack(alignment: .leading, spacing: 12) {
             TaquillaFilaDato(titulo: "Efectivo esperado", valor: Formato.moneda(cierre.esperado))
             TaquillaFilaDato(titulo: "Efectivo contado", valor: Formato.moneda(cierre.contado))
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            EtiquetaValorBT(espacio: 12) {
                 Text(TaquillaCorteLogica.etiqueta(cierre.diferencia))
                     .font(Tipografia.texto(19, .bold))
                     .foregroundStyle(colorDiferencia)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            } valor: {
                 Text(Formato.moneda(abs(cierre.diferencia)))
                     .font(Tipografia.cifra(32))
                     .foregroundStyle(colorDiferencia)
@@ -435,7 +445,7 @@ struct TaquillaCierreHoja: View {
     private var campoPin: some View {
         VStack(alignment: .leading, spacing: 8) {
             BannerAviso(
-                texto: "La diferencia pasa de \(Formato.moneda(umbral, centavos: false)). Pide el PIN al gerente para cerrar.",
+                texto: "La diferencia pasa de \(Formato.moneda(umbral)). Pide el PIN al gerente para cerrar.",
                 tipo: .aviso,
                 tamano: 17
             )
@@ -502,7 +512,7 @@ struct TaquillaCierreHoja: View {
     }
 
     private var barraCerrar: some View {
-        TaquillaBarraInferior {
+        TaquillaBarraInferior(enFilaApaisado: true) {
             BotonPrincipal(titulo: "Cerrar caja", icono: "lock.fill", cargando: modelo.cerrando, alto: 64, tamano: 19) {
                 enviar()
             }
@@ -539,7 +549,7 @@ struct TaquillaCierreHoja: View {
             .padding(16)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            TaquillaBarraInferior {
+            TaquillaBarraInferior(enFilaApaisado: true) {
                 BotonPrincipal(titulo: "Listo", icono: "checkmark", alto: 64, tamano: 19) {
                     modelo.descartarCierre()
                     cerrar()
@@ -625,7 +635,7 @@ struct TaquillaRetiroHoja: View {
     }
 
     private var barra: some View {
-        TaquillaBarraInferior {
+        TaquillaBarraInferior(enFilaApaisado: true) {
             BotonPrincipal(
                 titulo: "Registrar retiro",
                 icono: "arrow.down.to.line",

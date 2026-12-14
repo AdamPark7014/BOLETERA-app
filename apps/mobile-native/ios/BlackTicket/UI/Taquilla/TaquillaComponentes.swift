@@ -13,6 +13,16 @@ extension View {
             .preferredColorScheme(piel.esquema)
     }
 
+    /// TQ-09: las cuatro pestañas de la taquilla (Vender, Entregar, Corte y Perfil) comparten un solo ancho máximo
+    /// (640 pt, el del Perfil) y una sola x de título: la columna va pegada a la izquierda del área de contenido, con el
+    /// margen de siempre. En un teléfono el ancho no llega al tope y no cambia nada.
+    func taquillaColumna() -> some View {
+        self
+            .padding(Esp.margen)
+            .frame(maxWidth: MedidasEquipo.perfilMax, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     /// Tarjeta que se puede elegir: con el acento y más gruesa cuando está elegida.
     func taquillaSeleccion(_ piel: Piel, activo: Bool, radio: CGFloat = 16) -> some View {
         self
@@ -97,25 +107,33 @@ struct TaquillaMensaje: View {
 
 // MARK: Cabecera
 
-/// Título de la pantalla con el estado de la señal. «Caja 1 · Turno de Ana».
+/// Título de la pantalla con el estado de la señal. «Caja 1 · Turno de Ana». Con la letra grande del sistema la señal
+/// baja a su propio renglón y el subtítulo se lee entero (nunca «Turno de Cajero de…»).
 @MainActor
 struct TaquillaCabecera: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let titulo: String
     let subtitulo: String
     let sinSenal: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        let apilada: Bool = Adaptable.esLetraGrande(tamanoLetra)
+        let disposicion: AnyLayout = apilada
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        disposicion {
             VStack(alignment: .leading, spacing: 2) {
                 Text(titulo.uppercased())
                     .font(Tipografia.titulo(36))
                     .foregroundStyle(piel.tinta)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Text(subtitulo)
                     .font(Tipografia.texto(17))
                     .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             TaquillaSenalPildora(sinSenal: sinSenal)
@@ -147,18 +165,27 @@ struct TaquillaSenalPildora: View {
 
 /// Barra pegada abajo con el importe y el botón grande. Va dentro de `safeAreaInset`, así el teclado
 /// y la barra de pestañas la dejan siempre a la vista.
+///
+/// `enFilaApaisado`: en un teléfono acostado (poca altura) los botones van uno junto al otro en una sola fila baja, en
+/// lugar de apilados: la barra no se come el 40 % de la pantalla (TQ-07, TQ-08). Solo lo piden las hojas de botones.
 @MainActor
 struct TaquillaBarraInferior<Contenido: View>: View {
     @Environment(\.piel) private var piel
+    @Environment(\.verticalSizeClass) private var claseVertical
+    var enFilaApaisado = false
     @ViewBuilder var contenido: () -> Contenido
 
     var body: some View {
-        VStack(spacing: 10) {
+        let fila: Bool = enFilaApaisado && claseVertical == .compact
+        let disposicion: AnyLayout = fila
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+            : AnyLayout(VStackLayout(alignment: .center, spacing: 10))
+        disposicion {
             contenido()
         }
         .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 10)
+        .padding(.top, fila ? 8 : 12)
+        .padding(.bottom, fila ? 8 : 10)
         .frame(maxWidth: .infinity)
         .background(piel.superficie.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) {
@@ -179,11 +206,13 @@ struct TaquillaFilaDato: View {
     var color: Color? = nil
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        // Con letra grande la etiqueta y el valor se apilan: ninguna palabra se parte a media palabra.
+        EtiquetaValorBT(espacio: 12) {
             Text(titulo)
                 .font(Tipografia.texto(17, resaltar ? .bold : .regular))
                 .foregroundStyle(color ?? (resaltar ? piel.tinta : piel.tintaSuave))
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        } valor: {
             Text(valor)
                 .font(Tipografia.cifra(resaltar ? 24 : 20, .semibold))
                 .foregroundStyle(color ?? piel.tinta)
@@ -230,16 +259,23 @@ struct TaquillaContador: View {
         .sensoryFeedback(.selection, trigger: valor)
     }
 
+    /// «−» y «+» miden lo mismo y los dos tienen contenedor: el «+» es el botón principal (acento) y el «−» el
+    /// secundario (superficie con borde). Sin límite que alcanzar, los dos se ven activos.
     private func boton(icono: String, etiqueta: String, habilitado: Bool, accion: @escaping () -> Void) -> some View {
-        Button(action: accion) {
+        let principal: Bool = icono == "plus"
+        let relleno: Color = principal ? piel.acento : piel.superficie
+        let tinta: Color = principal ? piel.sobreAcento : piel.tinta
+        return Button(action: accion) {
             Image(systemName: icono)
                 .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(habilitado ? piel.sobreAcento : piel.tintaSuave)
+                .foregroundStyle(tinta)
                 .frame(width: lado, height: lado)
-                .background(
-                    habilitado ? piel.acento : piel.superficie,
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .background(relleno, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(principal ? piel.acento : piel.borde, lineWidth: 1.5)
                 )
+                .opacity(habilitado ? 1 : 0.4)
         }
         .buttonStyle(EstiloPresionado())
         .disabled(!habilitado)
@@ -315,12 +351,14 @@ struct TaquillaTeclado: View {
 
 // MARK: Ficha de monto
 
-/// Ficha táctil de 64 pt: «Exacto», «$500», «Otro monto».
+/// Ficha táctil de 64 pt (52 con el teléfono acostado): «Exacto», «$500», «Otro monto».
 @MainActor
 struct TaquillaFicha: View {
     @Environment(\.piel) private var piel
     let titulo: String
     let activa: Bool
+    /// 64 pt por omisión; con el teléfono acostado las hojas las bajan a 52 para que quepa todo sin desplazar.
+    var alto: CGFloat = 64
     let accion: () -> Void
 
     var body: some View {
@@ -330,7 +368,7 @@ struct TaquillaFicha: View {
                 .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, minHeight: 64)
+                .frame(maxWidth: .infinity, minHeight: alto)
                 .background(
                     activa ? piel.acento : piel.superficie,
                     in: RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -348,17 +386,24 @@ struct TaquillaFicha: View {
 
 // MARK: Forma de pago
 
-/// Efectivo | Tarjeta | Mixto en una sola tira de 52 pt. La elegida va con el acento de la piel.
+/// Efectivo | Tarjeta | Mixto. La elegida va con el acento de la piel. Cada opción mide 56 pt y lleva su nombre completo
+/// (nunca «Efec…»): la tira va en su propio renglón y ocupa todo el ancho. Con la letra grande del sistema las tres
+/// opciones se apilan, una por renglón.
 @MainActor
 struct TaquillaSelectorMetodo: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let opciones: [TaquillaMetodoPago]
     let seleccion: TaquillaMetodoPago
     var bloqueado = false
     let elegir: (TaquillaMetodoPago) -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
+        let apiladas: Bool = Adaptable.esLetraGrande(tamanoLetra)
+        let disposicion: AnyLayout = apiladas
+            ? AnyLayout(VStackLayout(alignment: .center, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 4))
+        disposicion {
             ForEach(opciones) { metodo in
                 segmento(metodo)
             }
@@ -377,11 +422,12 @@ struct TaquillaSelectorMetodo: View {
             elegir(metodo)
         } label: {
             Text(metodo.etiqueta)
-                .font(Tipografia.texto(16, .bold))
+                .font(Tipografia.texto(17, .bold))
                 .foregroundStyle(activo ? piel.sobreAcento : piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity, minHeight: 56)
                 .background(
                     activo ? piel.acento : Color.clear,
                     in: RoundedRectangle(cornerRadius: 12, style: .continuous)

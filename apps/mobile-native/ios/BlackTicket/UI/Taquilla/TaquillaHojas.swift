@@ -110,7 +110,7 @@ struct TaquillaCompradorHoja: View {
         .scrollDismissesKeyboard(.interactively)
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            TaquillaBarraInferior {
+            TaquillaBarraInferior(enFilaApaisado: true) {
                 BotonPrincipal(titulo: "Listo", icono: "checkmark", alto: 64, tamano: 19) {
                     cerrar()
                 }

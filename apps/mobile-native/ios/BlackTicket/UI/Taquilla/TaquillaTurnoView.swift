@@ -1,15 +1,24 @@
 import SwiftUI
 
-/// «Retomaste el turno de las 11:22»: el servidor devolvió un turno que ya estaba abierto (por ejemplo, de
-/// ayer o de otro teléfono). Nunca se retoma en silencio: se dice desde cuándo y con cuánto fondo, y se puede
+/// «Retomaste el turno de las 5:04 p. m.»: el servidor devolvió un turno que ya estaba abierto (por ejemplo, de
+/// ayer o de otro aparato). Nunca se retoma en silencio: se dice desde cuándo y con cuánto fondo, y se puede
 /// seguir con él o cerrarlo (Corte con el cierre ya abierto) para empezar uno nuevo.
 ///
-/// Si lleva más de 12 horas abierto, lo que conviene es cerrarlo: ese es el botón principal.
+/// La opción segura, «Seguir con este turno», es SIEMPRE la principal (aunque el turno lleve más de 12 horas: entonces
+/// el aviso ámbar recomienda cerrarlo). «Cerrar ese turno y abrir uno nuevo» va en rojo, de peligro, y no actúa al
+/// primer toque: pide confirmar y muestra cuánto efectivo debe haber en la caja (TQ-12).
+///
+/// El cuerpo se desplaza y los botones quedan fijos abajo: con letra grande o con el teléfono acostado el texto no
+/// queda tapado por los botones.
 @MainActor
 struct TaquillaRetomadoHoja: View {
     @Environment(\.piel) private var piel
     let caja: TaquillaCaja
     let retomado: TaquillaRetomado
+    /// El efectivo que debe haber en la caja según el servidor, si ya llegó el resumen del corte.
+    var efectivoEsperado: Double? = nil
+
+    @State private var confirmandoCierre = false
 
     private var largo: Bool { return retomado.demasiadoLargo() }
 
@@ -20,7 +29,7 @@ struct TaquillaRetomadoHoja: View {
                     .font(.system(size: 44, weight: .semibold))
                     .foregroundStyle(largo ? piel.aviso : piel.acento)
                     .accessibilityHidden(true)
-                Text(retomado.titulo())
+                Text(TaquillaTextos.tituloRetomado(inicio: retomado.inicio))
                     .font(Tipografia.texto(26, .bold))
                     .foregroundStyle(piel.tinta)
                     .fixedSize(horizontal: false, vertical: true)
@@ -38,30 +47,38 @@ struct TaquillaRetomadoHoja: View {
                 }
             }
             .padding(20)
+            .columnaCentrada(maximo: MedidasEquipo.perfilMax)
         }
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { barra }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .alert(TaquillaTextos.preguntaCerrarTurno, isPresented: $confirmandoCierre) {
+            Button(TaquillaTextos.confirmarCerrarTurno, role: .destructive) {
+                caja.cerrarTurnoRetomado()
+            }
+            Button(TaquillaTextos.volver, role: .cancel) {}
+        } message: {
+            Text(TaquillaTextos.advertenciaCerrarTurno(efectivoEsperado: efectivoEsperado, fondo: retomado.fondo))
+        }
     }
 
     private var barra: some View {
-        TaquillaBarraInferior {
-            if largo {
-                BotonPrincipal(titulo: "Cerrar ese turno y abrir uno nuevo", icono: "lock.fill", alto: 64, tamano: 19) {
-                    caja.cerrarTurnoRetomado()
-                }
-                BotonSecundario(titulo: "Seguir con este turno", alto: 56, tamano: 17) {
-                    caja.seguirConTurnoRetomado()
-                }
-            } else {
-                BotonPrincipal(titulo: "Seguir con este turno", icono: "checkmark", alto: 64, tamano: 19) {
-                    caja.seguirConTurnoRetomado()
-                }
-                BotonSecundario(titulo: "Cerrar ese turno y abrir uno nuevo", alto: 56, tamano: 17) {
-                    caja.cerrarTurnoRetomado()
-                }
+        TaquillaBarraInferior(enFilaApaisado: true) {
+            BotonPrincipal(titulo: TaquillaTextos.seguirConTurno, icono: "checkmark", alto: 64, tamano: 19) {
+                caja.seguirConTurnoRetomado()
             }
+            .accessibilityIdentifier("taquilla.retomado.seguir")
+            BotonSecundario(
+                titulo: TaquillaTextos.cerrarTurnoRetomado,
+                icono: "lock.fill",
+                color: piel.peligroTexto,
+                alto: 56,
+                tamano: 17
+            ) {
+                confirmandoCierre = true
+            }
+            .accessibilityIdentifier("taquilla.retomado.cerrar")
         }
     }
 }

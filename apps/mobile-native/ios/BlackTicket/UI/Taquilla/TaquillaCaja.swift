@@ -216,10 +216,15 @@ private struct AltoEncabezadoCajaClave: PreferenceKey {
 /// - El botón vive FIJO abajo, fuera del desplazamiento. Abrir el turno pide al servidor: tiene sus cuatro estados
 ///   (`EstadoApertura`): listo, abriendo (progreso y «Abriendo el turno…»), sin señal (botón apagado y dice por qué) y
 ///   error con «Reintentar».
+/// - Con el teléfono acostado la barra de botones es una sola fila baja («Abrir caja» y «Ahora no» juntos): no se come
+///   el 40 % de la pantalla y el teclado de la caja y los atajos quedan a la vista (TQ-07).
+/// - Un solo control para el fondo: con el teclado de la caja, el número grande; si el teclado no cabe, el campo, y
+///   entonces el número grande no se repite (TQ-07).
 @MainActor
 struct TaquillaAbrirCajaView: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
+    @Environment(\.verticalSizeClass) private var claseVertical
     let caja: TaquillaCaja
     @State private var fondoTexto = ""
     @State private var enLinea = true
@@ -264,8 +269,11 @@ struct TaquillaAbrirCajaView: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(caja.abriendo)
-        .onChange(of: fondoTexto) { _, _ in
+        .onChange(of: fondoTexto) { _, nuevo in
             if caja.errorAbrir != nil { caja.errorAbrir = nil }
+            // Lo que se escribe en el campo pasa por las mismas reglas que el teclado de la caja.
+            let limpio: String = filtrarMonto(nuevo)
+            if limpio != nuevo { fondoTexto = limpio }
         }
         .onAppear {
             red.iniciar(alCambiar: { (hay: Bool) in enLinea = hay })
@@ -278,21 +286,19 @@ struct TaquillaAbrirCajaView: View {
 
     // MARK: Acomodos
 
-    /// Teléfono de pie: encabezado arriba y, debajo, el teclado con el alto que sobra o el campo si no cabe.
+    /// Teléfono de pie: encabezado arriba y, debajo, el teclado con el alto que sobra o, si no cabe, el fondo se escribe
+    /// en el campo grande del propio encabezado (con el teclado decimal del teléfono).
     @ViewBuilder private func columna(usarCampo: Bool, libre: CGFloat) -> some View {
         if usarCampo {
             ScrollView {
-                VStack(alignment: .leading, spacing: Esp.m) {
-                    encabezadoMedido
-                    campo
-                }
-                .padding(margen)
-                .columnaCentrada(maximo: MedidasEquipo.tecladoMax, alineacion: .top)
+                encabezadoMedido(usarCampo: true)
+                    .padding(margen)
+                    .columnaCentrada(maximo: MedidasEquipo.tecladoMax, alineacion: .top)
             }
             .scrollDismissesKeyboard(.interactively)
         } else {
             VStack(spacing: Esp.m) {
-                encabezadoMedido
+                encabezadoMedido(usarCampo: false)
                     .columnaCentrada(maximo: MedidasEquipo.tecladoMax, alineacion: .top)
                 TaquillaTeclado(texto: $fondoTexto, alturaTecla: ReglasTeclado.alturaDeTecla(alto: libre))
                 Spacer(minLength: 0)
@@ -301,38 +307,45 @@ struct TaquillaAbrirCajaView: View {
         }
     }
 
-    /// Aparato acostado o ventana ancha: encabezado a la izquierda y el teclado completo a la derecha.
-    private func paneles(usarCampo: Bool, alto: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: Esp.l) {
+    /// Aparato acostado o ventana ancha: encabezado a la izquierda y el teclado completo a la derecha. Si el teclado no
+    /// cabe, todo va en una columna con el campo.
+    @ViewBuilder private func paneles(usarCampo: Bool, alto: CGFloat) -> some View {
+        if usarCampo {
             ScrollView {
-                encabezado
-                    .padding(margen)
+                encabezado(usarCampo: true)
+                    .padding(.horizontal, margen)
+                    .padding(.top, compacto ? Esp.l : margen)
+                    .padding(.bottom, margen)
+                    .columnaCentrada(maximo: MedidasEquipo.tecladoMax + 2 * margen, alineacion: .top)
             }
-            .frame(maxWidth: .infinity)
-            Group {
-                if usarCampo {
-                    ScrollView {
-                        campo.padding(margen)
-                    }
-                    .scrollDismissesKeyboard(.interactively)
-                } else {
-                    TaquillaTeclado(
-                        texto: $fondoTexto,
-                        alturaTecla: ReglasTeclado.alturaDeTecla(alto: alto - 2 * margen)
-                    )
-                    .padding(margen)
+            .scrollDismissesKeyboard(.interactively)
+        } else {
+            HStack(alignment: .center, spacing: Esp.l) {
+                ScrollView {
+                    encabezado(usarCampo: false)
+                        .padding(.horizontal, margen)
+                        .padding(.top, compacto ? Esp.l : margen)
+                        .padding(.bottom, margen)
                 }
+                .frame(maxWidth: .infinity)
+                TaquillaTeclado(
+                    texto: $fondoTexto,
+                    alturaTecla: ReglasTeclado.alturaDeTecla(alto: alto - 2 * margen)
+                )
+                .padding(margen)
+                .frame(maxWidth: MedidasEquipo.tecladoMax + 2 * margen)
+                .frame(maxHeight: .infinity)
             }
-            .frame(maxWidth: MedidasEquipo.tecladoMax + 2 * margen)
-            .frame(maxHeight: .infinity)
         }
     }
 
     // MARK: Piezas
 
+    private var compacto: Bool { return claseVertical == .compact }
+
     /// El encabezado con un medidor del alto que ocupa (solo en el acomodo de pie).
-    private var encabezadoMedido: some View {
-        encabezado
+    private func encabezadoMedido(usarCampo: Bool) -> some View {
+        encabezado(usarCampo: usarCampo)
             .background(
                 GeometryReader { (g: GeometryProxy) in
                     Color.clear.preference(key: AltoEncabezadoCajaClave.self, value: g.size.height)
@@ -340,18 +353,21 @@ struct TaquillaAbrirCajaView: View {
             )
     }
 
-    private var encabezado: some View {
-        VStack(alignment: .leading, spacing: Esp.m - 4) {
+    /// Título, explicación, el fondo en grande (un solo control), los atajos y el estado.
+    private func encabezado(usarCampo: Bool) -> some View {
+        VStack(alignment: .leading, spacing: compacto ? Esp.s : Esp.m - 4) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("ABRIR CAJA")
-                    .font(Tipografia.titulo(28))
+                    .font(Tipografia.titulo(compacto ? 24 : 28))
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
-                Text("Escribe el efectivo con el que empiezas el turno. Si no hay fondo, déjalo en cero.")
+                // Sin recortes: el texto completo, aunque ocupe dos o tres renglones.
+                Text(compacto ? "Efectivo con el que empiezas. Sin fondo, déjalo en cero." : "Escribe el efectivo con el que empiezas el turno. Si no hay fondo, déjalo en cero.")
                     .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            importe
+            importe(usarCampo: usarCampo)
             atajos
             // El estado va con el encabezado (no en la barra de abajo): así su alto cuenta al medir lo que queda
             // para el teclado y la barra del botón mide siempre lo mismo.
@@ -359,26 +375,46 @@ struct TaquillaAbrirCajaView: View {
         }
     }
 
-    private var importe: some View {
-        VStack(alignment: .leading, spacing: 2) {
+    /// El fondo en grande. Con el teclado de la caja es solo lectura; si el teclado no cabe, ESTE mismo número es el
+    /// campo (teclado decimal del teléfono): un solo control para el fondo, sin duplicar el número (TQ-07). Mide lo
+    /// mismo en los dos casos, así el acomodo no se mueve al cambiar.
+    private func importe(usarCampo: Bool) -> some View {
+        let tamanoCifra: CGFloat = compacto ? 40 : 48
+        return VStack(alignment: .leading, spacing: 2) {
             Text("Fondo de caja")
                 .font(Tipo.secundarioSemi)
                 .foregroundStyle(piel.tintaSuave)
-            Text(TaquillaDinero.montoTecleado(fondoTexto))
-                .font(Tipografia.cifra(48))
-                .foregroundStyle(piel.tinta)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .accessibilityLabel("Fondo de caja: \(Formato.moneda(fondo))")
+            if usarCampo {
+                HStack(spacing: 2) {
+                    Text("$")
+                        .font(Tipografia.cifra(tamanoCifra))
+                        .foregroundStyle(piel.tintaSuave)
+                        .accessibilityHidden(true)
+                    TextField("0", text: $fondoTexto)
+                        .font(Tipografia.cifra(tamanoCifra))
+                        .foregroundStyle(piel.tinta)
+                        .keyboardType(.decimalPad)
+                        .autocorrectionDisabled()
+                        .accessibilityLabel("Fondo de caja en pesos")
+                        .accessibilityIdentifier("taquilla.abrir-caja.fondo")
+                }
+            } else {
+                Text(TaquillaDinero.montoTecleado(fondoTexto))
+                    .font(Tipografia.cifra(tamanoCifra))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .accessibilityLabel("Fondo de caja: \(Formato.moneda(fondo))")
+            }
         }
-        .tarjeta(piel, relleno: Esp.m - 4)
+        .tarjeta(piel, relleno: compacto ? Esp.s + 4 : Esp.m - 4)
     }
 
     /// Los fondos que más se usan, a un toque: $0, $500 y $1,000.
     private var atajos: some View {
         HStack(spacing: 8) {
             ForEach(Self.fondosRapidos, id: \.self) { monto in
-                TaquillaFicha(titulo: TaquillaDinero.billete(monto), activa: abs(fondo - monto) < 0.004 && !fondoTexto.isEmpty) {
+                TaquillaFicha(titulo: TaquillaDinero.billete(monto), activa: abs(fondo - monto) < 0.004, alto: compacto ? 52 : 64) {
                     fondoTexto = monto == 0 ? "0" : TaquillaDinero.textoDeMonto(monto)
                 }
             }
@@ -387,18 +423,6 @@ struct TaquillaAbrirCajaView: View {
 
     /// Atajos del fondo de caja (los mismos que en Android).
     static let fondosRapidos: [Double] = [0, 500, 1000]
-
-    /// El campo con el teclado decimal del teléfono, para cuando el teclado de la caja no cabe. Pasa por `filtrarMonto`.
-    private var campo: some View {
-        CampoBT(
-            titulo: "Fondo de caja (pesos)",
-            texto: $fondoTexto,
-            teclado: .decimalPad,
-            corregir: false,
-            ayuda: "Escribe cuánto efectivo hay en la caja.",
-            formato: filtrarMonto
-        )
-    }
 
     // MARK: Barra fija de abajo
 
@@ -411,15 +435,23 @@ struct TaquillaAbrirCajaView: View {
     }
 
     private var barra: some View {
-        TaquillaBarraInferior {
-            BotonPrincipal(titulo: textoDelBoton, icono: estado == .sinSenal ? "wifi.slash" : "lock.open.fill", cargando: caja.abriendo, alto: 64, tamano: 19) {
+        TaquillaBarraInferior(enFilaApaisado: true) {
+            BotonPrincipal(
+                titulo: textoDelBoton,
+                icono: estado == .sinSenal ? "wifi.slash" : "lock.open.fill",
+                cargando: caja.abriendo,
+                alto: compacto ? 56 : 64,
+                tamano: 19
+            ) {
                 abrir()
             }
             .disabled(estado == .sinSenal)
-            BotonTexto(titulo: "Ahora no", color: piel.tintaSuave, tamano: 17) {
+            .accessibilityIdentifier("taquilla.abrir-caja.abrir")
+            BotonSecundario(titulo: "Ahora no", alto: 56, tamano: 17) {
                 cerrar()
             }
             .disabled(caja.abriendo)
+            .accessibilityIdentifier("taquilla.abrir-caja.ahora-no")
         }
         .letraAcotada()
     }

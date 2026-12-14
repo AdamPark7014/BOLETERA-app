@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// Elegir la zona. Con pocas zonas (hasta 6) son tarjetas grandes, una por renglón. Con muchas (un estadio con
+/// Elegir la zona. Con pocas zonas (hasta 6) son tarjetas grandes en rejilla (una o más columnas según el ancho: en un
+/// iPad se ven varias filas y columnas, no una tira de tarjetas con la mitad de la pantalla vacía). Con muchas (un estadio con
 /// «Cielo 301»…«Cielo 372») nadie recorre 70 tarjetas: se busca la sección por número, se elige un nivel
 /// («Cielo $780 · 6 secciones») y se toca la sección en una cuadrícula. La elegida lleva palomita y borde grueso;
 /// una agotada se ve apagada y no se toca.
 @MainActor
 struct TaquillaZonasView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let ofertas: [TaquillaOferta]
     let elegida: String?
     let elegir: (String) -> Void
@@ -37,8 +39,13 @@ struct TaquillaZonasView: View {
                     resultados
                 }
             } else {
-                ForEach(ofertas) { oferta in
-                    tarjetaZona(oferta)
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: CGFloat(TaquillaDisposicion.anchoMinimoDeZona)), spacing: 12)],
+                    spacing: 12
+                ) {
+                    ForEach(ofertas) { oferta in
+                        tarjetaZona(oferta)
+                    }
                 }
             }
         }
@@ -46,17 +53,23 @@ struct TaquillaZonasView: View {
 
     // MARK: Pocas zonas
 
+    /// La tarjeta de una zona. El precio va con el mismo formato que el total y el desglose («$500.00») y dice que son de
+    /// lista: «+ cargos e IVA». El total final lo da el servidor al cotizar; la app no lo calcula (TQ-04).
     private func tarjetaZona(_ oferta: TaquillaOferta) -> some View {
         let activa = oferta.id == elegida
+        let disposicion: AnyLayout = Adaptable.esLetraGrande(tamanoLetra)
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         return Button {
             elegir(oferta.id)
         } label: {
-            HStack(spacing: 12) {
+            disposicion {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(oferta.nombre)
                         .font(Tipografia.texto(21, .bold))
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if oferta.agotada {
                         Text("Agotado")
                             .font(Tipografia.texto(17, .semibold))
@@ -68,11 +81,18 @@ struct TaquillaZonasView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(Formato.moneda(oferta.precio, centavos: false))
-                    .font(Tipografia.cifra(28))
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(TaquillaTextos.precioDeZona(oferta.precio))
+                        .font(Tipografia.cifra(26))
+                        .foregroundStyle(piel.tinta)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(TaquillaTextos.cargosDeZona)
+                        .font(Tipografia.texto(14))
+                        .foregroundStyle(piel.tintaSuave)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
                 if activa {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 24))
@@ -91,7 +111,7 @@ struct TaquillaZonasView: View {
     }
 
     private func etiquetaAccesible(_ oferta: TaquillaOferta) -> String {
-        var texto = oferta.nombre + ", " + Formato.moneda(oferta.precio)
+        var texto = oferta.nombre + ", " + TaquillaTextos.precioDeZona(oferta.precio) + " más cargos e IVA"
         if oferta.agotada { texto += ", agotado" }
         if oferta.id == elegida { texto += ", elegida" }
         return texto
@@ -185,7 +205,7 @@ struct TaquillaZonasView: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(nivel.etiqueta(precioTexto: Formato.moneda(nivel.precio, centavos: false)))
+                Text(nivel.etiqueta(precioTexto: TaquillaTextos.precioDeZona(nivel.precio)))
                     .font(Tipografia.texto(17, .bold))
                     .foregroundStyle(activo ? piel.sobreAcento : piel.tinta)
                     .multilineTextAlignment(.leading)
@@ -250,7 +270,7 @@ struct TaquillaZonasView: View {
                         .font(Tipografia.texto(14, .semibold))
                         .foregroundStyle(piel.peligro)
                 } else {
-                    Text(Formato.moneda(oferta.precio, centavos: false))
+                    Text(TaquillaTextos.precioDeZona(oferta.precio))
                         .font(Tipografia.texto(14))
                         .foregroundStyle(piel.tintaSuave)
                 }

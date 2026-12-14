@@ -39,6 +39,10 @@ struct TaquillaRaizView: View {
             contenido
         }
         .task(id: claveSesion) { configurar() }
+        // Al retomar un turno se pide el resumen: la hoja de «cerrar ese turno» dice cuánto efectivo debe haber.
+        .task(id: caja.retomado?.id ?? "") {
+            if caja.retomado != nil { await corte.cargar() }
+        }
         .sheet(isPresented: abrirCajaPedida, onDismiss: { avisarTurnoRetomado() }) { hojaAbrirCaja }
         .sheet(item: retomadoPedido) { retomado in hojaRetomado(retomado) }
         // «Cerrar ese turno y abrir uno nuevo»: se pasa a Corte, que abre el cierre.
@@ -71,6 +75,10 @@ struct TaquillaRaizView: View {
 
     /// Perfil de la taquilla: quién es, las cifras del turno (ventas, vendido y efectivo en caja) y los ajustes
     /// de sonido y vibración.
+    ///
+    /// TQ-09: el Perfil comparte con Vender, Entregar y Corte el ancho máximo (640 pt) y la x de título: la columna va
+    /// pegada a la izquierda del área de contenido. TQ-19: «¿Cerrar sesión?» avisa que hay una caja abierta y cuánto
+    /// efectivo debe haber. TQ-20: con el teléfono acostado el título baja un poco del borde.
     private var perfil: some View {
         NavigationStack {
             PerfilEquipoView(
@@ -80,8 +88,15 @@ struct TaquillaRaizView: View {
                     inicio: caja.inicioDelTurno,
                     hayTurno: caja.abierta
                 ),
+                avisoCierre: TaquillaTextos.avisoCajaAbierta(
+                    hayTurno: caja.abierta,
+                    efectivoEsperado: corte.estado.valor?.efectivoEsperado
+                ),
                 extra: { AjustesEquipoView() }
             )
+            .frame(maxWidth: MedidasEquipo.perfilMax)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, compacto ? Esp.m : 0)
             .background(piel.fondo.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -143,7 +158,11 @@ struct TaquillaRaizView: View {
     }
 
     private func hojaRetomado(_ retomado: TaquillaRetomado) -> some View {
-        TaquillaRetomadoHoja(caja: caja, retomado: retomado)
-            .taquillaHoja(piel)
+        TaquillaRetomadoHoja(
+            caja: caja,
+            retomado: retomado,
+            efectivoEsperado: corte.estado.valor?.efectivoEsperado
+        )
+        .taquillaHoja(piel)
     }
 }
