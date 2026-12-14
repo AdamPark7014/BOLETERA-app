@@ -108,6 +108,11 @@ struct VeredictoPuertaView: View {
         .letraAcotada()
         .task(id: veredicto.id) {
             guard let segundos = veredicto.segundosVisible else { return }
+            #if DEBUG
+            // Solo en la versión de pruebas: `-BT_VEREDICTO_FIJO 1` deja el veredicto en pantalla hasta que se toca, para
+            // que la captura del capataz alcance a verlo (un pase limpio se cierra solo a los 1.5 s).
+            if UserDefaults.standard.bool(forKey: "BT_VEREDICTO_FIJO") { return }
+            #endif
             try? await Task.sleep(nanoseconds: UInt64(segundos * 1_000_000_000))
             if !Task.isCancelled { alCerrar() }
         }

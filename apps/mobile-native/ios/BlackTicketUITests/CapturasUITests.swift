@@ -1216,6 +1216,8 @@ final class CapturasUITests: XCTestCase {
         if perfil == "puerta" {
             // El campo de demostración de Puerta (`#if DEBUG`) arranca visible.
             argumentos += ["-BT_DEMO_PUERTA_CAMPO", "1"]
+            // El veredicto de un pase limpio se cierra solo a los 1.5 s: en la versión de pruebas se queda hasta el toque.
+            argumentos += ["-BT_VEREDICTO_FIJO", "1"]
         }
         app.launchArguments = argumentos
         app.launchEnvironment["TZ"] = "America/Mexico_City"
