@@ -6,6 +6,17 @@
 - **Tarea:** iOS: mapa nativo del recinto al nivel de Android (f35733e, 004f02b; run verde 49182906239, 1032 pruebas). Bitácora en `BITACORA.md`.
 
 
+## Turno 13-12 22:20 (México) · claude-code · admin sin relleno, cartelera de eventos, puerta por día, 3D pasada 7
+
+- En main: eccdba3 y ddc0da0. Nada desplegado; Adam no ha dado el sí.
+- `catalog.ts`: `hidden: true` oculta la entrada del menú sin quitar la ruta ni el permiso. `eventItems` trae «Órdenes».
+- `events/page.tsx` + `events.module.scss`: cartelera; pasado = `COMPLETED` o inicio hace más de 6 h.
+- `components/event-numbers/BuyerTypes.tsx` (se pinta con 2 tipos o más) y `DoorDays` en `EventNumbers.tsx`.
+- API: `summary` devuelve `door: [{ day, entries, exits }]` (lecturas válidas de `TicketScan`; salida = `reason = 'EXIT'`).
+- 3D: grada con `py > 2.2·k` es losa de `pitch·4`, no columna al piso.
+- Siguiente: leer la medición de tienda (`cap-tienda.json` del scratchpad), volver a medir admin y taquilla, 3D en
+  teléfono, medición final y capturas para Adam. Apps: pintar tipo de comprador y puerta por día en el promotor.
+
 ## Turno 13-12 18:20 (México) · claude-code · iOS: mapa nativo del recinto (paridad con Android 0ca7782)
 
 - **Entregado:** f35733e y 004f02b en main. `ios-build.yml` verde, run **49182906239, 1032 pruebas** (940 + 92 nuevas).

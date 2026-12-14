@@ -3,6 +3,30 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 13-12-2026, 22:20 (México) · claude-code · admin sin relleno, eventos como cartelera, puerta por día y mapas 3D pasada 7
+
+- Qué pidió Adam (13-12): «que te muestre solamente la información que te debe demostrar, no relleno»; órdenes y
+  reportes «dentro de cada evento»; «que aparezca el arte del evento», «eventos pasados, eventos actuales»; «si son
+  varias fechas, puedas ver cuántos entraron y salieron cada día»; mapas 3D «tienes que llegar a 10 de 10».
+- Commits en main (nada desplegado): eccdba3 (menú general de 43 a 22 entradas con `hidden` en `catalog.ts`, «Órdenes»
+  dentro de cada evento con `/orders?evento=<id>`, tarjeta de usuario sin palabras partidas, carrusel de la tienda con
+  tarjetas completas) y ddc0da0 (lista de eventos como cartelera con «Próximos» y «Pasados»; tarjeta «Vendido por tipo
+  de comprador» en «Ventas y margen» y en el portal del promotor, sobre `promoter/events/:id/buyer-types` de c4c4b0a;
+  «Puerta por día» con entraron, salieron y adentro, campo nuevo `door` en `promoter/events/:id/summary`; mapas 3D con
+  pisos altos en voladizo en `InstancedSeats.tsx`).
+- Entradas ocultas del menú (siguen existiendo por URL y permisos): IA, series, inventario, reservaciones, precios,
+  puerta, escáner, salidas, órdenes, por reembolsar, pagos de reventa, lista de espera, liquidaciones, fraude, pasarela,
+  canales, patrocinios, socios, automatizaciones, integraciones y salud. Adam puede pedir que vuelva cualquiera.
+- Verificación: `tsc` de admin, api y venue-3d en 0; `jest promoter-portal` 14 de 14; capturas a ojo en
+  `C:\dev\datos\proyectos-claude\black-ticket\admin-menu-2026-12-13` (`_ev.png`, `_num.png`) y
+  `mapas3d-2026-12-13\v10`. La tarjeta por tipo de comprador solo aparece con dos tipos o más; en la base de
+  demostración no hay un evento así, falta verla con datos.
+- Entorno local: API reconstruido (`nest build`) y migraciones `user_identity` y `season_pass_checkout` aplicadas solo a
+  `blackticket_demo` local.
+- Pendiente: medición del capataz de tienda, admin y taquilla tras estos cambios; mapas 3D en teléfono; medición final.
+- Paridad: Web hecho · API hecho (`door` en el resumen) · Android e iOS pendiente (la app del promotor aún no pinta
+  tipo de comprador ni puerta por día).
+
 ## 13-12-2026, 18:20 (México) · claude-code · app iOS: mapa nativo del recinto en la ficha del evento (paridad con Android 0ca7782)
 
 - Encargo: llevar a iOS el mapa del recinto que Android ya tenía (SwiftUI `Canvas`, sin WKWebView), con las mismas
@@ -60,8 +84,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   fila es una tarjeta con cada dato a todo lo ancho; en tablet táctil vuelve a ser tabla (filas de 52 px) en vez de
   tarjetas a dos columnas; `role="group"` en los bloques de cifras con `aria-label`; `:active` en táctil; tablero con 3
   filas de ritmo y barras de 72 px en teléfono; órdenes de 12 en 12. Lint, tipos y pruebas en verde.
-- Verificado a ojo con `C:\dev\scripts\capataz\_bt-pagina.mjs` (página completa con sesión): sin desborde a 390, 820 y
-  1366. Capturas en `C:\dev\datos\proyectos-claude\black-ticket\movil-2026-12-12\r13`.
+- Verificado a ojo con `C:\dev\scripts\capataz\_bt-pagina.mjs` (página completa con sesión): sin desborde a 390, 820 y 1366. Capturas en `C:\dev\datos\proyectos-claude\black-ticket\movil-2026-12-12\r13`.
 - Mapas 3D: capturas antes/después en `C:\dev\datos\proyectos-claude\black-ticket\mapas3d-2026-12-13`. Falta teatro,
   teléfono, fondo del recinto y medir fps sin presión de memoria (la PC estaba sin RAM libre: 24 a 48 fps poco fiables).
 - Receta: la auditoría larga se lanza desprendida (`Start-Process pwsh -File <scratchpad>\cap-admin.ps1`, que escribe un
