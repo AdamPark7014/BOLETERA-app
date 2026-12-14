@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.DarkMode
@@ -47,7 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -155,11 +158,13 @@ fun PerfilEquipoScreen(
     val colorAvatar = colorDePerfil(perfilActual, piel.oscura)
     val variantes = Pieles.tieneVariantes(perfilActual)
 
+    val cfgRaiz = LocalConfiguration.current
+    val raizEnDosColumnas = perfilEnDosColumnas(cfgRaiz.screenWidthDp, cfgRaiz.screenHeightDp)
     Column(
         Modifier
             .fillMaxSize()
             .background(piel.fondo)
-            .verticalScroll(rememberScrollState()),
+            .then(if (raizEnDosColumnas) Modifier else Modifier.verticalScroll(rememberScrollState())),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (conTitulo) {
@@ -169,7 +174,11 @@ fun PerfilEquipoScreen(
         }
 
         // En tableta y horizontal las filas no se estiran a 1,450 px: una columna centrada de ~640 dp (G1, G16).
-        Column(Modifier.widthIn(max = ANCHO_MAXIMO_PERFIL).fillMaxWidth().padding(horizontal = Esp.Margen)) {
+        // Con el teléfono acostado van dos columnas: lo de la persona y «Cerrar sesión» a la izquierda, siempre a la vista,
+        // y los grupos a la derecha; el perfil horizontal ya no termina en «Aviso de privacidad» sin llegar a salir (TQ-G7).
+        val cfg = LocalConfiguration.current
+        val dosColumnas = perfilEnDosColumnas(cfg.screenWidthDp, cfg.screenHeightDp)
+        val bloqueA: @Composable ColumnScope.() -> Unit = {
             /* Encabezado, alineado a la izquierda. */
             Spacer(Modifier.height(Esp.M))
             // Avatar a la izquierda y los datos a su lado: el espacio de la derecha ya no queda vacío.
@@ -185,7 +194,14 @@ fun PerfilEquipoScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     correo?.let {
-                        Text(it, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // Con letra grande el correo baja a un segundo renglón en vez de cortarse con puntos (P3-G5, TQ-M9).
+                        Text(
+                            it,
+                            style = Tipo.Secundario,
+                            color = piel.tintaSuave,
+                            maxLines = if (LocalDensity.current.fontScale > 1.15f) 2 else 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     // El comprador no ve su rol ni la organización (eso es del equipo).
                     if (!esComprador) {
@@ -210,6 +226,8 @@ fun PerfilEquipoScreen(
                 CifrasDelPerfil(cifras.take(3))
             }
 
+        }
+        val bloqueB: @Composable ColumnScope.() -> Unit = {
             /* Cambiar de interfaz. */
             if (disponibles.size > 1) {
                 Spacer(Modifier.height(Esp.L))
@@ -254,13 +272,25 @@ fun PerfilEquipoScreen(
                             ),
                         )
                     }
-                    // Es de la cuenta, no de lo legal: va con ella y al final, aparte de lo que se usa a diario.
-                    add(
-                        DatosFila(
-                            "Eliminar mi cuenta", Icons.Outlined.DeleteOutline, peligro = true, chevron = false,
-                            onClick = { pasoEliminar = 1 },
-                        ),
-                    )
+                    if (esComprador) {
+                        // Es de la cuenta, no de lo legal: va con ella y al final, aparte de lo que se usa a diario.
+                        add(
+                            DatosFila(
+                                "Eliminar mi cuenta", Icons.Outlined.DeleteOutline, peligro = true, chevron = false,
+                                onClick = { pasoEliminar = 1 },
+                            ),
+                        )
+                    } else {
+                        // Las cuentas del equipo las crea y gobierna el administrador (TQ-G7, PU-G6): borrarla a mitad de
+                        // un turno dejaría dinero o puertas sin responsable. Aquí se dice a quién pedirla; nada que tocar.
+                        add(
+                            DatosFila(
+                                "Baja de esta cuenta", Icons.Outlined.AdminPanelSettings,
+                                subtitulo = "La da de baja tu administrador. Pídesela a él.",
+                                chevron = false,
+                            ),
+                        )
+                    }
                 },
             )
 
@@ -312,6 +342,8 @@ fun PerfilEquipoScreen(
                 ),
             )
 
+        }
+        val bloqueC: @Composable ColumnScope.() -> Unit = {
             Spacer(Modifier.height(Esp.L))
             BotonBT(
                 texto = "Cerrar sesión",
@@ -328,6 +360,29 @@ fun PerfilEquipoScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(Esp.L))
+        }
+        if (dosColumnas) {
+            Row(
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = Esp.Margen),
+                horizontalArrangement = Arrangement.spacedBy(Esp.L),
+            ) {
+                Column(Modifier.weight(0.9f).verticalScroll(rememberScrollState())) {
+                    bloqueA()
+                    Spacer(Modifier.height(Esp.L))
+                    bloqueC()
+                }
+                Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) {
+                    Spacer(Modifier.height(Esp.M))
+                    bloqueB()
+                    Spacer(Modifier.height(Esp.L))
+                }
+            }
+        } else {
+            Column(Modifier.widthIn(max = ANCHO_MAXIMO_PERFIL).fillMaxWidth().padding(horizontal = Esp.Margen)) {
+                bloqueA()
+                bloqueB()
+                bloqueC()
+            }
         }
     }
 
@@ -405,11 +460,46 @@ internal fun formatoCelular(crudo: String): String {
     return "+52 ${nacional.substring(0, 3)} ${nacional.substring(3, 6)} ${nacional.substring(6)}"
 }
 
-/** Hasta tres cifras en una tarjeta, con filetes verticales entre ellas. */
+/** Con el teléfono acostado (o una pantalla ancha y baja) el perfil va en dos columnas; vertical y tableta alta, en una. */
+fun perfilEnDosColumnas(anchoDp: Int, altoDp: Int): Boolean = anchoDp >= 560 && anchoDp > altoDp
+
+/**
+ * ¿Las cifras del perfil van apiladas (una por fila, valor y etiqueta lado a lado) en vez de las tres en columnas?
+ * Sí con letra grande (más de 1.15) o cuando un valor largo no cabe en su tercio: «10,933» a 2.0 se recortaba y se leía
+ * «10,93», diez veces menos (capataz r3, P3-G5). Un número NUNCA se recorta en silencio: o se apila o crece su fila.
+ */
+fun cifrasApiladas(fontScale: Float, valores: List<String>): Boolean =
+    fontScale > 1.15f || valores.any { it.length * fontScale > 6.5f }
+
+/** Hasta tres cifras en una tarjeta, con filetes entre ellas (verticales, o horizontales si van apiladas). */
 @Composable
 private fun CifrasDelPerfil(cifras: List<CifraPerfil>) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(Radio.Tarjeta)
+    val apiladas = cifrasApiladas(LocalDensity.current.fontScale, cifras.map { it.valor })
+    if (apiladas) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(forma)
+                .background(piel.superficie)
+                .border(BorderStroke(1.dp, piel.borde), forma),
+        ) {
+            cifras.forEachIndexed { i, c ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(piel.borde))
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = Esp.M, horizontal = Esp.M),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // La cifra no se corta: si no cabe, sale de la caja de la etiqueta, no de su propio texto.
+                    Text(c.valor, style = Tipo.Grande.tnum(), color = piel.tinta, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
+                    Spacer(Modifier.width(Esp.M))
+                    Text(c.etiqueta, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 2, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -427,7 +517,7 @@ private fun CifrasDelPerfil(cifras: List<CifraPerfil>) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Esp.Mini),
             ) {
-                Text(c.valor, style = Tipo.Grande.tnum(), color = piel.tinta, maxLines = 1)
+                Text(c.valor, style = Tipo.Grande.tnum(), color = piel.tinta, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
                 Text(
                     c.etiqueta,
                     style = Tipo.Etiqueta,

@@ -72,7 +72,9 @@ fun FilaBT(
     onClick: (() -> Unit)? = null,
 ) {
     val piel = LocalPiel.current
-    val colorTexto = if (peligro) piel.peligro else piel.tinta
+    // Un solo componente destructivo, con contraste ≥ 4.5:1 sobre la tarjeta en las cinco pieles (PU-G6).
+    val rojo = if (peligro) peligroLegible() else piel.tinta
+    val colorTexto = rojo
     val sangriaIcono = if (icono != null) 36.dp + Esp.M else 0.dp
     Box(modifier.fillMaxWidth()) {
         Row(
@@ -82,7 +84,8 @@ fun FilaBT(
                 .then(
                     if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier,
                 )
-                .padding(horizontal = Esp.M, vertical = Esp.S),
+                // Con letra grande el texto crece: más aire arriba y abajo, no pegado al borde de la tarjeta (P3-M10).
+                .padding(horizontal = Esp.M, vertical = if (LocalDensity.current.fontScale > 1.15f) Esp.M else Esp.S),
             // Con letra grande el texto ocupa varios renglones: el ícono se alinea con el primero y no queda flotando al centro.
             verticalAlignment = if (LocalDensity.current.fontScale > 1.15f && subtitulo != null) Alignment.Top else Alignment.CenterVertically,
         ) {
@@ -90,7 +93,7 @@ fun FilaBT(
                 Box(
                     Modifier
                         .size(36.dp)
-                        .background(colorIcono ?: (if (peligro) piel.peligro else piel.tinta).copy(alpha = 0.10f), CircleShape),
+                        .background(colorIcono ?: rojo.copy(alpha = 0.10f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -98,7 +101,7 @@ fun FilaBT(
                         contentDescription = null,
                         tint = when {
                             colorIcono != null -> Color.White
-                            peligro -> piel.peligro
+                            peligro -> rojo
                             else -> piel.tinta
                         },
                         modifier = Modifier.size(20.dp),

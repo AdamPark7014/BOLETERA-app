@@ -64,6 +64,8 @@ fun BotonBT(
     // El rojo de las pieles oscuras es claro: ahí el texto va oscuro para que se lea (mejor contraste de los dos).
     val colorSobre = if (peligro) (if (piel.peligro.luminance() > 0.2f) Color(0xFF1A1A1A) else Color.White) else piel.sobreAcento
     val padding = PaddingValues(horizontal = Esp.M, vertical = Esp.S)
+    // Texto e ícono destructivos sobre fondo de pantalla: el rojo legible (≥ 4.5:1), igual que en las filas.
+    val rojoLegible = if (peligro) peligroLegible(piel.fondo) else piel.tinta
 
     val contenido: @Composable (Color) -> Unit = { color ->
         if (cargando) {
@@ -104,12 +106,12 @@ fun BotonBT(
             modifier = base,
             shape = forma,
             contentPadding = padding,
-            border = BorderStroke(1.dp, (if (peligro) piel.peligro else piel.tintaSuave).copy(alpha = 0.5f)),
+            border = BorderStroke(1.dp, (if (peligro) rojoLegible else piel.tintaSuave).copy(alpha = 0.5f)),
             colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = if (peligro) piel.peligro else piel.tinta,
+                contentColor = rojoLegible,
                 disabledContentColor = piel.tintaSuave,
             ),
-        ) { contenido(if (peligro) piel.peligro else piel.tinta) }
+        ) { contenido(rojoLegible) }
 
         EstiloBoton.Texto -> TextButton(
             onClick = { if (!cargando) onClick() },
@@ -118,9 +120,9 @@ fun BotonBT(
             shape = forma,
             contentPadding = padding,
             colors = ButtonDefaults.textButtonColors(
-                contentColor = if (peligro) piel.peligro else piel.tinta,
+                contentColor = rojoLegible,
                 disabledContentColor = piel.tintaSuave,
             ),
-        ) { contenido(if (peligro) piel.peligro else piel.tinta) }
+        ) { contenido(rojoLegible) }
     }
 }
