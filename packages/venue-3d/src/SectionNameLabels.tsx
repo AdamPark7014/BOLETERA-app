@@ -22,6 +22,8 @@ export function shortSectionName(name: string): string {
   return base;
 }
 
+const _p = new THREE.Vector3();
+
 const centre = (name: string) => (/\s[·|–-]\s(Centro|Central)$/i.test(name) ? 1 : 0);
 
 /** Rótulo pintado una vez en un lienzo: letra clara con contorno oscuro, nítida a 2x. */
@@ -105,18 +107,49 @@ export function SectionNameLabels({
   // Alto del rótulo en pantalla: 22 px (18 en teléfono). Solo se recalcula si cambia el lienzo.
   const root = useRef<THREE.Group>(null);
   const last = useRef('');
+  const placedRef = useRef<number[]>([]);
   useFrame(({ camera, size }) => {
     const g = root.current;
     if (!g) return;
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 40;
     const key = `${size.height}|${size.width}|${fov}|${g.children.length}`;
-    if (key === last.current) return;
-    last.current = key;
     const px = size.width < 600 ? 18 : 22;
-    const h = (px / Math.max(1, size.height)) * 2 * Math.tan((fov * Math.PI) / 360);
+    if (key !== last.current) {
+      last.current = key;
+      const h = (px / Math.max(1, size.height)) * 2 * Math.tan((fov * Math.PI) / 360);
+      g.children.forEach((child, i) => {
+        const l = labels[i];
+        if (l) child.scale.set(h * l.aspect, h, 1);
+      });
+    }
+    // Ningún rótulo encima de otro: se colocan por prioridad (la lista ya viene ordenada) y el que caería sobre
+    // uno ya puesto se esconde hasta que la cámara le abra lugar. Sin esto, en un teatro de herradura los pisos
+    // del fondo apilaban cuatro nombres ilegibles.
+    const placed = placedRef.current;
+    placed.length = 0;
     g.children.forEach((child, i) => {
       const l = labels[i];
-      if (l) child.scale.set(h * l.aspect, h, 1);
+      if (!l) return;
+      _p.set(l.x, l.y, l.z).project(camera);
+      if (_p.z > 1 || Math.abs(_p.x) > 1.05 || Math.abs(_p.y) > 1.05) {
+        child.visible = false;
+        return;
+      }
+      const cx = (_p.x * 0.5 + 0.5) * size.width;
+      const cy = (-_p.y * 0.5 + 0.5) * size.height;
+      const hw = (px * l.aspect) / 2 + 4;
+      const hh = px / 2 + 3;
+      for (let k = 0; k < placed.length; k += 4) {
+        if (
+          Math.abs(cx - placed[k]!) < hw + placed[k + 2]! &&
+          Math.abs(cy - placed[k + 1]!) < hh + placed[k + 3]!
+        ) {
+          child.visible = false;
+          return;
+        }
+      }
+      child.visible = true;
+      placed.push(cx, cy, hw, hh);
     });
   });
 

@@ -314,7 +314,8 @@ export function PosSeatMap({
     window.addEventListener('resize', read);
     return () => window.removeEventListener('resize', read);
   }, []);
-  const viewerHeight = big ? Math.max(420, winH - 180) : Math.max(340, Math.min(900, winH - 340));
+  // La vista 3D trae sus propias dos filas de botones encima del lienzo: se descuentan para que quepa entera.
+  const viewerHeight = big ? Math.max(420, winH - 270) : Math.max(320, Math.min(900, winH - 430));
 
   const seats3d = useMemo(() => {
     if (!view3d) return [];
