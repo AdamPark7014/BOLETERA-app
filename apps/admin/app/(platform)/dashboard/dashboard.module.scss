@@ -368,6 +368,8 @@
 
   .paceRow {
     grid-template-columns: 1fr auto;
+    gap: 4px 16px;
+    min-height: 0;
   }
 
   .paceBar {
