@@ -256,6 +256,25 @@ final class CapturasUITests: XCTestCase {
             }
             volver()
         }
+        // En horizontal Inicio es un carrusel con pocos eventos y el «Concierto de Prueba» no sale: se busca por nombre.
+        if !vistoSinMapa, irAPestana("Buscar") {
+            if buscarEnComprador("concierto"), abrirEvento(["Concierto de Prueba"]) {
+                let aviso = porEtiqueta("no tiene mapa")
+                if desplazarHasta(aviso, maximo: 8) {
+                    vistoSinMapa = true
+                    subirAlInicio(3)
+                    capturar("evento")
+                    _ = desplazarHasta(aviso, maximo: 8)
+                    capturar("evento-sin-mapa")
+                    capturarAlFinal("evento-zonas", maximo: 10)
+                }
+                volver()
+            }
+            // El buscador queda limpio para su propia captura y se regresa a Inicio.
+            _ = buscarEnComprador("")
+            cerrarTeclado()
+            _ = irAPestana("Inicio")
+        }
         if !vistoSinMapa {
             omitir("evento-sin-mapa: ningún evento de Inicio trajo el aviso «Este recinto no tiene mapa»")
             volcar("sin-aviso-sin-mapa")
@@ -651,6 +670,21 @@ final class CapturasUITests: XCTestCase {
             return
         }
         pausa(1)
+        // Una hoja que no se cerró taparía el perfil y la captura saldría con su nombre pero de otra pantalla: se cierra
+        // y, si aun así sigue, no se guarda nada y se anota.
+        func hayHojaAbierta() -> Bool {
+            let cerrar = app.buttons.matching(NSPredicate(format: "label == %@", "Cerrar"))
+            return cerrar.allElementsBoundByIndex.contains { (boton: XCUIElement) -> Bool in boton.exists && boton.isHittable }
+        }
+        if hayHojaAbierta() {
+            cerrarHoja()
+            pausa(1)
+        }
+        if hayHojaAbierta() {
+            omitir("perfil: una hoja seguía abierta encima del perfil y no se pudo cerrar; no se guardó nada con este nombre")
+            volcar("hoja-no-cierra")
+            return
+        }
         subirAlInicio(2)
         capturar("perfil")
         capturarAlFinal("perfil-abajo", maximo: 8)
@@ -1402,10 +1436,18 @@ final class CapturasUITests: XCTestCase {
     }
 
     private func porEtiqueta(_ texto: String, exacto: Bool = false) -> XCUIElement {
-        let predicado: NSPredicate = exacto
-            ? NSPredicate(format: "label == %@", texto)
-            : NSPredicate(format: "label CONTAINS[c] %@", texto)
-        return app.descendants(matching: .any).matching(predicado).firstMatch
+        return app.descendants(matching: .any).matching(predicadoDeTexto(texto, exacto: exacto)).firstMatch
+    }
+
+    /// La app pega la última palabra de un título a la anterior con un espacio fijo (U+00A0 o U+202F) para que no quede
+    /// sola en el renglón de abajo («Noche␣Indie»); la prueba escribe espacios normales. Aquí los dos cuentan como el mismo
+    /// espacio y no se distingue entre mayúsculas y minúsculas. Sin esto, «Noche Indie» no encuentra su tarjeta.
+    private func predicadoDeTexto(_ texto: String, exacto: Bool = false) -> NSPredicate {
+        let escapado = texto.components(separatedBy: " ")
+            .map { (trozo: String) -> String in NSRegularExpression.escapedPattern(for: trozo) }
+            .joined(separator: "[ \u{00A0}\u{202F}]")
+        let patron = exacto ? "(?s)" + escapado : "(?s).*" + escapado + ".*"
+        return NSPredicate(format: "label MATCHES[c] %@", patron)
     }
 
     private func botonPorEtiqueta(_ texto: String, exacto: Bool = true) -> XCUIElement {
@@ -1462,17 +1504,31 @@ final class CapturasUITests: XCTestCase {
             if valor == campo.placeholderValue { return "" }
             return valor.filter { $0.isNumber }
         }
-        for _ in 0..<2 where actuales() != digitos {
+        // En iPhone acostado el campo queda en el borde de la pantalla y la app lo desplaza al escribir: si se manda todo
+        // junto, el foco se pierde a medio camino («222 1»). Se escribe de uno en uno y, si el foco se cae, se vuelve a
+        // tocar (en el extremo derecho: el cursor queda al final), se borra y se escribe otra vez.
+        for _ in 0..<4 where actuales() != digitos {
             _ = desplazarHasta(campo, maximo: 5)
-            tocar(campo)
-            pausa(0.9)
+            if !tieneFoco(campo) {
+                if campo.isHittable {
+                    campo.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+                } else {
+                    tocar(campo)
+                }
+                pausa(0.9)
+            }
             guard tieneFoco(campo) else { continue }
             let borrar = String(repeating: XCUIKeyboardKey.delete.rawValue, count: 16)
             campo.typeText(borrar)
-            campo.typeText(digitos)
-            cerrarTeclado()
-            pausa(0.5)
+            for caracter in digitos {
+                guard tieneFoco(campo) else { break }
+                campo.typeText(String(caracter))
+                pausa(0.25)
+            }
+            pausa(0.4)
         }
+        cerrarTeclado()
+        pausa(0.5)
     }
 
     /// Llena varios campos seguidos de un mismo formulario. El primero se trae a la vista y se toca; los demás reciben
@@ -1560,9 +1616,7 @@ final class CapturasUITests: XCTestCase {
     /// Toca el primer elemento que muestre `texto` (botón, fila o texto). `exacto` exige igualdad.
     @discardableResult
     private func tocarTexto(_ texto: String, exacto: Bool = false, espera: TimeInterval = 6) -> Bool {
-        let predicado = exacto
-            ? NSPredicate(format: "label == %@", texto)
-            : NSPredicate(format: "label CONTAINS[c] %@", texto)
+        let predicado = predicadoDeTexto(texto, exacto: exacto)
         let candidatos: [XCUIElement] = [
             app.buttons.matching(predicado).firstMatch,
             app.cells.matching(predicado).firstMatch,
@@ -1636,12 +1690,88 @@ final class CapturasUITests: XCTestCase {
         return false
     }
 
+    /// Franja de la pantalla donde una tarjeta de la lista de eventos se ve y se puede tocar: debajo de los chips
+    /// «Próximos / Anteriores» y encima de la barra inferior (si la barra va abajo; con el riel lateral, hasta el borde).
+    /// `x` es una columna que cae DENTRO de la lista (en iPad acostado la ficha vive en el otro panel, y un gesto a la
+    /// derecha de la pantalla desplazaría el panel equivocado).
+    private func franjaDeLaLista() -> (techo: CGFloat, base: CGFloat, x: CGFloat) {
+        let ventana = app.windows.firstMatch.frame
+        let chip = app.buttons.matching(NSPredicate(format: "label == %@", "Próximos")).firstMatch
+        let techo: CGFloat = chip.exists ? chip.frame.maxY + 6 : 150
+        var base: CGFloat = ventana.height - 4
+        let perfiles = app.buttons.matching(NSPredicate(format: "label == %@", "Perfil"))
+        if let perfil = elementoMasBajo(perfiles), perfil.exists, perfil.frame.minY > ventana.height * 0.7 {
+            base = perfil.frame.minY - 4
+        }
+        let x: CGFloat = chip.exists ? chip.frame.midX : ventana.midX
+        return (techo, base, x)
+    }
+
+    /// Desplaza la LISTA de eventos (no la pantalla entera). `bajaLaLista`: el dedo va hacia abajo y se ve lo de arriba.
+    private func deslizarLista(bajaLaLista: Bool) {
+        let franja = franjaDeLaLista()
+        let alto = max(franja.base - franja.techo, 60)
+        let arriba = franja.techo + alto * 0.12
+        let abajo = franja.techo + alto * 0.88
+        let origen = app.coordinate(withNormalizedOffset: .zero)
+        let desde = origen.withOffset(CGVector(dx: franja.x, dy: bajaLaLista ? arriba : abajo))
+        let hasta = origen.withOffset(CGVector(dx: franja.x, dy: bajaLaLista ? abajo : arriba))
+        desde.press(forDuration: 0.05, thenDragTo: hasta)
+    }
+
+    /// Busca la tarjeta del evento por su título (con espacios fijos o normales) y la trae a la franja visible de la
+    /// lista; nil si no aparece. Una tarjeta mitad escondida bajo el título de la pantalla o la barra no se toca por su
+    /// centro (caería en lo de encima): primero se desplaza hasta verla casi entera.
+    private func tarjetaDeEventoALaVista(_ nombre: String) -> XCUIElement? {
+        let tarjeta = app.buttons.matching(predicadoDeTexto(nombre)).firstMatch
+        for intento in 0..<8 {
+            let franja = franjaDeLaLista()
+            if tarjeta.exists {
+                let marco = tarjeta.frame
+                let visible = min(marco.maxY, franja.base) - max(marco.minY, franja.techo)
+                if visible >= min(marco.height, 110) { return tarjeta }
+                deslizarLista(bajaLaLista: marco.midY < (franja.techo + franja.base) / 2)
+            } else {
+                // Aún no dibujada (la lista es perezosa): primero se busca hacia abajo y, al final, hacia arriba.
+                deslizarLista(bajaLaLista: intento >= 5)
+            }
+            pausa(0.7)
+        }
+        return tarjeta.exists ? tarjeta : nil
+    }
+
+    /// Toca la parte VISIBLE de la tarjeta (la zona del título), nunca su centro si este quedó bajo otra cosa.
+    private func tocarTarjetaDeEvento(_ tarjeta: XCUIElement) {
+        let etiqueta = tarjeta.label.lowercased()
+            .folding(options: .diacriticInsensitive, locale: Locale(identifier: "es_MX"))
+        if let motivo = Self.prohibidos.first(where: { etiqueta.contains($0) }) {
+            omitir("TOQUE NEGADO a «\(tarjeta.label)» (regla: \(motivo))")
+            return
+        }
+        let franja = franjaDeLaLista()
+        let marco = tarjeta.frame
+        let desde = max(marco.minY, franja.techo)
+        let hasta = min(marco.maxY, franja.base)
+        let y = desde + min(max(hasta - desde, 0), 120) / 2
+        let x = marco.minX + marco.width * 0.35
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap()
+        pausa(0.9)
+    }
+
     /// Toca un evento y comprueba que la ficha de verdad se abrió (si el toque cae con la lista aún en movimiento, solo la
     /// detiene): hasta 2 toques por evento candidato.
     private func abrirFichaDeEvento(_ candidatos: [String]) -> Bool {
         for nombre in candidatos {
+            guard let tarjeta = tarjetaDeEventoALaVista(nombre) else {
+                // No estaba: se vuelve al principio de la lista para probar con el siguiente nombre.
+                for _ in 0..<4 {
+                    deslizarLista(bajaLaLista: true)
+                    pausa(0.4)
+                }
+                continue
+            }
             for _ in 0..<2 {
-                guard tocarTextoConDesplazamiento(nombre, intentos: 3) else { break }
+                tocarTarjetaDeEvento(tarjeta)
                 if fichaDeEventoVisible(espera: 5) {
                     pausa(1)
                     return true
@@ -1668,11 +1798,26 @@ final class CapturasUITests: XCTestCase {
 
     /// Cierra una hoja inferior: «Cancelar»/«Cerrar» o arrastrándola hacia abajo.
     private func cerrarHoja() {
+        // Primero un botón que se pueda tocar de verdad: otro con el mismo nombre puede quedar escondido bajo la hoja
+        // (en iPhone acostado el toque al primero «Cerrar» no cerraba la hoja de la orden y el Perfil salía con ella encima).
+        for nombre in ["Cancelar", "Cerrar", "Listo", "Hecho"] {
+            let botones = app.buttons.matching(NSPredicate(format: "label == %@", nombre))
+            for boton in botones.allElementsBoundByIndex where boton.exists && boton.isHittable {
+                if tocar(boton) {
+                    pausa(1)
+                    return
+                }
+            }
+        }
         for nombre in ["Cancelar", "Cerrar", "Listo", "Hecho"] {
             let boton = app.buttons.matching(NSPredicate(format: "label == %@", nombre)).firstMatch
-            if boton.exists, tocar(boton) {
+            guard boton.exists else { continue }
+            let antes = XCUIScreen.main.screenshot().pngRepresentation
+            if tocar(boton) {
                 pausa(1)
-                return
+                // Si el toque no movió nada, se prueba con el arrastre de abajo.
+                if XCUIScreen.main.screenshot().pngRepresentation != antes { return }
+                break
             }
         }
         let inicio = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
