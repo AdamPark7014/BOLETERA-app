@@ -20,7 +20,7 @@
 
 ## Turno 13-12 22:20 (México) · claude-code · admin sin relleno, cartelera de eventos, puerta por día, 3D pasada 7
 
-- En main: eccdba3 y ddc0da0. Nada desplegado; Adam no ha dado el sí.
+- En main: eccdba3 y 650a20d. Nada desplegado; Adam no ha dado el sí.
 - `catalog.ts`: `hidden: true` oculta la entrada del menú sin quitar la ruta ni el permiso. `eventItems` trae «Órdenes».
 - `events/page.tsx` + `events.module.scss`: cartelera; pasado = `COMPLETED` o inicio hace más de 6 h.
 - `components/event-numbers/BuyerTypes.tsx` (se pinta con 2 tipos o más) y `DoorDays` en `EventNumbers.tsx`.

@@ -34,7 +34,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   varias fechas, puedas ver cuántos entraron y salieron cada día»; mapas 3D «tienes que llegar a 10 de 10».
 - Commits en main (nada desplegado): eccdba3 (menú general de 43 a 22 entradas con `hidden` en `catalog.ts`, «Órdenes»
   dentro de cada evento con `/orders?evento=<id>`, tarjeta de usuario sin palabras partidas, carrusel de la tienda con
-  tarjetas completas) y ddc0da0 (lista de eventos como cartelera con «Próximos» y «Pasados»; tarjeta «Vendido por tipo
+  tarjetas completas) y 650a20d (lista de eventos como cartelera con «Próximos» y «Pasados»; tarjeta «Vendido por tipo
   de comprador» en «Ventas y margen» y en el portal del promotor, sobre `promoter/events/:id/buyer-types` de c4c4b0a;
   «Puerta por día» con entraron, salieron y adentro, campo nuevo `door` en `promoter/events/:id/summary`; mapas 3D con
   pisos altos en voladizo en `InstancedSeats.tsx`).
