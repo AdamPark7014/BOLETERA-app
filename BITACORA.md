@@ -22,7 +22,8 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - Notado, no tocado: sin Redis local la API niega crear cobros (candado de idempotencia) y el `.env` de la raíz trae
   `NODE_ENV=production`, que gana si la API arranca desde `src/`. La API de :4000 (otra sesión) no tiene todavía las
   rutas de abonos: hay que reconstruirla y reiniciarla para ver `/abonos` con datos.
-- Pendiente: ver `/abonos` en el navegador cuando la API de :4000 se reinicie; medición de carga con 5,000 y 20,000
+- `/abonos` visto en el navegador (23:00) contra la API de :4000 ya reiniciada y la base `blackticket_demo`, con el abono de prueba `temporada-2027-demo`; captura en `datos/proyectos-claude/black-ticket/capturas-2026-12-13/`.
+- Pendiente: medición de carga con 5,000 y 20,000
   compradores (fila «después» de `docs/OPERACION-ONSALE.md`). De Adam: correo y WhatsApp de soporte, pasarela real
   (OXXO y cobros), credenciales de Facturama y su OK para desplegar (las migraciones se aplican al desplegar).
   Paridad: Web hecho; API hecho; Android e iOS no tienen abonos (pendiente, va al hilo de la app).

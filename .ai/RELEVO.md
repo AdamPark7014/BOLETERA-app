@@ -16,7 +16,7 @@
 - Probar la API desde `src/` sin tocar la de :4000: preload que cambia el puerto a 4010, ignora el `.env` de la raíz
   (`NODE_ENV=production`) y deja `REDIS_URL=''` (sin Redis el candado de idempotencia niega el cobro).
 - Base local `boletera` al día con las migraciones de main (16 aplicadas el 13-12).
-- Falta: abonos en Android e iOS; ver `/abonos` con la API de :4000 reiniciada; carga 5k/20k.
+- Falta: abonos en Android e iOS; (`/abonos` ya visto: la API de :4000 usa la base `blackticket_demo`, donde está el abono `temporada-2027-demo`); carga 5k/20k.
 
 ## Turno 13-12 22:20 (México) · claude-code · admin sin relleno, cartelera de eventos, puerta por día, 3D pasada 7
 
