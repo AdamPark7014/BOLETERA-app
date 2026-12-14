@@ -152,13 +152,13 @@ struct PuertaEscanerView: View {
                     }
                 }
             #if DEBUG
-            .overlay(alignment: enVertical ? Alignment.bottom : Alignment.top) {
-                // De pie, en el hueco libre sobre los controles (arriba se encimaba con el título del modo; la barra de
-                // pestañas ya no tapa nada). En iPad y acostado sigue arriba, bajo la cabecera.
+            .overlay(alignment: disposicionDePantalla == .apaisado ? Alignment.bottomLeading : Alignment.bottom) {
+                // Siempre abajo, en el hueco libre: arriba se encimaba con el título del modo, con la cuenta de «dentro» y con
+                // el mensaje de la cámara. De pie queda sobre los controles; acostado, al pie de la columna del visor.
                 if demoVisible {
                     campoDemo
-                        .frame(maxWidth: 520)
-                        .padding(enVertical ? Edge.Set.bottom : Edge.Set.top, enVertical ? 100 : 84)
+                        .frame(maxWidth: disposicionDePantalla == .apaisado ? 440 : 520)
+                        .padding(.bottom, enVertical ? 100 : 24)
                         .padding(.horizontal, Esp.margen)
                 }
             }
