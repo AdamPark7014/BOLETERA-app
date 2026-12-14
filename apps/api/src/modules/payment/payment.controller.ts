@@ -278,7 +278,7 @@ export class PaymentController {
   /** Plazos de la organización. Vacío, los de hoy. No cierra el dinero en Banorte. */
   @Get('refund-policy')
   @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Plazos efectivos de reembolso y transferencia' })
   readRefundPolicy(@Request() req: ScopedRequest) {
@@ -306,7 +306,7 @@ export class PaymentController {
 
   @Get('refunds')
   @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List refunds (support queue) with cursor pagination' })
   async listRefunds(

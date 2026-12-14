@@ -202,9 +202,12 @@ function TableroDatos({ canChannels, canCreate }: { canChannels: boolean; canCre
         <div className={`${styles.panel} ${styles.splitWide}`}>
           <Ritmo data={data} />
         </div>
-        <div className={`${styles.panel} ${styles.splitNarrow}`}>
-          <Actividad data={data} />
-        </div>
+        {/* Sin permiso para ver órdenes el panel no se pinta: un recuadro que solo dice «no disponible» es relleno. */}
+        {!data.overview.data && !data.overview.isPending ? null : (
+          <div className={`${styles.panel} ${styles.splitNarrow}`}>
+            <Actividad data={data} />
+          </div>
+        )}
       </div>
 
       <div className={styles.panel}>
@@ -250,8 +253,9 @@ function Indicadores({
     );
   }
   const keys = KPI_ORDER.filter((key) => kpis[key]);
-  const primary = keys.slice(0, 4);
-  const secondary = keys.slice(4);
+  // Todos los indicadores van como tarjetas iguales: el quinto suelto debajo, sin tarjeta, parecía un error.
+  const primary = keys;
+  const secondary: typeof keys = [];
   return (
     <>
       <div className={styles.kpis} role="group" aria-label="Indicadores del periodo">

@@ -799,6 +799,11 @@ button.row:hover {
   min-width: 0;
 }
 
+// Columna angosta sin nada que enseñar: no reserva hueco y la ancha ocupa toda la fila.
+.splitNarrow:empty {
+  display: none;
+}
+
 .bar {
   height: 8px;
   border-radius: 8px;
@@ -1409,6 +1414,11 @@ button.row:hover {
   flex-wrap: wrap;
   gap: 8px 40px;
   padding: 0 4px;
+}
+
+// Sin cifras secundarias la fila no ocupa lugar (dejaba un hueco entre las tarjetas y la gráfica).
+.kpisSecondary:empty {
+  display: none;
 }
 
 .kpiSmall {

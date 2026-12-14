@@ -1,18 +1,32 @@
+'use client';
+
 import Link from 'next/link';
+import { hasCapability, type Capability } from '@/lib/permissions';
+import { useSession } from '../../events/_shared/api-state';
 import styles from '../../events/_ticket/frame.module.scss';
 
-const TABS = [
-  { id: 'comisiones', label: 'Comisiones', href: '/dinero/comisiones' },
-  { id: 'cargos', label: 'Cargos por servicio', href: '/dinero/cargos' },
-  { id: 'iva', label: 'IVA', href: '/dinero/iva' },
-  { id: 'reembolsos', label: 'Reembolsos', href: '/dinero/reembolsos' },
-] as const;
+const TABS: { id: string; label: string; href: string; cap: Capability }[] = [
+  { id: 'comisiones', label: 'Comisiones', href: '/dinero/comisiones', cap: 'finance.view' },
+  { id: 'cargos', label: 'Cargos por servicio', href: '/dinero/cargos', cap: 'finance.view' },
+  { id: 'iva', label: 'IVA', href: '/dinero/iva', cap: 'finance.view' },
+  { id: 'reembolsos', label: 'Reembolsos', href: '/dinero/reembolsos', cap: 'orders.refund' },
+];
 
-/** Pestañas de las reglas de dinero: comisiones, cargos, IVA y reembolsos. */
-export function MoneyTabs({ current }: { current: (typeof TABS)[number]['id'] }) {
+/**
+ * Pestañas de las reglas de dinero: comisiones, cargos, IVA y reembolsos. Cada perfil ve solo las que puede abrir;
+ * con una sola no se pinta la fila.
+ */
+export function MoneyTabs({
+  current,
+}: {
+  current: 'comisiones' | 'cargos' | 'iva' | 'reembolsos';
+}) {
+  const session = useSession();
+  const tabs = TABS.filter((tab) => tab.id === current || hasCapability(session.role, tab.cap));
+  if (tabs.length < 2) return null;
   return (
     <nav className={styles.tabs} aria-label="Reglas de dinero">
-      {TABS.map((tab) => (
+      {tabs.map((tab) => (
         <Link
           key={tab.id}
           href={tab.href}

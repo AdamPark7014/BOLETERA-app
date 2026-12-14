@@ -47,9 +47,15 @@ function RefundsBody() {
   const [loading, setLoading] = useState(true);
   const [nonce, setNonce] = useState(0);
   const token = session.token;
+  // Finanzas completa reembolsos, así que también ve la lista y los plazos (el API se lo abre).
   const canSee =
-    session.role === 'ADMIN' || session.role === 'SUPER_ADMIN' || session.role === 'PROMOTER';
+    session.role === 'ADMIN' ||
+    session.role === 'SUPER_ADMIN' ||
+    session.role === 'PROMOTER' ||
+    session.role === 'FINANCE';
   const canRefund = hasCapability(session.role, 'orders.refund');
+  // Los plazos solo los cambia la administración (el API rechaza a los demás): el resto los ve sin botones.
+  const canEditPolicy = session.role === 'ADMIN' || session.role === 'SUPER_ADMIN';
 
   useEffect(() => {
     if (!token || !canSee) {
@@ -120,7 +126,7 @@ function RefundsBody() {
   }
 
   return (
-    <DeadlineEditor token={token} policy={policy} canSave={canRefund} onSaved={setPolicy}>
+    <DeadlineEditor token={token} policy={policy} canSave={canEditPolicy} onSaved={setPolicy}>
       <div className={styles.panel}>
         <div className={styles.panelHead}>
           <h2 className={styles.panelTitle}>Devoluciones</h2>
@@ -160,7 +166,8 @@ function RefundsBody() {
           </div>
         )}
       </div>
-      <div className={styles.panel}>
+      {/* Sin permiso para leer transferencias el panel no se pinta: un recuadro con un aviso de error es ruido. */}
+      <div className={styles.panel} hidden={transferNote != null && !canEditPolicy}>
         <div className={styles.panelHead}>
           <h2 className={styles.panelTitle}>Transferencias de boletos</h2>
           {transferNote ? <p className={styles.tertiary}>{transferNote}</p> : null}
