@@ -181,7 +181,14 @@ export function InstancedSeats({
       const seat = raised[i]!;
       // Palco (teatro a la italiana): losa con antepecho al frente, no una columna hasta el piso.
       const box = (seat as { metadata?: { box?: number } }).metadata?.box != null;
-      const h = box ? Math.min(seat.py + 0.02, pitch * 1.3) : Math.max(0.02, seat.py + 0.02);
+      // Piso alto (galería, anfiteatro): losa gruesa en voladizo, no una columna hasta el suelo. Desde fuera
+      // un tambor macizo de varios metros tapa la sala; una losa deja ver los pisos como en un teatro real.
+      const full = Math.max(0.02, seat.py + 0.02);
+      const h = box
+        ? Math.min(full, pitch * 1.3)
+        : seat.py > 2.2 * k
+          ? Math.min(full, pitch * 4)
+          : full;
       _dummy.position.set(seat.px, seat.py + 0.02 - h / 2, seat.pz);
       _dummy.rotation.set(0, seat.rotY, 0);
       _dummy.translateZ(box ? pitch * 0.55 : pitch * 0.1);

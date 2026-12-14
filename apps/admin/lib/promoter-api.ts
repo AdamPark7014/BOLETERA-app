@@ -48,6 +48,8 @@ export type EventNumbers = {
   };
   zones: ZoneNumbers[];
   daily: { day: string; orders: number; tickets: number; revenue: number }[];
+  /** Puerta por día (hora de México): lecturas válidas de entrada y de salida. */
+  door?: { day: string; entries: number; exits: number }[];
   /** Solo para el equipo de la boletera; el API no lo manda al promotor. */
   internal?: {
     collected: number;
@@ -77,6 +79,28 @@ export function listPortalEvents(token: string) {
 
 export function getEventNumbers(token: string, eventId: string) {
   return adminApi<EventNumbers>(`/promoter/events/${encodeURIComponent(eventId)}/summary`, token);
+}
+
+/** Ventas por tipo de comprador (general, estudiante, socio…). Sin cargo ni comisión, sin cortesías. */
+export type BuyerTypeSales = {
+  eventId: string;
+  totalTickets: number;
+  totalRevenue: number;
+  types: Array<{
+    type: string;
+    tickets: number;
+    revenue: number;
+    /** Porcentaje de los boletos vendidos. */
+    share: number;
+    zones: Array<{ zone: string; tickets: number; revenue: number }>;
+  }>;
+};
+
+export function getBuyerTypes(token: string, eventId: string) {
+  return adminApi<BuyerTypeSales>(
+    `/promoter/events/${encodeURIComponent(eventId)}/buyer-types`,
+    token
+  );
 }
 
 export function downloadSalesCsv(token: string, eventId: string) {

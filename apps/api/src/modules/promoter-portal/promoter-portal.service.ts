@@ -165,6 +165,16 @@ export class PromoterPortalService {
         }),
       ]);
 
+    // Puerta por día (hora de México): cuántos entraron y cuántos salieron. Un evento de varias fechas se lee
+    // día por día. Solo lecturas válidas; la salida es la lectura con motivo EXIT y el reingreso cuenta como entrada.
+    const door = await this.prisma.$queryRaw<Array<{ day: Date; entries: bigint; exits: bigint }>>`
+      SELECT date_trunc('day', s."scannedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${TZ}) AS day,
+             COUNT(*) FILTER (WHERE s.reason IS DISTINCT FROM 'EXIT') AS entries,
+             COUNT(*) FILTER (WHERE s.reason = 'EXIT') AS exits
+      FROM "TicketScan" s JOIN "Ticket" t ON t.id = s."ticketId"
+      WHERE t."eventId" = ${eventId} AND s.success = true
+      GROUP BY 1 ORDER BY 1`;
+
     // Con mapa de butacas el boleto es la verdad; en admisión general cuentan los números de la oferta.
     const ticketsBy = new Map<string, { total: number; sold: number; held: number }>();
     for (const g of ticketGroups) {
@@ -230,6 +240,13 @@ export class PromoterPortalService {
         tickets: Number(d.tickets),
         revenue: money(Number(d.revenue)),
       })),
+      door: door
+        .filter((d) => d.day instanceof Date)
+        .map((d) => ({
+          day: d.day.toISOString().slice(0, 10),
+          entries: Number(d.entries ?? 0),
+          exits: Number(d.exits ?? 0),
+        })),
     };
     if (this.isPromoter(actor)) return result;
     return {

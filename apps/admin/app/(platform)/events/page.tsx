@@ -2,12 +2,15 @@
 
 import { publicAsset } from '@/lib/web-url';
 import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { StageArt, TicketButton, TicketState, formatNumber } from '@boletera/ui';
 import { hasCapability } from '@/lib/permissions';
 import { listEvents, type EventRow } from '@/lib/platform-api';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from './_shared/api-state';
 import { AdminFrame, useAdminFrame } from './_ticket/AdminFrame';
+import { Segment } from './_ticket/controls';
+import own from './events.module.scss';
 import styles from './_ticket/frame.module.scss';
 import { formatWhen, statusLabel } from './_ticket/read';
 
@@ -29,6 +32,7 @@ function EventsBody() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [nonce, setNonce] = useState(0);
+  const [when, setWhen] = useState<'proximos' | 'pasados'>('proximos');
   const token = session.token;
   const canCreate = hasCapability(session.role, 'events.manage');
 
@@ -72,6 +76,17 @@ function EventsBody() {
     );
   });
 
+  // Próximos: del más cercano al más lejano. Pasados: del más reciente hacia atrás. Un evento cuenta como
+  // pasado seis horas después de su inicio, para que el de hoy siga arriba mientras ocurre.
+  const cut = Date.now() - 6 * 3600_000;
+  const isPast = (event: EventRow) =>
+    event.status === 'COMPLETED' || new Date(event.startsAt).getTime() < cut;
+  const byDate = (a: EventRow, b: EventRow) =>
+    new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime();
+  const upcoming = filtered.filter((event) => !isPast(event)).sort(byDate);
+  const past = filtered.filter(isPast).sort((a, b) => byDate(b, a));
+  const shown = when === 'proximos' ? upcoming : past;
+
   return (
     <section>
       <header className={styles.panelHead} style={{ marginBottom: 22 }}>
@@ -103,74 +118,78 @@ function EventsBody() {
           }
         />
       ) : null}
-      {!loading && events.length > 0 && filtered.length === 0 ? (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>Ningún evento coincide con la búsqueda</p>
-          <p className={styles.quiet}>Prueba con otro nombre.</p>
+      {!loading && events.length > 0 ? (
+        <div className={own.bar}>
+          <Segment
+            label="Qué eventos ver"
+            value={when}
+            options={[
+              { value: 'proximos', label: `Próximos · ${formatNumber(upcoming.length)}` },
+              { value: 'pasados', label: `Pasados · ${formatNumber(past.length)}` },
+            ]}
+            onChange={setWhen}
+          />
         </div>
       ) : null}
-      {!loading && filtered.length > 0 ? (
-        <div className={styles.tableWrap} data-scroll-x>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Evento</th>
-                <th scope="col">Fecha</th>
-                <th scope="col">Estado</th>
-                <th scope="col" className={styles.num}>
-                  Aforo
-                </th>
-                <th scope="col">
-                  <span className={styles.srOnly}>Abrir</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((event) => (
-                <tr
-                  key={event.id}
-                  className={styles.rowLink}
-                  role="link"
-                  tabIndex={0}
-                  onClick={() => router.push(`/events/${event.id}`)}
-                  onKeyDown={(eventKey) => {
-                    if (eventKey.key === 'Enter' || eventKey.key === ' ') {
-                      eventKey.preventDefault();
-                      router.push(`/events/${event.id}`);
-                    }
-                  }}
-                >
-                  <td>
-                    <div className={styles.rowWithThumb}>
-                      <span className={styles.rowThumb} aria-hidden="true">
-                        {event.image ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={publicAsset(event.image) ?? undefined} alt="" />
-                        ) : (
-                          <StageArt seed={event.id} fade={false} />
-                        )}
-                      </span>
-                      <span>
-                        <span className={styles.cellLink}>{event.title}</span>
-                        <p className={styles.rowMeta}>{event.venue?.name ?? 'Sin recinto'}</p>
-                      </span>
-                    </div>
-                  </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{formatWhen(event.startsAt)}</td>
-                  <td>
-                    <span className={statusChip(event.status)}>{statusLabel(event.status)}</span>
-                  </td>
-                  <td className={styles.num}>
-                    {event.totalCapacity > 0 ? formatNumber(event.totalCapacity) : '—'}
-                  </td>
-                  <td className={styles.num} aria-hidden="true">
-                    ›
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {!loading && events.length > 0 && shown.length === 0 ? (
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>
+            {needle
+              ? 'Ningún evento coincide con la búsqueda'
+              : when === 'proximos'
+                ? 'No hay eventos próximos'
+                : 'Todavía no hay eventos pasados'}
+          </p>
+          {needle ? <p className={styles.quiet}>Prueba con otro nombre.</p> : null}
         </div>
+      ) : null}
+      {!loading && shown.length > 0 ? (
+        <ul className={own.grid}>
+          {shown.map((event) => {
+            const sold = event._count?.tickets ?? 0;
+            const cap = event.totalCapacity;
+            return (
+              <li key={event.id}>
+                <Link href={`/events/${event.id}`} className={own.card}>
+                  <span className={own.art} aria-hidden="true">
+                    {event.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={publicAsset(event.image) ?? undefined} alt="" loading="lazy" />
+                    ) : (
+                      <StageArt seed={event.id} fade={false} />
+                    )}
+                  </span>
+                  <span className={own.body}>
+                    <span className={own.title}>{event.title}</span>
+                    <span className={own.meta}>
+                      {formatWhen(event.startsAt)} · {event.venue?.name ?? 'Sin recinto'}
+                    </span>
+                    <span className={own.foot}>
+                      <span className={statusChip(event.status)}>{statusLabel(event.status)}</span>
+                      {cap > 0 ? (
+                        <span className={own.count}>
+                          {formatNumber(sold)} de {formatNumber(cap)}
+                        </span>
+                      ) : null}
+                    </span>
+                    {cap > 0 ? (
+                      <span
+                        className={own.meter}
+                        role="meter"
+                        aria-valuemin={0}
+                        aria-valuemax={cap}
+                        aria-valuenow={Math.min(sold, cap)}
+                        aria-label={`${formatNumber(sold)} boletos de ${formatNumber(cap)}`}
+                      >
+                        <span style={{ width: `${Math.min(100, (sold / cap) * 100)}%` }} />
+                      </span>
+                    ) : null}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       ) : null}
     </section>
   );

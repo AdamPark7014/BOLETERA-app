@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { BuyerTypes } from '@/components/event-numbers/BuyerTypes';
 import { EventNumbers } from '@/components/event-numbers/EventNumbers';
 import { getEventNumbers, type EventNumbers as Numbers } from '@/lib/promoter-api';
 import { ApiErrorView } from '../_shared/api-state';
@@ -39,7 +40,10 @@ export function NumbersSection({ eventId, token }: { eventId: string; token: str
       {error && !data ? (
         <ApiErrorView error={error} context="leer las ventas del evento" onRetry={load} />
       ) : data ? (
-        <EventNumbers numbers={data} />
+        <div className={styles.stack}>
+          <EventNumbers numbers={data} />
+          <BuyerTypes token={token} eventId={eventId} />
+        </div>
       ) : (
         <div className={styles.stack} aria-busy="true" aria-label="Cargando ventas">
           <div className={styles.skeleton} style={{ height: 120 }} />

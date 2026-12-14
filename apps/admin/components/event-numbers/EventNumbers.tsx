@@ -360,6 +360,7 @@ export function EventNumbers({
             </div>
           </div>
         </section>
+        <DoorDays n={n} />
       </div>
     );
   }
@@ -401,8 +402,45 @@ export function EventNumbers({
           <Daily n={n} />
         </section>
       </div>
+      <DoorDays n={n} />
     </div>
   );
+}
+
+/** Entradas y salidas de la puerta, un renglón por fecha. Sin lecturas todavía, no se pinta. */
+function DoorDays({ n }: { n: Numbers }) {
+  const days = n.door ?? [];
+  if (days.length === 0) return null;
+  return (
+    <section className={styles.card}>
+      <h2 className={styles.cardTitle}>Puerta por día</h2>
+      <ul className={styles.zones}>
+        {days.map((d) => (
+          <li key={d.day} className={styles.doorRow}>
+            <span className={styles.zoneName}>{formatDoorDay(d.day)}</span>
+            <span>
+              <strong>{num.format(d.entries)}</strong> <small>entraron</small>
+            </span>
+            <span>
+              <strong>{num.format(d.exits)}</strong> <small>salieron</small>
+            </span>
+            <span>
+              <strong>{num.format(Math.max(0, d.entries - d.exits))}</strong> <small>adentro</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function formatDoorDay(day: string) {
+  const d = new Date(`${day}T12:00:00`);
+  return new Intl.DateTimeFormat('es-MX', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(d);
 }
 
 function Ring({ value, held, max }: { value: number; held: number; max: number }) {

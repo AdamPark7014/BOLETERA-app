@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BlackTicketRoot, BrandLogo } from '@boletera/ui';
+import { BuyerTypes } from '@/components/event-numbers/BuyerTypes';
 import {
   EventNumbers,
   formatEventDate,
@@ -211,12 +212,17 @@ function Portal() {
               </p>
             </div>
           ) : numbers ? (
-            <EventNumbers
-              numbers={numbers}
-              module={moduleId}
-              onDownload={download}
-              downloading={downloading}
-            />
+            <>
+              <EventNumbers
+                numbers={numbers}
+                module={moduleId}
+                onDownload={download}
+                downloading={downloading}
+              />
+              {moduleId === 'ventas' && token && eventId ? (
+                <BuyerTypes token={token} eventId={eventId} />
+              ) : null}
+            </>
           ) : !error ? (
             <div className={styles.loading} aria-busy="true" aria-label="Cargando ventas">
               <div />
