@@ -191,11 +191,11 @@ data class ZonaVista(
     val detalle: String,
     val visibilidadLimitada: Boolean,
 ) {
-    /** «Zona 301», «Pista General»: lo que se lee en la fila. */
+    /** «Sección 301», «Pista General»: lo que se lee en la fila (nombre de negocio, no el identificador de la zona). */
     val rotulo: String
         get() = when {
             detalle.isBlank() -> nivel
-            detalle.matches(Regex("\\d+[A-Za-z]?")) -> "Zona $detalle"
+            detalle.matches(Regex("\\d+[A-Za-z]?")) -> "Sección $detalle"
             else -> detalle
         }
 }
@@ -286,6 +286,13 @@ fun agruparZonas(ofertas: List<OfferCard>): List<NivelZonas> =
             )
         }
         .sortedWith(compareBy<NivelZonas> { it.agotado }.thenBy { it.desde }.thenBy { it.nombre })
+
+/** «96 disponibles» / «1 disponible»; null si el API no manda cuántos quedan o ya no hay. */
+fun textoDisponibles(o: OfferCard): String? {
+    if (o.agotada) return null
+    val n = o.remainingQuantity ?: return null
+    return if (n == 1) "1 disponible" else "${mx.boletera.mobile.data.miles(n)} disponibles"
+}
 
 /** «Agotada» o «Últimos 12»; null cuando hay de sobra (no se enseñan cifras grandes). */
 fun etiquetaDisponibilidad(o: OfferCard): String? {

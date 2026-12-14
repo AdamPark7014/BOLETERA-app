@@ -30,6 +30,19 @@ class CandidatoLetrero(
 
 class LetreroColocado(val clave: String, val variante: Int, val x: Float, val y: Float, val ancho: Float, val alto: Float)
 
+/**
+ * ¿El rectángulo centrado en (cx, cy) cabe entero dentro de la figura? Se prueban las cuatro esquinas y los cuatro
+ * puntos medios de los lados: un letrero que cruza la frontera de su zona (capataz r3, M-03) no se pone.
+ */
+fun rectanguloDentro(cx: Float, cy: Float, ancho: Float, alto: Float, dentro: (Float, Float) -> Boolean): Boolean {
+    val mx = ancho / 2f
+    val my = alto / 2f
+    val xs = floatArrayOf(cx - mx, cx, cx + mx)
+    val ys = floatArrayOf(cy - my, cy, cy + my)
+    for (x in xs) for (y in ys) if (!dentro(x, y)) return false
+    return true
+}
+
 /** Un rectángulo ocupado por algo que no se debe tapar (por ejemplo el letrero del escenario). */
 class ReservaLetrero(val x: Float, val y: Float, val ancho: Float, val alto: Float)
 

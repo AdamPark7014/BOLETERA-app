@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -91,29 +92,30 @@ internal class PinturaMapa(
     private fun medir(texto: String, estilo: TextStyle): TextLayoutResult =
         medidor.measure(texto, estilo, maxLines = 1, constraints = Constraints(), density = densidad)
 
-    /** Las formas del letrero de cada zona, de la más completa a la más corta. */
+    /**
+     * Las formas del letrero de cada zona, de la más completa a la más corta. El precio ya NO va en el plano (capataz r3,
+     * M-03): vive en la leyenda de colores, en la hoja de la zona y en la lista; así el rótulo es corto y cabe.
+     * Solo «Agotada» acompaña al nombre, porque es un estado que no debe depender del color.
+     */
     val variantes: List<List<VarianteMedida>> = zonas.zonas.map { z ->
-        val relleno = 6f * d
-        val precioTxt = when {
-            z.agotada -> "Agotada"
-            z.oferta != null -> precio(z.oferta.allInPrice)
-            else -> null
-        }
-        fun forma(nombre: String, conPrecio: Boolean): VarianteMedida {
+        val relleno = 10f * d
+        val estado = if (z.agotada) "Agotada" else null
+        fun forma(nombre: String, conEstado: Boolean): VarianteMedida {
             val capas = buildList {
                 add(medir(nombre, estiloNombre))
-                if (conPrecio && precioTxt != null) add(medir(precioTxt, estiloPrecio))
+                if (conEstado && estado != null) add(medir(estado, estiloPrecio))
             }
             val ancho = capas.maxOf { it.size.width.toFloat() } + relleno
             val alto = capas.sumOf { it.size.height } + relleno * 0.5f
             return VarianteMedida(capas, VarianteLetrero(capas.map { it.layoutInput.text.text }, ancho, alto))
         }
+        val corto = z.nombreCorto
         buildList {
-            if (precioTxt != null) add(forma(z.nombre, true))
+            if (estado != null) add(forma(z.nombre, true))
             add(forma(z.nombre, false))
-            if (z.nombreCorto != z.nombre) {
-                if (precioTxt != null) add(forma(z.nombreCorto, true))
-                add(forma(z.nombreCorto, false))
+            if (corto != z.nombre) {
+                if (estado != null) add(forma(corto, true))
+                add(forma(corto, false))
             }
         }
     }
@@ -259,7 +261,9 @@ internal class PinturaMapa(
                 if (!enVentana(z, ventana) || i == datos.zonaElegida) return@forEachIndexed
                 val atenuar = if (hayElegida && z.elegible) 0.8f else 1f
                 val conAsientos = if (z.seccion.tieneAsientos) 1f - 0.74f * t else 1f
-                drawPath(rutas[i], Color(z.relleno).copy(alpha = atenuar * conAsientos))
+                // Relleno SÓLIDO: se atenúa mezclando con el fondo, no con transparencia, para que dos zonas que se tocan
+                // no se mezclen en un color turbio (capataz r3, M-03).
+                drawPath(rutas[i], lerp(fondo, Color(z.relleno), atenuar * conAsientos))
             }
             // Trama de las agotadas: rayas diagonales, para que no dependa solo del color.
             zonas.zonas.forEachIndexed { i, z ->
@@ -279,7 +283,7 @@ internal class PinturaMapa(
             if (datos.zonaElegida in zonas.zonas.indices) {
                 val z = zonas.zonas[datos.zonaElegida]
                 val ruta = rutas[datos.zonaElegida]
-                drawPath(ruta, Color(z.relleno).copy(alpha = 1f - 0.72f * t * (if (z.seccion.tieneAsientos) 1f else 0f)))
+                drawPath(ruta, lerp(fondo, Color(z.relleno), 1f - 0.72f * t * (if (z.seccion.tieneAsientos) 1f else 0f)))
                 drawPath(ruta, Color(PaletaMapa.ELEGIDA).copy(alpha = 0.22f), style = Stroke(width = 9f * d / s, join = StrokeJoin.Round))
                 drawPath(ruta, Color(PaletaMapa.ELEGIDA), style = Stroke(width = 2.6f * d / s, join = StrokeJoin.Round))
             }
@@ -428,8 +432,11 @@ internal class PinturaMapa(
     }
 
     /** Letreros de zona y del escenario, más la flecha hacia el escenario cuando se salió del marco. */
+    private val indicesDeForma = HashMap<String, List<Int>>()
+
     private fun DrawScope.letreros(cam: Camara, w: Float, h: Float, t: Float, datos: DatosDeCuadro) {
         val reservas = ArrayList<ReservaLetrero>(2)
+        indicesDeForma.clear()
 
         // Escenario: su nombre va encima del escenario, con una placa oscura para leerse sobre cualquier cosa.
         val e = escenario
@@ -474,20 +481,36 @@ internal class PinturaMapa(
             val wx = pantallaAMundoX(cam, cx, w)
             val wy = pantallaAMundoY(cam, cy, h)
             if (!puntoEnPoligono(wx, wy, z.seccion.poligono)) return@forEachIndexed
+            // Solo las formas que caben enteras dentro del contorno de su zona (M-03).
+            val cabenIdx = medidas[i].indices.filter { k ->
+                val v = medidas[i][k]
+                rectanguloDentro(cx, cy, v.ancho, v.alto) { px, py ->
+                    puntoEnPoligono(pantallaAMundoX(cam, px, w), pantallaAMundoY(cam, py, h), z.seccion.poligono)
+                }
+            }
+            if (cabenIdx.isEmpty()) return@forEachIndexed
+            indicesDeForma[i.toString()] = cabenIdx
             val areaPx = (vx1 - vx0) * (vy1 - vy0)
             val prioridad = (if (i == datos.zonaElegida) 1000f else 0f) +
                 (if (i == datos.zonaPastilla) 500f else 0f) +
                 (if (z.elegible) 200f else 0f) +
                 min(areaPx / (d * d) / 40f, 150f)
-            candidatos += CandidatoLetrero(i.toString(), cx, cy, prioridad, vx1 - vx0, vy1 - vy0, medidas[i])
+            candidatos += CandidatoLetrero(i.toString(), cx, cy, prioridad, vx1 - vx0, vy1 - vy0, cabenIdx.map { medidas[i][it] })
         }
-        val puestos = colocarLetreros(candidatos, w, h, reservas, separacion = 3f * d, margenMarco = 2f * d)
+        // tolerancia 1.0: el letrero solo se pone si cabe completo en lo que se ve de su zona.
+        val puestos = colocarLetreros(candidatos, w, h, reservas, separacion = 3f * d, margenMarco = 2f * d, tolerancia = 1.0f)
         for (p in puestos) {
             val i = p.clave.toInt()
-            val z = zonas.zonas[i]
-            val v = variantes[i][p.variante]
-            var y = p.y - v.medida.alto / 2f + 2f * d
-            val color = Color(z.tinta).copy(alpha = if (z.elegible) 1f else 0.78f)
+            val v = variantes[i][indicesDeForma.getValue(p.clave)[p.variante]]
+            // Placa oscura opaca detrás del texto claro: contraste de sobra sobre cualquier color de zona.
+            drawRoundRect(
+                Color(0xE6101010),
+                Offset(p.x - p.ancho / 2f, p.y - p.alto / 2f),
+                Size(p.ancho, p.alto),
+                CornerRadius(5f * d),
+            )
+            var y = p.y - v.medida.alto / 2f + 2.5f * d
+            val color = Color(PaletaMapa.TINTA_CLARA).copy(alpha = if (zonas.zonas[i].elegible) 1f else 0.78f)
             for (capa in v.capas) {
                 drawText(capa, color, Offset(p.x - capa.size.width / 2f, y))
                 y += capa.size.height

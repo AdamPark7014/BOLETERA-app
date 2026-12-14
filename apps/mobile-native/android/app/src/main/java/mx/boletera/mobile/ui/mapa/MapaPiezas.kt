@@ -20,7 +20,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -29,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Icon
@@ -89,7 +96,7 @@ internal fun rememberLectorActivo(): Boolean {
     return activo
 }
 
-/** Botón redondo del mapa: 48 dp táctiles, 40 dp visibles sobre un velo oscuro. */
+/** Botón redondo del mapa: 48 dp táctiles y 48 dp visibles (capataz r3, M-04: antes medía 40 dp). */
 @Composable
 internal fun BotonMapa(icono: ImageVector, descripcion: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
@@ -100,7 +107,7 @@ internal fun BotonMapa(icono: ImageVector, descripcion: String, onClick: () -> U
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(40.dp).background(Color(0xE60F0F0F), CircleShape).border(1.dp, MedidasComprador.BordeChip, CircleShape),
+            Modifier.size(Alto.Toque).background(Color(0xFF141414), CircleShape).border(1.dp, MedidasComprador.BordeChip, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(icono, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(22.dp)) }
     }
@@ -117,8 +124,8 @@ internal fun ChipVerTodo(icono: ImageVector, onClick: () -> Unit, modifier: Modi
     ) {
         Row(
             Modifier
-                .heightIn(min = 36.dp)
-                .background(Color(0xE60F0F0F), RoundedCornerShape(Radio.Chip))
+                .heightIn(min = Alto.Toque)
+                .background(Color(0xFF141414), RoundedCornerShape(Radio.Chip))
                 .border(1.dp, MedidasComprador.BordeChip, RoundedCornerShape(Radio.Chip))
                 .padding(horizontal = Esp.S + Esp.Mini),
             verticalAlignment = Alignment.CenterVertically,
@@ -195,6 +202,23 @@ internal fun SinMapaAviso(modifier: Modifier = Modifier) {
     }
 }
 
+/** Mientras llegan los asientos: lo dice con palabras y un indicador, en vez de dejar el plano atenuado sin explicación (M-06). */
+@Composable
+internal fun AvisoCargandoAsientos(modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .background(Color(0xFF141414), RoundedCornerShape(Radio.Chip))
+            .border(1.dp, MedidasComprador.BordeChip, RoundedCornerShape(Radio.Chip))
+            .padding(horizontal = Esp.M, vertical = Esp.S)
+            .semantics(mergeDescendants = true) { contentDescription = "Cargando los asientos" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.CircularProgressIndicator(color = Marca.DoradoSuave, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(Esp.S))
+        Text("Cargando asientos…", color = Marca.Tinta, style = Tipo.Secundario)
+    }
+}
+
 /** Aviso de que no se pudieron leer los asientos: el mapa de zonas sigue funcionando. */
 @Composable
 internal fun AvisoSinSenalAsientos(onReintentar: () -> Unit, modifier: Modifier = Modifier) {
@@ -263,3 +287,38 @@ fun EsqueletoMapa(modifier: Modifier = Modifier) {
 
 /** Texto del recorte del texto del nombre en la pastilla. */
 internal val TopeNombrePastilla = TextOverflow.Ellipsis
+
+
+/**
+ * La ficha del evento mientras llega: el cartel bajo, el esqueleto del mapa con la silueta del recinto y filas de
+ * zonas en gris. Reemplaza al círculo giratorio sobre fondo negro (capataz r3, M-06). El botón de volver funciona.
+ */
+@Composable
+fun EsqueletoFicha(onVolver: () -> Unit) {
+    val base = Color(0xFF1B1B1B)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Marca.Fondo)
+            .semantics { contentDescription = "Cargando el evento" },
+    ) {
+        Box(Modifier.fillMaxWidth().height(150.dp).background(Color(0xFF141414))) {
+            androidx.compose.material3.IconButton(
+                onClick = onVolver,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+                    .padding(Esp.S)
+                    .size(Alto.Toque),
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = Marca.Tinta)
+            }
+            Box(Modifier.align(Alignment.BottomStart).padding(Esp.M).fillMaxWidth(0.55f).height(24.dp).background(base, RoundedCornerShape(6.dp)))
+        }
+        Column(Modifier.padding(horizontal = Esp.M).padding(top = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
+            Box(Modifier.fillMaxWidth(0.4f).height(18.dp).background(base, RoundedCornerShape(6.dp)))
+            EsqueletoMapa(Modifier.fillMaxWidth().height(280.dp))
+            repeat(3) { Box(Modifier.fillMaxWidth().height(64.dp).background(base, RoundedCornerShape(12.dp))) }
+        }
+    }
+}

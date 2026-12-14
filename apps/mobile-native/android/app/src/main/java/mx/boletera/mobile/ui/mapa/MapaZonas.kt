@@ -207,6 +207,16 @@ fun textoAccesibleZona(z: ZonaMapa, elegida: Boolean = false): String {
     }
 }
 
+/**
+ * El nombre que lee una persona: «Nivel 300 · Sección 301», «Pista General». Nunca la clave interna de la zona ni
+ * «Visibilidad limitada» pegado al nombre (ese aviso tiene su propia línea).
+ */
+fun nombreDeNegocio(z: ZonaMapa): String {
+    val o = z.oferta ?: return z.nombre
+    val v = interpretarZona(o)
+    return if (v.detalle.isBlank()) v.nivel else "${v.nivel} · ${v.rotulo}"
+}
+
 /** Una línea para la pastilla: «$2,457 · 168 disponibles» (el precio ya trae cargos e impuestos). */
 fun resumenDePastilla(z: ZonaMapa): String {
     val o = z.oferta ?: return "Sin boletos a la venta"

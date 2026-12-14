@@ -77,6 +77,7 @@ import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.resumenNivel
 import mx.boletera.mobile.ui.comprador.diaYHora
 import mx.boletera.mobile.ui.comprador.etiquetaDisponibilidad
+import mx.boletera.mobile.ui.comprador.textoDisponibles
 import mx.boletera.mobile.ui.comprador.lineasDesglose
 import mx.boletera.mobile.ui.comprador.maximoBoletos
 import mx.boletera.mobile.ui.comprador.precio
@@ -145,16 +146,13 @@ fun EventDetailScreen(
     val ctx = LocalContext.current
     val niveles = remember(event.offers) { agruparZonas(event.offers) }
     val ofertaAviso = remember(event.id, ofertaInicial) { ofertaDeEspera(event.offers, ofertaInicial) }
-    var selected by remember(event.id) {
-        mutableStateOf<OfferCard?>(
-            ofertaAviso ?: niveles.firstOrNull { !it.agotado }?.zonas?.firstOrNull { !it.oferta.agotada }?.oferta,
-        )
-    }
+    // Sin zona elegida de antemano (capataz r3, B-02 y M-09): antes arrancaba en la más barata y lejana y el botón de
+    // comprar ya estaba activo, o sea que se podía pagar sin ver dónde sentarse. Solo la lista de espera llega con zona.
+    var selected by remember(event.id) { mutableStateOf<OfferCard?>(ofertaAviso) }
     var qty by remember(event.id) { mutableIntStateOf(if (ofertaAviso != null) cantidadDeEspera(cantidadInicial) else 1) }
     var code by remember { mutableStateOf("") }
     var mejorLugar by remember { mutableStateOf(true) }
     // Todos los niveles cerrados al llegar: veinte zonas iguales no se enseñan de golpe (capataz r2, G-04).
-    // La zona más barata ya viene elegida, así que comprar sigue siendo «Comprar» en dos toques.
     var abiertos by remember(event.id) {
         // Con la zona de la lista de espera elegida, su nivel llega abierto para verla.
         mutableStateOf(
@@ -249,7 +247,7 @@ fun EventDetailScreen(
     }
 
     val zonas: @Composable ColumnScope.(Dp?) -> Unit = { altoMapa ->
-        val slotMapa: (@Composable () -> Unit)? = if (altoMapa != null && mapaUi != null) {
+        val slotMapa: (@Composable () -> Unit)? = if (altoMapa != null) {
             @Composable { mapaEnLista(altoMapa) }
         } else null
         if (agotado) {
@@ -265,9 +263,10 @@ fun EventDetailScreen(
                 onAbrir = { n -> abiertos = if (n in abiertos) abiertos - n else abiertos + n },
                 onElegir = elegirDeLista,
                 mapa = slotMapa,
+                hayMapa = mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA,
             )
-            Spacer(Modifier.height(Esp.L))
-            SeccionBoletos(
+            if (offer != null) Spacer(Modifier.height(Esp.L))
+            if (offer != null) SeccionBoletos(
                 oferta = offer,
                 cantidad = qty,
                 tope = tope,
@@ -292,7 +291,10 @@ fun EventDetailScreen(
     }
 
     val barra: @Composable () -> Unit = {
-        if (!agotado && offer != null) {
+        if (!agotado && offer == null) {
+            // Explorando el mapa: la barra es de una línea y el botón no se puede tocar hasta elegir zona.
+            BarraElegirZona()
+        } else if (!agotado && offer != null) {
             BarraCompra(
                 texto = if (cargando) "Apartando…" else textoComprar(cantidad, totalPagar),
                 resumen = (if (porAsiento) resumenDeAsientos(asientos) else FormatoEquipo.boletos(qty)) + " · " + resumenZona(niveles, offer),
@@ -320,6 +322,10 @@ fun EventDetailScreen(
         // Con mapa en dos paneles: el mapa a la izquierda, a pantalla completa, y el cartel compacto, la
         // información, la lista de zonas y la compra a la derecha. Sin mapa del recinto queda el reparto de siempre.
         val panelMapa = dosColumnas && !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
+        // Tableta: el mapa ocupa el 60 % del ancho; en un teléfono acostado, la mitad (M-05).
+        val pesoMapa = if (maxWidth.value >= Adaptable.CORTE_MEDIA && maxHeight.value >= Adaptable.CORTE_MEDIA) 0.6f else 0.5f
+        // Con mapa, el cartel se encoge y el mapa queda a la vista al entrar, sin desplazar (M-01).
+        val mapaALaVista = !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
         // En una columna el mapa ocupa media pantalla (entre 300 y 480 dp): se ve el recinto entero y queda lista debajo.
         val altoMapa = (maxHeight.value * 0.5f).coerceIn(300f, 480f).dp
         ContenidoCentrado {
@@ -327,7 +333,7 @@ fun EventDetailScreen(
                 Row(Modifier.fillMaxSize()) {
                     Column(
                         Modifier
-                            .weight(0.5f)
+                            .weight(pesoMapa)
                             .fillMaxHeight()
                             .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
                             .padding(start = Adaptable.Margen, end = Esp.S, top = Esp.S, bottom = Esp.S),
@@ -346,9 +352,9 @@ fun EventDetailScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    Column(Modifier.weight(0.5f).fillMaxHeight()) {
+                    Column(Modifier.weight(1f - pesoMapa).fillMaxHeight()) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            FichaCartel(event, tinta, (150f * factor).dp, guardado, onVolver, onGuardar, compartir)
+                            FichaCartel(event, tinta, (150f * factor).dp, guardado, onVolver, onGuardar, compartir, compacto = true)
                             Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S + Esp.Mini, bottom = Esp.S), content = informacion)
                             Column(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S)) { zonas(null) }
                         }
@@ -364,7 +370,7 @@ fun EventDetailScreen(
                     Column(Modifier.weight(0.54f).fillMaxHeight()) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen, vertical = Esp.M)) {
                             // Sin mapa de recinto el aviso va arriba de la lista (el alto no se usa: solo es el aviso).
-                            zonas(if (mapaUi != null) 0.dp else null)
+                            zonas(0.dp)
                         }
                         barra()
                     }
@@ -372,9 +378,29 @@ fun EventDetailScreen(
             } else {
                 Column(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        FichaCartel(event, tinta, (260f * factor).dp, guardado, onVolver, onGuardar, compartir)
-                        Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.S), content = informacion)
-                        Column(Modifier.padding(horizontal = Adaptable.Margen)) { zonas(if (mapaUi != null) altoMapa else null) }
+                        if (mapaALaVista) {
+                            // Cartel bajo, una línea de cuándo y dónde, y el MAPA: la ficha ya no abre con la foto ocupando
+                            // el 40 % ni con el mapa fuera de vista. La información completa va debajo de la lista.
+                            FichaCartel(event, tinta, (130f * factor).dp, guardado, onVolver, onGuardar, compartir, compacto = true)
+                            val cuando = listOfNotNull(diaYHora(event.startsAt).takeIf { it.isNotEmpty() }, event.venueName).joinToString(" · ")
+                            if (cuando.isNotEmpty()) {
+                                Text(
+                                    cuando,
+                                    color = Marca.TintaSuave,
+                                    style = Tipo.Secundario,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S),
+                                )
+                            }
+                            Column(Modifier.padding(horizontal = Adaptable.Margen)) { zonas(altoMapa) }
+                            Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.S), content = informacion)
+                        } else {
+                            FichaCartel(event, tinta, (260f * factor).dp, guardado, onVolver, onGuardar, compartir)
+                            Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.S), content = informacion)
+                            // Sin mapa en este evento también va el aviso: nunca queda solo la lista (B-01).
+                            Column(Modifier.padding(horizontal = Adaptable.Margen)) { zonas(altoMapa) }
+                        }
                     }
                     barra()
                 }
@@ -396,8 +422,10 @@ private fun FichaCartel(
     onVolver: () -> Unit,
     onGuardar: () -> Unit,
     onCompartir: () -> Unit,
+    /** Cartel bajo (con el mapa a la vista): crece lo que pida el título en vez de cortarlo y no se encima con los botones. */
+    compacto: Boolean = false,
 ) {
-    Box(Modifier.fillMaxWidth().height(alto)) {
+    Box(Modifier.fillMaxWidth().then(if (compacto) Modifier.heightIn(min = alto) else Modifier.height(alto))) {
         CartelEvento(event.image, tinta, Modifier.matchParentSize(), anchoPx = 1000)
         Box(
             Modifier.matchParentSize().background(
@@ -419,7 +447,11 @@ private fun FichaCartel(
         // El título empieza en el mismo margen que el resto de la ficha (16 dp), no 4 dp más adentro.
         Text(
             event.title,
-            modifier = Modifier.align(Alignment.BottomStart).padding(Adaptable.Margen).semantics { heading() },
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(Adaptable.Margen)
+                .then(if (compacto) Modifier.padding(top = Alto.Toque + Esp.S) else Modifier)
+                .semantics { heading() },
             style = Tipo.Titulo,
             color = Marca.Tinta,
             maxLines = 4,
@@ -606,6 +638,8 @@ private fun SeccionZonas(
     onElegir: (OfferCard) -> Unit,
     /** El mapa del recinto (o su aviso): va entre el título y la lista. */
     mapa: (@Composable () -> Unit)? = null,
+    /** Hay un mapa que tocar (no es el aviso de «sin mapa»): el subtítulo lo invita a usarlo. */
+    hayMapa: Boolean = mapa != null,
 ) {
     Text(
         "Elige tu zona",
@@ -614,7 +648,7 @@ private fun SeccionZonas(
         style = Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold),
     )
     Text(
-        if (mapa != null) "Toca una zona del mapa o elígela en la lista. Los precios ya incluyen cargos e impuestos."
+        if (hayMapa) "Toca una zona del mapa o elígela en la lista. Los precios ya incluyen cargos e impuestos."
         else "Los precios ya incluyen cargos e impuestos.",
         color = Marca.TintaSuave,
         style = Tipo.Secundario,
@@ -773,6 +807,8 @@ private fun FilaZona(z: ZonaVista, elegida: Boolean, edadEvento: Int, mostrarNiv
                 if (z.visibilidadLimitada) add("Visibilidad limitada")
                 if (o.minAge != null && o.minAge > edadEvento) add("Mayores de ${o.minAge} años")
             }
+            // Cuántos quedan, en cada fila: dos zonas del mismo precio ya no se ven idénticas (capataz r3, M-07).
+            textoDisponibles(o)?.let { Text(it, style = Tipo.Etiqueta, color = Marca.TintaSuave) }
             if (extra.isNotEmpty()) Text(extra.joinToString(" · "), style = Tipo.Etiqueta, color = Marca.Aviso)
             if (!agotada && o.buyerTypePrices.isNotEmpty()) {
                 Text(resumenPreciosPorTipo(o.buyerTypePrices) { precio(it) }, style = Tipo.Etiqueta, color = Marca.DoradoSuave, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -983,6 +1019,17 @@ private fun TarjetaReventa(onReventa: () -> Unit) {
 }
 
 /* ── Barra de compra fija ── */
+
+/** La barra de compra mientras no hay zona elegida: una sola línea y el botón apagado (capataz r3, B-02 y M-04). */
+@Composable
+private fun BarraElegirZona() {
+    Column(Modifier.fillMaxWidth().background(MedidasComprador.FondoBarra)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MedidasComprador.BordeBarra))
+        Box(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S + Esp.Mini)) {
+            BotonPrimario("Elige una zona", {}, Modifier.fillMaxWidth(), enabled = false, cargando = false)
+        }
+    }
+}
 
 /**
  * Siempre a la vista: qué se compra, el desglose (se abre con un toque, antes de pagar) y el único botón

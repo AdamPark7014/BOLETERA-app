@@ -411,9 +411,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 LaunchedEffect(slug) { vm.cargarEvento(slug) }
                 val ev = det.event
                 if (ev == null && det.cargando) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Marca.Dorado)
-                    }
+                    // Esqueleto con la silueta de la ficha y del mapa, no un círculo sobre negro (capataz r3, M-06).
+                    mx.boletera.mobile.ui.mapa.EsqueletoFicha(onVolver = { nav.popBackStack() })
                 } else if (ev != null) {
                     HumanChallengeDialog(
                         open = det.challengeOpen,

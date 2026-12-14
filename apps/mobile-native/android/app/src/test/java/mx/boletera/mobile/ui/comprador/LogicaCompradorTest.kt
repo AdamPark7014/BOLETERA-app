@@ -201,7 +201,7 @@ class LogicaCompradorTest {
         assertEquals("Nivel 300", a.nivel)
         assertEquals("301", a.detalle)
         assertTrue(a.visibilidadLimitada)
-        assertEquals("Zona 301", a.rotulo)
+        assertEquals("Sección 301", a.rotulo)
 
         val b = interpretarZona(oferta("2", "Platea Preferente 108", 1500.0))
         assertEquals("Platea Preferente", b.nivel)

@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,6 +90,7 @@ import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.EstadoAsiento
 import mx.boletera.mobile.data.MapaRecinto
 import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comprador.BotonSecundario
 import mx.boletera.mobile.ui.comprador.MedidasComprador
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.Esp
@@ -239,10 +241,6 @@ fun MapaSeccion(
         ui.fase == FaseMapa.CARGANDO -> EsqueletoMapa(modifier.then(lienzo))
         ui.fase == FaseMapa.SIN_MAPA || ui.mapa == null || zonas == null || zonas.zonas.isEmpty() -> SinMapaAviso(modifier)
         else -> Column(modifier) {
-            val tarjeta = Modifier
-                .then(if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxWidth().weight(1f))
-                .clip(RoundedCornerShape(Radio.Tarjeta))
-                .border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(Radio.Tarjeta))
             MapaLienzo(
                 ui = ui,
                 mapa = ui.mapa,
@@ -255,7 +253,7 @@ fun MapaSeccion(
                 onAsientos = onAsientos,
                 onNecesitaAsientos = onNecesitaAsientos,
                 onReintentarAsientos = onReintentarAsientos,
-                modifier = tarjeta,
+                alto = alto,
             )
             LeyendaMapa(zonas.tramos, zonas.hayAgotadas, ui.mapa.tieneAsientos)
         }
@@ -263,7 +261,7 @@ fun MapaSeccion(
 }
 
 @Composable
-private fun MapaLienzo(
+private fun ColumnScope.MapaLienzo(
     ui: MapaUi,
     mapa: MapaRecinto,
     zonas: MapaZonas,
@@ -275,7 +273,8 @@ private fun MapaLienzo(
     onAsientos: (List<AsientoElegido>, ZonaMapa) -> Unit,
     onNecesitaAsientos: () -> Unit,
     onReintentarAsientos: () -> Unit,
-    modifier: Modifier,
+    /** Alto fijo del lienzo (una columna); null = llena lo que le den (dos paneles). */
+    alto: Dp?,
 ) {
     val densidad = LocalDensity.current
     val d = densidad.density
@@ -287,7 +286,7 @@ private fun MapaLienzo(
     val zs = zonas.zonas
 
     val pintura = remember(mapa, zonas, d, densidad.fontScale) {
-        PinturaMapa(mapa, zonas, medidor, densidad, densidad.fontScale.coerceAtMost(1.3f))
+        PinturaMapa(mapa, zonas, medidor, densidad, densidad.fontScale.coerceIn(1f, 1.3f))
     }
     val control = remember(mapa) { ControlMapa(mapa, scope, d) }
     control.reducido = reducido
@@ -343,7 +342,7 @@ private fun MapaLienzo(
             }
             if (actual.asientos[id] != EstadoAsiento.DISPONIBLE) { pastilla = EstadoPastilla(idx, i); return }
         }
-        val nuevo = AsientoElegido(id, oferta.id, zona.nombre, a.filas[i], a.numeros[i], a.palcos[i], a.xs[i], a.ys[i])
+        val nuevo = AsientoElegido(id, oferta.id, nombreDeNegocio(zona), a.filas[i], a.numeros[i], a.palcos[i], a.xs[i], a.ys[i])
         when (val r = alternarAsiento(elegidosActual, nuevo, maxActual)) {
             is ResultadoAlternar.Cambio -> {
                 haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -378,8 +377,14 @@ private fun MapaLienzo(
         asientosListos = ui.faseAsientos == FaseAsientos.LISTA,
     )
 
+    // La tarjeta: el plano arriba y, debajo, los controles de 48 dp FUERA del plano (capataz r3, M-04): ya no tapan zonas.
+    Column(
+        (if (alto != null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().weight(1f))
+            .clip(RoundedCornerShape(Radio.Tarjeta))
+            .border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(Radio.Tarjeta)),
+    ) {
     Box(
-        modifier
+        (if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxWidth().weight(1f))
             .background(Color(PaletaMapa.FONDO))
             .semantics {
                 contentDescription = textoDelMapa(mapa)
@@ -430,45 +435,40 @@ private fun MapaLienzo(
             }
         }
 
-        // Controles: «Ver todo» arriba a la derecha, acercar y alejar abajo a la derecha.
-        ChipVerTodo(Icons.Filled.ZoomOutMap, onClick = { pastilla = null; control.verTodo() }, modifier = Modifier.align(Alignment.TopEnd).padding(Esp.Mini))
-        Column(Modifier.align(Alignment.BottomEnd).padding(Esp.Mini)) {
-            BotonMapa(Icons.Filled.Add, "Acercar el mapa", { control.acercar(1.8f) })
-            BotonMapa(Icons.Filled.Remove, "Alejar el mapa", { control.acercar(1f / 1.8f) })
-        }
-
         if (ui.faseAsientos == FaseAsientos.SIN_SENAL && mapa.tieneAsientos && cercaDeAsientos) {
             AvisoSinSenalAsientos(onReintentarAsientos, Modifier.align(Alignment.BottomStart).padding(Esp.Mini).widthIn(max = 280.dp))
         }
 
-        // La pastilla: nombre, precio y cuántos quedan, anclada a la zona (o al asiento) tocada.
-        val p = pastilla
-        if (p != null && p.zona in zs.indices) {
-            val zona = zs[p.zona]
-            key(p.zona, p.asiento) {
-                PastillaAnclada(
-                    control = control,
-                    pintura = pintura,
-                    zonaIdx = p.zona,
-                    zona = zona,
-                    asiento = p.asiento,
-                    reducido = reducido,
-                ) {
-                    ContenidoPastilla(
-                        zona = zona,
-                        estado = p,
-                        ui = ui,
-                        elegidos = elegidos,
-                        control = control,
-                        colorTramo = zonas.tramos.getOrNull(zona.tramo)?.let { Color(it.color) } ?: Color(zona.borde),
-                        onCerrar = { pastilla = null },
-                        onVerAsientos = {
-                            necesitaActual()
-                            control.volarAAsientos(zona)
-                        },
-                    )
-                }
-            }
+        if (ui.faseAsientos == FaseAsientos.CARGANDO && mapa.tieneAsientos && cercaDeAsientos) {
+            AvisoCargandoAsientos(Modifier.align(Alignment.BottomStart).padding(Esp.Mini))
+        }
+    }
+    BarraControlesMapa(
+        onVerTodo = { pastilla = null; control.verTodo() },
+        onAcercar = { control.acercar(1.8f) },
+        onAlejar = { control.acercar(1f / 1.8f) },
+    )
+    }
+
+    // La hoja de la zona tocada: opaca, debajo del plano (el recinto queda visible por completo) y con el botón de 48 dp o más.
+    val p = pastilla
+    if (p != null && p.zona in zs.indices) {
+        val zona = zs[p.zona]
+        key(p.zona, p.asiento) {
+            HojaDeZona(
+                zona = zona,
+                estado = p,
+                ui = ui,
+                elegidos = elegidos,
+                control = control,
+                colorTramo = zonas.tramos.getOrNull(zona.tramo)?.let { Color(it.color) } ?: Color(zona.borde),
+                onCerrar = { pastilla = null },
+                onVerAsientos = {
+                    necesitaActual()
+                    control.volarAAsientos(zona)
+                },
+                modifier = Modifier.padding(top = Esp.S),
+            )
         }
     }
 }
@@ -559,65 +559,37 @@ private fun Modifier.nodoDeZona(control: ControlMapa, z: ZonaMapa): Modifier =
             layout(w, h) { p.place(0, 0) }
         }
 
-/* ── Pastilla ── */
+/* ── Hoja de la zona (antes, pastilla translúcida encima del plano) ── */
 
-@Composable
-private fun PastillaAnclada(
-    control: ControlMapa,
-    pintura: PinturaMapa,
-    zonaIdx: Int,
-    zona: ZonaMapa,
-    asiento: Int,
-    reducido: Boolean,
-    contenido: @Composable () -> Unit,
-) {
-    val aparece = remember { Animatable(if (reducido) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!reducido) aparece.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium))
+/**
+ * Lo que dice la hoja: título, línea de precio y disponibles, y un aviso opcional. Separado del dibujo para
+ * probarlo en la JVM. El título usa el nombre de negocio («Nivel 300 · Sección 301»), no la clave interna ni
+ * «Visibilidad limitada» pegado al nombre (ese aviso va en su línea).
+ */
+internal class TextoHoja(val titulo: String, val linea2: String, val linea3: String?)
+
+internal fun textoDeHoja(zona: ZonaMapa, estado: EstadoPastilla, ui: MapaUi, elegidos: List<AsientoElegido>): TextoHoja {
+    val a = zona.seccion.asientos
+    val delAsiento = estado.asiento >= 0 && a != null && estado.asiento < a.cantidad
+    if (delAsiento) {
+        val id = a!!.ids[estado.asiento]
+        val elegido = elegidos.any { it.id == id }
+        val est = textoDeEstadoAsiento(ui.asientos[id].takeIf { ui.faseAsientos == FaseAsientos.LISTA }, elegido)
+        return TextoHoja(
+            titulo = a.descripcion(estado.asiento),
+            linea2 = listOfNotNull(nombreDeNegocio(zona), zona.oferta?.let { mx.boletera.mobile.ui.comprador.precio(it.allInPrice) }).joinToString(" · "),
+            linea3 = estado.mensaje ?: est,
+        )
     }
-    val d = LocalDensity.current.density
-    Layout(
-        content = {
-            Box(
-                Modifier
-                    .graphicsLayer {
-                        val t = aparece.value
-                        alpha = t.coerceIn(0f, 1f)
-                        scaleX = 0.92f + 0.08f * t
-                        scaleY = 0.92f + 0.08f * t
-                    }
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            ) { contenido() }
-        },
-        modifier = Modifier.fillMaxSize(),
-    ) { medibles, restricciones ->
-        val ancho = restricciones.maxWidth
-        val alto = restricciones.maxHeight
-        val maxAnchoPastilla = min(ancho - (16 * d).toInt(), (300 * d).toInt()).coerceAtLeast(0)
-        val p = medibles.first().measure(Constraints(0, maxAnchoPastilla, 0, max(0, alto - (16 * d).toInt())))
-        layout(ancho, alto) {
-            val cam = control.camara
-            val ancla = if (cam == null) Offset(ancho / 2f, alto / 2f) else {
-                val a = zona.seccion.asientos
-                if (asiento >= 0 && a != null && asiento < a.cantidad) {
-                    Offset(
-                        mundoAPantallaX(cam, a.xs[asiento], control.ancho).coerceIn(0f, ancho.toFloat()),
-                        mundoAPantallaY(cam, a.ys[asiento], control.alto).coerceIn(0f, alto.toFloat()),
-                    )
-                } else pintura.anclaDeZona(zonaIdx, cam, control.ancho, control.alto)
-            }
-            val separacion = 14f * d
-            val margen = 8f * d
-            val x = (ancla.x - p.width / 2f).coerceIn(margen, max(margen, ancho - p.width - margen))
-            val arriba = ancla.y - p.height - separacion
-            val y = if (arriba >= margen) arriba else min(ancla.y + separacion, max(margen, alto - p.height - margen))
-            p.place(x.toInt(), y.toInt())
-        }
-    }
+    return TextoHoja(
+        titulo = nombreDeNegocio(zona),
+        linea2 = resumenDePastilla(zona),
+        linea3 = estado.mensaje ?: if (zona.visibilidadLimitada) "Visibilidad limitada" else null,
+    )
 }
 
 @Composable
-private fun ContenidoPastilla(
+private fun HojaDeZona(
     zona: ZonaMapa,
     estado: EstadoPastilla,
     ui: MapaUi,
@@ -626,62 +598,67 @@ private fun ContenidoPastilla(
     colorTramo: Color,
     onCerrar: () -> Unit,
     onVerAsientos: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val a = zona.seccion.asientos
     val delAsiento = estado.asiento >= 0 && a != null && estado.asiento < a.cantidad
-    val titulo: String
-    val linea2: String
-    var linea3: String? = null
-    if (delAsiento) {
-        val id = a!!.ids[estado.asiento]
-        val elegido = elegidos.any { it.id == id }
-        titulo = a.descripcion(estado.asiento)
-        val est = textoDeEstadoAsiento(ui.asientos[id].takeIf { ui.faseAsientos == FaseAsientos.LISTA }, elegido)
-        linea2 = listOfNotNull(zona.nombre, zona.oferta?.let { mx.boletera.mobile.ui.comprador.precio(it.allInPrice) }).joinToString(" · ")
-        linea3 = estado.mensaje ?: est
-    } else {
-        titulo = zona.nombre
-        linea2 = resumenDePastilla(zona)
-        linea3 = estado.mensaje ?: if (zona.visibilidadLimitada) "Visibilidad limitada" else null
-    }
+    val texto = textoDeHoja(zona, estado, ui, elegidos)
     val lejos by remember(control) { derivedStateOf { control.pasoPx() < ReglasCamara.ASIENTO_TOCABLE_DP * control.densidad } }
     val verAsientos = !delAsiento && zona.elegible && zona.seccion.tieneAsientos && lejos
+    val forma = RoundedCornerShape(Radio.Tarjeta)
     Column(
-        Modifier
-            .widthIn(min = 200.dp, max = 300.dp)
-            .background(Color(0xF5141414), RoundedCornerShape(Radio.Campo))
-            .border(1.dp, Color(0xFF3A3A3A), RoundedCornerShape(Radio.Campo))
+        modifier
+            .fillMaxWidth()
+            .background(Color(0xFF1A1A1A), forma)
+            .border(1.dp, Color(0xFF3A3A3A), forma)
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(start = Esp.M, top = Esp.S, bottom = Esp.S, end = Esp.Mini),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f).padding(top = Esp.Mini)) {
+            Column(Modifier.weight(1f).padding(top = Esp.Mini + 2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (zona.tramo >= 0) {
                         Box(Modifier.size(10.dp).background(colorTramo, CircleShape))
                         Spacer(Modifier.width(Esp.S))
                     }
-                    Text(titulo, color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita(), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(texto.titulo, color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita(), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
                 Text(
-                    linea2,
+                    texto.linea2,
                     color = if (zona.agotada) Marca.TintaSuave else Marca.DoradoSuave,
                     style = Tipo.Secundario.tnum().negrita(),
                     modifier = Modifier.padding(top = 2.dp),
                 )
-                if (linea3 != null) Text(linea3, color = if (estado.mensaje != null) Marca.Aviso else Marca.TintaSuave, style = Tipo.Etiqueta, modifier = Modifier.padding(top = 2.dp))
+                if (texto.linea3 != null) {
+                    Text(texto.linea3, color = if (estado.mensaje != null) Marca.Aviso else Marca.TintaSuave, style = Tipo.Etiqueta, modifier = Modifier.padding(top = 2.dp))
+                }
             }
             Box(
                 Modifier
                     .size(Alto.Toque)
                     .clickable(role = Role.Button, onClickLabel = "Cerrar", onClick = onCerrar),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Close, contentDescription = null, tint = Marca.TintaSuave, modifier = Modifier.size(18.dp)) }
+            ) { Icon(Icons.Filled.Close, contentDescription = "Cerrar", tint = Marca.TintaSuave, modifier = Modifier.size(20.dp)) }
         }
         if (verAsientos) {
-            TextButton(onClick = onVerAsientos, modifier = Modifier.heightIn(min = Alto.Toque).padding(end = Esp.S)) {
-                Text("Elegir asientos", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita())
-            }
+            BotonSecundario("Elegir asientos", onVerAsientos, Modifier.fillMaxWidth().padding(end = Esp.S, top = Esp.Mini))
         }
+    }
+}
+
+/** Los controles del mapa: debajo del plano, de 48 dp, sin tapar ninguna zona. */
+@Composable
+private fun BarraControlesMapa(onVerTodo: () -> Unit, onAcercar: () -> Unit, onAlejar: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(MedidasComprador.BordeTarjeta))
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFF0C0C0C)).padding(horizontal = Esp.Mini),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Esp.Mini),
+    ) {
+        ChipVerTodo(Icons.Filled.ZoomOutMap, onClick = onVerTodo)
+        Spacer(Modifier.weight(1f))
+        BotonMapa(Icons.Filled.Remove, "Alejar el mapa", onAlejar)
+        BotonMapa(Icons.Filled.Add, "Acercar el mapa", onAcercar)
     }
 }
 
