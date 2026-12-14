@@ -11,10 +11,15 @@
   "dependencies": {
     "@boletera/shared": "workspace:*",
     "@boletera/ui": "workspace:*",
+    "@boletera/venue-3d": "workspace:*",
     "@boletera/venue-engine": "workspace:*",
+    "@react-three/drei": "^10.0.0",
+    "@react-three/fiber": "^9.0.0",
+    "@react-three/postprocessing": "3.0.4",
     "next": "^16.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "three": "^0.170.0",
     "zustand": "^4.4.8"
   },
   "devDependencies": {

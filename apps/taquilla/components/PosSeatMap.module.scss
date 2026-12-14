@@ -131,13 +131,15 @@
 }
 
 .dotAvailable {
-  background: var(--bl-gray-100);
+  // Libre = color de su zona (un tono por precio); la muestra enseña tres de esos tonos.
+  background: linear-gradient(90deg, #e58a9a 0 33%, #73abe3 33% 66%, #a6cb78 66%);
 }
 .dotHeld {
   background: var(--bl-warning);
 }
 .dotSold {
-  background: var(--bl-gray-600);
+  background: #3a3a40;
+  box-shadow: inset 0 0 0 1px #55555c;
 }
 .dotSelected {
   background: var(--bl-gray-25);
@@ -156,13 +158,25 @@
 
 .mapShell {
   position: relative;
-  height: min(52vh, 420px);
-  min-height: 280px;
+  // El plano es lo principal de la venta con asiento: ocupa lo que quede de la pantalla.
+  height: clamp(420px, calc(100vh - 300px), 900px);
+  touch-action: none;
+  cursor: grab;
   overflow: hidden;
   padding: var(--bl-space-0);
   background: #0a0a0c;
   border: 1px solid rgba(244, 244, 245, 0.12);
   border-radius: var(--bl-radius-lg);
+}
+
+.mapShell3d {
+  height: auto;
+  touch-action: auto;
+  cursor: default;
+}
+
+.wrapBig .mapShell3d {
+  height: auto;
 }
 
 .stage {
@@ -193,11 +207,76 @@
 }
 
 .sectionLabel {
-  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  fill: #f4f4f5;
+  // Contorno oscuro para que el nombre se lea encima de los asientos.
+  paint-order: stroke;
+  stroke: #0a0a0c;
+  stroke-width: 0.3em;
+  stroke-linejoin: round;
   pointer-events: none;
+}
+
+.wrapBig {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  padding: 16px;
+  background: #050506;
+  overflow: auto;
+
+  .mapShell {
+    height: calc(100vh - 150px);
+  }
+}
+
+.viewSwitch,
+.zoom {
+  display: inline-flex;
+  gap: 4px;
+
+  button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #17171a;
+    color: #f4f4f5;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: #c6a56d;
+      border-color: #c6a56d;
+      color: #0a0a0c;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.zoom {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  flex-direction: column;
+
+  button {
+    padding: 0 8px;
+    font-size: 18px;
+  }
+
+  button:last-child {
+    font-size: 13px;
+  }
 }
 
 .seat {

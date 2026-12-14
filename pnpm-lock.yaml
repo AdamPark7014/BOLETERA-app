@@ -265,9 +265,21 @@ importers:
       '@boletera/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@boletera/venue-3d':
+        specifier: workspace:*
+        version: link:../../packages/venue-3d
       '@boletera/venue-engine':
         specifier: workspace:*
         version: link:../../packages/venue-engine
+      '@react-three/drei':
+        specifier: ^10.0.0
+        version: 10.7.7(@react-three/fiber@9.6.1(be42475a0a05e59ad41efa21c9e195d3))(@types/react@19.2.14)(@types/three@0.170.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(three@0.170.0)
+      '@react-three/fiber':
+        specifier: ^9.0.0
+        version: 9.6.1(be42475a0a05e59ad41efa21c9e195d3)
+      '@react-three/postprocessing':
+        specifier: 3.0.4
+        version: 3.0.4(@react-three/fiber@9.6.1(be42475a0a05e59ad41efa21c9e195d3))(@types/three@0.170.0)(react@19.2.6)(three@0.170.0)
       next:
         specifier: ^16.2.0
         version: 16.2.6(@babel/core@7.29.0)(@opentelemetry/api@1.10.0)(@playwright/test@1.60.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(sass@1.99.0)
@@ -277,6 +289,9 @@ importers:
       react-dom:
         specifier: ^19.2.0
         version: 19.2.6(react@19.2.6)
+      three:
+        specifier: ^0.170.0
+        version: 0.170.0
       zustand:
         specifier: ^4.4.8
         version: 4.5.7(@types/react@19.2.14)(react@19.2.6)

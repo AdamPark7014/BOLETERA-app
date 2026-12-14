@@ -1205,7 +1205,15 @@ function VentaFlow() {
               </div>
 
               <div className={styles.headRow}>
-                <h2 className={styles.label}>{stage === 'ZONE' ? 'Elige sección' : 'Sección'}</h2>
+                <h2 className={styles.label}>
+                  {seatMode
+                    ? offer && stage !== 'ZONE'
+                      ? `Sección · ${offerName(offer)}`
+                      : 'Elige asiento'
+                    : stage === 'ZONE'
+                      ? 'Elige sección'
+                      : 'Sección'}
+                </h2>
                 <div className={styles.pills}>
                   {hasMap && !pickSeats && stage !== 'ZONE' ? (
                     <button
@@ -1244,7 +1252,7 @@ function VentaFlow() {
 
               {offers.length === 0 ? (
                 <p className={styles.empty}>Esta función no tiene boletos para taquilla.</p>
-              ) : (
+              ) : seatMode ? null : (
                 <ul className={styles.sections}>
                   {offers.map((o, i) => {
                     const soldOut = o.remainingQuantity === 0;
@@ -1432,10 +1440,12 @@ function VentaFlow() {
                       // sección cobrado con la oferta actual se vendía al precio
                       // equivocado (Luneta $532 cobrada como Balcón $285). Al
                       // tocar un asiento de otra zona, la venta pasa a esa zona.
-                      if (seatOfferId && offer && seatOfferId !== offer.id) {
+                      if (seatOfferId && seatOfferId !== offer?.id) {
                         const next = offers.find((o) => o.id === seatOfferId);
                         setOfferId(seatOfferId);
                         setSelectedSeats([id]);
+                        // Tocar un asiento sin haber elegido sección también abre la venta de esa sección.
+                        if (stage === 'ZONE') goTickets();
                         if (next) {
                           showToast(
                             `Zona ${next.name || next.zone || 'General'} · ${formatTicketAmount(Number(next.basePrice))}`
