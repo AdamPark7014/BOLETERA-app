@@ -35,12 +35,17 @@ struct VeredictoPuertaView: View {
             let tableta = ReglasVeredicto.esTableta(ancho: geo.size.width, alto: geo.size.height)
             // Teléfono acostado (PU-05): la hoja cubre el visor y deja libre la columna de controles de la derecha.
             let sobreElVisor = apaisado && !tableta
-            let margenIzquierdo: CGFloat = sobreElVisor ? margenIzquierdoDeVentana() : 0
+            let margenIzquierdo: CGFloat = sobreElVisor ? margenDeVentana(\.left) : 0
+            // La columna de controles también se retira de la muesca/borde de la derecha: sin restarlo, la hoja le comía
+            // ese margen a la columna y le cortaba la función y el aforo.
+            let margenDerecho: CGFloat = sobreElVisor ? margenDeVentana(\.right) : 0
             let anchoHoja: CGFloat = sobreElVisor
-                ? ReglasVeredicto.anchoHojaApaisada(total: geo.size.width, columnaLateral: MedidasPuerta.columnaLateral)
+                ? ReglasVeredicto.anchoHojaApaisada(
+                    total: geo.size.width - margenDerecho, columnaLateral: MedidasPuerta.columnaLateral)
                 : geo.size.width
             let fraccion = ReglasVeredicto.fraccionDeAlto(
-                apaisado: apaisado, escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra), tableta: tableta
+                apaisado: apaisado, escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra), tableta: tableta,
+                conAviso: traeCajaDeTexto
             )
             let altoHoja = geo.size.height * fraccion
             // En tableta la palabra se mide con el titular completo: «SIN SEÑAL» y «YA ENTRÓ» van en UNA línea (PU-15).
@@ -61,11 +66,24 @@ struct VeredictoPuertaView: View {
         .ignoresSafeArea()
     }
 
-    /// Lo que la muesca o la isla le quitan al lado izquierdo con el teléfono acostado.
-    private func margenIzquierdoDeVentana() -> CGFloat {
+    /// ¿El veredicto trae una caja de texto además de la palabra y el titular? (nota del boleto, explicación sin señal,
+    /// consejo del rechazo, aviso): pide más alto de hoja.
+    private var traeCajaDeTexto: Bool {
+        switch veredicto.resultado {
+        case .pase(_, let boleto):
+            return !(boleto.nota ?? "").isEmpty || veredicto.presentacionDePase?.explicacion != nil
+        case .rechazo(let rechazo):
+            return rechazo.consejo != nil
+        case .aviso:
+            return true
+        }
+    }
+
+    /// Lo que la muesca, la isla o el borde le quitan a un lado con el teléfono acostado.
+    private func margenDeVentana(_ lado: KeyPath<UIEdgeInsets, CGFloat>) -> CGFloat {
         let escenas: [UIWindowScene] = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let ventana: UIWindow? = escenas.flatMap { $0.windows }.first(where: { $0.isKeyWindow })
-        return ventana?.safeAreaInsets.left ?? 0
+        return ventana?.safeAreaInsets[keyPath: lado] ?? 0
     }
 
     private func tarjeta(medidas: MedidasVeredicto, altoHoja: CGFloat, margenIzquierdo: CGFloat) -> some View {
@@ -74,10 +92,10 @@ struct VeredictoPuertaView: View {
                 Spacer(minLength: 0)
                 VStack(spacing: 0) {
                     if let modo = veredicto.modoMostrado {
-                        ModoEnVeredicto(modo: modo)
+                        ModoEnVeredicto(modo: modo, compacta: medidas.compacta)
                     }
                     contenido(medidas: medidas, conIcono: altoHoja >= 380)
-                    Spacer().frame(height: 14)
+                    Spacer().frame(height: medidas.compacta ? 8 : 14)
                     // Se cierra con un toque en cualquier parte; el pase limpio además se cierra solo.
                     Text("Toca para cerrar")
                         .font(Tipografia.texto(.subtitulo, .semibold))
@@ -89,7 +107,7 @@ struct VeredictoPuertaView: View {
             }
             .padding(.leading, 24 + margenIzquierdo)
             .padding(.trailing, 24)
-            .padding(.vertical, 20)
+            .padding(.vertical, medidas.compacta ? 12 : 20)
             .frame(maxWidth: .infinity, minHeight: altoHoja)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -244,6 +262,7 @@ private struct CabezaDeVeredicto: View {
 @MainActor
 private struct ModoEnVeredicto: View {
     let modo: ModoPuerta
+    var compacta = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -259,7 +278,7 @@ private struct ModoEnVeredicto: View {
         .padding(.vertical, 6)
         .background(Color.black.opacity(0.32), in: Capsule())
         .overlay(Capsule().stroke(Color.white.opacity(0.6), lineWidth: 1.5))
-        .padding(.bottom, 10)
+        .padding(.bottom, compacta ? 6 : 10)
         .accessibilityHidden(true)
         .accessibilityIdentifier("puerta.veredicto.modo")
     }
@@ -279,6 +298,13 @@ private struct LugarDeBoletoView: View {
             Text(partes.joined(separator: " · "))
                 .font(letra(puntos))
                 .lineLimit(1)
+            // Dos renglones antes que tres: la sección arriba y «Fila C · Asiento 14» abajo (cada dato con su nombre).
+            if partes.count > 2 {
+                VStack(spacing: 2) {
+                    Text(partes[0]).font(letra(puntos))
+                    Text(partes.dropFirst().joined(separator: " · ")).font(letra(puntos)).lineLimit(1)
+                }
+            }
             VStack(spacing: 2) {
                 ForEach(partes, id: \.self) { (parte: String) in
                     Text(parte).font(letra(puntos))
@@ -338,8 +364,8 @@ private struct ContenidoPasePuerta: View {
             }
             // Lo que hay que revisar va justo debajo de la palabra: es lo que cambia lo que hace la persona de la puerta.
             if let nota = boleto.nota, !nota.isEmpty {
-                CajaDeVeredicto(opacidad: 0.32, radio: 16, relleno: 14) {
-                    VStack(spacing: 4) {
+                CajaDeVeredicto(opacidad: 0.32, radio: 16, relleno: m.compacta ? 8 : 14) {
+                    VStack(spacing: m.compacta ? 2 : 4) {
                         Text("Revisa antes de dejar pasar")
                             .font(letra(16))
                         Text(nota)
@@ -348,14 +374,14 @@ private struct ContenidoPasePuerta: View {
                     }
                     .foregroundStyle(Color.white)
                 }
-                .padding(.top, 12)
+                .padding(.top, m.compacta ? 8 : 12)
             }
             Text(nombre)
                 .font(letra(m.titular, .bold))
                 .foregroundStyle(Color.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
-                .padding(.top, 10)
+                .padding(.top, m.compacta ? 6 : 10)
             if !sinRed {
                 VStack(spacing: 2) {
                     LugarDeBoletoView(lugar: boleto.lugar, puntos: m.detalle * 1.05)
@@ -373,7 +399,7 @@ private struct ContenidoPasePuerta: View {
                     }
                 }
                 .foregroundStyle(Color.white)
-                .padding(.top, 6)
+                .padding(.top, m.compacta ? 4 : 6)
             } else {
                 let codigo = ReglasPuerta.codigoLegible(boleto.codigo)
                 Text(codigo.isEmpty ? "Boleto" : "Boleto \(codigo)")

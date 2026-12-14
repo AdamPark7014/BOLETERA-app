@@ -177,21 +177,33 @@ struct AdminTituloBarra: ViewModifier {
             .accessibilityAddTraits(.isHeader)
     }
 
+    /// Un solo sistema de títulos (ADM-12): a la izquierda, en mayúsculas y en la letra de la marca, igual que «Hoy» y que
+    /// «Perfil». Solo las hojas con botones a los lados lo llevan al centro.
+    private var lugar: ToolbarItemPlacement {
+        centrado ? ToolbarItemPlacement.principal : ToolbarItemPlacement.topBarLeading
+    }
+
+    @ViewBuilder private var tituloEnBarra: some View {
+        if centrado {
+            texto
+        } else {
+            // Su ancho entero: con un texto que puede encogerse la barra lo dejaba en un círculo («EV…»).
+            texto.fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
     func body(content: Content) -> some View {
         content
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // Un solo sistema de títulos (ADM-12): a la izquierda, en mayúsculas y en la letra de la marca, igual
-                // que «Hoy» y que «Perfil». Solo las hojas con botones a los lados lo llevan al centro.
-                // Va en la zona del título (`principal`) y no como botón a la izquierda: en iOS 26 un `topBarLeading` se
-                // dibuja dentro de una burbuja de vidrio que no crece con el texto y lo dejaba en un círculo («EV…», «VENTO»
-                // en las capturas). En `principal` no hay burbuja; para pegarlo a la izquierda se le da todo el ancho.
-                ToolbarItem(placement: ToolbarItemPlacement.principal) {
-                    if centrado {
-                        texto
-                    } else {
-                        texto.frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                // En iOS 26 cada elemento de la barra se dibuja en una burbuja de vidrio del tamaño de un botón: con un
+                // título de texto la dejaba recortada («VENTO», «RDENE» en las capturas, aun con el ancho completo).
+                // Un título no es un botón: se le quita la burbuja.
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: lugar) { tituloEnBarra }
+                        .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: lugar) { tituloEnBarra }
                 }
             }
             .toolbarBackground(piel.fondo, for: .navigationBar)

@@ -67,15 +67,17 @@ enum ReglasPuerta {
         } else {
             lista = "la lista del teléfono"
         }
+        // «…de las 9:18 p. m.» ya termina en punto (el de la abreviatura): no se le pone otro («p. m..»).
+        let punto = lista.hasSuffix(".") ? "" : "."
         if firmaVerificada {
             return PresentacionPase(
                 palabra: titulo, subpalabra: "SIN SEÑAL", completa: "\(titulo) · SIN SEÑAL", tono: .verde,
-                explicacion: "El código se comprobó y el boleto está en \(lista)."
+                explicacion: "El código se comprobó y el boleto está en \(lista)\(punto)"
             )
         }
         return PresentacionPase(
             palabra: titulo, subpalabra: "SIN SEÑAL", completa: "\(titulo) · SIN SEÑAL", tono: .ambar,
-            explicacion: "Pasa según \(lista). No se pudo comprobar el código: si dudas, pide su identificación."
+            explicacion: "Pasa según \(lista)\(punto) No se pudo comprobar el código: si dudas, pide su identificación."
         )
     }
 
@@ -439,6 +441,8 @@ struct MedidasVeredicto: Equatable {
     let instruccion: CGFloat
     /// Ancho máximo del texto: en tableta no se estira a 1,400 pt.
     let anchoTexto: CGFloat
+    /// Hoja baja (teléfono acostado): palabra y letra más chicas y menos aire para que quepa TODO, hasta «Toca para cerrar».
+    var compacta = false
 }
 
 enum ReglasVeredicto {
@@ -449,22 +453,29 @@ enum ReglasVeredicto {
     /// Ancho de una letra mayúscula de la fuente de palabras, en múltiplos de su tamaño (con margen).
     private static let anchoPorLetra: CGFloat = 0.68
 
+    /// Debajo de este alto de hoja el veredicto va compacto (un iPhone acostado: 0.92 de 402 pt = 370 pt).
+    static let compactaDebajoDe: CGFloat = 400
+
     /// `ancho` y `alto` son los de la hoja del veredicto, en puntos.
     static func medidas(ancho: CGFloat, alto: CGFloat, palabra: String) -> MedidasVeredicto {
         let margen: CGFloat = 24
         let anchoTexto = min(max(ancho - 2 * margen, 160), anchoTextoMax)
         let letras = CGFloat(max(palabra.count, 4))
         let porAncho = anchoTexto / (letras * anchoPorLetra)
+        // Hoja baja (teléfono acostado, ~370 pt): con una palabra de 92 pt y la letra mínima el pase con aviso medía ~400 pt
+        // y «Final Regional» y «Toca para cerrar» quedaban fuera de la pantalla.
+        let compacta = alto < compactaDebajoDe
         // Al menos el 25 % del alto en tabletas (se lee a un metro), sin pasar de lo que cabe a lo ancho.
-        let techoPorAlto = max(alto * 0.25, 88)
+        let techoPorAlto = compacta ? max(alto * 0.17, 56) : max(alto * 0.25, 88)
         let palabraPt = min(max(min(porAncho, techoPorAlto), 40), 280)
-        let factor = min(max(min(ancho, alto * 0.62) / 360, 1), 2.2)
+        let factor = min(max(min(ancho, alto * 0.62) / 360, compacta ? 0.85 : 1), 2.2)
         return MedidasVeredicto(
             palabra: palabraPt,
             titular: 30 * factor,
             detalle: 22 * factor,
             instruccion: 22 * factor,
-            anchoTexto: anchoTexto
+            anchoTexto: anchoTexto,
+            compacta: compacta
         )
     }
 
@@ -475,14 +486,16 @@ enum ReglasVeredicto {
 
     /// Qué parte del alto cubre la hoja: más con letra grande o en horizontal, para que la instrucción no se corte. En
     /// una tableta la hoja es más baja (sobra pantalla y no debe tapar los contadores, PU-15), salvo con letra grande.
-    static func fraccionDeAlto(apaisado: Bool, escalaDeLetra: CGFloat, tableta: Bool = false) -> CGFloat {
+    /// `conAviso`: el veredicto trae una caja de texto más (lo que hay que revisar, la explicación sin señal): de pie en un
+    /// teléfono la hoja de 0.66 quedaba corta y «Toca para cerrar» salía cortado, así que se le da más alto (0.76).
+    static func fraccionDeAlto(apaisado: Bool, escalaDeLetra: CGFloat, tableta: Bool = false, conAviso: Bool = false) -> CGFloat {
         if tableta {
             if escalaDeLetra >= 1.3 { return 0.86 }
             return apaisado ? 0.66 : 0.5
         }
         if apaisado { return 0.92 }
         if escalaDeLetra >= 1.3 { return 0.86 }
-        return 0.66
+        return conAviso ? 0.76 : 0.66
     }
 
     /// Ancho de la hoja con el teléfono acostado: cubre el visor y deja libre la columna de controles (PU-05); nunca

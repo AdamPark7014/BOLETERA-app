@@ -198,6 +198,9 @@ final class CapturasUITests: XCTestCase {
             volcar("sin-llenar-registro")
             return
         }
+        // En horizontal el celular llegó a quedarse con 4 dígitos (el teclado numérico perdió el foco a media escritura):
+        // se comprueba lo que quedó escrito y, si faltan dígitos, se borra y se vuelve a escribir.
+        asegurarDigitos(celular, "2221234567")
         subirAlInicio(3)
         capturar("crear-cuenta-paso1-lleno")
         guard tocarIdOTexto("auth-registro-continuar", "Continuar", exacto: true) else {
@@ -233,20 +236,37 @@ final class CapturasUITests: XCTestCase {
         capturarAlFinal("inicio-final", maximo: 8)
         subirAlInicio()
 
-        // Evento SIN mapa (Concierto de Prueba): su ficha y su lista de zonas con el aviso de «sin mapa».
-        if abrirEvento(["Concierto de Prueba", "Noche Indie", "Función de hoy", "Stand-up", "Festival de Verano"]) {
-            capturar("evento")
+        // Evento SIN mapa (Concierto de Prueba): su ficha y su lista de zonas con el aviso de «sin mapa». Se prueba cada
+        // evento de Inicio hasta dar con el que trae el aviso (en horizontal la lista abre en otro orden).
+        var vistoSinMapa = false
+        var primeraFicha: String?
+        for titulo in ["Concierto de Prueba", "Noche Indie", "Función de hoy", "Stand-up", "Festival de Verano"] {
+            guard abrirEvento([titulo]) else { continue }
+            if primeraFicha == nil { primeraFicha = titulo }
             let aviso = porEtiqueta("no tiene mapa")
             if desplazarHasta(aviso, maximo: 8) {
+                vistoSinMapa = true
+                subirAlInicio(3)
+                capturar("evento")
+                _ = desplazarHasta(aviso, maximo: 8)
                 capturar("evento-sin-mapa")
-            } else {
-                omitir("evento-sin-mapa: no apareció el aviso «Este recinto no tiene mapa»")
+                capturarAlFinal("evento-zonas", maximo: 10)
+                volver()
+                break
             }
-            capturarAlFinal("evento-zonas", maximo: 10)
             volver()
-        } else {
-            omitir("evento: no se abrió ninguna ficha desde Inicio")
-            volcar("sin-evento")
+        }
+        if !vistoSinMapa {
+            omitir("evento-sin-mapa: ningún evento de Inicio trajo el aviso «Este recinto no tiene mapa»")
+            volcar("sin-aviso-sin-mapa")
+            if let titulo = primeraFicha, abrirEvento([titulo]) {
+                capturar("evento")
+                capturarAlFinal("evento-zonas", maximo: 10)
+                volver()
+            } else {
+                omitir("evento: no se abrió ninguna ficha desde Inicio")
+                volcar("sin-evento")
+            }
         }
 
         if irAPestana("Buscar") {
@@ -635,7 +655,8 @@ final class CapturasUITests: XCTestCase {
         capturar("perfil")
         capturarAlFinal("perfil-abajo", maximo: 8)
         let cerrarSesion = botonPorEtiqueta("Cerrar sesión", exacto: false)
-        if desplazarHasta(cerrarSesion, maximo: 4), tocar(cerrarSesion) {
+        // Con el teléfono acostado el perfil es más largo que la pantalla: más gestos hasta el botón.
+        if desplazarHasta(cerrarSesion, maximo: 10), tocar(cerrarSesion) {
             // La hoja de confirmación trae «Cancelar»: sin ella no se guarda nada con este nombre.
             if buscar([botonPorEtiqueta("Cancelar")], timeout: 6) != nil {
                 pausa(0.8)
@@ -1430,6 +1451,28 @@ final class CapturasUITests: XCTestCase {
         cerrarTeclado()
         pausa(0.5)
         return escrito
+    }
+
+    /// Deja el campo con exactamente los dígitos esperados (el formato con espacios no cuenta). Si quedó incompleto, lo toca,
+    /// borra lo que tenga y lo escribe otra vez; hasta dos intentos.
+    private func asegurarDigitos(_ campo: XCUIElement, _ digitos: String) {
+        func actuales() -> String {
+            let valor = (campo.value as? String) ?? ""
+            // Vacío, XCUITest devuelve el marcador («222 123 4567»): no cuenta como escrito.
+            if valor == campo.placeholderValue { return "" }
+            return valor.filter { $0.isNumber }
+        }
+        for _ in 0..<2 where actuales() != digitos {
+            _ = desplazarHasta(campo, maximo: 5)
+            tocar(campo)
+            pausa(0.9)
+            guard tieneFoco(campo) else { continue }
+            let borrar = String(repeating: XCUIKeyboardKey.delete.rawValue, count: 16)
+            campo.typeText(borrar)
+            campo.typeText(digitos)
+            cerrarTeclado()
+            pausa(0.5)
+        }
     }
 
     /// Llena varios campos seguidos de un mismo formulario. El primero se trae a la vista y se toca; los demás reciben

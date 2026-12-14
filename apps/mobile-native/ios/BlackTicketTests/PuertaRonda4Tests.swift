@@ -193,6 +193,24 @@ final class PuertaRonda4Tests: XCTestCase {
         XCTAssertEqual(sinComprobar.tono, .ambar, "Sin comprobar el código sigue sin ser verde")
     }
 
+    func testLaExplicacionSinSenalNoLlevaDoblePunto() {
+        let lista = marcaMs(2026, 12, 13, 21, 18)
+        for verificada in [false, true] {
+            let p = ReglasPuerta.presentacionDePase(
+                accion: .entrada, sinRed: true, firmaVerificada: verificada, listaMs: lista, zona: zonaMexico
+            )
+            let texto = p.explicacion ?? ""
+            XCTAssertFalse(texto.contains(".."), "Un solo punto tras «p. m.»: \(texto)")
+            XCTAssertTrue(texto.contains("9:18\u{00A0}p.\u{00A0}m."), texto)
+            XCTAssertTrue(texto.hasSuffix("."), texto)
+        }
+        // Sin hora de lista la frase sí lleva su punto.
+        let sinHora = ReglasPuerta.presentacionDePase(
+            accion: .entrada, sinRed: true, firmaVerificada: false, listaMs: nil, zona: zonaMexico
+        )
+        XCTAssertTrue((sinHora.explicacion ?? "").hasPrefix("Pasa según la lista del teléfono. No se pudo"), sinHora.explicacion ?? "")
+    }
+
     // MARK: PU-20 · aviso al cerrar sesión
 
     func testCerrarSesionAvisaDeLosEscaneosSinEnviar() {
@@ -252,6 +270,31 @@ final class PuertaRonda4Tests: XCTestCase {
         XCTAssertLessThan(completa.palabra, porPalabra.palabra)
         let anchoDeLaLinea = completa.palabra * 0.68 * 9
         XCTAssertLessThanOrEqual(anchoDeLaLinea, completa.anchoTexto + 0.5)
+    }
+
+    func testElVeredictoConCajaDeTextoPideMasAltoDePie() {
+        XCTAssertEqual(ReglasVeredicto.fraccionDeAlto(apaisado: false, escalaDeLetra: 1, conAviso: true), 0.76)
+        XCTAssertEqual(ReglasVeredicto.fraccionDeAlto(apaisado: false, escalaDeLetra: 1, conAviso: false), 0.66)
+        // Acostado, en tableta y con letra grande nada cambia.
+        XCTAssertEqual(ReglasVeredicto.fraccionDeAlto(apaisado: true, escalaDeLetra: 1, conAviso: true), 0.92)
+        XCTAssertEqual(ReglasVeredicto.fraccionDeAlto(apaisado: false, escalaDeLetra: 1.35, conAviso: true), 0.86)
+        XCTAssertEqual(ReglasVeredicto.fraccionDeAlto(apaisado: false, escalaDeLetra: 1, tableta: true, conAviso: true), 0.5)
+    }
+
+    func testEnUnTelefonoAcostadoElVeredictoVaCompactoYCabe() {
+        // Un iPhone acostado: la hoja mide 0.92 de 402 pt y es ~512 pt de ancho (menos la columna de controles).
+        let acostado = ReglasVeredicto.medidas(ancho: 512, alto: 370, palabra: "PASE")
+        XCTAssertTrue(acostado.compacta, "Hoja baja: veredicto compacto")
+        XCTAssertLessThanOrEqual(acostado.palabra, 64, "La palabra no se come el alto de la hoja")
+        XCTAssertGreaterThanOrEqual(acostado.palabra, 40)
+        XCTAssertLessThan(acostado.titular, 30, "La letra baja un poco para que entre todo hasta «Toca para cerrar»")
+        // De pie o en tableta nada cambia.
+        let vertical = ReglasVeredicto.medidas(ancho: 390, alto: 556, palabra: "PASE")
+        XCTAssertFalse(vertical.compacta)
+        XCTAssertGreaterThan(vertical.palabra, acostado.palabra)
+        XCTAssertGreaterThanOrEqual(vertical.titular, 30)
+        let tableta = ReglasVeredicto.medidas(ancho: 1180, alto: 550, palabra: "PASE")
+        XCTAssertFalse(tableta.compacta)
     }
 
     // MARK: PU-14/15 · medidas compartidas
