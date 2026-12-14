@@ -123,6 +123,14 @@ for ENTRADA in "${VARIANTES[@]}"; do
   export TEST_RUNNER_BT_ORIENTACION="$ORIENT"
   export TEST_RUNNER_BT_LETRA_GRANDE="$LETRA"
   export TEST_RUNNER_BT_CLAVE="${BT_CLAVE:-}"
+  # La ÚNICA escritura de negocio de las capturas: una venta completa en efectivo en la base DESECHABLE de este runner,
+  # para ver la pantalla de éxito. Solo la primera variante de cada grupo la hace (cada grupo tiene su propia base);
+  # las demás abren y cancelan la hoja de cobro. La prueba no vende si esta variable no vale 1.
+  if [ "$TOTAL_VARIANTES" -eq 0 ]; then
+    export TEST_RUNNER_BT_VENTA_UNICA=1
+  else
+    export TEST_RUNNER_BT_VENTA_UNICA=0
+  fi
 
   INTENTO=1
   while :; do

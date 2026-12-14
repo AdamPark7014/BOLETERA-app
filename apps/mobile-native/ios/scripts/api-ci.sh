@@ -8,7 +8,8 @@
 #   api-ci.sh bd         instala y arranca Postgres 16 y Redis (sin contraseña: solo escuchan en 127.0.0.1)
 #   api-ci.sh preparar   genera Prisma, compila los paquetes y el API, aplica migraciones y siembra
 #   api-ci.sh arrancar   arranca el API en segundo plano y espera a que responda
-#   api-ci.sh verificar  inicia sesión con las cinco cuentas (comprador, admin, promotor, taquilla, scanner)
+#   api-ci.sh verificar  inicia sesión con las cinco cuentas (comprador, admin, promotor, taquilla, scanner) y comprueba
+#                        que lo sembrado llega (mapa y asientos, búsqueda de la puerta, «Entregar»)
 #
 # Endpoints públicos y organización: el API resuelve la organización por el Host (`tenant.service.ts`); con
 # `localhost` cae en «demo-boletera», la que crea la siembra. La app llama a `localhost:4001`, así que NO hace falta
@@ -187,6 +188,101 @@ etapa_verificar() {
   fin
   if [ "$fallo" -ne 0 ]; then
     echo "::error::Alguna cuenta de prueba no pudo entrar al API. Últimas líneas del API:"
+    tail -n 30 "$LOGS/api.log" || true
+    exit 1
+  fi
+  etapa_datos
+}
+
+# Antes de gastar ~1 h de simulador: que lo sembrado llegue como la app lo necesita. Si algo de esto falla, las
+# capturas saldrían vacías o cruzadas, así que es un error y no un aviso.
+etapa_datos() {
+  local base="http://localhost:${API_PUERTO}/api/v1"
+  aviso "Comprobar los datos sembrados (mapa del recinto, asientos, puerta y entrega)"
+  local fallo=0
+
+  # 1. El evento con mapa trae su plano con asientos y la lista de estados por asiento.
+  local ficha="$TRABAJO/ficha-mapa.json"
+  curl -sS -m 30 -o "$ficha" "$base/discovery/events/gala-en-el-foro-de-prueba" || true
+  local datos
+  datos="$(python3 - "$ficha" <<'PY' 2>/dev/null || echo "0 0 -"
+import json, sys
+f = json.load(open(sys.argv[1]))
+e = f.get('event', f)
+mapa = (e.get('seatMap') or {}).get('snapshotData') or {}
+secs = mapa.get('sections') or []
+asientos = sum(len(s.get('seats') or []) for s in secs)
+print(len(secs), asientos, e.get('id', '-'))
+PY
+)"
+  local secciones asientos evento_mapa
+  read -r secciones asientos evento_mapa <<< "$datos"
+  echo "  mapa: $secciones secciones, $asientos asientos (evento $evento_mapa)"
+  if [ "${secciones:-0}" -lt 4 ] || [ "${asientos:-0}" -lt 100 ]; then
+    echo "::error::El evento con mapa no trae su plano (secciones=$secciones, asientos=$asientos)."
+    fallo=1
+  else
+    local estados="$TRABAJO/asientos-mapa.json"
+    curl -sS -m 30 -o "$estados" "$base/inventory/${evento_mapa}/seats?limit=5000" || true
+    local resumen
+    resumen="$(python3 - "$estados" <<'PY' 2>/dev/null || echo "0 0 0 0"
+import json, sys
+d = json.load(open(sys.argv[1]))
+it = d.get('items') or []
+c = lambda st: sum(1 for i in it if i.get('status') == st)
+print(len(it), c('AVAILABLE'), c('SOLD'), c('HELD'))
+PY
+)"
+    local total libres vendidos apartados
+    read -r total libres vendidos apartados <<< "$resumen"
+    echo "  asientos con estado: $total (libres $libres, vendidos $vendidos, apartados $apartados)"
+    if [ "${total:-0}" -lt 100 ] || [ "${libres:-0}" -lt 1 ] || [ "${vendidos:-0}" -lt 1 ]; then
+      echo "::error::El inventario por asiento no cuadra con el mapa (total=$total, libres=$libres, vendidos=$vendidos)."
+      fallo=1
+    fi
+  fi
+
+  # 2. La función de hoy: la puerta encuentra compradores y «Entregar» encuentra órdenes.
+  local hoy="$TRABAJO/ficha-hoy.json"
+  curl -sS -m 30 -o "$hoy" "$base/discovery/events/funcion-de-hoy" || true
+  local evento_hoy
+  evento_hoy="$(python3 -c "import json,sys; f=json.load(open(sys.argv[1])); print((f.get('event', f)).get('id',''))" "$hoy" 2>/dev/null || true)"
+  local token_puerta token_taquilla
+  token_puerta="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('accessToken',''))" "$TRABAJO/login-scanner.json" 2>/dev/null || true)"
+  token_taquilla="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('accessToken',''))" "$TRABAJO/login-taquilla.json" 2>/dev/null || true)"
+  if [ -n "$evento_hoy" ] && [ -n "$token_puerta" ]; then
+    local busqueda="$TRABAJO/puerta-busqueda.json"
+    curl -sS -m 30 -o "$busqueda" -H "Authorization: Bearer $token_puerta" \
+      "$base/access/events/${evento_hoy}/lookup?q=pruebas" || true
+    local encontrados
+    encontrados="$(python3 -c "import json,sys; print(len(json.load(open(sys.argv[1])).get('tickets') or []))" "$busqueda" 2>/dev/null || echo 0)"
+    echo "  puerta: la búsqueda «pruebas» trae $encontrados boletos"
+    if [ "${encontrados:-0}" -lt 3 ]; then
+      echo "::error::La búsqueda de la puerta no trae a los compradores de la función de hoy."
+      fallo=1
+    fi
+  else
+    echo "::error::No se pudo preparar la comprobación de la puerta (evento de hoy o sesión del scanner)."
+    fallo=1
+  fi
+  if [ -n "$token_taquilla" ]; then
+    local entrega="$TRABAJO/entrega-busqueda.json"
+    curl -sS -m 30 -o "$entrega" -H "Authorization: Bearer $token_taquilla" -H 'content-type: application/json' \
+      -d '{"q":"pruebas"}' "$base/taquilla/willcall/lookup" || true
+    local ordenes
+    ordenes="$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(len(d) if isinstance(d,list) else 0)" "$entrega" 2>/dev/null || echo 0)"
+    echo "  entrega: la búsqueda «pruebas» trae $ordenes órdenes"
+    if [ "${ordenes:-0}" -lt 3 ]; then
+      echo "::error::«Entregar» no encuentra las órdenes de prueba."
+      fallo=1
+    fi
+  else
+    echo "::error::No se pudo preparar la comprobación de «Entregar» (sesión de taquilla)."
+    fallo=1
+  fi
+  fin
+  if [ "$fallo" -ne 0 ]; then
+    echo "Últimas líneas del API:"
     tail -n 30 "$LOGS/api.log" || true
     exit 1
   fi

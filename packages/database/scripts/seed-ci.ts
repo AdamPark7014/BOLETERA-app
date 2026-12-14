@@ -12,9 +12,13 @@
  * Qué crea (lo mínimo para que cada perfil de la app tenga algo real que mostrar):
  *   - Organización `demo-boletera` (el API la elige sola cuando el Host es localhost) y su tema.
  *   - Cinco cuentas: comprador, admin, promotor, taquilla y scanner, con los permisos por rol del repo.
- *   - Dos recintos, ocho eventos publicados (uno hoy, uno agotado) con zonas, boletos y fotos de stock.
+ *   - Tres recintos, nueve eventos publicados (uno hoy, uno agotado) con zonas, boletos y fotos de stock. Uno solo,
+ *     «Gala en el Foro», tiene mapa de asientos (VIP, Platea, Balcón agotado y Pista, con asientos vendidos y
+ *     apartados); los otros ocho no tienen mapa.
  *   - Órdenes completadas (web y taquilla) con boletos vendidos: la cartera del comprador, las listas y métricas del
  *     admin, la búsqueda de la puerta y la entrega en taquilla tienen datos.
+ *   - Gente de la función de hoy para la puerta y «Entregar» (todos «… Pruebas»: uno ya entró, uno con nota de la
+ *     puerta y una orden ya entregada en taquilla).
  *   - Dos eventos asignados al promotor.
  *
  * Uso (desde packages/database): CI_SEED_PASSWORD=... node --import tsx scripts/seed-ci.ts
@@ -160,6 +164,8 @@ type Compra = {
   hace: number;
   hora?: number;
   cobro?: PaymentMethod;
+  /** Tipo de comprador de la partida («Adulto mayor» + la nota que la puerta debe revisar). */
+  tipo?: { nombre: string; nota: string };
 };
 
 /** Una orden completada con sus boletos vendidos a nombre del comprador (así los ve su cartera). */
@@ -194,6 +200,8 @@ async function vender(c: Compra) {
             unitPrice: c.precio,
             unitFees: 0,
             subtotal,
+            buyerTypeName: c.tipo?.nombre,
+            buyerTypeDoorNote: c.tipo?.nota,
           },
         ],
       },
@@ -224,6 +232,277 @@ async function vender(c: Compra) {
     },
   });
   return { orden, boletos: libres.map((t) => t.id) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Recinto con mapa de asientos: lo que el comprador ve como «mapa del recinto» en la ficha de un evento.
+// El mapa se escribe a mano (3 zonas con 138 asientos y una pista de pie) con el mismo contrato que publica el API
+// (`venue-layout.service.ts publishToEvent`): `EventSeatMap.snapshotData` con `venue.stage`, `venue.levels` y
+// `sections[]` (slug = `Offer.zone`, asientos con `id` = `Ticket.seatId`). Los demás eventos NO tienen mapa.
+// ---------------------------------------------------------------------------------------------------------------
+const PASO_MAPA = 22;
+const CENTRO_MAPA = 260;
+
+type ZonaDeMapa = {
+  slug: string;
+  nombre: string;
+  color: string;
+  nivel: string;
+  precio: number;
+  /** Con asientos numerados: letras de fila, asientos por fila, y de la primera fila y separación entre filas. */
+  filas?: { letras: string[]; asientos: number; y0: number; dy: number };
+  /** Sin asientos (pista de pie): rectángulo [x0, y0, x1, y1] y aforo. */
+  pista?: { caja: [number, number, number, number]; aforo: number };
+};
+
+const ZONAS_DE_MAPA: ZonaDeMapa[] = [
+  {
+    slug: 'vip',
+    nombre: 'VIP',
+    color: '#C9A227',
+    nivel: 'planta-baja',
+    precio: 1800,
+    filas: { letras: ['A', 'B'], asientos: 10, y0: 100, dy: 26 },
+  },
+  {
+    slug: 'platea',
+    nombre: 'Platea',
+    color: '#3B82F6',
+    nivel: 'planta-baja',
+    precio: 1100,
+    filas: { letras: ['A', 'B', 'C', 'D', 'E'], asientos: 14, y0: 180, dy: 26 },
+  },
+  {
+    // Agotada a propósito: todas sus órdenes están completadas (se ve rayada y sin precio en el mapa).
+    slug: 'balcon',
+    nombre: 'Balcón',
+    color: '#10B981',
+    nivel: 'balcon',
+    precio: 650,
+    filas: { letras: ['A', 'B', 'C'], asientos: 16, y0: 340, dy: 26 },
+  },
+  {
+    slug: 'pista',
+    nombre: 'Pista general',
+    color: '#A855F7',
+    nivel: 'planta-baja',
+    precio: 500,
+    pista: { caja: [110, 440, 410, 530], aforo: 40 },
+  },
+];
+
+function asientosDeZona(z: ZonaDeMapa) {
+  const f = z.filas;
+  if (!f) return [];
+  const salida: Array<{
+    id: string;
+    fila: string;
+    numero: number;
+    etiqueta: string;
+    x: number;
+    y: number;
+    codigo: string;
+  }> = [];
+  const x0 = CENTRO_MAPA - ((f.asientos - 1) * PASO_MAPA) / 2;
+  f.letras.forEach((letra, r) => {
+    for (let n = 1; n <= f.asientos; n++) {
+      const nn = String(n).padStart(2, '0');
+      salida.push({
+        id: `ci-mapa-${z.slug}-${letra}${nn}`,
+        fila: letra,
+        numero: n,
+        etiqueta: `${letra}-${n}`,
+        x: x0 + (n - 1) * PASO_MAPA,
+        y: f.y0 + r * f.dy,
+        codigo: `CI-MAPA-${z.slug.toUpperCase()}-${letra}${nn}`,
+      });
+    }
+  });
+  return salida;
+}
+
+/** Recinto + plano + evento publicado con mapa, ofertas por zona y un boleto por asiento (todos libres). */
+async function crearEventoConMapa(organizationId: string) {
+  const escenario = { x: 120, y: 0, width: 280, depth: 48, kind: 'stage' };
+  const niveles = [
+    { id: 'planta-baja', name: 'Planta baja', elevation: 0, zIndex: 0 },
+    { id: 'balcon', name: 'Balcón', elevation: 4, zIndex: 1 },
+  ];
+  const secciones = ZONAS_DE_MAPA.map((z) => {
+    const asientos = asientosDeZona(z);
+    return {
+      id: `ci-sec-${z.slug}`,
+      slug: z.slug,
+      name: z.nombre,
+      color: z.color,
+      levelId: z.nivel,
+      seatPitch: PASO_MAPA,
+      capacity: z.pista ? z.pista.aforo : asientos.length,
+      ...(z.pista
+        ? {
+            shape: {
+              points: [
+                [z.pista.caja[0], z.pista.caja[1]],
+                [z.pista.caja[2], z.pista.caja[1]],
+                [z.pista.caja[2], z.pista.caja[3]],
+                [z.pista.caja[0], z.pista.caja[3]],
+              ],
+            },
+          }
+        : {}),
+      seats: asientos.map((a) => ({ id: a.id, row: a.fila, label: a.etiqueta, x: a.x, y: a.y })),
+    };
+  });
+  const snapshot = { version: 2, venue: { stage: escenario, levels: niveles }, sections: secciones };
+
+  const total = ZONAS_DE_MAPA.reduce(
+    (n, z) => n + (z.pista ? z.pista.aforo : asientosDeZona(z).length),
+    0
+  );
+  const foro = await prisma.venue.create({
+    data: {
+      organizationId,
+      name: 'Foro Central',
+      slug: 'foro-central-ci',
+      description: 'Recinto de prueba con mapa de asientos para las capturas.',
+      address: 'Av. del Foro 45',
+      city: 'Ciudad de México',
+      state: 'CDMX',
+      country: 'MX',
+      postalCode: '06700',
+      latitude: 19.4194,
+      longitude: -99.1627,
+      timezone: 'America/Mexico_City',
+      totalCapacity: total,
+      boxOfficeHours: 'Lun a sáb 10:00–19:00',
+    },
+  });
+  const plano = await prisma.venueLayout.create({
+    data: {
+      venueId: foro.id,
+      name: 'Foro principal',
+      version: 1,
+      mapData: snapshot as object,
+      metadata: { stage: escenario, levels: niveles } as object,
+      isActive: true,
+      publishStatus: 'PUBLISHED',
+      publishedAt: new Date(),
+    },
+  });
+  for (const [orden, z] of ZONAS_DE_MAPA.entries()) {
+    const seccionId = `ci-sec-${z.slug}`;
+    await prisma.section.create({
+      data: {
+        id: seccionId,
+        layoutId: plano.id,
+        name: z.nombre,
+        slug: z.slug,
+        color: z.color,
+        sortOrder: orden,
+        metadata: { levelId: z.nivel, seatPitch: PASO_MAPA } as object,
+      },
+    });
+    const asientos = asientosDeZona(z);
+    if (asientos.length > 0 && z.filas) {
+      await prisma.seatRow.createMany({
+        data: z.filas.letras.map((letra, r) => ({
+          id: `ci-fila-${z.slug}-${letra}`,
+          sectionId: seccionId,
+          label: letra,
+          sortOrder: r,
+        })),
+      });
+      await prisma.seat.createMany({
+        data: asientos.map((a) => ({
+          id: a.id,
+          sectionId: seccionId,
+          rowId: `ci-fila-${z.slug}-${a.fila}`,
+          label: a.etiqueta,
+          x: a.x,
+          y: a.y,
+        })),
+      });
+    }
+  }
+
+  const inicia = dias(20);
+  const evento = await prisma.event.create({
+    data: {
+      organizationId,
+      venueId: foro.id,
+      title: 'Gala en el Foro',
+      description:
+        'Una noche de gala con orquesta en vivo. Elige tu zona en el mapa del recinto y, si quieres, tus asientos.',
+      slug: 'gala-en-el-foro-de-prueba',
+      category: 'MUSIC',
+      startsAt: inicia,
+      timezone: 'America/Mexico_City',
+      status: EventStatus.SCHEDULED,
+      publishedAt: new Date(),
+      totalCapacity: total,
+      minPrice: Math.min(...ZONAS_DE_MAPA.map((z) => z.precio)),
+      maxPrice: Math.max(...ZONAS_DE_MAPA.map((z) => z.precio)),
+      currency: Currency.MXN,
+      image: EVENT_STOCK_IMAGES.MUSIC,
+      bannerImage: EVENT_STOCK_IMAGES.MUSIC,
+      metadata: {
+        posterAspect: '3/4',
+        channels: CANALES,
+        channelConfiguredAt: new Date().toISOString(),
+      },
+    },
+  });
+  await prisma.eventSeatMap.create({
+    data: { eventId: evento.id, layoutId: plano.id, snapshotData: snapshot as object },
+  });
+
+  const ofertas: Record<string, { id: string; nombre: string }> = {};
+  for (const z of ZONAS_DE_MAPA) {
+    const asientos = asientosDeZona(z);
+    const cantidad = z.pista ? z.pista.aforo : asientos.length;
+    const oferta = await prisma.offer.create({
+      data: {
+        eventId: evento.id,
+        name: z.nombre,
+        zone: z.slug,
+        basePrice: z.precio,
+        totalQuantity: cantidad,
+        remainingQuantity: cantidad,
+        soldQuantity: 0,
+        startDate: new Date(),
+        endDate: inicia,
+        isAvailable: true,
+      },
+    });
+    ofertas[z.slug] = { id: oferta.id, nombre: z.nombre };
+    if (z.pista) {
+      await prisma.ticket.createMany({
+        data: Array.from({ length: cantidad }, (_, i) => ({
+          code: `CI-MAPA-${z.slug.toUpperCase()}-${String(i + 1).padStart(3, '0')}`,
+          eventId: evento.id,
+          offerId: oferta.id,
+          status: TicketStatus.AVAILABLE,
+          seatNumber: String(i + 1),
+          row: z.slug.toUpperCase(),
+          section: z.nombre,
+        })),
+      });
+    } else {
+      await prisma.ticket.createMany({
+        data: asientos.map((a) => ({
+          code: a.codigo,
+          eventId: evento.id,
+          offerId: oferta.id,
+          status: TicketStatus.AVAILABLE,
+          seatId: a.id,
+          seatNumber: String(a.numero),
+          row: a.fila,
+          section: z.nombre,
+        })),
+      });
+    }
+  }
+  return { evento, ofertas };
 }
 
 async function main() {
@@ -544,6 +823,163 @@ async function main() {
     });
   }
 
+  // Evento con mapa de asientos (el comprador ve el plano del recinto) y sus ventas: platea con asientos vendidos y
+  // apartados, VIP con dos vendidos, balcón AGOTADO y pista libre. Los demás eventos no tienen mapa.
+  const mapa = await crearEventoConMapa(org.id);
+  const ventasDelMapa: Array<{
+    zona: string;
+    n: number;
+    nombre: string;
+    alias: string;
+    canal: SalesChannel;
+    hace: number;
+    cobro?: PaymentMethod;
+  }> = [
+    {
+      zona: 'platea',
+      n: 2,
+      nombre: 'Renata Pruebas',
+      alias: 'renata.pruebas',
+      canal: SalesChannel.TAQUILLA,
+      hace: 1,
+      cobro: PaymentMethod.CASH,
+    },
+    {
+      zona: 'platea',
+      n: 4,
+      nombre: 'Hugo Pruebas',
+      alias: 'hugo.pruebas',
+      canal: SalesChannel.WEB,
+      hace: 1,
+    },
+    {
+      zona: 'vip',
+      n: 2,
+      nombre: 'Iván Pruebas',
+      alias: 'ivan.pruebas',
+      canal: SalesChannel.WEB,
+      hace: 2,
+    },
+    // Tres grupos se llevan el balcón completo (16 + 16 + 16 = 48): la zona queda agotada.
+    {
+      zona: 'balcon',
+      n: 16,
+      nombre: 'Grupo Muestra Uno',
+      alias: 'grupo1',
+      canal: SalesChannel.WEB,
+      hace: 6,
+    },
+    {
+      zona: 'balcon',
+      n: 16,
+      nombre: 'Grupo Muestra Dos',
+      alias: 'grupo2',
+      canal: SalesChannel.WEB,
+      hace: 5,
+    },
+    {
+      zona: 'balcon',
+      n: 16,
+      nombre: 'Grupo Muestra Tres',
+      alias: 'grupo3',
+      canal: SalesChannel.WEB,
+      hace: 4,
+    },
+  ];
+  let n = i + 3;
+  for (const v of ventasDelMapa) {
+    const zona = ZONAS_DE_MAPA.find((z) => z.slug === v.zona);
+    if (!zona) throw new Error(`Zona de mapa desconocida: ${v.zona}`);
+    await vender({
+      publicId: `CI-ORD-${String(n++).padStart(4, '0')}`,
+      organizationId: org.id,
+      eventId: mapa.evento.id,
+      ofertaId: mapa.ofertas[v.zona].id,
+      precio: zona.precio,
+      cantidad: v.n,
+      userId: v.canal === SalesChannel.TAQUILLA ? cajero.id : admin.id,
+      nombre: v.nombre,
+      correo: `${v.alias}@${DOMINIO}`,
+      canal: v.canal,
+      hace: v.hace,
+      cobro: v.cobro,
+    });
+  }
+  // El balcón queda con 0 disponibles pero la oferta SIGUE `isAvailable` (como en producción: el API no la apaga al
+  // agotarse, y la ficha pública solo manda ofertas disponibles). Así la app lo pinta «Agotada».
+  // Dos asientos de la platea apartados por alguien que está pagando (el mapa los pinta como «apartado»).
+  const apartados = await prisma.ticket.findMany({
+    where: { offerId: mapa.ofertas.platea.id, status: TicketStatus.AVAILABLE, row: 'C' },
+    orderBy: { code: 'asc' },
+    take: 2,
+    select: { id: true },
+  });
+  await prisma.ticket.updateMany({
+    where: { id: { in: apartados.map((t) => t.id) } },
+    data: { status: TicketStatus.HELD },
+  });
+  await prisma.offer.update({
+    where: { id: mapa.ofertas.platea.id },
+    data: {
+      holdQuantity: { increment: apartados.length },
+      remainingQuantity: { decrement: apartados.length },
+    },
+  });
+
+  // Gente de la puerta y de «Entregar» en la función de hoy: todos con el apellido «Pruebas», así una sola búsqueda
+  // («pruebas») los trae. Uno ya entró, uno trae nota de la puerta (credencial) y uno ya se entregó en taquilla.
+  const gentePuerta: Array<{
+    zona: string;
+    precio: number;
+    nombre: string;
+    alias: string;
+    n: number;
+    hora: number;
+    tipo?: { nombre: string; nota: string };
+  }> = [
+    { zona: 'general', precio: 500, nombre: 'Valentina Pruebas', alias: 'valentina.pruebas', n: 2, hora: 12 },
+    { zona: 'vip', precio: 900, nombre: 'Mauricio Pruebas', alias: 'mauricio.pruebas', n: 1, hora: 13 },
+    {
+      zona: 'general',
+      precio: 500,
+      nombre: 'Sofía Pruebas',
+      alias: 'sofia.pruebas',
+      n: 1,
+      hora: 14,
+      tipo: { nombre: 'Adulto mayor', nota: 'Pedir credencial INAPAM vigente' },
+    },
+    { zona: 'general', precio: 500, nombre: 'Tomás Pruebas', alias: 'tomas.pruebas', n: 1, hora: 15 },
+  ];
+  const ordenesPuerta: Record<string, { ordenId: string; boletos: string[] }> = {};
+  for (const g of gentePuerta) {
+    const r = await vender({
+      publicId: `CI-ORD-${String(n++).padStart(4, '0')}`,
+      organizationId: org.id,
+      eventId: hoy.evento.id,
+      ofertaId: hoy.ofertas[g.zona].id,
+      precio: g.precio,
+      cantidad: g.n,
+      userId: admin.id,
+      nombre: g.nombre,
+      correo: `${g.alias}@${DOMINIO}`,
+      canal: SalesChannel.WEB,
+      hace: 0,
+      hora: g.hora,
+      tipo: g.tipo,
+    });
+    ordenesPuerta[g.alias] = { ordenId: r.orden.id, boletos: r.boletos };
+  }
+  // Mauricio ya pasó por la puerta (el boleto sale «ya entró»).
+  await prisma.ticket.updateMany({
+    where: { id: { in: ordenesPuerta['mauricio.pruebas'].boletos } },
+    data: { status: TicketStatus.USED, usedAt: enHoras(-0.1), checkedInAt: enHoras(-0.1) },
+  });
+  // La orden de Tomás ya se entregó en la taquilla («Entregada»): así «Entregar» enseña los dos estados.
+  await prisma.order.update({
+    where: { id: ordenesPuerta['tomas.pruebas'].ordenId },
+    data: { posOps: { pickedUpAt: enHoras(-0.5).toISOString(), pickedUpBy: cajero.id } },
+  });
+
   // El promotor ve dos eventos suyos (acceso de «promoter/events»).
   for (const e of [concierto, indie]) {
     await prisma.eventPromoterAccess.create({
@@ -554,8 +990,10 @@ async function main() {
   const eventos = await prisma.event.count();
   const ordenes = await prisma.order.count();
   const boletos = await prisma.ticket.count({ where: { status: TicketStatus.SOLD } });
+  const conMapa = await prisma.eventSeatMap.count();
+  const asientos = await prisma.seat.count();
   console.log(
-    `seed-ci listo: ${eventos} eventos, ${ordenes} órdenes, ${boletos} boletos vendidos.`
+    `seed-ci listo: ${eventos} eventos (${conMapa} con mapa, ${asientos} asientos), ${ordenes} órdenes, ${boletos} boletos vendidos.`
   );
 }
 

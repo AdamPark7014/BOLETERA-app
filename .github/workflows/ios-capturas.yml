@@ -10,8 +10,15 @@ name: iOS · capturas del simulador (capataz)
 #      obviamente falsos, sin contraseñas escritas) y `apps/api` compilado en http://localhost:4001 (la dirección que
 #      la app trae de fábrica). Así la app habla con el servidor de verdad, sin pantallas inventadas.
 #   3. Una prueba de UI entra con cada cuenta de prueba (comprador, admin, promotor, taquilla y scanner, correos
-#      @ci.example.com) y recorre las pantallas principales de su perfil. NO compra, NO cobra, NO registra cuentas: solo navega y abre
-#      y cancela hojas. En la puerta usa el modo de pruebas sin cámara (`demo:pase|rechazo|aviso`, solo en DEBUG).
+#      @ci.example.com) y recorre las pantallas principales de su perfil. NO compra, NO registra cuentas, NO entrega
+#      boletos, NO cierra turno ni caja, NO admite a nadie en la puerta: solo navega y abre y cancela hojas. La ÚNICA
+#      escritura de negocio es UNA venta completa en efectivo en la taquilla, en la base desechable del runner, en la
+#      primera variante de cada grupo (`BT_VENTA_UNICA=1`), para ver la pantalla de éxito del cobro. En la puerta usa el
+#      modo de pruebas sin cámara (`demo:pase|rechazo|aviso|sinred`, solo en DEBUG). La siembra trae además un evento CON
+#      mapa del recinto («Gala en el Foro»: zonas, una agotada, asientos), uno sin mapa, órdenes por entregar y
+#      compradores que la puerta puede buscar («pruebas»): `api-ci.sh verificar` comprueba que esos datos existan.
+#      Cada captura se guarda solo si antes aparece un elemento propio de su pantalla; lo omitido queda anotado en
+#      `resumen-<perfil>-<variante>.txt` y el árbol de accesibilidad en `debug/` (se suben con el artefacto).
 #   4. Repite en iPhone 16 Pro vertical y horizontal, con letra grande, en iPad (11" o 13") vertical y horizontal, y
 #      el admin en modo oscuro.
 #   5. Sube las capturas como artefacto (`ios-capturas-boletera`), con nombres `perfil-pantalla-variante.png`.

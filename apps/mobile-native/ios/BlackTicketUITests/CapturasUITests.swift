@@ -14,16 +14,25 @@ import XCTest
 ///   BT_VARIANTE      sufijo del nombre de cada captura, p. ej. `iphone16pro-vertical`
 ///   BT_ORIENTACION   `horizontal` para el teléfono o la tableta acostados
 ///   BT_LETRA_GRANDE  `1` para lanzar la app con la letra grande de accesibilidad
+///   BT_VENTA_UNICA   `1` solo en la primera variante de cada grupo: permite UNA venta en efectivo (ver abajo)
 ///
 /// Cada captura se llama `<perfil>-<pantalla>-<variante>.png`. Las cuentas son `<rol>@<BT_DOMINIO>`.
 ///
-/// REGLAS (de Adam): NO compra, NO cobra, NO registra cuentas, NO entrega boletos, NO cierra turno, NO transfiere ni
-/// revende, NO admite a nadie en la puerta. Solo navega, abre hojas y las cancela. La única escritura es la que hace
-/// la propia app al navegar: iniciar sesión y abrir la caja de la taquilla con fondo $0 (base desechable del runner).
-/// `tocar` se niega a pulsar cualquier botón cuya etiqueta suene a una de esas acciones (`Self.prohibidos`).
+/// REGLAS (de Adam): NO compra, NO cobra con tarjeta, NO registra cuentas, NO entrega boletos, NO cierra turno ni caja,
+/// NO transfiere ni revende, NO admite a nadie en la puerta. Solo navega, abre hojas y las cancela. Las únicas
+/// escrituras son las que hace la propia app al navegar (iniciar sesión, abrir la caja de la taquilla con fondo $0) y,
+/// con `BT_VENTA_UNICA=1`, UNA venta completa en efectivo en la base desechable del runner para ver la pantalla de éxito.
+/// `tocar` se niega a pulsar cualquier botón cuya etiqueta suene a una de esas acciones (`Self.prohibidos`); las pocas
+/// hojas que se abren con botones así de peligrosos («Entregar boletos», «Cerrar caja», «Retirar efectivo…») pasan por
+/// `abrirHojaProtegida`, que solo pulsa el botón de la pantalla y NUNCA el que confirma dentro de la hoja.
 ///
-/// Todo es TOLERANTE: si algo no aparece se anota en `resumen-<perfil>-<variante>.txt` (con el árbol de accesibilidad
-/// en `debug/`) y el recorrido sigue. Solo falla si la app no arranca o si no se puede entrar con la cuenta.
+/// CADA CAPTURA SALE DE LA PANTALLA QUE DICE SU NOMBRE: antes de capturar se espera un elemento propio de esa pantalla
+/// (`capturarPantalla`). Si no aparece, no se guarda nada con ese nombre (así no se repiten ni se cruzan capturas) y se
+/// anota en `resumen-<perfil>-<variante>.txt` con el árbol de accesibilidad en `debug/`. Las hojas se cierran (y se
+/// comprueba que se cerraron) antes de cambiar de pestaña.
+///
+/// Todo es TOLERANTE: si algo no aparece se anota y el recorrido sigue. Solo falla si la app no arranca o si no se puede
+/// entrar con la cuenta.
 @MainActor
 final class CapturasUITests: XCTestCase {
 
@@ -35,6 +44,9 @@ final class CapturasUITests: XCTestCase {
     private var capturadas: [String] = []
     private var omitidas: [String] = []
     private var pasosDeDepuracion = 0
+    /// Lo que tenía la pantalla en la última captura: sirve para no guardar dos veces lo mismo («abajo» = «arriba»).
+    private var ultimaPantalla: Data?
+    private var ventasHechas = 0
 
     private static let entorno = ProcessInfo.processInfo.environment
 
@@ -46,12 +58,13 @@ final class CapturasUITests: XCTestCase {
     private let variante: String = CapturasUITests.entorno["BT_VARIANTE"] ?? "iphone-vertical"
     private let horizontal: Bool = CapturasUITests.entorno["BT_ORIENTACION"] == "horizontal"
     private let letraGrande: Bool = CapturasUITests.entorno["BT_LETRA_GRANDE"] == "1"
+    private let ventaUnica: Bool = CapturasUITests.entorno["BT_VENTA_UNICA"] == "1"
 
-    /// Etiquetas que NUNCA se pulsan (guarda de las reglas de arriba). Todo en minúsculas, sin acentos.
+    /// Etiquetas que NUNCA se pulsan con `tocar` (guarda de las reglas de arriba). Todo en minúsculas, sin acentos.
     private static let prohibidos = [
-        "confirmar", "eliminar", "entregar boletos", "entregar boleto", "cerrar turno", "pagar", "comprar",
+        "confirmar", "eliminar", "entregar boletos", "entregar boleto", "cerrar turno", "cerrar caja", "pagar", "comprar",
         "transferir", "revender", "publicar", "reembols", "admitir", "registrar cobro", "cobro confirmado",
-        "crear cuenta", "enviar", "borrar", "cancelar compra"
+        "registrar retiro", "dejar pasar", "registrar salida", "crear cuenta", "enviar", "borrar", "cancelar compra"
     ]
 
     /// Botones que aceptan un permiso del sistema (español de México e inglés).
@@ -83,8 +96,8 @@ final class CapturasUITests: XCTestCase {
 
     // MARK: - Pruebas (una por perfil; el flujo elige cuáles correr con -only-testing)
 
-    /// Antes de entrar: Entrar vacío, con errores de campo, con teclado, «¿Olvidaste…?» y Crear cuenta paso 1.
-    /// No escribe credenciales ni crea nada: son validaciones del propio teléfono.
+    /// Antes de entrar: Entrar vacío, con errores de campo, con teclado, «¿Olvidaste…?» y Crear cuenta paso 1 y 2.
+    /// No crea nada: los pasos del registro se validan en el propio teléfono y «Crear cuenta» NUNCA se pulsa.
     func testAuth() throws {
         lanzar("auth")
         guard buscar([app.textFields.firstMatch], timeout: 40) != nil else {
@@ -94,55 +107,140 @@ final class CapturasUITests: XCTestCase {
         }
         capturar("entrar-vacio")
 
-        // «Entrar» con los dos campos vacíos: errores por campo (sin red).
-        if tocarTexto("Entrar", exacto: true) {
-            capturar("entrar-errores")
+        // «Entrar» con los dos campos vacíos: errores por campo (sin red). Con letra grande el botón queda abajo: se
+        // busca con scroll y, después de tocarlo, se vuelve arriba para que los errores salgan en la captura.
+        if tocarIdOTexto("auth-entrar-boton", "Entrar", exacto: true) {
+            if esperarErroresDeCampo() {
+                subirAlInicio(3)
+                capturar("entrar-errores")
+            } else {
+                omitir("entrar-errores: tras tocar «Entrar» no apareció ningún error de campo")
+                volcar("sin-errores-entrar")
+            }
         } else {
             omitir("entrar-errores: no se encontró el botón Entrar")
+            volcar("sin-boton-entrar")
         }
 
         // Teclado abierto en el correo.
+        subirAlInicio(3)
         let correo = app.textFields.firstMatch
         if correo.exists {
             tocar(correo)
             pausa(1.2)
-            capturar("entrar-teclado")
+            if app.keyboards.count > 0 {
+                capturar("entrar-teclado")
+            } else {
+                omitir("entrar-teclado: el teclado no se abrió")
+            }
             cerrarTeclado()
         }
 
         // «¿Olvidaste tu contraseña?» con el correo vacío: solo avisa que falta el correo.
-        if tocarTexto("Olvidaste") {
-            capturar("entrar-olvide-aviso")
+        if tocarIdOTexto("auth-entrar-olvide", "Olvidaste") {
+            if buscar([porEtiqueta("Escribe tu correo")], timeout: 4) != nil {
+                capturar("entrar-olvide-aviso")
+            } else {
+                omitir("entrar-olvide-aviso: no apareció el texto de apoyo «Escribe tu correo…»")
+            }
         } else {
             omitir("entrar-olvide-aviso: no se encontró «¿Olvidaste tu contraseña?»")
         }
 
-        // Crear cuenta, paso 1 vacío. No se llena ni se envía nada.
-        if tocarTexto("Crea tu cuenta") {
-            pausa(1.2)
-            capturar("crear-cuenta-paso1")
-            if tocarTexto("Continuar", exacto: true) {
+        crearCuentaPasos()
+    }
+
+    /// Crear cuenta: paso 1 vacío, con errores, lleno de datos FALSOS, paso 2 y su error de contraseña corta.
+    /// El botón «Crear cuenta» no se toca nunca (ni existe un camino para hacerlo en este archivo).
+    private func crearCuentaPasos() {
+        subirAlInicio(3)
+        guard tocarIdOTexto("auth-entrar-crear-cuenta", "Crea tu cuenta") else {
+            omitir("crear-cuenta-paso1: no se encontró el enlace «Crea tu cuenta» ni con scroll")
+            volcar("sin-enlace-crear-cuenta")
+            return
+        }
+        // Solo se guarda si de verdad es el registro (si fuera Entrar, saldría con el nombre de otra pantalla).
+        let encabezadoPaso1 = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Paso 1 de 2")).firstMatch
+        let continuar = porId("auth-registro-continuar")
+        guard buscar([encabezadoPaso1, continuar], timeout: 12) != nil else {
+            omitir("crear-cuenta-paso1: tocar «Crea tu cuenta» no abrió el registro (sigue Entrar)")
+            volcar("sin-registro")
+            return
+        }
+        pausa(1)
+        capturar("crear-cuenta-paso1")
+
+        // «Continuar» vacío: un error por campo.
+        if tocarIdOTexto("auth-registro-continuar", "Continuar", exacto: true) {
+            if esperarErroresDeCampo() {
+                subirAlInicio(3)
                 capturar("crear-cuenta-paso1-errores")
+            } else {
+                omitir("crear-cuenta-paso1-errores: no aparecieron errores tras «Continuar»")
+                volcar("sin-errores-registro")
             }
-        } else {
-            omitir("crear-cuenta: no se encontró «Crea tu cuenta»")
+        }
+
+        // Datos falsos de prueba (nada se envía: el paso 1 solo valida en el teléfono).
+        subirAlInicio(3)
+        let nombre = app.textFields.element(boundBy: 0)
+        let apellido = app.textFields.element(boundBy: 1)
+        let correo = campoConMarcador("tucorreo@ejemplo.com", respaldo: 2)
+        let celular = campoConMarcador("222 123 4567", respaldo: 3)
+        let lleno = llenar(nombre, "Prueba")
+            && llenar(apellido, "Muestra")
+            && llenar(correo, "registro-prueba@ci.example.com")
+            && llenar(celular, "2221234567")
+        if !lleno {
+            omitir("crear-cuenta-paso2: no se pudieron llenar los cuatro campos del paso 1")
+            volcar("sin-llenar-registro")
+            return
+        }
+        subirAlInicio(3)
+        capturar("crear-cuenta-paso1-lleno")
+        guard tocarIdOTexto("auth-registro-continuar", "Continuar", exacto: true) else {
+            omitir("crear-cuenta-paso2: no se pudo pulsar «Continuar» con el paso 1 lleno")
+            return
+        }
+        let encabezadoPaso2 = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Paso 2 de 2")).firstMatch
+        guard buscar([encabezadoPaso2, app.secureTextFields.firstMatch], timeout: 12) != nil else {
+            omitir("crear-cuenta-paso2: no se llegó al paso 2 (¿falló la validación del paso 1?)")
+            volcar("sin-paso2")
+            return
+        }
+        pausa(1)
+        capturar("crear-cuenta-paso2")
+
+        // Contraseña corta de mentira + salir del campo: el error sale al perder el foco. No se pulsa «Crear cuenta».
+        let clave = app.secureTextFields.firstMatch
+        if clave.exists, llenar(clave, "corta") {
+            if esperarErroresDeCampo(segundos: 4) {
+                capturar("crear-cuenta-paso2-errores")
+            } else {
+                omitir("crear-cuenta-paso2-errores: no apareció el error de la contraseña corta")
+                volcar("sin-error-clave")
+            }
         }
     }
 
     func testComprador() throws {
         guard iniciar(rol: "comprador") else { return }
         capturar("inicio")
-        desplazar(2)
+        desplazar(1)
         capturar("inicio-desplazado")
-        let pasos = irAlFinal(maximo: 6)
-        capturar("inicio-final", nota: "\(pasos) gestos hasta el final")
+        capturarAlFinal("inicio-final", maximo: 8)
         subirAlInicio()
 
-        // Ficha de un evento (el primero de la lista que se encuentre) y sus zonas.
+        // Evento SIN mapa (Concierto de Prueba): su ficha y su lista de zonas con el aviso de «sin mapa».
         if abrirEvento(["Concierto de Prueba", "Noche Indie", "Función de hoy", "Stand-up", "Festival de Verano"]) {
             capturar("evento")
-            _ = irAlFinal(maximo: 10)
-            capturar("evento-zonas")
+            let aviso = porEtiqueta("no tiene mapa")
+            if desplazarHasta(aviso, maximo: 8) {
+                capturar("evento-sin-mapa")
+            } else {
+                omitir("evento-sin-mapa: no apareció el aviso «Este recinto no tiene mapa»")
+            }
+            capturarAlFinal("evento-zonas", maximo: 10)
             volver()
         } else {
             omitir("evento: no se abrió ninguna ficha desde Inicio")
@@ -151,8 +249,7 @@ final class CapturasUITests: XCTestCase {
 
         if irAPestana("Buscar") {
             capturar("buscar")
-            let campo = campoDeBusqueda()
-            if let campo, campo.exists {
+            if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)
                 pausa(1.2)
                 capturar("buscar-teclado")
@@ -160,6 +257,19 @@ final class CapturasUITests: XCTestCase {
                 pausa(3.5)
                 capturar("buscar-resultados")
                 cerrarTeclado()
+                // Evento CON mapa: se busca por nombre y se abre su ficha.
+                if buscarEnComprador("gala") {
+                    if tocarTexto("Gala en el Foro", espera: 8) {
+                        pausa(2.5)
+                        flujoDelMapa()
+                        volver()
+                    } else {
+                        omitir("mapa: la búsqueda «gala» no mostró «Gala en el Foro»")
+                        volcar("sin-gala")
+                    }
+                } else {
+                    omitir("mapa: no se pudo escribir «gala» en el buscador")
+                }
             } else {
                 omitir("buscar-teclado: no se encontró el campo de búsqueda")
             }
@@ -167,15 +277,15 @@ final class CapturasUITests: XCTestCase {
             omitir("buscar: no se encontró la pestaña Buscar")
         }
 
+        cerrarHojasAbiertas()
         if irAPestana("Boletos") {
             capturar("boletos")
-            if abrirPrimerBoleto() {
+            if abrirBoleto(["Concierto de Prueba", "Noche Indie"]) {
                 capturar("boleto-qr")
-                _ = irAlFinal(maximo: 3)
-                capturar("boleto-acciones")
+                capturarAlFinal("boleto-acciones", maximo: 4)
                 volver()
             } else {
-                omitir("boleto-qr: no se abrió ningún boleto (¿la cuenta no tiene?)")
+                omitir("boleto-qr: no se abrió el detalle de ningún boleto (se quedó en la lista)")
                 volcar("sin-boleto")
             }
         } else {
@@ -188,28 +298,31 @@ final class CapturasUITests: XCTestCase {
     func testAdmin() throws {
         guard iniciar(rol: "admin") else { return }
         capturar("hoy")
-        desplazar(2)
+        desplazar(1)
         capturar("hoy-desplazado")
-        _ = irAlFinal(maximo: 5)
-        capturar("hoy-final")
+        capturarAlFinal("hoy-final", maximo: 8)
         subirAlInicio()
 
         if irAPestana("Eventos") {
             capturar("eventos")
-            let candidatos = ["Concierto de Prueba", "Noche Indie", "Función de hoy", "Festival de Verano"]
+            let candidatos = ["Gala en el Foro", "Concierto de Prueba", "Noche Indie", "Función de hoy", "Festival de Verano"]
             if abrirFichaDeEvento(candidatos) {
                 capturar("evento-detalle")
-                _ = irAlFinal(maximo: 8)
-                capturar("evento-detalle-zonas")
+                // Cada chip lleva a su sección: se captura SOLO si el chip quedó marcado y su sección a la vista.
+                seccionDeFicha("zonas", chip: "Zonas", titulos: ["Todas las zonas", "Zonas"], captura: "evento-detalle-zonas")
+                seccionDeFicha("dias", chip: "Días", titulos: ["Ventas por día"], captura: "evento-detalle-dias")
+                seccionDeFicha("dinero", chip: "Dinero", titulos: ["Dinero del evento"], captura: "evento-detalle-dinero")
+                capturarAlFinal("evento-detalle-abajo", maximo: 8)
                 cerrarFichaDeEvento()
             } else {
-                omitir("evento-detalle: no se abrió la ficha de ningún evento (la lista seguía en movimiento o no hay eventos)")
+                omitir("evento-detalle: no se abrió la ficha de ningún evento")
                 volcar("sin-evento")
             }
         } else {
             omitir("eventos: no se encontró la pestaña Eventos")
         }
 
+        cerrarHojasAbiertas()
         if irAPestana("Órdenes") || irAPestana("Ordenes") {
             capturar("ordenes")
             if let campo = campoDeBusqueda(), campo.exists {
@@ -221,9 +334,17 @@ final class CapturasUITests: XCTestCase {
                 cerrarTeclado()
                 capturar("ordenes-resultados")
                 if tocarTexto("CI-ORD-0001") || tocarTexto("Comprador de Prueba") {
-                    pausa(2.5)
-                    capturar("orden-detalle")
-                    cerrarHoja()
+                    let acciones = NSPredicate(format: "identifier BEGINSWITH %@", "admin-orden-accion-")
+                    let hojaDeOrden = app.descendants(matching: .any).matching(acciones).firstMatch
+                    if buscar([hojaDeOrden, botonPorEtiqueta("Cerrar")], timeout: 10) != nil {
+                        pausa(1.5)
+                        capturar("orden-detalle")
+                    } else {
+                        omitir("orden-detalle: al tocar la orden no se abrió su detalle")
+                        volcar("sin-orden")
+                    }
+                    // La hoja se cierra y se COMPRUEBA antes de cambiar de pestaña (si no, tapaba el resto del recorrido).
+                    cerrarHojasAbiertas()
                 } else {
                     omitir("orden-detalle: no apareció la orden CI-ORD-0001 ni su comprador")
                     volcar("sin-orden")
@@ -262,7 +383,7 @@ final class CapturasUITests: XCTestCase {
                 capturar("abrir-caja-500")
                 _ = tocarTexto("$0", exacto: true)
             }
-            if tocarTexto("Abrir caja", exacto: true) {
+            if tocarIdOTexto("taquilla.abrir-caja.abrir", "Abrir caja", exacto: true) {
                 pausa(4)
             } else {
                 omitir("abrir-caja: no se encontró el botón «Abrir caja»")
@@ -277,7 +398,7 @@ final class CapturasUITests: XCTestCase {
         let retomar = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Retomaste el turno")).firstMatch
         if retomar.waitForExistence(timeout: 5) {
             capturar("retomar-turno")
-            if !tocarTexto("Seguir con este turno", exacto: true) {
+            if !tocarIdOTexto("taquilla.retomado.seguir", "Seguir con este turno", exacto: true) {
                 omitir("retomar-turno: no se encontró «Seguir con este turno»")
                 volcar("sin-seguir-turno")
             }
@@ -289,51 +410,55 @@ final class CapturasUITests: XCTestCase {
         if tocarTextoConDesplazamiento("Quedan", intentos: 3) {
             pausa(1.5)
             capturar("vender-zona")
-            _ = irAlFinal(maximo: 12)
-            capturar("vender-cantidad-cobro")
+            capturarAlFinal("vender-cantidad-cobro", maximo: 12)
 
-            // Hoja de cobro en efectivo: se mira y se CANCELA. Nunca se confirma. Solo se captura si de verdad
-            // apareció la hoja («Total a cobrar»); si el botón queda tapado por la barra, se anota.
-            if tocarTexto("Cobrar $"), hojaDeCobroVisible() {
+            // Efectivo: se mira, se prueba «Otro monto» (teclado) y se CANCELA. Nunca se confirma aquí.
+            if abrirHojaDeCobro(metodo: "Efectivo") {
                 capturar("cobro-efectivo-hoja")
-                if !tocarTexto("Cancelar", exacto: true) { cerrarHoja() }
-                pausa(1)
+                if tocarTexto("Otro monto", exacto: true, espera: 3) {
+                    pausa(0.8)
+                    capturar("cobro-otro-monto")
+                    _ = tocarTexto("Exacto", exacto: true, espera: 3)
+                }
+                cancelarHojaDeCobro()
             } else {
-                omitir("cobro-efectivo-hoja: no se abrió la hoja de cobro (el botón «Cobrar $…» queda tapado por la barra o no respondió)")
+                omitir("cobro-efectivo-hoja: no se abrió la hoja de cobro (el botón «Cobrar $…» no se pudo pulsar)")
                 volcar("sin-cobro-efectivo")
             }
-            // Y la de tarjeta.
-            if irAPestana("Vender"), tocarTexto("Tarjeta", exacto: true) {
-                pausa(0.8)
-                if tocarTexto("Cobrar $"), hojaDeCobroVisible() {
-                    capturar("cobro-tarjeta-hoja")
-                    if !tocarTexto("Cancelar", exacto: true) { cerrarHoja() }
-                    pausa(1)
-                } else {
-                    omitir("cobro-tarjeta-hoja: no se abrió la hoja de cobro con Tarjeta elegida")
-                    volcar("sin-cobro-tarjeta")
-                }
+            // Tarjeta.
+            if abrirHojaDeCobro(metodo: "Tarjeta") {
+                capturar("cobro-tarjeta-hoja")
+                cancelarHojaDeCobro()
             } else {
-                omitir("cobro-tarjeta-hoja: no se encontró el método Tarjeta en Vender")
-                volcar("sin-metodo-tarjeta")
+                omitir("cobro-tarjeta-hoja: no se abrió la hoja de cobro con Tarjeta elegida")
+                volcar("sin-cobro-tarjeta")
             }
+            // Mixto (efectivo + tarjeta).
+            if abrirHojaDeCobro(metodo: "Mixto") {
+                capturar("cobro-mixto-hoja")
+                cancelarHojaDeCobro()
+            } else {
+                omitir("cobro-mixto-hoja: no se abrió la hoja de cobro con Mixto elegido")
+            }
+            // La ÚNICA venta completa (solo con BT_VENTA_UNICA=1, en efectivo, base desechable del runner).
+            ventaCompletaEnEfectivo()
         } else {
             omitir("vender-zona: no se encontró ninguna zona con lugares libres")
             volcar("sin-zona")
         }
 
+        cerrarHojasAbiertas()
         if irAPestana("Entregar") {
             capturar("entregar")
             if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)
                 pausa(1.2)
-                escribir(campo, Self.correo("comprador"))
+                escribir(campo, "pruebas")
                 capturar("entregar-teclado")
                 cerrarTeclado()
-                // La lupa o «Buscar» solo CONSULTA órdenes; «Entregar boletos» no se toca.
+                // La lupa o «Buscar» solo CONSULTA órdenes.
                 _ = tocarTexto("Buscar", exacto: true)
-                pausa(3.5)
-                capturar("entregar-resultados")
+                entregarMostrarResultados()
             } else {
                 omitir("entregar-teclado: no se encontró el campo de búsqueda")
             }
@@ -341,11 +466,30 @@ final class CapturasUITests: XCTestCase {
             omitir("entregar: no se encontró la pestaña Entregar")
         }
 
+        cerrarHojasAbiertas()
         if irAPestana("Corte") {
             pausa(1.5)
-            capturar("corte")
-            _ = irAlFinal(maximo: 5)
-            capturar("corte-abajo")
+            if buscar([porEtiqueta("Efectivo que debe haber"), porEtiqueta("Caja cerrada")], timeout: 10) != nil {
+                capturar("corte")
+            } else {
+                omitir("corte: no apareció la pantalla del corte")
+                volcar("sin-corte")
+            }
+            capturarAlFinal("corte-abajo", maximo: 6)
+            subirAlInicio()
+            // Retirar efectivo y Cerrar caja: SOLO se abre la hoja y se cancela.
+            if abrirHojaProtegida(boton: "Retirar efectivo de la caja", titulo: "RETIRAR EFECTIVO") {
+                capturar("corte-retirar-hoja")
+                cancelarHoja("Cancelar")
+            } else {
+                omitir("corte-retirar-hoja: no se abrió la hoja «Retirar efectivo»")
+            }
+            if abrirHojaProtegida(boton: "Cerrar caja", titulo: "CERRAR CAJA") {
+                capturar("corte-cerrar-caja-hoja")
+                cancelarHoja("Cancelar")
+            } else {
+                omitir("corte-cerrar-caja-hoja: no se abrió la hoja «Cerrar caja»")
+            }
         } else {
             omitir("corte: no se encontró la pestaña Corte")
         }
@@ -355,6 +499,14 @@ final class CapturasUITests: XCTestCase {
 
     func testPuerta() throws {
         guard iniciar(rol: "scanner") else { return }
+
+        // La app recuerda la función elegida: si ya hay una, se pide cambiarla para ver la lista de funciones.
+        guard prepararListaDeFunciones() else {
+            omitir("elegir-funcion: no apareció la lista de funciones ni el escáner")
+            volcar("sin-lista-funciones")
+            perfilYCierreDeSesion()
+            return
+        }
         capturar("elegir-funcion")
 
         guard tocarTexto("Función de hoy") else {
@@ -364,7 +516,12 @@ final class CapturasUITests: XCTestCase {
             return
         }
         // Espera al escáner (en el simulador no hay cámara: la app lo explica en pantalla).
-        _ = buscar([app.staticTexts["Apunta al QR del boleto"], app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apunta al QR")).firstMatch], timeout: 25)
+        guard esperarEscaner(timeout: 25) else {
+            omitir("escanear-entrada: tras elegir la función no apareció el escáner")
+            volcar("sin-escaner")
+            perfilYCierreDeSesion()
+            return
+        }
         pausa(1.5)
         capturar("escanear-entrada")
 
@@ -372,27 +529,57 @@ final class CapturasUITests: XCTestCase {
         // existen y dónde quedan respecto a la barra de pestañas.
         volcar("escanear-arbol")
 
-        // Con letra grande un toque abre la hoja «¿Cambiar de función?»: se descarta («Seguir en esta función»).
-        let seguir = app.buttons["Seguir en esta función"]
-        if seguir.waitForExistence(timeout: 1.5) {
-            tocar(seguir)
-            pausa(1)
+        // Si algo abrió la hoja «¿Cambiar de función?», se descarta («Seguir en esta función»).
+        descartarCambioDeFuncion()
+        // La hoja «¿Cambiar de función?» se captura una vez por variante (si no salió ya al preparar la lista): se abre
+        // desde la franja de función y se cierra con «Seguir en esta función». «Sí, cambiar de función» NO se toca aquí.
+        if !capturadas.contains(where: { $0.contains("escanear-cambiar-funcion-hoja") }) {
+            let barraDeFuncion = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Función:")).firstMatch
+            if barraDeFuncion.exists, tocar(barraDeFuncion), porId("puerta.cambiarFuncion.seguir").waitForExistence(timeout: 8) {
+                pausa(0.8)
+                capturar("escanear-cambiar-funcion-hoja")
+                descartarCambioDeFuncion()
+            } else {
+                omitir("escanear-cambiar-funcion-hoja: no se pudo abrir la hoja desde la franja de función")
+            }
         }
         // Los veredictos se piden desde Escanear: se vuelve a esa pestaña por si algo cambió de pantalla.
         _ = irAPestana("Escanear")
         pausa(1)
-        // Modo de pruebas sin cámara (`#if DEBUG`): pulsación larga sobre «Apunta al QR…» muestra el campo demo.
+        // Modo de pruebas sin cámara (`#if DEBUG`): el campo demo arranca visible con -BT_DEMO_PUERTA_CAMPO.
         veredictoDeDemostracion("demo:pase", captura: "veredicto-pase")
         veredictoDeDemostracion("demo:rechazo", captura: "veredicto-rechazo")
         veredictoDeDemostracion("demo:aviso", captura: "veredicto-aviso")
         veredictoDeDemostracion("demo:sinred", captura: "veredicto-sinred")
 
-        if tocarTexto("Ver los últimos escaneos") {
-            pausa(1.5)
-            capturar("historial-hoja")
-            cerrarHoja()
+        // Modo Salida (el selector Entrada/Salida de la pantalla de escanear).
+        if tocarTexto("Salida", exacto: true, espera: 4) {
+            pausa(1)
+            capturar("escanear-salida")
+            _ = tocarTexto("Entrada", exacto: true, espera: 4)
+            pausa(0.8)
+        } else {
+            omitir("escanear-salida: no se encontró el modo «Salida»")
         }
 
+        // Historial de este equipo (teléfono: hoja; iPad: columna «Esta sesión», ya visible en el escáner).
+        let botonHistorial = botonPorEtiqueta("Ver los últimos escaneos")
+        if botonHistorial.exists {
+            if tocarTexto("Ver los últimos escaneos") {
+                if buscar([porEtiqueta("Últimos escaneos", exacto: true)], timeout: 8) != nil {
+                    pausa(1)
+                    capturar("historial-hoja")
+                } else {
+                    omitir("historial-hoja: no se abrió la hoja «Últimos escaneos»")
+                    volcar("sin-historial")
+                }
+                cerrarHojasAbiertas()
+            }
+        } else {
+            omitir("historial-hoja: este aparato no trae el botón del historial (iPad lo muestra como columna «Esta sesión»)")
+        }
+
+        cerrarHojasAbiertas()
         if irAPestana("En vivo") {
             pausa(2)
             capturar("en-vivo")
@@ -400,19 +587,20 @@ final class CapturasUITests: XCTestCase {
             omitir("en-vivo: no se encontró la pestaña En vivo")
         }
 
+        cerrarHojasAbiertas()
         if irAPestana("Buscar") {
             capturar("buscar")
             if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)
                 pausa(1.2)
-                escribir(campo, "comprador")
+                escribir(campo, "pruebas")
                 pausa(1)
                 capturar("buscar-teclado")
                 cerrarTeclado()
-                // La búsqueda de la puerta es en vivo (escribir ya consulta). Resultados o «Sin resultados»:
-                // JAMÁS se toca «Admitir».
+                // La búsqueda de la puerta es en vivo (escribir ya consulta). JAMÁS se confirma una admisión: solo se
+                // abre la hoja del boleto y se cancela.
                 pausa(3.5)
-                capturar("buscar-resultados")
+                puertaBuscarResultados()
             }
         } else {
             omitir("buscar: no se encontró la pestaña Buscar")
@@ -434,25 +622,517 @@ final class CapturasUITests: XCTestCase {
 
     /// Perfil: arriba, abajo, y la hoja de «Cerrar sesión» (se mira y se CANCELA).
     private func perfilYCierreDeSesion() {
+        cerrarHojasAbiertas()
         guard irAPestana("Perfil") else {
             omitir("perfil: no se encontró la pestaña Perfil")
             volcar("sin-perfil")
             return
         }
         pausa(1)
+        subirAlInicio(2)
         capturar("perfil")
-        _ = irAlFinal(maximo: 6)
-        capturar("perfil-abajo")
-        if tocarTexto("Cerrar sesión") {
+        capturarAlFinal("perfil-abajo", maximo: 8)
+        let cerrarSesion = botonPorEtiqueta("Cerrar sesión", exacto: false)
+        if desplazarHasta(cerrarSesion, maximo: 4), tocar(cerrarSesion) {
+            // La hoja de confirmación trae «Cancelar»: sin ella no se guarda nada con este nombre.
+            if buscar([botonPorEtiqueta("Cancelar")], timeout: 6) != nil {
+                pausa(0.8)
+                capturar("perfil-cerrar-sesion-hoja")
+                cancelarHoja("Cancelar")
+            } else {
+                omitir("perfil-cerrar-sesion-hoja: al tocar «Cerrar sesión» no apareció la hoja de confirmación")
+                volcar("sin-hoja-cerrar-sesion")
+            }
+        } else {
+            omitir("perfil-cerrar-sesion-hoja: no se encontró el botón «Cerrar sesión»")
+        }
+    }
+
+    // MARK: - Comprador: el mapa del recinto
+
+    /// Datos del plano sembrado por `seed-ci.ts` (evento «Gala en el Foro»): coordenadas del mapa de cada zona y las del
+    /// recinto entero, para calcular dónde tocar con la cámara en «Ver todo» (el recinto ocupa el 86 % del marco).
+    private static let recintoAncho = 360.8
+    private static let recintoAlto = 530.0
+    private static let recintoCentroX = 260.0
+    private static let recintoCentroY = 265.0
+
+    private func zonaDelMapa(_ slug: String) -> (x: Double, y: Double) {
+        switch slug {
+        case "vip": return (260, 113)
+        case "platea": return (260, 232)
+        case "balcon": return (260, 366)
+        default: return (260, 485)
+        }
+    }
+
+    private func elementoDelMapa() -> XCUIElement {
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Mapa del recinto")).firstMatch
+    }
+
+    /// Punto de la pantalla donde cae (x, y) del plano con la cámara en «Ver todo».
+    private func puntoDelPlano(_ mapa: XCUIElement, x: Double, y: Double) -> XCUICoordinate {
+        let marco = mapa.frame
+        let ancho = max(Double(marco.width), 1)
+        let alto = max(Double(marco.height), 1)
+        let escala = min(ancho * 0.86 / Self.recintoAncho, alto * 0.86 / Self.recintoAlto)
+        let dx = 0.5 + ((x - Self.recintoCentroX) * escala) / ancho
+        let dy = 0.5 + ((y - Self.recintoCentroY) * escala) / alto
+        return mapa.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: dy))
+    }
+
+    /// Punto a `(dx, dy)` puntos del centro del mapa (para tocar asientos con la cámara ya acercada).
+    private func puntoDesdeElCentro(_ mapa: XCUIElement, dx: Double, dy: Double) -> XCUICoordinate {
+        let marco = mapa.frame
+        let ancho = max(Double(marco.width), 1)
+        let alto = max(Double(marco.height), 1)
+        return mapa.coordinate(withNormalizedOffset: CGVector(dx: 0.5 + dx / ancho, dy: 0.5 + dy / alto))
+    }
+
+    /// Espera a que el mapa deje de ser el esqueleto y esté dibujado (con sus botones de acercar).
+    private func esperarMapaListo(timeout: TimeInterval) -> XCUIElement? {
+        let limite = Date().addingTimeInterval(timeout)
+        while Date() < limite {
+            let mapa = elementoDelMapa()
+            let esqueleto = porEtiqueta("Cargando el mapa del recinto")
+            if mapa.exists && !esqueleto.exists && botonPorEtiqueta("Acercar el mapa").exists { return mapa }
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        return nil
+    }
+
+    /// Lleva el mapa a la vista entero (en dos paneles ya está) con gestos cortos para no pasarse.
+    private func llevarMapaAVista(_ mapa: XCUIElement) -> Bool {
+        for _ in 0..<10 {
+            let marco = mapa.frame
+            let pantalla = app.frame
+            let cabeEntero = marco.minY >= pantalla.minY + 70 && marco.maxY <= pantalla.maxY - 40
+            if cabeEntero && mapa.isHittable { return true }
+            if marco.height > pantalla.height - 120 && mapa.isHittable { return true }
+            if marco.minY < pantalla.minY + 70 {
+                deslizarAbajo(0.18)
+            } else {
+                deslizarArriba(0.30)
+            }
+            pausa(0.7)
+        }
+        return mapa.isHittable
+    }
+
+    private func flujoDelMapa() {
+        // Identidad: la ficha del evento con mapa trae «Zonas» y el mapa del recinto.
+        guard buscar([app.staticTexts["Zonas"]], timeout: 12) != nil else {
+            omitir("evento-con-mapa: no se abrió la ficha de «Gala en el Foro»")
+            volcar("sin-ficha-gala")
+            return
+        }
+        capturar("evento-con-mapa")
+        let mapaInicial = elementoDelMapa()
+        _ = desplazarHasta(mapaInicial, maximo: 8)
+        guard let mapa = esperarMapaListo(timeout: 30) else {
+            omitir("mapa-completo: el mapa no terminó de cargar (o este evento no trae mapa)")
+            volcar("sin-mapa")
+            return
+        }
+        guard llevarMapaAVista(mapa) else {
+            omitir("mapa-completo: el mapa no quedó a la vista")
+            volcar("mapa-fuera-de-vista")
+            return
+        }
+        // Cámara en «Ver todo» (si el botón existe es porque la cámara no está ya en el encuadre).
+        let verTodo = botonPorEtiqueta("Ver todo el recinto")
+        if verTodo.exists && verTodo.isHittable {
+            verTodo.tap()
             pausa(1.2)
-            capturar("perfil-cerrar-sesion-hoja")
-            if !tocarTexto("Cancelar", exacto: true) { cerrarHoja() }
+        }
+        capturar("mapa-completo")
+
+        // Zona elegida: VIP, con su pastilla (precio y disponibles).
+        puntoDelPlano(mapa, x: zonaDelMapa("vip").x, y: zonaDelMapa("vip").y).tap()
+        if buscar([botonPorEtiqueta("Cerrar")], timeout: 6) != nil {
+            pausa(1)
+            capturar("mapa-zona-elegida")
+        } else {
+            omitir("mapa-zona-elegida: al tocar la zona VIP no apareció su pastilla")
+            volcar("sin-pastilla-vip")
+        }
+
+        // Zona agotada: el balcón (rayado, «Agotada» en la pastilla).
+        puntoDelPlano(mapa, x: zonaDelMapa("balcon").x, y: zonaDelMapa("balcon").y).tap()
+        let agotada = app.staticTexts.matching(NSPredicate(format: "label == %@", "Agotada")).firstMatch
+        if buscar([agotada], timeout: 6) != nil {
+            pausa(1)
+            capturar("mapa-zona-agotada")
+        } else {
+            omitir("mapa-zona-agotada: al tocar el balcón no apareció «Agotada»")
+            volcar("sin-pastilla-agotada")
+        }
+
+        // Acercar con asientos: se toca la platea y «Elegir asientos» (o, si no hay botón, el botón de acercar).
+        puntoDelPlano(mapa, x: zonaDelMapa("platea").x, y: zonaDelMapa("platea").y).tap()
+        pausa(1)
+        let elegirAsientos = botonPorEtiqueta("Elegir asientos")
+        if elegirAsientos.waitForExistence(timeout: 5), elegirAsientos.isHittable {
+            elegirAsientos.tap()
+        } else {
+            let acercar = botonPorEtiqueta("Acercar el mapa")
+            for _ in 0..<2 where acercar.exists && acercar.isHittable {
+                acercar.tap()
+                pausa(0.7)
+            }
+        }
+        pausa(2.5)
+        capturar("mapa-acercado")
+
+        // Asientos elegidos: la cámara quedó sobre el centro de la platea (asientos a ~22 pt entre sí); se prueban
+        // varios puntos hasta tener dos asientos. Se comprueba con las fichas «Quitar Fila …» de «Tus asientos».
+        let puntos: [(Double, Double)] = [
+            (-11, 0), (11, 0), (-33, 0), (33, 0), (-11, 26), (11, 26), (-11, -26), (11, -26), (-55, 0), (55, 0)
+        ]
+        var elegidos = 0
+        for (dx, dy) in puntos where elegidos < 2 {
+            puntoDesdeElCentro(mapa, dx: dx, dy: dy).tap()
+            pausa(0.9)
+            let fichas = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Quitar Fila"))
+            elegidos = fichas.count
+        }
+        if elegidos >= 1 {
+            pausa(1)
+            capturar("mapa-asientos-elegidos", nota: "\(elegidos) asientos")
+            // El resumen («Tus asientos») queda más abajo en la ficha.
+            let resumen = app.staticTexts["Tus asientos"]
+            if desplazarHasta(resumen, maximo: 8) {
+                pausa(0.8)
+                capturar("mapa-asientos-resumen")
+            } else {
+                omitir("mapa-asientos-resumen: no se encontró «Tus asientos» en la ficha")
+            }
+        } else {
+            omitir("mapa-asientos-elegidos: ningún toque cayó en un asiento (¿la cámara quedó en otro lugar?)")
+            volcar("sin-asientos-elegidos")
+        }
+    }
+
+    /// Escribe en el buscador del comprador, borrando lo anterior.
+    private func buscarEnComprador(_ texto: String) -> Bool {
+        guard let campo = campoDeBusqueda(), campo.exists else { return false }
+        tocar(campo)
+        pausa(1)
+        let borrar = app.buttons["Borrar texto"]
+        if borrar.exists && borrar.isHittable {
+            borrar.tap()
+            pausa(0.5)
+        }
+        escribir(campo, texto + "\n")
+        pausa(3)
+        return true
+    }
+
+    /// Abre el detalle de un boleto (la tarjeta del evento en «Boletos») y comprueba que es el detalle con su QR.
+    private func abrirBoleto(_ titulos: [String]) -> Bool {
+        pausa(1)
+        for titulo in titulos {
+            let tarjeta = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", titulo)).firstMatch
+            guard tarjeta.waitForExistence(timeout: 6) else { continue }
+            _ = desplazarHasta(tarjeta, maximo: 4)
+            guard tocar(tarjeta) else { continue }
+            let qr = porEtiqueta("El código se genera en este teléfono")
+            let transferir = botonPorEtiqueta("Transferir")
+            let reventa = botonPorEtiqueta("Poner en reventa")
+            if buscar([qr, transferir, reventa], timeout: 12) != nil {
+                pausa(2)
+                return true
+            }
+            volcar("boleto-no-abrio")
+            volver()
+        }
+        return false
+    }
+
+    // MARK: - Admin: ficha del evento
+
+    /// Toca el chip de una sección de la ficha y captura solo si quedó marcado y su sección está a la vista.
+    private func seccionDeFicha(_ id: String, chip: String, titulos: [String], captura: String) {
+        var boton = porId("admin-seccion-" + id)
+        if !boton.exists { boton = botonPorEtiqueta(chip) }
+        guard boton.waitForExistence(timeout: 6) else {
+            omitir("\(captura): no se encontró el chip «\(chip)»")
+            return
+        }
+        guard boton.isHittable else {
+            omitir("\(captura): el chip «\(chip)» existe pero no se puede tocar")
+            return
+        }
+        boton.tap()
+        pausa(1.6)
+        var visible = false
+        for titulo in titulos {
+            let texto = app.staticTexts.matching(NSPredicate(format: "label == %@", titulo)).firstMatch
+            if texto.exists && texto.isHittable { visible = true }
+        }
+        if boton.isSelected || visible {
+            capturar(captura)
+        } else {
+            omitir("\(captura): tras tocar «\(chip)» ni el chip quedó marcado ni se ve su sección")
+            volcar("sin-seccion-\(id)")
+        }
+    }
+
+    // MARK: - Taquilla: cobro, entrega y hojas protegidas
+
+    private func botonDeCobrar() -> XCUIElement {
+        let porIdentificador = porId("taquilla.vender.cobrar")
+        if porIdentificador.exists { return porIdentificador }
+        return app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Cobrar")).firstMatch
+    }
+
+    private func hojaDeCobroVisible() -> Bool {
+        return porEtiqueta("Total a cobrar").waitForExistence(timeout: 6)
+    }
+
+    /// Va a Vender, elige el método y pulsa «Cobrar $…» (solo abre la hoja). Devuelve si la hoja de cobro se ve.
+    private func abrirHojaDeCobro(metodo: String?) -> Bool {
+        guard irAPestana("Vender") else { return false }
+        pausa(0.8)
+        if let metodo {
+            _ = tocarTexto(metodo, exacto: true, espera: 3)
+            pausa(0.8)
+        }
+        var cobrar = botonDeCobrar()
+        if !cobrar.exists {
+            // La venta se reinició (zona sin elegir): se vuelve a elegir la primera zona con lugares.
+            _ = tocarTextoConDesplazamiento("Quedan", intentos: 3)
+            pausa(1.2)
+            cobrar = botonDeCobrar()
+        }
+        guard cobrar.waitForExistence(timeout: 5) else { return false }
+        _ = desplazarHasta(cobrar, maximo: 6)
+        guard cobrar.isHittable, cobrar.isEnabled else {
+            omitir("hoja de cobro (\(metodo ?? "sin método")): el botón «Cobrar» no se puede pulsar (\(cobrar.label))")
+            return false
+        }
+        cobrar.tap()
+        return hojaDeCobroVisible()
+    }
+
+    /// Cierra la hoja de cobro sin cobrar: «Volver a la venta». Si la app pregunta si se sale con el cobro sin
+    /// confirmar, se sale (nada se cobró: el botón de confirmar no se toca nunca fuera de la venta única).
+    private func cancelarHojaDeCobro() {
+        let volverALaVenta = botonPorEtiqueta("Volver a la venta")
+        if volverALaVenta.waitForExistence(timeout: 3) && volverALaVenta.isHittable {
+            volverALaVenta.tap()
+        } else {
+            cerrarHoja()
+        }
+        pausa(1)
+        let salir = botonPorEtiqueta("Salir de todos modos")
+        if salir.exists && salir.isHittable {
+            salir.tap()
+            pausa(1)
+        }
+    }
+
+    /// LA ÚNICA ESCRITURA DE NEGOCIO de las capturas: una venta completa en efectivo (importe exacto) en la base
+    /// desechable del runner, para ver la pantalla de éxito. Solo con `BT_VENTA_UNICA=1` y una vez por ejecución.
+    private func ventaCompletaEnEfectivo() {
+        guard ventaUnica else {
+            omitir("cobro-exito: esta variante no hace la venta única (BT_VENTA_UNICA distinto de 1)")
+            return
+        }
+        guard ventasHechas == 0 else { return }
+        guard abrirHojaDeCobro(metodo: "Efectivo") else {
+            omitir("cobro-exito: no se pudo abrir la hoja de cobro en efectivo")
+            volcar("sin-hoja-venta-unica")
+            return
+        }
+        // «Exacto» solo existe en la hoja de EFECTIVO: si no se puede pulsar, no es esa hoja y no se vende nada.
+        guard tocarTexto("Exacto", exacto: true, espera: 4) else {
+            omitir("cobro-exito: la hoja de cobro no trae «Exacto» (no es la de efectivo); no se vende")
+            volcar("sin-exacto-venta-unica")
+            cancelarHojaDeCobro()
+            return
+        }
+        pausa(0.6)
+        let confirmar = porId("taquilla.cobro.confirmar")
+        guard confirmar.waitForExistence(timeout: 6), confirmar.label.hasPrefix("Confirmar cobro") else {
+            omitir("cobro-exito: el botón de confirmar no es el de efectivo (etiqueta «\(confirmar.label)»); no se vende")
+            volcar("confirmar-no-es-efectivo")
+            cancelarHojaDeCobro()
+            return
+        }
+        guard confirmar.isHittable else {
+            omitir("cobro-exito: el botón «\(confirmar.label)» existe pero no se puede tocar")
+            cancelarHojaDeCobro()
+            return
+        }
+        ventasHechas += 1
+        confirmar.tap()
+        let nuevaVenta = botonPorEtiqueta("Nueva venta")
+        if nuevaVenta.waitForExistence(timeout: 40) {
+            pausa(1)
+            capturar("cobro-exito")
+            _ = tocar(nuevaVenta)
+            pausa(1.5)
+        } else {
+            omitir("cobro-exito: tras confirmar no apareció la pantalla de éxito («Nueva venta»)")
+            volcar("sin-exito-cobro")
+        }
+    }
+
+    /// Resultados de «Entregar»: se quita el filtro por función si hace falta, se captura la lista, se abre la hoja de
+    /// confirmación («Entregar boletos») y se CANCELA.
+    private func entregarMostrarResultados() {
+        let hayResultados = buscar([
+            app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+ órdenes?$")).firstMatch,
+            porEtiqueta("No encontramos órdenes"),
+            porEtiqueta("Ninguna orden de esta función")
+        ], timeout: 15)
+        guard hayResultados != nil else {
+            omitir("entregar-resultados: la búsqueda no devolvió ni órdenes ni el aviso de «sin resultados»")
+            volcar("sin-resultados-entregar")
+            return
+        }
+        // Empieza filtrada por la función de la venta: «Ver todas» muestra todas las órdenes encontradas.
+        let verTodas = botonPorEtiqueta("Ver todas")
+        if verTodas.exists && verTodas.isHittable {
+            verTodas.tap()
+            pausa(1.2)
+        }
+        let primeraEntrega = botonPorEtiqueta("Entregar boletos")
+        guard primeraEntrega.waitForExistence(timeout: 6) else {
+            omitir("entregar-resultados: no hay ninguna orden con el botón «Entregar boletos»")
+            volcar("sin-ordenes-entregar")
+            return
+        }
+        subirAlInicio(2)
+        capturar("entregar-resultados")
+        capturarAlFinal("entregar-resultados-abajo", maximo: 6)
+        subirAlInicio(4)
+        if abrirHojaProtegida(boton: "Entregar boletos", titulo: "ENTREGAR BOLETOS") {
+            capturar("entregar-confirmar-hoja")
+            cancelarHoja("Cancelar")
+        } else {
+            omitir("entregar-confirmar-hoja: no se abrió la hoja de confirmación")
+        }
+    }
+
+    /// Pulsa un botón que ABRE una hoja de confirmación (el botón de la pantalla, no el de la hoja) y espera su título.
+    /// Se niega si la hoja ya está abierta: en ese caso el botón con ese nombre sería el que CONFIRMA.
+    private func abrirHojaProtegida(boton: String, titulo: String) -> Bool {
+        let encabezado = app.staticTexts.matching(NSPredicate(format: "label == %@", titulo)).firstMatch
+        if encabezado.exists {
+            omitir("hoja «\(titulo)» ya abierta antes de pulsar «\(boton)»: no se toca")
+            return false
+        }
+        let candidato = botonPorEtiqueta(boton)
+        guard candidato.waitForExistence(timeout: 6) else { return false }
+        _ = desplazarHasta(candidato, maximo: 6)
+        guard candidato.isHittable else { return false }
+        candidato.tap()
+        return encabezado.waitForExistence(timeout: 8)
+    }
+
+    /// Cancela una hoja con su botón (por nombre) y comprueba que se fue; si no, la arrastra hacia abajo.
+    private func cancelarHoja(_ nombre: String) {
+        let boton = botonPorEtiqueta(nombre)
+        if boton.waitForExistence(timeout: 3) && boton.isHittable {
+            boton.tap()
+            pausa(1)
+        } else {
+            cerrarHoja()
+        }
+    }
+
+    // MARK: - Puerta
+
+    /// Deja en pantalla la lista «¿Qué función escaneas?». Si la app recordó una función, abre «¿Cambiar de función?»
+    /// (se captura) y confirma el cambio para llegar a la lista.
+    private func prepararListaDeFunciones() -> Bool {
+        let lista = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[cd] %@", "QUÉ FUNCIÓN ESCANEAS")).firstMatch
+        let barra = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Función:")).firstMatch
+        guard buscar([lista, barra], timeout: 40) != nil else { return false }
+        if lista.exists { return true }
+        guard tocar(barra) else { return false }
+        let seguir = porId("puerta.cambiarFuncion.seguir")
+        guard seguir.waitForExistence(timeout: 8) else {
+            volcar("sin-hoja-cambiar-funcion")
+            return false
+        }
+        pausa(0.8)
+        capturar("escanear-cambiar-funcion-hoja")
+        let confirmar = porId("puerta.cambiarFuncion.confirmar")
+        if confirmar.exists && confirmar.isHittable {
+            confirmar.tap()
+        } else {
+            _ = tocarTexto("Sí, cambiar de función", exacto: true, espera: 3)
+        }
+        return lista.waitForExistence(timeout: 15)
+    }
+
+    /// ¿Ya se ve la pantalla de escanear? (campo de ayuda, aviso de cámara, o la franja de función).
+    private func esperarEscaner(timeout: TimeInterval) -> Bool {
+        let candidatos: [XCUIElement] = [
+            porId("puerta.escaner.ayuda"),
+            porId("puerta.sinCamara"),
+            porEtiqueta("Apunta al QR"),
+            porEtiqueta("No se pudo abrir la cámara"),
+            porEtiqueta("Necesitamos la cámara")
+        ]
+        return buscar(candidatos, timeout: timeout) != nil
+    }
+
+    private func descartarCambioDeFuncion() {
+        let seguir = porId("puerta.cambiarFuncion.seguir")
+        if seguir.waitForExistence(timeout: 1.5) && seguir.isHittable {
+            seguir.tap()
+            pausa(1)
+        }
+    }
+
+    /// Resultados de la búsqueda de la puerta + hojas de tres boletos distintos (sin pasar, ya entró, con nota).
+    private func puertaBuscarResultados() {
+        let filas = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Pruebas. Código"))
+        guard filas.firstMatch.waitForExistence(timeout: 12) else {
+            omitir("buscar-resultados: la búsqueda «pruebas» no devolvió boletos")
+            volcar("sin-resultados-puerta")
+            return
+        }
+        capturar("buscar-resultados")
+        let casos: [(texto: String, captura: String)] = [
+            ("Valentina", "buscar-detalle-hoja"),
+            ("Mauricio", "buscar-detalle-ya-entro-hoja"),
+            ("Sofía", "buscar-detalle-nota-hoja")
+        ]
+        for caso in casos {
+            let fila = app.buttons.matching(NSPredicate(format: "label CONTAINS[cd] %@", caso.texto)).firstMatch
+            guard fila.exists else {
+                omitir("\(caso.captura): no apareció el boleto de «\(caso.texto)»")
+                continue
+            }
+            _ = desplazarHasta(fila, maximo: 3)
+            guard tocar(fila) else { continue }
+            // Solo se abre la hoja del boleto; el botón de pasar NO se toca: se cancela con «Cancelar».
+            if porId("puerta.admision.hoja").waitForExistence(timeout: 8) {
+                pausa(1)
+                capturar(caso.captura)
+                let cancelar = porId("puerta.admision.cancelar")
+                if cancelar.exists && cancelar.isHittable {
+                    cancelar.tap()
+                } else {
+                    cerrarHoja()
+                }
+                pausa(1)
+                if porId("puerta.admision.hoja").exists { cerrarHoja() }
+            } else {
+                omitir("\(caso.captura): al tocar el boleto no se abrió su hoja")
+                volcar("sin-hoja-admision")
+            }
         }
     }
 
     /// Con el campo demo a la vista: escribe el código, lo manda y captura el veredicto, que luego se cierra.
     private func veredictoDeDemostracion(_ codigo: String, captura: String) {
-        // El campo demo (`#if DEBUG`) sale con una pulsación larga sobre el texto de ayuda del escáner.
+        // El campo demo (`#if DEBUG`) arranca visible con -BT_DEMO_PUERTA_CAMPO; si no, sale con una pulsación larga.
         var visible = campoDemo()
         if visible == nil {
             let ayuda = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apunta al QR")).firstMatch
@@ -467,8 +1147,7 @@ final class CapturasUITests: XCTestCase {
             volcar("sin-campo-demo")
             return
         }
-        // Si el campo existe pero no se puede tocar (tapado por la barra de pestañas), tocarlo por coordenadas
-        // pulsaría la pestaña de debajo: se anota y se sigue.
+        // Si el campo existe pero no se puede tocar, tocarlo por coordenadas pulsaría lo que haya encima: se anota.
         guard campo.isHittable else {
             omitir("\(captura): el campo de demostración existe pero no se puede tocar (frame \(campo.frame.debugDescription))")
             volcar("campo-demo-no-tocable")
@@ -482,15 +1161,32 @@ final class CapturasUITests: XCTestCase {
         }
         escribir(campo, codigo)
         cerrarTeclado()
-        if !tocarTexto("Probar", exacto: false) {
-            omitir("\(captura): no se encontró el botón «Probar»")
+        var veredicto = porId("puerta.veredicto")
+        for intento in 0..<2 {
+            if !tocarTexto("Probar", exacto: false) {
+                omitir("\(captura): no se encontró el botón «Probar»")
+                return
+            }
+            if veredicto.waitForExistence(timeout: intento == 0 ? 5 : 8) { break }
+            veredicto = porId("puerta.veredicto")
+        }
+        guard veredicto.exists else {
+            omitir("\(captura): no apareció la tarjeta de veredicto (puerta.veredicto)")
+            volcar("sin-veredicto-\(captura)")
             return
         }
-        pausa(1.2)
+        pausa(1)
         capturar(captura)
-        // El veredicto es un botón a pantalla ancha: tocarlo lo cierra. Los de rechazo y aviso no se cierran solos.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        pausa(1.2)
+        // El veredicto es un botón a pantalla ancha: tocarlo lo cierra. Se comprueba que se fue.
+        for _ in 0..<3 {
+            if !porId("puerta.veredicto").exists { break }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            pausa(1.2)
+        }
+        if porId("puerta.veredicto").exists {
+            omitir("\(captura): la tarjeta de veredicto no se pudo cerrar")
+            volcar("veredicto-no-cierra")
+        }
     }
 
     private func campoDemo() -> XCUIElement? {
@@ -513,8 +1209,7 @@ final class CapturasUITests: XCTestCase {
             argumentos += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         }
         if perfil == "puerta" {
-            // El campo de demostración de Puerta (`#if DEBUG`) arranca visible: la barra de pestañas tapa el texto
-            // de ayuda donde se da la pulsación larga.
+            // El campo de demostración de Puerta (`#if DEBUG`) arranca visible.
             argumentos += ["-BT_DEMO_PUERTA_CAMPO", "1"]
         }
         app.launchArguments = argumentos
@@ -593,6 +1288,7 @@ final class CapturasUITests: XCTestCase {
         esperarSinCarga()
         pausa(1.2)
         let pantalla = XCUIScreen.main.screenshot()
+        ultimaPantalla = pantalla.pngRepresentation
         let etiqueta = "\(perfil)-\(nombre)-\(variante)"
         let adjunto = XCTAttachment(screenshot: pantalla)
         adjunto.name = etiqueta
@@ -602,6 +1298,33 @@ final class CapturasUITests: XCTestCase {
             try? pngEnderezado(pantalla).write(to: carpeta.appendingPathComponent("\(etiqueta).png"))
         }
         capturadas.append(nota.map { "\(etiqueta) (\($0))" } ?? etiqueta)
+    }
+
+    /// Captura SOLO si antes aparece un elemento propio de esa pantalla; si no, no guarda nada con ese nombre.
+    @discardableResult
+    private func capturarPantalla(_ nombre: String, esperando candidatos: [XCUIElement], timeout: TimeInterval = 10, nota: String? = nil) -> Bool {
+        if buscar(candidatos, timeout: timeout) != nil {
+            capturar(nombre, nota: nota)
+            return true
+        }
+        omitir("\(nombre): no apareció la pantalla esperada (no se guardó, para no dejar otra pantalla con este nombre)")
+        volcar("sin-\(nombre)")
+        return false
+    }
+
+    /// Baja hasta el final REAL (gestos hasta que la pantalla ya no cambia) y captura solo si cambió respecto a la
+    /// captura anterior: si el contenido ya terminaba ahí, lo dice en vez de guardar dos veces lo mismo.
+    @discardableResult
+    private func capturarAlFinal(_ nombre: String, maximo: Int, nota: String? = nil) -> Bool {
+        let antes = ultimaPantalla
+        let pasos = irAlFinal(maximo: maximo)
+        let actual = XCUIScreen.main.screenshot().pngRepresentation
+        if let antes, antes == actual {
+            omitir("\(nombre): el contenido ya terminaba en la captura anterior (no hay nada más abajo)")
+            return false
+        }
+        capturar(nombre, nota: nota ?? "\(pasos) gestos hasta el final")
+        return true
     }
 
     /// PNG sin canal alfa y con la orientación bien puesta: con el teléfono acostado, `XCUIScreen` entrega los
@@ -643,6 +1366,64 @@ final class CapturasUITests: XCTestCase {
         try? texto.write(to: destino, atomically: true, encoding: .utf8)
     }
 
+    // MARK: - Elementos por identificador o etiqueta
+
+    private func porId(_ identificador: String) -> XCUIElement {
+        return app.descendants(matching: .any).matching(identifier: identificador).firstMatch
+    }
+
+    private func porEtiqueta(_ texto: String, exacto: Bool = false) -> XCUIElement {
+        let predicado: NSPredicate = exacto
+            ? NSPredicate(format: "label == %@", texto)
+            : NSPredicate(format: "label CONTAINS[c] %@", texto)
+        return app.descendants(matching: .any).matching(predicado).firstMatch
+    }
+
+    private func botonPorEtiqueta(_ texto: String, exacto: Bool = true) -> XCUIElement {
+        let predicado: NSPredicate = exacto
+            ? NSPredicate(format: "label == %@", texto)
+            : NSPredicate(format: "label CONTAINS[c] %@", texto)
+        return app.buttons.matching(predicado).firstMatch
+    }
+
+    /// Toca por identificador (con scroll hasta que se pueda tocar) y, si la app no lo trae, por etiqueta.
+    @discardableResult
+    private func tocarIdOTexto(_ identificador: String, _ texto: String, exacto: Bool = false) -> Bool {
+        var elemento = porId(identificador)
+        if !elemento.waitForExistence(timeout: 4) {
+            elemento = exacto ? botonPorEtiqueta(texto) : porEtiqueta(texto)
+        }
+        guard elemento.waitForExistence(timeout: 6) else { return false }
+        _ = desplazarHasta(elemento, maximo: 6)
+        guard tocar(elemento) else { return false }
+        pausa(0.9)
+        return true
+    }
+
+    /// Algún error de campo a la vista («Error: …» o «Escribe tu …»).
+    private func esperarErroresDeCampo(segundos: TimeInterval = 6) -> Bool {
+        let error = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Error:")).firstMatch
+        let falta = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Escribe")).firstMatch
+        return buscar([error, falta], timeout: segundos) != nil
+    }
+
+    private func campoConMarcador(_ marcador: String, respaldo: Int) -> XCUIElement {
+        let porMarcador = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", marcador)).firstMatch
+        if porMarcador.exists { return porMarcador }
+        return app.textFields.element(boundBy: respaldo)
+    }
+
+    /// Llena un campo: lo trae a la vista, le da foco, escribe y cierra el teclado.
+    private func llenar(_ campo: XCUIElement, _ texto: String) -> Bool {
+        guard campo.waitForExistence(timeout: 6) else { return false }
+        _ = desplazarHasta(campo, maximo: 5)
+        escribir(campo, texto)
+        let escrito = tieneFoco(campo) || app.keyboards.count > 0
+        cerrarTeclado()
+        pausa(0.5)
+        return escrito
+    }
+
     // MARK: - Navegación
 
     /// Toca una pestaña por su título. La barra del comprador es la nativa (`tabBars`); las demás son botones con la
@@ -657,6 +1438,8 @@ final class CapturasUITests: XCTestCase {
                 continue
             }
             encontrada = true
+            // Una hoja abierta (orden, ficha, cobro…) tapa la barra: se cierra antes de tocar.
+            if !boton.isHittable && intento >= 1 { cerrarHojasAbiertas() }
             tocar(boton)
             pausa(1.2)
             // La pestaña queda «Selected»; si el primer toque se perdió (lista en movimiento, teclado) se repite.
@@ -720,34 +1503,23 @@ final class CapturasUITests: XCTestCase {
     private func tocarTextoConDesplazamiento(_ texto: String, intentos: Int = 5) -> Bool {
         for intento in 0...intentos {
             if tocarTexto(texto, espera: intento == 0 ? 4 : 1.5) { return true }
-            app.swipeUp()
+            deslizarArriba()
             pausa(0.7)
         }
         return false
     }
 
-    /// Abre la ficha de un evento por su título (prueba varios nombres del seed).
+    /// Abre la ficha de un evento por su título (prueba varios nombres del seed) y comprueba que es la ficha.
     private func abrirEvento(_ titulos: [String]) -> Bool {
         for titulo in titulos where tocarTextoConDesplazamiento(titulo, intentos: 4) {
-            pausa(2.5)
-            return true
+            if buscar([app.staticTexts["Zonas"]], timeout: 12) != nil {
+                pausa(1.5)
+                return true
+            }
+            volcar("evento-no-abrio")
+            volver()
         }
         return false
-    }
-
-    /// Primer boleto de la lista «Boletos»: una fila o una tarjeta con botón.
-    private func abrirPrimerBoleto() -> Bool {
-        pausa(1)
-        let candidatos: [XCUIElement] = [
-            app.cells.firstMatch,
-            app.scrollViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "boleto")).firstMatch,
-            app.scrollViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "evento")).firstMatch,
-            app.scrollViews.buttons.firstMatch
-        ]
-        guard let boleto = buscar(candidatos, timeout: 8) else { return false }
-        guard tocar(boleto) else { return false }
-        pausa(3)
-        return true
     }
 
     /// Vuelve de un detalle: botón de atrás o cerrar y, si no hay, el gesto del borde izquierdo.
@@ -777,20 +1549,15 @@ final class CapturasUITests: XCTestCase {
         pausa(1.2)
     }
 
-    /// Cierra una hoja inferior: «Cancelar»/«Cerrar» o arrastrándola hacia abajo.
-    /// La hoja de cobro trae «Total a cobrar» (y no existe en ninguna otra pantalla).
-    private func hojaDeCobroVisible() -> Bool {
-        return app.staticTexts["Total a cobrar"].waitForExistence(timeout: 4)
-    }
-
     /// La ficha de un evento de Admin es una hoja con chips «Resumen / Zonas / Días / Dinero» que la lista de atrás no tiene.
     private var chipResumen: XCUIElement {
         return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Resumen")).firstMatch
     }
 
     private func fichaDeEventoVisible(espera: TimeInterval) -> Bool {
-        if chipResumen.waitForExistence(timeout: espera) { return true }
-        return app.buttons["Cerrar"].exists
+        let candidatos: [XCUIElement] = [porId("admin-seccion-resumen"), chipResumen, porEtiqueta("Datos del evento")]
+        if buscar(candidatos, timeout: espera) != nil { return true }
+        return false
     }
 
     /// Toca un evento y comprueba que la ficha de verdad se abrió (si el toque cae con la lista aún en movimiento, solo la
@@ -799,7 +1566,7 @@ final class CapturasUITests: XCTestCase {
         for nombre in candidatos {
             for _ in 0..<2 {
                 guard tocarTextoConDesplazamiento(nombre, intentos: 3) else { break }
-                if fichaDeEventoVisible(espera: 4) {
+                if fichaDeEventoVisible(espera: 5) {
                     pausa(1)
                     return true
                 }
@@ -813,7 +1580,7 @@ final class CapturasUITests: XCTestCase {
     private func cerrarFichaDeEvento() {
         volver()
         for _ in 0..<3 {
-            let chip = chipResumen
+            let chip = porId("admin-seccion-resumen").exists ? porId("admin-seccion-resumen") : chipResumen
             guard chip.exists else { return }
             let desde = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: app.frame.width / 2, dy: max(chip.frame.minY - 70, 60)))
@@ -823,6 +1590,7 @@ final class CapturasUITests: XCTestCase {
         }
     }
 
+    /// Cierra una hoja inferior: «Cancelar»/«Cerrar» o arrastrándola hacia abajo.
     private func cerrarHoja() {
         for nombre in ["Cancelar", "Cerrar", "Listo", "Hecho"] {
             let boton = app.buttons.matching(NSPredicate(format: "label == %@", nombre)).firstMatch
@@ -835,6 +1603,21 @@ final class CapturasUITests: XCTestCase {
         let fin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
         inicio.press(forDuration: 0.05, thenDragTo: fin)
         pausa(1)
+    }
+
+    /// Cierra lo que haya encima (hoja de orden, de ficha, de historial…) hasta que la barra de pestañas se pueda tocar.
+    /// Se usa antes de cambiar de pestaña: una hoja abierta tapaba la pestaña siguiente y las capturas salían de otra pantalla.
+    private func cerrarHojasAbiertas(maximo: Int = 3) {
+        for _ in 0..<maximo {
+            if let barra = pestana("Perfil"), barra.exists, barra.isHittable { return }
+            if app.keyboards.count > 0 { cerrarTeclado() }
+            let antes = XCUIScreen.main.screenshot().pngRepresentation
+            cerrarHoja()
+            pausa(0.8)
+            if let barra = pestana("Perfil"), barra.exists, barra.isHittable { return }
+            let despues = XCUIScreen.main.screenshot().pngRepresentation
+            if antes == despues { break }
+        }
     }
 
     private func deslizarAtras() {
@@ -884,30 +1667,69 @@ final class CapturasUITests: XCTestCase {
 
     // MARK: - Desplazamiento
 
+    /// Un gesto vertical hacia arriba (la pantalla baja). Parte del borde derecho: los carruseles y el mapa del
+    /// centro no se comen el gesto. `fraccion` es cuánto de la altura recorre.
+    private func deslizarArriba(_ fraccion: CGFloat = 0.56) {
+        let desde = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5 + fraccion / 2))
+        let hasta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5 - fraccion / 2))
+        desde.press(forDuration: 0.05, thenDragTo: hasta)
+    }
+
+    private func deslizarAbajo(_ fraccion: CGFloat = 0.56) {
+        let desde = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5 - fraccion / 2))
+        let hasta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5 + fraccion / 2))
+        desde.press(forDuration: 0.05, thenDragTo: hasta)
+    }
+
     private func desplazar(_ veces: Int) {
         for _ in 0..<veces {
-            app.swipeUp()
-            pausa(0.6)
+            deslizarArriba()
+            pausa(0.7)
         }
     }
 
     private func subirAlInicio(_ veces: Int = 6) {
         for _ in 0..<veces {
-            app.swipeDown()
+            deslizarAbajo(0.7)
             pausa(0.4)
         }
     }
 
+    /// Desliza hasta que el elemento exista y se pueda tocar (primero hacia abajo en la pantalla; si se pasó, hacia
+    /// arriba). Devuelve si quedó tocable.
+    @discardableResult
+    private func desplazarHasta(_ elemento: XCUIElement, maximo: Int = 8) -> Bool {
+        if elemento.exists && elemento.isHittable { return true }
+        for _ in 0..<maximo {
+            deslizarArriba(0.40)
+            pausa(0.6)
+            if elemento.exists && elemento.isHittable { return true }
+        }
+        for _ in 0..<maximo {
+            deslizarAbajo(0.40)
+            pausa(0.6)
+            if elemento.exists && elemento.isHittable { return true }
+        }
+        return elemento.exists && elemento.isHittable
+    }
+
     /// Desliza hasta que la pantalla ya no cambia (o hasta `maximo` gestos). Devuelve cuántos gestos movieron algo.
+    /// Cada gesto se intenta por el borde y, si no movió nada, con el gesto normal del centro (por si el borde cae
+    /// sobre algo que no desplaza).
     @discardableResult
     private func irAlFinal(maximo: Int) -> Int {
         var previa = XCUIScreen.main.screenshot().pngRepresentation
         var movidos = 0
         for _ in 0..<maximo {
-            app.swipeUp()
-            pausa(0.7)
-            let actual = XCUIScreen.main.screenshot().pngRepresentation
-            if actual == previa { break }
+            deslizarArriba()
+            pausa(0.8)
+            var actual = XCUIScreen.main.screenshot().pngRepresentation
+            if actual == previa {
+                app.swipeUp()
+                pausa(0.8)
+                actual = XCUIScreen.main.screenshot().pngRepresentation
+                if actual == previa { break }
+            }
             previa = actual
             movidos += 1
         }
@@ -933,7 +1755,7 @@ final class CapturasUITests: XCTestCase {
     }
 
     /// Toca un elemento, por su centro si no es «hittable». Se niega a tocar lo que suene a compra, cobro,
-    /// entrega, transferencia, cierre de turno o alta de cuenta (ver `prohibidos`).
+    /// entrega, transferencia, cierre de turno o caja, alta de cuenta o admisión (ver `prohibidos`).
     @discardableResult
     private func tocar(_ elemento: XCUIElement) -> Bool {
         let etiqueta = elemento.label.lowercased()
