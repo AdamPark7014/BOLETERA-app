@@ -312,9 +312,10 @@ final class CompradorBoletosLogicaTests: XCTestCase {
     }
 
     func testPuertaYTitular() throws {
-        XCTAssertEqual(CompradorBoletosLogica.textoPuerta("Puerta 3"), "Puerta 3")
-        XCTAssertEqual(CompradorBoletosLogica.textoPuerta(nil), "Puerta según el recinto")
-        XCTAssertEqual(CompradorBoletosLogica.textoPuerta("   "), "Puerta según el recinto")
+        XCTAssertEqual(CompradorBoletosLogica.puerta("Puerta 3"), "Puerta 3")
+        // Sin puerta asignada no se enseña una fila de relleno («Puerta según el recinto»).
+        XCTAssertNil(CompradorBoletosLogica.puerta(nil))
+        XCTAssertNil(CompradorBoletosLogica.puerta("   "))
 
         let sinNombre = try boleto("t")
         XCTAssertEqual(CompradorBoletosLogica.titular(sinNombre, respaldo: "Ana Pérez"), "Ana Pérez")

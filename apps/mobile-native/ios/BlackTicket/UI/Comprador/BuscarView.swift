@@ -143,7 +143,8 @@ struct BuscarView: View {
 
     // MARK: Filtros
 
-    /// «Filtros» con el número de filtros puestos y, debajo, uno por uno con su ×.
+    /// «Filtros» con el número de filtros puestos, cada filtro puesto con el ícono de lo que filtra (tocarlo abre la hoja
+    /// para cambiarlo) y UNA sola × al final que los quita todos (COMP-09: había una × por chip, y otra más en el campo).
     private var barraDeFiltros: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Esp.s) {
@@ -155,13 +156,29 @@ struct BuscarView: View {
                     verFiltros = true
                 }
                 if filtros.fecha != .cualquiera {
-                    ChipBT(titulo: filtros.fecha.etiqueta, icono: "xmark", elegido: true) { filtros.fecha = .cualquiera }
+                    ChipBT(titulo: filtros.fecha.etiqueta, icono: "calendar", elegido: true) { verFiltros = true }
                 }
                 if filtros.precio != .cualquiera {
-                    ChipBT(titulo: filtros.precio.etiqueta, icono: "xmark", elegido: true) { filtros.precio = .cualquiera }
+                    ChipBT(titulo: filtros.precio.etiqueta, icono: "tag.fill", elegido: true) { verFiltros = true }
                 }
                 if let ciudad = filtros.ciudad {
-                    ChipBT(titulo: ciudad, icono: "xmark", elegido: true) { filtros.ciudad = nil }
+                    ChipBT(titulo: ciudad, icono: "mappin.and.ellipse", elegido: true) { verFiltros = true }
+                }
+                if let elegida = categoria {
+                    // La categoría elegida se ve como un filtro más; tocarla la quita y regresa a las búsquedas de reposo.
+                    ChipBT(
+                        titulo: CategoriaEvento.nombre(elegida),
+                        icono: CategoriaEvento.icono(elegida),
+                        elegido: true
+                    ) {
+                        categoria = nil
+                    }
+                }
+                if filtros.activos > 0 || categoria != nil {
+                    ChipBT(titulo: "Quitar", icono: "xmark") {
+                        filtros = CompradorFiltros()
+                        categoria = nil
+                    }
                 }
             }
             .padding(.vertical, 2)
@@ -232,11 +249,7 @@ struct BuscarView: View {
                     .font(Tipo.cuerpoSemi)
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
-                CarteleraChips(
-                    categorias: BuscarLogica.categoriasSugeridas,
-                    seleccion: $categoria,
-                    incluirTodo: false
-                )
+                BuscarCategoriasRejilla(categorias: BuscarLogica.categoriasSugeridas, seleccion: $categoria)
             }
         }
         .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
@@ -284,11 +297,7 @@ struct BuscarView: View {
                     accion: quitarFiltros
                 )
                 if filtros.activos == 0 {
-                    CarteleraChips(
-                        categorias: BuscarLogica.categoriasSugeridas,
-                        seleccion: $categoria,
-                        incluirTodo: false
-                    )
+                    BuscarCategoriasRejilla(categorias: BuscarLogica.categoriasSugeridas, seleccion: $categoria)
                 }
             }
         } else {

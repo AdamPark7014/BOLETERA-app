@@ -67,6 +67,11 @@ struct BoletoDetalleView: View {
 
     private var idsBoletos: [String] { boletos.map { $0.id } }
 
+    private var tituloDeBarra: String {
+        guard let cartera else { return "Boletos" }
+        return enHorizontal ? cartera.event.title : "Tus boletos"
+    }
+
     private var boletoActual: WalletTicket? {
         boletos.first { $0.id == seleccion } ?? boletos.first
     }
@@ -88,7 +93,11 @@ struct BoletoDetalleView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(piel.fondo.ignoresSafeArea())
-        .navigationTitle(cartera?.event.title ?? "Boletos")
+        // El boleto va a pantalla completa (el QR en la fila de la puerta): sin la barra de pestañas de abajo.
+        .ocultaBarraInferior()
+        // El nombre del evento ya va grande en la cabecera (en vertical): la barra solo dice qué pantalla es (COMP-08);
+        // acostado no hay cabecera y la barra lleva el nombre.
+        .navigationTitle(tituloDeBarra)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(piel.fondo, for: .navigationBar)
         .toolbarColorScheme(piel.esquema, for: .navigationBar)
@@ -220,7 +229,7 @@ struct BoletoDetalleView: View {
             .disabled(!activo || permitido != .permitida)
             BoletoAccionFila(
                 icono: "tag.fill",
-                color: ColorModulo.verde,
+                color: Marca.dorado,
                 titulo: "Poner en reventa",
                 detalle: "Véndelo al precio que pongas, dentro del tope del evento"
             ) {
@@ -230,7 +239,7 @@ struct BoletoDetalleView: View {
             if let folio {
                 BoletoAccionFila(
                     icono: "envelope.fill",
-                    color: ColorModulo.azul,
+                    color: Marca.dorado,
                     titulo: "Reenviar boletos",
                     detalle: "Al correo con el que se compró"
                 ) {
@@ -239,7 +248,7 @@ struct BoletoDetalleView: View {
                 .disabled(!activo)
                 BoletoAccionFila(
                     icono: "arrow.down.doc.fill",
-                    color: ColorModulo.coral,
+                    color: Marca.dorado,
                     titulo: "Descargar PDF",
                     detalle: "Para imprimirlo o guardarlo",
                     ocupado: extras.preparandoPdf
@@ -400,16 +409,19 @@ struct DatosDelBoleto: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            celdas
-            Rectangle().fill(piel.borde).frame(height: 1)
-            fila(icono: "person.fill", color: ColorModulo.azul, titulo: "Titular", valor: titular)
-            fila(
-                icono: "arrow.right.circle.fill",
-                color: ColorModulo.verde,
-                titulo: "Puerta",
-                valor: CompradorBoletosLogica.textoPuerta(boleto.gate)
-            )
-            tipo
+            if !CompradorBoletosLogica.celdas(de: boleto).isEmpty {
+                celdas
+                Rectangle().fill(piel.borde).frame(height: 1)
+            }
+            fila(icono: "person.fill", color: Marca.dorado, titulo: "Titular", valor: titular)
+            // La puerta solo se enseña si el boleto la trae: «Puerta según el recinto» era relleno (COMP-08).
+            if let puerta = CompradorBoletosLogica.puerta(boleto.gate) {
+                fila(icono: "arrow.right.circle.fill", color: Marca.dorado, titulo: "Puerta", valor: puerta)
+            }
+            // El tipo de boleto solo si dice algo que la zona y «Admisión general» no dicen ya (o si es de niño, etc.).
+            if tipoAMostrar != nil || boleto.buyerType != nil {
+                tipo
+            }
             codigo
             if boleto.esUtilizable {
                 Rectangle().fill(piel.borde).frame(height: 1)
@@ -463,14 +475,19 @@ struct DatosDelBoleto: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// El tipo de boleto que se enseña; `nil` si repetiría lo que ya dicen la zona o «Admisión general».
+    private var tipoAMostrar: String? {
+        CompradorBoletosLogica.tipoVisible(tipo: boleto.ticketType, zona: boleto.section, fila: boleto.row)
+    }
+
     private var tipo: some View {
         HStack(spacing: 12) {
-            IconoCuadro(sistema: "ticket.fill", color: ColorModulo.oro, lado: 34)
+            IconoCuadro(sistema: "ticket.fill", color: Marca.dorado, lado: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Tipo de boleto")
                     .font(Tipografia.texto(12, .semibold))
                     .foregroundStyle(piel.tintaSuave)
-                Text(boleto.ticketType ?? "General")
+                Text(tipoAMostrar ?? (boleto.ticketType ?? "General"))
                     .font(Tipografia.texto(16, .semibold))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
@@ -486,7 +503,7 @@ struct DatosDelBoleto: View {
 
     private var codigo: some View {
         HStack(spacing: 12) {
-            IconoCuadro(sistema: "qrcode", color: ColorModulo.turquesa, lado: 34)
+            IconoCuadro(sistema: "qrcode", color: Marca.dorado, lado: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Código")
                     .font(Tipografia.texto(12, .semibold))

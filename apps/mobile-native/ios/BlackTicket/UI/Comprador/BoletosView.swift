@@ -27,42 +27,22 @@ struct BoletosView: View {
         NavigationStack(path: $ruta) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    EncabezadoPantalla(
-                        titulo: "Boletos",
-                        subtitulo: "Próximos primero · el QR funciona sin señal"
-                    )
+                    encabezado
                     avisos
                     cuerpo
                 }
                 .padding(.horizontal, Esp.margen)
-                .padding(.top, Esp.mini)
+                .padding(.top, Esp.s)
                 .padding(.bottom, Esp.xl)
                 .compradorAnchoLegible()
             }
             .scrollIndicators(.hidden)
             .refreshable { await cargar(abrirOrden: false) }
             .background(piel.fondo.ignoresSafeArea())
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(piel.fondo, for: .navigationBar)
-            .toolbarColorScheme(piel.esquema, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        ruta.append(.reventa)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "tag.fill").foregroundStyle(ColorModulo.verde)
-                            Text("Reventa")
-                                .font(Tipografia.texto(15, .semibold))
-                                .foregroundStyle(piel.tinta)
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Reventa de boletos")
-                }
-            }
+            // «Reventa» ya no vive en la barra de arriba: sin nada que poner en ella, la barra se esconde (como en Inicio)
+            // y lo que se desplaza no pasa por debajo del reloj.
+            .scrimBarraEstado()
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: RutaBoletos.self) { destino in
                 switch destino {
                 case .evento(let eventoId):
@@ -80,6 +60,56 @@ struct BoletosView: View {
                 await agregarConCodigo(codigo)
             }
         }
+    }
+
+    // MARK: Encabezado
+
+    /// «Boletos» y, a su lado, «Reventa» (COMP-13: flotaba sola en la barra de arriba, lejos del título). Si no caben en
+    /// un renglón (letra grande), «Reventa» baja debajo del título.
+    private var encabezado: some View {
+        let titulo = Text("BOLETOS")
+            .font(Tipografia.titulo(28))
+            .foregroundStyle(piel.tinta)
+            .accessibilityAddTraits(.isHeader)
+        return VStack(alignment: .leading, spacing: 2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: Esp.s) {
+                    titulo
+                    Spacer(minLength: Esp.s)
+                    botonReventa
+                }
+                VStack(alignment: .leading, spacing: Esp.s) {
+                    titulo
+                    botonReventa
+                }
+            }
+            Text("Próximos primero · el QR funciona sin señal")
+                .font(Tipo.secundario)
+                .foregroundStyle(piel.tintaSuave)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var botonReventa: some View {
+        Button {
+            ruta.append(.reventa)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "tag.fill").foregroundStyle(piel.acento)
+                Text("Reventa")
+                    .font(Tipografia.texto(15, .semibold))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, Esp.m)
+            .frame(minHeight: Alto.toque)
+            .background(piel.superficie, in: Capsule())
+            .overlay(Capsule().stroke(piel.borde, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(EstiloPresionado())
+        .fixedSize()
+        .accessibilityLabel("Reventa de boletos")
     }
 
     // MARK: Carga
@@ -254,23 +284,33 @@ struct BoletosTarjetaEvento: View {
 
     private var cartel: some View {
         let fecha: (dia: String, mes: String)? = CompradorBoletosLogica.diaYMes(cartera.event.startsAt)
+        // La wallet del API no trae el cartel del evento: cada evento lleva su propia tinta (siempre la misma, por id)
+        // para que dos tarjetas seguidas no sean dos rectángulos dorados iguales.
+        let tinta: CarteleraTinta = CarteleraLogica.tinta(categoria: nil, id: cartera.event.id)
         return VStack(spacing: 0) {
             if let fecha {
                 Text(fecha.dia)
-                    .font(Tipografia.cifra(24, .heavy))
-                    .foregroundStyle(piel.tinta)
+                    .font(Tipografia.cifra(26, .heavy))
+                    .foregroundStyle(Color.white)
                 Text(fecha.mes)
                     .font(Tipografia.texto(12, .bold))
-                    .foregroundStyle(ColorModulo.oro)
+                    .foregroundStyle(Color.white.opacity(0.9))
             } else {
                 Image(systemName: "ticket.fill")
                     .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(ColorModulo.oro)
+                    .foregroundStyle(Color.white)
             }
         }
-        .frame(minWidth: 58, minHeight: 66)
+        .frame(minWidth: 62, minHeight: 72)
         .layoutPriority(1)
-        .background(ColorModulo.oro.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(
+            LinearGradient(
+                colors: [Color(hex: tinta.claro), Color(hex: tinta.oscuro)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
         .accessibilityHidden(true)
     }
 }

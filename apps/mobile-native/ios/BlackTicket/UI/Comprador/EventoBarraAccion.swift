@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// Barra fija de abajo en la ficha: un solo botón principal, «Comprar · 2 boletos · $1,965.60», con la zona elegida y
-/// «Ver desglose» debajo. Si ya hay lugares apartados cambia a «Continuar al pago» con su cuenta atrás.
+/// Barra fija de abajo en la ficha, de UNA línea (COMP-02: antes eran tres renglones y se comía casi un tercio de la
+/// pantalla): a la izquierda el total en grande con «1 boleto · General» debajo (se toca para ver el desglose) y a la
+/// derecha «Comprar». Con letra grande el total va arriba y el botón debajo, a todo el ancho. Si ya hay lugares apartados
+/// cambia a «Continuar al pago» con su cuenta atrás.
 @MainActor
 struct EventoBarraAccion: View {
     @Environment(SessionStore.self) private var sesion
@@ -11,7 +13,7 @@ struct EventoBarraAccion: View {
     let evento: EventoCatalogo
     @State private var verDesglose = false
 
-    /// Zona y «Ver desglose» en una fila; con letra grande, una debajo de la otra (nada se corta).
+    /// Total y «Comprar» en una fila; con letra grande, uno debajo del otro (nada se corta).
     private var disposicion: AnyLayout {
         CompradorMedidas.filaOColumna(
             apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: Esp.s
@@ -52,12 +54,60 @@ struct EventoBarraAccion: View {
         }
     }
 
-    /// «Fila A: 1–3 · Platea 1 · $982.80 por boleto» con asientos elegidos; «Platea 1 · $982.80 por boleto» sin ellos.
-    private func resumenDeCompra(_ oferta: Oferta) -> String {
-        let zona: String = CompradorLogica.interpretarZona(oferta).rotulo
-        let precio: String = Formato.precio(oferta.allInPrice) + " por boleto"
-        if modelo.asientosElegidos.isEmpty { return zona + " · " + precio }
-        return SeleccionAsientos.resumen(modelo.asientosElegidos) + " · " + zona + " · " + precio
+    /// Total y apoyo a la izquierda, botón a la derecha. Tocar el total abre el desglose.
+    @ViewBuilder
+    private func barraDeCompra(_ oferta: Oferta) -> some View {
+        let cantidad: Int = modelo.cantidadEfectiva
+        let total: Double = CompradorLogica.totalVisible(oferta, cantidad: cantidad)
+        let lugares: String? = modelo.asientosElegidos.isEmpty ? nil : SeleccionAsientos.resumen(modelo.asientosElegidos)
+        let apoyo: String = CompradorLogica.apoyoDeCompra(
+            cantidad: cantidad, zona: CompradorLogica.interpretarZona(oferta).rotulo, asientos: lugares
+        )
+        let apilar: Bool = Adaptable.esLetraGrande(tamano)
+        disposicion {
+            Button {
+                verDesglose = true
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: Esp.mini) {
+                        Text(Formato.precio(total))
+                            .font(Tipografia.cifra(24, .bold))
+                            .foregroundStyle(piel.tinta)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(piel.acento)
+                            .accessibilityHidden(true)
+                    }
+                    Text(apoyo)
+                        .font(Tipo.secundario)
+                        .foregroundStyle(piel.tintaSuave)
+                        // Con asientos elegidos el apoyo va más largo y no se corta.
+                        .lineLimit(apilar ? nil : (lugares == nil ? 1 : 3))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, minHeight: Alto.toque, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(EstiloPresionado())
+            .accessibilityLabel(CompradorLogica.etiquetaDelTotal(total: total, apoyo: apoyo))
+            .accessibilityHint("Muestra de qué se compone el precio")
+            BotonPrincipal(
+                titulo: modelo.apartando ? "Apartando…" : "Comprar",
+                icono: "ticket.fill",
+                cargando: modelo.apartando
+            ) {
+                Task { await modelo.apartar(api: sesion.comprador) }
+            }
+            .frame(width: apilar ? nil : 168)
+        }
+        if modelo.apartando {
+            Text("Apartando tus lugares. A veces verificamos que eres una persona; tarda un momento.")
+                .font(Tipo.secundario)
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.center)
+        }
     }
 
     @ViewBuilder
@@ -69,47 +119,7 @@ struct EventoBarraAccion: View {
                 .font(Tipo.secundario)
                 .foregroundStyle(piel.tintaSuave)
         } else if let oferta = modelo.ofertaElegida {
-            BotonPrincipal(
-                titulo: modelo.apartando
-                    ? "Apartando…"
-                    : CompradorLogica.textoComprar(
-                        cantidad: modelo.cantidadEfectiva,
-                        total: CompradorLogica.totalVisible(oferta, cantidad: modelo.cantidadEfectiva)
-                    ),
-                icono: "ticket.fill",
-                cargando: modelo.apartando
-            ) {
-                Task { await modelo.apartar(api: sesion.comprador) }
-            }
-            if modelo.apartando {
-                Text("Apartando tus lugares. A veces verificamos que eres una persona; tarda un momento.")
-                    .font(Tipo.secundario)
-                    .foregroundStyle(piel.tintaSuave)
-                    .multilineTextAlignment(.center)
-            } else {
-                disposicion {
-                    Text(resumenDeCompra(oferta))
-                        .font(Tipografia.cifra(14, .regular))
-                        .foregroundStyle(piel.tintaSuave)
-                        // Con asientos elegidos el resumen va más largo y no se corta (hasta cuatro renglones).
-                        .lineLimit(
-                            Adaptable.esLetraGrande(tamano) ? nil : (modelo.asientosElegidos.isEmpty ? 2 : 4)
-                        )
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Button {
-                        verDesglose = true
-                    } label: {
-                        Text("Ver desglose")
-                            .font(Tipo.secundarioSemi)
-                            .foregroundStyle(piel.acento)
-                            .frame(minHeight: Alto.toque)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(EstiloPresionado())
-                    .accessibilityHint("Muestra de qué se compone el precio")
-                }
-            }
+            barraDeCompra(oferta)
         } else {
             BotonPrincipal(titulo: "Agotado", icono: "xmark.circle.fill") {}
                 .disabled(true)

@@ -1,9 +1,14 @@
 import SwiftUI
 
-/// Interfaz del comprador: Inicio, Buscar, Boletos y Perfil. Con menos de 600 pt de ancho (iPhone vertical) va la
-/// barra nativa de abajo; desde 600 pt (iPad, iPhone acostado) las mismas cuatro secciones pasan a un riel a la
-/// izquierda con la activa en dorado vivo. Siempre es UN solo `TabView`: al girar el teléfono no se pierde la pestaña
-/// abierta ni lo que cada una tenía navegado. `CompradorNavegacion.pestana` sigue siendo la única fuente de verdad.
+/// Interfaz del comprador: Inicio, Buscar, Boletos y Perfil. Con menos de 600 pt de ancho (iPhone vertical) va una barra
+/// de abajo PROPIA y opaca (`CompradorBarraPestanas`); desde 600 pt (iPad, iPhone acostado) las mismas cuatro secciones
+/// pasan a un riel a la izquierda con la activa en dorado vivo. Siempre es UN solo `TabView`: al girar el teléfono no se
+/// pierde la pestaña abierta ni lo que cada una tenía navegado. `CompradorNavegacion.pestana` sigue siendo la única
+/// fuente de verdad.
+///
+/// La barra del sistema NO se usa (`.toolbar(.hidden, for: .tabBar)` siempre): en iOS 26 es una cápsula de cristal que
+/// flota encima del contenido y lo deja ver a través (COMP-05) y tapa la barra de compra (COMP-02). La barra propia ocupa
+/// su propio renglón, se esconde con el teclado y en el detalle de un evento (`ocultaBarraInferior()`).
 @MainActor
 struct CompradorRaizView: View {
     @Environment(\.piel) private var piel
@@ -21,40 +26,46 @@ struct CompradorRaizView: View {
         GeometryReader { (geo: GeometryProxy) in
             let total: MedidasBT = MedidasBT(geo, claseRegular: claseHorizontal == .regular)
             let panel: MedidasBT = CompradorMedidas.panel(de: total, tamano: tamano)
+            let proximos: Int = CompradorLogica.boletosProximos(nav.carteras, ahora: Date())
             HStack(spacing: 0) {
                 if total.usaRiel {
                     CompradorRiel(
                         seleccion: pestanaElegida,
-                        proximos: CompradorLogica.boletosProximos(nav.carteras, ahora: Date()),
+                        proximos: proximos,
                         alto: total.alto
                     )
                 }
-                pestanas(conRiel: total.usaRiel)
-                    .environment(\.medidasComprador, panel)
+                ContenidoConBarraInferior(conRiel: total.usaRiel) {
+                    CompradorBarraPestanas(seleccion: pestanaElegida, proximos: proximos)
+                } contenido: {
+                    pestanas
+                        .environment(\.medidasComprador, panel)
+                }
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
+        .background(piel.fondo.ignoresSafeArea())
         .task(id: nav.versionBoletos) { await nav.refrescarCuenta(api: sesion.comprador) }
     }
 
-    /// Las cuatro secciones. Con riel la barra de abajo se esconde (la pestaña sigue siendo la del `TabView`).
-    private func pestanas(conRiel: Bool) -> some View {
-        let barra: Visibility = conRiel ? .hidden : .automatic
-        return TabView(selection: pestanaElegida) {
+    /// Las cuatro secciones. La barra del sistema siempre va oculta: la de abajo es `CompradorBarraPestanas` y la de
+    /// iPad es el riel (la pestaña sigue siendo la del `TabView`).
+    private var pestanas: some View {
+        TabView(selection: pestanaElegida) {
             InicioView()
-                .toolbar(barra, for: .tabBar)
+                .toolbar(.hidden, for: .tabBar)
                 .tabItem { Label(CompradorPestana.inicio.titulo, systemImage: CompradorPestana.inicio.icono) }
                 .tag(CompradorPestana.inicio)
             BuscarView()
-                .toolbar(barra, for: .tabBar)
+                .toolbar(.hidden, for: .tabBar)
                 .tabItem { Label(CompradorPestana.buscar.titulo, systemImage: CompradorPestana.buscar.icono) }
                 .tag(CompradorPestana.buscar)
             BoletosView()
-                .toolbar(barra, for: .tabBar)
+                .toolbar(.hidden, for: .tabBar)
                 .tabItem { Label(CompradorPestana.boletos.titulo, systemImage: CompradorPestana.boletos.icono) }
-                .badge(CompradorLogica.boletosProximos(nav.carteras, ahora: Date()))
                 .tag(CompradorPestana.boletos)
             PerfilCompradorView()
-                .toolbar(barra, for: .tabBar)
+                .toolbar(.hidden, for: .tabBar)
                 .tabItem { Label(CompradorPestana.perfil.titulo, systemImage: CompradorPestana.perfil.icono) }
                 .tag(CompradorPestana.perfil)
         }
@@ -84,14 +95,16 @@ struct PerfilCompradorView: View {
         return GrupoPerfil(titulo: "Compras", filas: [
             DatosFila(
                 titulo: "Mis boletos",
-                icono: "ticket",
+                icono: "ticket.fill",
                 valor: proximos > 0 ? Formato.entero(proximos) : nil,
+                colorIcono: ColorModulo.oro,
                 accion: { nav.pestana = .boletos }
             ),
             DatosFila(
                 titulo: "Mis ventas en reventa",
-                icono: "tag",
+                icono: "tag.fill",
                 subtitulo: CompradorLogica.subtituloVentas(activas: ventasActivas),
+                colorIcono: ColorModulo.verde,
                 accion: { verVentas = true }
             ),
         ])

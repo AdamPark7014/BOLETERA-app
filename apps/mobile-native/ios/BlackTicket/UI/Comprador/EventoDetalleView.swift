@@ -15,7 +15,9 @@ struct EventoDetalleView: View {
     var body: some View {
         contenido
             .background(piel.fondo.ignoresSafeArea())
-            .navigationTitle("Evento")
+            // El detalle va a pantalla completa: sin la barra de pestañas, la barra de compra queda sola abajo (COMP-02).
+            .ocultaBarraInferior()
+            .navigationTitle(modelo.evento?.title ?? "Evento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(piel.fondo, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -82,7 +84,9 @@ struct EsperaPeticion: Identifiable {
 ///  - Una columna (teléfono vertical): el mapa va arriba de la lista de zonas, a media pantalla (entre 300 y 480 pt).
 ///  - Dos paneles (iPad, teléfono acostado): el mapa a la izquierda, a todo lo alto; a la derecha el cartel
 ///    compacto, los datos, las zonas y la barra de compra. Al elegir una zona en el mapa, la lista se desplaza a ella.
-/// Sin mapa del recinto queda la columna de siempre.
+/// Sin mapa del recinto: una columna en teléfono vertical y en iPad vertical; en iPad horizontal y teléfono acostado,
+/// DOS columnas (COMP-03): a la izquierda el cartel, los datos y los artistas; a la derecha las zonas con la barra de
+/// compra. Antes en horizontal quedaba una columna estrecha de 720 pt con el cartel de 250 comiéndose la pantalla.
 @MainActor
 struct EventoContenido: View {
     @Environment(SessionStore.self) private var sesion
@@ -111,6 +115,11 @@ struct EventoContenido: View {
         dosColumnas && puedeElegir && hayDisponibles && !evento.offers.isEmpty && modelo.mapaUi.fase != .sinMapa
     }
 
+    /// Sin mapa, en horizontal ancho: cartel y datos a un lado, zonas y compra al otro.
+    private var columnasSinMapa: Bool {
+        !conPanelDeMapa && CompradorMedidas.fichaEnDosColumnas(ancho: medida.width, alto: medida.height)
+    }
+
     /// Una columna: el mapa ocupa media pantalla, entre 300 y 480 pt: se ve el recinto entero y queda lista debajo.
     private var altoDelMapa: CGFloat {
         min(max(medida.height * 0.5, 300), 480)
@@ -120,6 +129,8 @@ struct EventoContenido: View {
         Group {
             if conPanelDeMapa {
                 dosPaneles
+            } else if columnasSinMapa {
+                dosColumnasSinMapa
             } else {
                 unaColumna
             }
@@ -174,6 +185,52 @@ struct EventoContenido: View {
                     .onChange(of: modelo.eleccionDelMapa) { _, _ in
                         irALaZona(modelo.ofertaId, lector: lector)
                     }
+                }
+                EventoBarraAccion(modelo: modelo, evento: evento)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    // MARK: Dos columnas, sin mapa
+
+    private var dosColumnasSinMapa: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    EventoEncabezado(
+                        evento: evento,
+                        altoCartel: CompradorMedidas.altoCartelEnColumna(alto: medida.height)
+                    )
+                    VStack(alignment: .leading, spacing: 18) {
+                        EventoDatos(evento: evento)
+                        EventoArtistas(artistas: evento.artists)
+                    }
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.bottom, Esp.l)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if let aviso = modelo.avisoRefresco {
+                            BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
+                        }
+                        EventoFilaView(modelo: modelo)
+                        if puedeElegir {
+                            EventoZonasView(
+                                modelo: modelo,
+                                evento: evento,
+                                altoMapa: nil,
+                                pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
+                            )
+                        }
+                        EventoReventa(evento: evento)
+                    }
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.top, Esp.s)
+                    .padding(.bottom, Esp.l)
                 }
                 EventoBarraAccion(modelo: modelo, evento: evento)
             }

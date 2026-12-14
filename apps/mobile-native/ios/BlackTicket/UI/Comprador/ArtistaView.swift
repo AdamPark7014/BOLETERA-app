@@ -58,6 +58,7 @@ struct ArtistaView: View {
         }
         .refreshable { await modelo.cargar(slug: slug, api: sesion.comprador) }
         .background(piel.fondo.ignoresSafeArea())
+        .ocultaBarraInferior()
         .navigationTitle("Artista")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(piel.fondo, for: .navigationBar)

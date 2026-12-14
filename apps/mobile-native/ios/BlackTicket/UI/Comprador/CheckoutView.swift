@@ -39,6 +39,8 @@ struct CheckoutView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(piel.fondo.ignoresSafeArea())
+        // El pago va a pantalla completa: la barra de «Pagar» queda sola abajo, sin la de pestañas.
+        .ocultaBarraInferior()
         .navigationTitle("Pago")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(piel.fondo, for: .navigationBar)

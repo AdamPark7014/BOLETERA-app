@@ -48,6 +48,11 @@ struct WalletTicket: Identifiable, Hashable, Decodable {
 
     /// «Platea · Fila B · Asiento 12», saltando lo que no aplique.
     var ubicacion: String {
+        // Admisión general: el API manda la fila «GENERAL» y un asiento corrido; no son una fila ni un asiento de verdad.
+        if CompradorBoletosLogica.esFilaDeAdmisionGeneral(row) {
+            if let nombre = CompradorBoletosLogica.zonaConNombre(section) { return nombre + " · Admisión general" }
+            return "Admisión general"
+        }
         let partes = [
             section,
             row.map { "Fila \($0)" },

@@ -246,6 +246,9 @@ struct CarteleraDestacado: View {
     var etiqueta: String? = nil
     /// Lo pone quien la usa con `Adaptable.altoHeroe` (crece con la letra); por omisión, el de letra normal.
     var alto: CGFloat = Adaptable.altoHeroe(.large)
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+
+    private var grande: Bool { Adaptable.esLetraGrande(tamanoLetra) }
 
     var body: some View {
         Color.clear
@@ -284,25 +287,30 @@ struct CarteleraDestacado: View {
             Text(evento.title.uppercased())
                 .font(Tipografia.titulo(32))
                 .foregroundStyle(piel.tinta)
-                .lineLimit(3)
-                .minimumScaleFactor(0.7)
+                .lineLimit(grande ? 5 : 3)
+                .minimumScaleFactor(grande ? 0.8 : 0.7)
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
             Text(CompradorLogica.diaYHora(evento.startsAt).isEmpty
                  ? Formato.fechaHora(evento.startsAt)
                  : CompradorLogica.diaYHora(evento.startsAt))
                 .font(Tipografia.cifra(16, .semibold))
                 .foregroundStyle(piel.tinta)
+                .fixedSize(horizontal: false, vertical: true)
             let lugar: String = CarteleraLogica.lugar(evento)
             if !lugar.isEmpty {
+                // Con letra grande el lugar baja de renglón: «Ciudad de M…» cortado era COMP-06.
                 Text(lugar)
                     .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(1)
+                    .lineLimit(grande ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !CarteleraLogica.estaAgotado(evento), let desde = CarteleraLogica.desdeTexto(evento) {
                 Text(desde)
                     .font(Tipografia.cifra(18))
                     .foregroundStyle(piel.acento)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(18)
@@ -395,9 +403,16 @@ struct CarteleraLista: View {
     var columnas: Int = 1
 
     var body: some View {
-        CompradorRejilla(elementos: eventos, columnas: columnas, separacion: Esp.s + Esp.mini) { (evento: EventoCatalogo) in
+        // Los eventos con boletos primero y los agotados al final, atenuados (COMP-14): un evento agotado no es lo
+        // primero que alguien quiere ver.
+        CompradorRejilla(
+            elementos: CompradorLogica.agotadosAlFinal(eventos),
+            columnas: columnas,
+            separacion: Esp.s + Esp.mini
+        ) { (evento: EventoCatalogo) in
             NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
                 CarteleraTarjeta(evento: evento)
+                    .opacity(CarteleraLogica.estaAgotado(evento) ? 0.62 : 1)
             }
             .buttonStyle(EstiloPresionado())
         }

@@ -74,6 +74,8 @@ struct InicioView: View {
         NavigationStack {
             pagina
                 .background(piel.fondo.ignoresSafeArea())
+                // Sin barra de navegación, lo que se desplaza pasaba por debajo del reloj (COMP-05): fondo bajo la barra de estado.
+                .scrimBarraEstado()
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
                     CarteleraDestinoVista(destino: destino)

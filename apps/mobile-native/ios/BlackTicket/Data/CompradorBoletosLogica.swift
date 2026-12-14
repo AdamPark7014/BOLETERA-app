@@ -274,13 +274,16 @@ enum CompradorBoletosLogica {
         return partes.joined(separator: " · ")
     }
 
-    private static func limpio(_ texto: String?) -> String? {
+    static func limpio(_ texto: String?) -> String? {
         let t = (texto ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? nil : t
     }
 
-    /// Hasta tres celdas grandes: la zona siempre («General» si no hay), y fila y asiento solo si existen.
+    /// Hasta tres celdas grandes: la zona siempre («General» si no hay), y fila y asiento solo si existen. Con admisión
+    /// general (el API manda la fila «GENERAL» y un número de asiento corrido) no hay fila ni asiento que enseñar y la
+    /// línea de debajo del QR ya dice «Admisión general»: no hay celdas (se acabaron las tres repeticiones, COMP-08).
     static func celdas(zona: String?, fila: String?, asiento: String?) -> [CeldaBoleto] {
+        if esFilaDeAdmisionGeneral(fila) { return [] }
         var lista = [CeldaBoleto(etiqueta: "Zona", valor: limpio(zona) ?? "General")]
         if let f = limpio(fila) { lista.append(CeldaBoleto(etiqueta: "Fila", valor: f)) }
         if let a = limpio(asiento) { lista.append(CeldaBoleto(etiqueta: "Asiento", valor: a)) }
@@ -289,11 +292,6 @@ enum CompradorBoletosLogica {
 
     static func celdas(de boleto: WalletTicket) -> [CeldaBoleto] {
         celdas(zona: boleto.section, fila: boleto.row, asiento: boleto.seatNumber)
-    }
-
-    /// Puerta asignada, o la frase que explica que se indica en el recinto.
-    static func textoPuerta(_ puerta: String?) -> String {
-        limpio(puerta) ?? "Puerta según el recinto"
     }
 
     /// Titular del boleto: el del servidor o, si no lo manda, la persona de la sesión.

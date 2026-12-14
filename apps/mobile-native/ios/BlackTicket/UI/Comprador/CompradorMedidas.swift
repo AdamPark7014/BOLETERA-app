@@ -108,15 +108,17 @@ struct CompradorRiel: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: CompradorMedidas.anchoRiel(tamano))
-        .background(piel.fondo.ignoresSafeArea(edges: .vertical))
+        // Superficie propia (no el fondo de la pantalla) y divisor a todo el alto, también bajo la isla y la barra
+        // de inicio (COMP-15: el filo se cortaba antes de los bordes).
+        .background(piel.superficie.ignoresSafeArea(edges: .vertical))
         .overlay(alignment: .trailing) {
-            Rectangle().fill(piel.borde).frame(width: 1)
+            Rectangle().fill(piel.borde).frame(width: 1).ignoresSafeArea(edges: .vertical)
         }
     }
 
     private func boton(_ pestana: CompradorPestana) -> some View {
         let activa: Bool = seleccion == pestana
-        let insignia: Int = pestana == .boletos ? proximos : 0
+        let insignia: Int = CompradorBarraRegla.insignia(de: pestana, proximos: proximos)
         let color: Color = activa ? piel.acento : piel.tintaSuave
         return Button {
             if !activa { Haptica.toque(.light) }
@@ -150,7 +152,7 @@ struct CompradorRiel: View {
     }
 
     private func distintivo(_ cuantos: Int) -> some View {
-        Text(cuantos > 99 ? "99+" : Formato.entero(cuantos))
+        Text(CompradorBarraRegla.textoInsignia(cuantos))
             .font(Tipo.etiquetaNegrita)
             .foregroundStyle(piel.sobreAcento)
             .padding(.horizontal, Esp.s)

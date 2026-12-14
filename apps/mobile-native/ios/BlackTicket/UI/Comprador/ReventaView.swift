@@ -88,6 +88,7 @@ struct ReventaView: View {
         .scrollIndicators(.hidden)
         .refreshable { await recargar(pestana) }
         .background(piel.fondo.ignoresSafeArea())
+        .ocultaBarraInferior()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(piel.fondo, for: .navigationBar)
