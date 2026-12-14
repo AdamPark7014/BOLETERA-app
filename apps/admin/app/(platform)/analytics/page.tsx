@@ -55,6 +55,13 @@ function count(value: number | null | undefined): string {
   return formatCount(typeof value === 'number' && Number.isFinite(value) ? value : 0);
 }
 
+/** Parte de un total, escrita: «85 %», «<1 %» o raya si no hay total. */
+function share(part: number | null | undefined, total: number | null | undefined): string {
+  if (!total || !part) return '—';
+  const pct = Math.round((part / total) * 100);
+  return pct < 1 ? '<1 %' : `${pct} %`;
+}
+
 function day(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
@@ -193,6 +200,7 @@ function Resumen({ data }: { data: PromoterDashboard }) {
   const currency = (metrics.currency || 'MXN').toUpperCase();
   const topEvents = data.topEvents ?? [];
   const empty = !metrics.totalOrders && !metrics.totalRevenue && topEvents.length === 0;
+  const topRevenue = Math.max(1, ...topEvents.map((event) => event.revenue ?? 0));
 
   if (empty) {
     return (
@@ -204,36 +212,37 @@ function Resumen({ data }: { data: PromoterDashboard }) {
 
   return (
     <>
-      <div className={own.block}>
-        <div className={own.blockHead}>
-          <h2 className={own.blockTitle}>Indicadores del periodo</h2>
+      {/* Lo primero que se lee: cuánto entró y cuánto es de la boletera. Órdenes y boletos van al lado, más chicos. */}
+      <div className={own.kpis}>
+        <div className={`${own.kpi} ${own.kpiMain}`}>
+          <span>Ingresos brutos</span>
+          <strong>{money(metrics.totalRevenue, currency)}</strong>
+          <small>
+            {count(metrics.totalOrders)} órdenes · {count(metrics.totalTicketsSold)} boletos
+          </small>
         </div>
-        <div className={styles.rows}>
-          <div className={styles.row}>
-            <p className={styles.rowTitle}>Ingresos brutos</p>
-            <span />
-            <p className={own.amount}>{money(metrics.totalRevenue, currency)}</p>
-          </div>
-          <div className={styles.row}>
-            <p className={styles.rowTitle}>Comisión</p>
-            <span />
-            <p className={own.amount}>{money(metrics.commission, currency)}</p>
-          </div>
-          <div className={styles.row}>
-            <p className={styles.rowTitle}>Neto al promotor</p>
-            <span />
-            <p className={own.amount}>{money(metrics.netRevenue, currency)}</p>
-          </div>
-          <div className={styles.row}>
-            <p className={styles.rowTitle}>Órdenes</p>
-            <span />
-            <p className={own.amount}>{count(metrics.totalOrders)}</p>
-          </div>
-          <div className={styles.row}>
-            <p className={styles.rowTitle}>Boletos vendidos</p>
-            <span />
-            <p className={own.amount}>{count(metrics.totalTicketsSold)}</p>
-          </div>
+        <div className={own.kpi}>
+          <span>Neto al promotor</span>
+          <strong>{money(metrics.netRevenue, currency)}</strong>
+          <small>{share(metrics.netRevenue, metrics.totalRevenue)} de lo vendido</small>
+        </div>
+        <div className={own.kpi}>
+          <span>Comisión de la boletera</span>
+          <strong>{money(metrics.commission, currency)}</strong>
+          <small>{share(metrics.commission, metrics.totalRevenue)} de lo vendido</small>
+        </div>
+        <div className={own.kpi}>
+          <span>Orden promedio</span>
+          <strong>
+            {metrics.totalOrders
+              ? money((metrics.totalRevenue ?? 0) / metrics.totalOrders, currency)
+              : '—'}
+          </strong>
+          <small>
+            {metrics.totalOrders
+              ? `${((metrics.totalTicketsSold ?? 0) / metrics.totalOrders).toLocaleString('es-MX', { maximumFractionDigits: 1 })} boletos por orden`
+              : 'Sin órdenes'}
+          </small>
         </div>
       </div>
 
@@ -248,21 +257,25 @@ function Resumen({ data }: { data: PromoterDashboard }) {
           <p className={styles.quiet}>Ningún evento tiene órdenes en este periodo.</p>
         ) : (
           <div className={styles.rows}>
-            <div className={styles.row}>
-              <p className={styles.rowMeta}>Evento</p>
-              <p className={styles.rowMeta}>Órdenes</p>
-              <p className={styles.rowMeta}>Ingresos</p>
-            </div>
-            {topEvents.map((event, index) => (
-              <div key={event.eventId} className={styles.row}>
+            {topEvents.map((event) => (
+              <div key={event.eventId} className={own.eventRow}>
                 <p className={styles.rowTitle}>
-                  {index + 1}.{' '}
                   <Link className={own.link} href={`/events/${event.eventId}/analytics`}>
                     {event.eventTitle}
                   </Link>
                 </p>
-                <p className={own.num}>{count(event.orders)}</p>
+                <span className={own.bar} aria-hidden="true">
+                  <span
+                    style={{
+                      width: `${Math.max(1, Math.round(((event.revenue ?? 0) / topRevenue) * 100))}%`,
+                    }}
+                  />
+                </span>
+                <p className={own.num}>
+                  {count(event.orders)} {event.orders === 1 ? 'orden' : 'órdenes'}
+                </p>
                 <p className={own.amount}>{money(event.revenue, currency)}</p>
+                <p className={own.num}>{share(event.revenue, metrics.totalRevenue)}</p>
               </div>
             ))}
           </div>

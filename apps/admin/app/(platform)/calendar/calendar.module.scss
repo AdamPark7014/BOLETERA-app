@@ -92,10 +92,8 @@
 }
 
 .item {
-  overflow: hidden;
   color: var(--text-secondary);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .item time {

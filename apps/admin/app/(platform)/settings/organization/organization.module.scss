@@ -127,9 +127,7 @@
   span {
     font-size: var(--bl-text-xs);
     color: var(--bl-text-tertiary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 }
 

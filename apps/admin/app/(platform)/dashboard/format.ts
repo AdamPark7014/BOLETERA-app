@@ -39,6 +39,8 @@ export function formatPercentPoints(value: number | undefined | null): string {
 /** `deltaPercent` de la API ya viene en puntos porcentuales (p. ej. 12.5). */
 export function formatDeltaPercent(deltaPercent: number | null | undefined): string {
   if (deltaPercent == null || !Number.isFinite(deltaPercent)) return 'sin base';
+  // Un «+55,628 %» no se lee: cuando el periodo creció más de diez veces se dice en veces.
+  if (deltaPercent >= 900) return `${COUNT.format(Math.round(deltaPercent / 100) + 1)} veces más`;
   return PERCENT.format(deltaPercent / 100);
 }
 

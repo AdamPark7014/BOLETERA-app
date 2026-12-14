@@ -103,8 +103,7 @@
 .code {
   display: inline-block;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   padding: var(--bl-space-0-5) var(--bl-space-1-5);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--bl-text-xs);

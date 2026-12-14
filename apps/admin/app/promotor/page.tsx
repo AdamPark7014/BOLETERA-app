@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BlackTicketRoot, BrandLogo } from '@boletera/ui';
 import { SalesMatrix } from '@/components/event-numbers/SalesMatrix';
@@ -51,6 +51,21 @@ function Portal() {
   const [error, setError] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  // La lista de eventos se cierra con Escape o al tocar fuera.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPickerOpen(false);
+    const onDown = (e: PointerEvent) => {
+      if (!pickerRef.current?.contains(e.target as Node)) setPickerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onDown);
+    };
+  }, [pickerOpen]);
   const [downloading, setDownloading] = useState(false);
 
   const moduleId = (MODULES.find((m) => m.id === params.get('m'))?.id ??
@@ -131,42 +146,6 @@ function Portal() {
             </span>
             <span>Portal del promotor</span>
           </div>
-          {events && events.length > 1 ? (
-            <div className={styles.picker}>
-              <span id="promotor-evento">Evento</span>
-              <button
-                type="button"
-                className={styles.pickerBtn}
-                aria-haspopup="listbox"
-                aria-expanded={pickerOpen}
-                aria-labelledby="promotor-evento"
-                onClick={() => setPickerOpen((v) => !v)}
-              >
-                <span>{events.find((ev) => ev.id === eventId)?.title ?? 'Elige un evento'}</span>
-                <span className={styles.pickerCaret} aria-hidden>
-                  {pickerOpen ? '▴' : '▾'}
-                </span>
-              </button>
-              {pickerOpen ? (
-                <ul className={styles.pickerList} role="listbox" aria-labelledby="promotor-evento">
-                  {events.map((ev) => (
-                    <li key={ev.id} role="option" aria-selected={ev.id === eventId}>
-                      <button
-                        type="button"
-                        className={ev.id === eventId ? styles.pickerOn : styles.pickerItem}
-                        onClick={() => {
-                          setPickerOpen(false);
-                          go({ e: ev.id });
-                        }}
-                      >
-                        {ev.title}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          ) : null}
           <ul className={styles.nav}>
             {MODULES.map((m) => (
               <li key={m.id}>
@@ -217,6 +196,49 @@ function Portal() {
                   {formatEventDate(current.startsAt)}
                   {current.venue ? ` · ${current.venue.name}, ${current.venue.city}` : ''}
                 </p>
+              ) : null}
+              {/* El cambio de evento vive junto al título: en la barra lateral un nombre largo se partía en seis
+                  renglones. Aquí la lista abre ancha, con fecha y recinto de cada evento. */}
+              {events && events.length > 1 ? (
+                <div className={styles.picker} ref={pickerRef}>
+                  <button
+                    type="button"
+                    className={styles.pickerBtn}
+                    aria-haspopup="listbox"
+                    aria-expanded={pickerOpen}
+                    onClick={() => setPickerOpen((v) => !v)}
+                  >
+                    Cambiar de evento
+                    <span className={styles.pickerCaret} aria-hidden>
+                      {pickerOpen ? '▴' : '▾'}
+                    </span>
+                  </button>
+                  {pickerOpen ? (
+                    <ul className={styles.pickerList} role="listbox" aria-label="Tus eventos">
+                      {[...events]
+                        .sort((a, b) => Number(b.id === eventId) - Number(a.id === eventId))
+                        .map((ev) => (
+                          <li key={ev.id} role="option" aria-selected={ev.id === eventId}>
+                            <button
+                              type="button"
+                              className={ev.id === eventId ? styles.pickerOn : styles.pickerItem}
+                              onClick={() => {
+                                setPickerOpen(false);
+                                go({ e: ev.id });
+                              }}
+                            >
+                              <strong>{ev.title}</strong>
+                              <span>
+                                {formatEventDate(ev.startsAt)}
+                                {ev.venue ? ` · ${ev.venue.name}` : ''}
+                                {ev.id === eventId ? ' · lo estás viendo' : ''}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                    </ul>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           </header>
