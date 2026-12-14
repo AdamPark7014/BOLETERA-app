@@ -23,6 +23,7 @@
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.01em;
+  text-wrap: balance;
 
   @include bt.phone {
     font-size: 24px;
@@ -636,6 +637,8 @@
   @include bt.phone {
     margin-top: bt.$section-gap-sm;
     border-radius: 16px;
+    // En teléfono la tarjeta mide lo que su texto: con 280 px fijos quedaba un hueco arriba del título.
+    min-height: 0;
   }
 }
 
