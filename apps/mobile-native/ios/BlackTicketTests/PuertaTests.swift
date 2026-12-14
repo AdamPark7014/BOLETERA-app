@@ -77,7 +77,7 @@ final class PuertaTests: XCTestCase {
         XCTAssertNil(boleto.titular)
         XCTAssertNil(boleto.nota)
         XCTAssertEqual(boleto.lugar, "Entrada general")
-        XCTAssertEqual(reingreso.segundosVisible, 2.5)
+        XCTAssertEqual(reingreso.segundosVisible, 1.5)
     }
 
     func testRespuestaSinSuccessVerdaderoNuncaEsPase() {
@@ -108,14 +108,15 @@ final class PuertaTests: XCTestCase {
 
     func testTiempoQueSeQuedaElVeredicto() {
         let boleto = PuertaBoleto(codigo: "BT-1")
-        XCTAssertEqual(ResultadoPuerta.pase(.entrada, boleto).segundosVisible, 2.5)
+        XCTAssertEqual(ResultadoPuerta.pase(.entrada, boleto).segundosVisible, 1.5)
         let conNota = PuertaBoleto(codigo: "BT-1", nota: "Credencial")
         XCTAssertEqual(ResultadoPuerta.pase(.entrada, conNota).segundosVisible, 4)
         let rechazo = RechazoPuerta(titulo: "X", detalle: "Y")
         // Un rechazo NO se cierra solo: se queda hasta que se toca (capataz, ronda 1, hallazgo 14).
         XCTAssertNil(ResultadoPuerta.rechazo(rechazo).segundosVisible)
         let aviso = AvisoPuerta(titulo: "X", detalle: "Y", tipo: .otro)
-        XCTAssertEqual(ResultadoPuerta.aviso(aviso).segundosVisible, 4)
+        // Un aviso tampoco se cierra solo (PU-16): se queda hasta el toque.
+        XCTAssertNil(ResultadoPuerta.aviso(aviso).segundosVisible)
     }
 
     func testTextoParaVozDelPase() {

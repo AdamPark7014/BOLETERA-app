@@ -3,6 +3,10 @@ import SwiftUI
 
 /// Pestaña EN VIVO: cuántos han entrado, cuántos faltan, cuántos hay adentro y por dónde entra la gente.
 /// Se actualiza sola cada 7 s mientras la pantalla se ve (la tarea se cancela al salir) y con jalar para refrescar.
+///
+/// «Adentro ahora» es SIEMPRE entradas − salidas del mismo conteo que se pinta en la pantalla (PU-07): ya no sale de un
+/// campo aparte del servidor que podía contradecir «han entrado» y «salieron». Es el conteo de todo el evento (todas las
+/// puertas); lo de este teléfono está en «Esta sesión» y en el Perfil.
 @MainActor
 struct PuertaEnVivoView: View {
     let modelo: PuertaModelo
@@ -49,7 +53,7 @@ struct PuertaEnVivoView: View {
                     BannerAviso(texto: "Sin actualizar: \(aviso) Se muestran las últimas cifras.", tipo: .aviso)
                 }
                 AnilloEnVivoPuerta(datos: datos)
-                CifrasEnVivoPuerta(datos: datos, dentro: modelo.dentro ?? datos.dentro)
+                CifrasEnVivoPuerta(datos: datos, dentro: datos.dentroCoherente)
                 EnvioEnVivoPuerta(modelo: modelo)
                 GraficaEnVivoPuerta(datos: datos)
                 PuertasEnVivoPuerta(datos: datos)
@@ -57,8 +61,8 @@ struct PuertaEnVivoView: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
-            // En el iPad el contenido no se estira de lado a lado: queda centrado y legible (600 pt).
-            .columnaCentrada()
+            // En el iPad el contenido no se estira de lado a lado: queda en la columna única de la puerta (PU-15).
+            .columnaPuerta()
         }
         .refreshable { await modelo.refrescarEnVivo() }
     }
@@ -144,14 +148,16 @@ private struct CifraPuerta: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: icono)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(color)
+                // La etiqueta baja a un segundo renglón en vez de cortarse con «…» (PU-08).
                 Text(titulo)
                     .font(Tipografia.texto(15, .semibold))
                     .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text(Formato.entero(valor))
                 .font(Tipografia.cifra(40))
@@ -162,6 +168,7 @@ private struct CifraPuerta: View {
         .tarjeta(piel)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(titulo): \(valor)")
+        .accessibilityIdentifier("puerta.enVivo.\(titulo)")
     }
 }
 
@@ -171,9 +178,14 @@ private struct CifrasEnVivoPuerta: View {
     /// El aforo ajustado con cada escaneo de esta puerta (el del servidor llega cada 7 s).
     let dentro: Int
 
-    private let columnas: [GridItem] = [
-        GridItem(.adaptive(minimum: 150), spacing: 12),
-    ]
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
+
+    /// Con letra grande, una tarjeta por renglón: ninguna cifra ni etiqueta se aprieta (PU-08).
+    private var columnas: [GridItem] {
+        Adaptable.esLetraGrande(tamanoDeLetra)
+            ? [GridItem(.flexible(), spacing: 12)]
+            : [GridItem(.adaptive(minimum: 150), spacing: 12)]
+    }
 
     /// Colores con significado (capataz, ronda 1, hallazgo 28): verde = dentro y entradas, azul = faltan, ámbar = salidas.
     var body: some View {
@@ -243,7 +255,7 @@ private struct GraficaEnVivoPuerta: View {
                 .font(Tipografia.texto(13))
                 .foregroundStyle(piel.tintaSuave)
             if puntos.isEmpty || !hayMovimiento {
-                Text("Todavía no hay entradas en los últimos 10 minutos.")
+                Text("No hubo entradas en los últimos 10 minutos.")
                     .font(Tipografia.texto(15))
                     .foregroundStyle(piel.tintaSuave)
                     .frame(maxWidth: .infinity, minHeight: 80)
@@ -283,7 +295,10 @@ private struct PuertasEnVivoPuerta: View {
                 .font(Tipografia.texto(17, .bold))
                 .foregroundStyle(piel.tinta)
             if datos.porPuerta.isEmpty {
-                Text("Aún no hay entradas registradas por puerta.")
+                // Con entradas ya contadas arriba, el texto no puede decir que no hay (PU-07).
+                Text(datos.entraron > 0
+                     ? "Aún no hay desglose por puerta: las \(Formato.entero(datos.entraron)) entradas ya están contadas arriba."
+                     : "Aún no hay entradas registradas por puerta.")
                     .font(Tipografia.texto(15))
                     .foregroundStyle(piel.tintaSuave)
             } else {

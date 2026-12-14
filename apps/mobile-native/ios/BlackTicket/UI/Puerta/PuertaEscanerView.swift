@@ -16,16 +16,23 @@ private struct ZonaLibrePuertaClave: PreferenceKey {
 /// aforo «dentro» arriba, y abajo —junto al pulgar— Entrada/Salida, linterna, los últimos escaneos y el sonido. El
 /// veredicto lo dibuja `VeredictoPuertaView` encima de todo (lo monta la raíz).
 ///
-/// Se adapta a donde se use:
-///  - teléfono vertical: controles abajo;
-///  - teléfono horizontal: los controles pasan a una columna a la derecha;
-///  - iPad: dos paneles, la cámara a la izquierda y los últimos escaneos a la derecha.
+/// Se adapta a donde se use (capataz R2: PU-01, 03, 05, 06, 14, 15):
+///  - teléfono vertical: arriba la función, el aforo y el modo en GRANDE («ENTRADA» verde / «SALIDA» ámbar); abajo,
+///    sobre la barra de pestañas, Entrada/Salida, linterna, historial y sonido;
+///  - teléfono horizontal: el visor a la izquierda a toda la altura y los controles en una columna a la derecha;
+///  - iPad: visor grande centrado a la izquierda y, a la derecha, los controles y la columna «Esta sesión» (que ES el
+///    historial: no hay hoja de historial en iPad);
+///  - sin cámara: una tarjeta propia (ícono, título, dos líneas y «Ir a Buscar»), sin visor, sin marco y sin la píldora
+///    «Apunta al QR».
 ///
 /// Mientras esta pantalla se ve, el teléfono no se apaga (`isIdleTimerDisabled`).
 @MainActor
 struct PuertaEscanerView: View {
     let modelo: PuertaModelo
+    /// Cambia a la pestaña Buscar: la salida cuando la cámara no abre (la raíz lo pasa).
+    var irABuscar: (() -> Void)? = nil
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
     @Environment(\.scenePhase) var fase
     @Environment(\.horizontalSizeClass) var anchoClase
     @Environment(\.verticalSizeClass) var altoClase
@@ -87,7 +94,7 @@ struct PuertaEscanerView: View {
             case .noDeterminado:
                 EstadoCargandoView(texto: "Pidiendo permiso de la cámara…")
             case .negado:
-                SinPermisoCamaraPuertaView(modelo: modelo)
+                SinPermisoCamaraPuertaView(modelo: modelo, irABuscar: irABuscar)
             case .permitido:
                 pantallaCamara
             }
@@ -97,36 +104,48 @@ struct PuertaEscanerView: View {
     private var elegirFuncion: some View {
         VStack(spacing: 0) {
             TopBarBT(titulo: "Puerta")
+                .padding(.top, esApaisado ? Esp.m : 0)
             ScrollView {
                 ListaFuncionesPuertaView(modelo: modelo)
             }
         }
+        .columnaPuerta()
     }
 
     // MARK: Cámara
 
+    private enum Disposicion { case vertical, apaisado, ipad }
+
     @ViewBuilder private var pantallaCamara: some View {
         if esIpad {
             HStack(spacing: 0) {
-                lienzo(lateral: false)
-                PanelLateralPuertaView(modelo: modelo)
-                    .frame(width: 380)
+                lienzo(.ipad)
+                PanelLateralPuertaView(modelo: modelo) { controlesIpad }
+                    .frame(width: MedidasPuerta.columnaIpad)
             }
+        } else if esApaisado {
+            lienzo(.apaisado)
         } else {
-            lienzo(lateral: esApaisado)
+            lienzo(.vertical)
         }
     }
 
-    private func lienzo(lateral: Bool) -> some View {
+    private func lienzo(_ disposicionDePantalla: Disposicion) -> some View {
         ZStack {
-            Color.black.ignoresSafeArea()
-            camara.ignoresSafeArea()
-            disposicion(lateral: lateral)
+            if sinCamara {
+                piel.fondo.ignoresSafeArea()
+            } else {
+                Color.black.ignoresSafeArea()
+                camara.ignoresSafeArea()
+            }
+            disposicion(disposicionDePantalla)
                 .backgroundPreferenceValue(ZonaLibrePuertaClave.self) { (ancla: Anchor<CGRect>?) in
                     GeometryReader { (geo: GeometryProxy) in
-                        if let ancla = ancla {
+                        // Sin cámara no hay visor ni marco: lo que se ve es la tarjeta de error.
+                        if let ancla = ancla, !sinCamara {
                             MarcoLecturaPuerta(
-                                zona: geo[ancla], total: geo.size, color: colorMarco, quieto: reducirMovimiento
+                                zona: geo[ancla], total: geo.size, color: colorMarco, quieto: reducirMovimiento,
+                                maximo: disposicionDePantalla == .ipad ? MedidasPuerta.visorIpad : MedidasEquipo.escanerMax
                             )
                         }
                     }
@@ -145,29 +164,40 @@ struct PuertaEscanerView: View {
         }
     }
 
-    @ViewBuilder private func disposicion(lateral: Bool) -> some View {
-        if lateral {
+    @ViewBuilder private func disposicion(_ d: Disposicion) -> some View {
+        switch d {
+        case .apaisado:
+            // El visor ocupa toda la altura a la izquierda; todo lo demás va en la columna de la derecha.
             HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    cabecera
-                    zonaLibre
-                }
-                controlesLaterales
+                centro
+                columnaApaisada
             }
-        } else {
+        case .vertical:
             VStack(spacing: 0) {
-                cabecera
-                zonaLibre
+                cabecera(compacta: false)
+                centro
                 controlesInferiores
             }
+        case .ipad:
+            VStack(spacing: 0) {
+                cabecera(compacta: false)
+                centro
+            }
+        }
+    }
+
+    /// El visor con su texto de ayuda, o —sin cámara— la tarjeta de error.
+    @ViewBuilder private var centro: some View {
+        if sinCamara {
+            zonaSinCamara
+        } else {
+            zonaLibre
         }
     }
 
     @ViewBuilder private var camara: some View {
         let activa = !modelo.validando && !modelo.confirmandoCambioFuncion && !modelo.mostrandoHistorial
-        if sinCamara {
-            SinCamaraPuertaView()
-        } else if !usarRespaldo && SoportePuertaCamara.visionKitDisponible {
+        if !usarRespaldo && SoportePuertaCamara.visionKitDisponible {
             CamaraVisionKit(
                 habilitado: activa,
                 alLeer: { (texto: String) -> Bool in modelo.leido(texto) },
@@ -194,25 +224,29 @@ struct PuertaEscanerView: View {
 
     // MARK: Encima de la cámara
 
-    /// UNA fila arriba: la función y cuántos hay dentro. Debajo, solo si hace falta, la banda de la señal.
-    private var cabecera: some View {
+    /// Arriba: la función y cuántos hay dentro; debajo, el MODO en grande («ENTRADA» / «SALIDA») y, solo si hace falta, la
+    /// banda de la señal. Con letra grande la función y el aforo se apilan (PU-03).
+    private func cabecera(compacta: Bool) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: Esp.s + 2) {
-                BarraFuncionPuerta(modelo: modelo, sobreCamara: true)
-                contadorDentro
+            Group {
+                if Adaptable.esLetraGrande(tamanoDeLetra) {
+                    VStack(spacing: Esp.s) {
+                        BarraFuncionPuerta(modelo: modelo, sobreCamara: true)
+                        contadorDentro(expandido: true)
+                    }
+                } else {
+                    HStack(spacing: Esp.s + 2) {
+                        BarraFuncionPuerta(modelo: modelo, sobreCamara: true)
+                        contadorDentro(expandido: false)
+                    }
+                }
             }
             .padding(.horizontal, Esp.margen)
             .padding(.vertical, Esp.s)
-            // Sin señal, el chip dice lo mismo que diría la banda («Sin señal · 3 por enviar»): se enseña una sola vez.
-            // Con señal la banda trae el botón de sincronizar y el avance de la lista.
-            if !modelo.hayRed, let chip = modelo.chip {
-                ChipSenalPuertaView(chip: chip)
-                    .padding(.horizontal, Esp.margen)
-                    .padding(.bottom, Esp.s)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                BandaSinRedPuertaView(modelo: modelo)
-            }
+            BandaModoPuerta(modo: modelo.modo, compacta: compacta)
+                .padding(.horizontal, Esp.margen)
+                .padding(.bottom, Esp.s)
+            senalDelEquipo
         }
         .background(
             LinearGradient(
@@ -224,12 +258,23 @@ struct PuertaEscanerView: View {
         )
     }
 
-    private var textoDentro: String {
-        guard let n = modelo.dentro else { return "—" }
-        return Formato.entero(n)
+    /// Sin señal, el chip dice lo mismo que diría la banda («Sin señal · 3 por enviar»): se enseña una sola vez. Con señal
+    /// la banda trae el botón de sincronizar y el avance de la lista.
+    @ViewBuilder private var senalDelEquipo: some View {
+        if !modelo.hayRed, let chip = modelo.chip {
+            ChipSenalPuertaView(chip: chip)
+                .padding(.horizontal, Esp.margen)
+                .padding(.bottom, Esp.s)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            BandaSinRedPuertaView(modelo: modelo)
+        }
     }
 
-    private var contadorDentro: some View {
+    /// «—» mientras no hay dato; nunca un «0» inventado (PU-07).
+    private var textoDentro: String { ReglasPuerta.textoDeCifra(modelo.dentro) }
+
+    private func contadorDentro(expandido: Bool) -> some View {
         HStack(spacing: Esp.s) {
             Text(textoDentro)
                 .font(Tipografia.cifra(28))
@@ -239,11 +284,13 @@ struct PuertaEscanerView: View {
             Text("dentro")
                 .font(Tipo.cuerpo)
                 .foregroundStyle(piel.tinta)
+            if expandido { Spacer(minLength: 0) }
         }
         .padding(.horizontal, 14)
-        .frame(minHeight: Alto.campo)
+        .frame(maxWidth: expandido ? CGFloat.infinity : nil, minHeight: Alto.campo, alignment: .leading)
         .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: Radio.tarjeta - 4, style: .continuous))
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("puerta.escaner.dentro")
     }
 
     /// El espacio libre: aquí se centra el marco. Dentro lleva «Validando…» arriba y el texto de ayuda abajo.
@@ -273,7 +320,35 @@ struct PuertaEscanerView: View {
             .padding(.vertical, Esp.s)
             .background(Color.black.opacity(0.6), in: Capsule())
             .padding(.horizontal, Esp.l)
+            .accessibilityIdentifier("puerta.escaner.ayuda")
             #if DEBUG
+            .onLongPressGesture { demoVisible.toggle() }
+            #endif
+    }
+
+    // MARK: Sin cámara
+
+    /// Sin cámara el espacio del visor lo ocupa una tarjeta con la salida (Buscar): no hay marco, línea de lectura ni
+    /// píldora de ayuda (PU-03/05/06).
+    private var zonaSinCamara: some View {
+        VStack(spacing: Esp.s) {
+            if modelo.validando {
+                validando
+            }
+            ViewThatFits(in: .vertical) {
+                tarjetaSinCamara.frame(maxHeight: .infinity)
+                ScrollView { tarjetaSinCamara }.scrollBounceBehavior(.basedOnSize)
+            }
+        }
+        .padding(.horizontal, Esp.margen)
+        .padding(.vertical, Esp.s)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var tarjetaSinCamara: some View {
+        SinCamaraPuertaView(irABuscar: irABuscar)
+            #if DEBUG
+            // El campo de demostración sale con una pulsación larga sobre la tarjeta (en el simulador no hay cámara).
             .onLongPressGesture { demoVisible.toggle() }
             #endif
     }
@@ -320,18 +395,33 @@ struct PuertaEscanerView: View {
         )
     }
 
-    /// Teléfono acostado: la misma botonera, en una columna a la derecha.
-    private var controlesLaterales: some View {
-        VStack(spacing: Esp.m - 4) {
-            Spacer(minLength: 0)
-            SelectorModoPuerta(modelo: modelo, sobreCamara: true)
-            HStack(spacing: Esp.m - 4) { botonesRapidos }
-            Spacer(minLength: 0)
+    /// Teléfono acostado: TODO lo que no es el visor va en una columna a la derecha (PU-05): la función, el aforo, el
+    /// modo en grande, la señal, Entrada/Salida y la botonera. Se desplaza si la letra es muy grande.
+    private var columnaApaisada: some View {
+        ScrollView {
+            VStack(spacing: Esp.s) {
+                BarraFuncionPuerta(modelo: modelo, sobreCamara: true)
+                contadorDentro(expandido: true)
+                BandaModoPuerta(modo: modelo.modo, compacta: true)
+                senalDelEquipo
+                SelectorModoPuerta(modelo: modelo, sobreCamara: true)
+                HStack(spacing: Esp.m - 4) { botonesRapidos }
+            }
+            .padding(Esp.m - 4)
         }
-        .padding(Esp.m - 4)
-        .frame(width: 264)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
+        .frame(width: MedidasPuerta.columnaLateral)
         .frame(maxHeight: .infinity)
         .background(Color.black.opacity(0.6))
+    }
+
+    /// iPad: el selector de modo y la botonera, arriba de la columna «Esta sesión» (PU-15).
+    private var controlesIpad: some View {
+        VStack(spacing: Esp.s) {
+            SelectorModoPuerta(modelo: modelo, sobreCamara: true)
+            HStack(spacing: Esp.m) { botonesRapidos }
+        }
     }
 
     @ViewBuilder private var botonesRapidos: some View {
@@ -344,8 +434,11 @@ struct PuertaEscanerView: View {
                 linterna.toggle()
             }
         }
-        BotonCircularPuerta(icono: "clock.arrow.circlepath", etiqueta: "Ver los últimos escaneos", activo: false) {
-            modelo.mostrandoHistorial = true
+        // En iPad el historial ES la columna «Esta sesión»: no hay botón ni hoja que lo repita (PU-14).
+        if !esIpad {
+            BotonCircularPuerta(icono: "clock.arrow.circlepath", etiqueta: "Ver los últimos escaneos", activo: false) {
+                modelo.mostrandoHistorial = true
+            }
         }
         BotonCircularPuerta(
             icono: ajustes.sonido ? "speaker.wave.2.fill" : "speaker.slash.fill",
@@ -433,18 +526,27 @@ private struct BotonCircularPuerta: View {
 
 // MARK: Panel del iPad
 
-/// El segundo panel del iPad: cifras de la sesión y los últimos 20 escaneos, siempre a la vista.
+/// El segundo panel del iPad: los controles, las cifras de la sesión y los últimos 20 escaneos, siempre a la vista. ES el
+/// historial del iPad (PU-14): por eso allí no hay hoja de historial.
 @MainActor
-struct PanelLateralPuertaView: View {
+struct PanelLateralPuertaView<Controles: View>: View {
     let modelo: PuertaModelo
+    @ViewBuilder var controles: () -> Controles
     @Environment(\.piel) var piel
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
-            Text("Esta sesión")
-                .font(Tipo.grande)
-                .foregroundStyle(piel.tinta)
-                .accessibilityAddTraits(.isHeader)
+            controles()
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Esta sesión")
+                    .font(Tipo.grande)
+                    .foregroundStyle(piel.tinta)
+                    .accessibilityAddTraits(.isHeader)
+                // El total del evento (todas las puertas) está en En vivo; aquí solo lo escaneado en este equipo.
+                Text("Lo escaneado en este equipo")
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+            }
             HStack(spacing: Esp.s) {
                 cifra(modelo.resumen.escaneos, "Escaneos", ColoresPuerta.enVivo)
                 cifra(modelo.resumen.entradas, "Entradas", ColoresPuerta.escanear)
@@ -461,6 +563,7 @@ struct PanelLateralPuertaView: View {
         .padding(Esp.m)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(piel.superficie.ignoresSafeArea())
+        .accessibilityIdentifier("puerta.escaner.panelSesion")
     }
 
     private func cifra(_ valor: Int, _ titulo: String, _ color: Color) -> some View {
@@ -494,22 +597,24 @@ struct MarcoLecturaPuerta: View {
     let total: CGSize
     let color: Color
     let quieto: Bool
+    /// Lado máximo del cuadrado: 480 en teléfono; en iPad el visor es más grande (PU-15).
+    var maximo: CGFloat = MedidasEquipo.escanerMax
 
     /// Espacio al fondo de la zona libre para el texto de ayuda: el cuadrado nunca lo tapa.
     static let reservadoAbajo: CGFloat = 56
 
     /// El cuadrado de lectura: centrado en la zona libre (entre la cabecera y los controles) y nunca más grande que ella.
-    static func cuadro(en zona: CGRect) -> CGRect {
+    static func cuadro(en zona: CGRect, maximo: CGFloat = MedidasEquipo.escanerMax) -> CGRect {
         let disponible = max(0, min(zona.width, zona.height - reservadoAbajo))
-        // En un iPad el marco no se estira a 700 pt: nunca pasa de 480 (`MedidasEquipo.escanerMax`).
-        let lado = min(disponible * 0.82, MedidasEquipo.escanerMax)
+        // En un teléfono el marco nunca pasa de 480 (`MedidasEquipo.escanerMax`); en iPad llega a `MedidasPuerta.visorIpad`.
+        let lado = min(disponible * 0.82, maximo)
         let x = zona.minX + (zona.width - lado) / 2
         let y = zona.minY + (zona.height - reservadoAbajo - lado) / 2 + 4
         return CGRect(x: x, y: y, width: lado, height: lado)
     }
 
     var body: some View {
-        let c = MarcoLecturaPuerta.cuadro(en: zona)
+        let c = MarcoLecturaPuerta.cuadro(en: zona, maximo: maximo)
         ZStack(alignment: .topLeading) {
             // Todo lo de fuera del cuadrado, oscurecido (el rectángulo grande cubre también los márgenes seguros).
             Path { (p: inout Path) in
@@ -565,6 +670,7 @@ private struct LineaLecturaPuerta: View {
 @MainActor
 private struct SinPermisoCamaraPuertaView: View {
     let modelo: PuertaModelo
+    var irABuscar: (() -> Void)?
     @Environment(\.piel) var piel
 
     var body: some View {
@@ -587,6 +693,12 @@ private struct SinPermisoCamaraPuertaView: View {
                 BotonBT(titulo: "Abrir Ajustes", icono: "gearshape.fill") {
                     PermisoCamaraPuerta.abrirAjustes()
                 }
+                if let irABuscar = irABuscar {
+                    BotonBT(titulo: "Ir a Buscar", estilo: .secundario, icono: "magnifyingglass") {
+                        irABuscar()
+                    }
+                    .accessibilityIdentifier("puerta.sinPermiso.irABuscar")
+                }
                 Text("En Ajustes activa la Cámara para Black Ticket y regresa a la app. Mientras tanto puedes usar la pestaña Buscar.")
                     .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
@@ -601,27 +713,44 @@ private struct SinPermisoCamaraPuertaView: View {
 
 // MARK: Sin cámara en el equipo
 
+/// La cámara no abre (en uso, sin cámara, falla del lector): una tarjeta propia con la salida al alcance, no texto
+/// encimado sobre el visor (PU-03/05/06).
 @MainActor
 private struct SinCamaraPuertaView: View {
+    var irABuscar: (() -> Void)?
     @Environment(\.piel) var piel
 
     var body: some View {
-        VStack(spacing: Esp.m - 2) {
+        VStack(spacing: Esp.m) {
             Image(systemName: "video.slash.fill")
-                .font(.system(size: 56, weight: .semibold))
+                .font(.system(size: 44, weight: .semibold))
                 .foregroundStyle(ColoresPuerta.buscar)
                 .accessibilityHidden(true)
             Text("No se pudo abrir la cámara")
                 .font(Tipo.grande)
                 .foregroundStyle(piel.tinta)
                 .multilineTextAlignment(.center)
-            Text("Este equipo no tiene cámara disponible o está en uso. Puedes dejar pasar a mano desde la pestaña Buscar.")
-                .font(Tipo.cuerpo)
-                .foregroundStyle(piel.tintaSuave)
-                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("puerta.sinCamara.titulo")
+            VStack(spacing: Esp.mini) {
+                Text("Este equipo no tiene cámara disponible o está en uso.")
+                Text("Mientras tanto, deja pasar a mano desde Buscar.")
+            }
+            .font(Tipo.cuerpo)
+            .foregroundStyle(piel.tintaSuave)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            if let irABuscar = irABuscar {
+                BotonBT(titulo: "Ir a Buscar", icono: "magnifyingglass") {
+                    irABuscar()
+                }
+                .accessibilityIdentifier("puerta.sinCamara.irABuscar")
+            }
         }
-        .padding(Esp.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(piel.fondo)
+        .tarjeta(piel, relleno: Esp.l)
+        .frame(maxWidth: 520)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("puerta.sinCamara")
     }
 }

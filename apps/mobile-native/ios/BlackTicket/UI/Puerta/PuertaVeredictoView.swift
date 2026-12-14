@@ -2,10 +2,11 @@ import SwiftUI
 
 /// El veredicto de un escaneo, en una hoja alta que sube desde abajo: verde grande «PASE» con el ocupante y su
 /// lugar, ámbar con un aviso (o con un pase sin señal que no se pudo comprobar) o roja con el motivo en español. Un toque
-/// la cierra, siempre («Toca para cerrar» en todos). Un pase se cierra solo a los 2.5 s (4 s si trae algo que la puerta
-/// debe revisar o se validó sin poder comprobar el código) y un aviso a los 4 s; UN RECHAZO NO SE CIERRA SOLO: se queda
-/// hasta tocarlo, para que nadie lo pierda con la fila delante (capataz, ronda 1, hallazgo 14). No depende solo del color:
-/// lleva ícono y palabra.
+/// la cierra, siempre («Toca para cerrar» en todos). Un pase limpio se cierra solo a los 1.5 s (4 s si trae algo que la
+/// puerta debe revisar o se validó sin poder comprobar el código); UN RECHAZO Y UN AVISO NO SE CIERRAN SOLOS: se quedan
+/// hasta tocarlos, para que nadie los pierda con la fila delante (capataz, ronda 1, hallazgo 14; ronda 2, PU-16). Arriba
+/// lleva el modo con que se escaneó («ENTRADA» / «SALIDA», PU-01). No depende solo del color: lleva ícono y palabra, y el
+/// ícono sale también con la hoja baja del teléfono acostado (PU-19).
 ///
 /// Un PASE sin señal NUNCA se ve verde completo si el código no se pudo comprobar: sale ámbar «PASE · SIN SEÑAL», con la
 /// hora de la lista del teléfono y la pista de pedir identificación. Verde con «SIN SEÑAL» solo si el código se comprobó.
@@ -31,31 +32,53 @@ struct VeredictoPuertaView: View {
     var body: some View {
         GeometryReader { (geo: GeometryProxy) in
             let apaisado = geo.size.width > geo.size.height
+            let tableta = ReglasVeredicto.esTableta(ancho: geo.size.width, alto: geo.size.height)
+            // Teléfono acostado (PU-05): la hoja cubre el visor y deja libre la columna de controles de la derecha.
+            let sobreElVisor = apaisado && !tableta
+            let margenIzquierdo: CGFloat = sobreElVisor ? margenIzquierdoDeVentana() : 0
+            let anchoHoja: CGFloat = sobreElVisor
+                ? ReglasVeredicto.anchoHojaApaisada(total: geo.size.width, columnaLateral: MedidasPuerta.columnaLateral)
+                : geo.size.width
             let fraccion = ReglasVeredicto.fraccionDeAlto(
-                apaisado: apaisado, escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)
+                apaisado: apaisado, escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra), tableta: tableta
             )
             let altoHoja = geo.size.height * fraccion
-            let medidas = ReglasVeredicto.medidas(
-                ancho: geo.size.width, alto: altoHoja, palabra: PalabraDeVeredicto.masLarga(veredicto.resultado)
-            )
+            // En tableta la palabra se mide con el titular completo: «SIN SEÑAL» y «YA ENTRÓ» van en UNA línea (PU-15).
+            let palabra = tableta
+                ? PalabraDeVeredicto.titular(veredicto.resultado)
+                : PalabraDeVeredicto.masLarga(veredicto.resultado)
+            let medidas = ReglasVeredicto.medidas(ancho: anchoHoja - margenIzquierdo, alto: altoHoja, palabra: palabra)
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                tarjeta(medidas: medidas, altoHoja: altoHoja)
-                    .frame(height: altoHoja)
+                HStack(spacing: 0) {
+                    tarjeta(medidas: medidas, altoHoja: altoHoja, margenIzquierdo: margenIzquierdo)
+                        .frame(width: sobreElVisor ? anchoHoja : nil, height: altoHoja)
+                    if sobreElVisor { Spacer(minLength: 0) }
+                }
             }
             .frame(maxWidth: .infinity)
         }
         .ignoresSafeArea()
     }
 
-    private func tarjeta(medidas: MedidasVeredicto, altoHoja: CGFloat) -> some View {
+    /// Lo que la muesca o la isla le quitan al lado izquierdo con el teléfono acostado.
+    private func margenIzquierdoDeVentana() -> CGFloat {
+        let escenas: [UIWindowScene] = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let ventana: UIWindow? = escenas.flatMap { $0.windows }.first(where: { $0.isKeyWindow })
+        return ventana?.safeAreaInsets.left ?? 0
+    }
+
+    private func tarjeta(medidas: MedidasVeredicto, altoHoja: CGFloat, margenIzquierdo: CGFloat) -> some View {
         ScrollView {
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 VStack(spacing: 0) {
+                    if let modo = veredicto.modoMostrado {
+                        ModoEnVeredicto(modo: modo)
+                    }
                     contenido(medidas: medidas, conIcono: altoHoja >= 380)
                     Spacer().frame(height: 14)
-                    // Se cierra con un toque en cualquier parte, también el pase y el aviso (que se cierran solos).
+                    // Se cierra con un toque en cualquier parte; el pase limpio además se cierra solo.
                     Text("Toca para cerrar")
                         .font(Tipografia.texto(.subtitulo, .semibold))
                         .foregroundStyle(Color.white.opacity(0.92))
@@ -64,7 +87,8 @@ struct VeredictoPuertaView: View {
                 .frame(maxWidth: medidas.anchoTexto)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 24)
+            .padding(.leading, 24 + margenIzquierdo)
+            .padding(.trailing, 24)
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity, minHeight: altoHoja)
         }
@@ -88,10 +112,17 @@ struct VeredictoPuertaView: View {
             if !Task.isCancelled { alCerrar() }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(veredicto.textoParaVoz)
+        .accessibilityLabel(etiquetaDeVoz)
         .accessibilityHint("Toca dos veces para cerrar")
+        .accessibilityIdentifier("puerta.veredicto")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { alCerrar() }
+    }
+
+    /// Lo que lee VoiceOver: el modo con que se escaneó y luego el resultado.
+    private var etiquetaDeVoz: String {
+        guard let modo = veredicto.modoMostrado else { return veredicto.textoParaVoz }
+        return "\(modo.etiqueta). " + veredicto.textoParaVoz
     }
 
     @ViewBuilder private func contenido(medidas: MedidasVeredicto, conIcono: Bool) -> some View {
@@ -122,6 +153,15 @@ enum PalabraDeVeredicto {
         let palabras = titular.split(separator: " ").map(String.init)
         return palabras.max(by: { (a: String, b: String) -> Bool in a.count < b.count }) ?? titular
     }
+
+    /// El titular completo, para medir la palabra de una sola línea en una tableta.
+    static func titular(_ resultado: ResultadoPuerta) -> String {
+        switch resultado {
+        case .pase(let accion, _): return accion.titulo
+        case .rechazo(let r): return r.titulo
+        case .aviso(let a): return a.titulo
+        }
+    }
 }
 
 // MARK: Piezas
@@ -139,14 +179,20 @@ private struct PalabraGrandeView: View {
     let puntos: CGFloat
 
     var body: some View {
-        Text(texto)
-            .font(Tipografia.fijo(puntos, .heavy, condensada: true))
-            .foregroundStyle(Color.white)
-            .multilineTextAlignment(.center)
-            .lineLimit(3)
-            .minimumScaleFactor(0.5)
-            .frame(maxWidth: .infinity)
-            .accessibilityAddTraits(.isHeader)
+        // En UNA línea cuando cabe (tableta); si no, baja de renglón palabra por palabra.
+        ViewThatFits(in: .horizontal) {
+            Text(texto)
+                .font(Tipografia.fijo(puntos, .heavy, condensada: true))
+                .lineLimit(1)
+            Text(texto)
+                .font(Tipografia.fijo(puntos, .heavy, condensada: true))
+                .lineLimit(3)
+                .minimumScaleFactor(0.5)
+        }
+        .foregroundStyle(Color.white)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -162,6 +208,80 @@ private struct IconoDeVeredicto: View {
             .foregroundStyle(Color.white)
             .padding(.bottom, 4)
             .accessibilityHidden(true)
+    }
+}
+
+/// Ícono + palabra grande. Con la hoja alta el ícono va arriba; con la hoja baja (teléfono acostado) va a la izquierda de
+/// la palabra y más chico: el segundo canal para quien no distingue colores nunca falta (PU-19).
+@MainActor
+private struct CabezaDeVeredicto: View {
+    let icono: String
+    let palabra: String
+    let puntos: CGFloat
+    let conIcono: Bool
+
+    var body: some View {
+        if conIcono {
+            VStack(spacing: 0) {
+                IconoDeVeredicto(nombre: icono)
+                PalabraGrandeView(texto: palabra, puntos: puntos)
+            }
+        } else {
+            HStack(spacing: 12) {
+                IconoDeVeredicto(nombre: icono, puntos: min(56, max(32, puntos * 0.6)))
+                PalabraGrandeView(texto: palabra, puntos: puntos)
+            }
+        }
+    }
+}
+
+/// El modo con que se escaneó, arriba del veredicto: «ENTRADA» o «SALIDA», con palabra e ícono (PU-01).
+@MainActor
+private struct ModoEnVeredicto: View {
+    let modo: ModoPuerta
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: modo.iconoDeModo)
+                .font(.system(size: 18, weight: .bold))
+                .accessibilityHidden(true)
+            Text(modo.palabraGrande)
+                .font(letra(18, .bold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .background(Color.black.opacity(0.32), in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.6), lineWidth: 1.5))
+        .padding(.bottom, 10)
+        .accessibilityHidden(true)
+        .accessibilityIdentifier("puerta.veredicto.modo")
+    }
+}
+
+/// «Sección Cielo 301 · Fila C · Asiento 14» sin «·» ni letras sueltas al final del renglón (PU-18): en una línea si
+/// cabe; si no, un dato por renglón. Cada dato lleva su valor pegado a su nombre («Fila C» no se parte).
+@MainActor
+private struct LugarDeBoletoView: View {
+    let lugar: String
+    let puntos: CGFloat
+
+    private var partes: [String] { ReglasPuerta.partesDeLugar(lugar) }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(partes.joined(separator: " · "))
+                .font(letra(puntos))
+                .lineLimit(1)
+            VStack(spacing: 2) {
+                ForEach(partes, id: \.self) { (parte: String) in
+                    Text(parte).font(letra(puntos))
+                }
+            }
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(Color.white)
     }
 }
 
@@ -193,15 +313,17 @@ private struct ContenidoPasePuerta: View {
 
     private var nombre: String {
         if let titular = boleto.titular, !titular.isEmpty { return titular }
-        return sinRed ? "Sin datos del titular (sin señal)" : "Sin nombre en el boleto"
+        return sinRed ? "Sin datos del titular" : "Sin nombre en el boleto"
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            if conIcono {
-                IconoDeVeredicto(nombre: presentacion.tono == .ambar ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-            }
-            PalabraGrandeView(texto: presentacion.palabra, puntos: m.palabra)
+            CabezaDeVeredicto(
+                icono: presentacion.tono == .ambar ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
+                palabra: presentacion.palabra,
+                puntos: m.palabra,
+                conIcono: conIcono
+            )
             if let sub = presentacion.subpalabra {
                 Text(sub)
                     .font(letra(m.titular * 0.9, .bold))
@@ -231,10 +353,7 @@ private struct ContenidoPasePuerta: View {
                 .padding(.top, 10)
             if !sinRed {
                 VStack(spacing: 2) {
-                    Text(boleto.lugar)
-                        .font(letra(m.detalle * 1.05))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
+                    LugarDeBoletoView(lugar: boleto.lugar, puntos: m.detalle * 1.05)
                     if let tipo = boleto.tipo {
                         Text(tipo)
                             .font(letra(m.detalle * 0.9))
@@ -283,8 +402,7 @@ private struct ContenidoRechazoPuerta: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if conIcono { IconoDeVeredicto(nombre: "xmark.octagon.fill") }
-            PalabraGrandeView(texto: rechazo.titulo, puntos: m.palabra)
+            CabezaDeVeredicto(icono: "xmark.octagon.fill", palabra: rechazo.titulo, puntos: m.palabra, conIcono: conIcono)
             Text(rechazo.detalle)
                 .font(letra(m.titular * 0.9, .bold))
                 .foregroundStyle(Color.white)
@@ -332,8 +450,7 @@ private struct ContenidoAvisoPuerta: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if conIcono { IconoDeVeredicto(nombre: icono) }
-            PalabraGrandeView(texto: aviso.titulo, puntos: m.palabra)
+            CabezaDeVeredicto(icono: icono, palabra: aviso.titulo, puntos: m.palabra, conIcono: conIcono)
             CajaDeVeredicto(opacidad: 0.32, radio: 16) {
                 Text(ReglasPuerta.accionDeAviso(aviso.tipo))
                     .font(letra(m.titular, .bold))

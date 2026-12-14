@@ -77,6 +77,14 @@ struct VeredictoPuerta: Identifiable, Equatable {
     var firmaVerificada = false
     /// Cuándo se bajó la lista con la que se validó sin señal (ms desde 1970); `nil` si no se sabe o hubo señal.
     var listaMs: Int64? = nil
+    /// El modo (Entrada/Salida) con el que se escaneó; `nil` si no se sabe. Un pase manda su propia acción.
+    var modo: ModoPuerta? = nil
+
+    /// El modo que se enseña en el veredicto (PU-01): el de la acción del servidor si pasó; si no, el que había al escanear.
+    var modoMostrado: ModoPuerta? {
+        if case .pase(let accion, _) = resultado { return accion == .salida ? .salida : .entrada }
+        return modo
+    }
 
     /// Validado sin señal: un pase hecho en el teléfono o un rechazo que salió de la lista del teléfono.
     var sinRed: Bool {
@@ -336,7 +344,7 @@ enum InterpretePuerta {
     static func detalleYaEscaneado(primera: Date?, ahora: Date, por: String?, usuarioId: String?) -> String {
         var texto = "Este boleto ya se escaneó"
         if let primera = primera {
-            texto += " a las \(Formato.hora(primera)) (\(haceCuanto(desde: primera, hasta: ahora)))"
+            texto += " a las \(ReglasPuerta.sinPartir(Formato.hora(primera))) (\(haceCuanto(desde: primera, hasta: ahora)))"
         }
         if let por = por, !por.isEmpty, let yo = usuarioId, !yo.isEmpty {
             texto += por == yo ? ", por ti" : ", por otro operador"

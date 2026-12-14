@@ -70,12 +70,12 @@ enum ReglasPuerta {
         if firmaVerificada {
             return PresentacionPase(
                 palabra: titulo, subpalabra: "SIN SEÑAL", completa: "\(titulo) · SIN SEÑAL", tono: .verde,
-                explicacion: "Sin señal. El código se comprobó y el boleto está en \(lista)."
+                explicacion: "El código se comprobó y el boleto está en \(lista)."
             )
         }
         return PresentacionPase(
             palabra: titulo, subpalabra: "SIN SEÑAL", completa: "\(titulo) · SIN SEÑAL", tono: .ambar,
-            explicacion: "Sin señal: pasa según \(lista). No se pudo comprobar el código; si dudas, pide su identificación."
+            explicacion: "Pasa según \(lista). No se pudo comprobar el código: si dudas, pide su identificación."
         )
     }
 
@@ -103,15 +103,22 @@ enum ReglasPuerta {
         }
     }
 
-    /// Cuánto se queda el veredicto si nadie lo toca: un PASE 2.5 s (4 s si trae algo que revisar o se validó sin poder
-    /// comprobar el código); un aviso 4 s. Un RECHAZO no se cierra solo (`nil`).
+    /// Lo que tarda en cerrarse solo un PASE limpio (con señal o con el código comprobado, sin nada que revisar): el
+    /// siguiente de la fila pasa sin un toque de más (capataz R2, PU-16).
+    static let segundosPaseLimpio: Double = 1.5
+    /// Un PASE que trae algo que revisar (nota para la puerta) o que no se pudo comprobar sin señal se queda más tiempo.
+    static let segundosPaseConAviso: Double = 4
+
+    /// Cuánto se queda el veredicto si nadie lo toca: un PASE limpio 1.5 s (4 s si trae algo que revisar o se validó sin
+    /// poder comprobar el código). Un RECHAZO y un AVISO no se cierran solos (`nil`): se quedan hasta el toque, para que
+    /// nunca se pasen de largo (PU-16).
     static func segundosVisible(de resultado: ResultadoPuerta, sinRed: Bool, firmaVerificada: Bool) -> Double? {
         switch resultado {
         case .pase(_, let boleto):
             let hayNota = !(boleto.nota ?? "").isEmpty
-            return (hayNota || (sinRed && !firmaVerificada)) ? 4 : 2.5
+            return (hayNota || (sinRed && !firmaVerificada)) ? segundosPaseConAviso : segundosPaseLimpio
         case .aviso:
-            return 4
+            return nil
         case .rechazo:
             return nil
         }
@@ -139,15 +146,49 @@ enum ReglasPuerta {
         return c
     }
 
-    /// «18:42» en la hora del dispositivo (no en UTC ni en otra zona).
+    /// «6:42 p. m.» en la hora del dispositivo (no en UTC ni en otra zona). Va en 12 horas como el resto de la app
+    /// (PU-17/18/22) y con espacios que no se parten: «9:41 / p. m.» jamás queda en dos renglones.
     static func horaDelDia(_ ms: Int64, zona: TimeZone = .current) -> String {
         let fecha = Date(timeIntervalSince1970: Double(ms) / 1000)
         let partes = calendario(zona).dateComponents([.hour, .minute], from: fecha)
-        return String(format: "%02d:%02d", partes.hour ?? 0, partes.minute ?? 0)
+        return hora12(hora: partes.hour ?? 0, minuto: partes.minute ?? 0)
     }
 
-    /// Hora del historial: «18:42» si fue hoy; «12 dic · 18:42» si fue otro día (a medianoche el supervisor no se
-    /// confunde). Siempre en la hora del dispositivo.
+    /// Espacio que no deja partir el renglón.
+    static let espacioFijo = "\u{00A0}"
+
+    /// Cambia los espacios por espacios fijos: «9:41 p. m.» o «Fila C» no se parten en dos renglones (PU-18).
+    static func sinPartir(_ texto: String) -> String {
+        texto.replacingOccurrences(of: " ", with: espacioFijo)
+    }
+
+    /// Pega el último dato al anterior con un espacio fijo: «Fila C» o «Asiento 14» nunca dejan la «C» ni el «14» solos
+    /// al final de un renglón (PU-18).
+    static func sinHuerfanas(_ texto: String) -> String {
+        guard let rango = texto.range(of: " ", options: .backwards) else { return texto }
+        return texto.replacingCharacters(in: rango, with: espacioFijo)
+    }
+
+    /// «Sección Cielo 301 · Fila C · Asiento 14» → [«Sección Cielo 301», «Fila C», «Asiento 14»], cada uno sin huérfanas.
+    static func partesDeLugar(_ lugar: String) -> [String] {
+        let partes = lugar
+            .components(separatedBy: "·")
+            .map { (p: String) -> String in p.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { (p: String) -> Bool in !p.isEmpty }
+            .map { (p: String) -> String in sinHuerfanas(p) }
+        return partes.isEmpty ? [lugar] : partes
+    }
+
+    /// La hora en 12 h con «a. m.» / «p. m.» unidos por espacios fijos. 0:05 → «12:05 a. m.»; 12:00 → «12:00 p. m.».
+    static func hora12(hora: Int, minuto: Int) -> String {
+        let h = ((hora % 24) + 24) % 24
+        let h12 = h % 12 == 0 ? 12 : h % 12
+        let sufijo = h < 12 ? "a.\u{00A0}m." : "p.\u{00A0}m."
+        return String(format: "%d:%02d", h12, max(0, min(59, minuto))) + espacioFijo + sufijo
+    }
+
+    /// Hora del historial: «6:42 p. m.» si fue hoy; «12 dic · 6:42 p. m.» si fue otro día (a medianoche el supervisor no
+    /// se confunde). Siempre en la hora del dispositivo.
     static func horaDeHistorial(_ ms: Int64, ahoraMs: Int64, zona: TimeZone = .current) -> String {
         let cal = calendario(zona)
         let fecha = Date(timeIntervalSince1970: Double(ms) / 1000)
@@ -160,6 +201,12 @@ enum ReglasPuerta {
     }
 
     // MARK: Historial
+
+    /// Quita el «(hace 4 min)» de un texto: en el veredicto dice cuánto pasó desde el primer escaneo, pero en el historial
+    /// se quedaría congelado y mentiría una hora después (PU-22).
+    static func sinHaceCuanto(_ texto: String) -> String {
+        texto.replacingOccurrences(of: " \\(hace [^)]*\\)", with: "", options: .regularExpression)
+    }
 
     /// Lo que enseña un renglón del historial de escaneos: nombre o lugar, código con un solo formato y la señal.
     static func renglonDeHistorial(
@@ -192,7 +239,7 @@ enum ReglasPuerta {
             if !codigo.isEmpty { apoyo.append(codigo) }
             if r.sinRed { apoyo.append("Sin señal") }
             return RenglonHistorial(
-                titulo: r.titulo, principal: r.detalle,
+                titulo: r.titulo, principal: sinHaceCuanto(r.detalle),
                 apoyo: apoyo.isEmpty ? nil : apoyo.joined(separator: " · "), tono: .rojo
             )
         case .aviso(let a):
@@ -240,7 +287,69 @@ enum ReglasPuerta {
         return max(0, base + ajusteLocal)
     }
 
+    /// Lo que se agrega a «¿Cerrar sesión?» en la puerta: los escaneos hechos sin señal que aún no subieron y la lista
+    /// de boletos del aparato, que se borra al salir (PU-20). `nil` si no hay nada que avisar.
+    static func avisoDeCierre(pendientes: Int, hayLista: Bool, aparato: String) -> String? {
+        var partes: [String] = []
+        if pendientes == 1 {
+            partes.append("Tienes 1 escaneo sin enviar: conéctate antes de salir o se perderá.")
+        } else if pendientes > 1 {
+            partes.append("Tienes \(miles(pendientes)) escaneos sin enviar: conéctate antes de salir o se perderán.")
+        }
+        if hayLista {
+            partes.append("La lista de boletos sin señal de este \(aparato) se borra al salir.")
+        }
+        return partes.isEmpty ? nil : partes.joined(separator: " ")
+    }
+
+    /// «Adentro ahora» = entradas − salidas, una sola fuente para En vivo, la cabecera del escáner y el Perfil (PU-07).
+    /// Nunca baja de 0. Es el conteo de TODO el evento (todas las puertas); lo de «Esta sesión» es solo de este teléfono.
+    static func dentroCoherente(entraron: Int, salieron: Int) -> Int {
+        max(0, entraron - salieron)
+    }
+
+    /// Cómo se escribe una cifra de aforo: el número, o «—» cuando todavía no hay dato (nunca un «0» inventado).
+    static func textoDeCifra(_ valor: Int?) -> String {
+        guard let valor = valor else { return "—" }
+        return Formato.entero(valor)
+    }
+
     private static func miles(_ n: Int) -> String { Formato.entero(n) }
+}
+
+// MARK: Modo de la puerta, en grande
+
+extension ModoPuerta {
+    /// La palabra grande de la cabecera del visor y del veredicto.
+    var palabraGrande: String {
+        switch self {
+        case .entrada: return "ENTRADA"
+        case .salida: return "SALIDA"
+        }
+    }
+
+    /// Ícono del modo (segundo canal además del color).
+    var iconoDeModo: String {
+        switch self {
+        case .entrada: return "arrow.down.circle.fill"
+        case .salida: return "arrow.up.circle.fill"
+        }
+    }
+
+    /// Tono del modo: verde para entrada, ámbar para salida.
+    var tonoDeModo: TonoVeredicto {
+        switch self {
+        case .entrada: return .verde
+        case .salida: return .ambar
+        }
+    }
+}
+
+extension PuertaEnVivo {
+    /// «Adentro ahora» coherente con las cifras de la misma pantalla: entraron − salieron.
+    var dentroCoherente: Int {
+        ReglasPuerta.dentroCoherente(entraron: entraron, salieron: salieron)
+    }
 }
 
 // MARK: Lo que la puerta recuerda
@@ -357,11 +466,27 @@ enum ReglasVeredicto {
         )
     }
 
-    /// Qué parte del alto cubre la hoja: más con letra grande o en horizontal, para que la instrucción no se corte.
-    static func fraccionDeAlto(apaisado: Bool, escalaDeLetra: CGFloat) -> CGFloat {
+    /// Una tableta: su lado corto mide al menos 600 pt.
+    static func esTableta(ancho: CGFloat, alto: CGFloat) -> Bool {
+        min(ancho, alto) >= 600
+    }
+
+    /// Qué parte del alto cubre la hoja: más con letra grande o en horizontal, para que la instrucción no se corte. En
+    /// una tableta la hoja es más baja (sobra pantalla y no debe tapar los contadores, PU-15), salvo con letra grande.
+    static func fraccionDeAlto(apaisado: Bool, escalaDeLetra: CGFloat, tableta: Bool = false) -> CGFloat {
+        if tableta {
+            if escalaDeLetra >= 1.3 { return 0.86 }
+            return apaisado ? 0.66 : 0.5
+        }
         if apaisado { return 0.92 }
         if escalaDeLetra >= 1.3 { return 0.86 }
         return 0.66
+    }
+
+    /// Ancho de la hoja con el teléfono acostado: cubre el visor y deja libre la columna de controles (PU-05); nunca
+    /// menos de 360 pt para que la palabra se lea.
+    static func anchoHojaApaisada(total: CGFloat, columnaLateral: CGFloat) -> CGFloat {
+        min(total, max(total - columnaLateral, 360))
     }
 }
 

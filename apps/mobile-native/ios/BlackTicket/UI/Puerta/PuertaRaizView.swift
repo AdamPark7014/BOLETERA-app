@@ -99,7 +99,7 @@ struct PuertaContenedorView: View {
     @ViewBuilder private var destinoActual: some View {
         switch PuertaDestino(rawValue: seleccion) ?? .escanear {
         case .escanear:
-            PuertaEscanerView(modelo: modelo)
+            PuertaEscanerView(modelo: modelo, irABuscar: { seleccion = PuertaDestino.buscar.rawValue })
         case .enVivo:
             PuertaEnVivoView(modelo: modelo)
         case .buscar:
@@ -111,6 +111,7 @@ struct PuertaContenedorView: View {
                     cifras: cifrasDePerfil,
                     gruposExtra: gruposDePerfil,
                     antesDeCerrarSesion: { await modelo.salirDeLaPuerta() },
+                    avisoCierre: avisoDeCierre,
                     extra: { AjustesEquipoView(detalleDeSonido: "Un tono al escanear: pasa, rechazo o aviso") }
                 )
                 .toolbar(.hidden, for: .navigationBar)
@@ -119,6 +120,14 @@ struct PuertaContenedorView: View {
     }
 
     // MARK: Perfil de puerta
+
+    /// Lo que se pierde al salir de la cuenta de la puerta: los escaneos sin enviar y la lista sin señal del aparato
+    /// (PU-20). `nil` si no hay nada que perder.
+    private var avisoDeCierre: String? {
+        ReglasPuerta.avisoDeCierre(
+            pendientes: modelo.pendientes, hayLista: modelo.lista.tieneLista, aparato: TextosSalida.aparatoActual()
+        )
+    }
 
     /// Las cifras del perfil son las de esta sesión de puerta (el perfil admite tres).
     private var cifrasDePerfil: [CifraPerfil] {

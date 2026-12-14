@@ -262,7 +262,8 @@ struct PuertaEnVivo: Equatable, Decodable {
     let entraron: Int
     let esperados: Int
     let faltan: Int
-    /// Aforo dentro ahora: entradas menos salidas.
+    /// `insideNow` tal como lo manda el servidor. OJO: la pantalla NO lo usa: enseña `dentroCoherente` (entraron − salieron)
+    /// para que «Adentro ahora» nunca contradiga «han entrado» y «salieron» (capataz R2, PU-07).
     let dentro: Int
     let salieron: Int
     let ultimosDiezMin: Int

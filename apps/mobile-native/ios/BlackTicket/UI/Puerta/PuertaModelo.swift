@@ -352,7 +352,8 @@ final class PuertaModelo {
             resultado: resultado,
             validadoEnTelefono: validadoEnTelefono,
             firmaVerificada: firmaVerificada,
-            listaMs: listaMs
+            listaMs: listaMs,
+            modo: modo
         )
         veredicto = nuevo
         historial.agregar(RegistroEscaneoPuerta(
@@ -414,7 +415,10 @@ final class PuertaModelo {
         case "rechazo":
             resultado = .rechazo(RechazoPuerta(
                 titulo: "YA ENTRÓ",
-                detalle: "Este boleto ya se escaneó a las 9:41 p. m. (hace 4 min).",
+                // La hora de verdad (hace 4 min), no una fija: el demo nunca cuenta una hora que aún no pasó (PU-22).
+                detalle: InterpretePuerta.detalleYaEscaneado(
+                    primera: Date().addingTimeInterval(-240), ahora: Date(), por: nil, usuarioId: nil
+                ),
                 consejo: "Posible reventa o copia. Habla con la persona o llama a supervisión.",
                 codigoBoleto: "BT-7K2M9",
                 yaEntro: true
@@ -461,7 +465,9 @@ final class PuertaModelo {
             guard evento == eventoId else { return }
             enVivo = .listo(datos)
             avisoEnVivo = nil
-            dentro = datos.dentro
+            // PU-07: una sola fuente. «Dentro» = entraron − salieron del mismo payload que pinta En vivo, no el
+            // `insideNow` aparte del servidor (que podía contradecir las cifras de la misma pantalla).
+            dentro = datos.dentroCoherente
             guardarCifras()
         } catch {
             if esCancelacion(error) { return }

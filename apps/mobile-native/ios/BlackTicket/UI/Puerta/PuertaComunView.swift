@@ -33,6 +33,28 @@ enum ColoresPuerta {
     static let destelloAviso = Color(hex: 0xFFB347)
 }
 
+// MARK: Medidas
+
+/// Medidas de la puerta que comparten sus cuatro pestañas.
+enum MedidasPuerta {
+    /// UNA sola columna para Escanear (lista de funciones), En vivo, Buscar y Perfil: título y contenido empiezan en la
+    /// misma x en todas las pestañas del iPad (PU-15). Es el ancho del perfil de equipo (640).
+    static let columna: CGFloat = MedidasEquipo.perfilMax
+    /// Columna de controles del escáner con el teléfono acostado.
+    static let columnaLateral: CGFloat = 300
+    /// Columna derecha del escáner en iPad (controles + «Esta sesión»).
+    static let columnaIpad: CGFloat = 400
+    /// Lado máximo del visor en iPad: grande, pero con aire alrededor.
+    static let visorIpad: CGFloat = 760
+}
+
+extension View {
+    /// Centra el contenido en la columna única de la puerta.
+    func columnaPuerta() -> some View {
+        columnaCentrada(maximo: MedidasPuerta.columna)
+    }
+}
+
 // MARK: Función elegida
 
 /// Franja con la función de esta puerta. Tocarla NO saca a la lista de golpe: primero pide confirmar
@@ -73,10 +95,11 @@ struct BarraFuncionPuerta: View {
                         .lineLimit(ReglasFuncion.lineasDeNombre(escalaDeLetra: escalaDeLetra))
                         .truncationMode(.tail)
                     if !detalle.isEmpty {
+                        // Dos renglones: la fecha y la sede se leen completas, sin «Aren…» (PU-21).
                         Text(detalle)
                             .font(Tipo.secundario)
                             .foregroundStyle(sobreCamara ? piel.tinta.opacity(0.85) : piel.tintaSuave)
-                            .lineLimit(1)
+                            .lineLimit(2)
                             .truncationMode(.tail)
                     }
                 }
@@ -150,6 +173,45 @@ struct SelectorModoPuerta: View {
         .buttonStyle(.plain)
         .accessibilityLabel(modo.etiqueta)
         .accessibilityAddTraits(activo ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
+    }
+}
+
+// MARK: Modo activo, en grande
+
+/// El modo de ahora, GRANDE y con palabra: «ENTRADA» (verde) o «SALIDA» (ámbar). Va como cabecera del visor y en el
+/// veredicto, para que quien está en la puerta sepa SIN buscar qué está registrando (PU-01/02/10). Nunca solo color:
+/// lleva palabra e ícono.
+@MainActor
+struct BandaModoPuerta: View {
+    let modo: ModoPuerta
+    /// Más baja, para el teléfono acostado y para el veredicto.
+    var compacta = false
+
+    private var fondo: Color {
+        modo == .entrada ? ColoresPuerta.fondoPase : ColoresPuerta.fondoAviso
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: modo.iconoDeModo)
+                .font(.system(size: compacta ? 20 : 26, weight: .bold))
+                .accessibilityHidden(true)
+            Text(modo.palabraGrande)
+                .font(Tipografia.texto(compacta ? 20 : 28, .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, Esp.m)
+        .frame(maxWidth: .infinity, minHeight: compacta ? 40 : 52)
+        .background(fondo, in: RoundedRectangle(cornerRadius: Radio.tarjeta - 4, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Radio.tarjeta - 4, style: .continuous)
+                .stroke(Color.white.opacity(0.35), lineWidth: 1)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Modo: \(modo.etiqueta)")
+        .accessibilityIdentifier("puerta.modo.banda")
     }
 }
 
@@ -287,6 +349,7 @@ struct CabeceraPuerta: View {
     let titulo: String
     let modelo: PuertaModelo
     var conModo = false
+    @Environment(\.verticalSizeClass) var altoClase
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
@@ -301,8 +364,9 @@ struct CabeceraPuerta: View {
                 }
             }
         }
+        .padding(.top, altoClase == .compact ? Esp.m : 0)
         .padding(.bottom, Esp.s + 4)
-        .columnaCentrada()
+        .columnaPuerta()
     }
 }
 
@@ -330,7 +394,7 @@ struct ListaFuncionesPuertaView: View {
             estado
         }
         .padding(Esp.margen)
-        .columnaCentrada()
+        .columnaPuerta()
     }
 
     @ViewBuilder private var estado: some View {
@@ -499,12 +563,15 @@ struct HojaHistorialPuertaView: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
     @Environment(\.dismiss) var cerrar
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     var body: some View {
         VStack(spacing: 0) {
             Text("Últimos escaneos")
                 .font(Tipo.grande)
                 .foregroundStyle(piel.tinta)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Esp.l)
                 .padding(.top, Esp.l)
@@ -519,7 +586,7 @@ struct HojaHistorialPuertaView: View {
                 .padding(.vertical, Esp.m)
         }
         .background(piel.fondo.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
+        .presentationDetents(Adaptable.esLetraGrande(tamanoDeLetra) ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
     }
 }
@@ -531,6 +598,7 @@ struct HojaHistorialPuertaView: View {
 struct HojaCambiarFuncionPuertaView: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     private var mensaje: String {
         if let titulo = modelo.funcionActual?.titulo {
@@ -539,26 +607,41 @@ struct HojaCambiarFuncionPuertaView: View {
         return "Tendrás que elegir otra función."
     }
 
+    /// Con letra grande la hoja nace a toda altura: título y botones caben sin cortarse (PU-04).
+    private var detentes: Set<PresentationDetent> {
+        Adaptable.esLetraGrande(tamanoDeLetra) ? [.large] : [.height(320), .large]
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
+            // El título puede bajar a dos renglones y nunca se corta.
             Text("¿Cambiar de función?")
                 .font(Tipo.grande)
                 .foregroundStyle(piel.tinta)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text(mensaje)
-                .font(Tipo.cuerpo)
-                .foregroundStyle(piel.tintaSuave)
+            // El cuerpo se desplaza si el nombre de la función es largo; los botones quedan siempre a la vista.
+            ScrollView {
+                Text(mensaje)
+                    .font(Tipo.cuerpo)
+                    .foregroundStyle(piel.tintaSuave)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: .infinity)
             BotonBT(titulo: "Seguir en esta función", color: ColoresPuerta.escanear) {
                 modelo.confirmandoCambioFuncion = false
             }
+            .accessibilityIdentifier("puerta.cambiarFuncion.seguir")
             BotonBT(titulo: "Sí, cambiar de función", estilo: .secundario) {
                 modelo.confirmarCambioDeFuncion()
             }
+            .accessibilityIdentifier("puerta.cambiarFuncion.confirmar")
         }
         .padding(Esp.l)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(piel.fondo.ignoresSafeArea())
-        .presentationDetents([.height(300)])
+        .presentationDetents(detentes)
         .presentationDragIndicator(.visible)
     }
 }

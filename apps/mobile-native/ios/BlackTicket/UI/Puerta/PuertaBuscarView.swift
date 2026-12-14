@@ -4,10 +4,20 @@ import SwiftUI
 /// Se busca por nombre, correo o código; al tocar un boleto se abre una hoja con sus datos y el botón
 /// «Dejar pasar», que pide escribir el nombre del titular. El servidor decide: el resultado se ve igual
 /// que al escanear (verde o rojo).
+///
+/// Con el teclado abierto (PU-11) la barra de pestañas se esconde (ya lo hace el marco) y la cabecera se reduce a una
+/// línea con el modo, para que el campo y al menos tres resultados se vean a la vez, también con letra grande y con el
+/// teléfono acostado.
+///
+/// Identificadores accesibles estables (PU-13, para las capturas): `puerta.buscar.campo`, `puerta.buscar.ayuda`,
+/// `puerta.buscar.sinResultados`, `puerta.buscar.resultado.<código>`, y en la hoja `puerta.admision.hoja`,
+/// `puerta.admision.titular`, `puerta.admision.nombre`, `puerta.admision.identificacion`, `puerta.admision.dejarPasar`
+/// (o `puerta.admision.noPasa` si el boleto no puede pasar ahora) y `puerta.admision.cancelar`.
 @MainActor
 struct PuertaBuscarView: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
+    @State var tecladoAbierto = false
 
     private var idBusqueda: String {
         "\(modelo.eventoId ?? "-")|\(modelo.consulta)"
@@ -25,7 +35,14 @@ struct PuertaBuscarView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                CabeceraPuerta(titulo: "Buscar", modelo: modelo, conModo: true)
+                if tecladoAbierto && modelo.eventoId != nil {
+                    // Con el teclado abierto solo queda el modo (en una línea), el campo y los resultados.
+                    BandaModoPuerta(modo: modelo.modo, compacta: true)
+                        .padding(.horizontal, Esp.margen)
+                        .padding(.vertical, Esp.s)
+                } else {
+                    CabeceraPuerta(titulo: "Buscar", modelo: modelo, conModo: true)
+                }
                 if modelo.eventoId == nil {
                     ScrollView { ListaFuncionesPuertaView(modelo: modelo, conTitulo: false) }
                 } else {
@@ -33,10 +50,12 @@ struct PuertaBuscarView: View {
                     resultados
                 }
             }
+            .columnaPuerta()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(piel.fondo.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
+        .siguiendoTeclado($tecladoAbierto)
         .task(id: idBusqueda) { await esperarYBuscar() }
         .sheet(item: hojaAdmision) { (boleto: PuertaBoletoBuscado) in
             HojaAdmisionPuertaView(modelo: modelo, boleto: boleto)
@@ -73,6 +92,7 @@ struct PuertaBuscarView: View {
             detalle: "Escribe al menos 2 letras del nombre, el correo o el código del boleto.",
             color: ColoresPuerta.buscar
         )
+        .accessibilityIdentifier("puerta.buscar.ayuda")
     }
 
     @ViewBuilder private func listaDeBoletos(_ lista: [PuertaBoletoBuscado]) -> some View {
@@ -83,6 +103,7 @@ struct PuertaBuscarView: View {
                 detalle: "Revisa cómo escribiste el nombre o prueba con el correo o el código.",
                 color: ColoresPuerta.buscar
             )
+            .accessibilityIdentifier("puerta.buscar.sinResultados")
             Spacer(minLength: 0)
         } else {
             ScrollView {
@@ -103,7 +124,6 @@ struct PuertaBuscarView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
-                .columnaCentrada()
             }
             .scrollDismissesKeyboard(.interactively)
         }
@@ -128,7 +148,13 @@ struct PuertaBuscarView: View {
 struct CampoBusquedaPuerta: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
     @FocusState var enfocado: Bool
+
+    /// Con letra grande el texto de ayuda se acorta para que no se pegue al borde derecho (PU-25).
+    private var marcador: String {
+        Adaptable.esLetraGrande(tamanoDeLetra) ? "Nombre o código" : "Nombre, correo o código"
+    }
 
     private var texto: Binding<String> {
         Binding<String>(
@@ -143,8 +169,10 @@ struct CampoBusquedaPuerta: View {
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(ColoresPuerta.buscar)
                 .accessibilityHidden(true)
-            TextField("Nombre, correo o código", text: texto)
+            TextField(marcador, text: texto)
                 .focused($enfocado)
+                .lineLimit(1)
+                .accessibilityIdentifier("puerta.buscar.campo")
                 .font(Tipografia.texto(18))
                 .foregroundStyle(piel.tinta)
                 .textInputAutocapitalization(.never)
@@ -183,6 +211,9 @@ struct FilaBoletoPuerta: View {
     let boleto: PuertaBoletoBuscado
     let alTocar: () -> Void
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
+
+    private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoDeLetra) }
 
     var body: some View {
         Button(action: alTocar) {
@@ -206,13 +237,24 @@ struct FilaBoletoPuerta: View {
                             .foregroundStyle(piel.tintaSuave)
                             .lineLimit(1)
                     }
+                    // Con letra grande el estado baja debajo del texto: ninguna palabra se parte.
+                    if letraGrande {
+                        EstadoBoletoPuerta(boleto: boleto)
+                            .padding(.top, 2)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 8) {
-                    EstadoBoletoPuerta(boleto: boleto)
+                if letraGrande {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(piel.tintaSuave)
+                } else {
+                    VStack(alignment: .trailing, spacing: 8) {
+                        EstadoBoletoPuerta(boleto: boleto)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(piel.tintaSuave)
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -227,6 +269,7 @@ struct FilaBoletoPuerta: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(boleto.titular ?? "Sin nombre"). Código \(boleto.codigo). \(boleto.lugar). \(boleto.estadoLegible).")
         .accessibilityHint("Toca para ver los datos y dejar pasar")
+        .accessibilityIdentifier("puerta.buscar.resultado.\(boleto.codigo)")
     }
 }
 
@@ -259,6 +302,7 @@ struct HojaAdmisionPuertaView: View {
     let modelo: PuertaModelo
     let boleto: PuertaBoletoBuscado
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
     @State var nombre: String
     @State var identificacionVista = false
 
@@ -298,6 +342,7 @@ struct HojaAdmisionPuertaView: View {
                     modelo.cancelarAdmision()
                 }
                 .disabled(modelo.admitiendo)
+                .accessibilityIdentifier("puerta.admision.cancelar")
             }
             .padding(20)
             .frame(maxWidth: 560)
@@ -305,6 +350,7 @@ struct HojaAdmisionPuertaView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(piel.fondo.ignoresSafeArea())
+        .accessibilityIdentifier("puerta.admision.hoja")
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(modelo.admitiendo)
@@ -318,6 +364,7 @@ struct HojaAdmisionPuertaView: View {
                 .font(Tipografia.texto(28, .bold))
                 .foregroundStyle(piel.tinta)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("puerta.admision.titular")
             HStack(spacing: 10) {
                 Text(boleto.codigo)
                     .font(Tipografia.codigo(16))
@@ -338,18 +385,32 @@ struct HojaAdmisionPuertaView: View {
         .tarjeta(piel)
     }
 
-    private func filaDato(_ titulo: String, _ valor: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(titulo)
-                .font(Tipografia.texto(14, .semibold))
-                .foregroundStyle(piel.tintaSuave)
-                .frame(width: 70, alignment: .leading)
-            Text(valor)
-                .font(Tipografia.texto(16))
-                .foregroundStyle(piel.tinta)
-                .frame(maxWidth: .infinity, alignment: .leading)
+    /// Etiqueta y valor: en un renglón con letra normal; apilados con letra grande (nada se parte ni se corta).
+    @ViewBuilder private func filaDato(_ titulo: String, _ valor: String) -> some View {
+        if Adaptable.esLetraGrande(tamanoDeLetra) {
+            VStack(alignment: .leading, spacing: Esp.mini) {
+                Text(titulo)
+                    .font(Tipografia.texto(14, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                Text(valor)
+                    .font(Tipografia.texto(16))
+                    .foregroundStyle(piel.tinta)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(titulo)
+                    .font(Tipografia.texto(14, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                    .frame(width: 70, alignment: .leading)
+                Text(valor)
+                    .font(Tipografia.texto(16))
+                    .foregroundStyle(piel.tinta)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .combine)
         }
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var avisos: some View {
@@ -395,7 +456,9 @@ struct HojaAdmisionPuertaView: View {
                     corregir: false,
                     tamano: 19
                 )
+                .accessibilityIdentifier("puerta.admision.nombre")
                 CasillaBT(marcada: $identificacionVista, "Vi su identificación")
+                    .accessibilityIdentifier("puerta.admision.identificacion")
             }
             botonAdmision
         }
@@ -409,6 +472,7 @@ struct HojaAdmisionPuertaView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(boleto.textoDelBoton(modo: modelo.modo))
                 .accessibilityHint("Este boleto no puede pasar ahora")
+                .accessibilityIdentifier("puerta.admision.noPasa")
         } else {
             Button {
                 enviar()
@@ -432,6 +496,7 @@ struct HojaAdmisionPuertaView: View {
             .buttonStyle(EstiloPresionado())
             .disabled(!puedeEnviar)
             .accessibilityHint(puedeEnviar ? "" : "Primero marca que viste su identificación")
+            .accessibilityIdentifier("puerta.admision.dejarPasar")
         }
     }
 

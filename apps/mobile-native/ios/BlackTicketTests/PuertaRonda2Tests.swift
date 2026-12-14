@@ -663,12 +663,14 @@ final class PuertaRonda2SesionTests: XCTestCase {
         XCTAssertEqual(resumen.rechazos, 1)
     }
 
-    func testElRechazoNoSeCierraSoloYElAvisoYElPaseSi() {
+    func testElRechazoYElAvisoNoSeCierranSolosYElPaseLimpioSi() {
         let rechazo = ResultadoPuerta.rechazo(RechazoPuerta(titulo: "X", detalle: "Y"))
         XCTAssertNil(rechazo.segundosVisible)
-        XCTAssertEqual(ResultadoPuerta.pase(.entrada, PuertaBoleto(codigo: "a")).segundosVisible, 2.5)
+        // Ronda 2 (PU-16): el pase limpio se cierra solo en 1.5 s; con nota se queda 4 s.
+        XCTAssertEqual(ResultadoPuerta.pase(.entrada, PuertaBoleto(codigo: "a")).segundosVisible, 1.5)
         XCTAssertEqual(ResultadoPuerta.pase(.entrada, PuertaBoleto(codigo: "a", nota: "INAPAM")).segundosVisible, 4)
-        XCTAssertEqual(ResultadoPuerta.aviso(AvisoPuerta(titulo: "X", detalle: "Y", tipo: .otro)).segundosVisible, 4)
+        // El aviso espera el toque: la falla no es del boleto y nadie debe pasarla de largo.
+        XCTAssertNil(ResultadoPuerta.aviso(AvisoPuerta(titulo: "X", detalle: "Y", tipo: .otro)).segundosVisible)
     }
 
     func testUnVeredictoValidadoEnElTelefonoLoDice() {
