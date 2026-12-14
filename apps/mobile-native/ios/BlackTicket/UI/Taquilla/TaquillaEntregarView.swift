@@ -20,6 +20,42 @@ struct TaquillaEntregarView: View {
 
     var body: some View {
         NavigationStack {
+            Group {
+                if claseVertical == .compact { apaisado } else { enColumna }
+            }
+            .background(piel.fondo.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // Acostado el botón va en el panel del buscador: una barra de ancho completo se comía el cuarto del alto.
+                if claseVertical != .compact { barraBuscar }
+            }
+        }
+        .sheet(isPresented: confirmando) { hojaEntrega }
+    }
+
+    /// De pie y en iPad: una sola columna que se desplaza (cabecera, buscador y resultados).
+    private var enColumna: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                TaquillaCabecera(
+                    titulo: "Entregar",
+                    subtitulo: "Busca la orden y entrega los boletos",
+                    sinSenal: caja.sinSenal
+                )
+                buscador
+                resultados
+            }
+            // El mismo ancho máximo y la misma x de título que Vender, Corte y Perfil (TQ-09).
+            .taquillaColumna()
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await modelo.actualizar() }
+    }
+
+    /// Teléfono acostado: a la izquierda la cabecera, el buscador y «Buscar»; a la derecha los resultados, que antes
+    /// quedaban debajo del pliegue y tapados por la barra (en una pantalla de 390 pt de alto no se veía ni una orden).
+    private var apaisado: some View {
+        HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(spacing: 14) {
                     TaquillaCabecera(
@@ -28,18 +64,19 @@ struct TaquillaEntregarView: View {
                         sinSenal: caja.sinSenal
                     )
                     buscador
-                    resultados
+                    botonBuscar
                 }
-                // El mismo ancho máximo y la misma x de título que Vender, Corte y Perfil (TQ-09).
-                .taquillaColumna()
+                .padding(Esp.margen)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .frame(width: 320)
+            Rectangle().fill(piel.borde).frame(width: 1)
+            ScrollView {
+                resultados.padding(Esp.margen)
             }
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await modelo.actualizar() }
-            .background(piel.fondo.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom, spacing: 0) { barraBuscar }
         }
-        .sheet(isPresented: confirmando) { hojaEntrega }
     }
 
     private var confirmando: Binding<Bool> {
@@ -74,19 +111,21 @@ struct TaquillaEntregarView: View {
         .accessibilityIdentifier(TaquillaIds.entregarBuscador)
     }
 
-    private var barraBuscar: some View {
-        TaquillaBarraInferior {
-            BotonPrincipal(
-                titulo: "Buscar",
-                icono: "magnifyingglass",
-                cargando: modelo.buscando,
-                alto: claseVertical == .compact ? 56 : 64,
-                tamano: 19
-            ) {
-                buscar()
-            }
-            .accessibilityIdentifier(TaquillaIds.entregarBuscar)
+    private var botonBuscar: some View {
+        BotonPrincipal(
+            titulo: "Buscar",
+            icono: "magnifyingglass",
+            cargando: modelo.buscando,
+            alto: claseVertical == .compact ? 56 : 64,
+            tamano: 19
+        ) {
+            buscar()
         }
+        .accessibilityIdentifier(TaquillaIds.entregarBuscar)
+    }
+
+    private var barraBuscar: some View {
+        TaquillaBarraInferior { botonBuscar }
     }
 
     private func buscar() {

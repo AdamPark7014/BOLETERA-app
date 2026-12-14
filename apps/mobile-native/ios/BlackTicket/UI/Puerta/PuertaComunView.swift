@@ -507,6 +507,37 @@ struct ListaHistorialPuertaView: View {
     }
 }
 
+/// El renglón de apoyo de un escaneo («BT-7K2M9 · Sección Cielo 301 · Fila C · Asiento 14»): en una línea si cabe; si no,
+/// parte por datos y nunca deja un «·» colgando al final del renglón (PU-18/PU-22).
+@MainActor
+private struct ApoyoDeHistorialView: View {
+    let apoyo: String
+
+    private var partes: [String] { apoyo.components(separatedBy: " · ") }
+
+    private func renglones(_ lineas: [[String]]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(lineas.indices, id: \.self) { (i: Int) in
+                Text(lineas[i].joined(separator: " · ")).lineLimit(1)
+            }
+        }
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            renglones([partes])
+            if partes.count > 3 {
+                renglones([Array(partes.prefix(2)), Array(partes.dropFirst(2))])
+            }
+            if partes.count > 2 {
+                renglones([Array(partes.prefix(1)), Array(partes.dropFirst(1))])
+            }
+            renglones(partes.map { [$0] })
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 @MainActor
 private struct FilaHistorialPuertaView: View {
     let registro: RegistroEscaneoPuerta
@@ -536,10 +567,9 @@ private struct FilaHistorialPuertaView: View {
                     .foregroundStyle(piel.tinta)
                     .lineLimit(2)
                 if let apoyo = renglon.apoyo {
-                    Text(apoyo)
+                    ApoyoDeHistorialView(apoyo: apoyo)
                         .font(Tipo.secundario)
                         .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
