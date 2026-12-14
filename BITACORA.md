@@ -3,6 +3,30 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 13-12-2026, 22:45 (México) · claude-code · hilo «Revisar que todo lo pedido esté hecho»
+
+- Encargo de Adam: «Revisa todos los prompts… revisa que todo ya esté hecho. Si falta algo, enlístalo todo y comienza
+  a implementarlo». Se cruzó el chat del proyecto y los hilos contra Git. Lo que ya cubren los hilos de web/admin/3D y
+  de la app móvil no se repitió; se hizo lo que no tenía dueño.
+- Commits en main: `ed70c0e` (buscador: artistas reales en las sugerencias, enlace a `/artistas/<slug>`),
+  `c4c4b0a` (portal del promotor: `GET promoter-portal/events/:id/buyer-types`, vendido por tipo de comprador y zona),
+  `cb4a769` (abonos en línea en la API: modelo `SeasonPassCheckout`, migración `20261214030000_season_pass_checkout`,
+  rutas `season/public/:orgSlug`, `season/checkout`, `season/checkout/:publicId`, `…/demo-confirm`, `season/mine`,
+  cobro por el mismo camino de las órdenes, cupo con incremento condicionado) y `3ac4f7f` (página `/abonos` en la
+  tienda, pago en `/abonos/pago/:publicId`, «Mis abonos», enlace en el pie).
+- Verificado: pruebas de los módulos en verde (buscador 33, promotor 14, abonos 15), tipos y lint en 0. Compra de un
+  abono de punta a punta contra una segunda API local (puerto 4010, desde `src/`): checkout 201, pago demo, COMPLETED,
+  «Mis abonos» con la compra, 404 al consultar el checkout de otra persona, vendidos +2.
+- Base local `boletera`: se aplicaron las 16 migraciones que tenía pendientes (todas aditivas, de main). Datos de
+  prueba locales: abono «Abono Temporada 2027» (`temporada-2027-demo`) en demo-boletera, con una compra de 2.
+- Notado, no tocado: sin Redis local la API niega crear cobros (candado de idempotencia) y el `.env` de la raíz trae
+  `NODE_ENV=production`, que gana si la API arranca desde `src/`. La API de :4000 (otra sesión) no tiene todavía las
+  rutas de abonos: hay que reconstruirla y reiniciarla para ver `/abonos` con datos.
+- Pendiente: ver `/abonos` en el navegador cuando la API de :4000 se reinicie; medición de carga con 5,000 y 20,000
+  compradores (fila «después» de `docs/OPERACION-ONSALE.md`). De Adam: correo y WhatsApp de soporte, pasarela real
+  (OXXO y cobros), credenciales de Facturama y su OK para desplegar (las migraciones se aplican al desplegar).
+  Paridad: Web hecho; API hecho; Android e iOS no tienen abonos (pendiente, va al hilo de la app).
+
 ## 13-12-2026, 22:20 (México) · claude-code · admin sin relleno, eventos como cartelera, puerta por día y mapas 3D pasada 7
 
 - Qué pidió Adam (13-12): «que te muestre solamente la información que te debe demostrar, no relleno»; órdenes y

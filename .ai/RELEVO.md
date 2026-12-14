@@ -6,6 +6,18 @@
 - **Tarea:** iOS: mapa nativo del recinto al nivel de Android (f35733e, 004f02b; run verde 49182906239, 1032 pruebas). Bitácora en `BITACORA.md`.
 
 
+## Turno 13-12 22:45 (México) · claude-code · revisión de todo lo pedido: buscador, promotor y abonos en línea
+
+- Commits: ed70c0e (artistas reales en `smart-search.suggest` y `discovery.suggest`), c4c4b0a
+  (`promoter-portal/events/:eventId/buyer-types`), cb4a769 (abonos en línea en API + migración 20261214030000),
+  3ac4f7f (web `/abonos` y `/abonos/pago/[publicId]`).
+- Abonos: `SeasonCheckoutService` es un `ExternalChargeHandler` de tipo `season` (copia del de membresías). Cupo:
+  `soldQuantity lte max - qty` en `activate`; si no cabe, `season_pass.sold_out` y reembolso pendiente.
+- Probar la API desde `src/` sin tocar la de :4000: preload que cambia el puerto a 4010, ignora el `.env` de la raíz
+  (`NODE_ENV=production`) y deja `REDIS_URL=''` (sin Redis el candado de idempotencia niega el cobro).
+- Base local `boletera` al día con las migraciones de main (16 aplicadas el 13-12).
+- Falta: abonos en Android e iOS; ver `/abonos` con la API de :4000 reiniciada; carga 5k/20k.
+
 ## Turno 13-12 22:20 (México) · claude-code · admin sin relleno, cartelera de eventos, puerta por día, 3D pasada 7
 
 - En main: eccdba3 y ddc0da0. Nada desplegado; Adam no ha dado el sí.
