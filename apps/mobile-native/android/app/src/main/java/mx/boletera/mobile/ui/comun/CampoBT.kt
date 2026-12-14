@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +88,8 @@ fun CampoBT(
     habilitado: Boolean = true,
     /** Ícono al inicio del campo (la lupa del buscador). */
     iconoInicial: ImageVector? = null,
+    /** Texto fijo al inicio, dentro del campo: la lada «+52» del celular (capataz r3, C-m2). */
+    prefijo: String? = null,
 ) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(Radio.Campo)
@@ -96,6 +99,15 @@ fun CampoBT(
     val alcance = rememberCoroutineScope()
     var yaTuvoEnfoque by remember { mutableStateOf(false) }
     var verClave by remember { mutableStateOf(false) }
+
+    // Un error que aparece en un campo que no tiene el foco (validar al continuar, respuesta del servidor) se trae a la
+    // vista: ya no queda bajo el botón ni fuera del área que se desplaza (capataz r3, C-01 y C-04).
+    LaunchedEffect(error) {
+        if (error != null) {
+            delay(120)
+            requester.bringIntoView()
+        }
+    }
 
     val colorBorde = when {
         error != null -> piel.peligro
@@ -143,8 +155,14 @@ fun CampoBT(
                 singleLine = true,
                 isError = error != null,
                 visualTransformation = visual,
-                leadingIcon = iconoInicial?.let { icono ->
-                    { Icon(icono, contentDescription = null, tint = piel.tintaSuave) }
+                leadingIcon = when {
+                    prefijo != null -> {
+                        { Text(prefijo, style = Tipo.Cuerpo, color = piel.tintaSuave) }
+                    }
+                    iconoInicial != null -> {
+                        { Icon(iconoInicial, contentDescription = null, tint = piel.tintaSuave) }
+                    }
+                    else -> null
                 },
                 trailingIcon = iconoClave,
                 keyboardOptions = teclado,

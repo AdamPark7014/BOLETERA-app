@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -89,6 +91,7 @@ import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.CasillaBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Legal
+import mx.boletera.mobile.ui.comun.PlacaMarca
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.SeparadorO
 import mx.boletera.mobile.ui.comun.TopBarBT
@@ -331,7 +334,12 @@ fun LoginScreen(
     val altoPantalla = configuracion.screenHeightDp.toFloat()
     val dosColumnas = Adaptable.dosPaneles(anchoPantalla, altoPantalla)
     val tableta = minOf(anchoPantalla, altoPantalla) >= Adaptable.CORTE_MEDIA
-    val botonFijo = !tableta && !(dosColumnas && compacto)
+    // El botón va fijo solo si, con la letra que trae el teléfono, sobra sitio para los campos; si no, fluye con ellos
+    // y nada queda tapado ni a medias (capataz r3, C-01).
+    val escalaLetra = LocalDensity.current.fontScale
+    val botonFijo = !tableta && !(dosColumnas && compacto) &&
+        Adaptable.botonDeFormularioFijo(altoPantalla, escalaLetra, conEnlace = vencida == null)
+    var verOlvide by rememberSaveable { mutableStateOf(false) }
 
     // Arranque en frío (r2 G-08): Android entrega el primer foco al primer campo y sube el teclado sin que
     // nadie lo pida. Se quita el foco al abrir y otra vez poco después, salvo que la persona ya haya tocado algo.
@@ -366,19 +374,21 @@ fun LoginScreen(
         }
     }
 
+    // El encabezado ocupa poco: la placa de la marca y un título de una línea. Antes se comía ~40 % de la altura y dejaba
+    // la contraseña a medias en la primera vista (C-01). Solo en tableta el título es el grande.
+    val tituloGrande = tableta && !grande && !compacto && vencida == null
     val marca: @Composable () -> Unit = {
         if (!compacto) {
-            LogoB()
-            Spacer(Modifier.height(Esp.L))
+            PlacaMarca(if (tituloGrande) 96.dp else 72.dp)
+            Spacer(Modifier.height(if (tituloGrande) Esp.L else Esp.M))
         }
         Text(
             when {
                 vencida != null -> "Tu sesión venció"
-                compacto -> "Tu lugar te espera"
-                else -> "Tu lugar\nte espera"
+                tituloGrande -> "Tu lugar\nte espera"
+                else -> "Tu lugar te espera"
             },
-            // Con letra grande el título deja de ser gigante: «te espera» a 96 sp no cabe en un teléfono.
-            style = if (compacto || grande || vencida != null) Tipo.Titulo else Tipo.Display,
+            style = if (tituloGrande) Tipo.Display else Tipo.Titulo,
             color = piel.tinta,
         )
     }
@@ -414,15 +424,14 @@ fun LoginScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(
                 onClick = {
-                    val falta = ReglasRegistro.errorCorreo(correo)
-                    if (falta != null) {
-                        uiOculto = ui
-                        avisoOlvide = "Escribe tu correo y vuelve a tocar «¿Olvidaste tu contraseña?»."
-                        enfocarCorreo.requestFocus()
-                    } else {
+                    uiOculto = null
+                    // Con el correo ya escrito y bueno se manda directo; si no, un cuadro lo pide aquí mismo (C-m4):
+                    // antes eran dos toques y un mensaje de error para algo que debe abrir y pedir el correo.
+                    if (ReglasRegistro.errorCorreo(correo) == null) {
                         foco.clearFocus()
-                        uiOculto = null
                         onOlvide(correo)
+                    } else {
+                        verOlvide = true
                     }
                 },
                 // Sin sangría lateral: el texto termina justo en el borde derecho de los campos.
@@ -457,21 +466,6 @@ fun LoginScreen(
     ) {
         // Primer foco de la pantalla: de 1 dp, sin voz de TalkBack. Recibe el foco inicial en lugar del campo Correo.
         Box(Modifier.size(1.dp).focusable().clearAndSetSemantics { })
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(600.dp)
-                .background(
-                    // El brillo se apaga en negro antes del borde de la caja: sin línea visible.
-                    Brush.radialGradient(
-                        0f to Color(0xFF3A2F22),
-                        0.55f to Color(0xFF120F0B),
-                        1f to piel.fondo,
-                        center = Offset(760f, 0f),
-                        radius = 1200f,
-                    ),
-                ),
-        )
         Box(Modifier.fillMaxSize().barrasYTeclado()) {
             if (dosColumnas) {
                 // Horizontal: la marca a la izquierda, el formulario a la derecha, centrado y con tope de ancho.
@@ -512,7 +506,7 @@ fun LoginScreen(
                         botonFijo = botonFijo,
                         acciones = acciones,
                     ) {
-                        Spacer(Modifier.height(if (compacto) Esp.M else if (tableta) Esp.L else Esp.XXL))
+                        Spacer(Modifier.height(if (compacto) Esp.M else if (tableta) Esp.L else Esp.XL))
                         marca()
                         Spacer(Modifier.height(Esp.S))
                         ZonaMensaje(apoyo, uiVisible, compacto, altoMin = Esp.XXL + Esp.L)
@@ -523,24 +517,66 @@ fun LoginScreen(
             }
         }
     }
-}
 
-@Composable
-private fun LogoB() {
-    val piel = LocalPiel.current
-    Box(
-        Modifier.size(56.dp).background(piel.acento, RoundedCornerShape(Radio.Campo)),
-        contentAlignment = Alignment.Center,
-    ) {
-        // La «B» del logotipo: es la marca, no un texto de la interfaz, y por eso va en la tipografía de títulos.
-        Text(
-            "B",
-            fontFamily = Fuentes.Titulos,
-            fontSize = 34.sp,
-            color = piel.sobreAcento,
-            fontWeight = FontWeight.Black,
+    if (verOlvide) {
+        DialogoOlvide(
+            correoInicial = correo,
+            onEnviar = { c ->
+                verOlvide = false
+                correo = c
+                foco.clearFocus()
+                onOlvide(c)
+            },
+            onCancelar = { verOlvide = false },
         )
     }
+}
+
+/** «¿Olvidaste tu contraseña?» sin correo escrito: pide el correo en un cuadro y manda el enlace (C-m4). */
+@Composable
+private fun DialogoOlvide(correoInicial: String, onEnviar: (String) -> Unit, onCancelar: () -> Unit) {
+    val piel = LocalPiel.current
+    var correo by rememberSaveable { mutableStateOf(correoInicial) }
+    var intento by rememberSaveable { mutableStateOf(false) }
+    val error = if (intento) ReglasRegistro.errorCorreo(correo) else null
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        containerColor = piel.superficie,
+        titleContentColor = piel.tinta,
+        textContentColor = piel.tintaSuave,
+        title = { Text("Recupera tu contraseña", style = Tipo.Titulo.copy(fontSize = 22.sp, lineHeight = 26.sp)) },
+        text = {
+            Column {
+                Text("Escribe el correo de tu cuenta y te mandamos el enlace.", style = Tipo.Cuerpo, color = piel.tintaSuave)
+                Spacer(Modifier.height(Esp.M))
+                CampoBT(
+                    correo,
+                    { correo = it },
+                    "Correo",
+                    error = error,
+                    teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                    acciones = KeyboardActions(onDone = {
+                        intento = true
+                        if (ReglasRegistro.errorCorreo(correo) == null) onEnviar(correo.trim())
+                    }),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    intento = true
+                    if (ReglasRegistro.errorCorreo(correo) == null) onEnviar(correo.trim())
+                },
+                modifier = Modifier.heightIn(min = Alto.Toque),
+            ) { Text("Enviar enlace", style = Tipo.Cuerpo.seminegrita(), color = piel.acento) }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                Text("Cancelar", style = Tipo.Cuerpo, color = piel.tintaSuave)
+            }
+        },
+    )
 }
 
 /**
@@ -634,8 +670,153 @@ fun RegistroScreen(
         }
     }
 
+    // En teléfono vertical el botón va fijo abajo si sobra sitio para los campos; si no (letra grande, poca altura) fluye con
+    // ellos. Acostado el formulario va en dos columnas y el botón fluye al final de los campos (C-03, C-04).
+    val configuracion = LocalConfiguration.current
+    val dosColumnas = Adaptable.dosPaneles(configuracion.screenWidthDp.toFloat(), configuracion.screenHeightDp.toFloat())
+    val escalaLetra = LocalDensity.current.fontScale
+    val botonFijo = !dosColumnas &&
+        Adaptable.botonDeFormularioFijo(configuracion.screenHeightDp.toFloat(), escalaLetra, conEnlace = false)
+    // Con letra grande la frase de apoyo no gasta el primer pantallazo: queda el aviso del servidor si lo hay.
+    val sinIntro = compactoVista || escalaLetra > 1.15f
+
+    val progreso: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth()) {
+            if (!compactoVista) {
+                Text("Paso $paso de 2", style = Tipo.Secundario, color = piel.tintaSuave)
+                Spacer(Modifier.height(Esp.S))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                repeat(2) { i ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(4.dp)
+                            .background(if (i < paso) piel.acento else piel.borde, RoundedCornerShape(2.dp)),
+                    )
+                }
+            }
+        }
+    }
+
+    val formulario: @Composable () -> Unit = {
+        ZonaMensaje(
+            intro = if (paso == 1) "Tus boletos quedan en tu perfil y los ves en cualquier teléfono."
+            else "Con esta contraseña entras desde cualquier teléfono.",
+            ui = uiVisible,
+            compacto = sinIntro,
+            altoMin = Esp.XXL + Esp.M,
+        )
+        Spacer(Modifier.height(Esp.M))
+        if (paso == 1) {
+            if (googleDisponible && !compactoVista) {
+                BloqueGoogle(ui) { foco.clearFocus(); onGoogle() }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
+                CampoBT(
+                    nombre, { nombre = it }, "Nombre", Modifier.weight(1f),
+                    error = errNombre,
+                    teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+                    enfoque = enfocarNombre,
+                    alPerderEnfoque = { tocoNombre = true },
+                )
+                CampoBT(
+                    apellido, { apellido = it }, "Apellido", Modifier.weight(1f),
+                    error = errApellido,
+                    teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+                    enfoque = enfocarApellido,
+                    alPerderEnfoque = { tocoApellido = true },
+                )
+            }
+            Spacer(Modifier.height(Esp.M))
+            CampoBT(
+                correo, { correo = it }, "Correo",
+                error = errCorreo,
+                ayuda = "Ahí te llegan tus boletos y recibos.",
+                teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                enfoque = enfocarCorreo,
+                alPerderEnfoque = { tocoCorreo = true },
+            )
+            Spacer(Modifier.height(Esp.M))
+            CampoBT(
+                celular, { celular = soloDigitosCelular(it) }, "Celular",
+                error = errCelular,
+                ayuda = "Para avisarte de cambios en tu evento.",
+                // La lada va DENTRO del campo (alineado con los demás), no fuera sangrando el formulario (C-m2).
+                prefijo = "+52",
+                teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+                acciones = KeyboardActions(onDone = { foco.clearFocus() }),
+                transformacion = TransformacionCelular,
+                enfoque = enfocarCelular,
+                alPerderEnfoque = { tocoCelular = true },
+            )
+        } else {
+            CampoBT(
+                contrasena, { contrasena = it }, "Contraseña",
+                error = errClave,
+                teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                acciones = KeyboardActions(onDone = { foco.clearFocus() }),
+                secreto = true,
+                enfoque = enfocarClave,
+                alPerderEnfoque = { tocoClave = true },
+            )
+            val cumple = ReglasRegistro.contrasenaValida(contrasena)
+            val corta = tocoClave && contrasena.isNotEmpty() && !cumple
+            val colorRequisito = when {
+                cumple -> piel.exito
+                corta -> piel.peligro
+                else -> piel.tintaSuave
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Esp.M, top = Esp.S)) {
+                Icon(
+                    when {
+                        cumple -> Icons.Outlined.CheckCircle
+                        corta -> Icons.Outlined.ErrorOutline
+                        else -> Icons.Outlined.RadioButtonUnchecked
+                    },
+                    contentDescription = null,
+                    tint = colorRequisito,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(Esp.S))
+                Text("8 caracteres o más", style = Tipo.Secundario, color = colorRequisito)
+            }
+            Spacer(Modifier.height(Esp.L))
+            val enlace = TextLinkStyles(
+                SpanStyle(color = piel.acento, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
+            )
+            val textoTerminos = remember(piel) {
+                buildAnnotatedString {
+                    append("Acepto los ")
+                    withLink(
+                        LinkAnnotation.Clickable("terminos", enlace) {
+                            abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS))
+                        },
+                    ) { append("términos") }
+                    append(" y el ")
+                    withLink(
+                        LinkAnnotation.Clickable("privacidad", enlace) {
+                            abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD))
+                        },
+                    ) { append("aviso de privacidad") }
+                    append(".")
+                }
+            }
+            CasillaBT(terminos, { terminos = it }, textoTerminos, error = errTerminos)
+            CasillaBT(preventas, { preventas = it }, "Avísame de preventas de mis artistas.")
+        }
+    }
+
+    val boton: @Composable () -> Unit = {
+        if (paso == 1) {
+            BotonBT("Continuar", onClick = { continuar() })
+        } else {
+            BotonBT("Crear cuenta", onClick = { crear() }, cargando = ui.busy)
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(piel.fondo).barrasYTeclado()) {
-        ContenidoCentrado(maximo = Adaptable.AnchoForma) {
+        ContenidoCentrado(maximo = if (dosColumnas) Adaptable.AnchoForma * 2 else Adaptable.AnchoForma) {
             Column(Modifier.fillMaxSize()) {
                 TopBarBT(
                     titulo = if (paso == 1) "Crea tu cuenta" else "Protege tu cuenta",
@@ -643,150 +824,55 @@ fun RegistroScreen(
                     compacto = compactoVista,
                     margen = Esp.MargenForma,
                 )
-                // «Paso 1 de 2» va aquí, con aire propio, y no pegado al título (r2 A-m6).
-                Column(Modifier.fillMaxWidth().padding(horizontal = Esp.MargenForma, vertical = Esp.S)) {
-                    if (!compactoVista) {
-                        Text("Paso $paso de 2", style = Tipo.Secundario, color = piel.tintaSuave)
-                        Spacer(Modifier.height(Esp.S))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                        repeat(2) { i ->
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .height(4.dp)
-                                    .background(if (i < paso) piel.acento else piel.borde, RoundedCornerShape(2.dp)),
-                            )
-                        }
-                    }
-                }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = Esp.MargenForma),
+                if (dosColumnas) {
+                    // Horizontal: la marca y el avance a la izquierda; el formulario, en una columna de 480 dp como máximo, a la
+                    // derecha, con el botón al final de los campos (no encima de ellos).
+                    Row(
+                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = Esp.MargenForma),
+                        horizontalArrangement = Arrangement.spacedBy(Esp.XL),
                     ) {
-                        Spacer(Modifier.height(Esp.M))
-                        ZonaMensaje(
-                            intro = if (paso == 1) "Tus boletos quedan en tu perfil y los ves en cualquier teléfono."
-                            else "Con esta contraseña entras desde cualquier teléfono.",
-                            ui = uiVisible,
-                            compacto = compactoVista,
-                            altoMin = Esp.XXL + Esp.M,
-                        )
-                        Spacer(Modifier.height(Esp.M))
-                        if (paso == 1) {
-                            if (googleDisponible && !compactoVista) {
-                                BloqueGoogle(ui) { foco.clearFocus(); onGoogle() }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
-                                CampoBT(
-                                    nombre, { nombre = it }, "Nombre", Modifier.weight(1f),
-                                    error = errNombre,
-                                    teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                                    enfoque = enfocarNombre,
-                                    alPerderEnfoque = { tocoNombre = true },
-                                )
-                                CampoBT(
-                                    apellido, { apellido = it }, "Apellido", Modifier.weight(1f),
-                                    error = errApellido,
-                                    teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                                    enfoque = enfocarApellido,
-                                    alPerderEnfoque = { tocoApellido = true },
-                                )
-                            }
+                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                            PlacaMarca(72.dp)
                             Spacer(Modifier.height(Esp.M))
-                            CampoBT(
-                                correo, { correo = it }, "Correo",
-                                error = errCorreo,
-                                ayuda = "Ahí te llegan tus boletos y recibos.",
-                                teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                                enfoque = enfocarCorreo,
-                                alPerderEnfoque = { tocoCorreo = true },
-                            )
-                            Spacer(Modifier.height(Esp.M))
-                            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                                // «+52» es un dato fijo, no un campo: va sin borde ni fondo, solo texto, para no parecer algo que se toca.
-                                Box(Modifier.height(Alto.Campo).padding(start = Esp.Mini), contentAlignment = Alignment.Center) {
-                                    Text("+52", style = Tipo.Cuerpo.seminegrita(), color = piel.tintaSuave)
-                                }
-                                CampoBT(
-                                    celular, { celular = soloDigitosCelular(it) }, "Celular", Modifier.weight(1f),
-                                    error = errCelular,
-                                    ayuda = "Para avisarte de cambios en tu evento.",
-                                    teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
-                                    acciones = KeyboardActions(onDone = { foco.clearFocus() }),
-                                    transformacion = TransformacionCelular,
-                                    enfoque = enfocarCelular,
-                                    alPerderEnfoque = { tocoCelular = true },
-                                )
-                            }
-                        } else {
-                            CampoBT(
-                                contrasena, { contrasena = it }, "Contraseña",
-                                error = errClave,
-                                teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                                acciones = KeyboardActions(onDone = { foco.clearFocus() }),
-                                secreto = true,
-                                enfoque = enfocarClave,
-                                alPerderEnfoque = { tocoClave = true },
-                            )
-                            val cumple = ReglasRegistro.contrasenaValida(contrasena)
-                            val corta = tocoClave && contrasena.isNotEmpty() && !cumple
-                            val colorRequisito = when {
-                                cumple -> piel.exito
-                                corta -> piel.peligro
-                                else -> piel.tintaSuave
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Esp.M, top = Esp.S)) {
-                                Icon(
-                                    when {
-                                        cumple -> Icons.Outlined.CheckCircle
-                                        corta -> Icons.Outlined.ErrorOutline
-                                        else -> Icons.Outlined.RadioButtonUnchecked
-                                    },
-                                    contentDescription = null,
-                                    tint = colorRequisito,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(Modifier.width(Esp.S))
-                                Text("8 caracteres o más", style = Tipo.Secundario, color = colorRequisito)
-                            }
-                            Spacer(Modifier.height(Esp.L))
-                            val enlace = TextLinkStyles(
-                                SpanStyle(color = piel.acento, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
-                            )
-                            val textoTerminos = remember(piel) {
-                                buildAnnotatedString {
-                                    append("Acepto los ")
-                                    withLink(
-                                        LinkAnnotation.Clickable("terminos", enlace) {
-                                            abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS))
-                                        },
-                                    ) { append("términos") }
-                                    append(" y el ")
-                                    withLink(
-                                        LinkAnnotation.Clickable("privacidad", enlace) {
-                                            abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD))
-                                        },
-                                    ) { append("aviso de privacidad") }
-                                    append(".")
-                                }
-                            }
-                            CasillaBT(terminos, { terminos = it }, textoTerminos, error = errTerminos)
-                            CasillaBT(preventas, { preventas = it }, "Avísame de preventas de mis artistas.")
+                            progreso()
                         }
-                        Spacer(Modifier.height(Esp.M))
+                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                            Column(
+                                Modifier
+                                    .widthIn(max = Adaptable.AnchoFormaPanel)
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                            ) {
+                                formulario()
+                                Spacer(Modifier.height(Esp.M))
+                                boton()
+                                Spacer(Modifier.height(Esp.L))
+                            }
+                        }
                     }
-                    Desvanecido(arriba = true)
-                    Desvanecido(arriba = false)
-                }
-                Box(Modifier.padding(horizontal = Esp.MargenForma).padding(top = Esp.S, bottom = Esp.M)) {
-                    if (paso == 1) {
-                        BotonBT("Continuar", onClick = { continuar() })
-                    } else {
-                        BotonBT("Crear cuenta", onClick = { crear() }, cargando = ui.busy)
+                } else {
+                    // «Paso 1 de 2» va aquí, con aire propio, y no pegado al título (r2 A-m6).
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Esp.MargenForma, vertical = Esp.S)) { progreso() }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = Esp.MargenForma),
+                        ) {
+                            Spacer(Modifier.height(Esp.M))
+                            formulario()
+                            Spacer(Modifier.height(Esp.M))
+                            if (!botonFijo) {
+                                boton()
+                                Spacer(Modifier.height(Esp.L))
+                            }
+                        }
+                        Desvanecido(arriba = true)
+                        if (botonFijo) Desvanecido(arriba = false)
+                    }
+                    if (botonFijo) {
+                        Box(Modifier.padding(horizontal = Esp.MargenForma).padding(top = Esp.S, bottom = Esp.M)) { boton() }
                     }
                 }
             }

@@ -77,6 +77,24 @@ object Adaptable {
      */
     fun usaRiel(anchoDp: Float, altoDp: Float): Boolean = anchoDp >= CORTE_MEDIA || anchoDp > altoDp
 
+    /**
+     * ¿El botón principal de un formulario (Entrar, Continuar) va FIJO abajo o fluye con los campos?
+     * Fijo si, descontadas las barras del sistema y la barra de acción (que crece con la letra), todavía caben unos
+     * 240 dp de campos (más con letra grande): casi dos campos con su ayuda. Si no, fluye con el contenido y se desplaza con él, para que nada
+     * quede escondido tras una barra (capataz r3, C-01 y C-04). Se decide por el alto de la PANTALLA y no por el espacio
+     * que deja el teclado: así el botón no salta al abrirlo.
+     */
+    fun botonDeFormularioFijo(altoPantallaDp: Float, fontScale: Float, conEnlace: Boolean): Boolean {
+        val escala = fontScale.coerceIn(1f, 2f)
+        val barra = (56f + (if (conEnlace) 48f else 0f) + 24f) * escala
+        // Los campos también crecen con la letra: con 2.0 piden mucho más que con 1.0.
+        val campos = CAMPOS_MINIMOS_DP + 120f * (escala - 1f)
+        return altoPantallaDp - BARRAS_SISTEMA_DP - barra >= campos
+    }
+
+    private const val BARRAS_SISTEMA_DP = 72f
+    private const val CAMPOS_MINIMOS_DP = 240f
+
     fun esLetraGrande(fontScale: Float): Boolean = fontScale >= LETRA_GRANDE
 
     /** Desde esta letra las acciones de Mi boleto ya no caben en un renglón y pasan a la página (no fijas abajo). */
