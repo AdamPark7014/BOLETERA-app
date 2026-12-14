@@ -55,7 +55,9 @@ struct PromotorEntradasView: View {
                 EstadoErrorView(mensaje: detalle, sinSenal: sinSenal, reintentar: actualizar)
             case .listo(let datos):
                 PromotorEntradasContenido(
-                    totales: datos.totales, dosColumnas: PromotorMedidas.usaDosColumnas(ancho: ancho))
+                    totales: datos.totales,
+                    puerta: datos.puerta,
+                    dosColumnas: PromotorMedidas.usaDosColumnas(ancho: ancho))
             }
         }
     }
@@ -71,10 +73,23 @@ private struct PromotorEntradasContenido: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let totales: PromotorTotales
+    /// Entradas y salidas por día; vacío si no hubo lecturas.
+    let puerta: [PromotorDiaPuerta]
     /// iPad y teléfono acostado: el anillo a un lado y los datos al otro (PR-03).
     let dosColumnas: Bool
 
     var body: some View {
+        VStack(spacing: 14) {
+            conteo
+            // Un evento de varias fechas se lee día por día; sin lecturas todavía, la sección no aparece.
+            if !puerta.isEmpty {
+                PromotorPuertaPorDia(dias: puerta)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var conteo: some View {
         if totales.vendidos == 0 {
             EstadoVacioView(
                 icono: "ticket",

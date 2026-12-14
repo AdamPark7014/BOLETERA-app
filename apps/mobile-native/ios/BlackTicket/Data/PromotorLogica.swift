@@ -239,6 +239,11 @@ enum PromotorRutas {
         "promoter/events/\(segmento(eventoId))/summary"
     }
 
+    /// Ventas por tipo de comprador (adulto, niño, INAPAM…) y por zona.
+    static func tiposDeComprador(_ eventoId: String) -> String {
+        "promoter/events/\(segmento(eventoId))/buyer-types"
+    }
+
     static func ventasCsv(_ eventoId: String) -> String {
         "promoter/events/\(segmento(eventoId))/sales.csv"
     }

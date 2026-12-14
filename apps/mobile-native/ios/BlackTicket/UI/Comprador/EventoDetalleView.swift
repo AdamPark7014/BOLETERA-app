@@ -11,8 +11,12 @@ struct EventoDetalleView: View {
     @State private var asistenteActivo = false
     @State private var verAsistente = false
 
-    init(slug: String, ofertaSugerida: String? = nil) {
-        _modelo = State(initialValue: EventoModelo(slug: slug, ofertaSugerida: ofertaSugerida))
+    /// `ofertaSugerida` y `cantidadSugerida` vienen del aviso de la lista de espera: la ficha abre con esa zona y esos
+    /// boletos elegidos, y la compra sigue el flujo de siempre (con «¿Quiénes van?»).
+    init(slug: String, ofertaSugerida: String? = nil, cantidadSugerida: Int? = nil) {
+        _modelo = State(
+            initialValue: EventoModelo(slug: slug, ofertaSugerida: ofertaSugerida, cantidadSugerida: cantidadSugerida)
+        )
     }
 
     var body: some View {

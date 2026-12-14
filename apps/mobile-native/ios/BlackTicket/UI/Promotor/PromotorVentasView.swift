@@ -14,11 +14,14 @@ struct PromotorArchivoListo: Identifiable, Equatable {
 struct PromotorVentasView: View {
     @Environment(\.piel) private var piel
     @Environment(\.api) private var api
+    @Environment(\.scenePhase) private var fase
 
     let evento: PromotorEvento
     let eventos: PromotorEventosModelo
     let resumen: PromotorResumenModelo
 
+    /// Ventas por tipo de comprador: se piden solo con Ventas a la vista y se refrescan junto con el resumen.
+    @State private var tipos = PromotorTiposModelo()
     @State private var metrica: PromotorMetrica = .boletos
     @State private var preparando = false
     @State private var archivo: PromotorArchivoListo?
@@ -46,7 +49,12 @@ struct PromotorVentasView: View {
         .onPreferenceChange(PromotorAnchoClave.self) { (nuevo: CGFloat) in
             if nuevo > 0 && nuevo != ancho { ancho = nuevo }
         }
-        .promotorVigilar(eventoId: evento.id, eventos: eventos, resumen: resumen)
+        .promotorVigilar(eventoId: evento.id, eventos: eventos, resumen: resumen, tambien: recargarTipos)
+        .task(id: "\(evento.id)|\(fase == .active)") {
+            // Con la app en segundo plano no se pide nada; al volver se pide de inmediato y sigue cada 30 s.
+            guard fase == .active else { return }
+            await tipos.vigilar(api: api, eventoId: evento.id)
+        }
         .hojaMensaje($mensaje)
         .onChange(of: evento.id) { _, _ in
             // Otro evento: el archivo del anterior ya no sirve.
@@ -70,6 +78,8 @@ struct PromotorVentasView: View {
             case .listo(let datos):
                 PromotorVentasContenido(
                     datos: datos,
+                    tipos: tipos,
+                    eventoId: evento.id,
                     titulo: evento.titulo,
                     dosColumnas: PromotorMedidas.usaDosColumnas(ancho: ancho),
                     metrica: $metrica,
@@ -87,7 +97,13 @@ struct PromotorVentasView: View {
     private func reintentar() {
         Task { @MainActor in
             await resumen.cargar(api: api, eventoId: evento.id)
+            await recargarTipos()
         }
+    }
+
+    /// Al jalar o tocar «Actualizar» también se vuelven a pedir los tipos de comprador.
+    private func recargarTipos() async {
+        await tipos.cargar(api: api, eventoId: evento.id)
     }
 
     // MARK: CSV
@@ -139,6 +155,8 @@ struct PromotorVentasView: View {
 
 private struct PromotorVentasContenido: View {
     let datos: PromotorResumen
+    let tipos: PromotorTiposModelo
+    let eventoId: String
     let titulo: String
     /// iPad y teléfono acostado: el héroe a un lado y zonas y ritmo al otro (PR-03).
     let dosColumnas: Bool
@@ -194,6 +212,8 @@ private struct PromotorVentasContenido: View {
     private var zonasYRitmo: some View {
         PromotorTituloSeccion("Por zona")
         PromotorZonasCard(zonas: datos.zonas)
+        // Adulto, niño, INAPAM…: solo con dos tipos o más y con ventas (ver `PromotorTiposSeccion`).
+        PromotorTiposSeccion(modelo: tipos, eventoId: eventoId)
         PromotorTituloSeccion("Ritmo de venta")
         PromotorRitmoCard(
             dias: datos.dias,

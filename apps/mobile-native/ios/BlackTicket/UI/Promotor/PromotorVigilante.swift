@@ -11,6 +11,8 @@ struct PromotorVigilante: ViewModifier {
     let eventoId: String
     let eventos: PromotorEventosModelo
     let resumen: PromotorResumenModelo
+    /// Otra cosa que se vuelve a pedir al jalar (Ventas: los tipos de comprador).
+    var tambien: (() async -> Void)? = nil
 
     private var clave: String {
         "\(eventoId)|\(fase == .active)"
@@ -20,6 +22,7 @@ struct PromotorVigilante: ViewModifier {
         content
             .refreshable {
                 await resumen.cargar(api: api, eventoId: eventoId)
+                if let tambien { await tambien() }
                 await eventos.cargar(api: api)
             }
             .task(id: clave) {
@@ -33,8 +36,9 @@ extension View {
     func promotorVigilar(
         eventoId: String,
         eventos: PromotorEventosModelo,
-        resumen: PromotorResumenModelo
+        resumen: PromotorResumenModelo,
+        tambien: (() async -> Void)? = nil
     ) -> some View {
-        modifier(PromotorVigilante(eventoId: eventoId, eventos: eventos, resumen: resumen))
+        modifier(PromotorVigilante(eventoId: eventoId, eventos: eventos, resumen: resumen, tambien: tambien))
     }
 }

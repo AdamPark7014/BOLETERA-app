@@ -78,29 +78,38 @@ struct CompraReclamo: Decodable, Equatable {
     let venceEn: String?
     let ofertaId: String?
     let estado: String?
+    /// Id del evento: la ficha se abre con él si el API no mandó el slug.
+    let eventoId: String?
+    /// Cuándo empieza el evento (`event.startsAt`), para decir el día y la hora en el aviso.
+    let inicioEvento: String?
 
     enum CodingKeys: String, CodingKey {
-        case event, eventTitle, quantity, facePrice, email, claimExpiresAt, expiresAt, offerId, status
+        case event, eventTitle, eventId, quantity, facePrice, email, claimExpiresAt, expiresAt, offerId, status
     }
 
     private struct EventoMin: Decodable {
+        let id: String?
         let title: String?
         let slug: String?
         let image: String?
+        let startsAt: String?
 
-        enum CodingKeys: String, CodingKey { case title, slug, image }
+        enum CodingKeys: String, CodingKey { case id, title, slug, image, startsAt }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = c.texto(.id)
             title = c.texto(.title)
             slug = c.texto(.slug)
             image = c.texto(.image)
+            startsAt = c.texto(.startsAt)
         }
     }
 
     init(
         tituloEvento: String, slugEvento: String?, imagenEvento: String?, cantidad: Int,
-        precio: Double?, correoOculto: String?, venceEn: String?, ofertaId: String?, estado: String?
+        precio: Double?, correoOculto: String?, venceEn: String?, ofertaId: String?, estado: String?,
+        eventoId: String? = nil, inicioEvento: String? = nil
     ) {
         self.tituloEvento = tituloEvento
         self.slugEvento = slugEvento
@@ -111,6 +120,8 @@ struct CompraReclamo: Decodable, Equatable {
         self.venceEn = venceEn
         self.ofertaId = ofertaId
         self.estado = estado
+        self.eventoId = eventoId
+        self.inicioEvento = inicioEvento
     }
 
     init(from decoder: Decoder) throws {
@@ -127,7 +138,9 @@ struct CompraReclamo: Decodable, Equatable {
             correoOculto: c.texto(.email),
             venceEn: c.texto(.claimExpiresAt) ?? c.texto(.expiresAt),
             ofertaId: c.texto(.offerId),
-            estado: c.texto(.status)
+            estado: c.texto(.status),
+            eventoId: c.texto(.eventId) ?? evento?.id,
+            inicioEvento: evento?.startsAt
         )
     }
 }

@@ -21,6 +21,8 @@ final class EventoModelo {
 
     let slug: String
     let ofertaSugerida: String?
+    /// Cuántos boletos se ofrecieron en el aviso de la lista de espera: se eligen junto con la zona ofrecida.
+    let cantidadSugerida: Int?
 
     private(set) var estado: EstadoCarga<EventoCatalogo> = .inicial
     /// Aviso cuando falló un refresco pero la ficha ya estaba en pantalla.
@@ -69,9 +71,10 @@ final class EventoModelo {
     /// El API de la última carga: sirve para volver a leer los asientos sin que la pantalla lo pida.
     @ObservationIgnored private var apiVigente: ApiComprador?
 
-    init(slug: String, ofertaSugerida: String? = nil) {
+    init(slug: String, ofertaSugerida: String? = nil, cantidadSugerida: Int? = nil) {
         self.slug = slug
         self.ofertaSugerida = ofertaSugerida
+        self.cantidadSugerida = cantidadSugerida
     }
 
     // MARK: Lo que se ve
@@ -147,7 +150,15 @@ final class EventoModelo {
             o.id == ofertaId && !o.agotada
         }
         if !sigueVigente {
-            ofertaId = CompraZonas.porOmision(ficha, sugerida: ofertaSugerida)?.id
+            // La primera vez (o si la zona elegida se agotó): la zona ofrecida por la lista de espera con sus boletos, o la
+            // de siempre con el que ya estaba.
+            let inicial = EsperaComprador.seleccionInicial(
+                evento: ficha, ofertaSugerida: ofertaSugerida, cantidadSugerida: cantidadSugerida
+            )
+            ofertaId = inicial.oferta?.id
+            if ofertaSugerida != nil, inicial.oferta?.id == ofertaSugerida, cantidadSugerida != nil {
+                cantidad = inicial.cantidad
+            }
         }
         cantidad = CompraZonas.ajustarCantidad(cantidad, oferta: ofertaElegida)
     }

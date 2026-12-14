@@ -426,65 +426,6 @@ struct ClabeVendedor: Decodable, Hashable {
     }
 }
 
-/// Lugar apartado desde la lista de espera (`GET waitlist/claim/{token}`).
-struct ReclamoListaEspera: Hashable {
-    let token: String
-    let eventTitle: String?
-    let expiresAt: String?
-    let status: String?
-    let holdIds: [String]
-    let offerId: String?
-    let eventId: String?
-}
-
-extension ReclamoListaEspera: Decodable {
-    enum CodingKeys: String, CodingKey {
-        case token, event, eventTitle, expiresAt, claimExpiresAt, status, holdIds, holds, offerId, eventId
-    }
-
-    private struct EventoMin: Decodable {
-        let id: String?
-        let title: String?
-        enum CodingKeys: String, CodingKey { case id, title }
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            id = c.texto(.id)
-            title = c.texto(.title)
-        }
-    }
-
-    /// Cada apartado llega como texto o como objeto con `id`.
-    private struct ApartadoSuelto: Decodable {
-        let id: String?
-        init(from decoder: Decoder) throws {
-            let un = try decoder.singleValueContainer()
-            if let texto = try? un.decode(String.self) {
-                id = texto
-            } else if let obj = try? decoder.container(keyedBy: ClaveDinamica.self) {
-                id = obj.texto("id")
-            } else {
-                id = nil
-            }
-        }
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        let evento = c.objeto(.event, de: EventoMin.self)
-        var ids = c.lista(.holdIds, de: ApartadoSuelto.self).compactMap { $0.id }
-        if ids.isEmpty { ids = c.lista(.holds, de: ApartadoSuelto.self).compactMap { $0.id } }
-        self.init(
-            token: c.texto(.token) ?? "",
-            eventTitle: evento?.title ?? c.texto(.eventTitle),
-            expiresAt: c.texto(.expiresAt) ?? c.texto(.claimExpiresAt),
-            status: c.texto(.status),
-            holdIds: ids,
-            offerId: c.texto(.offerId),
-            eventId: c.texto(.eventId) ?? evento?.id
-        )
-    }
-}
-
 /// Sesión de invitado para apartar: `POST inventory/session`.
 struct SesionInvitado: Decodable {
     let sessionId: String

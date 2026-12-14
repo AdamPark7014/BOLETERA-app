@@ -3,41 +3,42 @@ import SwiftUI
 
 /// Liga de la lista de espera (`boletera://espera/<token>`): el lugar que se liberó, y cuánto tiempo hay para
 /// comprarlo. `GET waitlist/claim/{token}` (público).
-/// Contrato real del API: la liga NO trae lugares apartados y «convertirla» la gasta. Por eso esta pantalla
-/// solo la lee y manda a la ficha del evento a comprar con el flujo normal, dentro del plazo.
+/// Contrato real del API: la liga NO trae lugares apartados y «convertirla» la gasta (por eso la app ya no tiene ese
+/// convertidor). Esta pantalla solo la lee y manda a la ficha del evento con la zona y los boletos ya elegidos, a comprar
+/// con el flujo normal (con «¿Quiénes van?») dentro del plazo. El aviso nunca cobra por su cuenta.
 @MainActor
 @Observable
 final class ReclamoModelo {
 
     private(set) var estado: EstadoCarga<CompraReclamo> = .inicial
     private(set) var segundos: Int?
+    /// Por qué no se pudo abrir la liga (404, 400, sin señal u otra); `nil` mientras carga o si se abrió.
+    private(set) var falla: FallaEspera?
+
     /// La liga ya no existe o venció: no tiene caso reintentar.
-    private(set) var ligaMuerta = false
+    var ligaMuerta: Bool { falla == .noEncontrada || falla == .vencida }
 
     func cargar(token: String, api: ApiComprador) async {
         if estado.valor == nil { estado = .cargando }
         do {
             let datos = try await api.api.get("waitlist/claim/\(ApiComprador.segmento(token))", auth: false)
             let reclamo = try api.api.decodificar(CompraReclamo.self, de: datos)
-            if !CompraReclamoLogica.estaActivo(reclamo) {
+            if let final = EsperaComprador.fallaDeEstadoFinal(reclamo) {
                 // El API dijo 200 pero con un estado final (ya comprada, cancelada o vencida).
-                ligaMuerta = true
+                falla = final
                 segundos = nil
-                estado = .fallo(mensaje: "Esta liga ya se usó o se cerró.", sinSenal: false)
+                estado = .fallo(mensaje: final.detalle, sinSenal: false)
                 return
             }
-            ligaMuerta = false
+            falla = nil
             segundos = CompraReclamoLogica.segundosRestantes(reclamo)
             estado = .listo(reclamo)
         } catch {
             if esCancelacion(error) { return }
             if estado.valor != nil { return }
-            ligaMuerta = CompraReclamoLogica.esLigaMuerta(error)
-            if ligaMuerta {
-                estado = .fallo(mensaje: CompraReclamoLogica.textoDeError(error), sinSenal: false)
-            } else {
-                estado = .desde(error)
-            }
+            let causa = EsperaComprador.falla(error)
+            falla = causa
+            estado = .fallo(mensaje: causa.detalle, sinSenal: causa == .sinSenal)
         }
     }
 
@@ -72,10 +73,12 @@ extension EnvironmentValues {
 @MainActor
 struct ReclamoEsperaView: View {
     @Environment(SessionStore.self) private var sesion
+    @Environment(CompradorNavegacion.self) private var nav
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @State private var modelo = ReclamoModelo()
-    @State private var abrirEvento = false
+    /// A qué ficha ir: el slug o, si el API no lo mandó, el id del evento.
+    @State private var destinoElegido: String?
     let token: String
 
     init(token: String) {
@@ -85,12 +88,13 @@ struct ReclamoEsperaView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Esp.m) {
                     EncabezadoPantalla(titulo: "Lista de espera", subtitulo: "Se liberó un lugar para ti")
                     cuerpo
                 }
-                .padding(16)
-                .padding(.bottom, 24)
+                .padding(Esp.margen)
+                .padding(.bottom, Esp.l)
+                .compradorAnchoLegible(Adaptable.anchoForma)
             }
             .refreshable { await modelo.cargar(token: token, api: sesion.comprador) }
             .background(piel.fondo.ignoresSafeArea())
@@ -99,13 +103,13 @@ struct ReclamoEsperaView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Cerrar") { cerrar() }
-                        .font(Tipografia.texto(16, .semibold))
+                        .font(Tipo.cuerpoSemi)
                         .foregroundStyle(piel.acento)
-                        .frame(minWidth: 44, minHeight: 44)
+                        .frame(minWidth: Alto.toque, minHeight: Alto.toque)
                 }
             }
-            .navigationDestination(isPresented: $abrirEvento) {
-                destinoEvento
+            .navigationDestination(item: $destinoElegido) { (destino: String) in
+                destinoEvento(destino)
             }
         }
         .environment(\.cerrarHojaCompra, { cerrar() })
@@ -120,132 +124,185 @@ struct ReclamoEsperaView: View {
         switch modelo.estado {
         case .inicial, .cargando:
             EstadoCargandoView(texto: "Abriendo tu lugar…")
-        case .fallo(let mensaje, let sinSenal):
-            if modelo.ligaMuerta {
-                EstadoVacioView(
-                    icono: "clock.badge.xmark.fill",
-                    titulo: "Esta liga ya no sirve",
-                    detalle: mensaje,
-                    color: ColorModulo.ambar,
-                    accionTitulo: "Cerrar",
-                    accion: { cerrar() }
-                )
-            } else {
-                EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
-                    Task { await modelo.cargar(token: token, api: sesion.comprador) }
-                })
-            }
+        case .fallo:
+            FallaEsperaView(
+                falla: modelo.falla ?? .otra,
+                reintentar: { Task { await modelo.cargar(token: token, api: sesion.comprador) } },
+                verCartelera: { irACartelera() }
+            )
         case .listo(let reclamo):
             ReclamoContenido(
                 reclamo: reclamo,
                 segundos: modelo.segundos,
-                continuar: { abrirEvento = true }
+                comprar: { (destino: String) in destinoElegido = destino },
+                verCartelera: { irACartelera() }
             )
         }
     }
 
+    /// «Ver cartelera»: cierra el aviso y deja Inicio abierto.
+    private func irACartelera() {
+        nav.pestana = .inicio
+        cerrar()
+    }
+
+    /// La ficha del evento con la zona y los boletos del aviso ya elegidos; ahí sigue la compra de siempre.
     @ViewBuilder
-    private var destinoEvento: some View {
-        if let reclamo = modelo.estado.valor, let slug = reclamo.slugEvento {
-            EventoDetalleView(slug: slug, ofertaSugerida: reclamo.ofertaId)
-        } else {
-            EstadoVacioView(
-                icono: "ticket.fill",
-                titulo: "Busca el evento en la cartelera",
-                detalle: "No pudimos abrir el evento desde esta liga.",
-                color: ColorModulo.oro
-            )
-        }
+    private func destinoEvento(_ destino: String) -> some View {
+        let reclamo: CompraReclamo? = modelo.estado.valor
+        EventoDetalleView(
+            slug: destino,
+            ofertaSugerida: reclamo?.ofertaId,
+            cantidadSugerida: reclamo.map { (r: CompraReclamo) -> Int in EsperaComprador.cantidad(r.cantidad) }
+        )
     }
 }
 
-/// Lo que dice la liga: evento, boletos, precio y tiempo.
-struct ReclamoContenido: View {
-    @Environment(\.piel) private var piel
-    let reclamo: CompraReclamo
-    let segundos: Int?
-    let continuar: () -> Void
+/// Pantalla de cada falla del aviso: enlace que no existe (404), turno vencido (400), sin señal y error general.
+/// Las dos primeras mandan a la cartelera; las otras ofrecen «Reintentar».
+struct FallaEsperaView: View {
+    let falla: FallaEspera
+    let reintentar: () -> Void
+    let verCartelera: () -> Void
 
-    private var vencida: Bool { CompraReloj.haVencido(segundos) }
+    private var icono: String {
+        switch falla {
+        case .noEncontrada: return "link.badge.plus"
+        case .vencida: return "clock.badge.xmark.fill"
+        case .sinSenal: return "wifi.slash"
+        case .otra: return "exclamationmark.triangle.fill"
+        }
+    }
+
+    private var color: Color {
+        switch falla {
+        case .noEncontrada, .vencida: return ColorModulo.ambar
+        case .sinSenal: return ColorModulo.azul
+        case .otra: return ColorModulo.coral
+        }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        EstadoVacioView(
+            icono: icono,
+            titulo: falla.titulo,
+            detalle: falla.detalle,
+            color: color,
+            accionTitulo: falla.boton,
+            accion: { falla.sePuedeReintentar ? reintentar() : verCartelera() }
+        )
+    }
+}
+
+/// Lo que dice la liga: evento, día y hora, boletos, precio original, el reloj y el botón para comprar.
+struct ReclamoContenido: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    let reclamo: CompraReclamo
+    let segundos: Int?
+    let comprar: (String) -> Void
+    let verCartelera: () -> Void
+
+    private var vencida: Bool { CompraReloj.haVencido(segundos) }
+    private var destino: String? { EsperaComprador.destino(reclamo) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.m) {
             datos
+            if segundos != nil { reloj }
             if vencida {
-                BannerAviso(
-                    texto: "Se acabó el tiempo de esta liga. Todavía puedes ver el evento; si hay boletos, se compran con el precio de hoy.",
-                    tipo: .aviso
-                )
-            }
-            if reclamo.slugEvento != nil {
-                BotonPrincipal(
-                    titulo: vencida ? "Ver el evento" : "Continuar con la compra",
-                    icono: "ticket.fill"
-                ) {
-                    continuar()
+                BotonPrincipal(titulo: "Ver cartelera", icono: "ticket.fill") { verCartelera() }
+            } else {
+                Text("Al pagar eliges quiénes van: adultos, niños u otros tipos de boleto, y ves el precio de cada uno antes de pagar.")
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let destino {
+                    BotonPrincipal(titulo: "Comprar ahora", icono: "ticket.fill") { comprar(destino) }
+                } else {
+                    BannerAviso(
+                        texto: "No pudimos abrir el evento desde este aviso. Búscalo en la cartelera.",
+                        tipo: .aviso
+                    )
+                    BotonSecundario(titulo: "Ver cartelera") { verCartelera() }
                 }
             }
-            Text("Esta liga solo te da un tiempo para comprar. El precio final y los cargos los calcula el servidor al pagar.")
-                .font(Tipografia.texto(12))
-                .foregroundStyle(piel.tintaSuave)
         }
     }
 
     private var datos: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
+        VStack(alignment: .leading, spacing: Esp.m) {
+            HStack(alignment: .top, spacing: Esp.m) {
                 CarteleraCartel(
                     url: Configuracion.urlImagen(reclamo.imagenEvento),
                     categoria: nil,
-                    id: reclamo.slugEvento ?? reclamo.tituloEvento
+                    id: reclamo.slugEvento ?? reclamo.eventoId ?? reclamo.tituloEvento
                 )
                 .frame(width: 64, height: 84)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                VStack(alignment: .leading, spacing: 4) {
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Esp.mini) {
+                    Text("LISTA DE ESPERA")
+                        .font(Tipo.etiquetaNegrita)
+                        .foregroundStyle(piel.tintaSuave)
                     Text(reclamo.tituloEvento)
-                        .font(Tipografia.texto(18, .bold))
+                        .font(Tipo.subtitulo)
                         .foregroundStyle(piel.tinta)
-                        .lineLimit(3)
-                    Text(CompraTextos.boletos(reclamo.cantidad))
-                        .font(Tipografia.texto(15, .semibold))
-                        .foregroundStyle(piel.acento)
-                    if let precio = reclamo.precio {
-                        Text("Precio base: " + Formato.precio(precio) + " por boleto")
-                            .font(Tipografia.cifra(13, .regular))
+                        .lineLimit(4)
+                        .accessibilityAddTraits(.isHeader)
+                    let cuando = Formato.fechaEvento(reclamo.inicioEvento)
+                    if !cuando.isEmpty {
+                        Text(cuando)
+                            .font(Tipo.secundario)
                             .foregroundStyle(piel.tintaSuave)
                     }
+                    Text(CompraTextos.boletos(EsperaComprador.cantidad(reclamo.cantidad)))
+                        .font(Tipo.secundarioSemi)
+                        .foregroundStyle(piel.acento)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            Text(precioOriginal)
+                .font(Tipo.cuerpo)
+                .foregroundStyle(piel.tinta)
+                .tnum()
             if let correo = reclamo.correoOculto, !correo.isEmpty {
                 CarteleraDato(icono: "envelope.fill", color: ColorModulo.azul, texto: "Reservado para " + correo)
             }
-            reloj
         }
-        .tarjeta(piel)
     }
 
-    @ViewBuilder
+    private var precioOriginal: String {
+        if let precio = reclamo.precio { return "Precio original " + Formato.precio(precio) }
+        return "Al precio original del evento"
+    }
+
+    /// «Tiempo para comprar» con el reloj grande; en rojo con menos de 2 minutos o ya vencido. Si el API no manda la hora,
+    /// esta tarjeta no se dibuja (no se inventa un reloj).
     private var reloj: some View {
-        if let segundos {
-            if vencida {
-                HStack(spacing: 8) {
-                    Image(systemName: "lock.fill").foregroundStyle(piel.peligro)
-                    Text("Venció")
-                        .font(Tipografia.texto(15, .bold))
-                        .foregroundStyle(piel.peligro)
-                }
-            } else {
-                HStack(spacing: 8) {
-                    Image(systemName: "timer")
-                        .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : ColorModulo.ambar)
-                    Text("Te quedan " + CompraReloj.texto(segundos) + " para comprar")
-                        .font(Tipografia.cifra(15, .semibold))
-                        .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : piel.tinta)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-            }
+        let urgente: Bool = vencida || EsperaComprador.esUrgente(segundos)
+        let color: Color = urgente ? piel.peligroTexto : piel.acento
+        return VStack(alignment: .leading, spacing: Esp.mini) {
+            Text("Tiempo para comprar")
+                .font(Tipo.etiquetaNegrita)
+                .foregroundStyle(piel.tintaSuave)
+            Text(vencida ? "Se acabó" : EsperaComprador.tiempoRestanteTexto(segundos ?? 0))
+                .font(Tipo.grande)
+                .foregroundStyle(color)
+                .tnum()
+            Text(
+                vencida
+                    ? "El tiempo se acabó. El lugar pasó al siguiente."
+                    : "Si no compras, el lugar pasa al siguiente de la lista."
+            )
+            .font(Tipo.secundario)
+            .foregroundStyle(piel.tintaSuave)
+            .fixedSize(horizontal: false, vertical: true)
         }
+        .tarjeta(piel)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Tiempo para comprar")
+        .accessibilityValue(EsperaComprador.tiempoHablado(segundos ?? 0))
+        .accessibilityAddTraits(.updatesFrequently)
     }
 }

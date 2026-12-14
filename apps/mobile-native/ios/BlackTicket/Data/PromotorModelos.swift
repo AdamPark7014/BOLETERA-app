@@ -360,21 +360,26 @@ struct PromotorResumen: Decodable, Equatable {
     let totales: PromotorTotales
     let zonas: [PromotorZona]
     let dias: [PromotorDia]
+    /// `door`: entradas y salidas por día, del más viejo al más nuevo. Vacío si no hubo lecturas (o si el API es de antes
+    /// de que existiera).
+    let puerta: [PromotorDiaPuerta]
 
     private enum CodingKeys: String, CodingKey {
-        case event, totals, zones, daily
+        case event, totals, zones, daily, door
     }
 
     init(
         evento: PromotorEventoResumen = PromotorEventoResumen(),
         totales: PromotorTotales = PromotorTotales(),
         zonas: [PromotorZona] = [],
-        dias: [PromotorDia] = []
+        dias: [PromotorDia] = [],
+        puerta: [PromotorDiaPuerta] = []
     ) {
         self.evento = evento
         self.totales = totales
         self.zonas = zonas
         self.dias = dias
+        self.puerta = PromotorPuertaLogica.ordenar(puerta)
     }
 
     init(from decoder: Decoder) throws {
@@ -388,7 +393,8 @@ struct PromotorResumen: Decodable, Equatable {
             evento: c.objeto(.event, de: PromotorEventoResumen.self) ?? PromotorEventoResumen(),
             totales: totales,
             zonas: c.lista(.zones, de: PromotorZona.self),
-            dias: c.lista(.daily, de: PromotorDia.self)
+            dias: c.lista(.daily, de: PromotorDia.self),
+            puerta: c.lista(.door, de: PromotorDiaPuerta.self)
         )
     }
 }

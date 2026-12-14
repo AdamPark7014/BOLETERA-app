@@ -278,22 +278,6 @@ struct ApiComprador {
         _ = try await api.post("waitlist/join", json: cuerpo, auth: false)
     }
 
-    func reclamoListaDeEspera(token: String) async throws -> ReclamoListaEspera {
-        let datos = try await api.get("waitlist/claim/\(Self.segmento(token))", auth: false)
-        let reclamo = try api.decodificar(ReclamoListaEspera.self, de: datos)
-        // El API no siempre repite el token: se conserva el de la liga.
-        return reclamo.token.isEmpty
-            ? ReclamoListaEspera(
-                token: token, eventTitle: reclamo.eventTitle, expiresAt: reclamo.expiresAt, status: reclamo.status,
-                holdIds: reclamo.holdIds, offerId: reclamo.offerId, eventId: reclamo.eventId)
-            : reclamo
-    }
-
-    func convertirReclamo(token: String) async throws -> ReclamoListaEspera {
-        _ = try await api.post("waitlist/claim/\(Self.segmento(token))/convert", json: [:], auth: false)
-        return try await reclamoListaDeEspera(token: token)
-    }
-
     // MARK: Boletos
 
     /// Pasa un boleto a otra persona (necesita sesión).

@@ -80,6 +80,7 @@ struct CompradorRaizView: View {
 struct PerfilCompradorView: View {
     @Environment(CompradorNavegacion.self) private var nav
     @State private var verVentas = false
+    @State private var verAbonos = false
 
     private var ventasActivas: Int {
         CompradorLogica.ventasActivas(nav.ventas ?? [])
@@ -93,6 +94,13 @@ struct PerfilCompradorView: View {
     private var grupoCompras: GrupoPerfil {
         let proximos: Int = CompradorLogica.boletosProximos(nav.carteras, ahora: Date())
         return GrupoPerfil(titulo: "Compras", filas: [
+            DatosFila(
+                titulo: "Abonos de temporada",
+                icono: "calendar",
+                subtitulo: "Compra y consulta tus abonos",
+                colorIcono: ColorModulo.morado,
+                accion: { verAbonos = true }
+            ),
             DatosFila(
                 titulo: "Mis boletos",
                 icono: "ticket.fill",
@@ -117,6 +125,9 @@ struct PerfilCompradorView: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(isPresented: $verVentas) {
                     ReventaView(pestanaInicial: .ventas)
+                }
+                .navigationDestination(isPresented: $verAbonos) {
+                    AbonosView()
                 }
         }
     }
