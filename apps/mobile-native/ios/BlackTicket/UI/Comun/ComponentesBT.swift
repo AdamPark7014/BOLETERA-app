@@ -652,29 +652,45 @@ struct EsqueletoLista: View {
 
 // MARK: Chip
 
-/// Etiqueta redondeada que se puede elegir (filtros de Buscar, sugerencias).
+/// Etiqueta redondeada que se puede elegir (filtros de Buscar, sugerencias). Con `quitable` lleva una × al final y se
+/// toca para quitarla («lo que entendí» del buscador); con letra grande el texto baja de renglón y no se corta.
 struct ChipBT: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let titulo: String
     var icono: String? = nil
     var elegido = false
+    var quitable = false
+    /// Lo que lee VoiceOver si no es el título (por ejemplo «Filtro: Rock»).
+    var etiquetaAccesible: String? = nil
+    var pistaAccesible: String? = nil
     var accion: () -> Void
 
     var body: some View {
         Button(action: accion) {
             HStack(spacing: Esp.mini) {
                 if let icono { Image(systemName: icono).font(.system(size: 13, weight: .semibold)) }
-                Text(titulo).font(Tipo.secundarioSemi).lineLimit(1)
+                Text(titulo)
+                    .font(Tipo.secundarioSemi)
+                    .lineLimit(quitable && Adaptable.esLetraGrande(tamanoLetra) ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: quitable)
+                    .multilineTextAlignment(.leading)
+                if quitable {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
+                        .accessibilityHidden(true)
+                }
             }
             .foregroundStyle(elegido ? piel.sobreAcento : piel.tinta)
             .padding(.horizontal, Esp.m)
-            .frame(minHeight: 40)
+            .padding(.vertical, quitable ? Esp.s : 0)
+            .frame(minHeight: quitable ? 44 : 40)
             .background(elegido ? piel.acento : piel.superficie, in: Capsule())
             .overlay(Capsule().stroke(elegido ? Color.clear : piel.borde, lineWidth: 1))
             .contentShape(Capsule())
         }
         .buttonStyle(EstiloPresionado())
-        .accessibilityLabel(titulo)
+        .accessibilityLabel(etiquetaAccesible ?? titulo)
+        .accessibilityHint(pistaAccesible ?? "")
         .accessibilityAddTraits(elegido ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
     }
 }

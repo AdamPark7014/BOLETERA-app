@@ -7,6 +7,9 @@ struct EventoDetalleView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
     @State private var modelo: EventoModelo
+    /// El servidor tiene el asistente encendido (`GET smart-search/status`): solo entonces aparece su botón.
+    @State private var asistenteActivo = false
+    @State private var verAsistente = false
 
     init(slug: String, ofertaSugerida: String? = nil) {
         _modelo = State(initialValue: EventoModelo(slug: slug, ofertaSugerida: ofertaSugerida))
@@ -22,8 +25,17 @@ struct EventoDetalleView: View {
             .toolbarBackground(piel.fondo, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { botonCompartir }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    botonAsistente
+                    botonCompartir
+                }
             }
+            .sheet(isPresented: $verAsistente) {
+                if let evento = modelo.evento {
+                    AsistenteHoja(eventoId: evento.id, eventoTitulo: evento.title)
+                }
+            }
+            .task { asistenteActivo = await AsistenteDisponibilidad.consultar(api: sesion.comprador) }
             .task { await modelo.cargarSiHaceFalta(api: sesion.comprador) }
             .task(id: modelo.sondeoActivo) { await modelo.sondear(api: sesion.comprador) }
             .task(id: modelo.apartado?.id) { await modelo.vigilarApartado() }
@@ -51,6 +63,24 @@ struct EventoDetalleView: View {
             }
         case .listo(let evento):
             EventoContenido(modelo: modelo, evento: evento)
+        }
+    }
+
+    /// «Preguntar sobre este evento»: discreto, a la izquierda de Compartir, y solo con el asistente encendido.
+    @ViewBuilder
+    private var botonAsistente: some View {
+        if asistenteActivo, modelo.evento != nil {
+            Button {
+                verAsistente = true
+            } label: {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(piel.acento)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Preguntar sobre este evento")
+            .accessibilityHint("Abre una conversación con el asistente de Black Ticket")
         }
     }
 

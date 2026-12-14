@@ -1,9 +1,12 @@
 import Observation
 import SwiftUI
 
-/// Búsqueda de eventos. `GET discovery/events?q=` busca en título, recinto, ciudad y género.
-/// Los atajos por categoría piden la cartelera y filtran aquí (el API no filtra por categoría con `q`);
-/// los filtros de fecha, precio y ciudad también se aplican aquí, sobre lo que ya devolvió el API.
+/// Búsqueda de eventos con lenguaje natural. Al mandar la búsqueda se usa `POST smart-search` (entiende «rock este fin
+/// en CDMX, menos de $800» y devuelve los chips de lo que entendió); si falla, tarda o el servidor la limita, cae a
+/// `GET discovery/events?q=` (título, recinto, ciudad y género) SIN mostrar error. Mientras se escribe salen
+/// sugerencias (`GET smart-search/suggest`, con artistas reales). Los atajos por categoría piden la cartelera y filtran
+/// aquí (el API no filtra por categoría con `q`); los filtros de fecha, precio y ciudad también se aplican aquí, sobre lo
+/// que ya devolvió el API.
 @MainActor
 @Observable
 final class BuscarModelo {
@@ -12,40 +15,65 @@ final class BuscarModelo {
         /// Nada que buscar todavía: se enseñan las búsquedas populares, las recientes y los atajos.
         case reposo
         case buscando
+        /// Una lista sin chips: la cartelera filtrada o la búsqueda normal.
         case resultados([EventoCatalogo])
+        /// Lo que entendió el buscador inteligente, con sus chips.
+        case entendida(BusquedaEntendida)
         case fallo(mensaje: String, sinSenal: Bool)
     }
 
     private(set) var fase: Fase = .reposo
     /// Ciudades que hay en la cartelera, para el filtro de ciudad.
     private(set) var ciudades: [String] = []
+    /// Lo que coincide con lo que se lleva escrito (artistas, eventos, recintos y ciudades).
+    private(set) var sugerencias: SugerenciasBusqueda = .vacia
+    private(set) var sugiriendo = false
+    /// La frase con la que se pidió lo que se ve; `nil` si lo que se ve no viene de una frase escrita.
+    private(set) var consulta: String?
 
-    /// Lanza una búsqueda. Con texto espera la pausa del teclado; si la tarea se cancela (llegó otra
-    /// tecla) sale sin tocar nada, así una respuesta vieja nunca pisa a una nueva. Con `conFiltros`
-    /// (algún filtro puesto) y sin texto, se trae la cartelera completa para filtrarla.
-    func buscar(texto: String, categoria: String?, conFiltros: Bool = false, api: ApiComprador) async {
-        let limpio = BuscarLogica.consultaLimpia(texto)
-        if !BuscarLogica.hayBusqueda(texto: texto, categoria: categoria) && !conFiltros {
+    /// Los eventos de la cartelera por id: ponen el precio final a los resultados de la búsqueda inteligente.
+    @ObservationIgnored private var catalogo: [String: EventoCatalogo] = [:]
+
+    private var hayContenido: Bool {
+        switch fase {
+        case .resultados, .entendida: return true
+        default: return false
+        }
+    }
+
+    // MARK: Buscar una frase
+
+    /// Manda la frase escrita. Con 2 letras o más usa la búsqueda inteligente (con su caída a la normal); con una sola,
+    /// la normal. Si la tarea se cancela (llegó otra búsqueda) sale sin tocar nada: una respuesta vieja nunca pisa a
+    /// una nueva.
+    func buscarFrase(_ frase: String, api: ApiComprador, sesionId: String) async {
+        let limpia: String = BuscarLogica.consultaLimpia(frase)
+        guard !limpia.isEmpty else {
+            consulta = nil
             fase = .reposo
             return
         }
-        if !limpio.isEmpty {
-            do {
-                try await Task.sleep(nanoseconds: BuscarLogica.esperaMs * 1_000_000)
-            } catch {
-                return
-            }
-        }
-        if case .resultados = fase {} else { fase = .buscando }
+        consulta = limpia
+        if !hayContenido { fase = .buscando }
+        let conocidos: [String: EventoCatalogo] = catalogo
         do {
-            let lista = try await api.eventos(consulta: limpio.isEmpty ? nil : limpio, limite: 40)
-            if Task.isCancelled { return }
-            if limpio.isEmpty {
-                fase = .resultados(CarteleraLogica.filtrar(lista, categoria: categoria))
+            let resultado: ResultadoDeBusqueda
+            if BuscarInteligenteLogica.frasePermitida(limpia) == nil {
+                resultado = .normal(try await api.eventos(consulta: limpia, limite: 40))
             } else {
+                resultado = try await BuscarFlujo.resolver(
+                    inteligente: { try await api.busquedaInteligente(frase: limpia, sesionId: sesionId, catalogo: conocidos) },
+                    normal: { try await api.eventos(consulta: limpia, limite: 40) }
+                )
+            }
+            if Task.isCancelled { return }
+            switch resultado {
+            case .entendida(let busqueda):
+                fase = .entendida(busqueda)
+            case .normal(let lista):
+                registrarCartelera(lista)
                 fase = .resultados(lista)
             }
-            if ciudades.isEmpty { ciudades = CompradorLogica.ciudadesPresentes(lista) }
         } catch {
             if esCancelacion(error) || Task.isCancelled { return }
             fase = .fallo(
@@ -55,11 +83,70 @@ final class BuscarModelo {
         }
     }
 
-    /// Pide la cartelera una vez para saber qué ciudades ofrecer en los filtros. Un fallo no molesta.
-    func cargarCiudades(api: ApiComprador) async {
-        if !ciudades.isEmpty { return }
+    // MARK: Sin frase: categoría o filtros
+
+    /// Sin texto: con una categoría elegida o algún filtro puesto se trae la cartelera completa para filtrarla; sin
+    /// nada, se vuelve al reposo.
+    func mostrarCartelera(categoria: String?, conFiltros: Bool, api: ApiComprador) async {
+        consulta = nil
+        if !BuscarLogica.hayBusqueda(texto: "", categoria: categoria) && !conFiltros {
+            fase = .reposo
+            return
+        }
+        if !hayContenido { fase = .buscando }
+        do {
+            let lista: [EventoCatalogo] = try await api.eventos(consulta: nil, limite: 40)
+            if Task.isCancelled { return }
+            registrarCartelera(lista)
+            fase = .resultados(CarteleraLogica.filtrar(lista, categoria: categoria))
+        } catch {
+            if esCancelacion(error) || Task.isCancelled { return }
+            fase = .fallo(
+                mensaje: mensajeDe(error),
+                sinSenal: (error as? ApiError)?.esSinSenal ?? false
+            )
+        }
+    }
+
+    // MARK: Sugerencias
+
+    /// Pide las sugerencias de lo que se lleva escrito, con una pausa tras la última tecla. Con menos de 2 letras o con
+    /// la misma frase que ya se mandó no hay nada que sugerir. Un fallo no molesta: solo no hay sugerencias.
+    func sugerir(_ texto: String, enviada: String?, api: ApiComprador) async {
+        let limpio: String = BuscarLogica.consultaLimpia(texto)
+        guard let frase = BuscarInteligenteLogica.frasePermitida(limpio) else {
+            sugerencias = .vacia
+            sugiriendo = false
+            return
+        }
+        if let enviada, enviada == limpio {
+            sugiriendo = false
+            return
+        }
+        do {
+            try await Task.sleep(nanoseconds: BuscarInteligenteLogica.esperaSugerenciasMs * 1_000_000)
+        } catch {
+            return
+        }
+        sugiriendo = true
+        let lista: SugerenciasBusqueda? = try? await api.sugerencias(texto: frase)
+        if Task.isCancelled { return }
+        sugerencias = lista ?? .vacia
+        sugiriendo = false
+    }
+
+    // MARK: Cartelera para los filtros y los precios
+
+    /// Pide la cartelera una vez para saber qué ciudades ofrecer en los filtros y los precios finales. Un fallo no molesta.
+    func cargarCartelera(api: ApiComprador) async {
+        if !ciudades.isEmpty && !catalogo.isEmpty { return }
         guard let lista = try? await api.eventos(limite: 40) else { return }
-        ciudades = CompradorLogica.ciudadesPresentes(lista)
+        registrarCartelera(lista)
+    }
+
+    private func registrarCartelera(_ lista: [EventoCatalogo]) {
+        if ciudades.isEmpty { ciudades = CompradorLogica.ciudadesPresentes(lista) }
+        for evento in lista { catalogo[evento.id] = evento }
     }
 }
 
@@ -74,19 +161,38 @@ struct BuscarView: View {
     @State private var filtros = CompradorFiltros()
     @State private var verFiltros = false
     @State private var recientes: [String] = CompradorRecientes.leer()
+    /// Las pantallas abiertas desde Buscar (evento, artista). Con ruta propia las sugerencias también pueden abrirlas.
+    @State private var ruta = NavigationPath()
+    /// La frase que ya se mandó; `nil` si no se ha mandado ninguna (o se borró el campo).
+    @State private var fraseEnviada: String?
+    /// Sube con cada envío: reinicia la tarea de búsqueda aunque la frase sea la misma.
+    @State private var envio = 0
 
     init() {}
 
-    /// Cambia cuando cambia lo que se busca: reinicia la tarea (y con ella la pausa).
+    /// Cambia cuando hay que buscar de nuevo: otro envío, otra categoría o filtros puestos o quitados. Escribir NO lo
+    /// cambia: se busca al mandar, no en cada letra (el servidor limita las búsquedas inteligentes).
     private var claveBusqueda: String {
-        texto + "|" + (categoria ?? "") + "|" + (filtros.activos > 0 ? "f" : "")
+        // Con una frase mandada los filtros se aplican aquí, sobre lo que ya llegó: cambiarlos NO vuelve a llamar al servidor.
+        let conFiltros: Bool = fraseEnviada == nil && filtros.activos > 0
+        return String(envio) + "|" + (categoria ?? "") + "|" + (conFiltros ? "f" : "")
+    }
+
+    private var escrito: String { BuscarLogica.consultaLimpia(texto) }
+
+    /// Hay texto que todavía no se manda: se enseñan las sugerencias en lugar de los resultados.
+    private var escribiendo: Bool {
+        !escrito.isEmpty && escrito != (fraseEnviada ?? "")
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $ruta) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Esp.m) {
-                    EncabezadoPantalla(titulo: "Buscar", subtitulo: "Evento, recinto, ciudad o género")
+                    EncabezadoPantalla(
+                        titulo: "Buscar",
+                        subtitulo: "Escribe como hablas: «rock este fin en CDMX, menos de $800»"
+                    )
                     barraDeFiltros
                     cuerpo
                 }
@@ -102,9 +208,9 @@ struct BuscarView: View {
             .searchable(
                 text: $texto,
                 placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Busca eventos"
+                prompt: "Busca eventos, artistas o frases"
             )
-            .onSubmit(of: .search) { guardarReciente(texto) }
+            .onSubmit(of: .search) { enviar(texto) }
             .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
                 CarteleraDestinoVista(destino: destino)
             }
@@ -112,33 +218,105 @@ struct BuscarView: View {
                 CompradorHojaFiltros(filtros: $filtros, ciudades: modelo.ciudades)
             }
         }
-        .task(id: claveBusqueda) {
-            await modelo.buscar(
-                texto: texto, categoria: categoria, conFiltros: filtros.activos > 0, api: sesion.comprador
-            )
+        .task(id: claveBusqueda) { await buscarAhora() }
+        .task { await modelo.cargarCartelera(api: sesion.comprador) }
+        .task(id: texto) {
+            await modelo.sugerir(texto, enviada: fraseEnviada, api: sesion.comprador)
         }
-        .task { await modelo.cargarCiudades(api: sesion.comprador) }
         .onChange(of: texto) { (_: String, nuevo: String) in
-            // Escribir saca de la categoría: la búsqueda por texto manda.
-            if !BuscarLogica.consultaLimpia(nuevo).isEmpty { categoria = nil }
+            if BuscarLogica.consultaLimpia(nuevo).isEmpty {
+                // Borrar el campo vuelve al reposo (o a la categoría y los filtros que siguen puestos).
+                if fraseEnviada != nil {
+                    fraseEnviada = nil
+                    envio += 1
+                }
+            } else if categoria != nil {
+                // Escribir saca de la categoría: la búsqueda por texto manda.
+                categoria = nil
+            }
         }
         .onChange(of: categoria) { (_: String?, nueva: String?) in
             // Elegir una categoría vacía el texto: se busca por una cosa o por la otra.
             if nueva != nil && !texto.isEmpty { texto = "" }
         }
+        .onChange(of: modelo.fase) { (_: BuscarModelo.Fase, nueva: BuscarModelo.Fase) in
+            anunciar(nueva)
+        }
         .sensoryFeedback(.selection, trigger: filtros)
     }
 
-    /// «Quitar filtros»; `nil` cuando no hay ninguno puesto.
-    private var quitarFiltros: (() -> Void)? {
-        if filtros.activos == 0 { return nil }
-        return { filtros = CompradorFiltros() }
+    // MARK: Acciones
+
+    private func buscarAhora() async {
+        if let frase = fraseEnviada {
+            await modelo.buscarFrase(frase, api: sesion.comprador, sesionId: BuscarInteligenteLogica.sesionId())
+        } else {
+            await modelo.mostrarCartelera(
+                categoria: categoria, conFiltros: filtros.activos > 0, api: sesion.comprador
+            )
+        }
+    }
+
+    /// Manda la búsqueda: guarda la frase en recientes y reinicia la tarea que la pide.
+    private func enviar(_ frase: String) {
+        let limpia: String = BuscarLogica.consultaLimpia(frase)
+        guard !limpia.isEmpty else { return }
+        texto = limpia
+        guardarReciente(limpia)
+        fraseEnviada = limpia
+        envio += 1
+    }
+
+    /// Quita lo que dice un chip y busca de nuevo con lo que queda. Sin nada que buscar, regresa al reposo.
+    private func quitar(_ chip: ChipBusqueda, de busqueda: BusquedaEntendida) {
+        Haptica.toque(.light)
+        let frase: String = BuscarInteligenteLogica.fraseSinChip(chip, en: busqueda)
+        if frase.isEmpty {
+            texto = ""
+        } else {
+            enviar(frase)
+        }
+    }
+
+    private func abrir(_ destino: CarteleraDestino, recordando titulo: String) {
+        guardarReciente(titulo)
+        ruta.append(destino)
+    }
+
+    private func elegirCiudad(_ ciudad: SugerenciaCiudad) {
+        // La ciudad es un filtro (como en la hoja de Filtros): sin texto se trae la cartelera y se filtra por ella.
+        texto = ""
+        filtros.ciudad = ciudad.title
     }
 
     private func guardarReciente(_ valor: String) {
         let limpio: String = BuscarLogica.consultaLimpia(valor)
         guard !limpio.isEmpty else { return }
         recientes = CompradorRecientes.guardar(limpio)
+    }
+
+    /// VoiceOver: dice qué entendió y cuántos resultados hay, sin que la persona tenga que buscarlo.
+    private func anunciar(_ fase: BuscarModelo.Fase) {
+        switch fase {
+        case .entendida(let busqueda):
+            let cuantos: Int = CompradorLogica.aplicarFiltros(busqueda.resultados, filtros, ahora: Date()).count
+            AccessibilityNotification.Announcement(
+                BuscarInteligenteLogica.anuncio(chips: busqueda.chips, cantidad: cuantos)
+            ).post()
+        case .resultados(let lista) where fraseEnviada != nil:
+            let cuantos: Int = CompradorLogica.aplicarFiltros(lista, filtros, ahora: Date()).count
+            AccessibilityNotification.Announcement(
+                BuscarInteligenteLogica.anuncio(chips: [], cantidad: cuantos)
+            ).post()
+        default:
+            break
+        }
+    }
+
+    /// «Quitar filtros»; `nil` cuando no hay ninguno puesto.
+    private var quitarFiltros: (() -> Void)? {
+        if filtros.activos == 0 { return nil }
+        return { filtros = CompradorFiltros() }
     }
 
     // MARK: Filtros
@@ -189,22 +367,50 @@ struct BuscarView: View {
 
     @ViewBuilder
     private var cuerpo: some View {
-        switch modelo.fase {
-        case .reposo:
-            reposo
-        case .buscando:
-            EsqueletoLista(filas: 4, alto: 124)
-        case .fallo(let mensaje, let sinSenal):
-            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
-                Task {
-                    await modelo.buscar(
-                        texto: texto, categoria: categoria, conFiltros: filtros.activos > 0, api: sesion.comprador
-                    )
-                }
-            })
-        case .resultados(let lista):
-            resultados(CompradorLogica.aplicarFiltros(lista, filtros, ahora: Date()), sinFiltrar: lista.count)
+        if escribiendo {
+            panelDeSugerencias
+        } else {
+            switch modelo.fase {
+            case .reposo:
+                reposo
+            case .buscando:
+                buscando
+            case .fallo(let mensaje, let sinSenal):
+                EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
+                    Task { await buscarAhora() }
+                })
+            case .resultados(let lista):
+                resultados(CompradorLogica.aplicarFiltros(lista, filtros, ahora: Date()), sinFiltrar: lista.count)
+            case .entendida(let busqueda):
+                entendida(busqueda)
+            }
         }
+    }
+
+    /// Cargando: esqueleto y, si se espera a la búsqueda inteligente, lo que se está haciendo.
+    private var buscando: some View {
+        VStack(alignment: .leading, spacing: Esp.m) {
+            if fraseEnviada != nil {
+                Text("Entendiendo tu búsqueda…")
+                    .font(Tipo.secundarioSemi)
+                    .foregroundStyle(piel.tintaSuave)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+            EsqueletoLista(filas: 4, alto: 124)
+        }
+    }
+
+    private var panelDeSugerencias: some View {
+        BuscarSugerenciasPanel(
+            escrito: escrito,
+            sugerencias: modelo.sugerencias,
+            cargando: modelo.sugiriendo,
+            alBuscar: { enviar(texto) },
+            alAbrirArtista: { (artista: SugerenciaArtista) in abrir(.artista(artista.slug), recordando: artista.name) },
+            alAbrirEvento: { (evento: SugerenciaEvento) in abrir(.evento(evento.slug), recordando: evento.title) },
+            alElegirRecinto: { (recinto: SugerenciaRecinto) in enviar(recinto.title) },
+            alElegirCiudad: { (ciudad: SugerenciaCiudad) in elegirCiudad(ciudad) }
+        )
     }
 
     /// Recientes, populares y categorías no se estiran a todo el ancho de una tableta: columna de 720 pt a la izquierda.
@@ -225,10 +431,22 @@ struct BuscarView: View {
                     }
                     GrupoBT(filas: recientes.map { (reciente: String) -> DatosFila in
                         DatosFila(titulo: reciente, icono: "clock.arrow.circlepath", chevron: false, accion: {
-                            texto = reciente
+                            enviar(reciente)
                         })
                     })
                 }
+            }
+            VStack(alignment: .leading, spacing: Esp.s) {
+                Text("Prueba buscando")
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(piel.tinta)
+                    .accessibilityAddTraits(.isHeader)
+                GrupoBT(filas: BuscarLogica.ejemplosDeFrase.map { (ejemplo: String) -> DatosFila in
+                    DatosFila(
+                        titulo: ejemplo, icono: "sparkles", chevron: false, colorIcono: ColorModulo.morado,
+                        accion: { enviar(ejemplo) }
+                    )
+                })
             }
             VStack(alignment: .leading, spacing: Esp.s) {
                 Text("Búsquedas populares")
@@ -238,8 +456,7 @@ struct BuscarView: View {
                 CompradorFlujo {
                     ForEach(BuscarLogica.populares, id: \.self) { (popular: String) in
                         ChipBT(titulo: popular, icono: "magnifyingglass") {
-                            texto = popular
-                            guardarReciente(popular)
+                            enviar(popular)
                         }
                     }
                 }
@@ -307,6 +524,52 @@ struct BuscarView: View {
                     cuantos: BuscarLogica.textoResultados(lista.count)
                 )
                 CarteleraLista(eventos: lista, columnas: CompradorMedidas.columnas(panel: medidas.ancho))
+            }
+        }
+    }
+
+    /// Lo que entendió la búsqueda inteligente: sus chips (que se quitan), los resultados y, si no hay nada exacto,
+    /// los parecidos.
+    @ViewBuilder
+    private func entendida(_ busqueda: BusquedaEntendida) -> some View {
+        let filtradas: [EventoCatalogo] = CompradorLogica.aplicarFiltros(busqueda.resultados, filtros, ahora: Date())
+        VStack(alignment: .leading, spacing: Esp.m) {
+            BuscarChipsEntendidos(chips: busqueda.chips) { (chip: ChipBusqueda) in
+                quitar(chip, de: busqueda)
+            }
+            .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
+            if !filtradas.isEmpty {
+                cabeceraDeResultados(
+                    titulo: BuscarLogica.tituloResultados(texto: texto, categoria: categoria),
+                    cuantos: BuscarLogica.textoResultados(filtradas.count)
+                )
+                CarteleraLista(eventos: filtradas, columnas: CompradorMedidas.columnas(panel: medidas.ancho))
+            } else {
+                EstadoVacioView(
+                    icono: "calendar.badge.exclamationmark",
+                    titulo: !busqueda.resultados.isEmpty && filtros.activos > 0
+                        ? "Ningún evento con esos filtros"
+                        : BuscarLogica.mensajeSinResultados(texto: texto, categoria: categoria),
+                    detalle: !busqueda.resultados.isEmpty && filtros.activos > 0
+                        ? "Quita un filtro o prueba con otra fecha."
+                        : (busqueda.chips.isEmpty
+                            ? "Prueba con otra palabra, una ciudad o una categoría."
+                            : "Quita alguno de los filtros de arriba o prueba con otras palabras."),
+                    color: ColorModulo.ambar,
+                    accionTitulo: quitarFiltros == nil ? nil : "Quitar filtros",
+                    accion: quitarFiltros
+                )
+                if busqueda.resultados.isEmpty && !busqueda.alternativas.isEmpty {
+                    Text("No hay coincidencias exactas; esto hay cerca")
+                        .font(Tipo.cuerpoNegrita)
+                        .foregroundStyle(piel.tinta)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    CarteleraLista(
+                        eventos: busqueda.alternativas,
+                        columnas: CompradorMedidas.columnas(panel: medidas.ancho)
+                    )
+                }
             }
         }
     }

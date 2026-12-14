@@ -121,6 +121,58 @@ final class ApiClient: @unchecked Sendable {
         }
     }
 
+    // MARK: Flujo de líneas (SSE)
+
+    /// `POST` cuya respuesta se lee línea por línea a medida que llega (`text/event-stream`). Sin sesión y sin
+    /// reintentos: quien lo usa decide qué hacer con un fallo. Un HTTP que no es 2xx sale como `ApiError` ANTES de la
+    /// primera línea. Si quien consume deja de leer o la tarea se cancela, la conexión se cierra.
+    func flujoDeLineas(_ ruta: String, json: [String: Any]) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream<String, Error> { (continuacion: AsyncThrowingStream<String, Error>.Continuation) in
+            let tarea = Task {
+                do {
+                    let url = try self.armarURL(ruta, [:])
+                    var peticion = URLRequest(url: url)
+                    peticion.httpMethod = "POST"
+                    peticion.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+                    peticion.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+                    peticion.httpBody = try self.codificar(json)
+                    let (bytes, respuesta) = try await self.sesion.bytes(for: peticion)
+                    guard let http = respuesta as? HTTPURLResponse else { throw ApiError.sinConexion }
+                    if !(200..<300).contains(http.statusCode) {
+                        // Un cuerpo de error es corto: se lee entero (con tope) para sacar su mensaje.
+                        var cuerpo = Data()
+                        for try await byte in bytes {
+                            cuerpo.append(byte)
+                            if cuerpo.count > 8_192 { break }
+                        }
+                        let espera = http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) }
+                        throw ApiError.desde(codigo: http.statusCode, cuerpo: cuerpo, reintentarEn: espera)
+                    }
+                    for try await linea in bytes.lines {
+                        continuacion.yield(linea)
+                    }
+                    continuacion.finish()
+                } catch let e as ApiError {
+                    continuacion.finish(throwing: e)
+                } catch let e as URLError where e.code == .cancelled {
+                    continuacion.finish(throwing: CancellationError())
+                } catch is CancellationError {
+                    continuacion.finish(throwing: CancellationError())
+                } catch let e as URLError where e.code == .timedOut {
+                    continuacion.finish(throwing: ApiError(
+                        codigo: 504, mensaje: "La respuesta tardó demasiado. Inténtalo de nuevo.",
+                        mensajeServidor: nil, razon: nil, codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil
+                    ))
+                } catch {
+                    continuacion.finish(throwing: ApiError.sinConexion)
+                }
+            }
+            continuacion.onTermination = { (_: AsyncThrowingStream<String, Error>.Continuation.Termination) in
+                tarea.cancel()
+            }
+        }
+    }
+
     // MARK: Interno
 
     private func codificar(_ json: [String: Any]?) throws -> Data? {
