@@ -114,6 +114,25 @@ object Adaptable {
     }
 
     /**
+     * Lo mismo, pero mirando también el ancho que hay de verdad (capataz r3, B-04): en una columna angosta (teléfono
+     * horizontal: media pantalla) «Transferir» se partía en «Transferi / r» aunque la letra fuera normal. Cada botón
+     * necesita unos 40 dp de ícono y márgenes más 58 dp por cada punto de escala de letra.
+     */
+    fun renglonesDeAcciones(fontScale: Float, anchoDp: Float): Int {
+        val porLetra = renglonesDeAcciones(fontScale)
+        val necesario = 40f + 58f * fontScale
+        val enUnRenglon = (anchoDp - 20f) / 3f
+        val enDos = (anchoDp - 10f) / 2f
+        return when {
+            porLetra >= 3 -> 3
+            porLetra == 2 -> if (enDos < necesario) 3 else 2
+            enUnRenglon >= necesario -> 1
+            enDos >= necesario -> 2
+            else -> 3
+        }
+    }
+
+    /**
      * Ancho de una tarjeta de carril: 160 dp en teléfono y 200 dp con 600 dp o más (tableta), y crece con
      * la letra para que «desde $982.80» quepa entero.
      */

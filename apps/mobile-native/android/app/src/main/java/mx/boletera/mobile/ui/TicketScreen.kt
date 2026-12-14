@@ -172,7 +172,9 @@ fun TicketScreen(
                 }
             }
         } else {
-            // En tableta vertical la página se centra con tope de ancho (640 dp): el QR no se queda perdido en un mar de papel.
+            // En tableta vertical la página se centra con tope de ancho (640 dp): el QR no se queda perdido en un mar de papel
+            // y las acciones van pegadas al QR, no al fondo de la pantalla con un vacío en medio (capataz r3, B-04).
+            val accionesEnPagina = accionesEnPagina || maxWidth.value >= Adaptable.CORTE_MEDIA
             ContenidoCentrado(maximo = Adaptable.AnchoForma) {
                 Column(Modifier.fillMaxSize()) {
                     BarraSuperior(pager.currentPage + 1, boletos.size, onVolver, onReenviar, resendBusy)
@@ -536,7 +538,21 @@ private fun BarraAcciones(
     onDescargarPdf: ((WalletTicket) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val renglones = Adaptable.renglonesDeAcciones(escalaDeLetra())
+    BoxWithConstraints(modifier) {
+        BarraAccionesInterna(boleto, pdfBusy, onTransferir, onVender, onDescargarPdf, Adaptable.renglonesDeAcciones(escalaDeLetra(), maxWidth.value))
+    }
+}
+
+@Composable
+private fun BarraAccionesInterna(
+    boleto: WalletTicket,
+    pdfBusy: Boolean,
+    onTransferir: (WalletTicket) -> Unit,
+    onVender: (WalletTicket) -> Unit,
+    onDescargarPdf: ((WalletTicket) -> Unit)?,
+    renglones: Int,
+) {
+    val modifier = Modifier
     val transferir: @Composable (Modifier) -> Unit = { m ->
         Accion("Transferir", Icons.AutoMirrored.Outlined.ArrowForward, boleto.esUtilizable, m) { onTransferir(boleto) }
     }

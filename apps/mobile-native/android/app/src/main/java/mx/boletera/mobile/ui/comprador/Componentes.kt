@@ -64,6 +64,7 @@ import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Radio
@@ -464,6 +465,12 @@ fun EsqueletoFilas(cuantas: Int = 4, modifier: Modifier = Modifier) {
  */
 @Composable
 fun Segmentado(opciones: List<String>, elegida: Int, onElegir: (Int) -> Unit, modifier: Modifier = Modifier) {
+    // Letra con tope de 1.3 (capataz r3, B-03): con 2.0 «Mis ventas» se partía en «Mis / ventas» dentro de su tercio.
+    ConLetraAcotada { SegmentadoInterno(opciones, elegida, onElegir, modifier) }
+}
+
+@Composable
+private fun SegmentadoInterno(opciones: List<String>, elegida: Int, onElegir: (Int) -> Unit, modifier: Modifier) {
     Row(
         modifier
             .fillMaxWidth()

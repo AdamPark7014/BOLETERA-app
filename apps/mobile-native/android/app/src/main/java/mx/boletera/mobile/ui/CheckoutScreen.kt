@@ -7,13 +7,16 @@ import android.content.Intent
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -30,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.BuyerTypeChoice
 import mx.boletera.mobile.data.CartQuote
 import mx.boletera.mobile.data.CreatedOrder
@@ -39,6 +44,7 @@ import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.BarraTitulo
 import mx.boletera.mobile.ui.comprador.BotonPrimario
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
+import mx.boletera.mobile.ui.comprador.MedidasComprador
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comun.Alto
@@ -131,11 +137,19 @@ fun CheckoutScreen(
         Spacer(Modifier.height(Esp.S))
         val temporizador: @Composable () -> Unit = {
             if (!expiresAt.isNullOrBlank()) {
-                Text(
-                    if (expired) "Venció" else formatMmSs(remain),
-                    color = if (expired || remain < 120) Marca.Peligro else Marca.Dorado,
-                    style = Tipo.Subtitulo.tnum().negrita(),
-                )
+                // Un reloj suelto no dice qué es: «Tu lugar está apartado» + el tiempo que queda (capataz r3, B-05).
+                Column(horizontalAlignment = if (grande) Alignment.Start else Alignment.End) {
+                    Text(
+                        if (expired) "Tu apartado venció" else "Tu lugar está apartado",
+                        color = Marca.TintaSuave,
+                        style = Tipo.Etiqueta,
+                    )
+                    Text(
+                        if (expired) "Venció" else formatMmSs(remain),
+                        color = if (expired || remain < 120) Marca.Peligro else Marca.Dorado,
+                        style = Tipo.Subtitulo.tnum().negrita(),
+                    )
+                }
             }
         }
         Surface(shape = RoundedCornerShape(12.dp), color = Marca.Carbon, modifier = Modifier.fillMaxWidth()) {
@@ -285,12 +299,32 @@ fun CheckoutScreen(
                 "OXXO" -> "Efectivo en OXXO"
                 else -> m
             }
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (method == m) Marca.Dorado.copy(alpha = 0.18f) else Marca.Carbon,
-                modifier = Modifier.fillMaxWidth().padding(vertical = Esp.Mini).selectable(selected = method == m, role = Role.RadioButton) { method = m },
+            val elegido = method == m
+            val forma = RoundedCornerShape(12.dp)
+            // Radio visible y borde dorado en el elegido: el método ya no se distingue solo por un tinte tenue (B-05).
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = Esp.Mini)
+                    .heightIn(min = Alto.Fila)
+                    .clip(forma)
+                    .background(if (elegido) Marca.Dorado.copy(alpha = 0.14f) else Marca.Carbon)
+                    .border(if (elegido) 2.dp else 1.dp, if (elegido) Marca.Dorado else MedidasComprador.BordeTarjeta, forma)
+                    .selectable(selected = elegido, role = Role.RadioButton) { method = m }
+                    .padding(horizontal = Esp.S + Esp.Mini + 2.dp, vertical = Esp.S + Esp.Mini),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(label, Modifier.heightIn(min = Alto.Fila - Esp.S).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = Esp.S + Esp.Mini + 2.dp, vertical = Esp.S + Esp.Mini), color = Marca.Tinta, style = Tipo.Cuerpo)
+                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                    if (elegido) {
+                        Box(Modifier.size(24.dp).background(Marca.Dorado, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Check, contentDescription = "Elegido", tint = Marca.Negro, modifier = Modifier.size(16.dp))
+                        }
+                    } else {
+                        Box(Modifier.size(22.dp).border(1.5.dp, MedidasComprador.BordeChip, CircleShape))
+                    }
+                }
+                Spacer(Modifier.width(Esp.S + Esp.Mini))
+                Text(label, color = Marca.Tinta, style = if (elegido) Tipo.Cuerpo.seminegrita() else Tipo.Cuerpo)
             }
         }
 
@@ -320,7 +354,8 @@ fun CheckoutScreen(
             }
         }
 
-        config?.takeIf { it.demo }?.let {
+        // Solo en compilaciones de desarrollo: un texto técnico no llega a la tienda (capataz r3, B-05).
+        config?.takeIf { it.demo && BuildConfig.DEBUG }?.let {
             Spacer(Modifier.height(Esp.S))
             Text("Modo demostración: no se hace ningún cargo real.", color = Marca.Aviso, style = Tipo.Etiqueta)
         }
@@ -360,6 +395,12 @@ fun CheckoutScreen(
         }
 
         Spacer(Modifier.height(Esp.M))
+        Spacer(Modifier.height(Esp.M))
+    }
+    // El botón de pagar va en un pie fijo con su margen: ya no queda pegado al borde ni bajo el pliegue (capataz r3, B-05).
+    Column(Modifier.fillMaxWidth().background(MedidasComprador.FondoBarra)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MedidasComprador.BordeBarra))
+        Box(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S + Esp.Mini)) {
         BotonPrimario(
             texto = when {
                 busy -> "Procesando…"
@@ -384,7 +425,7 @@ fun CheckoutScreen(
             enabled = !busy && !expired && !cotizando && avisoTipos == null && !cotizacionFallida &&
                 name.isNotBlank() && email.contains("@"),
         )
-        Spacer(Modifier.height(Esp.XL + Esp.S))
+        }
     }
     }
     }

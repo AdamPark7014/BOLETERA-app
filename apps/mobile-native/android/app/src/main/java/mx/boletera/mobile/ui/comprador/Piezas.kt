@@ -47,11 +47,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.tnum
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.negrita
@@ -191,18 +193,34 @@ private fun coloresDeBarra() = NavigationBarItemDefaults.colors(
     indicatorColor = TintasBarra.Indicador,
 )
 
+/** Etiqueta de la navegación: una sola línea de 12 sp; con letra enorme se acorta con «…» y nunca se parte («Mis / ventas»). */
+@Composable
+private fun EtiquetaDeBarra(texto: String, activo: Boolean) {
+    Text(
+        texto,
+        style = if (activo) Tipo.Etiqueta.seminegrita() else Tipo.Etiqueta,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
 @Composable
 fun BarraComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) -> Unit) {
-    NavigationBar(containerColor = TintasBarra.Fondo, contentColor = Marca.Tinta, tonalElevation = 0.dp) {
-        items.forEach { item ->
-            val activo = rutaActual == item.ruta
-            NavigationBarItem(
-                selected = activo,
-                onClick = { onIr(item.ruta) },
-                icon = { IconoDeBarra(item, activo) },
-                label = { Text(item.etiqueta, style = if (activo) Tipo.Etiqueta.seminegrita() else Tipo.Etiqueta) },
-                colors = coloresDeBarra(),
-            )
+    // La letra de la barra no pasa de 1.3 (capataz r3, B-03): con 2.0 las etiquetas se tocaban y la barra se comía la pantalla.
+    ConLetraAcotada {
+        NavigationBar(containerColor = TintasBarra.Fondo, contentColor = Marca.Tinta, tonalElevation = 0.dp) {
+            items.forEach { item ->
+                val activo = rutaActual == item.ruta
+                NavigationBarItem(
+                    selected = activo,
+                    onClick = { onIr(item.ruta) },
+                    icon = { IconoDeBarra(item, activo) },
+                    label = { EtiquetaDeBarra(item.etiqueta, activo) },
+                    alwaysShowLabel = true,
+                    colors = coloresDeBarra(),
+                )
+            }
         }
     }
 }
@@ -210,6 +228,11 @@ fun BarraComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) ->
 /** Con el teléfono horizontal la barra pasa a un riel de 80 dp a la izquierda: no se come el alto. */
 @Composable
 fun RielComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) -> Unit) {
+    ConLetraAcotada { RielCompradorInterno(items, rutaActual, onIr) }
+}
+
+@Composable
+private fun RielCompradorInterno(items: List<ItemBarra>, rutaActual: String, onIr: (String) -> Unit) {
     NavigationRail(
         modifier = Modifier.width(80.dp),
         containerColor = TintasBarra.Fondo,
@@ -223,7 +246,7 @@ fun RielComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) -> 
                 selected = activo,
                 onClick = { onIr(item.ruta) },
                 icon = { IconoDeBarra(item, activo) },
-                label = { Text(item.etiqueta, style = if (activo) Tipo.Etiqueta.seminegrita() else Tipo.Etiqueta) },
+                label = { EtiquetaDeBarra(item.etiqueta, activo) },
                 alwaysShowLabel = true,
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = TintasBarra.Activo,

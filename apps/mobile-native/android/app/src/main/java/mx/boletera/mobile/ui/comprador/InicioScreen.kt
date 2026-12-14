@@ -45,6 +45,7 @@ import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.EleccionBT
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.OpcionHoja
 import mx.boletera.mobile.ui.comun.Tipo
@@ -215,7 +216,9 @@ fun InicioScreen(
                 }
             } else {
                 val columnas = Adaptable.columnasLista(anchoUtil.value)
-                val altoHeroe = Adaptable.altoHeroe(escala)
+                // El héroe nunca pasa del 55 % del alto (capataz r3, B-03): con letra 2.0 llenaba la pantalla y dejaba precio y
+                // «Comprar» bajo el pliegue. Su letra tiene el mismo tope de 1.3 que la barra; el detalle completo está en la ficha.
+                val altoHeroe = minOf(Adaptable.altoHeroe(minOf(escala, 1.3f)), maxHeight * 0.55f).coerceAtLeast(300.dp)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Esp.L)) {
                     item { cabecera() }
                     item { BarraBusqueda(onBuscar = onBuscar, onMicrofono = dictar) }
@@ -421,7 +424,7 @@ private fun HeroPager(
             contentPadding = PaddingValues(horizontal = Adaptable.Margen),
             pageSpacing = Esp.S + Esp.Mini,
             pageSize = if (anchoPagina != null) PageSize.Fixed(anchoPagina) else PageSize.Fill,
-        ) { i -> PaginaHero(destacados[i], ahora, compacto) { onAbrir(destacados[i]) } }
+        ) { i -> ConLetraAcotada { PaginaHero(destacados[i], ahora, compacto) { onAbrir(destacados[i]) } } }
         if (destacados.size > 1) {
             Row(
                 Modifier
