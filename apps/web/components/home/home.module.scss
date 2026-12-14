@@ -208,6 +208,16 @@
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 24px;
+
+  // El título cede el ancho y, si es largo, se parte él; «Ver todos» se queda siempre a la derecha en su renglón.
+  > h2 {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  > a {
+    flex: none;
+  }
 }
 
 .sectionTitles {
@@ -307,8 +317,29 @@
 
 /*
  * Tablet y escritorio: la fila enseña solo tarjetas completas (4, 5 o 6 según el ancho) y el resto está en
- * «Ver todos». Así ninguna tarjeta queda cortada a la mitad en la orilla. En teléfono se desliza con el dedo.
+ * «Ver todos». Así ninguna tarjeta queda cortada a la mitad en la orilla.
  */
+// Teléfono: dos columnas con cuatro tarjetas enteras. El carrusel dejaba siempre una tarjeta cortada en la orilla
+// (regla de Adam: «que no quede nada cortado») y escondía el resto; lo demás está en «Ver todos».
+@media (max-width: 640px) {
+  .rail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    overflow: visible;
+    scroll-snap-type: none;
+    padding-bottom: 0;
+  }
+
+  .railItem {
+    min-width: 0;
+  }
+
+  .railItem:nth-child(n + 5) {
+    display: none;
+  }
+}
+
 @media (min-width: 641px) {
   .rail {
     display: grid;

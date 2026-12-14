@@ -411,7 +411,7 @@ export function EventStage({
 
         <div className={ficha.fichaBelow}>
           {about ? (
-            <section className={styles.panel} aria-labelledby="acerca-title">
+            <section className={`${styles.panel} ${ficha.about}`} aria-labelledby="acerca-title">
               <h2 className={styles.h2} id="acerca-title">
                 Acerca del evento
               </h2>
