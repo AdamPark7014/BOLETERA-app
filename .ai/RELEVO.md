@@ -1,10 +1,36 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-12-13
+- **Fecha:** 2026-12-14
 - **Rama:** main
-- **Tarea:** iOS: mapa nativo del recinto al nivel de Android (f35733e, 004f02b; run verde 49182906239, 1032 pruebas). Bitácora en `BITACORA.md`.
+- **Tarea:** iOS ronda 3 del capataz: barra de pestañas en su renglón, BLOQUEO y GRAVE de iOS y capturas r3 (454 PNG en `datos/capataz/boletera-app/2026-12-13-r3-ios`). Últimas pruebas `ios-build.yml` 49214545282: 1199, 0 fallas. Bitácora en `BITACORA.md`.
 
+
+## Turno 14-12 13:45 (México) · claude-code · iOS ronda 3 del capataz (barra, BLOQUEO/GRAVE de iOS, capturas r3)
+
+- En main (iOS, todo con trailer `Agente: claude-code`): 4faa6fe, 9abef32, 409712c, 9093f43, 67ab12b, 9c0b814, ad8b737,
+  dd0e87f, 9fda7a5, e767d8c, f026544, 132f983, ddc0da0, c2ebbf3, abbd1b3, d53c98f, 3058223. Nada desplegado ni subido a
+  tiendas (el capataz no ha dado 10/10 a iOS).
+- Pruebas: `ios-build.yml` 49208509874 (132f983) 1196 pruebas y 49214545282 (c2ebbf3) 1199 pruebas, 0 fallas. Se
+  usaron las 6 rondas de compilación permitidas. abbd1b3 solo compiló en las corridas de capturas; d53c98f y 3058223
+  son solo capturador. Prueba editada: `testSinHaceCuantoNoTocaTextosSinEl` (esperaba «p. m..», ahora «p. m.»).
+- Código nuevo clave: `ContenidoConBarraInferior` (la barra de pestañas ocupa su renglón; se esconde con riel,
+  teclado y `.ocultaBarraInferior()`), `ReglasVeredicto.compactaDebajoDe = 400` (veredicto de Puerta compacto
+  acostado), `ApoyoDeHistorialView` en `PuertaComunView.swift`, `TaquillaEntregarView` en dos paneles con el teléfono
+  acostado, `UI/Comun/Adaptable.swift` y `AdaptableEquipo.swift` para el iPad.
+- Capturador (`BlackTicketUITests/CapturasUITests.swift`): `predicadoDeTexto` (espacio normal, fino o fijo),
+  `franjaDeLaLista`/`deslizarLista`/`tarjetaDeEventoALaVista` (panel correcto del iPad acostado), `asegurarDigitos`,
+  `cerrarHoja` con comprobación por pantalla, foco del correo con reintentos. Si el grupo `iphone-vertical` completo
+  pasa de 120 min, se corta: partirlo con `perfiles`.
+- Capturas: `C:\dev\datos\capataz\boletera-app\2026-12-13-r3-ios\` (454 PNG, `INDICE.md` con procedencia por perfil y
+  variante). Corridas 49215014998, 49222554948, 49225872345, 49368068177 (`855687a`, letra grande de promotor, taquilla y puerta en iPhone vertical).
+- Falta (de iOS): Apple Wallet (COMP-07, certificado de pases y decisión de Adam); AUTH-07/COMP-13 (logo 3D y arte de
+  evento); PR-14 (neto: no hay dato en el API); TQ-14 (QR en Entregar); PU-17 (decisión de Adam); PU-21 y PU-22; MENORES
+  TQ-18, PU-23, PU-24, PU-26. Android: PU-07 (`ReglasPuerta.kt`). TQ-04: IVA sobre precio sin cargo, duda para la contadora.
+- Defecto abierto (iPhone horizontal): el error de «Entrar» y los campos de «Crear cuenta» paso 1 quedan bajo el botón
+  fijo (`auth-entrar-errores`, `auth-crear-cuenta-paso1-lleno`). Arreglo probable: en `MarcoAcceso`, con la cabecera
+  `.minima`, dar al formulario un inset inferior igual a la altura del botón y desplazar al campo con error.
+- Siguiente: revisor fresco sobre los commits; re-capturar solo lo que cambie.
 
 ## Turno 13-12 22:45 (México) · claude-code · revisión de todo lo pedido: buscador, promotor y abonos en línea
 

@@ -3,6 +3,58 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 14-12-2026, 13:45 (México) · claude-code · iOS ronda 3 del capataz: barra de pestañas, BLOQUEO y GRAVE de iOS y capturas r3
+
+- Encargo (coordinador, a partir de la revisión del capataz, ronda 2 de iOS): cerrar todos los BLOQUEO y GRAVE de
+  `datos/capataz/boletera-app/2026-12-13-r2-ios` y sacar capturas nuevas (r3). Solo iOS; no se tocó Android, API,
+  web ni admin (salvo `packages/database/scripts/seed-ci.ts`, datos falsos, sin contraseñas).
+- Causa raíz #1: la barra de pestañas flotante tapaba lo anclado abajo (botones, totales, filas). Se arregló en el
+  componente: `ContenidoConBarraInferior` pone la barra en su propio renglón (ya no flota), la esconde con el riel
+  lateral, el teclado y `.ocultaBarraInferior()` (detalle de evento), es opaca y tiene prueba pura de su geometría.
+- Commits en main (trailer `Agente: claude-code`): `4faa6fe`, `9abef32` (comprador), `409712c` (admin), `9093f43`
+  (entrar y crear cuenta), `67ab12b` (promotor), `9c0b814` (taquilla), `ad8b737` (puerta), `dd0e87f` (capturador),
+  `9fda7a5`, `e767d8c`, `f026544`, `132f983`, `ddc0da0`, `c2ebbf3` (veredicto de Puerta compacto acostado, título de
+  Admin sin burbuja), `abbd1b3` (historial de Puerta sin punto colgado, Entregar en dos paneles acostado), `d53c98f` y
+  `3058223` (solo capturador: tarjetas con espacio fijo, ficha en el panel correcto, hoja que no cierra, celular
+  dígito a dígito, foco del correo).
+- Compilación y pruebas (`ios-build.yml`, 6 de 6 rondas usadas): 49189925608 (roja, corregida), 49192002828 (1193),
+  49201053236 (1194), 49202613797 (verde), 49208509874 en `132f983`: **1196 pruebas, 0 fallas**; 49214545282 en
+  `c2ebbf3`: **1199 pruebas, 0 fallas**. `abbd1b3` cambió código de la app (`ApoyoDeHistorialView` en
+  `PuertaComunView.swift`, `TaquillaEntregarView`) y no tiene corrida de pruebas unitarias propia: compiló en las
+  corridas de capturas (verdes). `d53c98f` y `3058223` solo tocan `BlackTicketUITests`.
+- Prueba editada: `testSinHaceCuantoNoTocaTextosSinEl` esperaba «p. m..» (con doble punto); la prueba codificaba el
+  defecto y ahora espera «p. m.». No se debilitó ninguna otra.
+- Capturas reales del simulador (`ios-capturas.yml`): 49202546076 (`f026544`), 49215014998 (`abbd1b3`, los 4 grupos; el
+  de iPhone vertical se cortó a los 120 min con la variante vertical completa), 49222554948 (`d53c98f`, auth, comprador
+  y admin), 49225872345 (`3058223`, comprador en iPad horizontal), 49368068177 (`855687a`, letra grande de promotor, taquilla y puerta en iPhone vertical). Carpeta final:
+  `C:\dev\datos\capataz\boletera-app\2026-12-13-r3-ios\` con 454 PNG, `INDICE.md` (procedencia de cada perfil y
+  variante, conteos y lo que no se pudo ver), `resumen-*.txt` y `debug/`. Cada perfil y variante sale de una sola
+  corrida; la app de iOS no cambió entre `abbd1b3` y `main`.
+- Con las capturas a la vista se encontraron y corrigieron defectos del capturador, no solo de la app: el espacio fijo
+  (U+00A0) que `AdminTextoSinCortes.sinHuerfano` pone en el último renglón impedía abrir «Noche Indie» (el predicado
+  ahora acepta espacio normal, fino y fijo); el gesto de desplazar caía en el panel derecho del iPad acostado; en
+  iPhone acostado el Perfil de Admin se capturaba con la hoja de la orden encima (ya se cierra y, si no cierra, se
+  omite en vez de rotular mal). Verificado con Read en capturas: Admin «Eventos» sin burbuja, veredicto de Puerta sin
+  encimarse, historial con un solo «p. m.» y sin punto colgado, Entregar en dos paneles, pasos 1 y 2 del registro,
+  mapa y asientos del comprador con la barra debajo del contenido.
+- Decisiones de Adam: ninguna nueva. TQ-04: el precio se muestra como lo da el API («+ cargos e IVA», un solo
+  desglose); el IVA del 16 % sobre $500 no incluye el cargo de $50: duda para la contadora, no decidido. COMP-07
+  (Apple Wallet) no se implementó: necesita el certificado de pases y su decisión.
+- Defecto abierto visto en las capturas finales (no se corrigió: ya no había rondas): en iPhone horizontal el texto de
+  error de «Entrar» («Escribe tu correo.») queda bajo el botón fijo y los campos de «Crear cuenta» paso 1 quedan bajo
+  «Continuar» (`auth-entrar-errores`, `auth-crear-cuenta-paso1-lleno`); detalle en `INDICE.md`, sección «Hallazgos».
+- Notado, no tocado: el workflow «CI» del repo falla en todos los commits recientes (también en los de otras
+  sesiones); punto «·» colgado al final de renglón en la fecha de tarjetas de Admin y en la cabecera de Puerta
+  acostada; el campo demo «Probar» (solo DEBUG) roza el botón del historial de Puerta acostada; el fondo de la barra
+  inferior no cubre el área segura lateral en horizontal.
+- Pendiente: Apple Wallet (COMP-07); logo 3D canónico y arte de evento en el login (AUTH-07, COMP-13); neto y
+  liquidación del promotor (PR-14, no hay dato en el API); escaneo QR en Entregar (TQ-14); decisión sobre «PASA ·
+  SIN VERIFICAR» (PU-17); nombre de evento en el detalle de iPad (PU-21, el API no lo trae); Entrada/Salida por fila
+  (PU-22); MENORES TQ-18, PU-23, PU-24, PU-26. Paridad: Android pendiente en PU-07 (`ReglasPuerta.kt` sigue con 24 h,
+  2.5 s y aviso de 4 s; en iOS «dentro» sale de un solo conteo del servidor). Web y API: no aplica (no se tocaron).
+- Entra un revisor fresco sobre estos commits; la tabla id → cerrado / parcial / pendiente está en el reporte de cierre
+  del hilo.
+
 ## 13-12-2026, 22:45 (México) · claude-code · hilo «Revisar que todo lo pedido esté hecho»
 
 - Encargo de Adam: «Revisa todos los prompts… revisa que todo ya esté hecho. Si falta algo, enlístalo todo y comienza
