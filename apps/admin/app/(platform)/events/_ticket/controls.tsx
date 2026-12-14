@@ -197,23 +197,24 @@ export function Segment<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={styles.segment}>
+    <ul role="radiogroup" aria-label={label} className={styles.segment}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            className={selected ? styles.segmentOn : undefined}
-            onClick={() => onChange(option.value)}
-          >
-            {option.label}
-          </button>
+          <li key={option.value} role="presentation">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              className={selected ? styles.segmentOn : undefined}
+              onClick={() => onChange(option.value)}
+            >
+              {option.label}
+            </button>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 

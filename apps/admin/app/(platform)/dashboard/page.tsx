@@ -607,7 +607,7 @@ function Ritmo({ data }: { data: DashboardData }) {
         <p className={styles.quiet}>No hay eventos activos en este periodo.</p>
       ) : null}
       {summary.rows.length > 0 ? (
-        <div className={own.paceTable}>
+        <div className={own.paceTable} role="list">
           <div className={own.paceHead}>
             <span>EVENTO</span>
             <span>VENDIDO</span>
@@ -616,29 +616,31 @@ function Ritmo({ data }: { data: DashboardData }) {
           {summary.rows.map((row) => {
             const pct = Math.min(100, Math.max(0, row.occupancyPercent));
             return (
-              <Link key={row.eventId} href={`/events/${row.eventId}`} className={own.paceRow}>
-                <span className={own.paceMain}>
-                  <span className={styles.rowTitle}>{row.title}</span>
-                  <span className={styles.rowMeta}>{daysLabel(row.daysUntilEvent)}</span>
-                </span>
-                <span className={own.paceBar}>
-                  <span className={styles.bar} style={{ flex: 1, height: 6 }}>
-                    <span
-                      className={styles.barFill}
-                      style={{ display: 'block', width: `${pct}%` }}
-                    />
+              <div key={row.eventId} role="listitem" className={own.paceItem}>
+                <Link href={`/events/${row.eventId}`} className={own.paceRow}>
+                  <span className={own.paceMain}>
+                    <span className={styles.rowTitle}>{row.title}</span>
+                    <span className={styles.rowMeta}>{daysLabel(row.daysUntilEvent)}</span>
                   </span>
-                  <span className={own.paceNum}>
-                    {formatCount(row.ticketsSold)} / {formatCount(row.totalCapacity)}
+                  <span className={own.paceBar}>
+                    <span className={styles.bar} style={{ flex: 1, height: 6 }}>
+                      <span
+                        className={styles.barFill}
+                        style={{ display: 'block', width: `${pct}%` }}
+                      />
+                    </span>
+                    <span className={own.paceNum}>
+                      {formatCount(row.ticketsSold)} / {formatCount(row.totalCapacity)}
+                    </span>
                   </span>
-                </span>
-                <span className={own.right}>
-                  {/* Solo se marca lo que va atrasado; «en ritmo» no aporta. */}
-                  {row.riskLevel !== 'on_track' ? (
-                    <span className={riskChip(row.riskLevel)}>{riskLabel(row.riskLevel)}</span>
-                  ) : null}
-                </span>
-              </Link>
+                  <span className={own.right}>
+                    {/* Solo se marca lo que va atrasado; «en ritmo» no aporta. */}
+                    {row.riskLevel !== 'on_track' ? (
+                      <span className={riskChip(row.riskLevel)}>{riskLabel(row.riskLevel)}</span>
+                    ) : null}
+                  </span>
+                </Link>
+              </div>
             );
           })}
         </div>

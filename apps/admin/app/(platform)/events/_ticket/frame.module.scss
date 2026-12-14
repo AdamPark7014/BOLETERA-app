@@ -2434,12 +2434,21 @@ button.kpi:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 
-/* Tablet al tacto: tabla de verdad. La fila mide 52 px: un control de 44 y 8 de aire, para no tocar el de la fila
-   vecina (con filas de 48 quedaban a 4 px). */
+/* Tablet al tacto: tabla de verdad. */
 @media (pointer: coarse) and (min-width: 641px) {
+  /* Fila de 48 px como lista táctil: los controles ocupan todo el alto de su fila y solo los separa la línea. */
   .table td {
-    height: 52px;
-    padding-block: 4px;
+    height: 48px;
+    padding-block: 0;
+  }
+
+  .table td .rowToggle,
+  .table td .panelLinkButton,
+  .table.table td button,
+  .table.table td select,
+  .table td .cellActions a {
+    min-height: 47px;
+    height: 47px;
   }
 
   .table td .rowThumb {

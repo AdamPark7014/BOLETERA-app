@@ -117,7 +117,7 @@ function OrdersList({
 }) {
   const router = useRouter();
   // De 15 en 15: la primera pantalla enseña lo que se alcanza a leer; el resto está a un toque.
-  const [shown, setShown] = useState(12);
+  const [shown, setShown] = useState(8);
   const [q, setQ] = useState('');
   const [channel, setChannel] = useState('ALL');
   const [status, setStatus] = useState('ALL');
@@ -425,8 +425,8 @@ function OrdersList({
       )}
       {filtered.length > shown ? (
         <div className={bt.actions}>
-          <TicketButton variant="ghost" onClick={() => setShown((n) => n + 12)}>
-            Ver {formatCount(Math.min(12, filtered.length - shown))} más
+          <TicketButton variant="ghost" onClick={() => setShown((n) => n + 8)}>
+            Ver {formatCount(Math.min(8, filtered.length - shown))} más
           </TicketButton>
         </div>
       ) : null}

@@ -229,6 +229,11 @@
   flex-direction: column;
 }
 
+.paceItem {
+  display: flex;
+  flex-direction: column;
+}
+
 .paceHead,
 .paceRow {
   display: grid;
@@ -477,7 +482,12 @@
   }
 
   /* Ritmo de venta: los cuatro eventos más próximos; el resto está en «Ver eventos». */
-  .paceTable > a:nth-of-type(n + 3) {
+  .paceItem:nth-of-type(n + 4) {
+    display: none;
+  }
+
+  /* Apilado, los encabezados de columna no dicen nada. */
+  .paceHead {
     display: none;
   }
 
