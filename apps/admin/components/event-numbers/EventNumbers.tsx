@@ -178,6 +178,88 @@ function Zones({ n, detailed }: { n: Numbers; detailed: boolean }) {
   );
 }
 
+/**
+ * Lo que queda por vender, zona por zona: vendidos, apartados, disponibles y cuánto dinero falta por entrar a
+ * precio de lista. «Ventas» dice cómo se vendió; esta pantalla dice qué falta, con lo más vacío arriba.
+ */
+function Inventory({ n }: { n: Numbers }) {
+  const groups = useMemo(
+    () =>
+      groupZones(n.zones)
+        .map((g) => {
+          const held = g.zones.reduce((x, z) => x + z.held, 0);
+          const available = g.zones.reduce((x, z) => x + z.available, 0);
+          const pending = g.zones.reduce((x, z) => x + z.available * z.price, 0);
+          const prices = g.zones.map((z) => z.price);
+          return {
+            ...g,
+            held,
+            available,
+            pending,
+            min: Math.min(...prices),
+            max: Math.max(...prices),
+          };
+        })
+        .sort((a, b) => b.pending - a.pending),
+    [n.zones]
+  );
+  if (groups.length === 0) return <p className={styles.quiet}>Este evento aún no tiene zonas.</p>;
+  const pending = groups.reduce((x, g) => x + g.pending, 0);
+  const t = n.totals;
+  return (
+    <section className={styles.card}>
+      <h2 className={styles.cardTitle}>Lo que queda por vender</h2>
+      <p className={`${styles.quiet} ${styles.lead}`}>
+        Quedan <strong>{num.format(t.available)} boletos</strong> por{' '}
+        <strong>{mxn.format(pending)}</strong> a precio de lista
+        {t.held > 0 ? ` · ${num.format(t.held)} apartados ahora` : ''}.
+      </p>
+      <div className={styles.tableScroll}>
+        <table className={styles.inv}>
+          <thead>
+            <tr>
+              <th scope="col">Zona</th>
+              <th scope="col">Avance</th>
+              <th scope="col">Vendidos</th>
+              <th scope="col">Apartados</th>
+              <th scope="col">Disponibles</th>
+              <th scope="col">Precio</th>
+              <th scope="col">Por vender</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <tr key={g.family}>
+                <th scope="row">
+                  {g.family}
+                  {g.zones.length > 1 ? <small>{g.zones.length} secciones</small> : null}
+                </th>
+                <td className={styles.invBar}>
+                  <Meter value={g.sold} max={g.capacity} label={`Vendido en ${g.family}`} />
+                  <small>{pct(g.sold, g.capacity)} % vendido</small>
+                </td>
+                <td>{num.format(g.sold)}</td>
+                <td>{g.held ? num.format(g.held) : '—'}</td>
+                <td>
+                  <strong>{num.format(g.available)}</strong>
+                </td>
+                <td>
+                  {g.min === g.max
+                    ? mxn.format(g.min)
+                    : `${mxn.format(g.min)} a ${mxn.format(g.max)}`}
+                </td>
+                <td>
+                  <strong>{g.pending > 0 ? mxn.format(g.pending) : 'Agotada'}</strong>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 /** Boletos por día (últimos 60). Una sola serie: sin leyenda; el valor sale al pasar el cursor. */
 function Daily({ n }: { n: Numbers }) {
   const days = n.daily;
@@ -326,12 +408,7 @@ export function EventNumbers({
     return <Kpis n={n} />;
   }
   if (module === 'zonas') {
-    return (
-      <section className={styles.card}>
-        <h2 className={styles.cardTitle}>Vendido por zona</h2>
-        <Zones n={n} detailed={false} />
-      </section>
-    );
+    return <Inventory n={n} />;
   }
   if (module === 'aforo') {
     const t = n.totals;
@@ -358,26 +435,36 @@ export function EventNumbers({
             </div>
           </dl>
         </section>
-        <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Entradas</h2>
-          <div className={styles.kpis}>
-            <div className={styles.kpi}>
-              <span className={styles.kpiLabel}>Ya entraron</span>
-              <strong className={styles.kpiValue}>{num.format(t.checkedIn)}</strong>
-              <Meter value={t.checkedIn} max={t.sold} label="Entradas de los vendidos" />
+        {t.checkedIn === 0 && !(n.door ?? []).length ? (
+          <section className={styles.card}>
+            <h2 className={styles.cardTitle}>Entradas</h2>
+            <p className={styles.quiet}>
+              Las puertas aún no abren. Cuando empiece el acceso verás aquí cuántos ya entraron,
+              cuántos en la última hora y cuántos faltan por llegar.
+            </p>
+          </section>
+        ) : (
+          <section className={styles.card}>
+            <h2 className={styles.cardTitle}>Entradas</h2>
+            <div className={styles.kpis}>
+              <div className={styles.kpi}>
+                <span className={styles.kpiLabel}>Ya entraron</span>
+                <strong className={styles.kpiValue}>{num.format(t.checkedIn)}</strong>
+                <Meter value={t.checkedIn} max={t.sold} label="Entradas de los vendidos" />
+              </div>
+              <div className={styles.kpi}>
+                <span className={styles.kpiLabel}>En la última hora</span>
+                <strong className={styles.kpiValue}>{num.format(t.checkedInLastHour)}</strong>
+              </div>
+              <div className={styles.kpi}>
+                <span className={styles.kpiLabel}>Faltan por llegar</span>
+                <strong className={styles.kpiValue}>
+                  {num.format(Math.max(0, t.sold - t.checkedIn))}
+                </strong>
+              </div>
             </div>
-            <div className={styles.kpi}>
-              <span className={styles.kpiLabel}>En la última hora</span>
-              <strong className={styles.kpiValue}>{num.format(t.checkedInLastHour)}</strong>
-            </div>
-            <div className={styles.kpi}>
-              <span className={styles.kpiLabel}>Faltan por llegar</span>
-              <strong className={styles.kpiValue}>
-                {num.format(Math.max(0, t.sold - t.checkedIn))}
-              </strong>
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
         <DoorDays n={n} />
       </div>
     );
@@ -402,7 +489,10 @@ export function EventNumbers({
             Imprimir resumen
           </button>
         </div>
-        <Zones n={n} detailed />
+        {/* El desglose por zona solo sale en la hoja impresa: en pantalla ya está en Ventas y en Zonas. */}
+        <div className={styles.printOnly}>
+          <Zones n={n} detailed />
+        </div>
       </section>
     );
   }

@@ -28,7 +28,7 @@ import styles from './promotor.module.scss';
 const MODULES: { id: NumbersModule; label: string; short: string; hint: string }[] = [
   { id: 'resumen', label: 'Resumen', short: 'Resumen', hint: 'Todo de un vistazo' },
   { id: 'ventas', label: 'Ventas', short: 'Ventas', hint: 'Por zona, canal y día' },
-  { id: 'zonas', label: 'Zonas', short: 'Zonas', hint: 'Qué zonas se venden' },
+  { id: 'zonas', label: 'Zonas', short: 'Zonas', hint: 'Qué queda por vender' },
   { id: 'aforo', label: 'Aforo y entradas', short: 'Aforo', hint: 'Lleno y quién ya entró' },
   { id: 'reportes', label: 'Reportes', short: 'Reportes', hint: 'Descargar ventas' },
 ];

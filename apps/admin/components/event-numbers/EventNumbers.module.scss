@@ -478,3 +478,111 @@
     }
   }
 }
+
+.lead {
+  margin-bottom: 16px;
+  font-size: 16px;
+  strong {
+    color: var(--text);
+  }
+}
+
+.printOnly {
+  display: none;
+  @media print {
+    display: block;
+    margin-top: 16px;
+  }
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.inv {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  color: var(--text);
+  th,
+  td {
+    padding: 14px 12px;
+    text-align: right;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--line);
+  }
+  thead th {
+    padding-top: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  th:first-child,
+  th:nth-child(2),
+  td:nth-child(2) {
+    text-align: left;
+  }
+  tbody th {
+    font-weight: 600;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 150px;
+  }
+  small {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-secondary);
+  }
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  @media (max-width: 760px) {
+    // Teléfono: cada zona es un bloque; cada dato lleva su nombre delante.
+    thead {
+      display: none;
+    }
+    tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 12px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    th,
+    td {
+      padding: 0;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+    }
+    tbody th,
+    .invBar {
+      grid-column: 1 / -1;
+    }
+    td:nth-child(3)::before {
+      content: 'Vendidos ';
+    }
+    td:nth-child(4)::before {
+      content: 'Apartados ';
+    }
+    td:nth-child(5)::before {
+      content: 'Disponibles ';
+    }
+    td:nth-child(6)::before {
+      content: 'Precio ';
+    }
+    td:nth-child(7)::before {
+      content: 'Por vender ';
+    }
+    td::before {
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+  }
+}
+
+.invBar {
+  min-width: 180px;
+}
