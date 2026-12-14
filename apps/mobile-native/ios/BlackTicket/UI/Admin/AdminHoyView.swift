@@ -24,8 +24,9 @@ struct AdminHoyView: View {
         NavigationStack {
             GeometryReader { (geo: GeometryProxy) in
                 // Dos columnas de tarjetas cuando el ancho útil lo permite (iPad, teléfono acostado); una en el teléfono.
-                let anchoUtil: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoPanel) - 2 * Esp.margen
-                let columnas: Int = AdminDisposicion.columnasDeTarjetas(anchoUtil: anchoUtil)
+                // La columna crece hasta el ancho de contenido: en iPad horizontal ya no quedan 255 pt vacíos a cada lado.
+                let anchoUtil: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoContenido) - 2 * Esp.margen
+                let columnas: Int = AdminDisposicion.columnas(anchoUtil: anchoUtil, maximo: 2)
                 ScrollView {
                     VStack(alignment: .leading, spacing: Esp.m) {
                         cabecera
@@ -35,12 +36,14 @@ struct AdminHoyView: View {
                     .padding(.horizontal, Esp.margen)
                     .padding(.top, Esp.s)
                     .padding(.bottom, Esp.l)
-                    .frame(maxWidth: Adaptable.anchoPanel)
+                    .frame(maxWidth: Adaptable.anchoContenido)
                     .frame(maxWidth: .infinity)
                 }
                 .background(piel.fondo.ignoresSafeArea())
                 .refreshable { await modelo.cargarTodo(api: api) }
             }
+            // Lo que se desplaza no pasa por debajo del reloj ni de las señales sin un fondo que lo tape (ADM-07).
+            .scrimBarraEstado()
             .toolbar(.hidden, for: .navigationBar)
             .task(id: AdminCicloID(activa: escena == .active, periodo: modelo.periodo)) {
                 guard escena == .active else { return }
@@ -129,16 +132,20 @@ struct AdminHoyView: View {
         if modelo.resumen.sinPermiso && modelo.ritmo.sinPermiso {
             AdminSinPermisoView()
         } else if columnas >= 2 {
-            HStack(alignment: .top, spacing: Esp.m) {
-                VStack(alignment: .leading, spacing: Esp.m) {
-                    bloqueResumen(parte: .principal)
+            // A la izquierda lo vendido y los canales; a la derecha los indicadores y la proyección: las dos columnas
+            // miden casi lo mismo y no queda un hueco bajo una de ellas. El ritmo de ventas va debajo, a todo lo ancho.
+            VStack(alignment: .leading, spacing: Esp.m) {
+                HStack(alignment: .top, spacing: Esp.m) {
+                    VStack(alignment: .leading, spacing: Esp.m) {
+                        bloqueResumen(parte: .izquierda)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    VStack(alignment: .leading, spacing: Esp.m) {
+                        bloqueLateral
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                VStack(alignment: .leading, spacing: Esp.m) {
-                    bloqueLateral
-                    bloqueRitmo
-                }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                bloqueRitmo
             }
         } else {
             bloqueResumen(parte: .todo)
@@ -169,7 +176,7 @@ struct AdminHoyView: View {
                 resumen: resumen,
                 periodo: modelo.periodo,
                 lineas: modelo.lineasDeComparacion,
-                parte: .lateral,
+                parte: .derecha,
                 alVerOrdenes: alVerOrdenes)
         }
     }
@@ -196,16 +203,16 @@ struct AdminHoyView: View {
     }
 }
 
-/// El logo de la marca: la «B» dorada sobre su tarjeta negra (de la piel, no un color fijo).
+/// El logo de la marca: la «B» negra sobre su cuadro dorado, igual que en el acceso. Antes era una baldosa marrón con
+/// letra dorada que en la piel oscura casi desaparecía contra el fondo (ADM-12): el dorado de la marca se ve igual en
+/// las dos pieles.
 struct AdminLogoMarca: View {
-    @Environment(\.piel) private var piel
-
     var body: some View {
         Text("B")
-            .font(Tipografia.titulo(26))
-            .foregroundStyle(piel.doradoSobreDestacado)
+            .font(.custom(Tipografia.Familia.condExtrabold, fixedSize: 26))
+            .foregroundStyle(Color.black)
             .frame(width: Alto.toque, height: Alto.toque)
-            .background(piel.destacado, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Marca.dorado, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             // La marca es un adorno de tamaño fijo: la letra grande no la saca de su cuadro.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .accessibilityHidden(true)
@@ -220,6 +227,10 @@ enum AdminParteResumen: Equatable {
     case principal
     /// Los canales y la proyección (columna derecha).
     case lateral
+    /// Lo vendido y los canales (columna izquierda, con dos columnas balanceadas).
+    case izquierda
+    /// Los indicadores y la proyección (columna derecha, con dos columnas balanceadas).
+    case derecha
     case todo
 }
 
@@ -237,15 +248,17 @@ struct AdminResumenContenido: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
-            if parte != .lateral {
+            if parte == .todo || parte == .principal || parte == .izquierda {
                 AdminTarjetaVendido(resumen: resumen, periodo: periodo, lineas: lineas) {
                     alVerOrdenes(ordenesDelPeriodo)
                 }
+            }
+            if parte == .todo || parte == .principal || parte == .derecha {
                 AdminRejillaKpis(resumen: resumen, periodo: periodo) {
                     alVerOrdenes(ordenesDelPeriodo)
                 }
             }
-            if parte != .principal {
+            if parte == .todo || parte == .lateral || parte == .izquierda {
                 if !resumen.canales.isEmpty {
                     AdminCanalesCard(canales: resumen.canales) { (canal: String) in
                         var consulta = ordenesDelPeriodo
@@ -253,6 +266,8 @@ struct AdminResumenContenido: View {
                         alVerOrdenes(consulta)
                     }
                 }
+            }
+            if parte == .todo || parte == .lateral || parte == .derecha {
                 if let proyeccion = resumen.proyeccion, proyeccion.esExtrapolacion {
                     AdminProyeccionCard(proyeccion: proyeccion)
                 }
@@ -363,6 +378,8 @@ struct AdminTarjetaVendido: View {
                         .font(Tipografia.texto(13, linea.tono == .neutro ? .regular : .semibold))
                         .tnum()
                         .multilineTextAlignment(.leading)
+                        // La métrica clave se lee entera, sin «…» (ADM-08).
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(colorDe(linea.tono))
                 }
             }
@@ -638,9 +655,6 @@ struct AdminRitmoLista: View {
                     .tarjeta(piel)
             } else {
                 filas(proximos)
-                Text(AdminSemaforo.leyenda)
-                    .font(Tipografia.texto(12))
-                    .foregroundStyle(piel.tintaSuave)
             }
         }
     }
@@ -690,12 +704,14 @@ struct AdminRitmoLista: View {
     }
 
     private func filas(_ lista: [AdminRitmoEvento]) -> some View {
-        VStack(spacing: 0) {
+        // La leyenda de la raya va pegada a la PRIMERA barra que la lleva (no al final de la página, donde nadie la leía).
+        let primeraConRaya: Int? = lista.firstIndex(where: { (e: AdminRitmoEvento) -> Bool in e.capacidad > 0 })
+        return VStack(spacing: 0) {
             ForEach(Array(lista.enumerated()), id: \.element.id) { indice, evento in
                 if indice > 0 {
                     Divider().overlay(piel.borde).padding(.horizontal, 16)
                 }
-                AdminFilaRitmo(evento: evento) { abrir(evento) }
+                AdminFilaRitmo(evento: evento, mostrarLeyenda: indice == primeraConRaya) { abrir(evento) }
             }
         }
         .background(piel.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -708,9 +724,14 @@ struct AdminRitmoLista: View {
 struct AdminFilaRitmo: View {
     @Environment(\.piel) private var piel
     let evento: AdminRitmoEvento
+    /// Solo la primera fila con barra explica la raya.
+    var mostrarLeyenda = false
     let accion: () -> Void
 
-    private var color: Color { evento.riesgo.tono.color(piel) }
+    /// Solo se dice el estado cuando difiere de lo esperado («Atrasado», «Agotado»…): cinco «Va bien» seguidos eran relleno.
+    private var estado: AdminEstadoRitmo? { evento.estadoVisible }
+    private var tono: AdminTono { estado?.tono ?? evento.riesgo.tono }
+    private var color: Color { tono.color(piel) }
     private var colorTexto: Color { AdminColores.textoSobreTinte(color, piel: piel) }
 
     /// «sáb 14 dic · 20:00 · hoy»: el día se cuenta por calendario de México; el renglón solo se parte entre trozos.
@@ -772,6 +793,13 @@ struct AdminFilaRitmo: View {
                     avance: evento.fraccionReal,
                     esperado: evento.capacidad > 0 ? evento.ritmoEsperado : nil,
                     color: color)
+                if mostrarLeyenda {
+                    Text(AdminSemaforo.leyenda)
+                        .font(Tipografia.texto(12))
+                        .foregroundStyle(piel.tintaSuave)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if evento.capacidad > 0 {
                     Text(vendidosDeAforo)
                         .font(Tipografia.texto(13))
@@ -779,22 +807,24 @@ struct AdminFilaRitmo: View {
                         .multilineTextAlignment(.leading)
                         .tnum()
                 }
-                HStack(alignment: .firstTextBaseline, spacing: Esp.mini) {
-                    Image(systemName: evento.riesgo.icono)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(colorTexto)
-                    Text(evento.capacidad > 0 ? evento.riesgo.etiquetaCorta : "Sin boletos a la venta")
-                        .font(Tipografia.texto(12, .bold))
-                        .foregroundStyle(colorTexto)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                }
-                if let explicacion = evento.explicacionDelSemaforo {
-                    Text(explicacion)
-                        .font(Tipografia.texto(12))
-                        .foregroundStyle(piel.tintaSuave)
-                        .multilineTextAlignment(.leading)
-                        .tnum()
+                if let estado {
+                    HStack(alignment: .firstTextBaseline, spacing: Esp.mini) {
+                        Image(systemName: estado.icono)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(colorTexto)
+                        Text(estado.texto)
+                            .font(Tipografia.texto(12, .bold))
+                            .foregroundStyle(colorTexto)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }
+                    if let explicacion = estado.explicacion {
+                        Text(explicacion)
+                            .font(Tipografia.texto(12))
+                            .foregroundStyle(piel.tintaSuave)
+                            .multilineTextAlignment(.leading)
+                            .tnum()
+                    }
                 }
             }
             .padding(.horizontal, Esp.m)

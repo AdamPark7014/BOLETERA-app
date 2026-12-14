@@ -68,6 +68,12 @@ extension Piel {
     /// El dorado de la marca sobre una tarjeta «destacada»: en la piel clara es la letra del acento; en la oscura,
     /// el acento mismo. Así no hay un dorado fijo en las pantallas del admin.
     var doradoSobreDestacado: Color { oscura ? acento : sobreAcento }
+
+    /// Relleno de lo seleccionado en chips y segmentados (ADM-06): negro en la piel clara; tan en la oscura, donde el
+    /// «destacado» marrón contra el fondo solo daba 1,3:1 (el mínimo de un componente de interfaz es 3:1).
+    var seleccionRelleno: Color { Color(hex: hex.seleccionRelleno) }
+    /// La letra de lo seleccionado, oscura sobre el tan y clara sobre el negro.
+    var seleccionTexto: Color { Color(hex: hex.seleccionTexto) }
 }
 
 /// Píldora con el estado de algo («En venta», «Completada»): texto de 12 pt con contraste de 4.5:1.
@@ -157,16 +163,28 @@ struct AdminSesionVencidaView: View {
 struct AdminTituloBarra: ViewModifier {
     @Environment(\.piel) private var piel
     let titulo: String
+    /// En el centro (hojas con botones a los lados, como «Filtros») o a la izquierda (las pestañas del admin).
+    var centrado = false
+
+    private var texto: some View {
+        Text(titulo.uppercased())
+            .font(Tipografia.titulo(26))
+            .foregroundStyle(piel.tinta)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            // El título de la barra no crece más que la barra con la letra del sistema.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityAddTraits(.isHeader)
+    }
 
     func body(content: Content) -> some View {
         content
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(titulo.uppercased())
-                        .font(Tipografia.titulo(22))
-                        .foregroundStyle(piel.tinta)
-                        .accessibilityAddTraits(.isHeader)
+                // Un solo sistema de títulos (ADM-12): a la izquierda, en mayúsculas y en la letra de la marca, igual
+                // que «Hoy» y que «Perfil». Solo las hojas con botones a los lados lo llevan al centro.
+                ToolbarItem(placement: centrado ? ToolbarItemPlacement.principal : ToolbarItemPlacement.topBarLeading) {
+                    texto
                 }
             }
             .toolbarBackground(piel.fondo, for: .navigationBar)
@@ -175,9 +193,9 @@ struct AdminTituloBarra: ViewModifier {
 }
 
 extension View {
-    /// Título de pantalla con la letra de la marca, en la barra superior.
-    func adminTituloBarra(_ titulo: String) -> some View {
-        modifier(AdminTituloBarra(titulo: titulo))
+    /// Título de pantalla con la letra de la marca, en la barra superior (a la izquierda; `centrado` para las hojas).
+    func adminTituloBarra(_ titulo: String, centrado: Bool = false) -> some View {
+        modifier(AdminTituloBarra(titulo: titulo, centrado: centrado))
     }
 }
 
@@ -208,18 +226,117 @@ struct AdminChip: View {
         Button(action: accion) {
             Text(titulo)
                 .font(Tipografia.texto(14, activo ? .bold : .medium))
-                .foregroundStyle(activo ? piel.sobreDestacado : piel.tinta)
+                .foregroundStyle(activo ? piel.seleccionTexto : piel.tinta)
                 .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 2 : 1)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Esp.m)
                 .padding(.vertical, Esp.mini)
                 .frame(maxWidth: expandir ? CGFloat.infinity : nil, minHeight: 44)
-                .background(activo ? piel.destacado : piel.superficie, in: Capsule())
-                .overlay(Capsule().stroke(activo ? piel.destacado : piel.borde, lineWidth: 1))
+                .background(activo ? piel.seleccionRelleno : piel.superficie, in: Capsule())
+                .overlay(Capsule().stroke(activo ? piel.seleccionRelleno : piel.borde, lineWidth: activo ? 2 : 1))
                 .contentShape(Capsule())
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityAddTraits(activo ? AccessibilityTraits.isSelected : AccessibilityTraits())
+    }
+}
+
+// MARK: Segmentado de secciones (ADM-14)
+
+/// Una opción del segmentado: `id` estable para las pruebas de interfaz («admin-seccion-zonas»).
+struct AdminOpcionSegmento: Identifiable, Equatable {
+    let id: String
+    let titulo: String
+}
+
+/// Segmentado de iguales: todas las opciones a la vista, ninguna recortada ni escondida detrás de un desplazamiento.
+/// Con letra grande pasa a una rejilla de dos columnas (cada texto cabe completo). La opción activa lleva el relleno de
+/// selección con contraste de 3:1 también en la piel oscura (ADM-06).
+struct AdminSegmentado: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    let opciones: [AdminOpcionSegmento]
+    let activo: Int
+    let accion: (Int) -> Void
+
+    private func celda(_ indice: Int, _ opcion: AdminOpcionSegmento, enRejilla: Bool) -> some View {
+        let elegido: Bool = indice == activo
+        return Button {
+            accion(indice)
+        } label: {
+            Text(opcion.titulo)
+                .font(Tipografia.texto(14, elegido ? .bold : .medium))
+                .foregroundStyle(elegido ? piel.seleccionTexto : piel.tinta)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Esp.s)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(elegido ? piel.seleccionRelleno : piel.superficie, in: Capsule())
+                .overlay(
+                    Capsule().stroke(elegido ? piel.seleccionRelleno : piel.borde, lineWidth: elegido ? 2 : 1)
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityIdentifier("admin-seccion-" + opcion.id)
+        .accessibilityAddTraits(elegido ? AccessibilityTraits.isSelected : AccessibilityTraits())
+    }
+
+    var body: some View {
+        if Adaptable.esLetraGrande(tamanoLetra) {
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8
+            ) {
+                ForEach(Array(opciones.enumerated()), id: \.element.id) { (indice: Int, opcion: AdminOpcionSegmento) in
+                    celda(indice, opcion, enRejilla: true)
+                }
+            }
+        } else {
+            HStack(spacing: 6) {
+                ForEach(Array(opciones.enumerated()), id: \.element.id) { (indice: Int, opcion: AdminOpcionSegmento) in
+                    celda(indice, opcion, enRejilla: false)
+                }
+            }
+        }
+    }
+}
+
+// MARK: Hojas (ADM-13)
+
+private struct AdminHoja: ViewModifier {
+    @Environment(\.piel) private var piel
+    /// `false` cuando la ficha va incrustada en un panel (iPad) y no en una hoja: sin filo ni tamaño de hoja.
+    let esHoja: Bool
+
+    /// En la piel oscura la hoja es un poco más clara que el fondo y lleva un filo arriba: sobre el velo del fondo
+    /// (#0d0d0d) una hoja del mismo color casi no se separaba.
+    private var fondoHoja: Color {
+        (esHoja && piel.oscura) ? AdminColores.mezclar(piel.fondo, con: piel.sobreDestacado, 0.07) : piel.fondo
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .background(fondoHoja.ignoresSafeArea())
+            .overlay(alignment: .top) {
+                if esHoja && piel.oscura {
+                    Rectangle()
+                        .fill(piel.tintaSuave.opacity(0.4))
+                        .frame(height: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            // Siempre alta: a media altura la hoja cortaba el contenido y en iPad quedaba en el 30 % de la pantalla.
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+    }
+}
+
+extension View {
+    /// Fondo, filo y tamaño de las hojas del admin (evento, orden, filtros).
+    func adminHoja(esHoja: Bool = true) -> some View {
+        modifier(AdminHoja(esHoja: esHoja))
     }
 }
 

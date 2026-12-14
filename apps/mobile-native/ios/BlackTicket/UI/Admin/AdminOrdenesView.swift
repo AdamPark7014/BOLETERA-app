@@ -28,10 +28,9 @@ struct AdminOrdenesView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                barraDeFiltros
-                cuerpo
-            }
+            // Los chips y los filtros puestos van dentro de lo que se desplaza: al bajar por la lista la cabecera se
+            // recoge y deja el espacio a las órdenes (ADM-10).
+            cuerpo
             .background(piel.fondo.ignoresSafeArea())
             .adminTituloBarra("Órdenes")
             .searchable(
@@ -69,20 +68,30 @@ struct AdminOrdenesView: View {
 
     // MARK: Filtros
 
+    private var chipsDeEstado: some View {
+        HStack(spacing: 8) {
+            botonFiltros
+            ForEach(AdminFiltroEstado.allCases, id: \.id) { (filtro: AdminFiltroEstado) in
+                AdminChip(titulo: filtro.titulo, activo: filtro == modelo.filtro) {
+                    modelo.filtro = filtro
+                }
+            }
+        }
+        .padding(.horizontal, Esp.margen)
+        .padding(.vertical, 8)
+    }
+
     private var barraDeFiltros: some View {
         VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    botonFiltros
-                    ForEach(AdminFiltroEstado.allCases, id: \.id) { (filtro: AdminFiltroEstado) in
-                        AdminChip(titulo: filtro.titulo, activo: filtro == modelo.filtro) {
-                            modelo.filtro = filtro
-                        }
-                    }
+            // Si todos los chips caben (iPad), se ven completos y alineados; si no, se deslizan. Antes el último quedaba
+            // cortado a media palabra aunque sobrara ancho.
+            ViewThatFits(in: .horizontal) {
+                chipsDeEstado
+                ScrollView(.horizontal, showsIndicators: false) {
+                    chipsDeEstado
                 }
-                .padding(.horizontal, Esp.margen)
-                .padding(.vertical, 8)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             filtrosActivos
         }
     }
@@ -98,11 +107,11 @@ struct AdminOrdenesView: View {
                 Text(cuantos > 0 ? "Filtros · \(cuantos)" : "Filtros")
                     .font(Tipografia.texto(14, cuantos > 0 ? .bold : .medium))
             }
-            .foregroundStyle(cuantos > 0 ? piel.sobreDestacado : piel.tinta)
+            .foregroundStyle(cuantos > 0 ? piel.seleccionTexto : piel.tinta)
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
-            .background(cuantos > 0 ? piel.destacado : piel.superficie, in: Capsule())
-            .overlay(Capsule().stroke(cuantos > 0 ? piel.destacado : piel.borde, lineWidth: 1))
+            .background(cuantos > 0 ? piel.seleccionRelleno : piel.superficie, in: Capsule())
+            .overlay(Capsule().stroke(cuantos > 0 ? piel.seleccionRelleno : piel.borde, lineWidth: cuantos > 0 ? 2 : 1))
             .contentShape(Capsule())
         }
         .buttonStyle(EstiloPresionado())
@@ -143,29 +152,29 @@ struct AdminOrdenesView: View {
 
     private var cuerpo: some View {
         GeometryReader { (geo: GeometryProxy) in
-            // Las órdenes van en dos columnas cuando el ancho útil lo permite (iPad, teléfono acostado).
-            let anchoUtil: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoPanel) - 2 * Esp.margen
-            let columnas: Int = AdminDisposicion.columnasDeTarjetas(anchoUtil: anchoUtil)
+            // Las órdenes van en dos columnas cuando el ancho útil lo permite (iPad vertical, teléfono acostado) y en tres
+            // en iPad horizontal. Los chips y las tarjetas comparten la misma columna centrada (ADM-09).
+            let anchoUtil: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoContenido) - 2 * Esp.margen
+            let columnas: Int = AdminDisposicion.columnas(anchoUtil: anchoUtil, maximo: 3)
             ScrollView {
-                AdminCargaView(
-                    pantalla: modelo.lista,
-                    textoCargando: "Cargando órdenes…",
-                    detalleSinPermiso: "Tu rol no puede ver las órdenes. Las ventas del día sí las ves en la pestaña Hoy.",
-                    reintentar: { Task { await modelo.recargar(api: api) } }
-                ) { _ in
-                    contenidoLista(columnas: columnas)
+                VStack(alignment: .leading, spacing: 0) {
+                    barraDeFiltros
+                    AdminCargaView(
+                        pantalla: modelo.lista,
+                        textoCargando: "Cargando órdenes…",
+                        detalleSinPermiso: "Tu rol no puede ver las órdenes. Las ventas del día sí las ves en la pestaña Hoy.",
+                        reintentar: { Task { await modelo.recargar(api: api) } }
+                    ) { _ in
+                        contenidoLista(columnas: columnas)
+                    }
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.bottom, 24)
                 }
-                .padding(.horizontal, Esp.margen)
-                .padding(.bottom, 24)
-                .frame(maxWidth: Adaptable.anchoPanel)
+                .frame(maxWidth: Adaptable.anchoContenido)
                 .frame(maxWidth: .infinity)
             }
             .refreshable { await modelo.recargar(api: api) }
         }
-    }
-
-    private func rejilla(_ columnas: Int) -> [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: max(1, columnas))
     }
 
     @ViewBuilder
@@ -176,14 +185,25 @@ struct AdminOrdenesView: View {
             vacio
         } else {
             encabezadoLista(cantidad: filas.count)
-            LazyVGrid(columns: rejilla(columnas), spacing: 10) {
-                ForEach(filas, id: \.id) { (fila: AdminOrdenFila) in
-                    AdminOrdenRenglon(fila: fila) {
-                        ordenAbierta = fila
-                    }
-                    .onAppear {
-                        if fila.id == filas.last?.id {
-                            Task { await modelo.cargarMas(api: api) }
+            // Filas de `columnas` tarjetas del mismo alto: sin huecos bajo la tarjeta corta.
+            let renglones: [[AdminOrdenFila]] = Adaptable.partirEnFilas(filas, columnas: columnas)
+            LazyVStack(spacing: 10) {
+                ForEach(Array(renglones.enumerated()), id: \.offset) { (_: Int, grupo: [AdminOrdenFila]) in
+                    HStack(alignment: .top, spacing: 10) {
+                        ForEach(grupo, id: \.id) { (fila: AdminOrdenFila) in
+                            AdminOrdenRenglon(fila: fila) {
+                                ordenAbierta = fila
+                            }
+                            .onAppear {
+                                if fila.id == filas.last?.id {
+                                    Task { await modelo.cargarMas(api: api) }
+                                }
+                            }
+                        }
+                        if grupo.count < columnas {
+                            ForEach(0..<(columnas - grupo.count), id: \.self) { (_: Int) in
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                            }
                         }
                     }
                 }
@@ -214,8 +234,12 @@ struct AdminOrdenesView: View {
         if let aviso = modelo.avisoFiltroLocal {
             BannerAviso(texto: aviso, tipo: .info)
         }
-        ForEach(modelo.avisos, id: \.self) { (texto: String) in
-            BannerAviso(texto: texto, tipo: .info)
+        // Nunca se enseña el aviso crudo del servidor (habla de índices y de parámetros): solo se dice el periodo en
+        // palabras y se ofrece ampliarlo (ADM-01).
+        if AdminPeriodoOrdenes.mostrarFranja(avisos: modelo.avisos, consulta: modelo.consulta) {
+            AdminFranjaPeriodo {
+                modelo.rango = .todoElHistorial
+            }
         }
     }
 
@@ -270,6 +294,37 @@ struct AdminOrdenesView: View {
             return ("Actualizar", actualizar)
         }
         return (nil, nil)
+    }
+}
+
+/// «Mostrando los últimos 90 días» con el botón que amplía el periodo. Sin nombres de parámetros ni de índices (ADM-01).
+struct AdminFranjaPeriodo: View {
+    @Environment(\.piel) private var piel
+    let ampliar: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "calendar")
+                    .foregroundStyle(piel.acento)
+                    .accessibilityHidden(true)
+                Text(AdminPeriodoOrdenes.texto)
+                    .font(Tipografia.texto(14, .semibold))
+                    .foregroundStyle(piel.tinta)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            BotonBT(
+                titulo: AdminPeriodoOrdenes.botonAmpliar, estilo: .secundario, icono: "clock.arrow.circlepath",
+                alto: Alto.toque, tamano: 14, accion: ampliar)
+            Text(AdminPeriodoOrdenes.ayuda)
+                .font(Tipografia.texto(12))
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.leading)
+        }
+        .padding(12)
+        .background(piel.acento.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -357,8 +412,7 @@ struct AdminFiltrosOrdenesView: View {
                 .padding(.horizontal, Esp.margen)
                 .padding(.vertical, 16)
             }
-            .background(piel.fondo.ignoresSafeArea())
-            .adminTituloBarra("Filtros")
+            .adminTituloBarra("Filtros", centrado: true)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Listo") { cerrar() }
@@ -371,8 +425,7 @@ struct AdminFiltrosOrdenesView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .adminHoja()
     }
 
     private func seccion<Contenido: View>(_ titulo: String, @ViewBuilder contenido: () -> Contenido) -> some View {
@@ -411,6 +464,7 @@ struct AdminFiltrosOrdenesView: View {
 
 struct AdminOrdenRenglon: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let fila: AdminOrdenFila
     let accion: () -> Void
 
@@ -443,6 +497,8 @@ struct AdminOrdenRenglon: View {
                     descuadre
                 }
             }
+            // Con varias columnas todas las tarjetas de una fila miden lo mismo (ADM-09).
+            .frame(maxHeight: .infinity, alignment: .top)
             .tarjeta(piel, relleno: 14)
             .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         }
@@ -462,23 +518,17 @@ struct AdminOrdenRenglon: View {
             .font(Tipografia.cifra(17))
             .foregroundStyle(piel.tinta)
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .fixedSize(horizontal: true, vertical: false)
     }
 
-    /// Nombre e importe en un renglón; con letra grande o un nombre largo, uno debajo del otro: el importe nunca se corta.
+    /// El nombre a una línea (con «…» si no cabe) y el importe fijo a la derecha, igual en todas las tarjetas (ADM-10);
+    /// con letra grande el nombre puede usar hasta tres renglones y el importe baja debajo, sin cortarse.
     private var primeraLinea: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                textoTitulo.lineLimit(1)
-                Spacer(minLength: 8)
-                textoImporte
-            }
-            VStack(alignment: .leading, spacing: Esp.mini) {
-                textoTitulo.lineLimit(3)
-                textoImporte
-            }
+        EtiquetaValorBT(espacio: Esp.s) {
+            textoTitulo.lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 3 : 1)
+        } valor: {
+            textoImporte
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var etiquetaEstado: some View {
@@ -543,6 +593,9 @@ struct AdminOrdenRenglon: View {
 
 // MARK: Detalle de la orden (hoja)
 
+/// La hoja de una orden, con los DATOS primero: monto, estado y folio arriba; luego las acciones frecuentes en una sola
+/// fila, el comprador, el pago, los importes, los boletos y la línea de tiempo; y, al final, «Solicitar reembolso» con su
+/// confirmación (ADM-03). Siempre a alto completo: a media altura cortaba el contenido y en iPad ocupaba el 30 %.
 @MainActor
 struct AdminOrdenDetalleView: View {
     @Environment(\.api) private var api
@@ -577,17 +630,25 @@ struct AdminOrdenDetalleView: View {
                             copiarFolio: { copiar(detalle.folio) },
                             escribir: { escribir(detalle) },
                             llamar: { llamar(detalle) },
-                            reenviar: { Task { await modelo.reenviar(api: api, orden: detalle) } },
-                            reembolsar: { confirmarReembolso = true })
+                            reenviar: { Task { await modelo.reenviar(api: api, orden: detalle) } })
                         AdminOrdenSecciones(detalle: detalle, fila: fila)
+                        if AdminPermisos.puedeReembolsar(rol: rol, estado: detalle.estado) {
+                            AdminOrdenReembolsoAccion(
+                                cargando: modelo.accionEnCurso == .reembolsar,
+                                deshabilitado: modelo.accionEnCurso != nil,
+                                solicitar: { confirmarReembolso = true })
+                        }
                     }
                 }
             }
+            // En iPad la hoja es ancha: el contenido se queda en una columna legible y centrada.
+            .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, Esp.margen)
             .padding(.top, 16)
             .padding(.bottom, 32)
         }
-        .background(piel.fondo.ignoresSafeArea())
+        .adminHoja()
         .refreshable { await modelo.cargar(api: api, id: fila.id) }
         .task { await modelo.cargar(api: api, id: fila.id) }
         .onChange(of: modelo.cambios) { _, _ in alCambiar() }
@@ -604,8 +665,6 @@ struct AdminOrdenDetalleView: View {
             }
         )
         .hojaMensaje($modelo.mensaje)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 
     private var importeDelReembolso: String {
@@ -640,7 +699,8 @@ struct AdminOrdenDetalleView: View {
     }
 }
 
-/// Lo que se puede hacer con la orden. Reenviar y reembolsar dependen del rol y del estado de la orden.
+/// Las acciones frecuentes en UNA fila compacta (ícono arriba, palabra corta abajo): escribir, llamar, reenviar y copiar
+/// el folio. Con letra grande van de dos en dos. El reembolso no está aquí: va al final de la hoja.
 struct AdminOrdenAcciones: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
@@ -652,86 +712,110 @@ struct AdminOrdenAcciones: View {
     let escribir: () -> Void
     let llamar: () -> Void
     let reenviar: () -> Void
-    let reembolsar: () -> Void
 
     private var puedeReenviar: Bool {
         AdminPermisos.puedeReenviar(rol: rol, estado: detalle.estado, correo: detalle.correo)
     }
 
-    private var puedeReembolsar: Bool {
-        AdminPermisos.puedeReembolsar(rol: rol, estado: detalle.estado)
+    private var acciones: [AdminAccionRapida] {
+        AdminAccionesOrden.rapidas(correo: detalle.correo, telefono: detalle.telefono, puedeReenviar: puedeReenviar)
     }
 
-    /// Dos botones por renglón; con letra grande, uno por renglón y a lo ancho (el texto no se corta).
     private var columnas: [GridItem] {
-        let cuantas = Adaptable.esLetraGrande(tamanoLetra) ? 1 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: 10), count: cuantas)
+        let cuantas: Int = AdminAccionesOrden.columnasDeLaFila(
+            cantidad: acciones.count, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
+        return Array(repeating: GridItem(.flexible(), spacing: 8), count: cuantas)
     }
 
-    /// El dato de contacto a la vista, justo encima de los botones que lo usan.
-    @ViewBuilder private var contacto: some View {
-        if detalle.correo != nil || detalle.telefono != nil {
-            VStack(alignment: .leading, spacing: Esp.mini) {
-                if let correo = detalle.correo {
-                    datoDeContacto(icono: "envelope", texto: correo)
+    private func icono(_ accion: AdminAccionRapida) -> String {
+        switch accion {
+        case .escribir: return "envelope"
+        case .llamar: return "phone"
+        case .reenviar: return "paperplane"
+        case .copiarFolio: return folioCopiado ? "checkmark" : "doc.on.doc"
+        }
+    }
+
+    private func ejecutar(_ accion: AdminAccionRapida) {
+        switch accion {
+        case .escribir: escribir()
+        case .llamar: llamar()
+        case .reenviar: reenviar()
+        case .copiarFolio: copiarFolio()
+        }
+    }
+
+    private func boton(_ accion: AdminAccionRapida) -> some View {
+        let titulo: String = AdminAccionesOrden.titulo(accion, folioCopiado: folioCopiado)
+        let enCurso: Bool = accion == .reenviar && accionEnCurso == .reenviar
+        return Button {
+            ejecutar(accion)
+        } label: {
+            VStack(spacing: Esp.mini) {
+                if enCurso {
+                    ProgressView().frame(height: 22)
+                } else {
+                    Image(systemName: icono(accion))
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(height: 22)
                 }
-                if let telefono = detalle.telefono {
-                    datoDeContacto(icono: "phone", texto: telefono)
-                }
+                Text(titulo)
+                    .font(Tipografia.texto(12, .semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.85)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(piel.tinta)
+            .padding(.horizontal, Esp.mini)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel(titulo)
+        .accessibilityIdentifier("admin-orden-accion-" + accion.rawValue)
     }
 
-    private func datoDeContacto(icono: String, texto: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
-            Image(systemName: icono)
-                .font(Tipo.secundarioSemi)
-                .foregroundStyle(piel.tintaSuave)
-                .accessibilityHidden(true)
-            Text(texto)
-                .font(Tipo.cuerpo)
-                .foregroundStyle(piel.tinta)
-                .multilineTextAlignment(.leading)
-                .textSelection(.enabled)
-                .tnum()
-        }
-    }
-
-    /// Arriba lo que se hace con la orden: a quién escribirle o llamarle (con su dato a la vista), reenviar, copiar el
-    /// folio y, al final, el reembolso. Antes había que bajar tres pantallas para llegar a los botones.
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            contacto
-            LazyVGrid(columns: columnas, spacing: 10) {
-                if detalle.correo != nil {
-                    BotonBT(titulo: "Escribir", estilo: .secundario, icono: "envelope", accion: escribir)
-                }
-                if detalle.telefono != nil {
-                    BotonBT(titulo: "Llamar", estilo: .secundario, icono: "phone", accion: llamar)
-                }
-                if puedeReenviar {
-                    BotonBT(
-                        titulo: "Reenviar boletos", estilo: .secundario, icono: "paperplane",
-                        cargando: accionEnCurso == .reenviar, accion: reenviar)
-                }
-                BotonBT(
-                    titulo: folioCopiado ? "Folio copiado" : "Copiar folio", estilo: .secundario,
-                    icono: folioCopiado ? "checkmark" : "doc.on.doc", accion: copiarFolio)
-            }
-            if puedeReembolsar {
-                BotonBT(
-                    titulo: "Solicitar reembolso", estilo: .secundario, icono: "arrow.uturn.backward",
-                    cargando: accionEnCurso == .reembolsar, peligro: true, accion: reembolsar)
+        LazyVGrid(columns: columnas, spacing: 8) {
+            ForEach(acciones, id: \.rawValue) { (accion: AdminAccionRapida) in
+                boton(accion)
             }
         }
         .disabled(accionEnCurso != nil)
     }
 }
 
-/// Lo que ya se sabe de la orden desde la lista: se ve de inmediato mientras llega el detalle.
+/// «Solicitar reembolso»: lo único destructivo de la hoja, al final y con su confirmación.
+struct AdminOrdenReembolsoAccion: View {
+    @Environment(\.piel) private var piel
+    let cargando: Bool
+    let deshabilitado: Bool
+    let solicitar: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            AdminSeccionTitulo(titulo: "Reembolso")
+            BotonBT(
+                titulo: "Solicitar reembolso", estilo: .secundario, icono: "arrow.uturn.backward",
+                cargando: cargando, peligro: true, accion: solicitar)
+                .disabled(deshabilitado)
+            Text("Antes de enviarla te pedimos confirmar. El dinero se devuelve desde el portal de pagos.")
+                .font(Tipografia.texto(12))
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.leading)
+        }
+    }
+}
+
+/// Lo que ya se sabe de la orden desde la lista: se ve de inmediato mientras llega el detalle. Cabecera compacta: nombre,
+/// monto, estado y folio, sin botones; lo demás va debajo.
 struct AdminOrdenCabecera: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let fila: AdminOrdenFila
 
     private var etiquetaEstado: some View {
@@ -740,11 +824,13 @@ struct AdminOrdenCabecera: View {
             color: AdminEtiquetas.tonoOrden(fila.estado).color(piel))
     }
 
+    /// El folio crece con la letra del sistema (antes era de tamaño fijo y se quedaba chico entre letras grandes).
     private var textoFolio: some View {
         Text("Folio \(fila.folio)")
-            .font(Tipografia.codigo(13))
+            .font(Font.system(.footnote, design: .monospaced, weight: .medium))
             .foregroundStyle(piel.tintaSuave)
             .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     var body: some View {
@@ -760,14 +846,21 @@ struct AdminOrdenCabecera: View {
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        etiquetaEstado
-                        textoFolio
-                    }
+                if Adaptable.esLetraGrande(tamanoLetra) {
                     VStack(alignment: .leading, spacing: Esp.mini) {
                         etiquetaEstado
                         textoFolio
+                    }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            etiquetaEstado
+                            textoFolio
+                        }
+                        VStack(alignment: .leading, spacing: Esp.mini) {
+                            etiquetaEstado
+                            textoFolio
+                        }
                     }
                 }
             }
@@ -798,17 +891,20 @@ struct AdminOrdenSecciones: View {
     let detalle: AdminOrdenDetalle
     let fila: AdminOrdenFila
 
+    /// Los datos de la orden, en el orden en que se consultan: la orden, el comprador, los boletos, los importes, el
+    /// pago, lo que le pasó a la orden y sus reembolsos.
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             AdminOrdenResumen(detalle: detalle)
             AdminOrdenComprador(detalle: detalle)
+            if !detalle.partidas.isEmpty {
+                AdminOrdenBoletos(detalle: detalle)
+            }
             AdminOrdenImportes(detalle: detalle)
             if detalle.pago != nil {
                 AdminOrdenPago(detalle: detalle, descuadre: fila.descuadre, cobrado: fila.cobrado)
             }
-            if !detalle.partidas.isEmpty {
-                AdminOrdenBoletos(detalle: detalle)
-            }
+            AdminOrdenLineaTiempo(detalle: detalle)
             if !detalle.reembolsos.isEmpty {
                 AdminOrdenReembolsos(detalle: detalle)
             }
@@ -816,6 +912,8 @@ struct AdminOrdenSecciones: View {
     }
 }
 
+/// Lo que la cabecera no dice: el evento, el canal y, si no hay bloque de pago, cómo se pagó. El estado y los boletos ya
+/// van arriba y en su bloque; repetirlos aquí era relleno.
 struct AdminOrdenResumen: View {
     let detalle: AdminOrdenDetalle
 
@@ -824,25 +922,39 @@ struct AdminOrdenResumen: View {
             if let evento = detalle.evento {
                 AdminFilaDato(titulo: "Evento", valor: evento)
             }
-            AdminFilaDato(titulo: "Estado", valor: AdminEtiquetas.estadoOrden(detalle.estado))
             AdminFilaDato(titulo: "Canal de venta", valor: AdminEtiquetas.canal(detalle.canal))
-            if let metodo = detalle.metodoPago {
+            if detalle.pago == nil, let metodo = detalle.metodoPago {
                 AdminFilaDato(titulo: "Método de pago", valor: AdminEtiquetas.metodoPago(metodo))
             }
-            // Una orden cobrada sin partidas (sembrada o importada) no dice «0 boletos»: el renglón se calla.
-            if let boletos = AdminOrdenesTexto.boletos(detalle.cantidadBoletos) {
-                AdminFilaDato(titulo: "Boletos", valor: boletos)
-            }
-            if let creada = AdminFormato.fechaHora(detalle.creada) {
-                AdminFilaDato(titulo: "Creada", valor: creada)
-            }
-            if let completada = AdminFormato.fechaHora(detalle.completada) {
-                AdminFilaDato(titulo: "Pagada", valor: completada)
-            }
-            if let reembolsada = AdminFormato.fechaHora(detalle.reembolsada) {
-                AdminFilaDato(titulo: "Reembolsada", valor: reembolsada)
-            }
         }
+    }
+}
+
+/// Quién compró, con su correo y su teléfono a la vista (los botones de arriba los usan). Con letra grande la etiqueta y
+/// el dato se apilan: el correo no se parte a media palabra.
+struct AdminFilaContacto: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    let valor: String
+
+    var body: some View {
+        EtiquetaValorBT(espacio: Esp.s) {
+            Text(titulo)
+                .font(Tipografia.texto(15))
+                .foregroundStyle(piel.tintaSuave)
+        } valor: {
+            Text(valor)
+                .font(Tipografia.texto(15, .semibold))
+                .foregroundStyle(piel.tinta)
+                .multilineTextAlignment(.leading)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .tnum()
+        }
+        .padding(.vertical, Esp.mini / 2)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -850,9 +962,67 @@ struct AdminOrdenComprador: View {
     let detalle: AdminOrdenDetalle
 
     var body: some View {
-        // El correo y el teléfono ya van arriba, con sus botones: aquí no se repiten.
         AdminBloque(titulo: "Comprador") {
             AdminFilaDato(titulo: "Nombre", valor: detalle.comprador ?? "Sin nombre")
+            if let correo = detalle.correo, !correo.isEmpty {
+                AdminFilaContacto(titulo: "Correo", valor: correo)
+            }
+            if let telefono = detalle.telefono, !telefono.isEmpty {
+                AdminFilaContacto(titulo: "Teléfono", valor: telefono)
+            }
+        }
+    }
+}
+
+/// Lo que le pasó a la orden, del más viejo al más nuevo: creada, pagada, reembolsos.
+struct AdminOrdenLineaTiempo: View {
+    @Environment(\.piel) private var piel
+    let detalle: AdminOrdenDetalle
+
+    private var pasos: [AdminPasoTiempo] {
+        AdminLineaTiempoOrden.pasos(
+            creada: detalle.creada, completada: detalle.completada, reembolsada: detalle.reembolsada,
+            reembolsos: detalle.reembolsos)
+    }
+
+    @ViewBuilder var body: some View {
+        let lista: [AdminPasoTiempo] = pasos
+        if !lista.isEmpty {
+            AdminBloque(titulo: "Línea de tiempo") {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(lista.enumerated()), id: \.element.id) { (indice: Int, paso: AdminPasoTiempo) in
+                        let ultimo: Bool = indice == lista.count - 1
+                        HStack(alignment: .top, spacing: 12) {
+                            VStack(spacing: 0) {
+                                Circle()
+                                    .fill(ultimo ? piel.acento : piel.tintaSuave)
+                                    .frame(width: 10, height: 10)
+                                    .padding(.top, 5)
+                                if !ultimo {
+                                    Rectangle()
+                                        .fill(piel.borde)
+                                        .frame(width: 2)
+                                        .frame(maxHeight: .infinity)
+                                }
+                            }
+                            .frame(width: 10)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(paso.titulo)
+                                    .font(Tipografia.texto(15, .semibold))
+                                    .foregroundStyle(piel.tinta)
+                                    .multilineTextAlignment(.leading)
+                                Text(AdminFormato.fechaHora(paso.iso) ?? "")
+                                    .font(Tipografia.texto(13))
+                                    .foregroundStyle(piel.tintaSuave)
+                                    .tnum()
+                            }
+                            .padding(.bottom, ultimo ? 0 : 12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
     }
 }
@@ -930,24 +1100,10 @@ struct AdminOrdenBoletos: View {
     @Environment(\.piel) private var piel
     let detalle: AdminOrdenDetalle
 
-    /// Cuántos boletos se listan; el resto se resume en «y N más».
-    private let maximo = 8
-
     var body: some View {
         AdminBloque(titulo: "Boletos (\(detalle.cantidadBoletos))") {
-            let todos = detalle.boletos
-            if todos.count <= maximo {
-                ForEach(detalle.partidas, id: \.id) { (partida: AdminPartida) in
-                    AdminPartidaView(partida: partida, moneda: detalle.moneda)
-                }
-            } else {
-                ForEach(Array(todos.prefix(maximo)), id: \.id) { (boleto: AdminBoleto) in
-                    AdminBoletoRenglon(boleto: boleto)
-                }
-                Text("y \(todos.count - maximo) más")
-                    .font(Tipografia.texto(14, .semibold))
-                    .foregroundStyle(piel.tintaSuave)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(detalle.partidas, id: \.id) { (partida: AdminPartida) in
+                AdminPartidaView(partida: partida, moneda: detalle.moneda)
             }
         }
     }
@@ -958,18 +1114,31 @@ struct AdminPartidaView: View {
     let partida: AdminPartida
     let moneda: String
 
+    /// Cuántos renglones de boleto se listan por partida; el resto se resume en «y N más».
+    private let maximo = 8
+
     private var titulo: String {
         let tipo = partida.tipoComprador ?? "General"
         return "\(partida.cantidad) × \(tipo)"
     }
 
     var body: some View {
+        // La admisión general se junta en un renglón por estado («Admisión general × 3»): ni «Fila GENERAL · Asiento 1»
+        // ni el código técnico de cada boleto (ADM-03).
+        let filas: [AdminFilaBoleto] = AdminBoletoTexto.filas(partida.boletos)
         VStack(alignment: .leading, spacing: 6) {
             AdminFilaDato(
                 titulo: titulo,
                 valor: partida.subtotal.map { AdminFormato.importe($0, moneda: moneda) } ?? "")
-            ForEach(partida.boletos, id: \.id) { (boleto: AdminBoleto) in
-                AdminBoletoRenglon(boleto: boleto)
+            ForEach(Array(filas.prefix(maximo)), id: \.id) { (fila: AdminFilaBoleto) in
+                AdminBoletoRenglon(fila: fila)
+            }
+            if filas.count > maximo {
+                Text("y \(filas.count - maximo) más")
+                    .font(Tipografia.texto(14, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                    .padding(.leading, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -977,22 +1146,27 @@ struct AdminPartidaView: View {
 
 struct AdminBoletoRenglon: View {
     @Environment(\.piel) private var piel
-    let boleto: AdminBoleto
+    let fila: AdminFilaBoleto
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        EtiquetaValorBT(espacio: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(boleto.lugar)
+                Text(fila.texto)
                     .font(Tipografia.texto(14, .semibold))
                     .foregroundStyle(piel.tinta)
-                Text(boleto.codigo)
-                    .font(Tipografia.codigo(12))
-                    .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(1)
-                    .textSelection(.enabled)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let codigo = fila.codigo {
+                    Text(codigo)
+                        .font(Font.system(.caption, design: .monospaced, weight: .medium))
+                        .foregroundStyle(piel.tintaSuave)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .textSelection(.enabled)
+                }
             }
-            Spacer(minLength: 8)
-            AdminEtiquetita(texto: AdminEtiquetas.estadoBoleto(boleto.estado), color: piel.tintaSuave)
+        } valor: {
+            AdminEtiquetita(texto: AdminEtiquetas.estadoBoleto(fila.estado), color: piel.tintaSuave)
         }
         .padding(.leading, 12)
         .accessibilityElement(children: .combine)

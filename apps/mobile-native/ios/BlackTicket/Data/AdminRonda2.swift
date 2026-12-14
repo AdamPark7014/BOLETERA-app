@@ -203,8 +203,13 @@ enum AdminRangoFecha: String, CaseIterable, Identifiable, Equatable {
     case hoy
     case sieteDias
     case treintaDias
+    /// Todo lo que haya: sirve para «Buscar en todo el historial» cuando una búsqueda por nombre solo mira 90 días.
+    case todoElHistorial
 
     var id: String { rawValue }
+
+    /// Fecha fija de arranque del historial completo: anterior a la primera orden que pudo existir.
+    static let inicioDelHistorial: Date = Date(timeIntervalSince1970: 946_684_800)
 
     var titulo: String {
         switch self {
@@ -212,6 +217,7 @@ enum AdminRangoFecha: String, CaseIterable, Identifiable, Equatable {
         case .hoy: return "Hoy"
         case .sieteDias: return "Últimos 7 días"
         case .treintaDias: return "Últimos 30 días"
+        case .todoElHistorial: return "Todo el historial"
         }
     }
 
@@ -222,6 +228,7 @@ enum AdminRangoFecha: String, CaseIterable, Identifiable, Equatable {
         case .hoy: return Formato.inicioDelDiaMx(ahora, diasAtras: 0)
         case .sieteDias: return Formato.inicioDelDiaMx(ahora, diasAtras: 6)
         case .treintaDias: return Formato.inicioDelDiaMx(ahora, diasAtras: 29)
+        case .todoElHistorial: return AdminRangoFecha.inicioDelHistorial
         }
     }
 }

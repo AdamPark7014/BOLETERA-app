@@ -74,13 +74,21 @@ struct AdminEventosView: View {
                 modelo.verProximos = false
             }
         }
+        // Dos chips de tamaño razonable, pegados al borde izquierdo de las tarjetas (no dos de 420 pt) (ADM-09).
+        .frame(maxWidth: 360)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Esp.margen)
         .padding(.vertical, 8)
+        .frame(maxWidth: dosPaneles ? CGFloat.infinity : Adaptable.anchoContenido, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     private var cuerpo: some View {
         GeometryReader { (geo: GeometryProxy) in
-            let anchoTarjeta: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoPanel) - 2 * Esp.margen
+            // Tarjetas en dos columnas con ancho de sobra (iPad vertical); con dos paneles, una sola columna angosta.
+            let anchoUtil: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoContenido) - 2 * Esp.margen
+            let columnas: Int = dosPaneles ? 1 : AdminDisposicion.columnas(anchoUtil: anchoUtil, maximo: 2)
+            let anchoTarjeta: CGFloat = (anchoUtil - CGFloat(columnas - 1) * 12) / CGFloat(columnas)
             ScrollView {
                 AdminCargaView(
                     pantalla: modelo.lista,
@@ -88,11 +96,11 @@ struct AdminEventosView: View {
                     detalleSinPermiso: "Tu rol no puede ver la lista de eventos. Las ventas de hoy sí las ves en la pestaña Hoy.",
                     reintentar: { Task { await modelo.cargar(api: api) } }
                 ) { _ in
-                    contenidoLista(anchoTarjeta: anchoTarjeta)
+                    contenidoLista(anchoTarjeta: anchoTarjeta, columnas: columnas)
                 }
                 .padding(.horizontal, Esp.margen)
                 .padding(.bottom, 24)
-                .frame(maxWidth: Adaptable.anchoPanel)
+                .frame(maxWidth: dosPaneles ? Adaptable.anchoPanel : Adaptable.anchoContenido)
                 .frame(maxWidth: .infinity)
             }
             .refreshable { await modelo.cargar(api: api) }
@@ -100,7 +108,7 @@ struct AdminEventosView: View {
     }
 
     @ViewBuilder
-    private func contenidoLista(anchoTarjeta: CGFloat) -> some View {
+    private func contenidoLista(anchoTarjeta: CGFloat, columnas: Int) -> some View {
         let eventos = modelo.visibles
         if !modelo.ritmoDisponible {
             BannerAviso(
@@ -113,6 +121,14 @@ struct AdminEventosView: View {
             let grupos: [AdminGrupoEventos] = modelo.verProximos
                 ? AdminAgrupacion.agruparProximos(eventos)
                 : [AdminGrupoEventos(titulo: "", eventos: eventos)]
+            // La raya de las barras se explica una sola vez, ANTES de la primera barra (no al final de la lista).
+            if eventos.contains(where: { (e: AdminEvento) -> Bool in modelo.ficha(de: e)?.tieneVentas ?? false }) {
+                Text(AdminSemaforo.leyenda)
+                    .font(Tipografia.texto(12))
+                    .foregroundStyle(piel.tintaSuave)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(grupos) { (grupo: AdminGrupoEventos) in
                     if !grupo.titulo.isEmpty && grupo.titulo != AdminAgrupacion.tituloSinGrupos {
@@ -122,21 +138,28 @@ struct AdminEventosView: View {
                             .padding(.top, Esp.s)
                             .accessibilityAddTraits(.isHeader)
                     }
-                    ForEach(grupo.eventos, id: \.id) { (evento: AdminEvento) in
-                        AdminEventoFila(
-                            evento: evento,
-                            ficha: modelo.ficha(de: evento),
-                            anchoTarjeta: anchoTarjeta,
-                            resaltado: dosPaneles && modelo.eventoElegido == evento.id
-                        ) {
-                            abrir(evento)
+                    let renglones: [[AdminEvento]] = Adaptable.partirEnFilas(grupo.eventos, columnas: columnas)
+                    ForEach(Array(renglones.enumerated()), id: \.offset) { (_: Int, fila: [AdminEvento]) in
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(fila, id: \.id) { (evento: AdminEvento) in
+                                AdminEventoFila(
+                                    evento: evento,
+                                    ficha: modelo.ficha(de: evento),
+                                    anchoTarjeta: anchoTarjeta,
+                                    resaltado: dosPaneles && modelo.eventoElegido == evento.id
+                                ) {
+                                    abrir(evento)
+                                }
+                            }
+                            if fila.count < columnas {
+                                ForEach(0..<(columnas - fila.count), id: \.self) { (_: Int) in
+                                    Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                                }
+                            }
                         }
                     }
                 }
             }
-            Text(AdminSemaforo.leyenda)
-                .font(Tipografia.texto(12))
-                .foregroundStyle(piel.tintaSuave)
         }
     }
 
@@ -229,11 +252,13 @@ struct AdminEventoFila: View {
                     AdminEventoAvanceResumen(ficha: ficha)
                 }
             }
+            // Con dos columnas las tarjetas de una fila miden lo mismo (ADM-09).
+            .frame(maxHeight: .infinity, alignment: .top)
             .tarjeta(piel, relleno: 14)
             .overlay {
                 if resaltado {
                     RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
-                        .stroke(piel.destacado, lineWidth: 2)
+                        .stroke(piel.seleccionRelleno, lineWidth: 2)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
@@ -318,7 +343,10 @@ struct AdminEventoAvanceResumen: View {
     let ficha: AdminEventoFicha
 
     private var riesgo: AdminNivelRiesgo? { ficha.riesgo }
-    private var color: Color { (riesgo ?? .alCorriente).tono.color(piel) }
+    /// Solo se dice el estado cuando difiere de lo esperado («Atrasado»…); «Va bien» era relleno repetido (ADM-08).
+    /// «Agotado» lo dice la etiqueta de la tarjeta o de la cabecera, no esta línea.
+    private var estado: AdminEstadoRitmo? { ficha.estadoDeRitmo }
+    private var color: Color { (estado?.tono ?? (riesgo ?? .alCorriente).tono).color(piel) }
     private var colorTexto: Color { AdminColores.textoSobreTinte(color, piel: piel) }
 
     private var lineaBoletos: String {
@@ -349,17 +377,17 @@ struct AdminEventoAvanceResumen: View {
                 .font(Tipografia.texto(13, .semibold))
                 .foregroundStyle(piel.tinta)
                 .tnum()
-            if let riesgo {
+            if let estado {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: riesgo.icono)
+                    Image(systemName: estado.icono)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(colorTexto)
-                    Text(riesgo.etiqueta)
+                    Text(estado.texto)
                         .font(Tipografia.texto(12, .bold))
                         .foregroundStyle(colorTexto)
                     Spacer(minLength: 0)
                 }
-                if let explicacion = ficha.explicacionDelSemaforo {
+                if let explicacion = estado.explicacion {
                     Text(explicacion)
                         .font(Tipografia.texto(12))
                         .foregroundStyle(piel.tintaSuave)
@@ -492,31 +520,33 @@ struct AdminEventoDetalleView: View {
                 }
             }
         }
-        .background(piel.fondo.ignoresSafeArea())
+        // En la hoja: alta, con filo en la piel oscura; incrustada en el panel de iPad, solo el fondo.
+        .adminHoja(esHoja: !incrustado)
         .refreshable { await resumen.cargar(api: api, id: ficha.id) }
         .task { await resumen.cargar(api: api, id: ficha.id) }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 
     // MARK: Fila fija: chips de sección y cerrar
 
-    /// Una sola fila que no se desplaza: los saltos (con el de la sección que se ve prendido) y, en la hoja, cerrar.
+    /// Una sola fila que no se desplaza: los saltos (con el de la sección que se ve prendido) y, en la hoja, cerrar. Un
+    /// segmentado de iguales: las cuatro secciones siempre a la vista, ninguna recortada ni escondida (ADM-14).
     @ViewBuilder
     private func filaFija(_ lector: ScrollViewProxy) -> some View {
         if !incrustado || saltos.count > 1 {
-            HStack(spacing: Esp.s) {
+            HStack(alignment: .top, spacing: Esp.s) {
                 if saltos.count > 1 {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: Esp.s) {
-                            ForEach(Array(saltos.enumerated()), id: \.element.id) { indice, salto in
-                                AdminChip(titulo: salto.titulo, activo: indice == activa) {
-                                    saltar(a: salto, con: lector)
-                                }
-                            }
+                    AdminSegmentado(
+                        opciones: saltos.map { (s: AdminSeccionEvento) -> AdminOpcionSegmento in
+                            AdminOpcionSegmento(id: s.rawValue, titulo: s.titulo)
+                        },
+                        activo: activa
+                    ) { (indice: Int) in
+                        if saltos.indices.contains(indice) {
+                            saltar(a: saltos[indice], con: lector)
                         }
-                        .padding(.horizontal, Esp.margen)
                     }
+                    .padding(.leading, Esp.margen)
+                    .padding(.trailing, incrustado ? Esp.margen : 0)
                 } else {
                     Spacer(minLength: 0)
                 }
@@ -525,7 +555,7 @@ struct AdminEventoDetalleView: View {
                         .padding(.trailing, Esp.s)
                 }
             }
-            .frame(minHeight: Alto.fila)
+            .frame(minHeight: Alto.toque)
             .padding(.top, incrustado ? 0 : Esp.m)
         }
     }
@@ -804,14 +834,18 @@ struct AdminEventoDetalleView: View {
                             .foregroundStyle(piel.tintaSuave)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     } else {
-                        AdminFilaDato(titulo: "Cobrado", valor: Formato.pesos(interno.cobrado), destacado: true)
-                        AdminFilaDato(titulo: "Boletos", valor: Formato.pesos(interno.ingresoBoletos))
-                        AdminFilaDato(titulo: "Cargos por servicio", valor: Formato.pesos(interno.cargosPorServicio))
-                        AdminFilaDato(titulo: "Comisión", valor: Formato.pesos(interno.comision))
-                        AdminFilaDato(titulo: "Impuestos", valor: Formato.pesos(interno.impuestos))
-                        AdminFilaDato(titulo: "Descuentos", valor: Formato.pesos(interno.descuentos))
-                        AdminFilaDato(titulo: "Margen de la boletera", valor: Formato.pesos(interno.margenNuestro))
-                        AdminFilaDato(titulo: "Neto del promotor", valor: Formato.pesos(interno.netoPromotor))
+                        // Una línea por concepto distinto: sin la misma cifra con dos nombres ni renglones en $0 (ADM-11).
+                        ForEach(AdminDineroLogica.filas(interno)) { (fila: AdminFilaDinero) in
+                            AdminFilaDato(titulo: fila.titulo, valor: Formato.pesos(fila.monto), destacado: fila.destacado)
+                        }
+                        if let calculo = AdminDineroLogica.calculo(interno) {
+                            Text(calculo)
+                                .font(Tipografia.texto(13))
+                                .foregroundStyle(piel.tintaSuave)
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, Esp.mini)
+                        }
                     }
                 }
                 .tarjeta(piel, relleno: 14)
@@ -968,7 +1002,7 @@ struct AdminEventoVentasDetalle: View {
                         color: piel.tinta)
                 }
             }
-            if let real = ficha.porcentajeVendido, let esperado = ficha.porcentajeEsperado, ficha.riesgo != nil {
+            if let real = ficha.porcentajeVendido, let esperado = ficha.porcentajeEsperado, ficha.estadoDeRitmo != nil {
                 Text(AdminHoyTexto.textoDeAlerta(real: real, esperado: esperado, otras: 0))
                     .font(Tipografia.texto(14))
                     .foregroundStyle(piel.tintaSuave)
