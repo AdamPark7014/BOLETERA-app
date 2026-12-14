@@ -51,6 +51,15 @@ export class PromoterPortalController {
     return this.portal.buyerTypes(req.user, eventId);
   }
 
+  @Get('events/:eventId/sales-matrix')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({
+    summary: 'Ventas cruzadas por zona, día, canal y tipo de comprador (sin cargo ni comisión)',
+  })
+  salesMatrix(@Request() req: Req, @Param('eventId') eventId: string) {
+    return this.portal.salesMatrix(req.user, eventId);
+  }
+
   @Get('events/:eventId/sales.csv')
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
   @ApiOperation({ summary: 'Ventas por orden en CSV (sin cargo por servicio ni comisión)' })

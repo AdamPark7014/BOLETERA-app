@@ -1,0 +1,470 @@
+// Ventas cruzadas por zona. Tonos de serie: paleta categórica validada para superficie oscura (contraste y
+// daltonismo); la identidad nunca va solo en el color, siempre con su nombre y su número escritos.
+.card {
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --s5: #e24d8b;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.skeleton {
+  min-height: 320px;
+  opacity: 0.5;
+}
+
+.split {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+}
+
+.title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.quiet,
+.note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.note {
+  margin-top: 12px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.seg {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.segBtn,
+.segOn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  &:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+}
+
+.segBtn:hover {
+  color: var(--text);
+}
+
+.segOn {
+  background: var(--gold);
+  color: #111;
+}
+
+.scroll {
+  overflow-x: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  color: var(--text);
+
+  th,
+  td {
+    padding: 12px 14px;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  thead th {
+    padding-top: 0;
+    padding-bottom: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: none;
+  }
+
+  tbody tr:hover > * {
+    background-color: color-mix(in srgb, var(--text) 4%, transparent);
+  }
+
+  tfoot th,
+  tfoot td {
+    border-top: 1px solid var(--line);
+    font-weight: 700;
+  }
+}
+
+.thZone,
+.zone {
+  text-align: left !important;
+}
+
+.thFill {
+  text-align: left !important;
+}
+
+.zone {
+  font-weight: 600;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  min-width: 150px;
+  small {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-secondary);
+  }
+}
+
+.fill {
+  text-align: left !important;
+  min-width: 190px;
+}
+
+.meter {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+  margin-bottom: 6px;
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--gold);
+  }
+}
+
+.fillText {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.cell {
+  border-radius: 8px;
+  background-clip: padding-box;
+  border-left: 2px solid transparent;
+  border-right: 2px solid transparent;
+}
+
+.total {
+  font-weight: 700;
+}
+
+.share {
+  color: var(--text-secondary);
+}
+
+// --- mezcla
+.mix {
+  display: grid;
+  gap: 10px;
+  & + & {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+}
+
+.mixLabel {
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.mix + .mix .mixLabel {
+  margin-top: 0;
+}
+
+.single {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.mixBar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  span {
+    min-width: 4px;
+    border-radius: 4px;
+  }
+}
+
+.s1 {
+  background: var(--s1);
+}
+.s2 {
+  background: var(--s2);
+}
+.s3 {
+  background: var(--s3);
+}
+.s4 {
+  background: var(--s4);
+}
+.s5 {
+  background: var(--s5);
+}
+
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  li {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr) auto minmax(90px, auto);
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+  }
+  i {
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+  }
+}
+
+.legendName {
+  overflow-wrap: anywhere;
+}
+
+.legendNum {
+  color: var(--text-secondary);
+}
+
+.legendMoney {
+  text-align: right;
+  font-weight: 600;
+}
+
+// --- ritmo
+.days {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) auto auto auto;
+    gap: 16px;
+    align-items: baseline;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 15px;
+    color: var(--text-secondary);
+    strong {
+      color: var(--text);
+    }
+    @media (max-width: 520px) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
+}
+
+.dayName {
+  color: var(--text);
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.chart {
+  margin: 12px 0 0;
+  display: grid;
+  gap: 12px;
+}
+
+.chartHead {
+  display: grid;
+  gap: 2px;
+  strong {
+    font-size: 20px;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  span {
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+}
+
+.chartSvg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.bar {
+  fill: color-mix(in srgb, var(--gold) 55%, transparent);
+}
+
+.barOn {
+  fill: var(--gold);
+}
+
+.tick,
+.tickDay {
+  text-anchor: middle;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tick {
+  fill: var(--text);
+  font-weight: 600;
+}
+
+.tickDay {
+  fill: var(--text-secondary);
+}
+
+// --- teléfono
+.cards {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 12px;
+  li {
+    display: grid;
+    gap: 6px;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 16px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  strong {
+    overflow-wrap: anywhere;
+  }
+  span {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
+.cardRows {
+  margin: 6px 0 0;
+  display: grid;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  dt {
+    color: var(--text-secondary);
+  }
+  dd {
+    margin: 0;
+    color: var(--text);
+  }
+}
+
+.phoneOnly {
+  display: none !important;
+}
+
+@media (max-width: 760px) {
+  .cards {
+    display: grid;
+  }
+  .scroll,
+  .deskOnly {
+    display: none !important;
+  }
+  .phoneOnly {
+    display: grid !important;
+  }
+  .controls,
+  .seg {
+    width: 100%;
+  }
+  .segBtn,
+  .segOn {
+    flex: 1 1 0;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+  .legend li {
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+    .legendNum {
+      display: none;
+    }
+  }
+  .days li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    > :nth-child(3) {
+      grid-column: 1 / -1;
+    }
+  }
+}

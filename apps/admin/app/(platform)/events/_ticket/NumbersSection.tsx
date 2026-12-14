@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BuyerTypes } from '@/components/event-numbers/BuyerTypes';
+import { SalesMatrix } from '@/components/event-numbers/SalesMatrix';
 import { EventNumbers } from '@/components/event-numbers/EventNumbers';
 import { getEventNumbers, type EventNumbers as Numbers } from '@/lib/promoter-api';
 import { ApiErrorView } from '../_shared/api-state';
@@ -42,7 +42,7 @@ export function NumbersSection({ eventId, token }: { eventId: string; token: str
       ) : data ? (
         <div className={styles.stack}>
           <EventNumbers numbers={data} />
-          <BuyerTypes token={token} eventId={eventId} />
+          <SalesMatrix token={token} eventId={eventId} numbers={data} />
         </div>
       ) : (
         <div className={styles.stack} aria-busy="true" aria-label="Cargando ventas">

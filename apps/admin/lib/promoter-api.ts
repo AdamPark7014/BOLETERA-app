@@ -103,6 +103,28 @@ export function getBuyerTypes(token: string, eventId: string) {
   );
 }
 
+/** Ventas cruzadas: una celda por zona × día × canal × tipo de comprador. Sin cargo ni comisión, sin cortesías. */
+export type SalesMatrix = {
+  eventId: string;
+  zones: Array<{ offerId: string; name: string; price: number; capacity: number }>;
+  cells: Array<{
+    offerId: string;
+    day: string;
+    channel: string;
+    buyerType: string;
+    tickets: number;
+    revenue: number;
+    orders: number;
+  }>;
+};
+
+export function getSalesMatrix(token: string, eventId: string) {
+  return adminApi<SalesMatrix>(
+    `/promoter/events/${encodeURIComponent(eventId)}/sales-matrix`,
+    token
+  );
+}
+
 export function downloadSalesCsv(token: string, eventId: string) {
   return adminDownload(
     `/promoter/events/${encodeURIComponent(eventId)}/sales.csv`,

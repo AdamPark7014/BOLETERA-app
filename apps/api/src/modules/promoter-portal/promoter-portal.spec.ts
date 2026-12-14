@@ -26,6 +26,7 @@ describe('Promotor por evento · guardia', () => {
     expect(guard.canActivate(ctx(PromoterPortalController, 'summary', 'PROMOTER'))).toBe(true);
     expect(guard.canActivate(ctx(PromoterPortalController, 'salesCsv', 'PROMOTER'))).toBe(true);
     expect(guard.canActivate(ctx(PromoterPortalController, 'buyerTypes', 'PROMOTER'))).toBe(true);
+    expect(guard.canActivate(ctx(PromoterPortalController, 'salesMatrix', 'PROMOTER'))).toBe(true);
   });
 
   it('el promotor ya no entra a rutas del admin aunque las listen para PROMOTER', () => {
@@ -132,6 +133,62 @@ describe('Promotor por evento · servicio', () => {
     const sinAcceso = new PromoterPortalService(prismaMock(null) as never, audit as never);
     await expect(
       sinAcceso.buyerTypes({ sub: 'u1', role: 'PROMOTER', organizationId: 'org1' }, 'ev1')
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('ventas cruzadas: una celda por zona, día, canal y tipo; sin cargo ni comisión y 404 sin acceso', async () => {
+    const m = prismaMock({ revokedAt: null });
+    m.$queryRaw.mockResolvedValue([
+      {
+        offerId: 'o1',
+        day: new Date('2026-12-13T00:00:00Z'),
+        channel: 'WEB',
+        buyerType: null,
+        tickets: 3n,
+        revenue: 3000,
+        orders: 2n,
+      },
+      {
+        offerId: 'o1',
+        day: new Date('2026-12-14T00:00:00Z'),
+        channel: 'TAQUILLA',
+        buyerType: 'Niño',
+        tickets: 1n,
+        revenue: 500,
+        orders: 1n,
+      },
+    ]);
+    const svc = new PromoterPortalService(m as never, audit as never);
+    const res = await svc.salesMatrix(
+      { sub: 'u1', role: 'PROMOTER', organizationId: 'org1' },
+      'ev1'
+    );
+    expect(res.zones).toEqual([{ offerId: 'o1', name: 'Platea', price: 1000, capacity: 10 }]);
+    expect(res.cells).toEqual([
+      {
+        offerId: 'o1',
+        day: '2026-12-13',
+        channel: 'WEB',
+        buyerType: 'General',
+        tickets: 3,
+        revenue: 3000,
+        orders: 2,
+      },
+      {
+        offerId: 'o1',
+        day: '2026-12-14',
+        channel: 'TAQUILLA',
+        buyerType: 'Niño',
+        tickets: 1,
+        revenue: 500,
+        orders: 1,
+      },
+    ]);
+    expect(JSON.stringify(res)).not.toMatch(/fee|commission|margin/i);
+
+    const sinAcceso = new PromoterPortalService(prismaMock(null) as never, audit as never);
+    await expect(
+      sinAcceso.salesMatrix({ sub: 'u1', role: 'PROMOTER', organizationId: 'org1' }, 'ev1')
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 

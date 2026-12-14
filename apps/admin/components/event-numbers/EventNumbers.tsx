@@ -101,7 +101,8 @@ function Kpis({ n }: { n: Numbers }) {
         <span className={styles.kpiLabel}>Venta de boletos</span>
         <strong className={styles.kpiValue}>{mxn.format(t.soldValue)}</strong>
         <span className={styles.kpiSub}>
-          a precio de lista · {mxn.format(t.ticketRevenue)} cobrado en línea
+          a precio de lista
+          {t.ticketRevenue !== t.soldValue ? ` · ${mxn.format(t.ticketRevenue)} cobrado` : ''}
         </span>
       </div>
       <div className={styles.kpi}>
@@ -187,6 +188,30 @@ function Daily({ n }: { n: Numbers }) {
         Todavía no hay ventas en línea en los últimos 60 días. Aquí verás cuántos boletos se venden
         cada día.
       </p>
+    );
+  }
+  // Menos de tres días no dibujan una tendencia: una barra sola no dice nada (Adam, 14-12-2026). Se listan.
+  if (days.length < 3) {
+    return (
+      <ul className={styles.dayList}>
+        {days.map((day) => (
+          <li key={day.day}>
+            <span>
+              {new Intl.DateTimeFormat('es-MX', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'short',
+                timeZone: 'UTC',
+              }).format(new Date(`${day.day}T12:00:00Z`))}
+            </span>
+            <strong>{num.format(day.tickets)} boletos</strong>
+            <span>{mxn.format(day.revenue)}</span>
+            <span>
+              {num.format(day.orders)} {day.orders === 1 ? 'orden' : 'órdenes'}
+            </span>
+          </li>
+        ))}
+      </ul>
     );
   }
   const W = 720;
@@ -297,15 +322,8 @@ export function EventNumbers({
 }) {
   const n = numbers;
   if (module === 'ventas') {
-    return (
-      <div className={styles.stack}>
-        <Kpis n={n} />
-        <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Boletos vendidos por día</h2>
-          <Daily n={n} />
-        </section>
-      </div>
-    );
+    // El detalle (zonas cruzadas, mezcla y ritmo) lo pinta `SalesMatrix` debajo de estos indicadores.
+    return <Kpis n={n} />;
   }
   if (module === 'zonas') {
     return (

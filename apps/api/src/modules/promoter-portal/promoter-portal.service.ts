@@ -320,6 +320,64 @@ export class PromoterPortalService {
     return { eventId, totalTickets, totalRevenue, types };
   }
 
+  /**
+   * Ventas cruzadas: una celda por zona × día × canal × tipo de comprador, para que el panel arme la tabla que
+   * pida (zonas contra canal, contra tipo de comprador o contra día) sin volver a preguntar. Solo boletos e importe
+   * de boletos: sin cargo por servicio ni comisión, así que el promotor también lo ve. Cortesías fuera.
+   */
+  async salesMatrix(actor: PortalActor, eventId: string) {
+    await this.eventFor(actor, eventId);
+    const [offers, rows] = await Promise.all([
+      this.prisma.offer.findMany({
+        where: { eventId },
+        orderBy: { basePrice: 'desc' },
+        select: { id: true, name: true, zone: true, basePrice: true, totalQuantity: true },
+      }),
+      this.prisma.$queryRaw<
+        Array<{
+          offerId: string;
+          day: Date;
+          channel: string;
+          buyerType: string | null;
+          tickets: bigint;
+          revenue: unknown;
+          orders: bigint;
+        }>
+      >`
+        SELECT i."offerId" AS "offerId",
+               date_trunc('day', o."completedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${TZ}) AS day,
+               o.channel::text AS channel,
+               NULLIF(TRIM(i."buyerTypeName"), '') AS "buyerType",
+               COALESCE(SUM(i.quantity), 0) AS tickets,
+               COALESCE(SUM(i.subtotal), 0) AS revenue,
+               COUNT(DISTINCT o.id) AS orders
+        FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id
+        WHERE o."eventId" = ${eventId} AND o.status = 'COMPLETED' AND o."completedAt" IS NOT NULL
+          AND o.channel <> 'COURTESY'
+        GROUP BY 1, 2, 3, 4`,
+    ]);
+    return {
+      eventId,
+      zones: offers.map((o) => ({
+        offerId: o.id,
+        name: o.name || o.zone,
+        price: money(o.basePrice),
+        capacity: o.totalQuantity,
+      })),
+      cells: rows
+        .filter((r) => r.day instanceof Date)
+        .map((r) => ({
+          offerId: r.offerId,
+          day: r.day.toISOString().slice(0, 10),
+          channel: r.channel,
+          buyerType: r.buyerType ?? 'General',
+          tickets: Number(r.tickets),
+          revenue: money(Number(r.revenue)),
+          orders: Number(r.orders),
+        })),
+    };
+  }
+
   /** Ventas por orden, sin cargo por servicio ni comisión (es lo que el promotor puede bajar). */
   async salesCsv(actor: PortalActor, eventId: string): Promise<string> {
     await this.eventFor(actor, eventId);
