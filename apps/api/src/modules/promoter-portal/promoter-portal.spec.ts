@@ -25,6 +25,7 @@ describe('Promotor por evento · guardia', () => {
     expect(guard.canActivate(ctx(PromoterPortalController, 'events', 'PROMOTER'))).toBe(true);
     expect(guard.canActivate(ctx(PromoterPortalController, 'summary', 'PROMOTER'))).toBe(true);
     expect(guard.canActivate(ctx(PromoterPortalController, 'salesCsv', 'PROMOTER'))).toBe(true);
+    expect(guard.canActivate(ctx(PromoterPortalController, 'buyerTypes', 'PROMOTER'))).toBe(true);
   });
 
   it('el promotor ya no entra a rutas del admin aunque las listen para PROMOTER', () => {
@@ -105,6 +106,32 @@ describe('Promotor por evento · servicio', () => {
     const svc = new PromoterPortalService(prismaMock(null) as never, audit as never);
     await expect(
       svc.summary({ sub: 'u1', role: 'PROMOTER', organizationId: 'org1' }, 'ev1')
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('ventas por tipo de comprador: General primero, cortesías fuera y 404 sin acceso', async () => {
+    const m = prismaMock({ revokedAt: null });
+    m.orderItem.groupBy.mockResolvedValue([
+      { buyerTypeName: null, offerId: 'o1', _sum: { quantity: 3, subtotal: 3000 } },
+      { buyerTypeName: 'Niño', offerId: 'o1', _sum: { quantity: 1, subtotal: 500 } },
+    ]);
+    const svc = new PromoterPortalService(m as never, audit as never);
+    const res = await svc.buyerTypes(
+      { sub: 'u1', role: 'PROMOTER', organizationId: 'org1' },
+      'ev1'
+    );
+    expect(res.totalTickets).toBe(4);
+    expect(res.totalRevenue).toBe(3500);
+    expect(res.types.map((t) => [t.type, t.tickets, t.share])).toEqual([
+      ['General', 3, 75],
+      ['Niño', 1, 25],
+    ]);
+    expect(res.types[1].zones).toEqual([{ zone: 'Platea', tickets: 1, revenue: 500 }]);
+    expect(m.orderItem.groupBy.mock.calls[0][0].where.order.channel).toEqual({ not: 'COURTESY' });
+
+    const sinAcceso = new PromoterPortalService(prismaMock(null) as never, audit as never);
+    await expect(
+      sinAcceso.buyerTypes({ sub: 'u1', role: 'PROMOTER', organizationId: 'org1' }, 'ev1')
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 

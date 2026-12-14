@@ -42,6 +42,15 @@ export class PromoterPortalController {
     return this.portal.summary(req.user, eventId);
   }
 
+  @Get('events/:eventId/buyer-types')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({
+    summary: 'Boletos e importe por tipo de comprador (General, Niño, INAPAM…) y zona',
+  })
+  buyerTypes(@Request() req: Req, @Param('eventId') eventId: string) {
+    return this.portal.buyerTypes(req.user, eventId);
+  }
+
   @Get('events/:eventId/sales.csv')
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
   @ApiOperation({ summary: 'Ventas por orden en CSV (sin cargo por servicio ni comisión)' })

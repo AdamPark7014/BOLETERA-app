@@ -250,6 +250,59 @@ export class PromoterPortalService {
     };
   }
 
+  /**
+   * Ventas por tipo de comprador (General, Niño, INAPAM…) y por zona, con lo pagado por boletos.
+   * Sin cargo por servicio ni comisión: el promotor también lo ve. Cortesías fuera (no son venta).
+   */
+  async buyerTypes(actor: PortalActor, eventId: string) {
+    await this.eventFor(actor, eventId);
+    const groups = await this.prisma.orderItem.groupBy({
+      by: ['buyerTypeName', 'offerId'],
+      where: { order: { ...PAID, eventId } },
+      _sum: { quantity: true, subtotal: true },
+    });
+    const offerIds = [...new Set(groups.map((g) => g.offerId))];
+    const offers = offerIds.length
+      ? await this.prisma.offer.findMany({
+          where: { id: { in: offerIds } },
+          select: { id: true, name: true, zone: true },
+        })
+      : [];
+    const zoneName = new Map(offers.map((o) => [o.id, o.name || o.zone]));
+
+    type Row = {
+      type: string;
+      tickets: number;
+      revenue: number;
+      zones: { zone: string; tickets: number; revenue: number }[];
+    };
+    const byType = new Map<string, Row>();
+    let totalTickets = 0;
+    let totalRevenue = 0;
+    for (const g of groups) {
+      const type = g.buyerTypeName?.trim() || 'General';
+      const tickets = Number(g._sum.quantity ?? 0);
+      const revenue = money(g._sum.subtotal);
+      const row = byType.get(type) ?? { type, tickets: 0, revenue: 0, zones: [] };
+      row.tickets += tickets;
+      row.revenue = money(row.revenue + revenue);
+      row.zones.push({ zone: zoneName.get(g.offerId) ?? 'Zona', tickets, revenue });
+      byType.set(type, row);
+      totalTickets += tickets;
+      totalRevenue = money(totalRevenue + revenue);
+    }
+    const types = [...byType.values()]
+      .map((r) => ({
+        ...r,
+        share: totalTickets ? Math.round((r.tickets / totalTickets) * 1000) / 10 : 0,
+        zones: r.zones.sort((a, b) => b.tickets - a.tickets),
+      }))
+      .sort((a, b) =>
+        a.type === 'General' ? -1 : b.type === 'General' ? 1 : b.tickets - a.tickets
+      );
+    return { eventId, totalTickets, totalRevenue, types };
+  }
+
   /** Ventas por orden, sin cargo por servicio ni comisión (es lo que el promotor puede bajar). */
   async salesCsv(actor: PortalActor, eventId: string): Promise<string> {
     await this.eventFor(actor, eventId);
