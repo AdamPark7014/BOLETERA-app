@@ -26,7 +26,7 @@ export function MoneyTabs({
   const tabs = TABS.filter((tab) => tab.id === current || hasCapability(session.role, tab.cap));
   if (tabs.length < 2) return null;
   return (
-    <nav className={styles.tabs} aria-label="Reglas de dinero">
+    <nav className={`${styles.tabs} ${styles.tabsDesktop}`} aria-label="Reglas de dinero">
       {tabs.map((tab) => (
         <Link
           key={tab.id}

@@ -2130,6 +2130,13 @@ button.tabOn {
   }
 }
 
+/* Pestañas propias de una pantalla que ya repiten las del módulo: en teléfono las pone el marco (.subTabs). */
+.tabsDesktop {
+  @media (max-width: 900px) {
+    display: none;
+  }
+}
+
 .subTabs {
   display: none;
 }
