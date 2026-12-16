@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BlackTicketRoot, BrandLogo } from '@boletera/ui';
 import { SalesMatrix } from '@/components/event-numbers/SalesMatrix';
+import { Statement } from '@/components/event-numbers/Statement';
 import {
   EventNumbers,
   formatEventDate,
@@ -30,7 +31,7 @@ const MODULES: { id: NumbersModule; label: string; short: string; hint: string }
   { id: 'ventas', label: 'Ventas', short: 'Ventas', hint: 'Por zona, canal y día' },
   { id: 'zonas', label: 'Zonas', short: 'Zonas', hint: 'Qué queda por vender' },
   { id: 'aforo', label: 'Aforo y entradas', short: 'Aforo', hint: 'Lleno y quién ya entró' },
-  { id: 'reportes', label: 'Reportes', short: 'Reportes', hint: 'Descargar ventas' },
+  { id: 'reportes', label: 'Reportes', short: 'Reportes', hint: 'Estado de cuenta y ventas' },
 ];
 
 export default function PromotorPage() {
@@ -268,6 +269,9 @@ function Portal() {
               />
               {moduleId === 'ventas' && token && eventId ? (
                 <SalesMatrix token={token} eventId={eventId} numbers={numbers} />
+              ) : null}
+              {moduleId === 'reportes' && token && eventId ? (
+                <Statement token={token} eventId={eventId} />
               ) : null}
             </>
           ) : !error ? (

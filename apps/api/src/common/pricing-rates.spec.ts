@@ -51,12 +51,19 @@ describe('tasas de la organización', () => {
     expect(next.taxRate).toBeUndefined();
   });
 
-  it('la fórmula sigue siendo base + cargo + IVA', () => {
+  // La fórmula cambió el 16-12-2026: el IVA va sobre el cargo, no sobre un boleto exento (LIVA art. 15-XIII).
+  it('la fórmula es base + cargo + IVA del cargo, con el mínimo y el máximo de plataforma', () => {
     const row = priceBreakdown(1000, { serviceFeeRate: 0.12, taxRate: 0.16 });
-    expect(row).toEqual({ base: 1000, fees: 120, taxes: 160, total: 1280 });
-    const env = priceBreakdown(1000);
-    expect(env.fees).toBe(Math.round(1000 * SERVICE_FEE_RATE * 100) / 100);
-    expect(env.taxes).toBe(Math.round(1000 * TAX_RATE * 100) / 100);
-    expect(env.total).toBe(env.base + env.fees + env.taxes);
+    expect(row).toMatchObject({ base: 1000, fees: 120, taxes: 19.2, total: 1139.2 });
+    expect(priceBreakdown(500)).toMatchObject({ base: 500, fees: 50, taxes: 8, total: 558 });
+    expect(priceBreakdown(5000).fees).toBe(250);
+  });
+
+  it('una organización sin tasas guardadas no cambia los defaults de plataforma', () => {
+    expect(priceBreakdown(500, ratesFromSettings({})).total).toBe(558);
+  });
+
+  it('taquilla no cobra cargo al comprador', () => {
+    expect(priceBreakdown(500, undefined, { channel: 'TAQUILLA' }).total).toBe(500);
   });
 });

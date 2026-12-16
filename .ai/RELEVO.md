@@ -1,10 +1,22 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-12-14
+- **Fecha:** 2026-12-16
 - **Rama:** main
-- **Tarea:** iOS ronda 3 del capataz: barra de pestañas en su renglón, BLOQUEO y GRAVE de iOS y capturas r3 (454 PNG en `datos/capataz/boletera-app/2026-12-13-r3-ios`). Últimas pruebas `ios-build.yml` 49214545282: 1199, 0 fallas. Bitácora en `BITACORA.md`.
+- **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Detalle y pendientes en `BITACORA.md` (16-12 01:15).
 
+
+## Turno 16-12 01:15 (México) · claude-code · motor de conceptos de cobro
+
+- Código: `common/charges/*` (tipos, valores por omisión, `computeCharges`, herencia, reembolsos, reventa, congelado de
+  líneas, `ChargeRulesService` con caché de 30 s, `EventStatementService`); `pricing-rates.ts` (`chargesFor`,
+  `priceBreakdown` sin campos internos); `pricing.service`, `orders.service`, discovery, inventory, Profeco y reventa
+  pasan canal, forma de pago, MSI y oferta; endpoints `pricing/charge-rules*`, `pricing/events/:id/fiscal|statement`,
+  `promoter/events/:id/statement(.csv)`.
+- Admin: `dinero/_ticket/ConceptosSection.tsx`, `charges.ts`, `conceptos.module.scss`; `components/event-numbers/Statement.tsx`.
+- Para probar en local sin tocar los servidores de otras sesiones: `NEXT_DIST_DIR` en `apps/admin/next.config.ts`
+  permite una segunda copia del admin; la API se compila a una carpeta aparte con `tsc -p tsconfig.build.json --outDir`.
+- Ojo: la API carga `.env` con override; para otra copia hay que precargar dotenv sin override.
 
 ## Turno 14-12 17:05 (México) · claude-code · web: promotor Ventas cruzadas, selector de evento, textos largos del admin
 

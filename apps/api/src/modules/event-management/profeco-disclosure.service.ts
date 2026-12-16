@@ -1,6 +1,13 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { createHash } from 'crypto';
 import { priceBreakdown, ratesFromSettings } from '../../common/pricing-rates';
+import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { RedisService } from '../../common/redis.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -144,7 +151,8 @@ export class ProfecoDisclosureService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService
+    private readonly redis: RedisService,
+    @Optional() private readonly chargeRules?: ChargeRulesService
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -169,7 +177,8 @@ export class ProfecoDisclosureService {
       },
     });
     if (!event) throw new NotFoundException(`Evento ${eventId} no encontrado`);
-    const rates = ratesFromSettings(event.organization.settings);
+    let rates = ratesFromSettings(event.organization.settings);
+    if (this.chargeRules) rates = await this.chargeRules.enrich(rates, event);
 
     // Una sección puede tener varias ofertas (early bird, general...). Para el
     // público la sección es una sola, así que se agregan: los asientos suman y
@@ -493,11 +502,17 @@ export class ProfecoDisclosureService {
       }),
       this.prisma.event.findUnique({
         where: { id: eventId },
-        select: { organization: { select: { settings: true } } },
+        select: {
+          id: true,
+          organizationId: true,
+          ticketVatTreatment: true,
+          organization: { select: { settings: true } },
+        },
       }),
     ]);
     if (!offers.length) throw new NotFoundException(`Evento ${eventId} sin inventario`);
-    const rates = ratesFromSettings(event?.organization.settings);
+    let rates = ratesFromSettings(event?.organization.settings);
+    if (this.chargeRules && event) rates = await this.chargeRules.enrich(rates, event);
 
     const byZone = new Map<
       string,

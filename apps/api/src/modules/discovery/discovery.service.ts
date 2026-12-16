@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { allInPrice, priceBreakdown, ratesFromSettings } from '../../common/pricing-rates';
 import { EventCategory, EventStatus, Prisma } from '@prisma/client';
 import { isPublicCatalogEvent, publicCatalogEventWhere } from '../../common/event-visibility';
 import { PrismaService } from '../prisma/prisma.service';
+import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { CATALOG_TTL_SECONDS, ReadCacheService } from '../../common/read-cache.service';
 import { createHash } from 'node:crypto';
 import { publicEventPolicies, publicVenue } from './public-event';
@@ -31,7 +32,8 @@ type ListParams = {
 export class DiscoveryService {
   constructor(
     private prisma: PrismaService,
-    private readCache: ReadCacheService
+    private readCache: ReadCacheService,
+    @Optional() private chargeRules?: ChargeRulesService
   ) {}
 
   private whenRange(when?: string): { gte?: Date; lte?: Date } | undefined {
@@ -142,46 +144,49 @@ export class DiscoveryService {
         .slice(0, take);
     }
 
-    return events.map((e) => {
-      const prices = e.offers.map((o) => Number(o.basePrice)).filter((n) => !Number.isNaN(n));
-      const minPrice = prices.length ? Math.min(...prices) : 0;
-      const rates = ratesFromSettings(e.organization.settings);
-      return {
-        id: e.id,
-        slug: e.slug,
-        title: e.title,
-        description: e.description,
-        image: e.image,
-        bannerImage: e.bannerImage,
-        posterAspect: (e.metadata as { posterAspect?: string } | null)?.posterAspect ?? undefined,
-        startsAt: e.startsAt,
-        endsAt: e.endsAt,
-        status: e.status,
-        category: e.category,
-        genre: e.genre,
-        currency: e.currency ?? 'MXN',
-        /** @deprecated Precio base sin cargos. No mostrarlo como «desde». */
-        minPrice,
-        /** Precio final al comprador: es el que debe anunciarse. */
-        minPriceAllIn: allInPrice(minPrice, rates),
-        minPriceBreakdown: priceBreakdown(minPrice, rates),
-        maxPrice: e.maxPrice != null ? Number(e.maxPrice) : null,
-        venue: e.venue,
-        organization: { name: e.organization.name, slug: e.organization.slug },
-        offerCount: e.offers.length,
-        offers: e.offers.map((o) => ({
-          id: o.id,
-          name: o.name,
-          zone: o.zone,
-          basePrice: o.basePrice,
-          /** Lo que se paga por esta zona, cargos e IVA incluidos. */
-          allInPrice: allInPrice(Number(o.basePrice), rates),
-          priceBreakdown: priceBreakdown(Number(o.basePrice), rates),
-          remainingQuantity: o.remainingQuantity,
-          isAvailable: o.isAvailable,
-        })),
-      };
-    });
+    return Promise.all(
+      events.map(async (e) => {
+        const prices = e.offers.map((o) => Number(o.basePrice)).filter((n) => !Number.isNaN(n));
+        const minPrice = prices.length ? Math.min(...prices) : 0;
+        let rates = ratesFromSettings(e.organization.settings);
+        if (this.chargeRules) rates = await this.chargeRules.enrich(rates, e);
+        return {
+          id: e.id,
+          slug: e.slug,
+          title: e.title,
+          description: e.description,
+          image: e.image,
+          bannerImage: e.bannerImage,
+          posterAspect: (e.metadata as { posterAspect?: string } | null)?.posterAspect ?? undefined,
+          startsAt: e.startsAt,
+          endsAt: e.endsAt,
+          status: e.status,
+          category: e.category,
+          genre: e.genre,
+          currency: e.currency ?? 'MXN',
+          /** @deprecated Precio base sin cargos. No mostrarlo como «desde». */
+          minPrice,
+          /** Precio final al comprador: es el que debe anunciarse. */
+          minPriceAllIn: allInPrice(minPrice, rates),
+          minPriceBreakdown: priceBreakdown(minPrice, rates),
+          maxPrice: e.maxPrice != null ? Number(e.maxPrice) : null,
+          venue: e.venue,
+          organization: { name: e.organization.name, slug: e.organization.slug },
+          offerCount: e.offers.length,
+          offers: e.offers.map((o) => ({
+            id: o.id,
+            name: o.name,
+            zone: o.zone,
+            basePrice: o.basePrice,
+            /** Lo que se paga por esta zona, cargos e IVA incluidos. */
+            allInPrice: allInPrice(Number(o.basePrice), rates, { offerId: o.id }),
+            priceBreakdown: priceBreakdown(Number(o.basePrice), rates, { offerId: o.id }),
+            remainingQuantity: o.remainingQuantity,
+            isAvailable: o.isAvailable,
+          })),
+        };
+      })
+    );
   }
 
   async getBySlug(slug: string, orgId: string) {
@@ -235,7 +240,8 @@ export class DiscoveryService {
       .map((o) => Number(o.basePrice))
       .filter((n) => Number.isFinite(n) && n > 0);
     const cheapest = offerPrices.length ? Math.min(...offerPrices) : 0;
-    const rates = ratesFromSettings(event.organization.settings);
+    let rates = ratesFromSettings(event.organization.settings);
+    if (this.chargeRules) rates = await this.chargeRules.enrich(rates, event);
     const { normalizeWhatsapp } = await import('@boletera/shared');
     const siteContent = event.organization.tenantTheme?.siteContent as
       | { supportWhatsapp?: unknown }
@@ -311,8 +317,8 @@ export class DiscoveryService {
         startDate: o.startDate,
         endDate: o.endDate,
         isAvailable: o.isAvailable,
-        allInPrice: allInPrice(Number(o.basePrice), rates),
-        priceBreakdown: priceBreakdown(Number(o.basePrice), rates),
+        allInPrice: allInPrice(Number(o.basePrice), rates, { offerId: o.id }),
+        priceBreakdown: priceBreakdown(Number(o.basePrice), rates, { offerId: o.id }),
         /** Precio final por tipo de comprador en esta zona (mismo redondeo que la orden). */
         buyerTypePrices: event.buyerTypes
           .filter((t) => buyerTypeAppliesTo(t, o.id))
@@ -320,7 +326,9 @@ export class DiscoveryService {
             buyerTypeId: t.id,
             name: t.name,
             discountPercent: t.discountPercent,
-            allInPrice: buyerTypeAllInPrice(Number(o.basePrice), rates, t.discountPercent),
+            allInPrice: buyerTypeAllInPrice(Number(o.basePrice), rates, t.discountPercent, {
+              offerId: o.id,
+            }),
           })),
       })),
     };

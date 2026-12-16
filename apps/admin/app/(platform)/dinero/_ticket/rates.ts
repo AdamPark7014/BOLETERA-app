@@ -22,19 +22,6 @@ export type PricingRates = {
   example: PriceExample;
 };
 
-/** Misma fórmula que el API: base + cargo + IVA, redondeada a centavos. */
-export function exampleFromRates(
-  base: number,
-  serviceFeeRate: number,
-  taxRate: number
-): PriceExample {
-  const safeBase = Number.isFinite(base) && base > 0 ? base : 0;
-  const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
-  const fees = round2(safeBase * serviceFeeRate);
-  const taxes = round2(safeBase * taxRate);
-  return { base: round2(safeBase), fees, taxes, total: round2(safeBase + fees + taxes) };
-}
-
 export type ResaleLimits = {
   minPercent: number;
   maxPercent: number;

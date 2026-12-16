@@ -1,3 +1,4 @@
+import { priceBreakdown } from './pricing-rates';
 import { BadRequestException } from '@nestjs/common';
 
 /**
@@ -72,16 +73,16 @@ export function buyerTypeUnitPrice(generalUnit: number, discountPercent: number)
  */
 export function buyerTypeAllInPrice(
   base: number,
-  rates: { serviceFeeRate: number; taxRate: number },
-  discountPercent: number
+  rates: Parameters<typeof priceBreakdown>[1],
+  discountPercent: number,
+  scope: Parameters<typeof priceBreakdown>[2] = {}
 ): number {
-  const s = roundMoney(base);
-  const f = roundMoney(s * rates.serviceFeeRate);
-  const t = roundMoney(s * rates.taxRate);
+  // Mismo desglose que la ficha (calculadora única) y el mismo descuento pieza por pieza que la orden.
+  const b = priceBreakdown(roundMoney(base), rates, scope);
   return roundMoney(
-    buyerTypeUnitPrice(s, discountPercent) +
-      buyerTypeUnitPrice(f, discountPercent) +
-      buyerTypeUnitPrice(t, discountPercent)
+    buyerTypeUnitPrice(b.base, discountPercent) +
+      buyerTypeUnitPrice(b.fees, discountPercent) +
+      buyerTypeUnitPrice(b.taxes, discountPercent)
   );
 }
 

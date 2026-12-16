@@ -7,7 +7,7 @@ import styles from '../../events/_ticket/frame.module.scss';
 
 const TABS: { id: string; label: string; href: string; cap: Capability }[] = [
   { id: 'comisiones', label: 'Comisiones', href: '/dinero/comisiones', cap: 'finance.view' },
-  { id: 'cargos', label: 'Cargos por servicio', href: '/dinero/cargos', cap: 'finance.view' },
+  { id: 'cargos', label: 'Conceptos de cobro', href: '/dinero/cargos', cap: 'finance.view' },
   { id: 'iva', label: 'IVA', href: '/dinero/iva', cap: 'finance.view' },
   { id: 'reembolsos', label: 'Reembolsos', href: '/dinero/reembolsos', cap: 'orders.refund' },
 ];

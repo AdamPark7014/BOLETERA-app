@@ -1,8 +1,17 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { AuditService } from '../../common/audit.service';
+import { ChargeRulesService } from '../../common/charges/charge-rules.service';
+import type { ChargeLine } from '../../common/charges/charge-types';
 import {
+  chargesFor,
   mergeRateSettings,
   priceBreakdown,
   ratesFromSettings,
@@ -22,6 +31,10 @@ interface PricingContext {
   promotionCode?: string;
   /** Cortesía: no meter la lealtad en el mismo lugar del código. */
   skipLoyalty?: boolean;
+  /** Canal de la venta: en taquilla el comprador no paga cargo por servicio (regla por canal). */
+  channel?: string;
+  paymentMethod?: string;
+  installments?: number;
 }
 
 export interface PricingResult {
@@ -33,6 +46,8 @@ export interface PricingResult {
   fees: Decimal;
   taxes: Decimal;
   total: Decimal;
+  /** Desglose por concepto de la calculadora única (boleto, cargos, quién paga, IVA). */
+  lines?: ChargeLine[];
   breakdown: {
     reason: string;
     appliedRules: string[];
@@ -55,7 +70,8 @@ export class PricingService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
-    private campaigns: CampaignExecutionService
+    private campaigns: CampaignExecutionService,
+    @Optional() private chargeRules?: ChargeRulesService
   ) {}
 
   /** Tasas efectivas de la organización. Sin fila, las del entorno. */
@@ -208,15 +224,26 @@ export class PricingService {
       }
     }
 
-    // 6. Calculate final prices
-    const adjustedPrice = new Decimal(basePrice * dynamicMultiplier);
-    const subtotal = new Decimal(gross - discountAmount);
-    // Tasa guardada en la organización; si no hay, la del entorno.
-    // La fórmula no cambia: base + cargo + IVA. Es la misma del precio anunciado.
-    const rates = ratesFromSettings(event.organization.settings);
-    const fees = subtotal.mul(rates.serviceFeeRate);
-    const taxes = subtotal.mul(rates.taxRate);
-    const total = subtotal.plus(fees).plus(taxes);
+    // 6. Precio final con la calculadora única de cobros (common/charges): la misma del catálogo y la ficha.
+    // Descuento solo sobre el boleto; cargo por servicio con mínimo y máximo; IVA sobre el cargo y, si el evento
+    // es gravado, sobre el boleto. El canal decide (taquilla sin cargo al comprador).
+    const unitAdjusted = basePrice * dynamicMultiplier;
+    const adjustedPrice = new Decimal(unitAdjusted);
+    let rates = ratesFromSettings(event.organization.settings);
+    if (this.chargeRules) rates = await this.chargeRules.enrich(rates, event);
+    const charges = chargesFor(unitAdjusted, rates, {
+      offerId: offer.id,
+      channel: ctx.channel ?? 'WEB',
+      paymentMethod: ctx.paymentMethod,
+      installments: ctx.installments,
+      quantity: ctx.quantity,
+      discount: discountAmount,
+      at: now,
+    });
+    const subtotal = new Decimal(charges.subtotal);
+    const fees = new Decimal(charges.fees);
+    const taxes = new Decimal(charges.taxes);
+    const total = new Decimal(charges.total);
 
     this.logger.log(
       `Price calculated for event ${ctx.eventId}: ${total.toFixed(2)} (multiplier: ${dynamicMultiplier.toFixed(2)})`
@@ -231,6 +258,7 @@ export class PricingService {
       fees,
       taxes,
       total,
+      lines: charges.lines,
       breakdown: {
         reason: 'Dynamic pricing applied',
         appliedRules,

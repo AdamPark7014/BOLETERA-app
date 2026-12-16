@@ -73,6 +73,27 @@ export class PromoterPortalController {
     res?.setHeader('Content-Disposition', 'attachment; filename="ventas.csv"');
     return '﻿' + csv;
   }
+
+  @Get('events/:eventId/statement')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Estado de cuenta del evento, línea por línea, con reserva y neto' })
+  statement(@Request() req: Req, @Param('eventId') eventId: string) {
+    return this.portal.statement(req.user, eventId);
+  }
+
+  @Get('events/:eventId/statement.csv')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Estado de cuenta en CSV' })
+  async statementCsv(
+    @Request() req: Req,
+    @Param('eventId') eventId: string,
+    @Res({ passthrough: true }) res?: { setHeader: (k: string, v: string) => void }
+  ) {
+    const csv = await this.portal.statementCsv(req.user, eventId);
+    res?.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res?.setHeader('Content-Disposition', 'attachment; filename="estado-de-cuenta.csv"');
+    return csv;
+  }
 }
 
 /** Alta de promotores desde el evento: solo el equipo de la boletera. */

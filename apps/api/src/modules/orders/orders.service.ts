@@ -40,6 +40,8 @@ import { isWebLikeChannel } from '../../common/sales-channel';
 import { isKnownAffiliateRef, normalizeAffiliateRef } from '../../common/affiliate-ref';
 import { isDeferredMethod, paymentDeadline } from '../../common/payment-window';
 import { resolveInstallments } from '../../common/msi';
+import { freezeChargeLines } from '../../common/charges/freeze-lines';
+import type { ChargeLine } from '../../common/charges/charge-types';
 
 import {
   allocateBuyerTypes,
@@ -335,6 +337,8 @@ export class OrdersService {
     let totalAmount = 0;
     let discountAmount = 0;
     const appliedRules: unknown[] = [];
+    // Cotización congelada por concepto (common/charges). Se guarda en la orden y es lo que se factura y reembolsa.
+    const chargeLines: ChargeLine[] = [];
     let appliedPromotionCode = dto.promotionCode?.trim() || undefined;
     if (!appliedPromotionCode && !compRequested) {
       appliedPromotionCode = (await this.campaigns.loyaltyChargeCode(dto.eventId)) ?? undefined;
@@ -354,7 +358,11 @@ export class OrdersService {
         quantity: group.holds.length,
         promotionCode: appliedPromotionCode,
         skipLoyalty: compRequested,
+        channel,
+        paymentMethod: dto.paymentMethod?.toUpperCase(),
+        installments: dto.installments,
       });
+      chargeLines.push(...(pricingResult.lines ?? []));
       // ENCARGO08_QUOTED_CAP: PROFECO — el total no sube tras apartar.
       // Si el hold trae cotización, es tope; si el dinámico bajó, se cobra lo menor.
       const quotedParts = group.holds.reduce(
@@ -451,6 +459,7 @@ export class OrdersService {
       taxAmount = 0;
       totalAmount = 0;
     }
+    const frozenLines = freezeChargeLines(chargeLines, totalAmount, isComp);
 
     // 72 bits de aleatoriedad: `Date.now()` era monótono (adivinable) y además
     // colisionaba contra el índice único en picos de venta (F1-28 / F2-01).
@@ -592,6 +601,7 @@ export class OrdersService {
               accessTokenAt: new Date(),
               ...(clientSaleId ? { clientSaleId } : {}),
               ...(Object.keys(posOps).length ? ({ posOps } as Record<string, unknown>) : {}),
+              chargeLines: frozenLines as unknown as Prisma.InputJsonValue,
               // Una partida por zona y tipo de comprador. El nombre y la nota del tipo se copian:
               // el boleto vendido conserva lo que se vendió aunque el tipo cambie después.
               items: {

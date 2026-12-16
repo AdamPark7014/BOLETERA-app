@@ -3,6 +3,33 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 16-12-2026, 01:15 (México) · claude-code · motor de conceptos de cobro: un solo cálculo de punta a punta
+
+- Pedido de Adam (16-12): «los conceptos y adecuaciones tienes que generarlos tú con un deep research y una comparativa
+  con otras boleteras». La investigación está en `docs/CONCEPTOS-DE-COBRO.md` (Ticketmaster, Superboletos, eticket,
+  Boletia, Eventbrite, DICE, AXS, Universe, Shotgun) y el alcance en `docs/ENCARGO-MOTOR-DE-COBRO.md`. Ya sin Cursor.
+- Qué cambió: calculadora pura única `apps/api/src/common/charges/compute-charges.ts` con herencia de reglas
+  (canal > forma de pago > MSI > oferta > evento > organización > plataforma). La usan catálogo, ficha, apartado,
+  orden (web, app y taquilla), aviso Profeco y reventa. Fórmula vieja base + 10 % + 16 %·base ($630) reemplazada:
+  boleto exento (LIVA 15-XIII), IVA solo sobre el cargo: **$500 ⇒ $558**; taquilla sin cargo ($500). La orden guarda
+  su cotización congelada (`Order.chargeLines`). Reventa tope 100 % del precio (antes 120 %).
+- Admin: Dinero → «Conceptos de cobro» (lista por grupo con origen de cada valor, editor en hoja lateral con vista de
+  $150/$500/$1,500/$5,000, «Volver a lo heredado», simulador). Portal del promotor → Reportes: estado de cuenta con
+  comisión, reembolsos, contracargos, reserva 5 % a 90 días, neto y CSV.
+- Base: migración aditiva `20261216110000_charge_rules` aplicada solo a la base local `blackticket_demo`. Nada a
+  producción. Los valores de plataforma viven en código (`charge-defaults.ts`); no se sembraron filas.
+- Verificado en real (API de prueba en :4010 y admin en :3011, apagados al cerrar): ficha Jazz $380 ⇒ $424.08;
+  orden web con regla de organización 8 % $415.26 con líneas congeladas; orden de taquilla $380 sin cargo; estado de
+  cuenta neto $306.85 (CSV igual). La regla de prueba de 8 % quedó desactivada: la demo vuelve a $558. Capturas en
+  `C:\dev\datos\proyectos-claude\black-ticket\capturas-2026-12-16\` (360, 390, 844, 1366, 1536 y 2560 px).
+- Pruebas: API 766/766 (20 nuevas del motor), worker 132, payments 31, crypto 33, shared 25; tipos del admin 0. Lint
+  y tipos de la API fallan solo en archivos sin commitear de la sesión de automatización (banorte prefer-const,
+  `notification.service.outbox.spec.ts`), no en los de este encargo.
+- Pendiente: decisiones de Adam (comisión del promotor 15 % sobre boleto además del cargo al comprador, ¿se queda?;
+  montos por omisión); contadora (IVA de boleto y cargo, retenciones, ISEP); paridad Android/iOS (las apps leen el
+  total de la API, falta mostrar el desglose); el menú del admin aún dice «Cargos por servicio» (archivo de otra
+  sesión); migrar la base `boletera`; el cliente Prisma generado no se commiteó (lo regenera `postinstall` y CI).
+
 ## 14-12-2026, 13:45 (México) · claude-code · iOS ronda 3 del capataz: barra de pestañas, BLOQUEO y GRAVE de iOS y capturas r3
 
 - Encargo (coordinador, a partir de la revisión del capataz, ronda 2 de iOS): cerrar todos los BLOQUEO y GRAVE de

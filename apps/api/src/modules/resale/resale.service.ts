@@ -18,6 +18,9 @@ import {
   maxPercentFromSettings,
 } from '../../common/resale-limits';
 import { WaitlistService } from '../waitlist/waitlist.service';
+import { ChargeRulesService } from '../../common/charges/charge-rules.service';
+import { resolveChargeRules } from '../../common/charges/compute-charges';
+import { resaleSellerFee } from '../../common/charges/resale-cap';
 
 @Injectable()
 export class ResaleService {
@@ -30,7 +33,8 @@ export class ResaleService {
 
   constructor(
     private prisma: PrismaService,
-    @Optional() private waitlist?: WaitlistService
+    @Optional() private waitlist?: WaitlistService,
+    @Optional() private chargeRules?: ChargeRulesService
   ) {}
 
   /**
@@ -119,6 +123,7 @@ export class ResaleService {
       offer: { id?: string; basePrice: unknown; currency?: string };
       event: {
         id: string;
+        organizationId?: string;
         allowResale: boolean;
         organization: { resaleCommission: number | null; settings: unknown };
       };
@@ -156,8 +161,24 @@ export class ResaleService {
       );
     }
 
-    const feeRate = this.listingFeeRate(ticket.event.organization.resaleCommission);
-    const fee = new Decimal(data.askingPrice * feeRate);
+    // Comisión al vendedor: regla RESALE_SELLER_FEE (5 % con tope de $100 por omisión; common/charges). Solo una
+    // tasa de reventa distinta de la vieja de fábrica (8 %) guardada en la organización la sustituye.
+    const rules = resolveChargeRules(
+      this.chargeRules
+        ? await this.chargeRules.rulesFor(ticket.event.organizationId ?? null, ticket.event.id)
+        : [],
+      { organizationId: ticket.event.organizationId, eventId: ticket.event.id }
+    );
+    const orgRate = ticket.event.organization.resaleCommission;
+    const legacyRate =
+      orgRate != null && Math.abs(orgRate - DEFAULT_RESALE_FEE_PERCENT) > 1e-9
+        ? this.listingFeeRate(orgRate)
+        : null;
+    const fee = new Decimal(
+      legacyRate != null
+        ? Math.round(data.askingPrice * legacyRate * 100) / 100
+        : resaleSellerFee(data.askingPrice, rules)
+    );
     const listing = await this.prisma.resaleListing.create({
       data: {
         ticketId: ticket.id,

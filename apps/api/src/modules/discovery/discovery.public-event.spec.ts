@@ -207,11 +207,12 @@ describe('DiscoveryService.getBySlug · ficha pública', () => {
       { name: 'Banda Uno', slug: 'banda-uno', image: null, genre: 'Banda', role: 'HEADLINER' },
     ]);
     const [platea] = body.offers;
-    // Precio general 1000 + cargo 10 % + IVA 16 % = 1260; Niño −50 % = 630.
-    expect(platea.allInPrice).toBe(1260);
+    // Desde 16-12-2026 el IVA va sobre el cargo, no sobre el boleto exento:
+    // 1000 + cargo 100 + IVA del cargo 16 = 1116; Niño −50 % = 558.
+    expect(platea.allInPrice).toBe(1116);
     // «Prensa» solo aplica a otra zona: no aparece en Platea.
     expect(platea.buyerTypePrices).toEqual([
-      { buyerTypeId: 't-nino', name: 'Niño', discountPercent: 50, allInPrice: 630 },
+      { buyerTypeId: 't-nino', name: 'Niño', discountPercent: 50, allInPrice: 558 },
     ]);
   });
 });

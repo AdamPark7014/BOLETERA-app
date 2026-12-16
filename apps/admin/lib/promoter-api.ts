@@ -133,6 +133,44 @@ export function downloadSalesCsv(token: string, eventId: string) {
   );
 }
 
+export type StatementRow = {
+  key: string;
+  label: string;
+  amount: number;
+  vat?: number;
+  count?: number;
+  info?: boolean;
+  detail?: string;
+};
+
+export type EventStatement = {
+  eventId: string;
+  eventTitle: string;
+  currency: string;
+  zones: { zone: string; channel: string; tickets: number; amount: number }[];
+  rows: StatementRow[];
+  courtesies: number;
+  ticketsSold: number;
+  gross: number;
+  net: number;
+  reserve: { amount: number; releaseAt: string };
+};
+
+export function getStatement(token: string, eventId: string) {
+  return adminApi<EventStatement>(
+    `/promoter/events/${encodeURIComponent(eventId)}/statement`,
+    token
+  );
+}
+
+export function downloadStatementCsv(token: string, eventId: string) {
+  return adminDownload(
+    `/promoter/events/${encodeURIComponent(eventId)}/statement.csv`,
+    token,
+    'estado-de-cuenta.csv'
+  );
+}
+
 export function listEventPromoters(token: string, eventId: string) {
   return adminApi<EventPromoter[]>(`/events/${encodeURIComponent(eventId)}/promoters`, token);
 }

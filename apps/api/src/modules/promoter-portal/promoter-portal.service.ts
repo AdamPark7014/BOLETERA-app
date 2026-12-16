@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Optional,
   NotFoundException,
 } from '@nestjs/common';
 import { OrderStatus, Prisma, SalesChannel, TicketStatus } from '@prisma/client';
@@ -10,6 +11,7 @@ import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
+import { EventStatementService, statementCsv } from '../../common/charges/event-statement.service';
 
 /** Quien pide: lo que deja JwtStrategy en `req.user`. */
 export type PortalActor = { sub: string; role: string; organizationId?: string | null };
@@ -43,7 +45,8 @@ export function generatePassword(length = 12): string {
 export class PromoterPortalService {
   constructor(
     private prisma: PrismaService,
-    private audit: AuditService
+    private audit: AuditService,
+    @Optional() private statements?: EventStatementService
   ) {}
 
   private isPromoter(actor: PortalActor) {
@@ -78,6 +81,26 @@ export class PromoterPortalService {
       throw new NotFoundException('Evento no encontrado');
     }
     return event;
+  }
+
+  /**
+   * Estado de cuenta del evento línea por línea (conceptos de cobro, 16-12-2026). El promotor ve lo que le toca y lo
+   * que se le descuenta; el desglose de cargos que se queda la plataforma es solo para el equipo de la boletera.
+   */
+  async statement(actor: PortalActor, eventId: string) {
+    const event = await this.eventFor(actor, eventId);
+    if (!this.statements) throw new NotFoundException('Estado de cuenta no disponible');
+    const s = await this.statements.build(event.id);
+    if (!this.isPromoter(actor)) return s;
+    return {
+      ...s,
+      fees: [],
+      rows: s.rows.filter((r) => !r.key.startsWith('FEE_')),
+    };
+  }
+
+  async statementCsv(actor: PortalActor, eventId: string) {
+    return statementCsv((await this.statement(actor, eventId)) as never);
   }
 
   async listEvents(actor: PortalActor) {

@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { MessageEvent } from '@nestjs/common';
@@ -19,6 +20,7 @@ import { ChannelQuotaService } from '../channel-management/channel-quota.service
 import { PrismaService } from '../prisma/prisma.service';
 import { WaitlistService } from '../waitlist/waitlist.service';
 import { priceBreakdown, ratesFromSettings } from '../../common/pricing-rates';
+import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { pickBestSeats, stageFocalPoint, type StageFocus } from './best-seats';
 
 const HOLD_TTL_WEB_SECONDS = 900;
@@ -176,7 +178,8 @@ export class InventoryService {
     private readCache: ReadCacheService,
     private quotas: ChannelQuotaService,
     private waitlist: WaitlistService,
-    private saleWindow: SaleWindowService
+    private saleWindow: SaleWindowService,
+    @Optional() private chargeRules?: ChargeRulesService
   ) {}
 
   /** Plazo del canal cuando `holdExpiration` está vacío. */
@@ -603,7 +606,8 @@ export class InventoryService {
       include: { organization: { select: { settings: true } } },
     });
     if (!event) return;
-    const rates = ratesFromSettings(event.organization?.settings);
+    let rates = ratesFromSettings(event.organization?.settings);
+    if (this.chargeRules) rates = await this.chargeRules.enrich(rates, event);
     const offerIds = [...new Set(holds.map((h) => h.offerId).filter(Boolean))] as string[];
     const offers = await this.prisma.offer.findMany({
       where: { id: { in: offerIds } },
@@ -615,7 +619,7 @@ export class InventoryService {
         if (!hold.offerId) return;
         const base = byOffer.get(hold.offerId);
         if (base == null) return;
-        const b = priceBreakdown(base, rates);
+        const b = priceBreakdown(base, rates, { offerId: hold.offerId });
         await this.prisma.seatHold.update({
           where: { id: hold.id },
           data: {

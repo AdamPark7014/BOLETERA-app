@@ -69,7 +69,7 @@ export function IvaSection({
             valueStyle="tabular"
             effect={
               taxDirty || rates.taxSaved
-                ? 'El IVA de un CFDI sale de esta tasa. No se captura aparte en la factura.'
+                ? 'IVA de los cargos. El boleto paga IVA solo si el evento está marcado como gravado.'
                 : 'Sin tasa propia: el pago usa esta, la de Black Ticket.'
             }
           >

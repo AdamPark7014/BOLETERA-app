@@ -19,6 +19,15 @@
  * El precio que se anuncia y el que se cobra salen ahora del mismo sitio.
  */
 
+import { PLATFORM_DEFAULT_RULES } from './charges/charge-defaults';
+import type {
+  ChargeLine,
+  ChargeResult,
+  ChargeRuleLike,
+  TicketVatTreatment,
+} from './charges/charge-types';
+import { buyerLines, computeCharges, resolveChargeRules } from './charges/compute-charges';
+
 function envRate(name: string, fallback: number): number {
   const parsed = Number(process.env[name]);
   // Una tarifa negativa o mayor que 1 casi siempre es un dedazo (16 en vez de
@@ -43,7 +52,26 @@ export type OrgPricingRates = {
   taxRate: number;
   serviceFeeSaved: boolean;
   taxSaved: boolean;
+  /** Reglas de cobro y datos del evento para la calculadora única. Sin esto se usan los defaults de plataforma. */
+  env?: ChargeEnv;
 };
+
+/** Lo que la calculadora necesita además de las tasas: reglas guardadas, nivel y trato fiscal del boleto. */
+export interface ChargeEnv {
+  organizationId?: string | null;
+  eventId?: string | null;
+  rules?: ChargeRuleLike[];
+  ticketVat?: TicketVatTreatment;
+}
+
+/** Dónde se cotiza: zona y canal. */
+export interface ChargeQuoteScope {
+  offerId?: string | null;
+  channel?: string | null;
+  paymentMethod?: string | null;
+  installments?: number | null;
+  at?: Date;
+}
 
 export type RatePatch = {
   serviceFeeRate?: number;
@@ -53,12 +81,17 @@ export type RatePatch = {
 export interface PriceBreakdown {
   /** Lo que recibe el promotor por el boleto. */
   base: number;
-  /** Cargo por servicio. */
+  /** Cargos que paga el comprador, sin IVA. */
   fees: number;
-  /** Impuesto. */
+  /** IVA que paga el comprador (de los cargos y, si el evento es gravado, del boleto). */
   taxes: number;
   /** Lo que el comprador paga de verdad. Es el número que debe anunciarse. */
   total: number;
+  /** Desglose por concepto que paga el comprador (boleto, cargo por servicio…). */
+  lines?: Pick<
+    ChargeLine,
+    'concept' | 'label' | 'unitAmount' | 'quantity' | 'amount' | 'vatRate' | 'vat'
+  >[];
 }
 
 function settingsRecord(settings: unknown): Record<string, unknown> {
@@ -104,28 +137,108 @@ export function mergeRateSettings(settings: unknown, patch: RatePatch): Record<s
   return next;
 }
 
-/** Desglose completo a partir del precio base. La fórmula es base + cargo + IVA. */
+type RatesInput = Pick<OrgPricingRates, 'serviceFeeRate' | 'taxRate'> & {
+  serviceFeeSaved?: boolean;
+  taxSaved?: boolean;
+  env?: ChargeEnv;
+};
+
+/**
+ * Las dos tasas viejas de `Organization.settings` como reglas: el cargo guardado es una regla SERVICE_FEE del
+ * promotor (con el mínimo y máximo de plataforma) y `taxRate` es el IVA de ese cargo. Versión 0: cualquier regla
+ * guardada en la tabla del mismo nivel le gana.
+ */
+export function legacyChargeRules(
+  rates: RatesInput | undefined,
+  organizationId?: string | null
+): ChargeRuleLike[] {
+  if (!rates) return [];
+  const platformFee = PLATFORM_DEFAULT_RULES.find((r) => r.id === 'default-service-fee')!;
+  const saved = rates.serviceFeeSaved ?? true;
+  const taxSaved = rates.taxSaved ?? true;
+  const sameAsDefault =
+    !saved &&
+    !taxSaved &&
+    rates.serviceFeeRate === platformFee.percent &&
+    rates.taxRate === platformFee.vatRate;
+  if (sameAsDefault) return [];
+  return [
+    {
+      ...platformFee,
+      id: 'legacy-service-fee',
+      scope: organizationId ? 'ORGANIZATION' : 'PLATFORM',
+      organizationId: organizationId ?? null,
+      percent: rates.serviceFeeRate,
+      vatRate: rates.taxRate,
+      version: 0,
+    },
+  ];
+}
+
+/** Calculadora única para un precio de boleto: la usan catálogo, ficha, apartado y checkout. */
+export function chargesFor(
+  base: number,
+  rates?: RatesInput,
+  scope: ChargeQuoteScope & {
+    quantity?: number;
+    discount?: number;
+    includeOrderLevel?: boolean;
+  } = {}
+): ChargeResult {
+  const effective = rates ?? ratesFromSettings(null);
+  const env = effective.env ?? {};
+  const rules = resolveChargeRules(
+    [...legacyChargeRules(effective, env.organizationId), ...(env.rules ?? [])],
+    {
+      organizationId: env.organizationId,
+      eventId: env.eventId,
+      offerId: scope.offerId,
+      channel: scope.channel ?? 'WEB',
+      paymentMethod: scope.paymentMethod,
+      installments: scope.installments,
+      at: scope.at,
+    }
+  );
+  return computeCharges({
+    unitPrice: Number.isFinite(base) && base > 0 ? base : 0,
+    quantity: scope.quantity ?? 1,
+    discount: scope.discount,
+    ticketVat: env.ticketVat ?? 'EXEMPT',
+    rules,
+    includeOrderLevel: scope.includeOrderLevel ?? false,
+  });
+}
+
+/**
+ * Desglose de un boleto: base + cargos + IVA de los cargos (+ IVA del boleto solo si el evento es gravado).
+ * Antes era base + 10 % + 16 % de la base: cobraba IVA sobre un boleto exento (LIVA art. 15-XIII) y no sobre el
+ * cargo, que sí lo causa. Con $500: antes $630, ahora $558.
+ */
 export function priceBreakdown(
   base: number,
-  rates?: Pick<OrgPricingRates, 'serviceFeeRate' | 'taxRate'>
+  rates?: RatesInput,
+  scope: ChargeQuoteScope = {}
 ): PriceBreakdown {
-  const safeBase = Number.isFinite(base) && base > 0 ? base : 0;
-  const feeRate = rates?.serviceFeeRate ?? SERVICE_FEE_RATE;
-  const taxRate = rates?.taxRate ?? TAX_RATE;
-  const fees = round2(safeBase * feeRate);
-  const taxes = round2(safeBase * taxRate);
-  return { base: round2(safeBase), fees, taxes, total: round2(safeBase + fees + taxes) };
+  const r = chargesFor(base, rates, scope);
+  return {
+    base: r.subtotal,
+    fees: r.fees,
+    taxes: r.taxes,
+    total: r.total,
+    // Solo lo que el comprador necesita ver: nada de reglas, rebates ni beneficiarios internos.
+    lines: buyerLines(r).map((l) => ({
+      concept: l.concept,
+      label: l.label,
+      unitAmount: l.unitAmount,
+      quantity: l.quantity,
+      amount: l.amount,
+      vatRate: l.vatRate,
+      vat: l.vat,
+    })),
+  };
 }
 
 /** Precio final al comprador. Es el que va en «desde $X». */
-export function allInPrice(
-  base: number,
-  rates?: Pick<OrgPricingRates, 'serviceFeeRate' | 'taxRate'>
-): number {
-  return priceBreakdown(base, rates).total;
-}
-
-/** Redondeo a centavos, evitando el arrastre binario de los flotantes. */
-function round2(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+export function allInPrice(base: number, rates?: RatesInput, scope: ChargeQuoteScope = {}): number {
+  return chargesFor(base, rates, scope).total;
 }

@@ -8,7 +8,7 @@ import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { MoneyTabs } from './MoneyTabs';
 import styles from '../../events/_ticket/frame.module.scss';
-import { CargosSection } from './CargosSection';
+import { ConceptosSection } from './ConceptosSection';
 import { ComisionesSection } from './ComisionesSection';
 import { IvaSection } from './IvaSection';
 import {
@@ -24,7 +24,7 @@ export type MoneySection = 'comisiones' | 'cargos' | 'iva';
 
 const TITLE: Record<MoneySection, string> = {
   comisiones: 'Comisiones',
-  cargos: 'Cargos',
+  cargos: 'Conceptos de cobro',
   iva: 'IVA',
 };
 
@@ -64,6 +64,8 @@ function MoneyBody({ section }: { section: MoneySection }) {
     let alive = true;
     setError(null);
     async function load() {
+      // Conceptos de cobro carga lo suyo (reglas y simulador).
+      if (section === 'cargos') return;
       if (section === 'comisiones') {
         const rawOrg = await adminApi<unknown>(`/organization/${id}`, bearer);
         const money = readOrgMoney(rawOrg);
@@ -85,13 +87,6 @@ function MoneyBody({ section }: { section: MoneySection }) {
       const rawRates = await adminApi<unknown>('/pricing/rates', bearer);
       const parsedRates = readPricingRates(rawRates);
       if (!parsedRates) throw new Error('No se leyeron las tasas.');
-      if (section === 'cargos') {
-        const rawOrg = await adminApi<unknown>(`/organization/${id}`, bearer);
-        const money = readOrgMoney(rawOrg);
-        if (!money) throw new Error('La organización no trae los cargos.');
-        if (!alive) return;
-        setOrg(money);
-      }
       if (!alive) return;
       setRates(parsedRates);
     }
@@ -129,6 +124,9 @@ function MoneyBody({ section }: { section: MoneySection }) {
       />
     );
   }
+  if (section === 'cargos' && token && orgId) {
+    return <ConceptosSection token={token} role={session.role} />;
+  }
   if (!token || !orgId || (loading && !org && !rates)) {
     return <p className={styles.quiet}>Cargando {TITLE[section].toLowerCase()}.</p>;
   }
@@ -146,13 +144,8 @@ function MoneyBody({ section }: { section: MoneySection }) {
       />
     );
   }
-  if (!rates || (section === 'cargos' && !org)) {
+  if (!rates) {
     return <p className={styles.quiet}>Cargando {TITLE[section].toLowerCase()}.</p>;
-  }
-  if (section === 'cargos' && org) {
-    return (
-      <CargosSection org={org} rates={rates} token={token} canSave={canSave} onSaved={setRates} />
-    );
   }
   return <IvaSection rates={rates} token={token} canSave={canSave} onSaved={setRates} />;
 }
