@@ -103,8 +103,8 @@ export function NoticesSection({ token, notifications, onRetried }: Props) {
               <div>
                 <p className={styles.itemTitle}>Cola de avisos</p>
                 <p className={styles.itemMeta}>
-                  redis: no disponible. Los avisos nuevos se guardan en el buzón y salen solos
-                  cuando vuelva.
+                  Fuera de servicio por ahora. Ningún aviso se pierde: se guardan en el buzón y
+                  salen solos cuando vuelva.
                 </p>
               </div>
               <p className={styles.figure} data-tone="warn">
