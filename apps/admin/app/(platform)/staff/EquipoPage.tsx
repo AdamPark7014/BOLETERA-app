@@ -107,6 +107,8 @@ function EmailText({ email }: { email: string }) {
   const parts = at > 0 ? [email.slice(0, at), email.slice(at)] : [email];
   return (
     <p className={styles.mail} title={email}>
+      {/* Escritorio: el correo entero en un renglón. Teléfono y tablet: partido en el @. */}
+      <span className={styles.mailWhole}>{email}</span>
       {parts.map((part) => (
         <span key={part} className={styles.mailPart}>
           {part}
@@ -259,7 +261,7 @@ function EquipoBody() {
             ) : null}
             {people && people.length > 0 ? (
               <div className={frame.tableWrap} data-scroll-x>
-                <table className={frame.table}>
+                <table className={`${frame.table} ${styles.teamTable}`}>
                   <thead>
                     <tr>
                       <th scope="col">Persona</th>
@@ -326,7 +328,7 @@ function EquipoBody() {
           <details className={frame.fold}>
             <summary>Qué puede hacer cada rol</summary>
             <div className={frame.tableWrap} data-scroll-x>
-              <table className={frame.table}>
+              <table className={`${frame.table} ${styles.teamTable}`}>
                 <thead>
                   <tr>
                     <th scope="col">Rol</th>

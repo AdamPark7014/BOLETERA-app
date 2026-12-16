@@ -53,7 +53,7 @@ $tertiary: #9c9ca3;
 
 .segment {
   display: inline-flex;
-  padding: 3px;
+  padding: 4px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
 }
@@ -94,7 +94,7 @@ $tertiary: #9c9ca3;
   gap: 8px;
   min-height: 40px;
   margin-left: auto;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: transparent;
@@ -118,7 +118,7 @@ $tertiary: #9c9ca3;
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--text-secondary);
   border-radius: 999px;
   background: var(--elevated);
@@ -226,7 +226,7 @@ $tertiary: #9c9ca3;
 .cell {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   padding: 0 24px;
   border-left: 1px solid var(--line);
@@ -321,7 +321,7 @@ $tertiary: #9c9ca3;
 .mini {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -376,7 +376,7 @@ $tertiary: #9c9ca3;
 /* Teléfono: una cifra de 8 dígitos con centavos cabe entera en su mitad de tarjeta, sin partirse. */
 @container (max-width: 440px) {
   .cell {
-    padding: 0 14px;
+    padding: 0 16px;
   }
 
   .cellValue {
@@ -415,7 +415,7 @@ $tertiary: #9c9ca3;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  padding: 0 2px;
+  padding: 0 4px;
   border: 0;
   background: transparent;
   color: var(--text-secondary);
@@ -471,9 +471,9 @@ $tertiary: #9c9ca3;
     flex: 1 1 0;
     flex-direction: column;
     justify-content: center;
-    gap: 2px;
+    gap: 4px;
     min-height: 56px;
-    padding: 6px 2px 8px;
+    padding: 8px 4px 8px;
   }
 
   .tabCount {
@@ -483,7 +483,7 @@ $tertiary: #9c9ca3;
 
 .tabCount {
   min-width: 22px;
-  padding: 1px 7px;
+  padding: 0 8px;
   border-radius: 999px;
   background: var(--elevated);
   color: var(--text-secondary);
@@ -516,7 +516,7 @@ $tertiary: #9c9ca3;
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: transparent;
@@ -608,7 +608,7 @@ $tertiary: #9c9ca3;
 
 .table td {
   /* Fila de 47 px: el botón del motivo y el folio miden 40 px; 3 px de aire arriba y abajo (canon de tabla de trabajo: 32–48). */
-  padding: 3px 20px;
+  padding: 4px 20px 3px;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
   vertical-align: middle;
 }
@@ -665,7 +665,7 @@ $tertiary: #9c9ca3;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: 4px;
   width: 100%;
   min-height: 40px;
   padding: 0;
@@ -781,7 +781,7 @@ $tertiary: #9c9ca3;
   .cC::before {
     content: attr(data-label);
     display: block;
-    margin-bottom: 2px;
+    margin-bottom: 4px;
     color: $tertiary;
     font-size: 12px;
     font-weight: 600;
@@ -877,7 +877,7 @@ $tertiary: #9c9ca3;
 }
 
 .eyebrow {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   color: $tertiary;
   font-size: 12px;
   font-weight: 600;
@@ -894,7 +894,7 @@ $tertiary: #9c9ca3;
 }
 
 .sheetSub {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.4;
@@ -989,7 +989,7 @@ $tertiary: #9c9ca3;
 .block {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .blockLabel {

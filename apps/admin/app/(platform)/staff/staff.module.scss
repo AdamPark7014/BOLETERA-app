@@ -309,10 +309,31 @@
   line-height: 1.4;
 }
 
+.mailWhole {
+  display: none;
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) {
+  .mailWhole {
+    display: inline;
+  }
+
+  .mailPart {
+    display: none !important;
+  }
+}
+
 .mailPart {
   display: block;
   max-width: 100%;
   white-space: nowrap;
   overflow-wrap: normal;
   word-break: normal;
+}
+
+/* Filas de dos renglones (nombre y correo): menos relleno para quedar en el rango de 32–48 px del escritorio. */
+table.teamTable td {
+  padding-top: 4px;
+  padding-bottom: 3px;
 }
