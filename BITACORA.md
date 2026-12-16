@@ -3,6 +3,29 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 16-12-2026, 01:45 (México) · claude-code · salas por evento y accesos del cliente
+
+- Pedido de Adam: paneles por cliente donde cada quien ve solo lo suyo; una sala por evento con hilos jerárquicos y
+  visibilidad controlada («si manda mensaje el cliente, no lo vean los ingenieros… el CEO ve todo»); IA integrada;
+  el responsable de cuenta da de alta con IA todas las sucursales y contraseñas a la vez, en una bóveda que solo ven
+  dirección, responsable y cliente, con contraseña de administrador para ver; habilitar/deshabilitar. Luego: «amárralo
+  con un diseño visual… impecable… futurista pero de tech… muy como boletera, limpia, como Apple».
+- Decisión confirmada: la bóveda guarda solo puntos (sucursales, taquillas, puertas); las cuentas de personas se
+  restablecen por correo y su contraseña nunca se devuelve.
+- **API y Prisma (cf0fdd6):** 6 tablas (`EventRoom`, `RoomMember`, `RoomThread`, `RoomMessage`, `ClientAccount`,
+  `VaultSecret`), migración `20261216130000_salas_y_accesos` aplicada solo a `blackticket_demo`. Módulo
+  `apps/api/src/modules/client-hub`: círculos DIRECCION/CUENTA/CLIENTE/CAMPO con reglas puras (`room-policy.ts`), IA por
+  la puerta (Haiku, con respaldo por reglas) que titula, clasifica, sugiere protocolo y resume; alta masiva con vista
+  previa; bóveda AES-256-GCM con `VAULT_KEY`; ver contraseña exige la del administrador y queda en `AuditEvent`.
+- **Pantallas (087d9bc):** admin «Lo tuyo» (lo que te toca), Clientes → cliente → Salas / Accesos (Alta con IA, Ver
+  contraseña 30 s, Nueva contraseña, Deshabilitar), sala del evento con hilos, resumen IA y protocolo; promotor con
+  pestañas Sala y Accesos; taquilla con «Soporte» en el menú.
+- Verificado: 60 pruebas de jest, tsc de API/admin/taquilla, prettier; prueba real con curl contra la demo (cliente no
+  ve hilos de campo ni notas internas, campo no ve los del cliente, 403/404 donde toca, bóveda, deshabilitar corta la
+  sesión al instante). Capturas a 390 y 1440 en `C:\dev\datos\proyectos-claude\black-ticket\salas-2026-12-16\`.
+- Pendiente: apps Android/iOS (mismas rutas `/client-hub/*`); `VAULT_KEY` en el servidor antes de desplegar; nada
+  desplegado. Cuentas de prueba `*.salas@prueba.test` solo en la base demo.
+
 ## 16-12-2026, 08:10 (México) · claude-code · taquilla con color, automatizaciones y conciliación Banorte
 
 - Pedido de Adam (07:21–07:22): «darle un poquito más de color. La taquilla se ve muy vacía… muy gris… no tiene ni

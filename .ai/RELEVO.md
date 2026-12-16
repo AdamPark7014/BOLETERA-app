@@ -6,6 +6,23 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## Turno 16-12 01:45 (México) · claude-code · salas por evento y accesos del cliente
+
+- Commits: cf0fdd6 (Prisma + API `client-hub` + `docs/SALAS-Y-ACCESOS.md`), 087d9bc (admin, promotor, taquilla),
+  y este. Migración `20261216130000_salas_y_accesos` solo en `blackticket_demo`.
+- Rutas: `/client-hub/inbox|rooms|events/:id/room(/threads|/members)|threads/:id(/messages|/protocol|/summary)|
+  clients(/:orgId(/accounts(/preview)))|accounts/mine|me/account|me/password|accounts/:id(/reveal|/password)`.
+  Promotor entra con `@PromoterPortal()`; el servidor filtra (404 a lo ajeno).
+- Env nuevo: `VAULT_KEY` (32 bytes hex/base64) y `VAULT_KEY_VERSION`; documentado en `.env.example`. Sin ella no hay
+  bóveda. Para producción: generar, guardar en `C:\dev\secrets\boletera` y subir por SSH.
+- Choques: `catalog.ts` lo commiteó otro hilo en 78a2e2f con mis dos líneas (Lo tuyo, Salas y accesos); en
+  `schema.prisma` y `app.module.ts` subí solo mis líneas. El cliente Prisma generado (`packages/database/generated`)
+  no lo commiteé porque mezcla cambios de otros hilos.
+- Pruebas: `pnpm --filter api exec jest src/modules/client-hub` (60). Capturas: `C:\dev\datos\proyectos-claude\
+  black-ticket\salas-2026-12-16\`.
+- Siguiente: paridad Android/iOS (sala, «Lo tuyo», soporte de taquilla y puerta), capataz completo, notificaciones
+  push de «te escribieron».
+
 ## Turno 16-12 08:10 (México) · claude-code · automatizaciones, conciliación Banorte, taquilla con color
 
 - Commits: 15b98c0/8f56550 (taquilla color), f8cc5f8 (conciliación), 78a2e2f (automatizaciones + arreglos de dinero),
