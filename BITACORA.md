@@ -3,6 +3,21 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 16-12-2026, 15:45 (México) · claude-code · entorno de prueba en blackticketapp.com (preparado, sin publicar)
+
+- Adam compró `blackticketapp.com` en Cloudflare: «subes por api de cloudflare… taquilla.blackticketapp.com y
+  boletos.blackticketapp.com… para ver la pagina publica y comprar un boleto debes ingresar passwords porque quiero meter
+  entorno de prueba». Después: evento con la info pública de Daniel Boaventura y boletos de $1 «con la api de pasarela
+  de pagos que ya tenemos… que diga entorno de prueba».
+- Hecho: kit en `infra/prueba/` (una imagen para todo, compose propio en el Hetzner, ruta de Traefik, portero con
+  usuario y contraseña, DNS y despliegue); ver su README. DNS creados por API (A sin proxy → 5.78.215.109: raíz,
+  boletos, admin, taquilla, api). Secretos y usuarios del portero en `C:\dev\secrets\boletera\prueba\`. Ficha del
+  evento con fuentes en `C:\dev\datos\proyectos-claude\black-ticket\prueba-boaventura\EVENTO.md`.
+- Verificado: portero en local (sin cookie 302/401, contraseña mala 401, cookie alterada 401, sin redirección abierta),
+  `docker compose config` y `bash -n`. Nada desplegado: espera a que cierren su bloque los hilos del capataz y de Palco4.
+- Pendiente de Adam: qué pasarela cobra los $1. Black Ticket solo trae Banorte y sus credenciales están vacías; la
+  única con llaves vivas es Mercado Pago, en ExperienceBT. Hasta entonces, modo demo sin cargo.
+
 ## 16-12-2026, 15:05 (México) · claude-code · «Crear evento con IA» (primer hueco P0 frente a Palco4)
 
 - Pedido de Adam (por el hilo de Palco4): «comienza la implementación y date ideas de qué nos falta para hacer los

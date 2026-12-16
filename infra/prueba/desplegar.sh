@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Despliega el entorno de prueba de Black Ticket en el Hetzner, desde la laptop (Git Bash).
+#
+#   bash infra/prueba/desplegar.sh            # construye, sube, migra y levanta
+#   bash infra/prueba/desplegar.sh --sin-build  # reusa la imagen local del commit actual
+#
+# Construye en la laptop (el disco del servidor va justo y un build de Next ahí pesa ~7 GB),
+# manda la imagen comprimida por SSH y levanta el compose en /opt/blackticket-prueba.
+# Secretos: C:\dev\secrets\boletera\prueba\.env y usuarios.txt (nunca en el repo).
+set -euo pipefail
+
+RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
+SECRETOS=/c/dev/secrets/boletera/prueba
+SSH=(ssh -o ConnectTimeout=15 -i "$HOME/.ssh/id_ed25519_nexara_hetzner" -p 2222 root@5.78.215.109)
+SCP=(scp -o ConnectTimeout=15 -i "$HOME/.ssh/id_ed25519_nexara_hetzner" -P 2222)
+DESTINO=/opt/blackticket-prueba
+
+cd "$RAIZ"
+[[ "$(git branch --show-current)" == main ]] || { echo "solo desde main"; exit 1; }
+TAG="$(git rev-parse --short HEAD)"
+[[ -z "$(git status --porcelain -- apps packages)" ]] || echo "AVISO: hay cambios sin commit en apps/ o packages/; la imagen los incluye pero el tag dice $TAG"
+
+if [[ "${1:-}" != "--sin-build" ]]; then
+  docker build -f infra/prueba/Dockerfile -t "blackticket-prueba:$TAG" .
+fi
+
+echo "== disco del servidor"
+"${SSH[@]}" "df -h / | tail -1"
+LIBRE_GB=$("${SSH[@]}" "df --output=avail -BG / | tail -1 | tr -dc 0-9")
+if (( LIBRE_GB < 6 )); then
+  echo "Menos de 6 GB libres en el servidor; no se sube. Limpia la caché de build primero."; exit 1
+fi
+
+echo "== subiendo imagen $TAG"
+docker save "blackticket-prueba:$TAG" | gzip -1 | "${SSH[@]}" "gunzip | docker load"
+
+"${SSH[@]}" "mkdir -p $DESTINO && chmod 700 $DESTINO"
+"${SCP[@]}" infra/prueba/docker-compose.prueba.yml "root@5.78.215.109:$DESTINO/docker-compose.yml"
+"${SCP[@]}" infra/prueba/traefik-blackticket.yml "root@5.78.215.109:$DESTINO/traefik-blackticket.yml"
+"${SCP[@]}" "$SECRETOS/.env" "root@5.78.215.109:$DESTINO/.env"
+"${SCP[@]}" "$SECRETOS/usuarios.txt" "root@5.78.215.109:$DESTINO/usuarios.txt"
+
+"${SSH[@]}" bash -s <<REMOTO
+set -euo pipefail
+cd $DESTINO
+chmod 600 .env usuarios.txt
+sed -i "s/^BT_TAG=.*/BT_TAG=$TAG/" .env
+docker compose up -d postgres redis
+docker compose run --rm --no-deps -w /app/packages/database api pnpm exec prisma migrate deploy
+docker compose up -d --remove-orphans
+/opt/traefik/bin/install-route.sh $DESTINO/traefik-blackticket.yml blackticket.yml
+# Deja solo la imagen en uso y la anterior.
+docker images blackticket-prueba --format '{{.Tag}}' | tail -n +3 | xargs -r -I{} docker rmi blackticket-prueba:{} || true
+docker compose ps
+REMOTO
+
+echo "== listo: https://boletos.blackticketapp.com (pide acceso)"

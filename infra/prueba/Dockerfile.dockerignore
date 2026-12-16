@@ -1,0 +1,28 @@
+# Contexto de infra/prueba/Dockerfile (BuildKit usa este archivo en vez del .dockerignore raíz).
+# Mismo criterio que el raíz, más las apps nativas, que no hacen falta en el servidor.
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/*.tsbuildinfo
+**/coverage
+**/test-results
+**/*.log
+.git
+**/.env
+**/.env.*
+**/*.env.docker-backup
+!**/.env.example
+build
+out
+.vscode
+.idea
+e2e
+docs
+.github
+.ai
+.claude
+.cursor
+prototypes
+tools
+apps/mobile-native

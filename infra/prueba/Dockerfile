@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1
+# Entorno de prueba de Black Ticket: UNA imagen con API, worker, web, admin y taquilla.
+# Cada contenedor del compose la arranca con otro comando. Así el servidor guarda una
+# sola copia de node_modules (el disco del Hetzner va justo) en vez de cinco.
+#
+# Se construye en la laptop desde la raíz del repo:
+#   docker build -f infra/prueba/Dockerfile -t blackticket-prueba:<commit> .
+# y se manda al servidor con `docker save | ssh docker load` (ver desplegar.sh).
+
+FROM node:22-alpine
+
+RUN apk add --no-cache openssl && npm install -g pnpm@10.30.3
+
+WORKDIR /app
+COPY . .
+
+RUN --mount=type=cache,id=boletera-pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
+
+# Dominios públicos. El navegador habla con el API en su mismo origen (/api/v1), así la
+# cookie del portero viaja sola y la cabecera Authorization queda libre para el JWT.
+ARG WEB_HOST=boletos.blackticketapp.com
+ARG ADMIN_HOST=admin.blackticketapp.com
+ARG TAQUILLA_HOST=taquilla.blackticketapp.com
+
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_PUBLIC_ENVIRONMENT=prueba
+
+RUN pnpm -r --filter "./packages/**" --if-present run build && \
+    pnpm --filter @boletera/api run build
+
+RUN NEXT_PUBLIC_API_URL=https://${WEB_HOST}/api/v1 \
+    NEXT_PUBLIC_WEB_URL=https://${WEB_HOST} \
+    pnpm --filter @boletera/web run build
+
+RUN NEXT_PUBLIC_API_URL=https://${ADMIN_HOST}/api/v1 \
+    NEXT_PUBLIC_ADMIN_API_URL=https://${ADMIN_HOST}/api/v1 \
+    NEXT_PUBLIC_WEB_URL=https://${WEB_HOST} \
+    pnpm --filter @boletera/admin run build
+
+RUN NEXT_PUBLIC_API_URL=https://${TAQUILLA_HOST}/api/v1 \
+    NEXT_PUBLIC_WEB_URL=https://${WEB_HOST} \
+    pnpm --filter @boletera/taquilla run build
+
+# El portero no depende del monorepo; viaja en la misma imagen para no crear otra.
+COPY infra/prueba/portero /portero
+
+ENV PORT=3000
+# Sin CMD útil a propósito: cada servicio del compose dice qué arranca.
+CMD ["node", "-e", "console.error('Indica el comando en el compose'); process.exit(1)"]

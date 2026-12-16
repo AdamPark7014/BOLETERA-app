@@ -1,0 +1,161 @@
+# Entorno de prueba de Black Ticket en el Hetzner (blackticketapp.com).
+#
+# Vive en /opt/blackticket-prueba con su .env (secretos generados, nunca en el repo) y
+# usuarios.txt del portero. Nada publica puertos al host: todo entra por Traefik (red
+# `proxy`) y solo después de pasar por el portero (ver traefik-blackticket.yml).
+#
+# NODE_ENV=staging a propósito: con `production` el API prohíbe el modo demo de pagos.
+# Cuando Adam elija pasarela y credenciales, el cobro real se enciende aquí.
+
+name: blackticket-prueba
+
+x-imagen: &imagen
+  image: blackticket-prueba:${BT_TAG:?BT_TAG es obligatorio (commit de la imagen)}
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: '10m', max-file: '3' }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bt-prueba-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: blackticket
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD es obligatorio}
+      POSTGRES_DB: blackticket
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8 -A scram-sha-256'
+    command: ['postgres', '-c', 'max_connections=60', '-c', 'shared_buffers=128MB']
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U blackticket -d blackticket']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [interna]
+
+  redis:
+    image: redis:7-alpine
+    container_name: bt-prueba-redis
+    restart: unless-stopped
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--maxmemory',
+        '256mb',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [interna]
+
+  api:
+    <<: *imagen
+    container_name: bt-prueba-api
+    working_dir: /app/apps/api
+    command: ['node', '--max-old-space-size=768', 'dist/main.js']
+    env_file: .env
+    environment:
+      NODE_ENV: staging
+      API_PORT: 4000
+      API_HOST: 0.0.0.0
+      DATABASE_URL: postgresql://blackticket:${POSTGRES_PASSWORD}@bt-prueba-postgres:5432/blackticket?schema=public&connection_limit=15
+      REDIS_URL: redis://bt-prueba-redis:6379
+      TRUST_PROXY: '1'
+      BANORTE_ALLOW_UNSIGNED_WEBHOOK: 'false'
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--tries=1', '--spider', 'http://127.0.0.1:4000/api/v1/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks: [interna, proxy]
+
+  worker:
+    <<: *imagen
+    container_name: bt-prueba-worker
+    working_dir: /app/apps/worker
+    command: ['pnpm', 'exec', 'tsx', 'src/index.ts']
+    environment:
+      NODE_ENV: staging
+      DATABASE_URL: postgresql://blackticket:${POSTGRES_PASSWORD}@bt-prueba-postgres:5432/blackticket?schema=public&connection_limit=3
+      REDIS_URL: redis://bt-prueba-redis:6379
+      API_INTERNAL_URL: http://bt-prueba-api:4000/api/v1
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?INTERNAL_API_SECRET es obligatorio}
+      WORKER_AUTO_PAYOUT: 'false'
+    depends_on:
+      api: { condition: service_started }
+    networks: [interna]
+
+  web:
+    <<: *imagen
+    container_name: bt-prueba-web
+    working_dir: /app/apps/web
+    command:
+      ['node', '--max-old-space-size=512', 'node_modules/next/dist/bin/next', 'start', '-p', '3000']
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://bt-prueba-api:4000/api/v1
+    depends_on: [api]
+    networks: [interna, proxy]
+
+  admin:
+    <<: *imagen
+    container_name: bt-prueba-admin
+    working_dir: /app/apps/admin
+    command:
+      ['node', '--max-old-space-size=512', 'node_modules/next/dist/bin/next', 'start', '-p', '3000']
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://bt-prueba-api:4000/api/v1
+    depends_on: [api]
+    networks: [interna, proxy]
+
+  taquilla:
+    <<: *imagen
+    container_name: bt-prueba-taquilla
+    working_dir: /app/apps/taquilla
+    command:
+      ['node', '--max-old-space-size=384', 'node_modules/next/dist/bin/next', 'start', '-p', '3000']
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://bt-prueba-api:4000/api/v1
+    depends_on: [api]
+    networks: [interna, proxy]
+
+  portero:
+    <<: *imagen
+    container_name: bt-prueba-portero
+    working_dir: /portero
+    command: ['node', 'server.mjs']
+    environment:
+      PORTERO_SECRETO: ${PORTERO_SECRETO:?PORTERO_SECRETO es obligatorio}
+      PORTERO_DOMINIO: .blackticketapp.com
+      PORTERO_USUARIOS: /config/usuarios.txt
+      PORTERO_DIAS: '7'
+    volumes:
+      - ./usuarios.txt:/config/usuarios.txt:ro
+    networks: [proxy]
+
+volumes:
+  pg:
+  redis:
+
+networks:
+  interna:
+  proxy:
+    external: true
+    name: proxy
