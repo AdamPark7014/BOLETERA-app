@@ -145,3 +145,56 @@ describe('createReconcileSpeiJob', () => {
     assert.equal(job.name, 'reconcileBanorteSpei');
   });
 });
+
+describe('createReconcileSpeiJob — registro de procesos', () => {
+  it('se registra como reconcile-spei cada 30 s', () => {
+    const job = createReconcileSpeiJob({
+      apiInternalUrl: 'http://api:4000/api/v1',
+      logger: fakeLogger(),
+      fetchFn: recordingFetch({ ok: true, body: {} }),
+    });
+
+    assert.equal(job.spec?.key, 'reconcile-spei');
+    assert.equal(job.spec?.intervalSeconds, 30);
+  });
+
+  it('reporta pagos completados y rechazados', async () => {
+    const job = createReconcileSpeiJob({
+      apiInternalUrl: 'http://api:4000/api/v1',
+      logger: fakeLogger(),
+      fetchFn: recordingFetch({ ok: true, body: { checked: 10, completed: 2, failed: 1 } }),
+    });
+
+    const outcome = (await job.run()) as { processed: number; message: string };
+
+    assert.equal(outcome.processed, 3);
+    assert.equal(
+      outcome.message,
+      '2 pagos completados · 1 rechazados por el banco de 10 revisados'
+    );
+  });
+
+  it('sin pagos nuevos no inventa mensaje', async () => {
+    const job = createReconcileSpeiJob({
+      apiInternalUrl: 'http://api:4000/api/v1',
+      logger: fakeLogger(),
+      fetchFn: recordingFetch({ ok: true, body: { checked: 10, completed: 0 } }),
+    });
+
+    assert.deepEqual(await job.run(), { processed: 0 });
+  });
+
+  it('el API caído se devuelve como ERROR para la pantalla, sin ruido en el log', async () => {
+    const logger = fakeLogger();
+    const job = createReconcileSpeiJob({
+      apiInternalUrl: 'http://api:4000/api/v1',
+      logger,
+      fetchFn: recordingFetch({ ok: false, throws: new Error('ECONNREFUSED') }),
+    });
+
+    const outcome = (await job.run()) as { status: string };
+
+    assert.equal(outcome.status, 'ERROR');
+    assert.deepEqual(logger.errors, []);
+  });
+});

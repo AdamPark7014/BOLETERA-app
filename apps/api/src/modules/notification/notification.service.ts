@@ -4,6 +4,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import type { Queue, JobOptions } from 'bull';
+import { NotificationOutboxService, shortError } from './notification-outbox.service';
+import { withTimeout } from './with-timeout';
 
 export const NOTIFICATION_QUEUE = 'notifications';
 
@@ -42,7 +44,14 @@ export type NotificationJob =
   /** Aviso de cancelación para una orden concreta (lo genera el anterior). */
   | { type: 'order.event_cancelled'; orderId: string; reason?: string }
   | { type: 'resale.alert'; listingId: string; buyerEmail: string; eventTitle: string }
-  | { type: 'payout.ready'; organizationId: string; amount: number; email: string }
+  | {
+      type: 'payout.ready';
+      organizationId: string;
+      amount: number;
+      email: string;
+      /** Moneda de la liquidación. Sin ella el correo asume MXN (lo de antes). */
+      currency?: string;
+    }
   | { type: 'event.reminder'; eventId: string; userId: string; email: string; eventTitle: string }
   | {
       type: 'generic.email';
@@ -75,6 +84,65 @@ function jobOptions(overrides: JobOptions = {}): JobOptions {
   return { ...DEFAULT_JOB_OPTIONS, ...overrides };
 }
 
+/**
+ * Avisos que NO pueden perderse si la cola no responde: confirman dinero (compra,
+ * pago, reembolso, liquidación) o una decisión del organizador (evento
+ * cancelado). Si encolarlos falla, se guardan en el buzón (`NotificationOutbox`)
+ * y el worker los reencola. El resto (alerta de fraude, correos genéricos con
+ * enlaces que vencen) conserva su comportamiento: fallar a la vista de quien llama.
+ */
+const OUTBOX_KINDS: ReadonlySet<NotificationJob['type']> = new Set([
+  'order.confirmation',
+  'ticket.pdf',
+  'payment.pending',
+  'payment.received',
+  'refund.notification',
+  'event.cancelled',
+  'payout.ready',
+  'event.reminder',
+]);
+
+/** Opciones con las que se encola cada tipo de aviso, también al reencolar desde el buzón. */
+export function jobOptionsFor(type: NotificationJob['type']): JobOptions {
+  switch (type) {
+    case 'ticket.pdf':
+      return jobOptions({ delay: 5000 });
+    case 'event.cancelled':
+      return jobOptions({ attempts: 3 });
+    case 'event.reminder':
+      return jobOptions({ attempts: 3 });
+    case 'fraud.alert':
+      return jobOptions({ priority: 1 });
+    default:
+      return jobOptions();
+  }
+}
+
+/**
+ * Plazo para que la cola acepte un aviso. Con Redis caído `queue.add` tardaba ~30 s
+ * en fallar: un webhook de pago no puede esperar eso para enterarse de que debe
+ * usar el buzón.
+ */
+export const ENQUEUE_TIMEOUT_MS = 3000;
+
+/** A quién pertenece el aviso, para guardarlo en el buzón con su organización. */
+export type OutboxOwner = { orderId?: string | null; organizationId?: string | null };
+
+/** Conteos de la cola de Bull, o el motivo por el que no se pudieron leer. */
+export type QueueSnapshot =
+  | {
+      available: true;
+      waiting: number;
+      active: number;
+      completed: number;
+      failed: number;
+      delayed: number;
+    }
+  | { available: false; reason: string };
+
+/** Resultado de una pasada del buzón. */
+export type OutboxDrainResult = { claimed: number; sent: number; retry: number; failed: number };
+
 @Injectable()
 export class NotificationService implements OnModuleInit {
   private readonly logger = new Logger(NotificationService.name);
@@ -82,7 +150,8 @@ export class NotificationService implements OnModuleInit {
   constructor(
     @InjectQueue(NOTIFICATION_QUEUE) private readonly queue: Queue,
     private readonly configService: ConfigService,
-    private readonly prisma: PrismaService
+    private readonly prisma: PrismaService,
+    private readonly outbox: NotificationOutboxService
   ) {}
 
   /**
@@ -129,33 +198,25 @@ export class NotificationService implements OnModuleInit {
     buyerName: string,
     options?: { accessToken?: string }
   ) {
-    await this.queue.add(
-      'dispatch',
-      {
-        type: 'order.confirmation',
-        orderId,
-        email,
-        buyerName,
-        accessToken: options?.accessToken,
-      } satisfies NotificationJob,
-      jobOptions()
-    );
+    const where = await this.add({
+      type: 'order.confirmation',
+      orderId,
+      email,
+      buyerName,
+      accessToken: options?.accessToken,
+    });
     this.logger.log(
-      `Queued order confirmation for ${orderId}${options?.accessToken ? ' (con credencial de acceso)' : ''}`
+      `Queued order confirmation for ${orderId}${options?.accessToken ? ' (con credencial de acceso)' : ''}${where === 'outbox' ? ' [en el buzón]' : ''}`
     );
   }
 
   async enqueueTicketPDF(orderId: string, email: string, options?: { accessToken?: string }) {
-    await this.queue.add(
-      'dispatch',
-      {
-        type: 'ticket.pdf',
-        orderId,
-        email,
-        accessToken: options?.accessToken,
-      } satisfies NotificationJob,
-      jobOptions({ delay: 5000 })
-    );
+    await this.add({
+      type: 'ticket.pdf',
+      orderId,
+      email,
+      accessToken: options?.accessToken,
+    });
     this.logger.log(`Queued ticket PDF generation for ${orderId}`);
   }
 
@@ -167,16 +228,12 @@ export class NotificationService implements OnModuleInit {
    * en el flujo de creación de órdenes diferidas (ver entrega).
    */
   async enqueuePaymentPending(orderId: string, email?: string, options?: { accessToken?: string }) {
-    await this.queue.add(
-      'dispatch',
-      {
-        type: 'payment.pending',
-        orderId,
-        email,
-        accessToken: options?.accessToken,
-      } satisfies NotificationJob,
-      jobOptions()
-    );
+    await this.add({
+      type: 'payment.pending',
+      orderId,
+      email,
+      accessToken: options?.accessToken,
+    });
     this.logger.log(`Queued pending-payment notice for ${orderId}`);
   }
 
@@ -186,27 +243,19 @@ export class NotificationService implements OnModuleInit {
     email?: string,
     options?: { accessToken?: string }
   ) {
-    await this.queue.add(
-      'dispatch',
-      {
-        type: 'payment.received',
-        orderId,
-        email,
-        accessToken: options?.accessToken,
-      } satisfies NotificationJob,
-      jobOptions()
-    );
+    await this.add({
+      type: 'payment.received',
+      orderId,
+      email,
+      accessToken: options?.accessToken,
+    });
     this.logger.log(`Queued payment-received notice for ${orderId}`);
   }
 
   // ==================== FRAUD NOTIFICATIONS ====================
 
   async enqueueFraudAlert(orderId: string, score: number, severity: string) {
-    await this.queue.add(
-      'dispatch',
-      { type: 'fraud.alert', orderId, score, severity } satisfies NotificationJob,
-      jobOptions({ priority: 1 })
-    );
+    await this.add({ type: 'fraud.alert', orderId, score, severity });
     this.logger.warn(`Queued fraud alert for ${orderId} (score: ${score}, severity: ${severity})`);
   }
 
@@ -218,18 +267,14 @@ export class NotificationService implements OnModuleInit {
     amount: number,
     options?: { reason?: string; partial?: boolean }
   ) {
-    await this.queue.add(
-      'dispatch',
-      {
-        type: 'refund.notification',
-        orderId,
-        email,
-        amount,
-        reason: options?.reason,
-        partial: options?.partial,
-      } satisfies NotificationJob,
-      jobOptions()
-    );
+    await this.add({
+      type: 'refund.notification',
+      orderId,
+      email,
+      amount,
+      reason: options?.reason,
+      partial: options?.partial,
+    });
     this.logger.log(`Queued refund notification for ${orderId}`);
   }
 
@@ -243,44 +288,48 @@ export class NotificationService implements OnModuleInit {
    * entrega).
    */
   async enqueueEventCancelled(eventId: string, reason?: string) {
-    await this.queue.add(
-      'dispatch',
-      { type: 'event.cancelled', eventId, reason } satisfies NotificationJob,
-      jobOptions({ attempts: 3 })
-    );
+    await this.add({ type: 'event.cancelled', eventId, reason });
     this.logger.warn(`Queued cancellation broadcast for event ${eventId}`);
   }
 
   // ==================== RESALE NOTIFICATIONS ====================
 
   async enqueueResaleAlert(listingId: string, buyerEmail: string, eventTitle: string) {
-    await this.queue.add(
-      'dispatch',
-      { type: 'resale.alert', listingId, buyerEmail, eventTitle } satisfies NotificationJob,
-      jobOptions()
-    );
+    await this.add({ type: 'resale.alert', listingId, buyerEmail, eventTitle });
     this.logger.log(`Queued resale alert for ${listingId}`);
   }
 
   // ==================== PAYOUT NOTIFICATIONS ====================
 
-  async enqueuePayoutReady(organizationId: string, amount: number, email: string) {
-    await this.queue.add(
-      'dispatch',
-      { type: 'payout.ready', organizationId, amount, email } satisfies NotificationJob,
-      jobOptions()
+  async enqueuePayoutReady(
+    organizationId: string,
+    amount: number,
+    email: string,
+    options?: { currency?: string }
+  ) {
+    await this.add(
+      {
+        type: 'payout.ready',
+        organizationId,
+        amount,
+        email,
+        ...(options?.currency ? { currency: options.currency } : {}),
+      },
+      { organizationId }
     );
     this.logger.log(`Queued payout notification for org ${organizationId}`);
   }
 
   // ==================== EVENT REMINDERS ====================
 
+  /**
+   * Recordatorio del evento. Ya NO lleva `delay` de 24 h: quien lo dispara es el
+   * proceso `event-reminders`, que lo llama cuando faltan unas 24 h (y una sola
+   * vez por orden). Con el retraso fijo de antes, el aviso salía 24 h después de
+   * pedirlo, que es la hora a la que el evento ya empezó.
+   */
   async enqueueEventReminder(eventId: string, userId: string, email: string, eventTitle: string) {
-    await this.queue.add(
-      'dispatch',
-      { type: 'event.reminder', eventId, userId, email, eventTitle } satisfies NotificationJob,
-      jobOptions({ delay: 24 * 60 * 60 * 1000, attempts: 3 }) // 24 h antes
-    );
+    await this.add({ type: 'event.reminder', eventId, userId, email, eventTitle });
     this.logger.log(`Queued event reminder for ${eventId}`);
   }
 
@@ -304,6 +353,140 @@ export class NotificationService implements OnModuleInit {
     this.logger.log(`Queued generic email to ${payload.to} (${payload.template})`);
   }
 
+  // ==================== BUZÓN (OUTBOX) ====================
+
+  /**
+   * Encola un aviso. Si la cola no responde y el aviso es de los que no pueden
+   * perderse (`OUTBOX_KINDS`), queda en el buzón y NO lanza: la compra, el cobro
+   * o el reembolso que lo disparó ya ocurrió y no se puede deshacer por un
+   * Redis caído. Si tampoco se puede guardar en el buzón (la base está caída),
+   * sí se relanza el error original: no hay dónde dejarlo.
+   *
+   * Devuelve dónde quedó el aviso.
+   */
+  private async add(
+    payload: NotificationJob,
+    owner: OutboxOwner = {}
+  ): Promise<'queued' | 'outbox'> {
+    try {
+      await this.enqueue(payload);
+      return 'queued';
+    } catch (error) {
+      if (!OUTBOX_KINDS.has(payload.type)) throw error;
+      return this.saveInOutbox(payload, owner, error);
+    }
+  }
+
+  private async saveInOutbox(
+    payload: NotificationJob,
+    owner: OutboxOwner,
+    cause: unknown
+  ): Promise<'outbox'> {
+    try {
+      const orderId = owner.orderId ?? ('orderId' in payload ? payload.orderId : null);
+      await this.outbox.save({
+        kind: payload.type,
+        payload: payload as unknown as Record<string, unknown>,
+        orderId,
+        organizationId: await this.resolveOrganization(payload, owner),
+        error: cause,
+      });
+    } catch (saveError) {
+      this.logger.error(
+        `Aviso ${payload.type} perdido: la cola falló (${shortError(cause)}) y tampoco se pudo ` +
+          `guardar en el buzón (${shortError(saveError)}).`
+      );
+      throw cause;
+    }
+    this.logger.warn(
+      `Cola de avisos no disponible (${shortError(cause)}): ${payload.type} guardado en el buzón para reintento.`
+    );
+    return 'outbox';
+  }
+
+  /** Organización dueña del aviso, para que el buzón se pueda ver por organización. Mejor esfuerzo. */
+  private async resolveOrganization(
+    payload: NotificationJob,
+    owner: OutboxOwner
+  ): Promise<string | null> {
+    if (owner.organizationId) return owner.organizationId;
+    if ('organizationId' in payload && payload.organizationId) return payload.organizationId;
+    try {
+      if ('orderId' in payload && payload.orderId) {
+        const order = await this.prisma.order.findUnique({
+          where: { id: payload.orderId },
+          select: { organizationId: true },
+        });
+        return order?.organizationId ?? null;
+      }
+      if ('eventId' in payload && payload.eventId) {
+        const event = await this.prisma.event.findUnique({
+          where: { id: payload.eventId },
+          select: { organizationId: true },
+        });
+        return event?.organizationId ?? null;
+      }
+    } catch {
+      // Sin organización el aviso igual se reintenta; solo se ve en la vista de plataforma.
+    }
+    return null;
+  }
+
+  /**
+   * Encola un aviso ya guardado (buzón, recordatorios). Lanza si la cola falla:
+   * quien llama decide si reintenta o lo deja para la siguiente pasada.
+   */
+  async dispatchStored(payload: NotificationJob): Promise<void> {
+    await this.enqueue(payload);
+  }
+
+  /** `queue.add` acotado en el tiempo (ver `ENQUEUE_TIMEOUT_MS`). */
+  private enqueue(payload: NotificationJob): Promise<unknown> {
+    return withTimeout(
+      this.queue.add('dispatch', payload, jobOptionsFor(payload.type)),
+      ENQUEUE_TIMEOUT_MS
+    );
+  }
+
+  /**
+   * Una pasada del buzón: reencola los avisos vencidos, de uno en uno.
+   *
+   * Cada aviso se reclama con una transición condicionada, así que varias
+   * réplicas del worker no mandan el mismo. A la primera falla se corta la
+   * pasada: con la cola caída, seguir solo gastaría intentos de todo el lote.
+   */
+  async drainOutbox(limit = 50): Promise<OutboxDrainResult> {
+    const result: OutboxDrainResult = { claimed: 0, sent: 0, retry: 0, failed: 0 };
+
+    for (let i = 0; i < limit; i++) {
+      const row = await this.outbox.claimNext();
+      if (!row) break;
+      result.claimed++;
+
+      try {
+        const payload = row.payload as unknown as NotificationJob;
+        if (!payload || typeof payload !== 'object' || typeof payload.type !== 'string') {
+          throw new Error('El aviso guardado no tiene un formato válido');
+        }
+        await this.dispatchStored(payload);
+        await this.outbox.markSent(row.id);
+        result.sent++;
+      } catch (error) {
+        const exhausted = await this.outbox.markAttemptFailed(row.id, row.attempts, error);
+        if (exhausted) result.failed++;
+        else result.retry++;
+        break;
+      }
+    }
+
+    if (result.claimed) {
+      this.logger.log(
+        `Buzón de avisos: ${result.sent} reenviados, ${result.retry} a reintento, ${result.failed} agotados`
+      );
+    }
+    return result;
+  }
+
   // ==================== QUEUE MANAGEMENT ====================
 
   async getQueueStats() {
@@ -319,12 +502,39 @@ export class NotificationService implements OnModuleInit {
   }
 
   /**
+   * Conteos de la cola para la pantalla de Automatizaciones. Con Redis caído los
+   * contadores de Bull se quedan esperando; aquí se acota el tiempo y se dice
+   * «no disponible» en vez de colgar la pantalla.
+   */
+  async getQueueSnapshot(timeoutMs = 2500): Promise<QueueSnapshot> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const stats = await Promise.race([
+        this.getQueueStats(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Redis no respondió a tiempo')), timeoutMs);
+        }),
+      ]);
+      return { available: true, ...stats };
+    } catch (error) {
+      return { available: false, reason: shortError(error) };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /**
    * Reintenta los avisos fallidos. Es una acción manual de operación, así que
    * se reintentan todos: antes se filtraba por `attemptsMade < 3` y, como los
    * jobs agotan 5 intentos antes de fallar, el filtro no reintentaba nunca nada.
+   *
+   * Con `organizationId` solo se reintentan los de esa organización (los de su
+   * orden, su evento o su liquidación): la cola es compartida y un administrador
+   * de una organización no debe mover los avisos de otra.
    */
-  async retryFailedJobs() {
-    const failed = await this.queue.getFailed(0, -1);
+  async retryFailedJobs(scope: { organizationId?: string | null } = {}) {
+    const all = await this.queue.getFailed(0, -1);
+    const failed = scope.organizationId ? await this.failedJobsOf(all, scope.organizationId) : all;
     let retried = 0;
 
     for (const job of failed) {
@@ -342,6 +552,49 @@ export class NotificationService implements OnModuleInit {
     return { retried };
   }
 
+  /** Filtra los jobs fallidos que pertenecen a la organización (por orden, evento o liquidación). */
+  private async failedJobsOf<T extends { data?: unknown }>(
+    jobs: T[],
+    organizationId: string
+  ): Promise<T[]> {
+    const orderIds = new Set<string>();
+    const eventIds = new Set<string>();
+    for (const job of jobs) {
+      const data = (job.data ?? {}) as { orderId?: unknown; eventId?: unknown };
+      if (typeof data.orderId === 'string') orderIds.add(data.orderId);
+      if (typeof data.eventId === 'string') eventIds.add(data.eventId);
+    }
+
+    const [orders, events] = await Promise.all([
+      orderIds.size
+        ? this.prisma.order.findMany({
+            where: { id: { in: [...orderIds] }, organizationId },
+            select: { id: true },
+          })
+        : [],
+      eventIds.size
+        ? this.prisma.event.findMany({
+            where: { id: { in: [...eventIds] }, organizationId },
+            select: { id: true },
+          })
+        : [],
+    ]);
+    const ownOrders = new Set(orders.map((o) => o.id));
+    const ownEvents = new Set(events.map((e) => e.id));
+
+    return jobs.filter((job) => {
+      const data = (job.data ?? {}) as {
+        orderId?: unknown;
+        eventId?: unknown;
+        organizationId?: unknown;
+      };
+      return (
+        data.organizationId === organizationId ||
+        (typeof data.orderId === 'string' && ownOrders.has(data.orderId)) ||
+        (typeof data.eventId === 'string' && ownEvents.has(data.eventId))
+      );
+    });
+  }
   async clearQueue() {
     await this.queue.empty();
     this.logger.log('Queue cleared');

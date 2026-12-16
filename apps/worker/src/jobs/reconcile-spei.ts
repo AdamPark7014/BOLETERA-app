@@ -15,6 +15,9 @@ import type { Job, Logger } from '../ports';
 export type SpeiReconcileResult = {
   checked?: number;
   completed?: number;
+  /** Rechazos explícitos del banco (la orden pasa a FAILED). */
+  failed?: number;
+  skipped?: number;
 };
 
 /** `fetch` inyectable: en test no se abre un socket. */
@@ -80,8 +83,30 @@ export async function reconcileSpei(deps: ReconcileSpeiDeps): Promise<SpeiReconc
 export function createReconcileSpeiJob(deps: ReconcileSpeiDeps): Job {
   return {
     name: 'reconcileBanorteSpei',
+    spec: {
+      key: 'reconcile-spei',
+      description:
+        'Pregunta a Banorte por los pagos SPEI y OXXO pendientes y completa los que ya entraron.',
+      intervalSeconds: 30,
+    },
     async run() {
-      await reconcileSpei(deps);
+      const result = await reconcileSpei(deps);
+      // `null` = el API no contestó. No es un error de log (ver arriba) pero sí
+      // debe verse en la pantalla de procesos.
+      if (result === null) {
+        return { status: 'ERROR' as const, message: 'La API interna no respondió.' };
+      }
+      const completed = Number(result.completed ?? 0);
+      const failed = Number(result.failed ?? 0);
+      const checked = Number(result.checked ?? 0);
+      const parts = [
+        completed ? `${completed} pagos completados` : null,
+        failed ? `${failed} rechazados por el banco` : null,
+      ].filter(Boolean);
+      return {
+        processed: completed + failed,
+        ...(parts.length ? { message: `${parts.join(' · ')} de ${checked} revisados` } : {}),
+      };
     },
   };
 }

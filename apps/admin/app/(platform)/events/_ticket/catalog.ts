@@ -44,6 +44,7 @@ export const SECTIONS: IndexSection[] = [
     icon: 'home',
     items: [
       { id: 'tablero', label: 'Tablero', href: '/dashboard', caps: ['dashboard.view'] },
+      { id: 'lo-tuyo', label: 'Lo tuyo', href: '/lo-tuyo', caps: ['dashboard.view'] },
       { id: 'analitica', label: 'Analítica', href: '/analytics', caps: ['analytics.view'] },
       { id: 'ia', label: 'Asistente e IA', href: '/ai', caps: ['analytics.view'], hidden: true },
       { id: 'calendario', label: 'Calendario', href: '/calendar', caps: ['events.view'] },
@@ -119,6 +120,7 @@ export const SECTIONS: IndexSection[] = [
         hidden: true,
       },
       { id: 'crm', label: 'Clientes', href: '/crm', caps: ['marketing.manage'] },
+      { id: 'salas', label: 'Salas y accesos', href: '/clientes', caps: ['org.manage'] },
       { id: 'reventa', label: 'Reventa', href: '/resale', caps: ['orders.view'] },
       {
         id: 'reventa-pagos',
@@ -157,10 +159,16 @@ export const SECTIONS: IndexSection[] = [
         href: '/dinero/reembolsos',
         caps: ['orders.refund'],
       },
+      {
+        id: 'conciliacion',
+        label: 'Conciliación',
+        href: '/dinero/conciliacion',
+        caps: ['finance.view'],
+      },
       { id: 'comisiones', label: 'Comisiones', href: '/dinero/comisiones', caps: ['finance.view'] },
       {
         id: 'cargos',
-        label: 'Cargos por servicio',
+        label: 'Conceptos de cobro',
         href: '/dinero/cargos',
         caps: ['finance.view'],
       },
@@ -213,7 +221,6 @@ export const SECTIONS: IndexSection[] = [
         label: 'Automatizaciones',
         href: '/automations',
         caps: ['marketing.manage'],
-        hidden: true,
       },
       {
         id: 'contenido',

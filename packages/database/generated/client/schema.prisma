@@ -508,6 +508,13 @@ model Event {
   nonTransferable Boolean @default(false)
   holdExpiration  Int     @default(900) // Seconds (15 mins default)
 
+  /// IVA del boleto: exento por omisión (LIVA art. 15-XIII, espectáculos públicos); gravado si la contadora lo marca
+  /// (teatro o circo con impuesto local mayor a 8 %, cine). El cargo por servicio paga IVA siempre.
+  ticketVatTreatment TicketVatTreatment @default(EXEMPT)
+  /// Impuesto municipal de espectáculos (Puebla capital 8 % general, 4 % teatro y circo). Lo paga el promotor y va
+  /// dentro del precio: solo es línea informativa del estado de cuenta.
+  municipalTaxRate   Decimal?           @db.Decimal(5, 4)
+
   // Dynamic Pricing
   enableDynamic        Boolean @default(false)
   surgeThreshold       Float   @default(0.8) // Surge at 80% sold
@@ -820,6 +827,10 @@ model Order {
 
   /// POS ops: will-call, comps, exchange refs (clientSaleId also mirrored below)
   posOps Json?
+
+  /// Cotización congelada al crear la orden: una línea por concepto (boleto, cargo por servicio…) con su IVA, quién
+  /// paga y a quién va. El total cobrado es la suma de estas líneas. Ver `common/charges`.
+  chargeLines Json?
 
   /// Stable POS client sale id (offline/online). NULL for non-POS orders.
   /// Uniqueness is per org so the same device UUID space cannot collide across tenants.
@@ -1452,6 +1463,11 @@ model PromoterPayout {
   // Payment
   method      PaymentMethod @default(BANK_TRANSFER)
   referenceId String?
+
+  /// Retención para contracargos (5 % del neto por 90 días por omisión) y cuándo se libera.
+  reserveAmount    Decimal?             @db.Decimal(12, 2)
+  reserveReleaseAt DateTime?
+  lines            PromoterPayoutLine[]
 
   // Audit
   processedAt DateTime?
@@ -2390,4 +2406,385 @@ model EventPromoterAccess {
 
   @@unique([eventId, userId])
   @@index([userId])
+}
+
+// ============================================================================
+// CONCEPTOS DE COBRO (16-12-2026) · docs/CONCEPTOS-DE-COBRO.md
+// ============================================================================
+
+enum ChargeConcept {
+  SERVICE_FEE
+  ORDER_FEE
+  PAYMENT_METHOD_FEE
+  FACILITY_FEE
+  DELIVERY_FEE
+  ADDON_FEE
+  RESALE_SELLER_FEE
+  RESALE_BUYER_FEE
+  PROMOTER_COMMISSION
+  COURTESY_FEE
+  CHARGEBACK_FEE
+  MUNICIPAL_TAX_INFO
+}
+
+enum ChargeScope {
+  PLATFORM
+  ORGANIZATION
+  EVENT
+  OFFER
+}
+
+enum ChargeUnit {
+  TICKET
+  ORDER
+}
+
+enum ChargePayer {
+  BUYER
+  PROMOTER
+  VENUE
+}
+
+enum ChargeBeneficiary {
+  PLATFORM
+  VENUE
+  PROMOTER
+}
+
+enum TicketVatTreatment {
+  EXEMPT
+  TAXED
+}
+
+/// Regla de cobro con herencia: canal > zona > evento > promotor > plataforma; la más específica vigente gana por
+/// concepto. Sin filas, rigen los defaults de `common/charges/charge-defaults.ts`. Cambiar una tarifa no toca órdenes
+/// ya vendidas: cada orden guarda su cotización en `Order.chargeLines`.
+model ChargeRule {
+  id                 String            @id @default(cuid())
+  concept            ChargeConcept
+  scope              ChargeScope
+  organizationId     String?
+  eventId            String?
+  offerId            String?
+  /// Canal (WEB, MOBILE, TAQUILLA…). null = todos.
+  channel            SalesChannel?
+  /// Forma de pago. null = todas.
+  paymentMethod      PaymentMethod?
+  /// Meses sin intereses mínimos para que aplique (recargo de MSI).
+  minInstallments    Int?
+  label              String?
+  percent            Decimal           @default(0) @db.Decimal(7, 6)
+  fixedAmount        Decimal           @default(0) @db.Decimal(12, 2)
+  minAmount          Decimal?          @db.Decimal(12, 2)
+  maxAmount          Decimal?          @db.Decimal(12, 2)
+  /// Escalones por precio: [{ upTo, percent, fixedAmount?, minAmount?, maxAmount? }].
+  tiers              Json?
+  perUnit            ChargeUnit        @default(TICKET)
+  payer              ChargePayer       @default(BUYER)
+  absorbedByPromoter Boolean           @default(false)
+  beneficiary        ChargeBeneficiary @default(PLATFORM)
+  /// Parte del cargo que regresa al promotor o recinto (rebate), 0–1.
+  rebatePercent      Decimal?          @db.Decimal(5, 4)
+  vatRate            Decimal           @default(0.16) @db.Decimal(5, 4)
+  refundable         Boolean           @default(true)
+  /// Opcional: solo se cobra si el comprador lo marca. Nunca premarcado.
+  optional           Boolean           @default(false)
+  enabled            Boolean           @default(true)
+  activeFrom         DateTime?
+  activeTo           DateTime?
+  version            Int               @default(1)
+  createdBy          String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([scope, concept])
+  @@index([organizationId])
+  @@index([eventId])
+  @@index([offerId])
+}
+
+/// Línea del estado de cuenta de una liquidación al promotor.
+model PromoterPayoutLine {
+  id        String         @id @default(cuid())
+  payoutId  String
+  payout    PromoterPayout @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  /// Concepto del estado de cuenta (TICKET_SALES, SERVICE_FEE, PROMOTER_COMMISSION, REFUNDS, RESERVE, NET…).
+  concept   String
+  label     String
+  amount    Decimal        @db.Decimal(15, 2)
+  vat       Decimal        @default(0) @db.Decimal(12, 2)
+  orderId   String?
+  createdAt DateTime       @default(now())
+
+  @@index([payoutId])
+  @@index([orderId])
+}
+
+// ============================================================================
+// AUTOMATIZACIÓN (16-12-2026): registro de corridas del worker y buzón de avisos
+// ============================================================================
+
+enum AutomationRunStatus {
+  OK
+  WARN
+  ERROR
+}
+
+enum NotificationOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+/// Un proceso automático del worker (barrido de holds, conciliación…). El worker
+/// lo actualiza en cada corrida (latido): con `lastRunAt` se sabe si sigue vivo.
+model AutomationJob {
+  id              String          @id @default(cuid())
+  /// Clave estable del proceso (`expire-pending-orders`). La pantalla le pone el nombre humano.
+  name            String          @unique
+  description     String
+  intervalSeconds Int
+  /// Interruptor de operación: en `false` el worker se salta el proceso.
+  enabled         Boolean         @default(true)
+  lastRunAt       DateTime?
+  lastOkAt        DateTime?
+  lastErrorAt     DateTime?
+  /// Texto corto, sin datos personales.
+  lastError       String?
+  lastProcessed   Int             @default(0)
+  runs            Int             @default(0)
+  failures        Int             @default(0)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  runLog          AutomationRun[]
+}
+
+/// Corrida que procesó algo o falló. Las corridas vacías no se guardan (cada 30 s
+/// inflarían la tabla); el latido vive en `AutomationJob`. Se purga a los 30 días.
+model AutomationRun {
+  id         String              @id @default(cuid())
+  jobId      String
+  job        AutomationJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  startedAt  DateTime
+  finishedAt DateTime
+  status     AutomationRunStatus
+  processed  Int                 @default(0)
+  message    String?
+  /// Resumen estructurado sin datos personales (p. ej. conteos de la conciliación).
+  detail     Json?
+
+  @@index([jobId, startedAt])
+  @@index([startedAt])
+}
+
+/// Buzón de avisos: si encolar un correo falla, la intención queda aquí y el
+/// worker la reintenta con retroceso. También guarda las marcas de «ya avisado»
+/// (`dedupeKey` único, p. ej. `reminder:<orderId>`).
+model NotificationOutbox {
+  id             String                   @id @default(cuid())
+  /// Tipo de aviso (`order.confirmation`, `refund.notification`…).
+  kind           String
+  dedupeKey      String?                  @unique
+  orderId        String?
+  organizationId String?
+  /// Trabajo mínimo para reencolar. Nunca lleva credenciales de acceso.
+  payload        Json
+  attempts       Int                      @default(0)
+  status         NotificationOutboxStatus @default(PENDING)
+  nextAttemptAt  DateTime                 @default(now())
+  /// Texto corto, sin datos personales.
+  lastError      String?
+  sentAt         DateTime?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([organizationId, status])
+  @@index([orderId])
+}
+
+// ─── Salas por evento y accesos del cliente (16-12-2026, docs/SALAS-Y-ACCESOS.md) ───
+// Bloque propio: sin relaciones inversas en User, Organization ni Event (solo ids con índice) para no chocar con
+// otros cambios del mismo archivo. La regla de quién ve y quién escribe vive en client-hub/room-policy.ts.
+
+/// Círculo de una persona dentro de una sala. DIRECCION ve todo; CUENTA es el equipo de Black Ticket.
+enum RoomCircle {
+  DIRECCION
+  CUENTA
+  CLIENTE
+  CAMPO
+}
+
+enum RoomThreadTopic {
+  AVANCE
+  INCIDENCIA
+  PREGUNTA
+  PAGOS
+  ACCESO
+  AVISO
+}
+
+enum RoomThreadPriority {
+  BAJA
+  NORMAL
+  ALTA
+  URGENTE
+}
+
+enum RoomThreadStatus {
+  ABIERTO
+  EN_ATENCION
+  RESUELTO
+}
+
+enum RoomMessageKind {
+  USER
+  SYSTEM
+  AI
+}
+
+/// PUNTO: cuenta del negocio (sucursal, taquilla, puerta) con copia cifrada en la bóveda. PERSONA: nadie ve su
+/// contraseña; se restablece.
+enum ClientAccountKind {
+  PUNTO
+  PERSONA
+}
+
+enum ClientAccountType {
+  SUCURSAL
+  PUNTO_DE_VENTA
+  TAQUILLA
+  PUERTA
+  STAFF
+  ADMIN_CLIENTE
+}
+
+/// Una sala por evento; se crea al primer uso.
+model EventRoom {
+  id             String   @id @default(cuid())
+  eventId        String   @unique
+  /// Organización dueña del evento (copiada para filtrar sin unir con Event).
+  organizationId String
+  createdById    String?
+  lastActivityAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  members RoomMember[]
+  threads RoomThread[]
+
+  @@index([organizationId])
+}
+
+model RoomMember {
+  id              String       @id @default(cuid())
+  roomId          String
+  room            EventRoom    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId          String
+  circle          RoomCircle
+  canStartThreads Boolean      @default(true)
+  canReply        Boolean      @default(true)
+  /// Círculos a cuyos hilos puede responder (además de los propios).
+  canReplyTo      RoomCircle[]
+  muted           Boolean      @default(false)
+  active          Boolean      @default(true)
+  addedById       String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([roomId, userId])
+  @@index([userId, active])
+}
+
+model RoomThread {
+  id               String             @id @default(cuid())
+  roomId           String
+  room             EventRoom          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdById      String
+  creatorCircle    RoomCircle
+  title            String             @db.VarChar(160)
+  topic            RoomThreadTopic    @default(PREGUNTA)
+  priority         RoomThreadPriority @default(NORMAL)
+  status           RoomThreadStatus   @default(ABIERTO)
+  /// Audiencia: círculos que lo ven (DIRECCION siempre, implícito).
+  circles          RoomCircle[]
+  /// De CLIENTE/CAMPO solo lo ve quien lo abrió.
+  private          Boolean            @default(false)
+  allowReplies     Boolean            @default(true)
+  assigneeId       String?
+  aiSummary        String?
+  summaryAt        DateTime?
+  protocolKey      String?            @db.VarChar(60)
+  /// [{ key, label, done, doneById, doneAt }]
+  protocolSteps    Json?
+  lastMessageAt    DateTime           @default(now())
+  /// Círculo del autor del último mensaje de persona (para saber a quién le toca).
+  lastAuthorCircle RoomCircle?
+  resolvedAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  messages RoomMessage[]
+
+  @@index([roomId, lastMessageAt])
+  @@index([assigneeId, status])
+  @@index([createdById])
+}
+
+model RoomMessage {
+  id           String          @id @default(cuid())
+  threadId     String
+  thread       RoomThread      @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId     String?
+  authorCircle RoomCircle?
+  kind         RoomMessageKind @default(USER)
+  body         String
+  /// Nota interna: solo DIRECCION y CUENTA.
+  internal     Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+
+  @@index([threadId, createdAt])
+}
+
+/// Cuenta de acceso que Black Ticket da de alta para un cliente (sucursal, taquilla, puerta, staff).
+model ClientAccount {
+  id             String            @id @default(cuid())
+  /// Organización del cliente; la cuenta (User) queda en ella.
+  organizationId String
+  userId         String            @unique
+  kind           ClientAccountKind
+  type           ClientAccountType
+  label          String            @db.VarChar(120)
+  branch         String?           @db.VarChar(120)
+  username       String            @db.VarChar(120)
+  /// Correo para recuperar (opcional, cuentas de punto).
+  recoveryEmail  String?           @db.VarChar(255)
+  /// Encargado de la cuenta en Black Ticket.
+  managerUserId  String?
+  /// Promotor dueño (cuando el cliente vive dentro de la organización de la boletera).
+  clientUserId   String?
+  createdById    String?
+  disabledAt     DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  vault VaultSecret?
+
+  @@index([organizationId])
+  @@index([managerUserId])
+  @@index([clientUserId])
+}
+
+/// Copia cifrada (AES-256-GCM) de la contraseña de una cuenta de punto. La llave (VAULT_KEY) vive en el entorno.
+model VaultSecret {
+  id          String        @id @default(cuid())
+  accountId   String        @unique
+  account     ClientAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  ciphertext  String
+  iv          String        @db.VarChar(32)
+  tag         String        @db.VarChar(32)
+  keyVersion  Int           @default(1)
+  rotatedAt   DateTime      @default(now())
+  rotatedById String?
+  createdAt   DateTime      @default(now())
 }

@@ -686,7 +686,11 @@ export class NotificationProcessor {
       await this.mail.sendDocument(
         payload.email,
         renderEmailDocument(
-          payoutReadyEmail({ amount: payload.amount, currency: 'MXN', organizationName: org?.name })
+          payoutReadyEmail({
+            amount: payload.amount,
+            currency: payload.currency ?? 'MXN',
+            organizationName: org?.name,
+          })
         )
       );
     });

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
@@ -15,6 +16,8 @@ export const CLAIM_TTL_MS = 60 * 60 * 1000;
 
 @Injectable()
 export class WaitlistService {
+  private readonly logger = new Logger(WaitlistService.name);
+
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
@@ -225,11 +228,18 @@ export class WaitlistService {
       where: { id: entryId },
       select: { id: true, eventId: true, status: true },
     });
-    if (!current) return { expired: false };
+    if (!current) return { expired: false, offered: false };
+    // Un turno ya canjeado (o en otro estado final) no libera nada: no se avisa al siguiente.
+    if (current.status !== 'NOTIFIED' && current.status !== 'EXPIRED') {
+      return { expired: false, offered: false };
+    }
 
     if (current.status === 'NOTIFIED') {
-      await this.prisma.waitlistEntry.update({
-        where: { id: entryId },
+      // Transición condicionada: el barrido automático y quien abre el enlace
+      // vencido pueden llegar al mismo tiempo. Solo el que logra la transición
+      // ofrece el turno al siguiente; el otro sale sin duplicar el aviso.
+      const claimed = await this.prisma.waitlistEntry.updateMany({
+        where: { id: entryId, status: 'NOTIFIED' },
         data: {
           status: 'EXPIRED',
           claimToken: null,
@@ -239,10 +249,48 @@ export class WaitlistService {
           facePrice: null,
         },
       });
+      if (claimed.count === 0) return { expired: false, offered: false };
     }
 
-    await this.offerNext(current.eventId, { source: 'expireClaim' });
-    return { expired: true };
+    const next = await this.offerNext(current.eventId, { source: 'expireClaim' });
+    return { expired: true, offered: next !== null };
+  }
+
+  /**
+   * Barrido de turnos vencidos (lo llama el worker cada minuto).
+   *
+   * Antes un turno NOTIFIED que nadie abría se quedaba así hasta que alguien
+   * abría su enlace: mientras tanto el boleto liberado estaba retenido y el
+   * siguiente de la fila no recibía aviso. Usa `expireClaim`, así que cada
+   * turno vence una sola vez y avisa al siguiente con la lógica de siempre.
+   */
+  async expireOverdueClaims(
+    limit = 100
+  ): Promise<{ expired: number; offered: number; errors: number }> {
+    const overdue = await this.prisma.waitlistEntry.findMany({
+      where: { status: 'NOTIFIED', claimExpiresAt: { lt: new Date() } },
+      select: { id: true },
+      orderBy: { claimExpiresAt: 'asc' },
+      take: limit,
+    });
+
+    let expired = 0;
+    let offered = 0;
+    let errors = 0;
+    for (const entry of overdue) {
+      try {
+        const result = await this.expireClaim(entry.id);
+        if (result.expired) expired++;
+        if (result.offered) offered++;
+      } catch (error) {
+        // Un turno que no se pudo procesar (p. ej. el aviso al siguiente) no frena a los demás.
+        errors++;
+        this.logger.warn(
+          `No se pudo vencer el turno ${entry.id}: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+    }
+    return { expired, offered, errors };
   }
 
   async convertClaim(token: string) {

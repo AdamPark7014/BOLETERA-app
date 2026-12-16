@@ -1,0 +1,84 @@
+'use client';
+
+import type { ReconciliationView } from './api';
+import { checkTitle, formatCount, relativeTime } from './format';
+import styles from './automations.module.scss';
+
+type Props = {
+  data: ReconciliationView;
+  now: number;
+};
+
+/**
+ * Conciliación: que órdenes, pagos, boletos y reembolsos cuadren entre sí.
+ * Solo se enlistan los chequeos con problema; si todo cuadra, una sola línea.
+ */
+export function ReconciliationSection({ data, now }: Props) {
+  const problems = data.checks.filter((check) => check.status !== 'ok');
+  const total = data.checks.length || data.summary.ok + data.summary.warn + data.summary.error;
+  const okCount = Math.max(0, total - problems.length);
+
+  return (
+    <section className={styles.section} aria-labelledby="reconciliation-title">
+      <header className={styles.sectionHead}>
+        <h2 id="reconciliation-title" className={styles.sectionTitle}>
+          Conciliación
+        </h2>
+        <p className={styles.sectionNote}>
+          {data.source === 'worker'
+            ? 'Último chequeo de la plataforma'
+            : 'Chequeo de tu organización'}{' '}
+          · {relativeTime(data.generatedAt, now)}
+        </p>
+      </header>
+
+      <ul className={styles.list}>
+        {problems.length === 0 ? (
+          <li className={styles.item}>
+            <div>
+              <p className={styles.itemTitle}>Todo cuadra</p>
+              <p className={styles.itemMeta}>
+                {formatCount(total)} {total === 1 ? 'chequeo en orden' : 'chequeos en orden'}.
+              </p>
+            </div>
+            <span className={styles.state} data-tone="ok">
+              En orden
+            </span>
+          </li>
+        ) : (
+          <>
+            {problems.map((check) => (
+              <li key={check.id} className={styles.item}>
+                <div>
+                  <p className={styles.itemTitle}>{checkTitle(check.id, check.label)}</p>
+                  <p className={styles.itemMeta}>
+                    <span
+                      className={styles.state}
+                      data-tone={check.status === 'error' ? 'danger' : 'warn'}
+                    >
+                      {check.status === 'error' ? 'Error' : 'Aviso'}
+                    </span>
+                  </p>
+                </div>
+                <p
+                  className={styles.figure}
+                  data-tone={check.status === 'error' ? 'danger' : 'warn'}
+                >
+                  {formatCount(check.count)}
+                </p>
+              </li>
+            ))}
+            {okCount > 0 ? (
+              <li className={styles.item}>
+                <p className={styles.itemMeta}>
+                  {formatCount(okCount)}{' '}
+                  {okCount === 1 ? 'chequeo más en orden' : 'chequeos más en orden'}.
+                </p>
+              </li>
+            ) : null}
+          </>
+        )}
+      </ul>
+    </section>
+  );
+}

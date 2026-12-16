@@ -2522,6 +2522,89 @@ model PromoterPayoutLine {
   @@index([orderId])
 }
 
+// ============================================================================
+// AUTOMATIZACIÓN (16-12-2026): registro de corridas del worker y buzón de avisos
+// ============================================================================
+
+enum AutomationRunStatus {
+  OK
+  WARN
+  ERROR
+}
+
+enum NotificationOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+/// Un proceso automático del worker (barrido de holds, conciliación…). El worker
+/// lo actualiza en cada corrida (latido): con `lastRunAt` se sabe si sigue vivo.
+model AutomationJob {
+  id              String          @id @default(cuid())
+  /// Clave estable del proceso (`expire-pending-orders`). La pantalla le pone el nombre humano.
+  name            String          @unique
+  description     String
+  intervalSeconds Int
+  /// Interruptor de operación: en `false` el worker se salta el proceso.
+  enabled         Boolean         @default(true)
+  lastRunAt       DateTime?
+  lastOkAt        DateTime?
+  lastErrorAt     DateTime?
+  /// Texto corto, sin datos personales.
+  lastError       String?
+  lastProcessed   Int             @default(0)
+  runs            Int             @default(0)
+  failures        Int             @default(0)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  runLog          AutomationRun[]
+}
+
+/// Corrida que procesó algo o falló. Las corridas vacías no se guardan (cada 30 s
+/// inflarían la tabla); el latido vive en `AutomationJob`. Se purga a los 30 días.
+model AutomationRun {
+  id         String              @id @default(cuid())
+  jobId      String
+  job        AutomationJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  startedAt  DateTime
+  finishedAt DateTime
+  status     AutomationRunStatus
+  processed  Int                 @default(0)
+  message    String?
+  /// Resumen estructurado sin datos personales (p. ej. conteos de la conciliación).
+  detail     Json?
+
+  @@index([jobId, startedAt])
+  @@index([startedAt])
+}
+
+/// Buzón de avisos: si encolar un correo falla, la intención queda aquí y el
+/// worker la reintenta con retroceso. También guarda las marcas de «ya avisado»
+/// (`dedupeKey` único, p. ej. `reminder:<orderId>`).
+model NotificationOutbox {
+  id             String                   @id @default(cuid())
+  /// Tipo de aviso (`order.confirmation`, `refund.notification`…).
+  kind           String
+  dedupeKey      String?                  @unique
+  orderId        String?
+  organizationId String?
+  /// Trabajo mínimo para reencolar. Nunca lleva credenciales de acceso.
+  payload        Json
+  attempts       Int                      @default(0)
+  status         NotificationOutboxStatus @default(PENDING)
+  nextAttemptAt  DateTime                 @default(now())
+  /// Texto corto, sin datos personales.
+  lastError      String?
+  sentAt         DateTime?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([organizationId, status])
+  @@index([orderId])
+}
+
 // ─── Salas por evento y accesos del cliente (16-12-2026, docs/SALAS-Y-ACCESOS.md) ───
 // Bloque propio: sin relaciones inversas en User, Organization ni Event (solo ids con índice) para no chocar con
 // otros cambios del mismo archivo. La regla de quién ve y quién escribe vive en client-hub/room-policy.ts.

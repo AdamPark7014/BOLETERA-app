@@ -1,5 +1,11 @@
 import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@prisma/client';
-import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -668,36 +674,102 @@ export class AdminService {
     };
   }
 
+  /**
+   * Liquidación PENDING -> PROCESSING.
+   *
+   * La transición es condicionada (`updateMany where status = PENDING`): dos
+   * clics, o dos administradores, no pueden mover dos veces la misma
+   * liquidación, y una ya completada no regresa a «en proceso» (antes se podía
+   * reescribir el estado desde cualquiera).
+   */
   async markPayoutProcessing(orgId: string, payoutId: string, referenceId?: string) {
     const payout = await this.prisma.promoterPayout.findFirst({
       where: { id: payoutId, organizationId: orgId },
     });
     if (!payout) throw new NotFoundException('Payout not found');
-    return this.prisma.promoterPayout.update({
-      where: { id: payoutId },
+
+    const moved = await this.prisma.promoterPayout.updateMany({
+      where: { id: payoutId, organizationId: orgId, status: 'PENDING' },
       data: {
         status: 'PROCESSING',
         referenceId: referenceId ?? payout.referenceId,
         processedAt: new Date(),
       },
     });
+    if (moved.count === 0) await this.rejectPayoutTransition(orgId, payoutId, 'PENDING');
+
+    return this.prisma.promoterPayout.findUniqueOrThrow({ where: { id: payoutId } });
   }
 
+  /**
+   * Liquidación PROCESSING -> COMPLETED, y aviso a la organización.
+   *
+   * Solo se completa lo que ya estaba en proceso (el dinero salió y hay
+   * referencia). El aviso `payout.ready` no se perdía por diseño sino por
+   * omisión: nadie lo llamaba. Si el aviso falla la liquidación sigue
+   * completada: el estado del dinero no depende de un correo.
+   */
   async markPayoutCompleted(orgId: string, payoutId: string, referenceId: string) {
     const payout = await this.prisma.promoterPayout.findFirst({
       where: { id: payoutId, organizationId: orgId },
     });
     if (!payout) throw new NotFoundException('Payout not found');
-    return this.prisma.promoterPayout.update({
-      where: { id: payoutId },
+
+    const moved = await this.prisma.promoterPayout.updateMany({
+      where: { id: payoutId, organizationId: orgId, status: 'PROCESSING' },
       data: {
         status: 'COMPLETED',
         referenceId,
         processedAt: new Date(),
       },
     });
+    if (moved.count === 0) await this.rejectPayoutTransition(orgId, payoutId, 'PROCESSING');
+
+    const completed = await this.prisma.promoterPayout.findUniqueOrThrow({
+      where: { id: payoutId },
+    });
+    await this.notifyPayoutCompleted(orgId, completed);
+    return completed;
   }
 
+  /** 404 si ya no existe, 409 con el estado actual si no estaba donde se esperaba. */
+  private async rejectPayoutTransition(
+    orgId: string,
+    payoutId: string,
+    expected: 'PENDING' | 'PROCESSING'
+  ): Promise<never> {
+    const current = await this.prisma.promoterPayout.findFirst({
+      where: { id: payoutId, organizationId: orgId },
+      select: { status: true },
+    });
+    if (!current) throw new NotFoundException('Payout not found');
+    const wanted = expected === 'PENDING' ? 'PROCESSING' : 'COMPLETED';
+    throw new ConflictException(
+      `La liquidación está en estado ${current.status}: solo una ${expected} puede pasar a ${wanted}.`
+    );
+  }
+
+  private async notifyPayoutCompleted(
+    orgId: string,
+    payout: { netAmount: unknown; currency?: string | null }
+  ) {
+    try {
+      const org = await this.prisma.organization.findUnique({
+        where: { id: orgId },
+        select: { email: true },
+      });
+      if (!org?.email) return;
+      await this.notifications.enqueuePayoutReady(orgId, Number(payout.netAmount), org.email, {
+        currency: payout.currency ?? undefined,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Liquidación completada para la organización ${orgId}, pero no se pudo avisar: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
   // ==================== SALES REPORTS ====================
 
   async salesReport(orgId: string, from?: string, to?: string) {

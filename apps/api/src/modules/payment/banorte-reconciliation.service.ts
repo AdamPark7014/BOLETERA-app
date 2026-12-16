@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
+import type { PaymentIntent } from '@prisma/client';
 import { getBanorteConfig, getProvider, BanorteProvider } from '@boletera/payments';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaymentService } from './payment.service';
@@ -11,6 +12,19 @@ import { PaymentService } from './payment.service';
  * Banorte con la misma consulta cada media hora eternamente.
  */
 const DEFAULT_MAX_ATTEMPTS = 5;
+
+/** Mismo margen que `expire-pending-orders` del worker: pasado esto la orden ya no se sondea. */
+const RECONCILE_GRACE_MS = 24 * 60 * 60 * 1000;
+/** Tope de órdenes vigentes que se consideran por pasada (el lote real es `limit`). */
+const CANDIDATE_CAP = 500;
+
+type DueOrder = {
+  order: { id: string; publicId: string };
+  intent: PaymentIntent;
+  externalId: string;
+  meta: Record<string, unknown>;
+  attempts: number;
+};
 
 function maxReconcileAttempts(): number {
   const raw = Number(process.env.BANORTE_RECONCILE_MAX_ATTEMPTS);
@@ -34,36 +48,13 @@ export class BanorteReconciliationService {
       return { checked: 0, completed: 0, demo: true };
     }
 
-    const pending = await this.prisma.order.findMany({
-      where: {
-        status: OrderStatus.PENDING,
-        channel: 'WEB',
-        paymentMethod: { in: ['SPEI', 'OXXO'] },
-      },
-      take: limit,
-      orderBy: { createdAt: 'asc' },
-    });
-
     const maxAttempts = maxReconcileAttempts();
+    const pending = await this.selectDue(limit, maxAttempts);
     let completed = 0;
     let failed = 0;
-    let skipped = 0;
+    const skipped = pending.skipped;
 
-    for (const order of pending) {
-      const intent = await this.prisma.paymentIntent.findFirst({
-        where: { orderId: order.id, status: PaymentStatus.PENDING },
-        orderBy: { createdAt: 'desc' },
-      });
-      const externalId = intent?.externalId ?? intent?.id;
-      if (!externalId) continue;
-
-      const meta = (intent?.metadata as Record<string, unknown>) ?? {};
-      const attempts = Number(meta.reconcileAttempts ?? 0);
-      if (attempts >= maxAttempts) {
-        skipped++;
-        continue;
-      }
-
+    for (const { order, intent, externalId, meta, attempts } of pending.due) {
       try {
         const status = await this.banorte.getPaymentStatus?.(externalId);
 
@@ -87,12 +78,13 @@ export class BanorteReconciliationService {
         if (status?.status === 'failed') {
           // Rechazo explícito de Banorte: se cierra el ciclo en vez de sondear sin fin.
           await this.prisma.$transaction([
-            this.prisma.order.update({
-              where: { id: order.id },
+            // Condicionado: si el IPN la completó mientras tanto, el rechazo viejo no la pisa.
+            this.prisma.order.updateMany({
+              where: { id: order.id, status: OrderStatus.PENDING },
               data: { status: OrderStatus.FAILED },
             }),
             this.prisma.paymentIntent.update({
-              where: { id: intent!.id },
+              where: { id: intent.id },
               data: {
                 status: PaymentStatus.FAILED,
                 metadata: {
@@ -108,28 +100,111 @@ export class BanorteReconciliationService {
           continue;
         }
 
-        // 'pending': la referencia sigue sin pagarse; no cuenta como intento fallido.
+        // 'pending': la referencia sigue sin pagarse; no cuenta como intento fallido,
+        // pero se anota la revisión para que la siguiente pasada le toque a otra orden.
+        await this.markChecked(intent.id, meta);
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         this.logger.warn(
           `Reconcile ${order.publicId}: intento ${attempts + 1}/${maxAttempts} falló — ${message}`
         );
-        if (intent) {
-          await this.prisma.paymentIntent.update({
-            where: { id: intent.id },
-            data: {
-              metadata: {
-                ...meta,
-                reconcileAttempts: attempts + 1,
-                lastReconcileAt: new Date().toISOString(),
-                lastReconcileError: message.slice(0, 500),
-              },
+        await this.prisma.paymentIntent.update({
+          where: { id: intent.id },
+          data: {
+            metadata: {
+              ...meta,
+              reconcileAttempts: attempts + 1,
+              lastReconcileAt: new Date().toISOString(),
+              lastReconcileError: message.slice(0, 500),
             },
-          });
-        }
+          },
+        });
       }
     }
 
-    return { checked: pending.length, completed, failed, skipped, maxAttempts };
+    return { checked: pending.due.length, completed, failed, skipped, maxAttempts };
+  }
+
+  /**
+   * Elige a quién revisar en esta pasada.
+   *
+   * Antes se tomaban las 50 órdenes PENDING más antiguas, sin importar su
+   * vencimiento. Una referencia abandonada nunca sale de PENDING por sí sola, así
+   * que las primeras 50 abandonadas ocupaban el lote para siempre y los pagos
+   * nuevos jamás se revisaban. Ahora:
+   *  - se descartan las vencidas hace más de 24 h (las cancela `expire-pending-orders`;
+   *    la gracia da margen a un SPEI que se acredita tarde);
+   *  - se revisa primero a quien nunca se revisó o lleva más tiempo sin revisarse
+   *    (turnos parejos), no a quien tiene la fecha de creación más vieja.
+   */
+  private async selectDue(limit: number, maxAttempts: number, now: Date = new Date()) {
+    const orders = await this.prisma.order.findMany({
+      where: {
+        status: OrderStatus.PENDING,
+        channel: 'WEB',
+        paymentMethod: { in: ['SPEI', 'OXXO'] },
+        expiresAt: { gt: new Date(now.getTime() - RECONCILE_GRACE_MS) },
+      },
+      select: { id: true, publicId: true },
+      orderBy: { createdAt: 'asc' },
+      take: CANDIDATE_CAP,
+    });
+    if (orders.length === 0) return { due: [] as DueOrder[], skipped: 0 };
+
+    const intents = await this.prisma.paymentIntent.findMany({
+      where: { orderId: { in: orders.map((o) => o.id) }, status: PaymentStatus.PENDING },
+      orderBy: { createdAt: 'desc' },
+    });
+    const latestByOrder = new Map<string, (typeof intents)[number]>();
+    for (const intent of intents) {
+      if (intent.orderId && !latestByOrder.has(intent.orderId)) {
+        latestByOrder.set(intent.orderId, intent);
+      }
+    }
+
+    let skipped = 0;
+    const candidates: Array<DueOrder & { lastCheckedAt: number }> = [];
+    for (const order of orders) {
+      const intent = latestByOrder.get(order.id);
+      const externalId = intent?.externalId ?? intent?.id;
+      if (!intent || !externalId) continue;
+
+      const meta = (intent.metadata as Record<string, unknown> | null) ?? {};
+      const attempts = Number(meta.reconcileAttempts ?? 0);
+      if (attempts >= maxAttempts) {
+        skipped++;
+        continue;
+      }
+      const last = typeof meta.lastReconcileAt === 'string' ? Date.parse(meta.lastReconcileAt) : 0;
+      candidates.push({
+        order,
+        intent,
+        externalId,
+        meta,
+        attempts,
+        lastCheckedAt: Number.isFinite(last) ? last : 0,
+      });
+    }
+
+    // Array.prototype.sort es estable: a igual marca se conserva el orden por antigüedad.
+    candidates.sort((a, b) => a.lastCheckedAt - b.lastCheckedAt);
+    return { due: candidates.slice(0, limit), skipped };
+  }
+
+  /** Anota que la referencia se revisó (y sigue pendiente). No pisa a un pago que entró entre tanto. */
+  private async markChecked(intentId: string, meta: Record<string, unknown>) {
+    try {
+      await this.prisma.paymentIntent.updateMany({
+        where: { id: intentId, status: PaymentStatus.PENDING },
+        data: { metadata: { ...meta, lastReconcileAt: new Date().toISOString() } },
+      });
+    } catch (error) {
+      // La marca es solo para repartir turnos: no vale la pena fallar la pasada por ella.
+      this.logger.warn(
+        `No se pudo anotar la revisión del intent ${intentId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
   }
 }

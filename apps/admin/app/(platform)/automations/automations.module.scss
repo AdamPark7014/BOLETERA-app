@@ -1,0 +1,613 @@
+/*
+ * Automatizaciones. Una pantalla de operación: qué hace el sistema solo, si está al
+ * día y qué requiere una mano. Mismo lenguaje que el resto del panel (tarjeta sobre
+ * tinta, línea fina, una sola escala de texto 12/14/16); el color solo dice estado y
+ * nunca va solo: siempre acompaña a una palabra.
+ */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  max-width: 1120px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lede {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ---------- Franja de estado ---------- */
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.strip[data-tone='ok'] {
+  border-left-color: var(--ok);
+}
+
+.strip[data-tone='warn'] {
+  border-left-color: var(--warn);
+  background: linear-gradient(90deg, var(--warn-wash), var(--card) 55%);
+}
+
+.stripMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stripTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.stripDetail {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.stripSide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--warn-wash);
+  color: var(--text);
+  font-size: 14px;
+}
+
+/* ---------- Secciones ---------- */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sectionNote {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* Texto solo para lectores de pantalla. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Tabla de procesos ---------- */
+
+.tableWrap {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.row {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.row:hover,
+.row[data-open='true'] {
+  background: var(--elevated);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table th.num {
+  text-align: right;
+}
+
+.cellMain {
+  min-width: 0;
+}
+
+/* El botón es el camino por teclado; toda la fila acepta clic con el ratón. */
+.nameButton {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nameButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desc {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.phoneMeta {
+  display: none;
+}
+
+.chevron {
+  width: 16px;
+  color: var(--text-tertiary);
+}
+
+.zero {
+  color: var(--text-tertiary);
+}
+
+.bad {
+  color: color-mix(in srgb, var(--danger) 80%, #fff);
+  font-weight: 600;
+}
+
+/* ---------- Estado (punto + palabra) ---------- */
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.state::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.state[data-tone='ok'] {
+  color: var(--ok);
+}
+
+.state[data-tone='warn'] {
+  color: var(--warn);
+}
+
+.state[data-tone='danger'] {
+  /* El rojo del sistema da 4.45:1 en 12 px sobre la tarjeta; aclarado pasa de 4.5:1. */
+  color: color-mix(in srgb, var(--danger) 80%, #fff);
+}
+
+/* ---------- Listas (avisos, conciliación, corridas) ---------- */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 4px 20px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  min-height: 56px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.item:first-child {
+  border-top: 0;
+}
+
+.itemTitle {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.itemMeta {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.figure {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.figure[data-tone='danger'] {
+  color: color-mix(in srgb, var(--danger) 80%, #fff);
+}
+
+.figure[data-tone='warn'] {
+  color: var(--warn);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--elevated);
+  font-size: 14px;
+}
+
+.confirm p {
+  flex: 1 1 260px;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.result {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.result[data-tone='ok'] {
+  color: var(--ok);
+}
+
+.result[data-tone='warn'] {
+  color: var(--warn);
+}
+
+/* ---------- Panel lateral ---------- */
+
+/*
+ * El Drawer de @boletera/ui se pinta con los tokens --bl-* (claro por omisión); esta pantalla vive
+ * en el lienzo oscuro [data-black-ticket]. Se reasignan aquí, solo para el panel, para que cabecera,
+ * cuerpo y pie salgan oscuros sin tocar el componente compartido.
+ */
+.drawerPanel {
+  --bl-elevated: var(--elevated);
+  --bl-surface-sunken: var(--panel);
+  --bl-surface-hover: var(--card);
+  --bl-border: var(--line-strong);
+  --bl-border-subtle: var(--line);
+  --bl-text-primary: var(--text);
+  --bl-text-secondary: var(--text-secondary);
+  --bl-text-tertiary: var(--text-secondary);
+  color-scheme: dark;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 20px;
+  margin: 0 0 24px;
+  font-size: 14px;
+}
+
+.facts dt {
+  color: var(--text-secondary);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.panelState {
+  margin: 0 0 16px;
+}
+
+.panelHeading {
+  margin: 24px 0 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.errorBox {
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent);
+  border-radius: 12px;
+  background: var(--danger-wash);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.runs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.run:first-child {
+  border-top: 0;
+}
+
+.runTime {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.runMessage {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: var(--text);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ---------- Carga ---------- */
+
+.skeleton {
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--elevated) 25%, var(--line) 50%, var(--elevated) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.skeletonRow {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.skeletonRow:first-child {
+  border-top: 0;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+
+  .row {
+    transition: none;
+  }
+}
+
+/* ---------- Pantallas estrechas ---------- */
+
+/* Tablet: se esconden las dos columnas que menos deciden (frecuencia y fallas). */
+@media (max-width: 1023px) {
+  .colHideTablet {
+    display: none;
+  }
+}
+
+/* Teléfono: cada proceso es una fila de 56 px — nombre, cuándo corrió y su estado. */
+@media (max-width: 720px) {
+  .root {
+    gap: 24px;
+  }
+
+  .strip {
+    padding: 14px 16px;
+  }
+
+  .stripSide {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+    min-height: 56px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .table td {
+    padding: 0;
+    border-top: 0;
+  }
+
+  .colHidePhone {
+    display: none;
+  }
+
+  .cellMain {
+    padding: 0;
+  }
+
+  .nameButton {
+    min-height: 40px;
+  }
+
+  .desc {
+    display: none;
+  }
+
+  .phoneMeta {
+    display: block;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .list {
+    padding: 0 16px;
+  }
+}

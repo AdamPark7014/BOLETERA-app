@@ -392,6 +392,67 @@ export type PricingRecommendation = $Result.DefaultSelection<Prisma.$PricingReco
  * Un usuario PROMOTER sin fila aquí no ve ningún evento.
  */
 export type EventPromoterAccess = $Result.DefaultSelection<Prisma.$EventPromoterAccessPayload>
+/**
+ * Model ChargeRule
+ * Regla de cobro con herencia: canal > zona > evento > promotor > plataforma; la más específica vigente gana por
+ * concepto. Sin filas, rigen los defaults de `common/charges/charge-defaults.ts`. Cambiar una tarifa no toca órdenes
+ * ya vendidas: cada orden guarda su cotización en `Order.chargeLines`.
+ */
+export type ChargeRule = $Result.DefaultSelection<Prisma.$ChargeRulePayload>
+/**
+ * Model PromoterPayoutLine
+ * Línea del estado de cuenta de una liquidación al promotor.
+ */
+export type PromoterPayoutLine = $Result.DefaultSelection<Prisma.$PromoterPayoutLinePayload>
+/**
+ * Model AutomationJob
+ * Un proceso automático del worker (barrido de holds, conciliación…). El worker
+ * lo actualiza en cada corrida (latido): con `lastRunAt` se sabe si sigue vivo.
+ */
+export type AutomationJob = $Result.DefaultSelection<Prisma.$AutomationJobPayload>
+/**
+ * Model AutomationRun
+ * Corrida que procesó algo o falló. Las corridas vacías no se guardan (cada 30 s
+ * inflarían la tabla); el latido vive en `AutomationJob`. Se purga a los 30 días.
+ */
+export type AutomationRun = $Result.DefaultSelection<Prisma.$AutomationRunPayload>
+/**
+ * Model NotificationOutbox
+ * Buzón de avisos: si encolar un correo falla, la intención queda aquí y el
+ * worker la reintenta con retroceso. También guarda las marcas de «ya avisado»
+ * (`dedupeKey` único, p. ej. `reminder:<orderId>`).
+ */
+export type NotificationOutbox = $Result.DefaultSelection<Prisma.$NotificationOutboxPayload>
+/**
+ * Model EventRoom
+ * Una sala por evento; se crea al primer uso.
+ */
+export type EventRoom = $Result.DefaultSelection<Prisma.$EventRoomPayload>
+/**
+ * Model RoomMember
+ * 
+ */
+export type RoomMember = $Result.DefaultSelection<Prisma.$RoomMemberPayload>
+/**
+ * Model RoomThread
+ * 
+ */
+export type RoomThread = $Result.DefaultSelection<Prisma.$RoomThreadPayload>
+/**
+ * Model RoomMessage
+ * 
+ */
+export type RoomMessage = $Result.DefaultSelection<Prisma.$RoomMessagePayload>
+/**
+ * Model ClientAccount
+ * Cuenta de acceso que Black Ticket da de alta para un cliente (sucursal, taquilla, puerta, staff).
+ */
+export type ClientAccount = $Result.DefaultSelection<Prisma.$ClientAccountPayload>
+/**
+ * Model VaultSecret
+ * Copia cifrada (AES-256-GCM) de la contraseña de una cuenta de punto. La llave (VAULT_KEY) vive en el entorno.
+ */
+export type VaultSecret = $Result.DefaultSelection<Prisma.$VaultSecretPayload>
 
 /**
  * Enums
@@ -857,6 +918,156 @@ export const PricingRecommendationStatus: {
 
 export type PricingRecommendationStatus = (typeof PricingRecommendationStatus)[keyof typeof PricingRecommendationStatus]
 
+
+export const ChargeConcept: {
+  SERVICE_FEE: 'SERVICE_FEE',
+  ORDER_FEE: 'ORDER_FEE',
+  PAYMENT_METHOD_FEE: 'PAYMENT_METHOD_FEE',
+  FACILITY_FEE: 'FACILITY_FEE',
+  DELIVERY_FEE: 'DELIVERY_FEE',
+  ADDON_FEE: 'ADDON_FEE',
+  RESALE_SELLER_FEE: 'RESALE_SELLER_FEE',
+  RESALE_BUYER_FEE: 'RESALE_BUYER_FEE',
+  PROMOTER_COMMISSION: 'PROMOTER_COMMISSION',
+  COURTESY_FEE: 'COURTESY_FEE',
+  CHARGEBACK_FEE: 'CHARGEBACK_FEE',
+  MUNICIPAL_TAX_INFO: 'MUNICIPAL_TAX_INFO'
+};
+
+export type ChargeConcept = (typeof ChargeConcept)[keyof typeof ChargeConcept]
+
+
+export const ChargeScope: {
+  PLATFORM: 'PLATFORM',
+  ORGANIZATION: 'ORGANIZATION',
+  EVENT: 'EVENT',
+  OFFER: 'OFFER'
+};
+
+export type ChargeScope = (typeof ChargeScope)[keyof typeof ChargeScope]
+
+
+export const ChargeUnit: {
+  TICKET: 'TICKET',
+  ORDER: 'ORDER'
+};
+
+export type ChargeUnit = (typeof ChargeUnit)[keyof typeof ChargeUnit]
+
+
+export const ChargePayer: {
+  BUYER: 'BUYER',
+  PROMOTER: 'PROMOTER',
+  VENUE: 'VENUE'
+};
+
+export type ChargePayer = (typeof ChargePayer)[keyof typeof ChargePayer]
+
+
+export const ChargeBeneficiary: {
+  PLATFORM: 'PLATFORM',
+  VENUE: 'VENUE',
+  PROMOTER: 'PROMOTER'
+};
+
+export type ChargeBeneficiary = (typeof ChargeBeneficiary)[keyof typeof ChargeBeneficiary]
+
+
+export const TicketVatTreatment: {
+  EXEMPT: 'EXEMPT',
+  TAXED: 'TAXED'
+};
+
+export type TicketVatTreatment = (typeof TicketVatTreatment)[keyof typeof TicketVatTreatment]
+
+
+export const AutomationRunStatus: {
+  OK: 'OK',
+  WARN: 'WARN',
+  ERROR: 'ERROR'
+};
+
+export type AutomationRunStatus = (typeof AutomationRunStatus)[keyof typeof AutomationRunStatus]
+
+
+export const NotificationOutboxStatus: {
+  PENDING: 'PENDING',
+  SENT: 'SENT',
+  FAILED: 'FAILED'
+};
+
+export type NotificationOutboxStatus = (typeof NotificationOutboxStatus)[keyof typeof NotificationOutboxStatus]
+
+
+export const RoomCircle: {
+  DIRECCION: 'DIRECCION',
+  CUENTA: 'CUENTA',
+  CLIENTE: 'CLIENTE',
+  CAMPO: 'CAMPO'
+};
+
+export type RoomCircle = (typeof RoomCircle)[keyof typeof RoomCircle]
+
+
+export const RoomThreadTopic: {
+  AVANCE: 'AVANCE',
+  INCIDENCIA: 'INCIDENCIA',
+  PREGUNTA: 'PREGUNTA',
+  PAGOS: 'PAGOS',
+  ACCESO: 'ACCESO',
+  AVISO: 'AVISO'
+};
+
+export type RoomThreadTopic = (typeof RoomThreadTopic)[keyof typeof RoomThreadTopic]
+
+
+export const RoomThreadPriority: {
+  BAJA: 'BAJA',
+  NORMAL: 'NORMAL',
+  ALTA: 'ALTA',
+  URGENTE: 'URGENTE'
+};
+
+export type RoomThreadPriority = (typeof RoomThreadPriority)[keyof typeof RoomThreadPriority]
+
+
+export const RoomThreadStatus: {
+  ABIERTO: 'ABIERTO',
+  EN_ATENCION: 'EN_ATENCION',
+  RESUELTO: 'RESUELTO'
+};
+
+export type RoomThreadStatus = (typeof RoomThreadStatus)[keyof typeof RoomThreadStatus]
+
+
+export const RoomMessageKind: {
+  USER: 'USER',
+  SYSTEM: 'SYSTEM',
+  AI: 'AI'
+};
+
+export type RoomMessageKind = (typeof RoomMessageKind)[keyof typeof RoomMessageKind]
+
+
+export const ClientAccountKind: {
+  PUNTO: 'PUNTO',
+  PERSONA: 'PERSONA'
+};
+
+export type ClientAccountKind = (typeof ClientAccountKind)[keyof typeof ClientAccountKind]
+
+
+export const ClientAccountType: {
+  SUCURSAL: 'SUCURSAL',
+  PUNTO_DE_VENTA: 'PUNTO_DE_VENTA',
+  TAQUILLA: 'TAQUILLA',
+  PUERTA: 'PUERTA',
+  STAFF: 'STAFF',
+  ADMIN_CLIENTE: 'ADMIN_CLIENTE'
+};
+
+export type ClientAccountType = (typeof ClientAccountType)[keyof typeof ClientAccountType]
+
 }
 
 export type EventArtistRole = $Enums.EventArtistRole
@@ -1014,6 +1225,66 @@ export const MembershipPeriodKind: typeof $Enums.MembershipPeriodKind
 export type PricingRecommendationStatus = $Enums.PricingRecommendationStatus
 
 export const PricingRecommendationStatus: typeof $Enums.PricingRecommendationStatus
+
+export type ChargeConcept = $Enums.ChargeConcept
+
+export const ChargeConcept: typeof $Enums.ChargeConcept
+
+export type ChargeScope = $Enums.ChargeScope
+
+export const ChargeScope: typeof $Enums.ChargeScope
+
+export type ChargeUnit = $Enums.ChargeUnit
+
+export const ChargeUnit: typeof $Enums.ChargeUnit
+
+export type ChargePayer = $Enums.ChargePayer
+
+export const ChargePayer: typeof $Enums.ChargePayer
+
+export type ChargeBeneficiary = $Enums.ChargeBeneficiary
+
+export const ChargeBeneficiary: typeof $Enums.ChargeBeneficiary
+
+export type TicketVatTreatment = $Enums.TicketVatTreatment
+
+export const TicketVatTreatment: typeof $Enums.TicketVatTreatment
+
+export type AutomationRunStatus = $Enums.AutomationRunStatus
+
+export const AutomationRunStatus: typeof $Enums.AutomationRunStatus
+
+export type NotificationOutboxStatus = $Enums.NotificationOutboxStatus
+
+export const NotificationOutboxStatus: typeof $Enums.NotificationOutboxStatus
+
+export type RoomCircle = $Enums.RoomCircle
+
+export const RoomCircle: typeof $Enums.RoomCircle
+
+export type RoomThreadTopic = $Enums.RoomThreadTopic
+
+export const RoomThreadTopic: typeof $Enums.RoomThreadTopic
+
+export type RoomThreadPriority = $Enums.RoomThreadPriority
+
+export const RoomThreadPriority: typeof $Enums.RoomThreadPriority
+
+export type RoomThreadStatus = $Enums.RoomThreadStatus
+
+export const RoomThreadStatus: typeof $Enums.RoomThreadStatus
+
+export type RoomMessageKind = $Enums.RoomMessageKind
+
+export const RoomMessageKind: typeof $Enums.RoomMessageKind
+
+export type ClientAccountKind = $Enums.ClientAccountKind
+
+export const ClientAccountKind: typeof $Enums.ClientAccountKind
+
+export type ClientAccountType = $Enums.ClientAccountType
+
+export const ClientAccountType: typeof $Enums.ClientAccountType
 
 /**
  * ##  Prisma Client ʲˢ
@@ -1812,6 +2083,116 @@ export class PrismaClient<
     * ```
     */
   get eventPromoterAccess(): Prisma.EventPromoterAccessDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.chargeRule`: Exposes CRUD operations for the **ChargeRule** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ChargeRules
+    * const chargeRules = await prisma.chargeRule.findMany()
+    * ```
+    */
+  get chargeRule(): Prisma.ChargeRuleDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.promoterPayoutLine`: Exposes CRUD operations for the **PromoterPayoutLine** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PromoterPayoutLines
+    * const promoterPayoutLines = await prisma.promoterPayoutLine.findMany()
+    * ```
+    */
+  get promoterPayoutLine(): Prisma.PromoterPayoutLineDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.automationJob`: Exposes CRUD operations for the **AutomationJob** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more AutomationJobs
+    * const automationJobs = await prisma.automationJob.findMany()
+    * ```
+    */
+  get automationJob(): Prisma.AutomationJobDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.automationRun`: Exposes CRUD operations for the **AutomationRun** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more AutomationRuns
+    * const automationRuns = await prisma.automationRun.findMany()
+    * ```
+    */
+  get automationRun(): Prisma.AutomationRunDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.notificationOutbox`: Exposes CRUD operations for the **NotificationOutbox** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more NotificationOutboxes
+    * const notificationOutboxes = await prisma.notificationOutbox.findMany()
+    * ```
+    */
+  get notificationOutbox(): Prisma.NotificationOutboxDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.eventRoom`: Exposes CRUD operations for the **EventRoom** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more EventRooms
+    * const eventRooms = await prisma.eventRoom.findMany()
+    * ```
+    */
+  get eventRoom(): Prisma.EventRoomDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.roomMember`: Exposes CRUD operations for the **RoomMember** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more RoomMembers
+    * const roomMembers = await prisma.roomMember.findMany()
+    * ```
+    */
+  get roomMember(): Prisma.RoomMemberDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.roomThread`: Exposes CRUD operations for the **RoomThread** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more RoomThreads
+    * const roomThreads = await prisma.roomThread.findMany()
+    * ```
+    */
+  get roomThread(): Prisma.RoomThreadDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.roomMessage`: Exposes CRUD operations for the **RoomMessage** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more RoomMessages
+    * const roomMessages = await prisma.roomMessage.findMany()
+    * ```
+    */
+  get roomMessage(): Prisma.RoomMessageDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.clientAccount`: Exposes CRUD operations for the **ClientAccount** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ClientAccounts
+    * const clientAccounts = await prisma.clientAccount.findMany()
+    * ```
+    */
+  get clientAccount(): Prisma.ClientAccountDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.vaultSecret`: Exposes CRUD operations for the **VaultSecret** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more VaultSecrets
+    * const vaultSecrets = await prisma.vaultSecret.findMany()
+    * ```
+    */
+  get vaultSecret(): Prisma.VaultSecretDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -2320,7 +2701,18 @@ export namespace Prisma {
     MembershipCheckout: 'MembershipCheckout',
     ResaleCheckout: 'ResaleCheckout',
     PricingRecommendation: 'PricingRecommendation',
-    EventPromoterAccess: 'EventPromoterAccess'
+    EventPromoterAccess: 'EventPromoterAccess',
+    ChargeRule: 'ChargeRule',
+    PromoterPayoutLine: 'PromoterPayoutLine',
+    AutomationJob: 'AutomationJob',
+    AutomationRun: 'AutomationRun',
+    NotificationOutbox: 'NotificationOutbox',
+    EventRoom: 'EventRoom',
+    RoomMember: 'RoomMember',
+    RoomThread: 'RoomThread',
+    RoomMessage: 'RoomMessage',
+    ClientAccount: 'ClientAccount',
+    VaultSecret: 'VaultSecret'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -2339,7 +2731,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess"
+      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess" | "chargeRule" | "promoterPayoutLine" | "automationJob" | "automationRun" | "notificationOutbox" | "eventRoom" | "roomMember" | "roomThread" | "roomMessage" | "clientAccount" | "vaultSecret"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -7375,6 +7767,820 @@ export namespace Prisma {
           }
         }
       }
+      ChargeRule: {
+        payload: Prisma.$ChargeRulePayload<ExtArgs>
+        fields: Prisma.ChargeRuleFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ChargeRuleFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ChargeRuleFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload>
+          }
+          findFirst: {
+            args: Prisma.ChargeRuleFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ChargeRuleFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload>
+          }
+          findMany: {
+            args: Prisma.ChargeRuleFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload>[]
+          }
+          create: {
+            args: Prisma.ChargeRuleCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload>
+          }
+          createMany: {
+            args: Prisma.ChargeRuleCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ChargeRuleCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload>[]
+          }
+          delete: {
+            args: Prisma.ChargeRuleDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload>
+          }
+          update: {
+            args: Prisma.ChargeRuleUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload>
+          }
+          deleteMany: {
+            args: Prisma.ChargeRuleDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ChargeRuleUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.ChargeRuleUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload>[]
+          }
+          upsert: {
+            args: Prisma.ChargeRuleUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ChargeRulePayload>
+          }
+          aggregate: {
+            args: Prisma.ChargeRuleAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateChargeRule>
+          }
+          groupBy: {
+            args: Prisma.ChargeRuleGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ChargeRuleGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ChargeRuleCountArgs<ExtArgs>
+            result: $Utils.Optional<ChargeRuleCountAggregateOutputType> | number
+          }
+        }
+      }
+      PromoterPayoutLine: {
+        payload: Prisma.$PromoterPayoutLinePayload<ExtArgs>
+        fields: Prisma.PromoterPayoutLineFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PromoterPayoutLineFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PromoterPayoutLineFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload>
+          }
+          findFirst: {
+            args: Prisma.PromoterPayoutLineFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PromoterPayoutLineFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload>
+          }
+          findMany: {
+            args: Prisma.PromoterPayoutLineFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload>[]
+          }
+          create: {
+            args: Prisma.PromoterPayoutLineCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload>
+          }
+          createMany: {
+            args: Prisma.PromoterPayoutLineCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PromoterPayoutLineCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload>[]
+          }
+          delete: {
+            args: Prisma.PromoterPayoutLineDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload>
+          }
+          update: {
+            args: Prisma.PromoterPayoutLineUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload>
+          }
+          deleteMany: {
+            args: Prisma.PromoterPayoutLineDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PromoterPayoutLineUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.PromoterPayoutLineUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload>[]
+          }
+          upsert: {
+            args: Prisma.PromoterPayoutLineUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PromoterPayoutLinePayload>
+          }
+          aggregate: {
+            args: Prisma.PromoterPayoutLineAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePromoterPayoutLine>
+          }
+          groupBy: {
+            args: Prisma.PromoterPayoutLineGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PromoterPayoutLineGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PromoterPayoutLineCountArgs<ExtArgs>
+            result: $Utils.Optional<PromoterPayoutLineCountAggregateOutputType> | number
+          }
+        }
+      }
+      AutomationJob: {
+        payload: Prisma.$AutomationJobPayload<ExtArgs>
+        fields: Prisma.AutomationJobFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.AutomationJobFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.AutomationJobFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload>
+          }
+          findFirst: {
+            args: Prisma.AutomationJobFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.AutomationJobFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload>
+          }
+          findMany: {
+            args: Prisma.AutomationJobFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload>[]
+          }
+          create: {
+            args: Prisma.AutomationJobCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload>
+          }
+          createMany: {
+            args: Prisma.AutomationJobCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.AutomationJobCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload>[]
+          }
+          delete: {
+            args: Prisma.AutomationJobDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload>
+          }
+          update: {
+            args: Prisma.AutomationJobUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload>
+          }
+          deleteMany: {
+            args: Prisma.AutomationJobDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.AutomationJobUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.AutomationJobUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload>[]
+          }
+          upsert: {
+            args: Prisma.AutomationJobUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationJobPayload>
+          }
+          aggregate: {
+            args: Prisma.AutomationJobAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateAutomationJob>
+          }
+          groupBy: {
+            args: Prisma.AutomationJobGroupByArgs<ExtArgs>
+            result: $Utils.Optional<AutomationJobGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.AutomationJobCountArgs<ExtArgs>
+            result: $Utils.Optional<AutomationJobCountAggregateOutputType> | number
+          }
+        }
+      }
+      AutomationRun: {
+        payload: Prisma.$AutomationRunPayload<ExtArgs>
+        fields: Prisma.AutomationRunFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.AutomationRunFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.AutomationRunFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload>
+          }
+          findFirst: {
+            args: Prisma.AutomationRunFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.AutomationRunFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload>
+          }
+          findMany: {
+            args: Prisma.AutomationRunFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload>[]
+          }
+          create: {
+            args: Prisma.AutomationRunCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload>
+          }
+          createMany: {
+            args: Prisma.AutomationRunCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.AutomationRunCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload>[]
+          }
+          delete: {
+            args: Prisma.AutomationRunDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload>
+          }
+          update: {
+            args: Prisma.AutomationRunUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload>
+          }
+          deleteMany: {
+            args: Prisma.AutomationRunDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.AutomationRunUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.AutomationRunUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload>[]
+          }
+          upsert: {
+            args: Prisma.AutomationRunUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AutomationRunPayload>
+          }
+          aggregate: {
+            args: Prisma.AutomationRunAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateAutomationRun>
+          }
+          groupBy: {
+            args: Prisma.AutomationRunGroupByArgs<ExtArgs>
+            result: $Utils.Optional<AutomationRunGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.AutomationRunCountArgs<ExtArgs>
+            result: $Utils.Optional<AutomationRunCountAggregateOutputType> | number
+          }
+        }
+      }
+      NotificationOutbox: {
+        payload: Prisma.$NotificationOutboxPayload<ExtArgs>
+        fields: Prisma.NotificationOutboxFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.NotificationOutboxFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.NotificationOutboxFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload>
+          }
+          findFirst: {
+            args: Prisma.NotificationOutboxFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.NotificationOutboxFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload>
+          }
+          findMany: {
+            args: Prisma.NotificationOutboxFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload>[]
+          }
+          create: {
+            args: Prisma.NotificationOutboxCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload>
+          }
+          createMany: {
+            args: Prisma.NotificationOutboxCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.NotificationOutboxCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload>[]
+          }
+          delete: {
+            args: Prisma.NotificationOutboxDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload>
+          }
+          update: {
+            args: Prisma.NotificationOutboxUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload>
+          }
+          deleteMany: {
+            args: Prisma.NotificationOutboxDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.NotificationOutboxUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.NotificationOutboxUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload>[]
+          }
+          upsert: {
+            args: Prisma.NotificationOutboxUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$NotificationOutboxPayload>
+          }
+          aggregate: {
+            args: Prisma.NotificationOutboxAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateNotificationOutbox>
+          }
+          groupBy: {
+            args: Prisma.NotificationOutboxGroupByArgs<ExtArgs>
+            result: $Utils.Optional<NotificationOutboxGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.NotificationOutboxCountArgs<ExtArgs>
+            result: $Utils.Optional<NotificationOutboxCountAggregateOutputType> | number
+          }
+        }
+      }
+      EventRoom: {
+        payload: Prisma.$EventRoomPayload<ExtArgs>
+        fields: Prisma.EventRoomFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.EventRoomFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.EventRoomFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload>
+          }
+          findFirst: {
+            args: Prisma.EventRoomFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.EventRoomFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload>
+          }
+          findMany: {
+            args: Prisma.EventRoomFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload>[]
+          }
+          create: {
+            args: Prisma.EventRoomCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload>
+          }
+          createMany: {
+            args: Prisma.EventRoomCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.EventRoomCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload>[]
+          }
+          delete: {
+            args: Prisma.EventRoomDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload>
+          }
+          update: {
+            args: Prisma.EventRoomUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload>
+          }
+          deleteMany: {
+            args: Prisma.EventRoomDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.EventRoomUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.EventRoomUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload>[]
+          }
+          upsert: {
+            args: Prisma.EventRoomUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$EventRoomPayload>
+          }
+          aggregate: {
+            args: Prisma.EventRoomAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateEventRoom>
+          }
+          groupBy: {
+            args: Prisma.EventRoomGroupByArgs<ExtArgs>
+            result: $Utils.Optional<EventRoomGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.EventRoomCountArgs<ExtArgs>
+            result: $Utils.Optional<EventRoomCountAggregateOutputType> | number
+          }
+        }
+      }
+      RoomMember: {
+        payload: Prisma.$RoomMemberPayload<ExtArgs>
+        fields: Prisma.RoomMemberFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.RoomMemberFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.RoomMemberFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload>
+          }
+          findFirst: {
+            args: Prisma.RoomMemberFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.RoomMemberFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload>
+          }
+          findMany: {
+            args: Prisma.RoomMemberFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload>[]
+          }
+          create: {
+            args: Prisma.RoomMemberCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload>
+          }
+          createMany: {
+            args: Prisma.RoomMemberCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.RoomMemberCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload>[]
+          }
+          delete: {
+            args: Prisma.RoomMemberDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload>
+          }
+          update: {
+            args: Prisma.RoomMemberUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload>
+          }
+          deleteMany: {
+            args: Prisma.RoomMemberDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.RoomMemberUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.RoomMemberUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload>[]
+          }
+          upsert: {
+            args: Prisma.RoomMemberUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMemberPayload>
+          }
+          aggregate: {
+            args: Prisma.RoomMemberAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateRoomMember>
+          }
+          groupBy: {
+            args: Prisma.RoomMemberGroupByArgs<ExtArgs>
+            result: $Utils.Optional<RoomMemberGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.RoomMemberCountArgs<ExtArgs>
+            result: $Utils.Optional<RoomMemberCountAggregateOutputType> | number
+          }
+        }
+      }
+      RoomThread: {
+        payload: Prisma.$RoomThreadPayload<ExtArgs>
+        fields: Prisma.RoomThreadFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.RoomThreadFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.RoomThreadFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload>
+          }
+          findFirst: {
+            args: Prisma.RoomThreadFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.RoomThreadFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload>
+          }
+          findMany: {
+            args: Prisma.RoomThreadFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload>[]
+          }
+          create: {
+            args: Prisma.RoomThreadCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload>
+          }
+          createMany: {
+            args: Prisma.RoomThreadCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.RoomThreadCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload>[]
+          }
+          delete: {
+            args: Prisma.RoomThreadDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload>
+          }
+          update: {
+            args: Prisma.RoomThreadUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload>
+          }
+          deleteMany: {
+            args: Prisma.RoomThreadDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.RoomThreadUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.RoomThreadUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload>[]
+          }
+          upsert: {
+            args: Prisma.RoomThreadUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomThreadPayload>
+          }
+          aggregate: {
+            args: Prisma.RoomThreadAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateRoomThread>
+          }
+          groupBy: {
+            args: Prisma.RoomThreadGroupByArgs<ExtArgs>
+            result: $Utils.Optional<RoomThreadGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.RoomThreadCountArgs<ExtArgs>
+            result: $Utils.Optional<RoomThreadCountAggregateOutputType> | number
+          }
+        }
+      }
+      RoomMessage: {
+        payload: Prisma.$RoomMessagePayload<ExtArgs>
+        fields: Prisma.RoomMessageFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.RoomMessageFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.RoomMessageFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload>
+          }
+          findFirst: {
+            args: Prisma.RoomMessageFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.RoomMessageFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload>
+          }
+          findMany: {
+            args: Prisma.RoomMessageFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload>[]
+          }
+          create: {
+            args: Prisma.RoomMessageCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload>
+          }
+          createMany: {
+            args: Prisma.RoomMessageCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.RoomMessageCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload>[]
+          }
+          delete: {
+            args: Prisma.RoomMessageDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload>
+          }
+          update: {
+            args: Prisma.RoomMessageUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload>
+          }
+          deleteMany: {
+            args: Prisma.RoomMessageDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.RoomMessageUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.RoomMessageUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload>[]
+          }
+          upsert: {
+            args: Prisma.RoomMessageUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RoomMessagePayload>
+          }
+          aggregate: {
+            args: Prisma.RoomMessageAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateRoomMessage>
+          }
+          groupBy: {
+            args: Prisma.RoomMessageGroupByArgs<ExtArgs>
+            result: $Utils.Optional<RoomMessageGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.RoomMessageCountArgs<ExtArgs>
+            result: $Utils.Optional<RoomMessageCountAggregateOutputType> | number
+          }
+        }
+      }
+      ClientAccount: {
+        payload: Prisma.$ClientAccountPayload<ExtArgs>
+        fields: Prisma.ClientAccountFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ClientAccountFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ClientAccountFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload>
+          }
+          findFirst: {
+            args: Prisma.ClientAccountFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ClientAccountFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload>
+          }
+          findMany: {
+            args: Prisma.ClientAccountFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload>[]
+          }
+          create: {
+            args: Prisma.ClientAccountCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload>
+          }
+          createMany: {
+            args: Prisma.ClientAccountCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ClientAccountCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload>[]
+          }
+          delete: {
+            args: Prisma.ClientAccountDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload>
+          }
+          update: {
+            args: Prisma.ClientAccountUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload>
+          }
+          deleteMany: {
+            args: Prisma.ClientAccountDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ClientAccountUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.ClientAccountUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload>[]
+          }
+          upsert: {
+            args: Prisma.ClientAccountUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ClientAccountPayload>
+          }
+          aggregate: {
+            args: Prisma.ClientAccountAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateClientAccount>
+          }
+          groupBy: {
+            args: Prisma.ClientAccountGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ClientAccountGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ClientAccountCountArgs<ExtArgs>
+            result: $Utils.Optional<ClientAccountCountAggregateOutputType> | number
+          }
+        }
+      }
+      VaultSecret: {
+        payload: Prisma.$VaultSecretPayload<ExtArgs>
+        fields: Prisma.VaultSecretFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.VaultSecretFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.VaultSecretFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload>
+          }
+          findFirst: {
+            args: Prisma.VaultSecretFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.VaultSecretFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload>
+          }
+          findMany: {
+            args: Prisma.VaultSecretFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload>[]
+          }
+          create: {
+            args: Prisma.VaultSecretCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload>
+          }
+          createMany: {
+            args: Prisma.VaultSecretCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.VaultSecretCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload>[]
+          }
+          delete: {
+            args: Prisma.VaultSecretDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload>
+          }
+          update: {
+            args: Prisma.VaultSecretUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload>
+          }
+          deleteMany: {
+            args: Prisma.VaultSecretDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.VaultSecretUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.VaultSecretUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload>[]
+          }
+          upsert: {
+            args: Prisma.VaultSecretUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$VaultSecretPayload>
+          }
+          aggregate: {
+            args: Prisma.VaultSecretAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateVaultSecret>
+          }
+          groupBy: {
+            args: Prisma.VaultSecretGroupByArgs<ExtArgs>
+            result: $Utils.Optional<VaultSecretGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.VaultSecretCountArgs<ExtArgs>
+            result: $Utils.Optional<VaultSecretCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -7539,6 +8745,17 @@ export namespace Prisma {
     resaleCheckout?: ResaleCheckoutOmit
     pricingRecommendation?: PricingRecommendationOmit
     eventPromoterAccess?: EventPromoterAccessOmit
+    chargeRule?: ChargeRuleOmit
+    promoterPayoutLine?: PromoterPayoutLineOmit
+    automationJob?: AutomationJobOmit
+    automationRun?: AutomationRunOmit
+    notificationOutbox?: NotificationOutboxOmit
+    eventRoom?: EventRoomOmit
+    roomMember?: RoomMemberOmit
+    roomThread?: RoomThreadOmit
+    roomMessage?: RoomMessageOmit
+    clientAccount?: ClientAccountOmit
+    vaultSecret?: VaultSecretOmit
   }
 
   /* Types for Logging */
@@ -8779,6 +9996,37 @@ export namespace Prisma {
 
 
   /**
+   * Count Type PromoterPayoutCountOutputType
+   */
+
+  export type PromoterPayoutCountOutputType = {
+    lines: number
+  }
+
+  export type PromoterPayoutCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    lines?: boolean | PromoterPayoutCountOutputTypeCountLinesArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * PromoterPayoutCountOutputType without action
+   */
+  export type PromoterPayoutCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutCountOutputType
+     */
+    select?: PromoterPayoutCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * PromoterPayoutCountOutputType without action
+   */
+  export type PromoterPayoutCountOutputTypeCountLinesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PromoterPayoutLineWhereInput
+  }
+
+
+  /**
    * Count Type SeasonPassCountOutputType
    */
 
@@ -8944,6 +10192,108 @@ export namespace Prisma {
    */
   export type MembershipBenefitCountOutputTypeCountRedemptionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: MembershipBenefitRedemptionWhereInput
+  }
+
+
+  /**
+   * Count Type AutomationJobCountOutputType
+   */
+
+  export type AutomationJobCountOutputType = {
+    runLog: number
+  }
+
+  export type AutomationJobCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    runLog?: boolean | AutomationJobCountOutputTypeCountRunLogArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * AutomationJobCountOutputType without action
+   */
+  export type AutomationJobCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJobCountOutputType
+     */
+    select?: AutomationJobCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * AutomationJobCountOutputType without action
+   */
+  export type AutomationJobCountOutputTypeCountRunLogArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AutomationRunWhereInput
+  }
+
+
+  /**
+   * Count Type EventRoomCountOutputType
+   */
+
+  export type EventRoomCountOutputType = {
+    members: number
+    threads: number
+  }
+
+  export type EventRoomCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    members?: boolean | EventRoomCountOutputTypeCountMembersArgs
+    threads?: boolean | EventRoomCountOutputTypeCountThreadsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * EventRoomCountOutputType without action
+   */
+  export type EventRoomCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoomCountOutputType
+     */
+    select?: EventRoomCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * EventRoomCountOutputType without action
+   */
+  export type EventRoomCountOutputTypeCountMembersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RoomMemberWhereInput
+  }
+
+  /**
+   * EventRoomCountOutputType without action
+   */
+  export type EventRoomCountOutputTypeCountThreadsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RoomThreadWhereInput
+  }
+
+
+  /**
+   * Count Type RoomThreadCountOutputType
+   */
+
+  export type RoomThreadCountOutputType = {
+    messages: number
+  }
+
+  export type RoomThreadCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    messages?: boolean | RoomThreadCountOutputTypeCountMessagesArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * RoomThreadCountOutputType without action
+   */
+  export type RoomThreadCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThreadCountOutputType
+     */
+    select?: RoomThreadCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * RoomThreadCountOutputType without action
+   */
+  export type RoomThreadCountOutputTypeCountMessagesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RoomMessageWhereInput
   }
 
 
@@ -28741,6 +30091,7 @@ export namespace Prisma {
     totalCapacity: number | null
     holdableCapacity: number | null
     holdExpiration: number | null
+    municipalTaxRate: Decimal | null
     surgeThreshold: number | null
     surgePriceMultiplier: number | null
   }
@@ -28753,6 +30104,7 @@ export namespace Prisma {
     totalCapacity: number | null
     holdableCapacity: number | null
     holdExpiration: number | null
+    municipalTaxRate: Decimal | null
     surgeThreshold: number | null
     surgePriceMultiplier: number | null
   }
@@ -28797,6 +30149,8 @@ export namespace Prisma {
     refundable: boolean | null
     nonTransferable: boolean | null
     holdExpiration: number | null
+    ticketVatTreatment: $Enums.TicketVatTreatment | null
+    municipalTaxRate: Decimal | null
     enableDynamic: boolean | null
     surgeThreshold: number | null
     surgePriceMultiplier: number | null
@@ -28844,6 +30198,8 @@ export namespace Prisma {
     refundable: boolean | null
     nonTransferable: boolean | null
     holdExpiration: number | null
+    ticketVatTreatment: $Enums.TicketVatTreatment | null
+    municipalTaxRate: Decimal | null
     enableDynamic: boolean | null
     surgeThreshold: number | null
     surgePriceMultiplier: number | null
@@ -28891,6 +30247,8 @@ export namespace Prisma {
     refundable: number
     nonTransferable: number
     holdExpiration: number
+    ticketVatTreatment: number
+    municipalTaxRate: number
     enableDynamic: number
     surgeThreshold: number
     surgePriceMultiplier: number
@@ -28909,6 +30267,7 @@ export namespace Prisma {
     totalCapacity?: true
     holdableCapacity?: true
     holdExpiration?: true
+    municipalTaxRate?: true
     surgeThreshold?: true
     surgePriceMultiplier?: true
   }
@@ -28921,6 +30280,7 @@ export namespace Prisma {
     totalCapacity?: true
     holdableCapacity?: true
     holdExpiration?: true
+    municipalTaxRate?: true
     surgeThreshold?: true
     surgePriceMultiplier?: true
   }
@@ -28965,6 +30325,8 @@ export namespace Prisma {
     refundable?: true
     nonTransferable?: true
     holdExpiration?: true
+    ticketVatTreatment?: true
+    municipalTaxRate?: true
     enableDynamic?: true
     surgeThreshold?: true
     surgePriceMultiplier?: true
@@ -29012,6 +30374,8 @@ export namespace Prisma {
     refundable?: true
     nonTransferable?: true
     holdExpiration?: true
+    ticketVatTreatment?: true
+    municipalTaxRate?: true
     enableDynamic?: true
     surgeThreshold?: true
     surgePriceMultiplier?: true
@@ -29059,6 +30423,8 @@ export namespace Prisma {
     refundable?: true
     nonTransferable?: true
     holdExpiration?: true
+    ticketVatTreatment?: true
+    municipalTaxRate?: true
     enableDynamic?: true
     surgeThreshold?: true
     surgePriceMultiplier?: true
@@ -29194,6 +30560,8 @@ export namespace Prisma {
     refundable: boolean
     nonTransferable: boolean
     holdExpiration: number
+    ticketVatTreatment: $Enums.TicketVatTreatment
+    municipalTaxRate: Decimal | null
     enableDynamic: boolean
     surgeThreshold: number
     surgePriceMultiplier: number
@@ -29261,6 +30629,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: boolean
+    ticketVatTreatment?: boolean
+    municipalTaxRate?: boolean
     enableDynamic?: boolean
     surgeThreshold?: boolean
     surgePriceMultiplier?: boolean
@@ -29330,6 +30700,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: boolean
+    ticketVatTreatment?: boolean
+    municipalTaxRate?: boolean
     enableDynamic?: boolean
     surgeThreshold?: boolean
     surgePriceMultiplier?: boolean
@@ -29381,6 +30753,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: boolean
+    ticketVatTreatment?: boolean
+    municipalTaxRate?: boolean
     enableDynamic?: boolean
     surgeThreshold?: boolean
     surgePriceMultiplier?: boolean
@@ -29432,6 +30806,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: boolean
+    ticketVatTreatment?: boolean
+    municipalTaxRate?: boolean
     enableDynamic?: boolean
     surgeThreshold?: boolean
     surgePriceMultiplier?: boolean
@@ -29440,7 +30816,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type EventOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "externalId" | "slug" | "organizationId" | "venueId" | "title" | "description" | "image" | "bannerImage" | "category" | "genre" | "rating" | "startsAt" | "endsAt" | "timezone" | "doorsAt" | "durationMinutes" | "status" | "publishedAt" | "cancelledAt" | "cancellationReason" | "announceAt" | "publishAt" | "salesStartAt" | "salesEndAt" | "rescheduledFrom" | "scheduleNote" | "seriesId" | "seriesOrder" | "minPrice" | "maxPrice" | "currency" | "totalCapacity" | "holdableCapacity" | "allowResale" | "transferAllowed" | "refundable" | "nonTransferable" | "holdExpiration" | "enableDynamic" | "surgeThreshold" | "surgePriceMultiplier" | "metadata" | "createdAt" | "updatedAt", ExtArgs["result"]["event"]>
+  export type EventOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "externalId" | "slug" | "organizationId" | "venueId" | "title" | "description" | "image" | "bannerImage" | "category" | "genre" | "rating" | "startsAt" | "endsAt" | "timezone" | "doorsAt" | "durationMinutes" | "status" | "publishedAt" | "cancelledAt" | "cancellationReason" | "announceAt" | "publishAt" | "salesStartAt" | "salesEndAt" | "rescheduledFrom" | "scheduleNote" | "seriesId" | "seriesOrder" | "minPrice" | "maxPrice" | "currency" | "totalCapacity" | "holdableCapacity" | "allowResale" | "transferAllowed" | "refundable" | "nonTransferable" | "holdExpiration" | "ticketVatTreatment" | "municipalTaxRate" | "enableDynamic" | "surgeThreshold" | "surgePriceMultiplier" | "metadata" | "createdAt" | "updatedAt", ExtArgs["result"]["event"]>
   export type EventInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
     venue?: boolean | VenueDefaultArgs<ExtArgs>
@@ -29562,6 +30938,16 @@ export namespace Prisma {
       refundable: boolean
       nonTransferable: boolean
       holdExpiration: number
+      /**
+       * IVA del boleto: exento por omisión (LIVA art. 15-XIII, espectáculos públicos); gravado si la contadora lo marca
+       * (teatro o circo con impuesto local mayor a 8 %, cine). El cargo por servicio paga IVA siempre.
+       */
+      ticketVatTreatment: $Enums.TicketVatTreatment
+      /**
+       * Impuesto municipal de espectáculos (Puebla capital 8 % general, 4 % teatro y circo). Lo paga el promotor y va
+       * dentro del precio: solo es línea informativa del estado de cuenta.
+       */
+      municipalTaxRate: Prisma.Decimal | null
       enableDynamic: boolean
       surgeThreshold: number
       surgePriceMultiplier: number
@@ -30050,6 +31436,8 @@ export namespace Prisma {
     readonly refundable: FieldRef<"Event", 'Boolean'>
     readonly nonTransferable: FieldRef<"Event", 'Boolean'>
     readonly holdExpiration: FieldRef<"Event", 'Int'>
+    readonly ticketVatTreatment: FieldRef<"Event", 'TicketVatTreatment'>
+    readonly municipalTaxRate: FieldRef<"Event", 'Decimal'>
     readonly enableDynamic: FieldRef<"Event", 'Boolean'>
     readonly surgeThreshold: FieldRef<"Event", 'Float'>
     readonly surgePriceMultiplier: FieldRef<"Event", 'Float'>
@@ -37563,6 +38951,7 @@ export namespace Prisma {
     channel: number
     cashierId: number
     posOps: number
+    chargeLines: number
     clientSaleId: number
     expiresAt: number
     completedAt: number
@@ -37686,6 +39075,7 @@ export namespace Prisma {
     channel?: true
     cashierId?: true
     posOps?: true
+    chargeLines?: true
     clientSaleId?: true
     expiresAt?: true
     completedAt?: true
@@ -37808,6 +39198,7 @@ export namespace Prisma {
     channel: $Enums.SalesChannel
     cashierId: string | null
     posOps: JsonValue | null
+    chargeLines: JsonValue | null
     clientSaleId: string | null
     expiresAt: Date
     completedAt: Date | null
@@ -37862,6 +39253,7 @@ export namespace Prisma {
     channel?: boolean
     cashierId?: boolean
     posOps?: boolean
+    chargeLines?: boolean
     clientSaleId?: boolean
     expiresAt?: boolean
     completedAt?: boolean
@@ -37907,6 +39299,7 @@ export namespace Prisma {
     channel?: boolean
     cashierId?: boolean
     posOps?: boolean
+    chargeLines?: boolean
     clientSaleId?: boolean
     expiresAt?: boolean
     completedAt?: boolean
@@ -37947,6 +39340,7 @@ export namespace Prisma {
     channel?: boolean
     cashierId?: boolean
     posOps?: boolean
+    chargeLines?: boolean
     clientSaleId?: boolean
     expiresAt?: boolean
     completedAt?: boolean
@@ -37987,6 +39381,7 @@ export namespace Prisma {
     channel?: boolean
     cashierId?: boolean
     posOps?: boolean
+    chargeLines?: boolean
     clientSaleId?: boolean
     expiresAt?: boolean
     completedAt?: boolean
@@ -37995,7 +39390,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type OrderOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"accessTokenHash" | "accessTokenAt" | "accessTokenPrevHash" | "id" | "publicId" | "organizationId" | "eventId" | "userId" | "status" | "buyerEmail" | "buyerName" | "buyerPhone" | "billingAddress" | "subtotal" | "fees" | "discountAmount" | "taxAmount" | "totalAmount" | "currency" | "promotionId" | "commissionAmount" | "paymentId" | "paymentMethod" | "channel" | "cashierId" | "posOps" | "clientSaleId" | "expiresAt" | "completedAt" | "refundedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["order"]>
+  export type OrderOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"accessTokenHash" | "accessTokenAt" | "accessTokenPrevHash" | "id" | "publicId" | "organizationId" | "eventId" | "userId" | "status" | "buyerEmail" | "buyerName" | "buyerPhone" | "billingAddress" | "subtotal" | "fees" | "discountAmount" | "taxAmount" | "totalAmount" | "currency" | "promotionId" | "commissionAmount" | "paymentId" | "paymentMethod" | "channel" | "cashierId" | "posOps" | "chargeLines" | "clientSaleId" | "expiresAt" | "completedAt" | "refundedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["order"]>
   export type OrderInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
     event?: boolean | EventDefaultArgs<ExtArgs>
@@ -38074,6 +39469,11 @@ export namespace Prisma {
        * POS ops: will-call, comps, exchange refs (clientSaleId also mirrored below)
        */
       posOps: Prisma.JsonValue | null
+      /**
+       * Cotización congelada al crear la orden: una línea por concepto (boleto, cargo por servicio…) con su IVA, quién
+       * paga y a quién va. El total cobrado es la suma de estas líneas. Ver `common/charges`.
+       */
+      chargeLines: Prisma.JsonValue | null
       /**
        * Stable POS client sale id (offline/online). NULL for non-POS orders.
        * Uniqueness is per org so the same device UUID space cannot collide across tenants.
@@ -38542,6 +39942,7 @@ export namespace Prisma {
     readonly channel: FieldRef<"Order", 'SalesChannel'>
     readonly cashierId: FieldRef<"Order", 'String'>
     readonly posOps: FieldRef<"Order", 'Json'>
+    readonly chargeLines: FieldRef<"Order", 'Json'>
     readonly clientSaleId: FieldRef<"Order", 'String'>
     readonly expiresAt: FieldRef<"Order", 'DateTime'>
     readonly completedAt: FieldRef<"Order", 'DateTime'>
@@ -63858,12 +65259,14 @@ export namespace Prisma {
     grossRevenue: Decimal | null
     commission: Decimal | null
     netAmount: Decimal | null
+    reserveAmount: Decimal | null
   }
 
   export type PromoterPayoutSumAggregateOutputType = {
     grossRevenue: Decimal | null
     commission: Decimal | null
     netAmount: Decimal | null
+    reserveAmount: Decimal | null
   }
 
   export type PromoterPayoutMinAggregateOutputType = {
@@ -63878,6 +65281,8 @@ export namespace Prisma {
     status: $Enums.PayoutStatus | null
     method: $Enums.PaymentMethod | null
     referenceId: string | null
+    reserveAmount: Decimal | null
+    reserveReleaseAt: Date | null
     processedAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
@@ -63895,6 +65300,8 @@ export namespace Prisma {
     status: $Enums.PayoutStatus | null
     method: $Enums.PaymentMethod | null
     referenceId: string | null
+    reserveAmount: Decimal | null
+    reserveReleaseAt: Date | null
     processedAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
@@ -63912,6 +65319,8 @@ export namespace Prisma {
     status: number
     method: number
     referenceId: number
+    reserveAmount: number
+    reserveReleaseAt: number
     processedAt: number
     createdAt: number
     updatedAt: number
@@ -63923,12 +65332,14 @@ export namespace Prisma {
     grossRevenue?: true
     commission?: true
     netAmount?: true
+    reserveAmount?: true
   }
 
   export type PromoterPayoutSumAggregateInputType = {
     grossRevenue?: true
     commission?: true
     netAmount?: true
+    reserveAmount?: true
   }
 
   export type PromoterPayoutMinAggregateInputType = {
@@ -63943,6 +65354,8 @@ export namespace Prisma {
     status?: true
     method?: true
     referenceId?: true
+    reserveAmount?: true
+    reserveReleaseAt?: true
     processedAt?: true
     createdAt?: true
     updatedAt?: true
@@ -63960,6 +65373,8 @@ export namespace Prisma {
     status?: true
     method?: true
     referenceId?: true
+    reserveAmount?: true
+    reserveReleaseAt?: true
     processedAt?: true
     createdAt?: true
     updatedAt?: true
@@ -63977,6 +65392,8 @@ export namespace Prisma {
     status?: true
     method?: true
     referenceId?: true
+    reserveAmount?: true
+    reserveReleaseAt?: true
     processedAt?: true
     createdAt?: true
     updatedAt?: true
@@ -64081,6 +65498,8 @@ export namespace Prisma {
     status: $Enums.PayoutStatus
     method: $Enums.PaymentMethod
     referenceId: string | null
+    reserveAmount: Decimal | null
+    reserveReleaseAt: Date | null
     processedAt: Date | null
     createdAt: Date
     updatedAt: Date
@@ -64117,10 +65536,14 @@ export namespace Prisma {
     status?: boolean
     method?: boolean
     referenceId?: boolean
+    reserveAmount?: boolean
+    reserveReleaseAt?: boolean
     processedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+    lines?: boolean | PromoterPayout$linesArgs<ExtArgs>
+    _count?: boolean | PromoterPayoutCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["promoterPayout"]>
 
   export type PromoterPayoutSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -64135,6 +65558,8 @@ export namespace Prisma {
     status?: boolean
     method?: boolean
     referenceId?: boolean
+    reserveAmount?: boolean
+    reserveReleaseAt?: boolean
     processedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -64153,6 +65578,8 @@ export namespace Prisma {
     status?: boolean
     method?: boolean
     referenceId?: boolean
+    reserveAmount?: boolean
+    reserveReleaseAt?: boolean
     processedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -64171,14 +65598,18 @@ export namespace Prisma {
     status?: boolean
     method?: boolean
     referenceId?: boolean
+    reserveAmount?: boolean
+    reserveReleaseAt?: boolean
     processedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type PromoterPayoutOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "periodStart" | "periodEnd" | "grossRevenue" | "commission" | "netAmount" | "currency" | "status" | "method" | "referenceId" | "processedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["promoterPayout"]>
+  export type PromoterPayoutOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "periodStart" | "periodEnd" | "grossRevenue" | "commission" | "netAmount" | "currency" | "status" | "method" | "referenceId" | "reserveAmount" | "reserveReleaseAt" | "processedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["promoterPayout"]>
   export type PromoterPayoutInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+    lines?: boolean | PromoterPayout$linesArgs<ExtArgs>
+    _count?: boolean | PromoterPayoutCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type PromoterPayoutIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
@@ -64191,6 +65622,7 @@ export namespace Prisma {
     name: "PromoterPayout"
     objects: {
       organization: Prisma.$OrganizationPayload<ExtArgs>
+      lines: Prisma.$PromoterPayoutLinePayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -64209,6 +65641,11 @@ export namespace Prisma {
       status: $Enums.PayoutStatus
       method: $Enums.PaymentMethod
       referenceId: string | null
+      /**
+       * Retención para contracargos (5 % del neto por 90 días por omisión) y cuándo se libera.
+       */
+      reserveAmount: Prisma.Decimal | null
+      reserveReleaseAt: Date | null
       processedAt: Date | null
       createdAt: Date
       updatedAt: Date
@@ -64607,6 +66044,7 @@ export namespace Prisma {
   export interface Prisma__PromoterPayoutClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     organization<T extends OrganizationDefaultArgs<ExtArgs> = {}>(args?: Subset<T, OrganizationDefaultArgs<ExtArgs>>): Prisma__OrganizationClient<$Result.GetResult<Prisma.$OrganizationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    lines<T extends PromoterPayout$linesArgs<ExtArgs> = {}>(args?: Subset<T, PromoterPayout$linesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -64647,6 +66085,8 @@ export namespace Prisma {
     readonly status: FieldRef<"PromoterPayout", 'PayoutStatus'>
     readonly method: FieldRef<"PromoterPayout", 'PaymentMethod'>
     readonly referenceId: FieldRef<"PromoterPayout", 'String'>
+    readonly reserveAmount: FieldRef<"PromoterPayout", 'Decimal'>
+    readonly reserveReleaseAt: FieldRef<"PromoterPayout", 'DateTime'>
     readonly processedAt: FieldRef<"PromoterPayout", 'DateTime'>
     readonly createdAt: FieldRef<"PromoterPayout", 'DateTime'>
     readonly updatedAt: FieldRef<"PromoterPayout", 'DateTime'>
@@ -65043,6 +66483,30 @@ export namespace Prisma {
      * Limit how many PromoterPayouts to delete.
      */
     limit?: number
+  }
+
+  /**
+   * PromoterPayout.lines
+   */
+  export type PromoterPayout$linesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+    where?: PromoterPayoutLineWhereInput
+    orderBy?: PromoterPayoutLineOrderByWithRelationInput | PromoterPayoutLineOrderByWithRelationInput[]
+    cursor?: PromoterPayoutLineWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: PromoterPayoutLineScalarFieldEnum | PromoterPayoutLineScalarFieldEnum[]
   }
 
   /**
@@ -92456,6 +93920,13074 @@ export namespace Prisma {
 
 
   /**
+   * Model ChargeRule
+   */
+
+  export type AggregateChargeRule = {
+    _count: ChargeRuleCountAggregateOutputType | null
+    _avg: ChargeRuleAvgAggregateOutputType | null
+    _sum: ChargeRuleSumAggregateOutputType | null
+    _min: ChargeRuleMinAggregateOutputType | null
+    _max: ChargeRuleMaxAggregateOutputType | null
+  }
+
+  export type ChargeRuleAvgAggregateOutputType = {
+    minInstallments: number | null
+    percent: Decimal | null
+    fixedAmount: Decimal | null
+    minAmount: Decimal | null
+    maxAmount: Decimal | null
+    rebatePercent: Decimal | null
+    vatRate: Decimal | null
+    version: number | null
+  }
+
+  export type ChargeRuleSumAggregateOutputType = {
+    minInstallments: number | null
+    percent: Decimal | null
+    fixedAmount: Decimal | null
+    minAmount: Decimal | null
+    maxAmount: Decimal | null
+    rebatePercent: Decimal | null
+    vatRate: Decimal | null
+    version: number | null
+  }
+
+  export type ChargeRuleMinAggregateOutputType = {
+    id: string | null
+    concept: $Enums.ChargeConcept | null
+    scope: $Enums.ChargeScope | null
+    organizationId: string | null
+    eventId: string | null
+    offerId: string | null
+    channel: $Enums.SalesChannel | null
+    paymentMethod: $Enums.PaymentMethod | null
+    minInstallments: number | null
+    label: string | null
+    percent: Decimal | null
+    fixedAmount: Decimal | null
+    minAmount: Decimal | null
+    maxAmount: Decimal | null
+    perUnit: $Enums.ChargeUnit | null
+    payer: $Enums.ChargePayer | null
+    absorbedByPromoter: boolean | null
+    beneficiary: $Enums.ChargeBeneficiary | null
+    rebatePercent: Decimal | null
+    vatRate: Decimal | null
+    refundable: boolean | null
+    optional: boolean | null
+    enabled: boolean | null
+    activeFrom: Date | null
+    activeTo: Date | null
+    version: number | null
+    createdBy: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ChargeRuleMaxAggregateOutputType = {
+    id: string | null
+    concept: $Enums.ChargeConcept | null
+    scope: $Enums.ChargeScope | null
+    organizationId: string | null
+    eventId: string | null
+    offerId: string | null
+    channel: $Enums.SalesChannel | null
+    paymentMethod: $Enums.PaymentMethod | null
+    minInstallments: number | null
+    label: string | null
+    percent: Decimal | null
+    fixedAmount: Decimal | null
+    minAmount: Decimal | null
+    maxAmount: Decimal | null
+    perUnit: $Enums.ChargeUnit | null
+    payer: $Enums.ChargePayer | null
+    absorbedByPromoter: boolean | null
+    beneficiary: $Enums.ChargeBeneficiary | null
+    rebatePercent: Decimal | null
+    vatRate: Decimal | null
+    refundable: boolean | null
+    optional: boolean | null
+    enabled: boolean | null
+    activeFrom: Date | null
+    activeTo: Date | null
+    version: number | null
+    createdBy: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ChargeRuleCountAggregateOutputType = {
+    id: number
+    concept: number
+    scope: number
+    organizationId: number
+    eventId: number
+    offerId: number
+    channel: number
+    paymentMethod: number
+    minInstallments: number
+    label: number
+    percent: number
+    fixedAmount: number
+    minAmount: number
+    maxAmount: number
+    tiers: number
+    perUnit: number
+    payer: number
+    absorbedByPromoter: number
+    beneficiary: number
+    rebatePercent: number
+    vatRate: number
+    refundable: number
+    optional: number
+    enabled: number
+    activeFrom: number
+    activeTo: number
+    version: number
+    createdBy: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type ChargeRuleAvgAggregateInputType = {
+    minInstallments?: true
+    percent?: true
+    fixedAmount?: true
+    minAmount?: true
+    maxAmount?: true
+    rebatePercent?: true
+    vatRate?: true
+    version?: true
+  }
+
+  export type ChargeRuleSumAggregateInputType = {
+    minInstallments?: true
+    percent?: true
+    fixedAmount?: true
+    minAmount?: true
+    maxAmount?: true
+    rebatePercent?: true
+    vatRate?: true
+    version?: true
+  }
+
+  export type ChargeRuleMinAggregateInputType = {
+    id?: true
+    concept?: true
+    scope?: true
+    organizationId?: true
+    eventId?: true
+    offerId?: true
+    channel?: true
+    paymentMethod?: true
+    minInstallments?: true
+    label?: true
+    percent?: true
+    fixedAmount?: true
+    minAmount?: true
+    maxAmount?: true
+    perUnit?: true
+    payer?: true
+    absorbedByPromoter?: true
+    beneficiary?: true
+    rebatePercent?: true
+    vatRate?: true
+    refundable?: true
+    optional?: true
+    enabled?: true
+    activeFrom?: true
+    activeTo?: true
+    version?: true
+    createdBy?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ChargeRuleMaxAggregateInputType = {
+    id?: true
+    concept?: true
+    scope?: true
+    organizationId?: true
+    eventId?: true
+    offerId?: true
+    channel?: true
+    paymentMethod?: true
+    minInstallments?: true
+    label?: true
+    percent?: true
+    fixedAmount?: true
+    minAmount?: true
+    maxAmount?: true
+    perUnit?: true
+    payer?: true
+    absorbedByPromoter?: true
+    beneficiary?: true
+    rebatePercent?: true
+    vatRate?: true
+    refundable?: true
+    optional?: true
+    enabled?: true
+    activeFrom?: true
+    activeTo?: true
+    version?: true
+    createdBy?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ChargeRuleCountAggregateInputType = {
+    id?: true
+    concept?: true
+    scope?: true
+    organizationId?: true
+    eventId?: true
+    offerId?: true
+    channel?: true
+    paymentMethod?: true
+    minInstallments?: true
+    label?: true
+    percent?: true
+    fixedAmount?: true
+    minAmount?: true
+    maxAmount?: true
+    tiers?: true
+    perUnit?: true
+    payer?: true
+    absorbedByPromoter?: true
+    beneficiary?: true
+    rebatePercent?: true
+    vatRate?: true
+    refundable?: true
+    optional?: true
+    enabled?: true
+    activeFrom?: true
+    activeTo?: true
+    version?: true
+    createdBy?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type ChargeRuleAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ChargeRule to aggregate.
+     */
+    where?: ChargeRuleWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ChargeRules to fetch.
+     */
+    orderBy?: ChargeRuleOrderByWithRelationInput | ChargeRuleOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ChargeRuleWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ChargeRules from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ChargeRules.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ChargeRules
+    **/
+    _count?: true | ChargeRuleCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: ChargeRuleAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: ChargeRuleSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ChargeRuleMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ChargeRuleMaxAggregateInputType
+  }
+
+  export type GetChargeRuleAggregateType<T extends ChargeRuleAggregateArgs> = {
+        [P in keyof T & keyof AggregateChargeRule]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateChargeRule[P]>
+      : GetScalarType<T[P], AggregateChargeRule[P]>
+  }
+
+
+
+
+  export type ChargeRuleGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ChargeRuleWhereInput
+    orderBy?: ChargeRuleOrderByWithAggregationInput | ChargeRuleOrderByWithAggregationInput[]
+    by: ChargeRuleScalarFieldEnum[] | ChargeRuleScalarFieldEnum
+    having?: ChargeRuleScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ChargeRuleCountAggregateInputType | true
+    _avg?: ChargeRuleAvgAggregateInputType
+    _sum?: ChargeRuleSumAggregateInputType
+    _min?: ChargeRuleMinAggregateInputType
+    _max?: ChargeRuleMaxAggregateInputType
+  }
+
+  export type ChargeRuleGroupByOutputType = {
+    id: string
+    concept: $Enums.ChargeConcept
+    scope: $Enums.ChargeScope
+    organizationId: string | null
+    eventId: string | null
+    offerId: string | null
+    channel: $Enums.SalesChannel | null
+    paymentMethod: $Enums.PaymentMethod | null
+    minInstallments: number | null
+    label: string | null
+    percent: Decimal
+    fixedAmount: Decimal
+    minAmount: Decimal | null
+    maxAmount: Decimal | null
+    tiers: JsonValue | null
+    perUnit: $Enums.ChargeUnit
+    payer: $Enums.ChargePayer
+    absorbedByPromoter: boolean
+    beneficiary: $Enums.ChargeBeneficiary
+    rebatePercent: Decimal | null
+    vatRate: Decimal
+    refundable: boolean
+    optional: boolean
+    enabled: boolean
+    activeFrom: Date | null
+    activeTo: Date | null
+    version: number
+    createdBy: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: ChargeRuleCountAggregateOutputType | null
+    _avg: ChargeRuleAvgAggregateOutputType | null
+    _sum: ChargeRuleSumAggregateOutputType | null
+    _min: ChargeRuleMinAggregateOutputType | null
+    _max: ChargeRuleMaxAggregateOutputType | null
+  }
+
+  type GetChargeRuleGroupByPayload<T extends ChargeRuleGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ChargeRuleGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ChargeRuleGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ChargeRuleGroupByOutputType[P]>
+            : GetScalarType<T[P], ChargeRuleGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ChargeRuleSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    concept?: boolean
+    scope?: boolean
+    organizationId?: boolean
+    eventId?: boolean
+    offerId?: boolean
+    channel?: boolean
+    paymentMethod?: boolean
+    minInstallments?: boolean
+    label?: boolean
+    percent?: boolean
+    fixedAmount?: boolean
+    minAmount?: boolean
+    maxAmount?: boolean
+    tiers?: boolean
+    perUnit?: boolean
+    payer?: boolean
+    absorbedByPromoter?: boolean
+    beneficiary?: boolean
+    rebatePercent?: boolean
+    vatRate?: boolean
+    refundable?: boolean
+    optional?: boolean
+    enabled?: boolean
+    activeFrom?: boolean
+    activeTo?: boolean
+    version?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["chargeRule"]>
+
+  export type ChargeRuleSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    concept?: boolean
+    scope?: boolean
+    organizationId?: boolean
+    eventId?: boolean
+    offerId?: boolean
+    channel?: boolean
+    paymentMethod?: boolean
+    minInstallments?: boolean
+    label?: boolean
+    percent?: boolean
+    fixedAmount?: boolean
+    minAmount?: boolean
+    maxAmount?: boolean
+    tiers?: boolean
+    perUnit?: boolean
+    payer?: boolean
+    absorbedByPromoter?: boolean
+    beneficiary?: boolean
+    rebatePercent?: boolean
+    vatRate?: boolean
+    refundable?: boolean
+    optional?: boolean
+    enabled?: boolean
+    activeFrom?: boolean
+    activeTo?: boolean
+    version?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["chargeRule"]>
+
+  export type ChargeRuleSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    concept?: boolean
+    scope?: boolean
+    organizationId?: boolean
+    eventId?: boolean
+    offerId?: boolean
+    channel?: boolean
+    paymentMethod?: boolean
+    minInstallments?: boolean
+    label?: boolean
+    percent?: boolean
+    fixedAmount?: boolean
+    minAmount?: boolean
+    maxAmount?: boolean
+    tiers?: boolean
+    perUnit?: boolean
+    payer?: boolean
+    absorbedByPromoter?: boolean
+    beneficiary?: boolean
+    rebatePercent?: boolean
+    vatRate?: boolean
+    refundable?: boolean
+    optional?: boolean
+    enabled?: boolean
+    activeFrom?: boolean
+    activeTo?: boolean
+    version?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["chargeRule"]>
+
+  export type ChargeRuleSelectScalar = {
+    id?: boolean
+    concept?: boolean
+    scope?: boolean
+    organizationId?: boolean
+    eventId?: boolean
+    offerId?: boolean
+    channel?: boolean
+    paymentMethod?: boolean
+    minInstallments?: boolean
+    label?: boolean
+    percent?: boolean
+    fixedAmount?: boolean
+    minAmount?: boolean
+    maxAmount?: boolean
+    tiers?: boolean
+    perUnit?: boolean
+    payer?: boolean
+    absorbedByPromoter?: boolean
+    beneficiary?: boolean
+    rebatePercent?: boolean
+    vatRate?: boolean
+    refundable?: boolean
+    optional?: boolean
+    enabled?: boolean
+    activeFrom?: boolean
+    activeTo?: boolean
+    version?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type ChargeRuleOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "concept" | "scope" | "organizationId" | "eventId" | "offerId" | "channel" | "paymentMethod" | "minInstallments" | "label" | "percent" | "fixedAmount" | "minAmount" | "maxAmount" | "tiers" | "perUnit" | "payer" | "absorbedByPromoter" | "beneficiary" | "rebatePercent" | "vatRate" | "refundable" | "optional" | "enabled" | "activeFrom" | "activeTo" | "version" | "createdBy" | "createdAt" | "updatedAt", ExtArgs["result"]["chargeRule"]>
+
+  export type $ChargeRulePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ChargeRule"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      concept: $Enums.ChargeConcept
+      scope: $Enums.ChargeScope
+      organizationId: string | null
+      eventId: string | null
+      offerId: string | null
+      /**
+       * Canal (WEB, MOBILE, TAQUILLA…). null = todos.
+       */
+      channel: $Enums.SalesChannel | null
+      /**
+       * Forma de pago. null = todas.
+       */
+      paymentMethod: $Enums.PaymentMethod | null
+      /**
+       * Meses sin intereses mínimos para que aplique (recargo de MSI).
+       */
+      minInstallments: number | null
+      label: string | null
+      percent: Prisma.Decimal
+      fixedAmount: Prisma.Decimal
+      minAmount: Prisma.Decimal | null
+      maxAmount: Prisma.Decimal | null
+      /**
+       * Escalones por precio: [{ upTo, percent, fixedAmount?, minAmount?, maxAmount? }].
+       */
+      tiers: Prisma.JsonValue | null
+      perUnit: $Enums.ChargeUnit
+      payer: $Enums.ChargePayer
+      absorbedByPromoter: boolean
+      beneficiary: $Enums.ChargeBeneficiary
+      /**
+       * Parte del cargo que regresa al promotor o recinto (rebate), 0–1.
+       */
+      rebatePercent: Prisma.Decimal | null
+      vatRate: Prisma.Decimal
+      refundable: boolean
+      /**
+       * Opcional: solo se cobra si el comprador lo marca. Nunca premarcado.
+       */
+      optional: boolean
+      enabled: boolean
+      activeFrom: Date | null
+      activeTo: Date | null
+      version: number
+      createdBy: string | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["chargeRule"]>
+    composites: {}
+  }
+
+  type ChargeRuleGetPayload<S extends boolean | null | undefined | ChargeRuleDefaultArgs> = $Result.GetResult<Prisma.$ChargeRulePayload, S>
+
+  type ChargeRuleCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<ChargeRuleFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: ChargeRuleCountAggregateInputType | true
+    }
+
+  export interface ChargeRuleDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ChargeRule'], meta: { name: 'ChargeRule' } }
+    /**
+     * Find zero or one ChargeRule that matches the filter.
+     * @param {ChargeRuleFindUniqueArgs} args - Arguments to find a ChargeRule
+     * @example
+     * // Get one ChargeRule
+     * const chargeRule = await prisma.chargeRule.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ChargeRuleFindUniqueArgs>(args: SelectSubset<T, ChargeRuleFindUniqueArgs<ExtArgs>>): Prisma__ChargeRuleClient<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one ChargeRule that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {ChargeRuleFindUniqueOrThrowArgs} args - Arguments to find a ChargeRule
+     * @example
+     * // Get one ChargeRule
+     * const chargeRule = await prisma.chargeRule.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ChargeRuleFindUniqueOrThrowArgs>(args: SelectSubset<T, ChargeRuleFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ChargeRuleClient<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ChargeRule that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ChargeRuleFindFirstArgs} args - Arguments to find a ChargeRule
+     * @example
+     * // Get one ChargeRule
+     * const chargeRule = await prisma.chargeRule.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ChargeRuleFindFirstArgs>(args?: SelectSubset<T, ChargeRuleFindFirstArgs<ExtArgs>>): Prisma__ChargeRuleClient<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ChargeRule that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ChargeRuleFindFirstOrThrowArgs} args - Arguments to find a ChargeRule
+     * @example
+     * // Get one ChargeRule
+     * const chargeRule = await prisma.chargeRule.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ChargeRuleFindFirstOrThrowArgs>(args?: SelectSubset<T, ChargeRuleFindFirstOrThrowArgs<ExtArgs>>): Prisma__ChargeRuleClient<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more ChargeRules that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ChargeRuleFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ChargeRules
+     * const chargeRules = await prisma.chargeRule.findMany()
+     * 
+     * // Get first 10 ChargeRules
+     * const chargeRules = await prisma.chargeRule.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const chargeRuleWithIdOnly = await prisma.chargeRule.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ChargeRuleFindManyArgs>(args?: SelectSubset<T, ChargeRuleFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a ChargeRule.
+     * @param {ChargeRuleCreateArgs} args - Arguments to create a ChargeRule.
+     * @example
+     * // Create one ChargeRule
+     * const ChargeRule = await prisma.chargeRule.create({
+     *   data: {
+     *     // ... data to create a ChargeRule
+     *   }
+     * })
+     * 
+     */
+    create<T extends ChargeRuleCreateArgs>(args: SelectSubset<T, ChargeRuleCreateArgs<ExtArgs>>): Prisma__ChargeRuleClient<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many ChargeRules.
+     * @param {ChargeRuleCreateManyArgs} args - Arguments to create many ChargeRules.
+     * @example
+     * // Create many ChargeRules
+     * const chargeRule = await prisma.chargeRule.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ChargeRuleCreateManyArgs>(args?: SelectSubset<T, ChargeRuleCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ChargeRules and returns the data saved in the database.
+     * @param {ChargeRuleCreateManyAndReturnArgs} args - Arguments to create many ChargeRules.
+     * @example
+     * // Create many ChargeRules
+     * const chargeRule = await prisma.chargeRule.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ChargeRules and only return the `id`
+     * const chargeRuleWithIdOnly = await prisma.chargeRule.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ChargeRuleCreateManyAndReturnArgs>(args?: SelectSubset<T, ChargeRuleCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a ChargeRule.
+     * @param {ChargeRuleDeleteArgs} args - Arguments to delete one ChargeRule.
+     * @example
+     * // Delete one ChargeRule
+     * const ChargeRule = await prisma.chargeRule.delete({
+     *   where: {
+     *     // ... filter to delete one ChargeRule
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ChargeRuleDeleteArgs>(args: SelectSubset<T, ChargeRuleDeleteArgs<ExtArgs>>): Prisma__ChargeRuleClient<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one ChargeRule.
+     * @param {ChargeRuleUpdateArgs} args - Arguments to update one ChargeRule.
+     * @example
+     * // Update one ChargeRule
+     * const chargeRule = await prisma.chargeRule.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ChargeRuleUpdateArgs>(args: SelectSubset<T, ChargeRuleUpdateArgs<ExtArgs>>): Prisma__ChargeRuleClient<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more ChargeRules.
+     * @param {ChargeRuleDeleteManyArgs} args - Arguments to filter ChargeRules to delete.
+     * @example
+     * // Delete a few ChargeRules
+     * const { count } = await prisma.chargeRule.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ChargeRuleDeleteManyArgs>(args?: SelectSubset<T, ChargeRuleDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ChargeRules.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ChargeRuleUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ChargeRules
+     * const chargeRule = await prisma.chargeRule.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ChargeRuleUpdateManyArgs>(args: SelectSubset<T, ChargeRuleUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ChargeRules and returns the data updated in the database.
+     * @param {ChargeRuleUpdateManyAndReturnArgs} args - Arguments to update many ChargeRules.
+     * @example
+     * // Update many ChargeRules
+     * const chargeRule = await prisma.chargeRule.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more ChargeRules and only return the `id`
+     * const chargeRuleWithIdOnly = await prisma.chargeRule.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends ChargeRuleUpdateManyAndReturnArgs>(args: SelectSubset<T, ChargeRuleUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one ChargeRule.
+     * @param {ChargeRuleUpsertArgs} args - Arguments to update or create a ChargeRule.
+     * @example
+     * // Update or create a ChargeRule
+     * const chargeRule = await prisma.chargeRule.upsert({
+     *   create: {
+     *     // ... data to create a ChargeRule
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ChargeRule we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ChargeRuleUpsertArgs>(args: SelectSubset<T, ChargeRuleUpsertArgs<ExtArgs>>): Prisma__ChargeRuleClient<$Result.GetResult<Prisma.$ChargeRulePayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of ChargeRules.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ChargeRuleCountArgs} args - Arguments to filter ChargeRules to count.
+     * @example
+     * // Count the number of ChargeRules
+     * const count = await prisma.chargeRule.count({
+     *   where: {
+     *     // ... the filter for the ChargeRules we want to count
+     *   }
+     * })
+    **/
+    count<T extends ChargeRuleCountArgs>(
+      args?: Subset<T, ChargeRuleCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ChargeRuleCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ChargeRule.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ChargeRuleAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ChargeRuleAggregateArgs>(args: Subset<T, ChargeRuleAggregateArgs>): Prisma.PrismaPromise<GetChargeRuleAggregateType<T>>
+
+    /**
+     * Group by ChargeRule.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ChargeRuleGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ChargeRuleGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ChargeRuleGroupByArgs['orderBy'] }
+        : { orderBy?: ChargeRuleGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ChargeRuleGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetChargeRuleGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ChargeRule model
+   */
+  readonly fields: ChargeRuleFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ChargeRule.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ChargeRuleClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ChargeRule model
+   */
+  interface ChargeRuleFieldRefs {
+    readonly id: FieldRef<"ChargeRule", 'String'>
+    readonly concept: FieldRef<"ChargeRule", 'ChargeConcept'>
+    readonly scope: FieldRef<"ChargeRule", 'ChargeScope'>
+    readonly organizationId: FieldRef<"ChargeRule", 'String'>
+    readonly eventId: FieldRef<"ChargeRule", 'String'>
+    readonly offerId: FieldRef<"ChargeRule", 'String'>
+    readonly channel: FieldRef<"ChargeRule", 'SalesChannel'>
+    readonly paymentMethod: FieldRef<"ChargeRule", 'PaymentMethod'>
+    readonly minInstallments: FieldRef<"ChargeRule", 'Int'>
+    readonly label: FieldRef<"ChargeRule", 'String'>
+    readonly percent: FieldRef<"ChargeRule", 'Decimal'>
+    readonly fixedAmount: FieldRef<"ChargeRule", 'Decimal'>
+    readonly minAmount: FieldRef<"ChargeRule", 'Decimal'>
+    readonly maxAmount: FieldRef<"ChargeRule", 'Decimal'>
+    readonly tiers: FieldRef<"ChargeRule", 'Json'>
+    readonly perUnit: FieldRef<"ChargeRule", 'ChargeUnit'>
+    readonly payer: FieldRef<"ChargeRule", 'ChargePayer'>
+    readonly absorbedByPromoter: FieldRef<"ChargeRule", 'Boolean'>
+    readonly beneficiary: FieldRef<"ChargeRule", 'ChargeBeneficiary'>
+    readonly rebatePercent: FieldRef<"ChargeRule", 'Decimal'>
+    readonly vatRate: FieldRef<"ChargeRule", 'Decimal'>
+    readonly refundable: FieldRef<"ChargeRule", 'Boolean'>
+    readonly optional: FieldRef<"ChargeRule", 'Boolean'>
+    readonly enabled: FieldRef<"ChargeRule", 'Boolean'>
+    readonly activeFrom: FieldRef<"ChargeRule", 'DateTime'>
+    readonly activeTo: FieldRef<"ChargeRule", 'DateTime'>
+    readonly version: FieldRef<"ChargeRule", 'Int'>
+    readonly createdBy: FieldRef<"ChargeRule", 'String'>
+    readonly createdAt: FieldRef<"ChargeRule", 'DateTime'>
+    readonly updatedAt: FieldRef<"ChargeRule", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ChargeRule findUnique
+   */
+  export type ChargeRuleFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * Filter, which ChargeRule to fetch.
+     */
+    where: ChargeRuleWhereUniqueInput
+  }
+
+  /**
+   * ChargeRule findUniqueOrThrow
+   */
+  export type ChargeRuleFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * Filter, which ChargeRule to fetch.
+     */
+    where: ChargeRuleWhereUniqueInput
+  }
+
+  /**
+   * ChargeRule findFirst
+   */
+  export type ChargeRuleFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * Filter, which ChargeRule to fetch.
+     */
+    where?: ChargeRuleWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ChargeRules to fetch.
+     */
+    orderBy?: ChargeRuleOrderByWithRelationInput | ChargeRuleOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ChargeRules.
+     */
+    cursor?: ChargeRuleWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ChargeRules from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ChargeRules.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ChargeRules.
+     */
+    distinct?: ChargeRuleScalarFieldEnum | ChargeRuleScalarFieldEnum[]
+  }
+
+  /**
+   * ChargeRule findFirstOrThrow
+   */
+  export type ChargeRuleFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * Filter, which ChargeRule to fetch.
+     */
+    where?: ChargeRuleWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ChargeRules to fetch.
+     */
+    orderBy?: ChargeRuleOrderByWithRelationInput | ChargeRuleOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ChargeRules.
+     */
+    cursor?: ChargeRuleWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ChargeRules from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ChargeRules.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ChargeRules.
+     */
+    distinct?: ChargeRuleScalarFieldEnum | ChargeRuleScalarFieldEnum[]
+  }
+
+  /**
+   * ChargeRule findMany
+   */
+  export type ChargeRuleFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * Filter, which ChargeRules to fetch.
+     */
+    where?: ChargeRuleWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ChargeRules to fetch.
+     */
+    orderBy?: ChargeRuleOrderByWithRelationInput | ChargeRuleOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ChargeRules.
+     */
+    cursor?: ChargeRuleWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ChargeRules from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ChargeRules.
+     */
+    skip?: number
+    distinct?: ChargeRuleScalarFieldEnum | ChargeRuleScalarFieldEnum[]
+  }
+
+  /**
+   * ChargeRule create
+   */
+  export type ChargeRuleCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * The data needed to create a ChargeRule.
+     */
+    data: XOR<ChargeRuleCreateInput, ChargeRuleUncheckedCreateInput>
+  }
+
+  /**
+   * ChargeRule createMany
+   */
+  export type ChargeRuleCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ChargeRules.
+     */
+    data: ChargeRuleCreateManyInput | ChargeRuleCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ChargeRule createManyAndReturn
+   */
+  export type ChargeRuleCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * The data used to create many ChargeRules.
+     */
+    data: ChargeRuleCreateManyInput | ChargeRuleCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ChargeRule update
+   */
+  export type ChargeRuleUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * The data needed to update a ChargeRule.
+     */
+    data: XOR<ChargeRuleUpdateInput, ChargeRuleUncheckedUpdateInput>
+    /**
+     * Choose, which ChargeRule to update.
+     */
+    where: ChargeRuleWhereUniqueInput
+  }
+
+  /**
+   * ChargeRule updateMany
+   */
+  export type ChargeRuleUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ChargeRules.
+     */
+    data: XOR<ChargeRuleUpdateManyMutationInput, ChargeRuleUncheckedUpdateManyInput>
+    /**
+     * Filter which ChargeRules to update
+     */
+    where?: ChargeRuleWhereInput
+    /**
+     * Limit how many ChargeRules to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * ChargeRule updateManyAndReturn
+   */
+  export type ChargeRuleUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * The data used to update ChargeRules.
+     */
+    data: XOR<ChargeRuleUpdateManyMutationInput, ChargeRuleUncheckedUpdateManyInput>
+    /**
+     * Filter which ChargeRules to update
+     */
+    where?: ChargeRuleWhereInput
+    /**
+     * Limit how many ChargeRules to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * ChargeRule upsert
+   */
+  export type ChargeRuleUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * The filter to search for the ChargeRule to update in case it exists.
+     */
+    where: ChargeRuleWhereUniqueInput
+    /**
+     * In case the ChargeRule found by the `where` argument doesn't exist, create a new ChargeRule with this data.
+     */
+    create: XOR<ChargeRuleCreateInput, ChargeRuleUncheckedCreateInput>
+    /**
+     * In case the ChargeRule was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ChargeRuleUpdateInput, ChargeRuleUncheckedUpdateInput>
+  }
+
+  /**
+   * ChargeRule delete
+   */
+  export type ChargeRuleDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+    /**
+     * Filter which ChargeRule to delete.
+     */
+    where: ChargeRuleWhereUniqueInput
+  }
+
+  /**
+   * ChargeRule deleteMany
+   */
+  export type ChargeRuleDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ChargeRules to delete
+     */
+    where?: ChargeRuleWhereInput
+    /**
+     * Limit how many ChargeRules to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * ChargeRule without action
+   */
+  export type ChargeRuleDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ChargeRule
+     */
+    select?: ChargeRuleSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ChargeRule
+     */
+    omit?: ChargeRuleOmit<ExtArgs> | null
+  }
+
+
+  /**
+   * Model PromoterPayoutLine
+   */
+
+  export type AggregatePromoterPayoutLine = {
+    _count: PromoterPayoutLineCountAggregateOutputType | null
+    _avg: PromoterPayoutLineAvgAggregateOutputType | null
+    _sum: PromoterPayoutLineSumAggregateOutputType | null
+    _min: PromoterPayoutLineMinAggregateOutputType | null
+    _max: PromoterPayoutLineMaxAggregateOutputType | null
+  }
+
+  export type PromoterPayoutLineAvgAggregateOutputType = {
+    amount: Decimal | null
+    vat: Decimal | null
+  }
+
+  export type PromoterPayoutLineSumAggregateOutputType = {
+    amount: Decimal | null
+    vat: Decimal | null
+  }
+
+  export type PromoterPayoutLineMinAggregateOutputType = {
+    id: string | null
+    payoutId: string | null
+    concept: string | null
+    label: string | null
+    amount: Decimal | null
+    vat: Decimal | null
+    orderId: string | null
+    createdAt: Date | null
+  }
+
+  export type PromoterPayoutLineMaxAggregateOutputType = {
+    id: string | null
+    payoutId: string | null
+    concept: string | null
+    label: string | null
+    amount: Decimal | null
+    vat: Decimal | null
+    orderId: string | null
+    createdAt: Date | null
+  }
+
+  export type PromoterPayoutLineCountAggregateOutputType = {
+    id: number
+    payoutId: number
+    concept: number
+    label: number
+    amount: number
+    vat: number
+    orderId: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type PromoterPayoutLineAvgAggregateInputType = {
+    amount?: true
+    vat?: true
+  }
+
+  export type PromoterPayoutLineSumAggregateInputType = {
+    amount?: true
+    vat?: true
+  }
+
+  export type PromoterPayoutLineMinAggregateInputType = {
+    id?: true
+    payoutId?: true
+    concept?: true
+    label?: true
+    amount?: true
+    vat?: true
+    orderId?: true
+    createdAt?: true
+  }
+
+  export type PromoterPayoutLineMaxAggregateInputType = {
+    id?: true
+    payoutId?: true
+    concept?: true
+    label?: true
+    amount?: true
+    vat?: true
+    orderId?: true
+    createdAt?: true
+  }
+
+  export type PromoterPayoutLineCountAggregateInputType = {
+    id?: true
+    payoutId?: true
+    concept?: true
+    label?: true
+    amount?: true
+    vat?: true
+    orderId?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type PromoterPayoutLineAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PromoterPayoutLine to aggregate.
+     */
+    where?: PromoterPayoutLineWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PromoterPayoutLines to fetch.
+     */
+    orderBy?: PromoterPayoutLineOrderByWithRelationInput | PromoterPayoutLineOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: PromoterPayoutLineWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PromoterPayoutLines from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PromoterPayoutLines.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned PromoterPayoutLines
+    **/
+    _count?: true | PromoterPayoutLineCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: PromoterPayoutLineAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: PromoterPayoutLineSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: PromoterPayoutLineMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: PromoterPayoutLineMaxAggregateInputType
+  }
+
+  export type GetPromoterPayoutLineAggregateType<T extends PromoterPayoutLineAggregateArgs> = {
+        [P in keyof T & keyof AggregatePromoterPayoutLine]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePromoterPayoutLine[P]>
+      : GetScalarType<T[P], AggregatePromoterPayoutLine[P]>
+  }
+
+
+
+
+  export type PromoterPayoutLineGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PromoterPayoutLineWhereInput
+    orderBy?: PromoterPayoutLineOrderByWithAggregationInput | PromoterPayoutLineOrderByWithAggregationInput[]
+    by: PromoterPayoutLineScalarFieldEnum[] | PromoterPayoutLineScalarFieldEnum
+    having?: PromoterPayoutLineScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PromoterPayoutLineCountAggregateInputType | true
+    _avg?: PromoterPayoutLineAvgAggregateInputType
+    _sum?: PromoterPayoutLineSumAggregateInputType
+    _min?: PromoterPayoutLineMinAggregateInputType
+    _max?: PromoterPayoutLineMaxAggregateInputType
+  }
+
+  export type PromoterPayoutLineGroupByOutputType = {
+    id: string
+    payoutId: string
+    concept: string
+    label: string
+    amount: Decimal
+    vat: Decimal
+    orderId: string | null
+    createdAt: Date
+    _count: PromoterPayoutLineCountAggregateOutputType | null
+    _avg: PromoterPayoutLineAvgAggregateOutputType | null
+    _sum: PromoterPayoutLineSumAggregateOutputType | null
+    _min: PromoterPayoutLineMinAggregateOutputType | null
+    _max: PromoterPayoutLineMaxAggregateOutputType | null
+  }
+
+  type GetPromoterPayoutLineGroupByPayload<T extends PromoterPayoutLineGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PromoterPayoutLineGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PromoterPayoutLineGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PromoterPayoutLineGroupByOutputType[P]>
+            : GetScalarType<T[P], PromoterPayoutLineGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PromoterPayoutLineSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    payoutId?: boolean
+    concept?: boolean
+    label?: boolean
+    amount?: boolean
+    vat?: boolean
+    orderId?: boolean
+    createdAt?: boolean
+    payout?: boolean | PromoterPayoutDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["promoterPayoutLine"]>
+
+  export type PromoterPayoutLineSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    payoutId?: boolean
+    concept?: boolean
+    label?: boolean
+    amount?: boolean
+    vat?: boolean
+    orderId?: boolean
+    createdAt?: boolean
+    payout?: boolean | PromoterPayoutDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["promoterPayoutLine"]>
+
+  export type PromoterPayoutLineSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    payoutId?: boolean
+    concept?: boolean
+    label?: boolean
+    amount?: boolean
+    vat?: boolean
+    orderId?: boolean
+    createdAt?: boolean
+    payout?: boolean | PromoterPayoutDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["promoterPayoutLine"]>
+
+  export type PromoterPayoutLineSelectScalar = {
+    id?: boolean
+    payoutId?: boolean
+    concept?: boolean
+    label?: boolean
+    amount?: boolean
+    vat?: boolean
+    orderId?: boolean
+    createdAt?: boolean
+  }
+
+  export type PromoterPayoutLineOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "payoutId" | "concept" | "label" | "amount" | "vat" | "orderId" | "createdAt", ExtArgs["result"]["promoterPayoutLine"]>
+  export type PromoterPayoutLineInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    payout?: boolean | PromoterPayoutDefaultArgs<ExtArgs>
+  }
+  export type PromoterPayoutLineIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    payout?: boolean | PromoterPayoutDefaultArgs<ExtArgs>
+  }
+  export type PromoterPayoutLineIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    payout?: boolean | PromoterPayoutDefaultArgs<ExtArgs>
+  }
+
+  export type $PromoterPayoutLinePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PromoterPayoutLine"
+    objects: {
+      payout: Prisma.$PromoterPayoutPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      payoutId: string
+      /**
+       * Concepto del estado de cuenta (TICKET_SALES, SERVICE_FEE, PROMOTER_COMMISSION, REFUNDS, RESERVE, NET…).
+       */
+      concept: string
+      label: string
+      amount: Prisma.Decimal
+      vat: Prisma.Decimal
+      orderId: string | null
+      createdAt: Date
+    }, ExtArgs["result"]["promoterPayoutLine"]>
+    composites: {}
+  }
+
+  type PromoterPayoutLineGetPayload<S extends boolean | null | undefined | PromoterPayoutLineDefaultArgs> = $Result.GetResult<Prisma.$PromoterPayoutLinePayload, S>
+
+  type PromoterPayoutLineCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<PromoterPayoutLineFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: PromoterPayoutLineCountAggregateInputType | true
+    }
+
+  export interface PromoterPayoutLineDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PromoterPayoutLine'], meta: { name: 'PromoterPayoutLine' } }
+    /**
+     * Find zero or one PromoterPayoutLine that matches the filter.
+     * @param {PromoterPayoutLineFindUniqueArgs} args - Arguments to find a PromoterPayoutLine
+     * @example
+     * // Get one PromoterPayoutLine
+     * const promoterPayoutLine = await prisma.promoterPayoutLine.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PromoterPayoutLineFindUniqueArgs>(args: SelectSubset<T, PromoterPayoutLineFindUniqueArgs<ExtArgs>>): Prisma__PromoterPayoutLineClient<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one PromoterPayoutLine that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {PromoterPayoutLineFindUniqueOrThrowArgs} args - Arguments to find a PromoterPayoutLine
+     * @example
+     * // Get one PromoterPayoutLine
+     * const promoterPayoutLine = await prisma.promoterPayoutLine.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PromoterPayoutLineFindUniqueOrThrowArgs>(args: SelectSubset<T, PromoterPayoutLineFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PromoterPayoutLineClient<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PromoterPayoutLine that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PromoterPayoutLineFindFirstArgs} args - Arguments to find a PromoterPayoutLine
+     * @example
+     * // Get one PromoterPayoutLine
+     * const promoterPayoutLine = await prisma.promoterPayoutLine.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PromoterPayoutLineFindFirstArgs>(args?: SelectSubset<T, PromoterPayoutLineFindFirstArgs<ExtArgs>>): Prisma__PromoterPayoutLineClient<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PromoterPayoutLine that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PromoterPayoutLineFindFirstOrThrowArgs} args - Arguments to find a PromoterPayoutLine
+     * @example
+     * // Get one PromoterPayoutLine
+     * const promoterPayoutLine = await prisma.promoterPayoutLine.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PromoterPayoutLineFindFirstOrThrowArgs>(args?: SelectSubset<T, PromoterPayoutLineFindFirstOrThrowArgs<ExtArgs>>): Prisma__PromoterPayoutLineClient<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more PromoterPayoutLines that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PromoterPayoutLineFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PromoterPayoutLines
+     * const promoterPayoutLines = await prisma.promoterPayoutLine.findMany()
+     * 
+     * // Get first 10 PromoterPayoutLines
+     * const promoterPayoutLines = await prisma.promoterPayoutLine.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const promoterPayoutLineWithIdOnly = await prisma.promoterPayoutLine.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends PromoterPayoutLineFindManyArgs>(args?: SelectSubset<T, PromoterPayoutLineFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a PromoterPayoutLine.
+     * @param {PromoterPayoutLineCreateArgs} args - Arguments to create a PromoterPayoutLine.
+     * @example
+     * // Create one PromoterPayoutLine
+     * const PromoterPayoutLine = await prisma.promoterPayoutLine.create({
+     *   data: {
+     *     // ... data to create a PromoterPayoutLine
+     *   }
+     * })
+     * 
+     */
+    create<T extends PromoterPayoutLineCreateArgs>(args: SelectSubset<T, PromoterPayoutLineCreateArgs<ExtArgs>>): Prisma__PromoterPayoutLineClient<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many PromoterPayoutLines.
+     * @param {PromoterPayoutLineCreateManyArgs} args - Arguments to create many PromoterPayoutLines.
+     * @example
+     * // Create many PromoterPayoutLines
+     * const promoterPayoutLine = await prisma.promoterPayoutLine.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends PromoterPayoutLineCreateManyArgs>(args?: SelectSubset<T, PromoterPayoutLineCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PromoterPayoutLines and returns the data saved in the database.
+     * @param {PromoterPayoutLineCreateManyAndReturnArgs} args - Arguments to create many PromoterPayoutLines.
+     * @example
+     * // Create many PromoterPayoutLines
+     * const promoterPayoutLine = await prisma.promoterPayoutLine.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many PromoterPayoutLines and only return the `id`
+     * const promoterPayoutLineWithIdOnly = await prisma.promoterPayoutLine.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends PromoterPayoutLineCreateManyAndReturnArgs>(args?: SelectSubset<T, PromoterPayoutLineCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a PromoterPayoutLine.
+     * @param {PromoterPayoutLineDeleteArgs} args - Arguments to delete one PromoterPayoutLine.
+     * @example
+     * // Delete one PromoterPayoutLine
+     * const PromoterPayoutLine = await prisma.promoterPayoutLine.delete({
+     *   where: {
+     *     // ... filter to delete one PromoterPayoutLine
+     *   }
+     * })
+     * 
+     */
+    delete<T extends PromoterPayoutLineDeleteArgs>(args: SelectSubset<T, PromoterPayoutLineDeleteArgs<ExtArgs>>): Prisma__PromoterPayoutLineClient<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one PromoterPayoutLine.
+     * @param {PromoterPayoutLineUpdateArgs} args - Arguments to update one PromoterPayoutLine.
+     * @example
+     * // Update one PromoterPayoutLine
+     * const promoterPayoutLine = await prisma.promoterPayoutLine.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends PromoterPayoutLineUpdateArgs>(args: SelectSubset<T, PromoterPayoutLineUpdateArgs<ExtArgs>>): Prisma__PromoterPayoutLineClient<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more PromoterPayoutLines.
+     * @param {PromoterPayoutLineDeleteManyArgs} args - Arguments to filter PromoterPayoutLines to delete.
+     * @example
+     * // Delete a few PromoterPayoutLines
+     * const { count } = await prisma.promoterPayoutLine.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends PromoterPayoutLineDeleteManyArgs>(args?: SelectSubset<T, PromoterPayoutLineDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PromoterPayoutLines.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PromoterPayoutLineUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PromoterPayoutLines
+     * const promoterPayoutLine = await prisma.promoterPayoutLine.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends PromoterPayoutLineUpdateManyArgs>(args: SelectSubset<T, PromoterPayoutLineUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PromoterPayoutLines and returns the data updated in the database.
+     * @param {PromoterPayoutLineUpdateManyAndReturnArgs} args - Arguments to update many PromoterPayoutLines.
+     * @example
+     * // Update many PromoterPayoutLines
+     * const promoterPayoutLine = await prisma.promoterPayoutLine.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more PromoterPayoutLines and only return the `id`
+     * const promoterPayoutLineWithIdOnly = await prisma.promoterPayoutLine.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends PromoterPayoutLineUpdateManyAndReturnArgs>(args: SelectSubset<T, PromoterPayoutLineUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one PromoterPayoutLine.
+     * @param {PromoterPayoutLineUpsertArgs} args - Arguments to update or create a PromoterPayoutLine.
+     * @example
+     * // Update or create a PromoterPayoutLine
+     * const promoterPayoutLine = await prisma.promoterPayoutLine.upsert({
+     *   create: {
+     *     // ... data to create a PromoterPayoutLine
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PromoterPayoutLine we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PromoterPayoutLineUpsertArgs>(args: SelectSubset<T, PromoterPayoutLineUpsertArgs<ExtArgs>>): Prisma__PromoterPayoutLineClient<$Result.GetResult<Prisma.$PromoterPayoutLinePayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of PromoterPayoutLines.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PromoterPayoutLineCountArgs} args - Arguments to filter PromoterPayoutLines to count.
+     * @example
+     * // Count the number of PromoterPayoutLines
+     * const count = await prisma.promoterPayoutLine.count({
+     *   where: {
+     *     // ... the filter for the PromoterPayoutLines we want to count
+     *   }
+     * })
+    **/
+    count<T extends PromoterPayoutLineCountArgs>(
+      args?: Subset<T, PromoterPayoutLineCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PromoterPayoutLineCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PromoterPayoutLine.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PromoterPayoutLineAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PromoterPayoutLineAggregateArgs>(args: Subset<T, PromoterPayoutLineAggregateArgs>): Prisma.PrismaPromise<GetPromoterPayoutLineAggregateType<T>>
+
+    /**
+     * Group by PromoterPayoutLine.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PromoterPayoutLineGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends PromoterPayoutLineGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PromoterPayoutLineGroupByArgs['orderBy'] }
+        : { orderBy?: PromoterPayoutLineGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PromoterPayoutLineGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPromoterPayoutLineGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PromoterPayoutLine model
+   */
+  readonly fields: PromoterPayoutLineFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PromoterPayoutLine.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PromoterPayoutLineClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    payout<T extends PromoterPayoutDefaultArgs<ExtArgs> = {}>(args?: Subset<T, PromoterPayoutDefaultArgs<ExtArgs>>): Prisma__PromoterPayoutClient<$Result.GetResult<Prisma.$PromoterPayoutPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PromoterPayoutLine model
+   */
+  interface PromoterPayoutLineFieldRefs {
+    readonly id: FieldRef<"PromoterPayoutLine", 'String'>
+    readonly payoutId: FieldRef<"PromoterPayoutLine", 'String'>
+    readonly concept: FieldRef<"PromoterPayoutLine", 'String'>
+    readonly label: FieldRef<"PromoterPayoutLine", 'String'>
+    readonly amount: FieldRef<"PromoterPayoutLine", 'Decimal'>
+    readonly vat: FieldRef<"PromoterPayoutLine", 'Decimal'>
+    readonly orderId: FieldRef<"PromoterPayoutLine", 'String'>
+    readonly createdAt: FieldRef<"PromoterPayoutLine", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PromoterPayoutLine findUnique
+   */
+  export type PromoterPayoutLineFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+    /**
+     * Filter, which PromoterPayoutLine to fetch.
+     */
+    where: PromoterPayoutLineWhereUniqueInput
+  }
+
+  /**
+   * PromoterPayoutLine findUniqueOrThrow
+   */
+  export type PromoterPayoutLineFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+    /**
+     * Filter, which PromoterPayoutLine to fetch.
+     */
+    where: PromoterPayoutLineWhereUniqueInput
+  }
+
+  /**
+   * PromoterPayoutLine findFirst
+   */
+  export type PromoterPayoutLineFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+    /**
+     * Filter, which PromoterPayoutLine to fetch.
+     */
+    where?: PromoterPayoutLineWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PromoterPayoutLines to fetch.
+     */
+    orderBy?: PromoterPayoutLineOrderByWithRelationInput | PromoterPayoutLineOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PromoterPayoutLines.
+     */
+    cursor?: PromoterPayoutLineWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PromoterPayoutLines from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PromoterPayoutLines.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PromoterPayoutLines.
+     */
+    distinct?: PromoterPayoutLineScalarFieldEnum | PromoterPayoutLineScalarFieldEnum[]
+  }
+
+  /**
+   * PromoterPayoutLine findFirstOrThrow
+   */
+  export type PromoterPayoutLineFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+    /**
+     * Filter, which PromoterPayoutLine to fetch.
+     */
+    where?: PromoterPayoutLineWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PromoterPayoutLines to fetch.
+     */
+    orderBy?: PromoterPayoutLineOrderByWithRelationInput | PromoterPayoutLineOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PromoterPayoutLines.
+     */
+    cursor?: PromoterPayoutLineWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PromoterPayoutLines from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PromoterPayoutLines.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PromoterPayoutLines.
+     */
+    distinct?: PromoterPayoutLineScalarFieldEnum | PromoterPayoutLineScalarFieldEnum[]
+  }
+
+  /**
+   * PromoterPayoutLine findMany
+   */
+  export type PromoterPayoutLineFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+    /**
+     * Filter, which PromoterPayoutLines to fetch.
+     */
+    where?: PromoterPayoutLineWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PromoterPayoutLines to fetch.
+     */
+    orderBy?: PromoterPayoutLineOrderByWithRelationInput | PromoterPayoutLineOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PromoterPayoutLines.
+     */
+    cursor?: PromoterPayoutLineWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PromoterPayoutLines from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PromoterPayoutLines.
+     */
+    skip?: number
+    distinct?: PromoterPayoutLineScalarFieldEnum | PromoterPayoutLineScalarFieldEnum[]
+  }
+
+  /**
+   * PromoterPayoutLine create
+   */
+  export type PromoterPayoutLineCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+    /**
+     * The data needed to create a PromoterPayoutLine.
+     */
+    data: XOR<PromoterPayoutLineCreateInput, PromoterPayoutLineUncheckedCreateInput>
+  }
+
+  /**
+   * PromoterPayoutLine createMany
+   */
+  export type PromoterPayoutLineCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PromoterPayoutLines.
+     */
+    data: PromoterPayoutLineCreateManyInput | PromoterPayoutLineCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PromoterPayoutLine createManyAndReturn
+   */
+  export type PromoterPayoutLineCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * The data used to create many PromoterPayoutLines.
+     */
+    data: PromoterPayoutLineCreateManyInput | PromoterPayoutLineCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * PromoterPayoutLine update
+   */
+  export type PromoterPayoutLineUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+    /**
+     * The data needed to update a PromoterPayoutLine.
+     */
+    data: XOR<PromoterPayoutLineUpdateInput, PromoterPayoutLineUncheckedUpdateInput>
+    /**
+     * Choose, which PromoterPayoutLine to update.
+     */
+    where: PromoterPayoutLineWhereUniqueInput
+  }
+
+  /**
+   * PromoterPayoutLine updateMany
+   */
+  export type PromoterPayoutLineUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PromoterPayoutLines.
+     */
+    data: XOR<PromoterPayoutLineUpdateManyMutationInput, PromoterPayoutLineUncheckedUpdateManyInput>
+    /**
+     * Filter which PromoterPayoutLines to update
+     */
+    where?: PromoterPayoutLineWhereInput
+    /**
+     * Limit how many PromoterPayoutLines to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PromoterPayoutLine updateManyAndReturn
+   */
+  export type PromoterPayoutLineUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * The data used to update PromoterPayoutLines.
+     */
+    data: XOR<PromoterPayoutLineUpdateManyMutationInput, PromoterPayoutLineUncheckedUpdateManyInput>
+    /**
+     * Filter which PromoterPayoutLines to update
+     */
+    where?: PromoterPayoutLineWhereInput
+    /**
+     * Limit how many PromoterPayoutLines to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * PromoterPayoutLine upsert
+   */
+  export type PromoterPayoutLineUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+    /**
+     * The filter to search for the PromoterPayoutLine to update in case it exists.
+     */
+    where: PromoterPayoutLineWhereUniqueInput
+    /**
+     * In case the PromoterPayoutLine found by the `where` argument doesn't exist, create a new PromoterPayoutLine with this data.
+     */
+    create: XOR<PromoterPayoutLineCreateInput, PromoterPayoutLineUncheckedCreateInput>
+    /**
+     * In case the PromoterPayoutLine was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PromoterPayoutLineUpdateInput, PromoterPayoutLineUncheckedUpdateInput>
+  }
+
+  /**
+   * PromoterPayoutLine delete
+   */
+  export type PromoterPayoutLineDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+    /**
+     * Filter which PromoterPayoutLine to delete.
+     */
+    where: PromoterPayoutLineWhereUniqueInput
+  }
+
+  /**
+   * PromoterPayoutLine deleteMany
+   */
+  export type PromoterPayoutLineDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PromoterPayoutLines to delete
+     */
+    where?: PromoterPayoutLineWhereInput
+    /**
+     * Limit how many PromoterPayoutLines to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * PromoterPayoutLine without action
+   */
+  export type PromoterPayoutLineDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PromoterPayoutLine
+     */
+    select?: PromoterPayoutLineSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PromoterPayoutLine
+     */
+    omit?: PromoterPayoutLineOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PromoterPayoutLineInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model AutomationJob
+   */
+
+  export type AggregateAutomationJob = {
+    _count: AutomationJobCountAggregateOutputType | null
+    _avg: AutomationJobAvgAggregateOutputType | null
+    _sum: AutomationJobSumAggregateOutputType | null
+    _min: AutomationJobMinAggregateOutputType | null
+    _max: AutomationJobMaxAggregateOutputType | null
+  }
+
+  export type AutomationJobAvgAggregateOutputType = {
+    intervalSeconds: number | null
+    lastProcessed: number | null
+    runs: number | null
+    failures: number | null
+  }
+
+  export type AutomationJobSumAggregateOutputType = {
+    intervalSeconds: number | null
+    lastProcessed: number | null
+    runs: number | null
+    failures: number | null
+  }
+
+  export type AutomationJobMinAggregateOutputType = {
+    id: string | null
+    name: string | null
+    description: string | null
+    intervalSeconds: number | null
+    enabled: boolean | null
+    lastRunAt: Date | null
+    lastOkAt: Date | null
+    lastErrorAt: Date | null
+    lastError: string | null
+    lastProcessed: number | null
+    runs: number | null
+    failures: number | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type AutomationJobMaxAggregateOutputType = {
+    id: string | null
+    name: string | null
+    description: string | null
+    intervalSeconds: number | null
+    enabled: boolean | null
+    lastRunAt: Date | null
+    lastOkAt: Date | null
+    lastErrorAt: Date | null
+    lastError: string | null
+    lastProcessed: number | null
+    runs: number | null
+    failures: number | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type AutomationJobCountAggregateOutputType = {
+    id: number
+    name: number
+    description: number
+    intervalSeconds: number
+    enabled: number
+    lastRunAt: number
+    lastOkAt: number
+    lastErrorAt: number
+    lastError: number
+    lastProcessed: number
+    runs: number
+    failures: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type AutomationJobAvgAggregateInputType = {
+    intervalSeconds?: true
+    lastProcessed?: true
+    runs?: true
+    failures?: true
+  }
+
+  export type AutomationJobSumAggregateInputType = {
+    intervalSeconds?: true
+    lastProcessed?: true
+    runs?: true
+    failures?: true
+  }
+
+  export type AutomationJobMinAggregateInputType = {
+    id?: true
+    name?: true
+    description?: true
+    intervalSeconds?: true
+    enabled?: true
+    lastRunAt?: true
+    lastOkAt?: true
+    lastErrorAt?: true
+    lastError?: true
+    lastProcessed?: true
+    runs?: true
+    failures?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type AutomationJobMaxAggregateInputType = {
+    id?: true
+    name?: true
+    description?: true
+    intervalSeconds?: true
+    enabled?: true
+    lastRunAt?: true
+    lastOkAt?: true
+    lastErrorAt?: true
+    lastError?: true
+    lastProcessed?: true
+    runs?: true
+    failures?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type AutomationJobCountAggregateInputType = {
+    id?: true
+    name?: true
+    description?: true
+    intervalSeconds?: true
+    enabled?: true
+    lastRunAt?: true
+    lastOkAt?: true
+    lastErrorAt?: true
+    lastError?: true
+    lastProcessed?: true
+    runs?: true
+    failures?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type AutomationJobAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AutomationJob to aggregate.
+     */
+    where?: AutomationJobWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AutomationJobs to fetch.
+     */
+    orderBy?: AutomationJobOrderByWithRelationInput | AutomationJobOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: AutomationJobWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AutomationJobs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AutomationJobs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned AutomationJobs
+    **/
+    _count?: true | AutomationJobCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: AutomationJobAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: AutomationJobSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: AutomationJobMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: AutomationJobMaxAggregateInputType
+  }
+
+  export type GetAutomationJobAggregateType<T extends AutomationJobAggregateArgs> = {
+        [P in keyof T & keyof AggregateAutomationJob]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateAutomationJob[P]>
+      : GetScalarType<T[P], AggregateAutomationJob[P]>
+  }
+
+
+
+
+  export type AutomationJobGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AutomationJobWhereInput
+    orderBy?: AutomationJobOrderByWithAggregationInput | AutomationJobOrderByWithAggregationInput[]
+    by: AutomationJobScalarFieldEnum[] | AutomationJobScalarFieldEnum
+    having?: AutomationJobScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: AutomationJobCountAggregateInputType | true
+    _avg?: AutomationJobAvgAggregateInputType
+    _sum?: AutomationJobSumAggregateInputType
+    _min?: AutomationJobMinAggregateInputType
+    _max?: AutomationJobMaxAggregateInputType
+  }
+
+  export type AutomationJobGroupByOutputType = {
+    id: string
+    name: string
+    description: string
+    intervalSeconds: number
+    enabled: boolean
+    lastRunAt: Date | null
+    lastOkAt: Date | null
+    lastErrorAt: Date | null
+    lastError: string | null
+    lastProcessed: number
+    runs: number
+    failures: number
+    createdAt: Date
+    updatedAt: Date
+    _count: AutomationJobCountAggregateOutputType | null
+    _avg: AutomationJobAvgAggregateOutputType | null
+    _sum: AutomationJobSumAggregateOutputType | null
+    _min: AutomationJobMinAggregateOutputType | null
+    _max: AutomationJobMaxAggregateOutputType | null
+  }
+
+  type GetAutomationJobGroupByPayload<T extends AutomationJobGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<AutomationJobGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof AutomationJobGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], AutomationJobGroupByOutputType[P]>
+            : GetScalarType<T[P], AutomationJobGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type AutomationJobSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    name?: boolean
+    description?: boolean
+    intervalSeconds?: boolean
+    enabled?: boolean
+    lastRunAt?: boolean
+    lastOkAt?: boolean
+    lastErrorAt?: boolean
+    lastError?: boolean
+    lastProcessed?: boolean
+    runs?: boolean
+    failures?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    runLog?: boolean | AutomationJob$runLogArgs<ExtArgs>
+    _count?: boolean | AutomationJobCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["automationJob"]>
+
+  export type AutomationJobSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    name?: boolean
+    description?: boolean
+    intervalSeconds?: boolean
+    enabled?: boolean
+    lastRunAt?: boolean
+    lastOkAt?: boolean
+    lastErrorAt?: boolean
+    lastError?: boolean
+    lastProcessed?: boolean
+    runs?: boolean
+    failures?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["automationJob"]>
+
+  export type AutomationJobSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    name?: boolean
+    description?: boolean
+    intervalSeconds?: boolean
+    enabled?: boolean
+    lastRunAt?: boolean
+    lastOkAt?: boolean
+    lastErrorAt?: boolean
+    lastError?: boolean
+    lastProcessed?: boolean
+    runs?: boolean
+    failures?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["automationJob"]>
+
+  export type AutomationJobSelectScalar = {
+    id?: boolean
+    name?: boolean
+    description?: boolean
+    intervalSeconds?: boolean
+    enabled?: boolean
+    lastRunAt?: boolean
+    lastOkAt?: boolean
+    lastErrorAt?: boolean
+    lastError?: boolean
+    lastProcessed?: boolean
+    runs?: boolean
+    failures?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type AutomationJobOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "description" | "intervalSeconds" | "enabled" | "lastRunAt" | "lastOkAt" | "lastErrorAt" | "lastError" | "lastProcessed" | "runs" | "failures" | "createdAt" | "updatedAt", ExtArgs["result"]["automationJob"]>
+  export type AutomationJobInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    runLog?: boolean | AutomationJob$runLogArgs<ExtArgs>
+    _count?: boolean | AutomationJobCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type AutomationJobIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+  export type AutomationJobIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+
+  export type $AutomationJobPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "AutomationJob"
+    objects: {
+      runLog: Prisma.$AutomationRunPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      /**
+       * Clave estable del proceso (`expire-pending-orders`). La pantalla le pone el nombre humano.
+       */
+      name: string
+      description: string
+      intervalSeconds: number
+      /**
+       * Interruptor de operación: en `false` el worker se salta el proceso.
+       */
+      enabled: boolean
+      lastRunAt: Date | null
+      lastOkAt: Date | null
+      lastErrorAt: Date | null
+      /**
+       * Texto corto, sin datos personales.
+       */
+      lastError: string | null
+      lastProcessed: number
+      runs: number
+      failures: number
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["automationJob"]>
+    composites: {}
+  }
+
+  type AutomationJobGetPayload<S extends boolean | null | undefined | AutomationJobDefaultArgs> = $Result.GetResult<Prisma.$AutomationJobPayload, S>
+
+  type AutomationJobCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<AutomationJobFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: AutomationJobCountAggregateInputType | true
+    }
+
+  export interface AutomationJobDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['AutomationJob'], meta: { name: 'AutomationJob' } }
+    /**
+     * Find zero or one AutomationJob that matches the filter.
+     * @param {AutomationJobFindUniqueArgs} args - Arguments to find a AutomationJob
+     * @example
+     * // Get one AutomationJob
+     * const automationJob = await prisma.automationJob.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends AutomationJobFindUniqueArgs>(args: SelectSubset<T, AutomationJobFindUniqueArgs<ExtArgs>>): Prisma__AutomationJobClient<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one AutomationJob that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {AutomationJobFindUniqueOrThrowArgs} args - Arguments to find a AutomationJob
+     * @example
+     * // Get one AutomationJob
+     * const automationJob = await prisma.automationJob.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends AutomationJobFindUniqueOrThrowArgs>(args: SelectSubset<T, AutomationJobFindUniqueOrThrowArgs<ExtArgs>>): Prisma__AutomationJobClient<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first AutomationJob that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationJobFindFirstArgs} args - Arguments to find a AutomationJob
+     * @example
+     * // Get one AutomationJob
+     * const automationJob = await prisma.automationJob.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends AutomationJobFindFirstArgs>(args?: SelectSubset<T, AutomationJobFindFirstArgs<ExtArgs>>): Prisma__AutomationJobClient<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first AutomationJob that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationJobFindFirstOrThrowArgs} args - Arguments to find a AutomationJob
+     * @example
+     * // Get one AutomationJob
+     * const automationJob = await prisma.automationJob.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends AutomationJobFindFirstOrThrowArgs>(args?: SelectSubset<T, AutomationJobFindFirstOrThrowArgs<ExtArgs>>): Prisma__AutomationJobClient<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more AutomationJobs that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationJobFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all AutomationJobs
+     * const automationJobs = await prisma.automationJob.findMany()
+     * 
+     * // Get first 10 AutomationJobs
+     * const automationJobs = await prisma.automationJob.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const automationJobWithIdOnly = await prisma.automationJob.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends AutomationJobFindManyArgs>(args?: SelectSubset<T, AutomationJobFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a AutomationJob.
+     * @param {AutomationJobCreateArgs} args - Arguments to create a AutomationJob.
+     * @example
+     * // Create one AutomationJob
+     * const AutomationJob = await prisma.automationJob.create({
+     *   data: {
+     *     // ... data to create a AutomationJob
+     *   }
+     * })
+     * 
+     */
+    create<T extends AutomationJobCreateArgs>(args: SelectSubset<T, AutomationJobCreateArgs<ExtArgs>>): Prisma__AutomationJobClient<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many AutomationJobs.
+     * @param {AutomationJobCreateManyArgs} args - Arguments to create many AutomationJobs.
+     * @example
+     * // Create many AutomationJobs
+     * const automationJob = await prisma.automationJob.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends AutomationJobCreateManyArgs>(args?: SelectSubset<T, AutomationJobCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many AutomationJobs and returns the data saved in the database.
+     * @param {AutomationJobCreateManyAndReturnArgs} args - Arguments to create many AutomationJobs.
+     * @example
+     * // Create many AutomationJobs
+     * const automationJob = await prisma.automationJob.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many AutomationJobs and only return the `id`
+     * const automationJobWithIdOnly = await prisma.automationJob.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends AutomationJobCreateManyAndReturnArgs>(args?: SelectSubset<T, AutomationJobCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a AutomationJob.
+     * @param {AutomationJobDeleteArgs} args - Arguments to delete one AutomationJob.
+     * @example
+     * // Delete one AutomationJob
+     * const AutomationJob = await prisma.automationJob.delete({
+     *   where: {
+     *     // ... filter to delete one AutomationJob
+     *   }
+     * })
+     * 
+     */
+    delete<T extends AutomationJobDeleteArgs>(args: SelectSubset<T, AutomationJobDeleteArgs<ExtArgs>>): Prisma__AutomationJobClient<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one AutomationJob.
+     * @param {AutomationJobUpdateArgs} args - Arguments to update one AutomationJob.
+     * @example
+     * // Update one AutomationJob
+     * const automationJob = await prisma.automationJob.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends AutomationJobUpdateArgs>(args: SelectSubset<T, AutomationJobUpdateArgs<ExtArgs>>): Prisma__AutomationJobClient<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more AutomationJobs.
+     * @param {AutomationJobDeleteManyArgs} args - Arguments to filter AutomationJobs to delete.
+     * @example
+     * // Delete a few AutomationJobs
+     * const { count } = await prisma.automationJob.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends AutomationJobDeleteManyArgs>(args?: SelectSubset<T, AutomationJobDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AutomationJobs.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationJobUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many AutomationJobs
+     * const automationJob = await prisma.automationJob.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends AutomationJobUpdateManyArgs>(args: SelectSubset<T, AutomationJobUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AutomationJobs and returns the data updated in the database.
+     * @param {AutomationJobUpdateManyAndReturnArgs} args - Arguments to update many AutomationJobs.
+     * @example
+     * // Update many AutomationJobs
+     * const automationJob = await prisma.automationJob.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more AutomationJobs and only return the `id`
+     * const automationJobWithIdOnly = await prisma.automationJob.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends AutomationJobUpdateManyAndReturnArgs>(args: SelectSubset<T, AutomationJobUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one AutomationJob.
+     * @param {AutomationJobUpsertArgs} args - Arguments to update or create a AutomationJob.
+     * @example
+     * // Update or create a AutomationJob
+     * const automationJob = await prisma.automationJob.upsert({
+     *   create: {
+     *     // ... data to create a AutomationJob
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the AutomationJob we want to update
+     *   }
+     * })
+     */
+    upsert<T extends AutomationJobUpsertArgs>(args: SelectSubset<T, AutomationJobUpsertArgs<ExtArgs>>): Prisma__AutomationJobClient<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of AutomationJobs.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationJobCountArgs} args - Arguments to filter AutomationJobs to count.
+     * @example
+     * // Count the number of AutomationJobs
+     * const count = await prisma.automationJob.count({
+     *   where: {
+     *     // ... the filter for the AutomationJobs we want to count
+     *   }
+     * })
+    **/
+    count<T extends AutomationJobCountArgs>(
+      args?: Subset<T, AutomationJobCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], AutomationJobCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a AutomationJob.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationJobAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends AutomationJobAggregateArgs>(args: Subset<T, AutomationJobAggregateArgs>): Prisma.PrismaPromise<GetAutomationJobAggregateType<T>>
+
+    /**
+     * Group by AutomationJob.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationJobGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends AutomationJobGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: AutomationJobGroupByArgs['orderBy'] }
+        : { orderBy?: AutomationJobGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, AutomationJobGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetAutomationJobGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the AutomationJob model
+   */
+  readonly fields: AutomationJobFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for AutomationJob.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__AutomationJobClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    runLog<T extends AutomationJob$runLogArgs<ExtArgs> = {}>(args?: Subset<T, AutomationJob$runLogArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the AutomationJob model
+   */
+  interface AutomationJobFieldRefs {
+    readonly id: FieldRef<"AutomationJob", 'String'>
+    readonly name: FieldRef<"AutomationJob", 'String'>
+    readonly description: FieldRef<"AutomationJob", 'String'>
+    readonly intervalSeconds: FieldRef<"AutomationJob", 'Int'>
+    readonly enabled: FieldRef<"AutomationJob", 'Boolean'>
+    readonly lastRunAt: FieldRef<"AutomationJob", 'DateTime'>
+    readonly lastOkAt: FieldRef<"AutomationJob", 'DateTime'>
+    readonly lastErrorAt: FieldRef<"AutomationJob", 'DateTime'>
+    readonly lastError: FieldRef<"AutomationJob", 'String'>
+    readonly lastProcessed: FieldRef<"AutomationJob", 'Int'>
+    readonly runs: FieldRef<"AutomationJob", 'Int'>
+    readonly failures: FieldRef<"AutomationJob", 'Int'>
+    readonly createdAt: FieldRef<"AutomationJob", 'DateTime'>
+    readonly updatedAt: FieldRef<"AutomationJob", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * AutomationJob findUnique
+   */
+  export type AutomationJobFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationJobInclude<ExtArgs> | null
+    /**
+     * Filter, which AutomationJob to fetch.
+     */
+    where: AutomationJobWhereUniqueInput
+  }
+
+  /**
+   * AutomationJob findUniqueOrThrow
+   */
+  export type AutomationJobFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationJobInclude<ExtArgs> | null
+    /**
+     * Filter, which AutomationJob to fetch.
+     */
+    where: AutomationJobWhereUniqueInput
+  }
+
+  /**
+   * AutomationJob findFirst
+   */
+  export type AutomationJobFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationJobInclude<ExtArgs> | null
+    /**
+     * Filter, which AutomationJob to fetch.
+     */
+    where?: AutomationJobWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AutomationJobs to fetch.
+     */
+    orderBy?: AutomationJobOrderByWithRelationInput | AutomationJobOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AutomationJobs.
+     */
+    cursor?: AutomationJobWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AutomationJobs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AutomationJobs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AutomationJobs.
+     */
+    distinct?: AutomationJobScalarFieldEnum | AutomationJobScalarFieldEnum[]
+  }
+
+  /**
+   * AutomationJob findFirstOrThrow
+   */
+  export type AutomationJobFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationJobInclude<ExtArgs> | null
+    /**
+     * Filter, which AutomationJob to fetch.
+     */
+    where?: AutomationJobWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AutomationJobs to fetch.
+     */
+    orderBy?: AutomationJobOrderByWithRelationInput | AutomationJobOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AutomationJobs.
+     */
+    cursor?: AutomationJobWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AutomationJobs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AutomationJobs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AutomationJobs.
+     */
+    distinct?: AutomationJobScalarFieldEnum | AutomationJobScalarFieldEnum[]
+  }
+
+  /**
+   * AutomationJob findMany
+   */
+  export type AutomationJobFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationJobInclude<ExtArgs> | null
+    /**
+     * Filter, which AutomationJobs to fetch.
+     */
+    where?: AutomationJobWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AutomationJobs to fetch.
+     */
+    orderBy?: AutomationJobOrderByWithRelationInput | AutomationJobOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing AutomationJobs.
+     */
+    cursor?: AutomationJobWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AutomationJobs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AutomationJobs.
+     */
+    skip?: number
+    distinct?: AutomationJobScalarFieldEnum | AutomationJobScalarFieldEnum[]
+  }
+
+  /**
+   * AutomationJob create
+   */
+  export type AutomationJobCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationJobInclude<ExtArgs> | null
+    /**
+     * The data needed to create a AutomationJob.
+     */
+    data: XOR<AutomationJobCreateInput, AutomationJobUncheckedCreateInput>
+  }
+
+  /**
+   * AutomationJob createMany
+   */
+  export type AutomationJobCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many AutomationJobs.
+     */
+    data: AutomationJobCreateManyInput | AutomationJobCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * AutomationJob createManyAndReturn
+   */
+  export type AutomationJobCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * The data used to create many AutomationJobs.
+     */
+    data: AutomationJobCreateManyInput | AutomationJobCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * AutomationJob update
+   */
+  export type AutomationJobUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationJobInclude<ExtArgs> | null
+    /**
+     * The data needed to update a AutomationJob.
+     */
+    data: XOR<AutomationJobUpdateInput, AutomationJobUncheckedUpdateInput>
+    /**
+     * Choose, which AutomationJob to update.
+     */
+    where: AutomationJobWhereUniqueInput
+  }
+
+  /**
+   * AutomationJob updateMany
+   */
+  export type AutomationJobUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update AutomationJobs.
+     */
+    data: XOR<AutomationJobUpdateManyMutationInput, AutomationJobUncheckedUpdateManyInput>
+    /**
+     * Filter which AutomationJobs to update
+     */
+    where?: AutomationJobWhereInput
+    /**
+     * Limit how many AutomationJobs to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * AutomationJob updateManyAndReturn
+   */
+  export type AutomationJobUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * The data used to update AutomationJobs.
+     */
+    data: XOR<AutomationJobUpdateManyMutationInput, AutomationJobUncheckedUpdateManyInput>
+    /**
+     * Filter which AutomationJobs to update
+     */
+    where?: AutomationJobWhereInput
+    /**
+     * Limit how many AutomationJobs to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * AutomationJob upsert
+   */
+  export type AutomationJobUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationJobInclude<ExtArgs> | null
+    /**
+     * The filter to search for the AutomationJob to update in case it exists.
+     */
+    where: AutomationJobWhereUniqueInput
+    /**
+     * In case the AutomationJob found by the `where` argument doesn't exist, create a new AutomationJob with this data.
+     */
+    create: XOR<AutomationJobCreateInput, AutomationJobUncheckedCreateInput>
+    /**
+     * In case the AutomationJob was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<AutomationJobUpdateInput, AutomationJobUncheckedUpdateInput>
+  }
+
+  /**
+   * AutomationJob delete
+   */
+  export type AutomationJobDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationJobInclude<ExtArgs> | null
+    /**
+     * Filter which AutomationJob to delete.
+     */
+    where: AutomationJobWhereUniqueInput
+  }
+
+  /**
+   * AutomationJob deleteMany
+   */
+  export type AutomationJobDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AutomationJobs to delete
+     */
+    where?: AutomationJobWhereInput
+    /**
+     * Limit how many AutomationJobs to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * AutomationJob.runLog
+   */
+  export type AutomationJob$runLogArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+    where?: AutomationRunWhereInput
+    orderBy?: AutomationRunOrderByWithRelationInput | AutomationRunOrderByWithRelationInput[]
+    cursor?: AutomationRunWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: AutomationRunScalarFieldEnum | AutomationRunScalarFieldEnum[]
+  }
+
+  /**
+   * AutomationJob without action
+   */
+  export type AutomationJobDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationJob
+     */
+    select?: AutomationJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationJob
+     */
+    omit?: AutomationJobOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationJobInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model AutomationRun
+   */
+
+  export type AggregateAutomationRun = {
+    _count: AutomationRunCountAggregateOutputType | null
+    _avg: AutomationRunAvgAggregateOutputType | null
+    _sum: AutomationRunSumAggregateOutputType | null
+    _min: AutomationRunMinAggregateOutputType | null
+    _max: AutomationRunMaxAggregateOutputType | null
+  }
+
+  export type AutomationRunAvgAggregateOutputType = {
+    processed: number | null
+  }
+
+  export type AutomationRunSumAggregateOutputType = {
+    processed: number | null
+  }
+
+  export type AutomationRunMinAggregateOutputType = {
+    id: string | null
+    jobId: string | null
+    startedAt: Date | null
+    finishedAt: Date | null
+    status: $Enums.AutomationRunStatus | null
+    processed: number | null
+    message: string | null
+  }
+
+  export type AutomationRunMaxAggregateOutputType = {
+    id: string | null
+    jobId: string | null
+    startedAt: Date | null
+    finishedAt: Date | null
+    status: $Enums.AutomationRunStatus | null
+    processed: number | null
+    message: string | null
+  }
+
+  export type AutomationRunCountAggregateOutputType = {
+    id: number
+    jobId: number
+    startedAt: number
+    finishedAt: number
+    status: number
+    processed: number
+    message: number
+    detail: number
+    _all: number
+  }
+
+
+  export type AutomationRunAvgAggregateInputType = {
+    processed?: true
+  }
+
+  export type AutomationRunSumAggregateInputType = {
+    processed?: true
+  }
+
+  export type AutomationRunMinAggregateInputType = {
+    id?: true
+    jobId?: true
+    startedAt?: true
+    finishedAt?: true
+    status?: true
+    processed?: true
+    message?: true
+  }
+
+  export type AutomationRunMaxAggregateInputType = {
+    id?: true
+    jobId?: true
+    startedAt?: true
+    finishedAt?: true
+    status?: true
+    processed?: true
+    message?: true
+  }
+
+  export type AutomationRunCountAggregateInputType = {
+    id?: true
+    jobId?: true
+    startedAt?: true
+    finishedAt?: true
+    status?: true
+    processed?: true
+    message?: true
+    detail?: true
+    _all?: true
+  }
+
+  export type AutomationRunAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AutomationRun to aggregate.
+     */
+    where?: AutomationRunWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AutomationRuns to fetch.
+     */
+    orderBy?: AutomationRunOrderByWithRelationInput | AutomationRunOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: AutomationRunWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AutomationRuns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AutomationRuns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned AutomationRuns
+    **/
+    _count?: true | AutomationRunCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: AutomationRunAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: AutomationRunSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: AutomationRunMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: AutomationRunMaxAggregateInputType
+  }
+
+  export type GetAutomationRunAggregateType<T extends AutomationRunAggregateArgs> = {
+        [P in keyof T & keyof AggregateAutomationRun]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateAutomationRun[P]>
+      : GetScalarType<T[P], AggregateAutomationRun[P]>
+  }
+
+
+
+
+  export type AutomationRunGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AutomationRunWhereInput
+    orderBy?: AutomationRunOrderByWithAggregationInput | AutomationRunOrderByWithAggregationInput[]
+    by: AutomationRunScalarFieldEnum[] | AutomationRunScalarFieldEnum
+    having?: AutomationRunScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: AutomationRunCountAggregateInputType | true
+    _avg?: AutomationRunAvgAggregateInputType
+    _sum?: AutomationRunSumAggregateInputType
+    _min?: AutomationRunMinAggregateInputType
+    _max?: AutomationRunMaxAggregateInputType
+  }
+
+  export type AutomationRunGroupByOutputType = {
+    id: string
+    jobId: string
+    startedAt: Date
+    finishedAt: Date
+    status: $Enums.AutomationRunStatus
+    processed: number
+    message: string | null
+    detail: JsonValue | null
+    _count: AutomationRunCountAggregateOutputType | null
+    _avg: AutomationRunAvgAggregateOutputType | null
+    _sum: AutomationRunSumAggregateOutputType | null
+    _min: AutomationRunMinAggregateOutputType | null
+    _max: AutomationRunMaxAggregateOutputType | null
+  }
+
+  type GetAutomationRunGroupByPayload<T extends AutomationRunGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<AutomationRunGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof AutomationRunGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], AutomationRunGroupByOutputType[P]>
+            : GetScalarType<T[P], AutomationRunGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type AutomationRunSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    jobId?: boolean
+    startedAt?: boolean
+    finishedAt?: boolean
+    status?: boolean
+    processed?: boolean
+    message?: boolean
+    detail?: boolean
+    job?: boolean | AutomationJobDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["automationRun"]>
+
+  export type AutomationRunSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    jobId?: boolean
+    startedAt?: boolean
+    finishedAt?: boolean
+    status?: boolean
+    processed?: boolean
+    message?: boolean
+    detail?: boolean
+    job?: boolean | AutomationJobDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["automationRun"]>
+
+  export type AutomationRunSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    jobId?: boolean
+    startedAt?: boolean
+    finishedAt?: boolean
+    status?: boolean
+    processed?: boolean
+    message?: boolean
+    detail?: boolean
+    job?: boolean | AutomationJobDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["automationRun"]>
+
+  export type AutomationRunSelectScalar = {
+    id?: boolean
+    jobId?: boolean
+    startedAt?: boolean
+    finishedAt?: boolean
+    status?: boolean
+    processed?: boolean
+    message?: boolean
+    detail?: boolean
+  }
+
+  export type AutomationRunOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "jobId" | "startedAt" | "finishedAt" | "status" | "processed" | "message" | "detail", ExtArgs["result"]["automationRun"]>
+  export type AutomationRunInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    job?: boolean | AutomationJobDefaultArgs<ExtArgs>
+  }
+  export type AutomationRunIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    job?: boolean | AutomationJobDefaultArgs<ExtArgs>
+  }
+  export type AutomationRunIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    job?: boolean | AutomationJobDefaultArgs<ExtArgs>
+  }
+
+  export type $AutomationRunPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "AutomationRun"
+    objects: {
+      job: Prisma.$AutomationJobPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      jobId: string
+      startedAt: Date
+      finishedAt: Date
+      status: $Enums.AutomationRunStatus
+      processed: number
+      message: string | null
+      /**
+       * Resumen estructurado sin datos personales (p. ej. conteos de la conciliación).
+       */
+      detail: Prisma.JsonValue | null
+    }, ExtArgs["result"]["automationRun"]>
+    composites: {}
+  }
+
+  type AutomationRunGetPayload<S extends boolean | null | undefined | AutomationRunDefaultArgs> = $Result.GetResult<Prisma.$AutomationRunPayload, S>
+
+  type AutomationRunCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<AutomationRunFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: AutomationRunCountAggregateInputType | true
+    }
+
+  export interface AutomationRunDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['AutomationRun'], meta: { name: 'AutomationRun' } }
+    /**
+     * Find zero or one AutomationRun that matches the filter.
+     * @param {AutomationRunFindUniqueArgs} args - Arguments to find a AutomationRun
+     * @example
+     * // Get one AutomationRun
+     * const automationRun = await prisma.automationRun.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends AutomationRunFindUniqueArgs>(args: SelectSubset<T, AutomationRunFindUniqueArgs<ExtArgs>>): Prisma__AutomationRunClient<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one AutomationRun that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {AutomationRunFindUniqueOrThrowArgs} args - Arguments to find a AutomationRun
+     * @example
+     * // Get one AutomationRun
+     * const automationRun = await prisma.automationRun.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends AutomationRunFindUniqueOrThrowArgs>(args: SelectSubset<T, AutomationRunFindUniqueOrThrowArgs<ExtArgs>>): Prisma__AutomationRunClient<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first AutomationRun that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationRunFindFirstArgs} args - Arguments to find a AutomationRun
+     * @example
+     * // Get one AutomationRun
+     * const automationRun = await prisma.automationRun.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends AutomationRunFindFirstArgs>(args?: SelectSubset<T, AutomationRunFindFirstArgs<ExtArgs>>): Prisma__AutomationRunClient<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first AutomationRun that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationRunFindFirstOrThrowArgs} args - Arguments to find a AutomationRun
+     * @example
+     * // Get one AutomationRun
+     * const automationRun = await prisma.automationRun.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends AutomationRunFindFirstOrThrowArgs>(args?: SelectSubset<T, AutomationRunFindFirstOrThrowArgs<ExtArgs>>): Prisma__AutomationRunClient<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more AutomationRuns that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationRunFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all AutomationRuns
+     * const automationRuns = await prisma.automationRun.findMany()
+     * 
+     * // Get first 10 AutomationRuns
+     * const automationRuns = await prisma.automationRun.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const automationRunWithIdOnly = await prisma.automationRun.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends AutomationRunFindManyArgs>(args?: SelectSubset<T, AutomationRunFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a AutomationRun.
+     * @param {AutomationRunCreateArgs} args - Arguments to create a AutomationRun.
+     * @example
+     * // Create one AutomationRun
+     * const AutomationRun = await prisma.automationRun.create({
+     *   data: {
+     *     // ... data to create a AutomationRun
+     *   }
+     * })
+     * 
+     */
+    create<T extends AutomationRunCreateArgs>(args: SelectSubset<T, AutomationRunCreateArgs<ExtArgs>>): Prisma__AutomationRunClient<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many AutomationRuns.
+     * @param {AutomationRunCreateManyArgs} args - Arguments to create many AutomationRuns.
+     * @example
+     * // Create many AutomationRuns
+     * const automationRun = await prisma.automationRun.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends AutomationRunCreateManyArgs>(args?: SelectSubset<T, AutomationRunCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many AutomationRuns and returns the data saved in the database.
+     * @param {AutomationRunCreateManyAndReturnArgs} args - Arguments to create many AutomationRuns.
+     * @example
+     * // Create many AutomationRuns
+     * const automationRun = await prisma.automationRun.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many AutomationRuns and only return the `id`
+     * const automationRunWithIdOnly = await prisma.automationRun.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends AutomationRunCreateManyAndReturnArgs>(args?: SelectSubset<T, AutomationRunCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a AutomationRun.
+     * @param {AutomationRunDeleteArgs} args - Arguments to delete one AutomationRun.
+     * @example
+     * // Delete one AutomationRun
+     * const AutomationRun = await prisma.automationRun.delete({
+     *   where: {
+     *     // ... filter to delete one AutomationRun
+     *   }
+     * })
+     * 
+     */
+    delete<T extends AutomationRunDeleteArgs>(args: SelectSubset<T, AutomationRunDeleteArgs<ExtArgs>>): Prisma__AutomationRunClient<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one AutomationRun.
+     * @param {AutomationRunUpdateArgs} args - Arguments to update one AutomationRun.
+     * @example
+     * // Update one AutomationRun
+     * const automationRun = await prisma.automationRun.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends AutomationRunUpdateArgs>(args: SelectSubset<T, AutomationRunUpdateArgs<ExtArgs>>): Prisma__AutomationRunClient<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more AutomationRuns.
+     * @param {AutomationRunDeleteManyArgs} args - Arguments to filter AutomationRuns to delete.
+     * @example
+     * // Delete a few AutomationRuns
+     * const { count } = await prisma.automationRun.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends AutomationRunDeleteManyArgs>(args?: SelectSubset<T, AutomationRunDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AutomationRuns.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationRunUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many AutomationRuns
+     * const automationRun = await prisma.automationRun.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends AutomationRunUpdateManyArgs>(args: SelectSubset<T, AutomationRunUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AutomationRuns and returns the data updated in the database.
+     * @param {AutomationRunUpdateManyAndReturnArgs} args - Arguments to update many AutomationRuns.
+     * @example
+     * // Update many AutomationRuns
+     * const automationRun = await prisma.automationRun.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more AutomationRuns and only return the `id`
+     * const automationRunWithIdOnly = await prisma.automationRun.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends AutomationRunUpdateManyAndReturnArgs>(args: SelectSubset<T, AutomationRunUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one AutomationRun.
+     * @param {AutomationRunUpsertArgs} args - Arguments to update or create a AutomationRun.
+     * @example
+     * // Update or create a AutomationRun
+     * const automationRun = await prisma.automationRun.upsert({
+     *   create: {
+     *     // ... data to create a AutomationRun
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the AutomationRun we want to update
+     *   }
+     * })
+     */
+    upsert<T extends AutomationRunUpsertArgs>(args: SelectSubset<T, AutomationRunUpsertArgs<ExtArgs>>): Prisma__AutomationRunClient<$Result.GetResult<Prisma.$AutomationRunPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of AutomationRuns.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationRunCountArgs} args - Arguments to filter AutomationRuns to count.
+     * @example
+     * // Count the number of AutomationRuns
+     * const count = await prisma.automationRun.count({
+     *   where: {
+     *     // ... the filter for the AutomationRuns we want to count
+     *   }
+     * })
+    **/
+    count<T extends AutomationRunCountArgs>(
+      args?: Subset<T, AutomationRunCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], AutomationRunCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a AutomationRun.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationRunAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends AutomationRunAggregateArgs>(args: Subset<T, AutomationRunAggregateArgs>): Prisma.PrismaPromise<GetAutomationRunAggregateType<T>>
+
+    /**
+     * Group by AutomationRun.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AutomationRunGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends AutomationRunGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: AutomationRunGroupByArgs['orderBy'] }
+        : { orderBy?: AutomationRunGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, AutomationRunGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetAutomationRunGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the AutomationRun model
+   */
+  readonly fields: AutomationRunFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for AutomationRun.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__AutomationRunClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    job<T extends AutomationJobDefaultArgs<ExtArgs> = {}>(args?: Subset<T, AutomationJobDefaultArgs<ExtArgs>>): Prisma__AutomationJobClient<$Result.GetResult<Prisma.$AutomationJobPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the AutomationRun model
+   */
+  interface AutomationRunFieldRefs {
+    readonly id: FieldRef<"AutomationRun", 'String'>
+    readonly jobId: FieldRef<"AutomationRun", 'String'>
+    readonly startedAt: FieldRef<"AutomationRun", 'DateTime'>
+    readonly finishedAt: FieldRef<"AutomationRun", 'DateTime'>
+    readonly status: FieldRef<"AutomationRun", 'AutomationRunStatus'>
+    readonly processed: FieldRef<"AutomationRun", 'Int'>
+    readonly message: FieldRef<"AutomationRun", 'String'>
+    readonly detail: FieldRef<"AutomationRun", 'Json'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * AutomationRun findUnique
+   */
+  export type AutomationRunFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+    /**
+     * Filter, which AutomationRun to fetch.
+     */
+    where: AutomationRunWhereUniqueInput
+  }
+
+  /**
+   * AutomationRun findUniqueOrThrow
+   */
+  export type AutomationRunFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+    /**
+     * Filter, which AutomationRun to fetch.
+     */
+    where: AutomationRunWhereUniqueInput
+  }
+
+  /**
+   * AutomationRun findFirst
+   */
+  export type AutomationRunFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+    /**
+     * Filter, which AutomationRun to fetch.
+     */
+    where?: AutomationRunWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AutomationRuns to fetch.
+     */
+    orderBy?: AutomationRunOrderByWithRelationInput | AutomationRunOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AutomationRuns.
+     */
+    cursor?: AutomationRunWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AutomationRuns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AutomationRuns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AutomationRuns.
+     */
+    distinct?: AutomationRunScalarFieldEnum | AutomationRunScalarFieldEnum[]
+  }
+
+  /**
+   * AutomationRun findFirstOrThrow
+   */
+  export type AutomationRunFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+    /**
+     * Filter, which AutomationRun to fetch.
+     */
+    where?: AutomationRunWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AutomationRuns to fetch.
+     */
+    orderBy?: AutomationRunOrderByWithRelationInput | AutomationRunOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AutomationRuns.
+     */
+    cursor?: AutomationRunWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AutomationRuns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AutomationRuns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AutomationRuns.
+     */
+    distinct?: AutomationRunScalarFieldEnum | AutomationRunScalarFieldEnum[]
+  }
+
+  /**
+   * AutomationRun findMany
+   */
+  export type AutomationRunFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+    /**
+     * Filter, which AutomationRuns to fetch.
+     */
+    where?: AutomationRunWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AutomationRuns to fetch.
+     */
+    orderBy?: AutomationRunOrderByWithRelationInput | AutomationRunOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing AutomationRuns.
+     */
+    cursor?: AutomationRunWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AutomationRuns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AutomationRuns.
+     */
+    skip?: number
+    distinct?: AutomationRunScalarFieldEnum | AutomationRunScalarFieldEnum[]
+  }
+
+  /**
+   * AutomationRun create
+   */
+  export type AutomationRunCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+    /**
+     * The data needed to create a AutomationRun.
+     */
+    data: XOR<AutomationRunCreateInput, AutomationRunUncheckedCreateInput>
+  }
+
+  /**
+   * AutomationRun createMany
+   */
+  export type AutomationRunCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many AutomationRuns.
+     */
+    data: AutomationRunCreateManyInput | AutomationRunCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * AutomationRun createManyAndReturn
+   */
+  export type AutomationRunCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * The data used to create many AutomationRuns.
+     */
+    data: AutomationRunCreateManyInput | AutomationRunCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * AutomationRun update
+   */
+  export type AutomationRunUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+    /**
+     * The data needed to update a AutomationRun.
+     */
+    data: XOR<AutomationRunUpdateInput, AutomationRunUncheckedUpdateInput>
+    /**
+     * Choose, which AutomationRun to update.
+     */
+    where: AutomationRunWhereUniqueInput
+  }
+
+  /**
+   * AutomationRun updateMany
+   */
+  export type AutomationRunUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update AutomationRuns.
+     */
+    data: XOR<AutomationRunUpdateManyMutationInput, AutomationRunUncheckedUpdateManyInput>
+    /**
+     * Filter which AutomationRuns to update
+     */
+    where?: AutomationRunWhereInput
+    /**
+     * Limit how many AutomationRuns to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * AutomationRun updateManyAndReturn
+   */
+  export type AutomationRunUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * The data used to update AutomationRuns.
+     */
+    data: XOR<AutomationRunUpdateManyMutationInput, AutomationRunUncheckedUpdateManyInput>
+    /**
+     * Filter which AutomationRuns to update
+     */
+    where?: AutomationRunWhereInput
+    /**
+     * Limit how many AutomationRuns to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * AutomationRun upsert
+   */
+  export type AutomationRunUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+    /**
+     * The filter to search for the AutomationRun to update in case it exists.
+     */
+    where: AutomationRunWhereUniqueInput
+    /**
+     * In case the AutomationRun found by the `where` argument doesn't exist, create a new AutomationRun with this data.
+     */
+    create: XOR<AutomationRunCreateInput, AutomationRunUncheckedCreateInput>
+    /**
+     * In case the AutomationRun was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<AutomationRunUpdateInput, AutomationRunUncheckedUpdateInput>
+  }
+
+  /**
+   * AutomationRun delete
+   */
+  export type AutomationRunDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+    /**
+     * Filter which AutomationRun to delete.
+     */
+    where: AutomationRunWhereUniqueInput
+  }
+
+  /**
+   * AutomationRun deleteMany
+   */
+  export type AutomationRunDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AutomationRuns to delete
+     */
+    where?: AutomationRunWhereInput
+    /**
+     * Limit how many AutomationRuns to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * AutomationRun without action
+   */
+  export type AutomationRunDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AutomationRun
+     */
+    select?: AutomationRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AutomationRun
+     */
+    omit?: AutomationRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AutomationRunInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model NotificationOutbox
+   */
+
+  export type AggregateNotificationOutbox = {
+    _count: NotificationOutboxCountAggregateOutputType | null
+    _avg: NotificationOutboxAvgAggregateOutputType | null
+    _sum: NotificationOutboxSumAggregateOutputType | null
+    _min: NotificationOutboxMinAggregateOutputType | null
+    _max: NotificationOutboxMaxAggregateOutputType | null
+  }
+
+  export type NotificationOutboxAvgAggregateOutputType = {
+    attempts: number | null
+  }
+
+  export type NotificationOutboxSumAggregateOutputType = {
+    attempts: number | null
+  }
+
+  export type NotificationOutboxMinAggregateOutputType = {
+    id: string | null
+    kind: string | null
+    dedupeKey: string | null
+    orderId: string | null
+    organizationId: string | null
+    attempts: number | null
+    status: $Enums.NotificationOutboxStatus | null
+    nextAttemptAt: Date | null
+    lastError: string | null
+    sentAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type NotificationOutboxMaxAggregateOutputType = {
+    id: string | null
+    kind: string | null
+    dedupeKey: string | null
+    orderId: string | null
+    organizationId: string | null
+    attempts: number | null
+    status: $Enums.NotificationOutboxStatus | null
+    nextAttemptAt: Date | null
+    lastError: string | null
+    sentAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type NotificationOutboxCountAggregateOutputType = {
+    id: number
+    kind: number
+    dedupeKey: number
+    orderId: number
+    organizationId: number
+    payload: number
+    attempts: number
+    status: number
+    nextAttemptAt: number
+    lastError: number
+    sentAt: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type NotificationOutboxAvgAggregateInputType = {
+    attempts?: true
+  }
+
+  export type NotificationOutboxSumAggregateInputType = {
+    attempts?: true
+  }
+
+  export type NotificationOutboxMinAggregateInputType = {
+    id?: true
+    kind?: true
+    dedupeKey?: true
+    orderId?: true
+    organizationId?: true
+    attempts?: true
+    status?: true
+    nextAttemptAt?: true
+    lastError?: true
+    sentAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type NotificationOutboxMaxAggregateInputType = {
+    id?: true
+    kind?: true
+    dedupeKey?: true
+    orderId?: true
+    organizationId?: true
+    attempts?: true
+    status?: true
+    nextAttemptAt?: true
+    lastError?: true
+    sentAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type NotificationOutboxCountAggregateInputType = {
+    id?: true
+    kind?: true
+    dedupeKey?: true
+    orderId?: true
+    organizationId?: true
+    payload?: true
+    attempts?: true
+    status?: true
+    nextAttemptAt?: true
+    lastError?: true
+    sentAt?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type NotificationOutboxAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which NotificationOutbox to aggregate.
+     */
+    where?: NotificationOutboxWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of NotificationOutboxes to fetch.
+     */
+    orderBy?: NotificationOutboxOrderByWithRelationInput | NotificationOutboxOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: NotificationOutboxWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` NotificationOutboxes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` NotificationOutboxes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned NotificationOutboxes
+    **/
+    _count?: true | NotificationOutboxCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: NotificationOutboxAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: NotificationOutboxSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: NotificationOutboxMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: NotificationOutboxMaxAggregateInputType
+  }
+
+  export type GetNotificationOutboxAggregateType<T extends NotificationOutboxAggregateArgs> = {
+        [P in keyof T & keyof AggregateNotificationOutbox]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateNotificationOutbox[P]>
+      : GetScalarType<T[P], AggregateNotificationOutbox[P]>
+  }
+
+
+
+
+  export type NotificationOutboxGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: NotificationOutboxWhereInput
+    orderBy?: NotificationOutboxOrderByWithAggregationInput | NotificationOutboxOrderByWithAggregationInput[]
+    by: NotificationOutboxScalarFieldEnum[] | NotificationOutboxScalarFieldEnum
+    having?: NotificationOutboxScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: NotificationOutboxCountAggregateInputType | true
+    _avg?: NotificationOutboxAvgAggregateInputType
+    _sum?: NotificationOutboxSumAggregateInputType
+    _min?: NotificationOutboxMinAggregateInputType
+    _max?: NotificationOutboxMaxAggregateInputType
+  }
+
+  export type NotificationOutboxGroupByOutputType = {
+    id: string
+    kind: string
+    dedupeKey: string | null
+    orderId: string | null
+    organizationId: string | null
+    payload: JsonValue
+    attempts: number
+    status: $Enums.NotificationOutboxStatus
+    nextAttemptAt: Date
+    lastError: string | null
+    sentAt: Date | null
+    createdAt: Date
+    updatedAt: Date
+    _count: NotificationOutboxCountAggregateOutputType | null
+    _avg: NotificationOutboxAvgAggregateOutputType | null
+    _sum: NotificationOutboxSumAggregateOutputType | null
+    _min: NotificationOutboxMinAggregateOutputType | null
+    _max: NotificationOutboxMaxAggregateOutputType | null
+  }
+
+  type GetNotificationOutboxGroupByPayload<T extends NotificationOutboxGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<NotificationOutboxGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof NotificationOutboxGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], NotificationOutboxGroupByOutputType[P]>
+            : GetScalarType<T[P], NotificationOutboxGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type NotificationOutboxSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    kind?: boolean
+    dedupeKey?: boolean
+    orderId?: boolean
+    organizationId?: boolean
+    payload?: boolean
+    attempts?: boolean
+    status?: boolean
+    nextAttemptAt?: boolean
+    lastError?: boolean
+    sentAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["notificationOutbox"]>
+
+  export type NotificationOutboxSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    kind?: boolean
+    dedupeKey?: boolean
+    orderId?: boolean
+    organizationId?: boolean
+    payload?: boolean
+    attempts?: boolean
+    status?: boolean
+    nextAttemptAt?: boolean
+    lastError?: boolean
+    sentAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["notificationOutbox"]>
+
+  export type NotificationOutboxSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    kind?: boolean
+    dedupeKey?: boolean
+    orderId?: boolean
+    organizationId?: boolean
+    payload?: boolean
+    attempts?: boolean
+    status?: boolean
+    nextAttemptAt?: boolean
+    lastError?: boolean
+    sentAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["notificationOutbox"]>
+
+  export type NotificationOutboxSelectScalar = {
+    id?: boolean
+    kind?: boolean
+    dedupeKey?: boolean
+    orderId?: boolean
+    organizationId?: boolean
+    payload?: boolean
+    attempts?: boolean
+    status?: boolean
+    nextAttemptAt?: boolean
+    lastError?: boolean
+    sentAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type NotificationOutboxOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "kind" | "dedupeKey" | "orderId" | "organizationId" | "payload" | "attempts" | "status" | "nextAttemptAt" | "lastError" | "sentAt" | "createdAt" | "updatedAt", ExtArgs["result"]["notificationOutbox"]>
+
+  export type $NotificationOutboxPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "NotificationOutbox"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      /**
+       * Tipo de aviso (`order.confirmation`, `refund.notification`…).
+       */
+      kind: string
+      dedupeKey: string | null
+      orderId: string | null
+      organizationId: string | null
+      /**
+       * Trabajo mínimo para reencolar. Nunca lleva credenciales de acceso.
+       */
+      payload: Prisma.JsonValue
+      attempts: number
+      status: $Enums.NotificationOutboxStatus
+      nextAttemptAt: Date
+      /**
+       * Texto corto, sin datos personales.
+       */
+      lastError: string | null
+      sentAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["notificationOutbox"]>
+    composites: {}
+  }
+
+  type NotificationOutboxGetPayload<S extends boolean | null | undefined | NotificationOutboxDefaultArgs> = $Result.GetResult<Prisma.$NotificationOutboxPayload, S>
+
+  type NotificationOutboxCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<NotificationOutboxFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: NotificationOutboxCountAggregateInputType | true
+    }
+
+  export interface NotificationOutboxDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['NotificationOutbox'], meta: { name: 'NotificationOutbox' } }
+    /**
+     * Find zero or one NotificationOutbox that matches the filter.
+     * @param {NotificationOutboxFindUniqueArgs} args - Arguments to find a NotificationOutbox
+     * @example
+     * // Get one NotificationOutbox
+     * const notificationOutbox = await prisma.notificationOutbox.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends NotificationOutboxFindUniqueArgs>(args: SelectSubset<T, NotificationOutboxFindUniqueArgs<ExtArgs>>): Prisma__NotificationOutboxClient<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one NotificationOutbox that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {NotificationOutboxFindUniqueOrThrowArgs} args - Arguments to find a NotificationOutbox
+     * @example
+     * // Get one NotificationOutbox
+     * const notificationOutbox = await prisma.notificationOutbox.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends NotificationOutboxFindUniqueOrThrowArgs>(args: SelectSubset<T, NotificationOutboxFindUniqueOrThrowArgs<ExtArgs>>): Prisma__NotificationOutboxClient<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first NotificationOutbox that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {NotificationOutboxFindFirstArgs} args - Arguments to find a NotificationOutbox
+     * @example
+     * // Get one NotificationOutbox
+     * const notificationOutbox = await prisma.notificationOutbox.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends NotificationOutboxFindFirstArgs>(args?: SelectSubset<T, NotificationOutboxFindFirstArgs<ExtArgs>>): Prisma__NotificationOutboxClient<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first NotificationOutbox that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {NotificationOutboxFindFirstOrThrowArgs} args - Arguments to find a NotificationOutbox
+     * @example
+     * // Get one NotificationOutbox
+     * const notificationOutbox = await prisma.notificationOutbox.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends NotificationOutboxFindFirstOrThrowArgs>(args?: SelectSubset<T, NotificationOutboxFindFirstOrThrowArgs<ExtArgs>>): Prisma__NotificationOutboxClient<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more NotificationOutboxes that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {NotificationOutboxFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all NotificationOutboxes
+     * const notificationOutboxes = await prisma.notificationOutbox.findMany()
+     * 
+     * // Get first 10 NotificationOutboxes
+     * const notificationOutboxes = await prisma.notificationOutbox.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const notificationOutboxWithIdOnly = await prisma.notificationOutbox.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends NotificationOutboxFindManyArgs>(args?: SelectSubset<T, NotificationOutboxFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a NotificationOutbox.
+     * @param {NotificationOutboxCreateArgs} args - Arguments to create a NotificationOutbox.
+     * @example
+     * // Create one NotificationOutbox
+     * const NotificationOutbox = await prisma.notificationOutbox.create({
+     *   data: {
+     *     // ... data to create a NotificationOutbox
+     *   }
+     * })
+     * 
+     */
+    create<T extends NotificationOutboxCreateArgs>(args: SelectSubset<T, NotificationOutboxCreateArgs<ExtArgs>>): Prisma__NotificationOutboxClient<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many NotificationOutboxes.
+     * @param {NotificationOutboxCreateManyArgs} args - Arguments to create many NotificationOutboxes.
+     * @example
+     * // Create many NotificationOutboxes
+     * const notificationOutbox = await prisma.notificationOutbox.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends NotificationOutboxCreateManyArgs>(args?: SelectSubset<T, NotificationOutboxCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many NotificationOutboxes and returns the data saved in the database.
+     * @param {NotificationOutboxCreateManyAndReturnArgs} args - Arguments to create many NotificationOutboxes.
+     * @example
+     * // Create many NotificationOutboxes
+     * const notificationOutbox = await prisma.notificationOutbox.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many NotificationOutboxes and only return the `id`
+     * const notificationOutboxWithIdOnly = await prisma.notificationOutbox.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends NotificationOutboxCreateManyAndReturnArgs>(args?: SelectSubset<T, NotificationOutboxCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a NotificationOutbox.
+     * @param {NotificationOutboxDeleteArgs} args - Arguments to delete one NotificationOutbox.
+     * @example
+     * // Delete one NotificationOutbox
+     * const NotificationOutbox = await prisma.notificationOutbox.delete({
+     *   where: {
+     *     // ... filter to delete one NotificationOutbox
+     *   }
+     * })
+     * 
+     */
+    delete<T extends NotificationOutboxDeleteArgs>(args: SelectSubset<T, NotificationOutboxDeleteArgs<ExtArgs>>): Prisma__NotificationOutboxClient<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one NotificationOutbox.
+     * @param {NotificationOutboxUpdateArgs} args - Arguments to update one NotificationOutbox.
+     * @example
+     * // Update one NotificationOutbox
+     * const notificationOutbox = await prisma.notificationOutbox.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends NotificationOutboxUpdateArgs>(args: SelectSubset<T, NotificationOutboxUpdateArgs<ExtArgs>>): Prisma__NotificationOutboxClient<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more NotificationOutboxes.
+     * @param {NotificationOutboxDeleteManyArgs} args - Arguments to filter NotificationOutboxes to delete.
+     * @example
+     * // Delete a few NotificationOutboxes
+     * const { count } = await prisma.notificationOutbox.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends NotificationOutboxDeleteManyArgs>(args?: SelectSubset<T, NotificationOutboxDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more NotificationOutboxes.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {NotificationOutboxUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many NotificationOutboxes
+     * const notificationOutbox = await prisma.notificationOutbox.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends NotificationOutboxUpdateManyArgs>(args: SelectSubset<T, NotificationOutboxUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more NotificationOutboxes and returns the data updated in the database.
+     * @param {NotificationOutboxUpdateManyAndReturnArgs} args - Arguments to update many NotificationOutboxes.
+     * @example
+     * // Update many NotificationOutboxes
+     * const notificationOutbox = await prisma.notificationOutbox.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more NotificationOutboxes and only return the `id`
+     * const notificationOutboxWithIdOnly = await prisma.notificationOutbox.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends NotificationOutboxUpdateManyAndReturnArgs>(args: SelectSubset<T, NotificationOutboxUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one NotificationOutbox.
+     * @param {NotificationOutboxUpsertArgs} args - Arguments to update or create a NotificationOutbox.
+     * @example
+     * // Update or create a NotificationOutbox
+     * const notificationOutbox = await prisma.notificationOutbox.upsert({
+     *   create: {
+     *     // ... data to create a NotificationOutbox
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the NotificationOutbox we want to update
+     *   }
+     * })
+     */
+    upsert<T extends NotificationOutboxUpsertArgs>(args: SelectSubset<T, NotificationOutboxUpsertArgs<ExtArgs>>): Prisma__NotificationOutboxClient<$Result.GetResult<Prisma.$NotificationOutboxPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of NotificationOutboxes.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {NotificationOutboxCountArgs} args - Arguments to filter NotificationOutboxes to count.
+     * @example
+     * // Count the number of NotificationOutboxes
+     * const count = await prisma.notificationOutbox.count({
+     *   where: {
+     *     // ... the filter for the NotificationOutboxes we want to count
+     *   }
+     * })
+    **/
+    count<T extends NotificationOutboxCountArgs>(
+      args?: Subset<T, NotificationOutboxCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], NotificationOutboxCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a NotificationOutbox.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {NotificationOutboxAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends NotificationOutboxAggregateArgs>(args: Subset<T, NotificationOutboxAggregateArgs>): Prisma.PrismaPromise<GetNotificationOutboxAggregateType<T>>
+
+    /**
+     * Group by NotificationOutbox.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {NotificationOutboxGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends NotificationOutboxGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: NotificationOutboxGroupByArgs['orderBy'] }
+        : { orderBy?: NotificationOutboxGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, NotificationOutboxGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetNotificationOutboxGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the NotificationOutbox model
+   */
+  readonly fields: NotificationOutboxFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for NotificationOutbox.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__NotificationOutboxClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the NotificationOutbox model
+   */
+  interface NotificationOutboxFieldRefs {
+    readonly id: FieldRef<"NotificationOutbox", 'String'>
+    readonly kind: FieldRef<"NotificationOutbox", 'String'>
+    readonly dedupeKey: FieldRef<"NotificationOutbox", 'String'>
+    readonly orderId: FieldRef<"NotificationOutbox", 'String'>
+    readonly organizationId: FieldRef<"NotificationOutbox", 'String'>
+    readonly payload: FieldRef<"NotificationOutbox", 'Json'>
+    readonly attempts: FieldRef<"NotificationOutbox", 'Int'>
+    readonly status: FieldRef<"NotificationOutbox", 'NotificationOutboxStatus'>
+    readonly nextAttemptAt: FieldRef<"NotificationOutbox", 'DateTime'>
+    readonly lastError: FieldRef<"NotificationOutbox", 'String'>
+    readonly sentAt: FieldRef<"NotificationOutbox", 'DateTime'>
+    readonly createdAt: FieldRef<"NotificationOutbox", 'DateTime'>
+    readonly updatedAt: FieldRef<"NotificationOutbox", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * NotificationOutbox findUnique
+   */
+  export type NotificationOutboxFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * Filter, which NotificationOutbox to fetch.
+     */
+    where: NotificationOutboxWhereUniqueInput
+  }
+
+  /**
+   * NotificationOutbox findUniqueOrThrow
+   */
+  export type NotificationOutboxFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * Filter, which NotificationOutbox to fetch.
+     */
+    where: NotificationOutboxWhereUniqueInput
+  }
+
+  /**
+   * NotificationOutbox findFirst
+   */
+  export type NotificationOutboxFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * Filter, which NotificationOutbox to fetch.
+     */
+    where?: NotificationOutboxWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of NotificationOutboxes to fetch.
+     */
+    orderBy?: NotificationOutboxOrderByWithRelationInput | NotificationOutboxOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for NotificationOutboxes.
+     */
+    cursor?: NotificationOutboxWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` NotificationOutboxes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` NotificationOutboxes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of NotificationOutboxes.
+     */
+    distinct?: NotificationOutboxScalarFieldEnum | NotificationOutboxScalarFieldEnum[]
+  }
+
+  /**
+   * NotificationOutbox findFirstOrThrow
+   */
+  export type NotificationOutboxFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * Filter, which NotificationOutbox to fetch.
+     */
+    where?: NotificationOutboxWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of NotificationOutboxes to fetch.
+     */
+    orderBy?: NotificationOutboxOrderByWithRelationInput | NotificationOutboxOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for NotificationOutboxes.
+     */
+    cursor?: NotificationOutboxWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` NotificationOutboxes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` NotificationOutboxes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of NotificationOutboxes.
+     */
+    distinct?: NotificationOutboxScalarFieldEnum | NotificationOutboxScalarFieldEnum[]
+  }
+
+  /**
+   * NotificationOutbox findMany
+   */
+  export type NotificationOutboxFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * Filter, which NotificationOutboxes to fetch.
+     */
+    where?: NotificationOutboxWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of NotificationOutboxes to fetch.
+     */
+    orderBy?: NotificationOutboxOrderByWithRelationInput | NotificationOutboxOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing NotificationOutboxes.
+     */
+    cursor?: NotificationOutboxWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` NotificationOutboxes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` NotificationOutboxes.
+     */
+    skip?: number
+    distinct?: NotificationOutboxScalarFieldEnum | NotificationOutboxScalarFieldEnum[]
+  }
+
+  /**
+   * NotificationOutbox create
+   */
+  export type NotificationOutboxCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * The data needed to create a NotificationOutbox.
+     */
+    data: XOR<NotificationOutboxCreateInput, NotificationOutboxUncheckedCreateInput>
+  }
+
+  /**
+   * NotificationOutbox createMany
+   */
+  export type NotificationOutboxCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many NotificationOutboxes.
+     */
+    data: NotificationOutboxCreateManyInput | NotificationOutboxCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * NotificationOutbox createManyAndReturn
+   */
+  export type NotificationOutboxCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * The data used to create many NotificationOutboxes.
+     */
+    data: NotificationOutboxCreateManyInput | NotificationOutboxCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * NotificationOutbox update
+   */
+  export type NotificationOutboxUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * The data needed to update a NotificationOutbox.
+     */
+    data: XOR<NotificationOutboxUpdateInput, NotificationOutboxUncheckedUpdateInput>
+    /**
+     * Choose, which NotificationOutbox to update.
+     */
+    where: NotificationOutboxWhereUniqueInput
+  }
+
+  /**
+   * NotificationOutbox updateMany
+   */
+  export type NotificationOutboxUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update NotificationOutboxes.
+     */
+    data: XOR<NotificationOutboxUpdateManyMutationInput, NotificationOutboxUncheckedUpdateManyInput>
+    /**
+     * Filter which NotificationOutboxes to update
+     */
+    where?: NotificationOutboxWhereInput
+    /**
+     * Limit how many NotificationOutboxes to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * NotificationOutbox updateManyAndReturn
+   */
+  export type NotificationOutboxUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * The data used to update NotificationOutboxes.
+     */
+    data: XOR<NotificationOutboxUpdateManyMutationInput, NotificationOutboxUncheckedUpdateManyInput>
+    /**
+     * Filter which NotificationOutboxes to update
+     */
+    where?: NotificationOutboxWhereInput
+    /**
+     * Limit how many NotificationOutboxes to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * NotificationOutbox upsert
+   */
+  export type NotificationOutboxUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * The filter to search for the NotificationOutbox to update in case it exists.
+     */
+    where: NotificationOutboxWhereUniqueInput
+    /**
+     * In case the NotificationOutbox found by the `where` argument doesn't exist, create a new NotificationOutbox with this data.
+     */
+    create: XOR<NotificationOutboxCreateInput, NotificationOutboxUncheckedCreateInput>
+    /**
+     * In case the NotificationOutbox was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<NotificationOutboxUpdateInput, NotificationOutboxUncheckedUpdateInput>
+  }
+
+  /**
+   * NotificationOutbox delete
+   */
+  export type NotificationOutboxDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+    /**
+     * Filter which NotificationOutbox to delete.
+     */
+    where: NotificationOutboxWhereUniqueInput
+  }
+
+  /**
+   * NotificationOutbox deleteMany
+   */
+  export type NotificationOutboxDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which NotificationOutboxes to delete
+     */
+    where?: NotificationOutboxWhereInput
+    /**
+     * Limit how many NotificationOutboxes to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * NotificationOutbox without action
+   */
+  export type NotificationOutboxDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the NotificationOutbox
+     */
+    select?: NotificationOutboxSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the NotificationOutbox
+     */
+    omit?: NotificationOutboxOmit<ExtArgs> | null
+  }
+
+
+  /**
+   * Model EventRoom
+   */
+
+  export type AggregateEventRoom = {
+    _count: EventRoomCountAggregateOutputType | null
+    _min: EventRoomMinAggregateOutputType | null
+    _max: EventRoomMaxAggregateOutputType | null
+  }
+
+  export type EventRoomMinAggregateOutputType = {
+    id: string | null
+    eventId: string | null
+    organizationId: string | null
+    createdById: string | null
+    lastActivityAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type EventRoomMaxAggregateOutputType = {
+    id: string | null
+    eventId: string | null
+    organizationId: string | null
+    createdById: string | null
+    lastActivityAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type EventRoomCountAggregateOutputType = {
+    id: number
+    eventId: number
+    organizationId: number
+    createdById: number
+    lastActivityAt: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type EventRoomMinAggregateInputType = {
+    id?: true
+    eventId?: true
+    organizationId?: true
+    createdById?: true
+    lastActivityAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type EventRoomMaxAggregateInputType = {
+    id?: true
+    eventId?: true
+    organizationId?: true
+    createdById?: true
+    lastActivityAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type EventRoomCountAggregateInputType = {
+    id?: true
+    eventId?: true
+    organizationId?: true
+    createdById?: true
+    lastActivityAt?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type EventRoomAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which EventRoom to aggregate.
+     */
+    where?: EventRoomWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EventRooms to fetch.
+     */
+    orderBy?: EventRoomOrderByWithRelationInput | EventRoomOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: EventRoomWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EventRooms from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EventRooms.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned EventRooms
+    **/
+    _count?: true | EventRoomCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: EventRoomMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: EventRoomMaxAggregateInputType
+  }
+
+  export type GetEventRoomAggregateType<T extends EventRoomAggregateArgs> = {
+        [P in keyof T & keyof AggregateEventRoom]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateEventRoom[P]>
+      : GetScalarType<T[P], AggregateEventRoom[P]>
+  }
+
+
+
+
+  export type EventRoomGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: EventRoomWhereInput
+    orderBy?: EventRoomOrderByWithAggregationInput | EventRoomOrderByWithAggregationInput[]
+    by: EventRoomScalarFieldEnum[] | EventRoomScalarFieldEnum
+    having?: EventRoomScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: EventRoomCountAggregateInputType | true
+    _min?: EventRoomMinAggregateInputType
+    _max?: EventRoomMaxAggregateInputType
+  }
+
+  export type EventRoomGroupByOutputType = {
+    id: string
+    eventId: string
+    organizationId: string
+    createdById: string | null
+    lastActivityAt: Date
+    createdAt: Date
+    updatedAt: Date
+    _count: EventRoomCountAggregateOutputType | null
+    _min: EventRoomMinAggregateOutputType | null
+    _max: EventRoomMaxAggregateOutputType | null
+  }
+
+  type GetEventRoomGroupByPayload<T extends EventRoomGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<EventRoomGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof EventRoomGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], EventRoomGroupByOutputType[P]>
+            : GetScalarType<T[P], EventRoomGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type EventRoomSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    eventId?: boolean
+    organizationId?: boolean
+    createdById?: boolean
+    lastActivityAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    members?: boolean | EventRoom$membersArgs<ExtArgs>
+    threads?: boolean | EventRoom$threadsArgs<ExtArgs>
+    _count?: boolean | EventRoomCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["eventRoom"]>
+
+  export type EventRoomSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    eventId?: boolean
+    organizationId?: boolean
+    createdById?: boolean
+    lastActivityAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["eventRoom"]>
+
+  export type EventRoomSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    eventId?: boolean
+    organizationId?: boolean
+    createdById?: boolean
+    lastActivityAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["eventRoom"]>
+
+  export type EventRoomSelectScalar = {
+    id?: boolean
+    eventId?: boolean
+    organizationId?: boolean
+    createdById?: boolean
+    lastActivityAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type EventRoomOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "eventId" | "organizationId" | "createdById" | "lastActivityAt" | "createdAt" | "updatedAt", ExtArgs["result"]["eventRoom"]>
+  export type EventRoomInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    members?: boolean | EventRoom$membersArgs<ExtArgs>
+    threads?: boolean | EventRoom$threadsArgs<ExtArgs>
+    _count?: boolean | EventRoomCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type EventRoomIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+  export type EventRoomIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+
+  export type $EventRoomPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "EventRoom"
+    objects: {
+      members: Prisma.$RoomMemberPayload<ExtArgs>[]
+      threads: Prisma.$RoomThreadPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      eventId: string
+      /**
+       * Organización dueña del evento (copiada para filtrar sin unir con Event).
+       */
+      organizationId: string
+      createdById: string | null
+      lastActivityAt: Date
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["eventRoom"]>
+    composites: {}
+  }
+
+  type EventRoomGetPayload<S extends boolean | null | undefined | EventRoomDefaultArgs> = $Result.GetResult<Prisma.$EventRoomPayload, S>
+
+  type EventRoomCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<EventRoomFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: EventRoomCountAggregateInputType | true
+    }
+
+  export interface EventRoomDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['EventRoom'], meta: { name: 'EventRoom' } }
+    /**
+     * Find zero or one EventRoom that matches the filter.
+     * @param {EventRoomFindUniqueArgs} args - Arguments to find a EventRoom
+     * @example
+     * // Get one EventRoom
+     * const eventRoom = await prisma.eventRoom.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends EventRoomFindUniqueArgs>(args: SelectSubset<T, EventRoomFindUniqueArgs<ExtArgs>>): Prisma__EventRoomClient<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one EventRoom that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {EventRoomFindUniqueOrThrowArgs} args - Arguments to find a EventRoom
+     * @example
+     * // Get one EventRoom
+     * const eventRoom = await prisma.eventRoom.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends EventRoomFindUniqueOrThrowArgs>(args: SelectSubset<T, EventRoomFindUniqueOrThrowArgs<ExtArgs>>): Prisma__EventRoomClient<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first EventRoom that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventRoomFindFirstArgs} args - Arguments to find a EventRoom
+     * @example
+     * // Get one EventRoom
+     * const eventRoom = await prisma.eventRoom.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends EventRoomFindFirstArgs>(args?: SelectSubset<T, EventRoomFindFirstArgs<ExtArgs>>): Prisma__EventRoomClient<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first EventRoom that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventRoomFindFirstOrThrowArgs} args - Arguments to find a EventRoom
+     * @example
+     * // Get one EventRoom
+     * const eventRoom = await prisma.eventRoom.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends EventRoomFindFirstOrThrowArgs>(args?: SelectSubset<T, EventRoomFindFirstOrThrowArgs<ExtArgs>>): Prisma__EventRoomClient<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more EventRooms that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventRoomFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all EventRooms
+     * const eventRooms = await prisma.eventRoom.findMany()
+     * 
+     * // Get first 10 EventRooms
+     * const eventRooms = await prisma.eventRoom.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const eventRoomWithIdOnly = await prisma.eventRoom.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends EventRoomFindManyArgs>(args?: SelectSubset<T, EventRoomFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a EventRoom.
+     * @param {EventRoomCreateArgs} args - Arguments to create a EventRoom.
+     * @example
+     * // Create one EventRoom
+     * const EventRoom = await prisma.eventRoom.create({
+     *   data: {
+     *     // ... data to create a EventRoom
+     *   }
+     * })
+     * 
+     */
+    create<T extends EventRoomCreateArgs>(args: SelectSubset<T, EventRoomCreateArgs<ExtArgs>>): Prisma__EventRoomClient<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many EventRooms.
+     * @param {EventRoomCreateManyArgs} args - Arguments to create many EventRooms.
+     * @example
+     * // Create many EventRooms
+     * const eventRoom = await prisma.eventRoom.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends EventRoomCreateManyArgs>(args?: SelectSubset<T, EventRoomCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many EventRooms and returns the data saved in the database.
+     * @param {EventRoomCreateManyAndReturnArgs} args - Arguments to create many EventRooms.
+     * @example
+     * // Create many EventRooms
+     * const eventRoom = await prisma.eventRoom.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many EventRooms and only return the `id`
+     * const eventRoomWithIdOnly = await prisma.eventRoom.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends EventRoomCreateManyAndReturnArgs>(args?: SelectSubset<T, EventRoomCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a EventRoom.
+     * @param {EventRoomDeleteArgs} args - Arguments to delete one EventRoom.
+     * @example
+     * // Delete one EventRoom
+     * const EventRoom = await prisma.eventRoom.delete({
+     *   where: {
+     *     // ... filter to delete one EventRoom
+     *   }
+     * })
+     * 
+     */
+    delete<T extends EventRoomDeleteArgs>(args: SelectSubset<T, EventRoomDeleteArgs<ExtArgs>>): Prisma__EventRoomClient<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one EventRoom.
+     * @param {EventRoomUpdateArgs} args - Arguments to update one EventRoom.
+     * @example
+     * // Update one EventRoom
+     * const eventRoom = await prisma.eventRoom.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends EventRoomUpdateArgs>(args: SelectSubset<T, EventRoomUpdateArgs<ExtArgs>>): Prisma__EventRoomClient<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more EventRooms.
+     * @param {EventRoomDeleteManyArgs} args - Arguments to filter EventRooms to delete.
+     * @example
+     * // Delete a few EventRooms
+     * const { count } = await prisma.eventRoom.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends EventRoomDeleteManyArgs>(args?: SelectSubset<T, EventRoomDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more EventRooms.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventRoomUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many EventRooms
+     * const eventRoom = await prisma.eventRoom.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends EventRoomUpdateManyArgs>(args: SelectSubset<T, EventRoomUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more EventRooms and returns the data updated in the database.
+     * @param {EventRoomUpdateManyAndReturnArgs} args - Arguments to update many EventRooms.
+     * @example
+     * // Update many EventRooms
+     * const eventRoom = await prisma.eventRoom.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more EventRooms and only return the `id`
+     * const eventRoomWithIdOnly = await prisma.eventRoom.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends EventRoomUpdateManyAndReturnArgs>(args: SelectSubset<T, EventRoomUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one EventRoom.
+     * @param {EventRoomUpsertArgs} args - Arguments to update or create a EventRoom.
+     * @example
+     * // Update or create a EventRoom
+     * const eventRoom = await prisma.eventRoom.upsert({
+     *   create: {
+     *     // ... data to create a EventRoom
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the EventRoom we want to update
+     *   }
+     * })
+     */
+    upsert<T extends EventRoomUpsertArgs>(args: SelectSubset<T, EventRoomUpsertArgs<ExtArgs>>): Prisma__EventRoomClient<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of EventRooms.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventRoomCountArgs} args - Arguments to filter EventRooms to count.
+     * @example
+     * // Count the number of EventRooms
+     * const count = await prisma.eventRoom.count({
+     *   where: {
+     *     // ... the filter for the EventRooms we want to count
+     *   }
+     * })
+    **/
+    count<T extends EventRoomCountArgs>(
+      args?: Subset<T, EventRoomCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], EventRoomCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a EventRoom.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventRoomAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends EventRoomAggregateArgs>(args: Subset<T, EventRoomAggregateArgs>): Prisma.PrismaPromise<GetEventRoomAggregateType<T>>
+
+    /**
+     * Group by EventRoom.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {EventRoomGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends EventRoomGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: EventRoomGroupByArgs['orderBy'] }
+        : { orderBy?: EventRoomGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, EventRoomGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetEventRoomGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the EventRoom model
+   */
+  readonly fields: EventRoomFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for EventRoom.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__EventRoomClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    members<T extends EventRoom$membersArgs<ExtArgs> = {}>(args?: Subset<T, EventRoom$membersArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    threads<T extends EventRoom$threadsArgs<ExtArgs> = {}>(args?: Subset<T, EventRoom$threadsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the EventRoom model
+   */
+  interface EventRoomFieldRefs {
+    readonly id: FieldRef<"EventRoom", 'String'>
+    readonly eventId: FieldRef<"EventRoom", 'String'>
+    readonly organizationId: FieldRef<"EventRoom", 'String'>
+    readonly createdById: FieldRef<"EventRoom", 'String'>
+    readonly lastActivityAt: FieldRef<"EventRoom", 'DateTime'>
+    readonly createdAt: FieldRef<"EventRoom", 'DateTime'>
+    readonly updatedAt: FieldRef<"EventRoom", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * EventRoom findUnique
+   */
+  export type EventRoomFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventRoomInclude<ExtArgs> | null
+    /**
+     * Filter, which EventRoom to fetch.
+     */
+    where: EventRoomWhereUniqueInput
+  }
+
+  /**
+   * EventRoom findUniqueOrThrow
+   */
+  export type EventRoomFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventRoomInclude<ExtArgs> | null
+    /**
+     * Filter, which EventRoom to fetch.
+     */
+    where: EventRoomWhereUniqueInput
+  }
+
+  /**
+   * EventRoom findFirst
+   */
+  export type EventRoomFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventRoomInclude<ExtArgs> | null
+    /**
+     * Filter, which EventRoom to fetch.
+     */
+    where?: EventRoomWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EventRooms to fetch.
+     */
+    orderBy?: EventRoomOrderByWithRelationInput | EventRoomOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for EventRooms.
+     */
+    cursor?: EventRoomWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EventRooms from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EventRooms.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of EventRooms.
+     */
+    distinct?: EventRoomScalarFieldEnum | EventRoomScalarFieldEnum[]
+  }
+
+  /**
+   * EventRoom findFirstOrThrow
+   */
+  export type EventRoomFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventRoomInclude<ExtArgs> | null
+    /**
+     * Filter, which EventRoom to fetch.
+     */
+    where?: EventRoomWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EventRooms to fetch.
+     */
+    orderBy?: EventRoomOrderByWithRelationInput | EventRoomOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for EventRooms.
+     */
+    cursor?: EventRoomWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EventRooms from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EventRooms.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of EventRooms.
+     */
+    distinct?: EventRoomScalarFieldEnum | EventRoomScalarFieldEnum[]
+  }
+
+  /**
+   * EventRoom findMany
+   */
+  export type EventRoomFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventRoomInclude<ExtArgs> | null
+    /**
+     * Filter, which EventRooms to fetch.
+     */
+    where?: EventRoomWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of EventRooms to fetch.
+     */
+    orderBy?: EventRoomOrderByWithRelationInput | EventRoomOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing EventRooms.
+     */
+    cursor?: EventRoomWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` EventRooms from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` EventRooms.
+     */
+    skip?: number
+    distinct?: EventRoomScalarFieldEnum | EventRoomScalarFieldEnum[]
+  }
+
+  /**
+   * EventRoom create
+   */
+  export type EventRoomCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventRoomInclude<ExtArgs> | null
+    /**
+     * The data needed to create a EventRoom.
+     */
+    data: XOR<EventRoomCreateInput, EventRoomUncheckedCreateInput>
+  }
+
+  /**
+   * EventRoom createMany
+   */
+  export type EventRoomCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many EventRooms.
+     */
+    data: EventRoomCreateManyInput | EventRoomCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * EventRoom createManyAndReturn
+   */
+  export type EventRoomCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * The data used to create many EventRooms.
+     */
+    data: EventRoomCreateManyInput | EventRoomCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * EventRoom update
+   */
+  export type EventRoomUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventRoomInclude<ExtArgs> | null
+    /**
+     * The data needed to update a EventRoom.
+     */
+    data: XOR<EventRoomUpdateInput, EventRoomUncheckedUpdateInput>
+    /**
+     * Choose, which EventRoom to update.
+     */
+    where: EventRoomWhereUniqueInput
+  }
+
+  /**
+   * EventRoom updateMany
+   */
+  export type EventRoomUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update EventRooms.
+     */
+    data: XOR<EventRoomUpdateManyMutationInput, EventRoomUncheckedUpdateManyInput>
+    /**
+     * Filter which EventRooms to update
+     */
+    where?: EventRoomWhereInput
+    /**
+     * Limit how many EventRooms to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * EventRoom updateManyAndReturn
+   */
+  export type EventRoomUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * The data used to update EventRooms.
+     */
+    data: XOR<EventRoomUpdateManyMutationInput, EventRoomUncheckedUpdateManyInput>
+    /**
+     * Filter which EventRooms to update
+     */
+    where?: EventRoomWhereInput
+    /**
+     * Limit how many EventRooms to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * EventRoom upsert
+   */
+  export type EventRoomUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventRoomInclude<ExtArgs> | null
+    /**
+     * The filter to search for the EventRoom to update in case it exists.
+     */
+    where: EventRoomWhereUniqueInput
+    /**
+     * In case the EventRoom found by the `where` argument doesn't exist, create a new EventRoom with this data.
+     */
+    create: XOR<EventRoomCreateInput, EventRoomUncheckedCreateInput>
+    /**
+     * In case the EventRoom was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<EventRoomUpdateInput, EventRoomUncheckedUpdateInput>
+  }
+
+  /**
+   * EventRoom delete
+   */
+  export type EventRoomDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventRoomInclude<ExtArgs> | null
+    /**
+     * Filter which EventRoom to delete.
+     */
+    where: EventRoomWhereUniqueInput
+  }
+
+  /**
+   * EventRoom deleteMany
+   */
+  export type EventRoomDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which EventRooms to delete
+     */
+    where?: EventRoomWhereInput
+    /**
+     * Limit how many EventRooms to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * EventRoom.members
+   */
+  export type EventRoom$membersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+    where?: RoomMemberWhereInput
+    orderBy?: RoomMemberOrderByWithRelationInput | RoomMemberOrderByWithRelationInput[]
+    cursor?: RoomMemberWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: RoomMemberScalarFieldEnum | RoomMemberScalarFieldEnum[]
+  }
+
+  /**
+   * EventRoom.threads
+   */
+  export type EventRoom$threadsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+    where?: RoomThreadWhereInput
+    orderBy?: RoomThreadOrderByWithRelationInput | RoomThreadOrderByWithRelationInput[]
+    cursor?: RoomThreadWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: RoomThreadScalarFieldEnum | RoomThreadScalarFieldEnum[]
+  }
+
+  /**
+   * EventRoom without action
+   */
+  export type EventRoomDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the EventRoom
+     */
+    select?: EventRoomSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the EventRoom
+     */
+    omit?: EventRoomOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventRoomInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model RoomMember
+   */
+
+  export type AggregateRoomMember = {
+    _count: RoomMemberCountAggregateOutputType | null
+    _min: RoomMemberMinAggregateOutputType | null
+    _max: RoomMemberMaxAggregateOutputType | null
+  }
+
+  export type RoomMemberMinAggregateOutputType = {
+    id: string | null
+    roomId: string | null
+    userId: string | null
+    circle: $Enums.RoomCircle | null
+    canStartThreads: boolean | null
+    canReply: boolean | null
+    muted: boolean | null
+    active: boolean | null
+    addedById: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type RoomMemberMaxAggregateOutputType = {
+    id: string | null
+    roomId: string | null
+    userId: string | null
+    circle: $Enums.RoomCircle | null
+    canStartThreads: boolean | null
+    canReply: boolean | null
+    muted: boolean | null
+    active: boolean | null
+    addedById: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type RoomMemberCountAggregateOutputType = {
+    id: number
+    roomId: number
+    userId: number
+    circle: number
+    canStartThreads: number
+    canReply: number
+    canReplyTo: number
+    muted: number
+    active: number
+    addedById: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type RoomMemberMinAggregateInputType = {
+    id?: true
+    roomId?: true
+    userId?: true
+    circle?: true
+    canStartThreads?: true
+    canReply?: true
+    muted?: true
+    active?: true
+    addedById?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type RoomMemberMaxAggregateInputType = {
+    id?: true
+    roomId?: true
+    userId?: true
+    circle?: true
+    canStartThreads?: true
+    canReply?: true
+    muted?: true
+    active?: true
+    addedById?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type RoomMemberCountAggregateInputType = {
+    id?: true
+    roomId?: true
+    userId?: true
+    circle?: true
+    canStartThreads?: true
+    canReply?: true
+    canReplyTo?: true
+    muted?: true
+    active?: true
+    addedById?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type RoomMemberAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RoomMember to aggregate.
+     */
+    where?: RoomMemberWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomMembers to fetch.
+     */
+    orderBy?: RoomMemberOrderByWithRelationInput | RoomMemberOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: RoomMemberWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomMembers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomMembers.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned RoomMembers
+    **/
+    _count?: true | RoomMemberCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: RoomMemberMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: RoomMemberMaxAggregateInputType
+  }
+
+  export type GetRoomMemberAggregateType<T extends RoomMemberAggregateArgs> = {
+        [P in keyof T & keyof AggregateRoomMember]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateRoomMember[P]>
+      : GetScalarType<T[P], AggregateRoomMember[P]>
+  }
+
+
+
+
+  export type RoomMemberGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RoomMemberWhereInput
+    orderBy?: RoomMemberOrderByWithAggregationInput | RoomMemberOrderByWithAggregationInput[]
+    by: RoomMemberScalarFieldEnum[] | RoomMemberScalarFieldEnum
+    having?: RoomMemberScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: RoomMemberCountAggregateInputType | true
+    _min?: RoomMemberMinAggregateInputType
+    _max?: RoomMemberMaxAggregateInputType
+  }
+
+  export type RoomMemberGroupByOutputType = {
+    id: string
+    roomId: string
+    userId: string
+    circle: $Enums.RoomCircle
+    canStartThreads: boolean
+    canReply: boolean
+    canReplyTo: $Enums.RoomCircle[]
+    muted: boolean
+    active: boolean
+    addedById: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: RoomMemberCountAggregateOutputType | null
+    _min: RoomMemberMinAggregateOutputType | null
+    _max: RoomMemberMaxAggregateOutputType | null
+  }
+
+  type GetRoomMemberGroupByPayload<T extends RoomMemberGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<RoomMemberGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof RoomMemberGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], RoomMemberGroupByOutputType[P]>
+            : GetScalarType<T[P], RoomMemberGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type RoomMemberSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    roomId?: boolean
+    userId?: boolean
+    circle?: boolean
+    canStartThreads?: boolean
+    canReply?: boolean
+    canReplyTo?: boolean
+    muted?: boolean
+    active?: boolean
+    addedById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["roomMember"]>
+
+  export type RoomMemberSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    roomId?: boolean
+    userId?: boolean
+    circle?: boolean
+    canStartThreads?: boolean
+    canReply?: boolean
+    canReplyTo?: boolean
+    muted?: boolean
+    active?: boolean
+    addedById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["roomMember"]>
+
+  export type RoomMemberSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    roomId?: boolean
+    userId?: boolean
+    circle?: boolean
+    canStartThreads?: boolean
+    canReply?: boolean
+    canReplyTo?: boolean
+    muted?: boolean
+    active?: boolean
+    addedById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["roomMember"]>
+
+  export type RoomMemberSelectScalar = {
+    id?: boolean
+    roomId?: boolean
+    userId?: boolean
+    circle?: boolean
+    canStartThreads?: boolean
+    canReply?: boolean
+    canReplyTo?: boolean
+    muted?: boolean
+    active?: boolean
+    addedById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type RoomMemberOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "roomId" | "userId" | "circle" | "canStartThreads" | "canReply" | "canReplyTo" | "muted" | "active" | "addedById" | "createdAt" | "updatedAt", ExtArgs["result"]["roomMember"]>
+  export type RoomMemberInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+  }
+  export type RoomMemberIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+  }
+  export type RoomMemberIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+  }
+
+  export type $RoomMemberPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "RoomMember"
+    objects: {
+      room: Prisma.$EventRoomPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      roomId: string
+      userId: string
+      circle: $Enums.RoomCircle
+      canStartThreads: boolean
+      canReply: boolean
+      /**
+       * Círculos a cuyos hilos puede responder (además de los propios).
+       */
+      canReplyTo: $Enums.RoomCircle[]
+      muted: boolean
+      active: boolean
+      addedById: string | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["roomMember"]>
+    composites: {}
+  }
+
+  type RoomMemberGetPayload<S extends boolean | null | undefined | RoomMemberDefaultArgs> = $Result.GetResult<Prisma.$RoomMemberPayload, S>
+
+  type RoomMemberCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<RoomMemberFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: RoomMemberCountAggregateInputType | true
+    }
+
+  export interface RoomMemberDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['RoomMember'], meta: { name: 'RoomMember' } }
+    /**
+     * Find zero or one RoomMember that matches the filter.
+     * @param {RoomMemberFindUniqueArgs} args - Arguments to find a RoomMember
+     * @example
+     * // Get one RoomMember
+     * const roomMember = await prisma.roomMember.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends RoomMemberFindUniqueArgs>(args: SelectSubset<T, RoomMemberFindUniqueArgs<ExtArgs>>): Prisma__RoomMemberClient<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one RoomMember that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {RoomMemberFindUniqueOrThrowArgs} args - Arguments to find a RoomMember
+     * @example
+     * // Get one RoomMember
+     * const roomMember = await prisma.roomMember.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends RoomMemberFindUniqueOrThrowArgs>(args: SelectSubset<T, RoomMemberFindUniqueOrThrowArgs<ExtArgs>>): Prisma__RoomMemberClient<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first RoomMember that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMemberFindFirstArgs} args - Arguments to find a RoomMember
+     * @example
+     * // Get one RoomMember
+     * const roomMember = await prisma.roomMember.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends RoomMemberFindFirstArgs>(args?: SelectSubset<T, RoomMemberFindFirstArgs<ExtArgs>>): Prisma__RoomMemberClient<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first RoomMember that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMemberFindFirstOrThrowArgs} args - Arguments to find a RoomMember
+     * @example
+     * // Get one RoomMember
+     * const roomMember = await prisma.roomMember.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends RoomMemberFindFirstOrThrowArgs>(args?: SelectSubset<T, RoomMemberFindFirstOrThrowArgs<ExtArgs>>): Prisma__RoomMemberClient<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more RoomMembers that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMemberFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all RoomMembers
+     * const roomMembers = await prisma.roomMember.findMany()
+     * 
+     * // Get first 10 RoomMembers
+     * const roomMembers = await prisma.roomMember.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const roomMemberWithIdOnly = await prisma.roomMember.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends RoomMemberFindManyArgs>(args?: SelectSubset<T, RoomMemberFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a RoomMember.
+     * @param {RoomMemberCreateArgs} args - Arguments to create a RoomMember.
+     * @example
+     * // Create one RoomMember
+     * const RoomMember = await prisma.roomMember.create({
+     *   data: {
+     *     // ... data to create a RoomMember
+     *   }
+     * })
+     * 
+     */
+    create<T extends RoomMemberCreateArgs>(args: SelectSubset<T, RoomMemberCreateArgs<ExtArgs>>): Prisma__RoomMemberClient<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many RoomMembers.
+     * @param {RoomMemberCreateManyArgs} args - Arguments to create many RoomMembers.
+     * @example
+     * // Create many RoomMembers
+     * const roomMember = await prisma.roomMember.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends RoomMemberCreateManyArgs>(args?: SelectSubset<T, RoomMemberCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many RoomMembers and returns the data saved in the database.
+     * @param {RoomMemberCreateManyAndReturnArgs} args - Arguments to create many RoomMembers.
+     * @example
+     * // Create many RoomMembers
+     * const roomMember = await prisma.roomMember.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many RoomMembers and only return the `id`
+     * const roomMemberWithIdOnly = await prisma.roomMember.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends RoomMemberCreateManyAndReturnArgs>(args?: SelectSubset<T, RoomMemberCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a RoomMember.
+     * @param {RoomMemberDeleteArgs} args - Arguments to delete one RoomMember.
+     * @example
+     * // Delete one RoomMember
+     * const RoomMember = await prisma.roomMember.delete({
+     *   where: {
+     *     // ... filter to delete one RoomMember
+     *   }
+     * })
+     * 
+     */
+    delete<T extends RoomMemberDeleteArgs>(args: SelectSubset<T, RoomMemberDeleteArgs<ExtArgs>>): Prisma__RoomMemberClient<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one RoomMember.
+     * @param {RoomMemberUpdateArgs} args - Arguments to update one RoomMember.
+     * @example
+     * // Update one RoomMember
+     * const roomMember = await prisma.roomMember.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends RoomMemberUpdateArgs>(args: SelectSubset<T, RoomMemberUpdateArgs<ExtArgs>>): Prisma__RoomMemberClient<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more RoomMembers.
+     * @param {RoomMemberDeleteManyArgs} args - Arguments to filter RoomMembers to delete.
+     * @example
+     * // Delete a few RoomMembers
+     * const { count } = await prisma.roomMember.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends RoomMemberDeleteManyArgs>(args?: SelectSubset<T, RoomMemberDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more RoomMembers.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMemberUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many RoomMembers
+     * const roomMember = await prisma.roomMember.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends RoomMemberUpdateManyArgs>(args: SelectSubset<T, RoomMemberUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more RoomMembers and returns the data updated in the database.
+     * @param {RoomMemberUpdateManyAndReturnArgs} args - Arguments to update many RoomMembers.
+     * @example
+     * // Update many RoomMembers
+     * const roomMember = await prisma.roomMember.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more RoomMembers and only return the `id`
+     * const roomMemberWithIdOnly = await prisma.roomMember.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends RoomMemberUpdateManyAndReturnArgs>(args: SelectSubset<T, RoomMemberUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one RoomMember.
+     * @param {RoomMemberUpsertArgs} args - Arguments to update or create a RoomMember.
+     * @example
+     * // Update or create a RoomMember
+     * const roomMember = await prisma.roomMember.upsert({
+     *   create: {
+     *     // ... data to create a RoomMember
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the RoomMember we want to update
+     *   }
+     * })
+     */
+    upsert<T extends RoomMemberUpsertArgs>(args: SelectSubset<T, RoomMemberUpsertArgs<ExtArgs>>): Prisma__RoomMemberClient<$Result.GetResult<Prisma.$RoomMemberPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of RoomMembers.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMemberCountArgs} args - Arguments to filter RoomMembers to count.
+     * @example
+     * // Count the number of RoomMembers
+     * const count = await prisma.roomMember.count({
+     *   where: {
+     *     // ... the filter for the RoomMembers we want to count
+     *   }
+     * })
+    **/
+    count<T extends RoomMemberCountArgs>(
+      args?: Subset<T, RoomMemberCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], RoomMemberCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a RoomMember.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMemberAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends RoomMemberAggregateArgs>(args: Subset<T, RoomMemberAggregateArgs>): Prisma.PrismaPromise<GetRoomMemberAggregateType<T>>
+
+    /**
+     * Group by RoomMember.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMemberGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends RoomMemberGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: RoomMemberGroupByArgs['orderBy'] }
+        : { orderBy?: RoomMemberGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, RoomMemberGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetRoomMemberGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the RoomMember model
+   */
+  readonly fields: RoomMemberFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for RoomMember.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__RoomMemberClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    room<T extends EventRoomDefaultArgs<ExtArgs> = {}>(args?: Subset<T, EventRoomDefaultArgs<ExtArgs>>): Prisma__EventRoomClient<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the RoomMember model
+   */
+  interface RoomMemberFieldRefs {
+    readonly id: FieldRef<"RoomMember", 'String'>
+    readonly roomId: FieldRef<"RoomMember", 'String'>
+    readonly userId: FieldRef<"RoomMember", 'String'>
+    readonly circle: FieldRef<"RoomMember", 'RoomCircle'>
+    readonly canStartThreads: FieldRef<"RoomMember", 'Boolean'>
+    readonly canReply: FieldRef<"RoomMember", 'Boolean'>
+    readonly canReplyTo: FieldRef<"RoomMember", 'RoomCircle[]'>
+    readonly muted: FieldRef<"RoomMember", 'Boolean'>
+    readonly active: FieldRef<"RoomMember", 'Boolean'>
+    readonly addedById: FieldRef<"RoomMember", 'String'>
+    readonly createdAt: FieldRef<"RoomMember", 'DateTime'>
+    readonly updatedAt: FieldRef<"RoomMember", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * RoomMember findUnique
+   */
+  export type RoomMemberFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomMember to fetch.
+     */
+    where: RoomMemberWhereUniqueInput
+  }
+
+  /**
+   * RoomMember findUniqueOrThrow
+   */
+  export type RoomMemberFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomMember to fetch.
+     */
+    where: RoomMemberWhereUniqueInput
+  }
+
+  /**
+   * RoomMember findFirst
+   */
+  export type RoomMemberFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomMember to fetch.
+     */
+    where?: RoomMemberWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomMembers to fetch.
+     */
+    orderBy?: RoomMemberOrderByWithRelationInput | RoomMemberOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RoomMembers.
+     */
+    cursor?: RoomMemberWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomMembers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomMembers.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RoomMembers.
+     */
+    distinct?: RoomMemberScalarFieldEnum | RoomMemberScalarFieldEnum[]
+  }
+
+  /**
+   * RoomMember findFirstOrThrow
+   */
+  export type RoomMemberFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomMember to fetch.
+     */
+    where?: RoomMemberWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomMembers to fetch.
+     */
+    orderBy?: RoomMemberOrderByWithRelationInput | RoomMemberOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RoomMembers.
+     */
+    cursor?: RoomMemberWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomMembers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomMembers.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RoomMembers.
+     */
+    distinct?: RoomMemberScalarFieldEnum | RoomMemberScalarFieldEnum[]
+  }
+
+  /**
+   * RoomMember findMany
+   */
+  export type RoomMemberFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomMembers to fetch.
+     */
+    where?: RoomMemberWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomMembers to fetch.
+     */
+    orderBy?: RoomMemberOrderByWithRelationInput | RoomMemberOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing RoomMembers.
+     */
+    cursor?: RoomMemberWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomMembers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomMembers.
+     */
+    skip?: number
+    distinct?: RoomMemberScalarFieldEnum | RoomMemberScalarFieldEnum[]
+  }
+
+  /**
+   * RoomMember create
+   */
+  export type RoomMemberCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+    /**
+     * The data needed to create a RoomMember.
+     */
+    data: XOR<RoomMemberCreateInput, RoomMemberUncheckedCreateInput>
+  }
+
+  /**
+   * RoomMember createMany
+   */
+  export type RoomMemberCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many RoomMembers.
+     */
+    data: RoomMemberCreateManyInput | RoomMemberCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * RoomMember createManyAndReturn
+   */
+  export type RoomMemberCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * The data used to create many RoomMembers.
+     */
+    data: RoomMemberCreateManyInput | RoomMemberCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * RoomMember update
+   */
+  export type RoomMemberUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+    /**
+     * The data needed to update a RoomMember.
+     */
+    data: XOR<RoomMemberUpdateInput, RoomMemberUncheckedUpdateInput>
+    /**
+     * Choose, which RoomMember to update.
+     */
+    where: RoomMemberWhereUniqueInput
+  }
+
+  /**
+   * RoomMember updateMany
+   */
+  export type RoomMemberUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update RoomMembers.
+     */
+    data: XOR<RoomMemberUpdateManyMutationInput, RoomMemberUncheckedUpdateManyInput>
+    /**
+     * Filter which RoomMembers to update
+     */
+    where?: RoomMemberWhereInput
+    /**
+     * Limit how many RoomMembers to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * RoomMember updateManyAndReturn
+   */
+  export type RoomMemberUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * The data used to update RoomMembers.
+     */
+    data: XOR<RoomMemberUpdateManyMutationInput, RoomMemberUncheckedUpdateManyInput>
+    /**
+     * Filter which RoomMembers to update
+     */
+    where?: RoomMemberWhereInput
+    /**
+     * Limit how many RoomMembers to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * RoomMember upsert
+   */
+  export type RoomMemberUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+    /**
+     * The filter to search for the RoomMember to update in case it exists.
+     */
+    where: RoomMemberWhereUniqueInput
+    /**
+     * In case the RoomMember found by the `where` argument doesn't exist, create a new RoomMember with this data.
+     */
+    create: XOR<RoomMemberCreateInput, RoomMemberUncheckedCreateInput>
+    /**
+     * In case the RoomMember was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<RoomMemberUpdateInput, RoomMemberUncheckedUpdateInput>
+  }
+
+  /**
+   * RoomMember delete
+   */
+  export type RoomMemberDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+    /**
+     * Filter which RoomMember to delete.
+     */
+    where: RoomMemberWhereUniqueInput
+  }
+
+  /**
+   * RoomMember deleteMany
+   */
+  export type RoomMemberDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RoomMembers to delete
+     */
+    where?: RoomMemberWhereInput
+    /**
+     * Limit how many RoomMembers to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * RoomMember without action
+   */
+  export type RoomMemberDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMember
+     */
+    select?: RoomMemberSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMember
+     */
+    omit?: RoomMemberOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMemberInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model RoomThread
+   */
+
+  export type AggregateRoomThread = {
+    _count: RoomThreadCountAggregateOutputType | null
+    _min: RoomThreadMinAggregateOutputType | null
+    _max: RoomThreadMaxAggregateOutputType | null
+  }
+
+  export type RoomThreadMinAggregateOutputType = {
+    id: string | null
+    roomId: string | null
+    createdById: string | null
+    creatorCircle: $Enums.RoomCircle | null
+    title: string | null
+    topic: $Enums.RoomThreadTopic | null
+    priority: $Enums.RoomThreadPriority | null
+    status: $Enums.RoomThreadStatus | null
+    private: boolean | null
+    allowReplies: boolean | null
+    assigneeId: string | null
+    aiSummary: string | null
+    summaryAt: Date | null
+    protocolKey: string | null
+    lastMessageAt: Date | null
+    lastAuthorCircle: $Enums.RoomCircle | null
+    resolvedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type RoomThreadMaxAggregateOutputType = {
+    id: string | null
+    roomId: string | null
+    createdById: string | null
+    creatorCircle: $Enums.RoomCircle | null
+    title: string | null
+    topic: $Enums.RoomThreadTopic | null
+    priority: $Enums.RoomThreadPriority | null
+    status: $Enums.RoomThreadStatus | null
+    private: boolean | null
+    allowReplies: boolean | null
+    assigneeId: string | null
+    aiSummary: string | null
+    summaryAt: Date | null
+    protocolKey: string | null
+    lastMessageAt: Date | null
+    lastAuthorCircle: $Enums.RoomCircle | null
+    resolvedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type RoomThreadCountAggregateOutputType = {
+    id: number
+    roomId: number
+    createdById: number
+    creatorCircle: number
+    title: number
+    topic: number
+    priority: number
+    status: number
+    circles: number
+    private: number
+    allowReplies: number
+    assigneeId: number
+    aiSummary: number
+    summaryAt: number
+    protocolKey: number
+    protocolSteps: number
+    lastMessageAt: number
+    lastAuthorCircle: number
+    resolvedAt: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type RoomThreadMinAggregateInputType = {
+    id?: true
+    roomId?: true
+    createdById?: true
+    creatorCircle?: true
+    title?: true
+    topic?: true
+    priority?: true
+    status?: true
+    private?: true
+    allowReplies?: true
+    assigneeId?: true
+    aiSummary?: true
+    summaryAt?: true
+    protocolKey?: true
+    lastMessageAt?: true
+    lastAuthorCircle?: true
+    resolvedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type RoomThreadMaxAggregateInputType = {
+    id?: true
+    roomId?: true
+    createdById?: true
+    creatorCircle?: true
+    title?: true
+    topic?: true
+    priority?: true
+    status?: true
+    private?: true
+    allowReplies?: true
+    assigneeId?: true
+    aiSummary?: true
+    summaryAt?: true
+    protocolKey?: true
+    lastMessageAt?: true
+    lastAuthorCircle?: true
+    resolvedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type RoomThreadCountAggregateInputType = {
+    id?: true
+    roomId?: true
+    createdById?: true
+    creatorCircle?: true
+    title?: true
+    topic?: true
+    priority?: true
+    status?: true
+    circles?: true
+    private?: true
+    allowReplies?: true
+    assigneeId?: true
+    aiSummary?: true
+    summaryAt?: true
+    protocolKey?: true
+    protocolSteps?: true
+    lastMessageAt?: true
+    lastAuthorCircle?: true
+    resolvedAt?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type RoomThreadAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RoomThread to aggregate.
+     */
+    where?: RoomThreadWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomThreads to fetch.
+     */
+    orderBy?: RoomThreadOrderByWithRelationInput | RoomThreadOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: RoomThreadWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomThreads from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomThreads.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned RoomThreads
+    **/
+    _count?: true | RoomThreadCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: RoomThreadMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: RoomThreadMaxAggregateInputType
+  }
+
+  export type GetRoomThreadAggregateType<T extends RoomThreadAggregateArgs> = {
+        [P in keyof T & keyof AggregateRoomThread]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateRoomThread[P]>
+      : GetScalarType<T[P], AggregateRoomThread[P]>
+  }
+
+
+
+
+  export type RoomThreadGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RoomThreadWhereInput
+    orderBy?: RoomThreadOrderByWithAggregationInput | RoomThreadOrderByWithAggregationInput[]
+    by: RoomThreadScalarFieldEnum[] | RoomThreadScalarFieldEnum
+    having?: RoomThreadScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: RoomThreadCountAggregateInputType | true
+    _min?: RoomThreadMinAggregateInputType
+    _max?: RoomThreadMaxAggregateInputType
+  }
+
+  export type RoomThreadGroupByOutputType = {
+    id: string
+    roomId: string
+    createdById: string
+    creatorCircle: $Enums.RoomCircle
+    title: string
+    topic: $Enums.RoomThreadTopic
+    priority: $Enums.RoomThreadPriority
+    status: $Enums.RoomThreadStatus
+    circles: $Enums.RoomCircle[]
+    private: boolean
+    allowReplies: boolean
+    assigneeId: string | null
+    aiSummary: string | null
+    summaryAt: Date | null
+    protocolKey: string | null
+    protocolSteps: JsonValue | null
+    lastMessageAt: Date
+    lastAuthorCircle: $Enums.RoomCircle | null
+    resolvedAt: Date | null
+    createdAt: Date
+    updatedAt: Date
+    _count: RoomThreadCountAggregateOutputType | null
+    _min: RoomThreadMinAggregateOutputType | null
+    _max: RoomThreadMaxAggregateOutputType | null
+  }
+
+  type GetRoomThreadGroupByPayload<T extends RoomThreadGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<RoomThreadGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof RoomThreadGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], RoomThreadGroupByOutputType[P]>
+            : GetScalarType<T[P], RoomThreadGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type RoomThreadSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    roomId?: boolean
+    createdById?: boolean
+    creatorCircle?: boolean
+    title?: boolean
+    topic?: boolean
+    priority?: boolean
+    status?: boolean
+    circles?: boolean
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: boolean
+    aiSummary?: boolean
+    summaryAt?: boolean
+    protocolKey?: boolean
+    protocolSteps?: boolean
+    lastMessageAt?: boolean
+    lastAuthorCircle?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+    messages?: boolean | RoomThread$messagesArgs<ExtArgs>
+    _count?: boolean | RoomThreadCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["roomThread"]>
+
+  export type RoomThreadSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    roomId?: boolean
+    createdById?: boolean
+    creatorCircle?: boolean
+    title?: boolean
+    topic?: boolean
+    priority?: boolean
+    status?: boolean
+    circles?: boolean
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: boolean
+    aiSummary?: boolean
+    summaryAt?: boolean
+    protocolKey?: boolean
+    protocolSteps?: boolean
+    lastMessageAt?: boolean
+    lastAuthorCircle?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["roomThread"]>
+
+  export type RoomThreadSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    roomId?: boolean
+    createdById?: boolean
+    creatorCircle?: boolean
+    title?: boolean
+    topic?: boolean
+    priority?: boolean
+    status?: boolean
+    circles?: boolean
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: boolean
+    aiSummary?: boolean
+    summaryAt?: boolean
+    protocolKey?: boolean
+    protocolSteps?: boolean
+    lastMessageAt?: boolean
+    lastAuthorCircle?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["roomThread"]>
+
+  export type RoomThreadSelectScalar = {
+    id?: boolean
+    roomId?: boolean
+    createdById?: boolean
+    creatorCircle?: boolean
+    title?: boolean
+    topic?: boolean
+    priority?: boolean
+    status?: boolean
+    circles?: boolean
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: boolean
+    aiSummary?: boolean
+    summaryAt?: boolean
+    protocolKey?: boolean
+    protocolSteps?: boolean
+    lastMessageAt?: boolean
+    lastAuthorCircle?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type RoomThreadOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "roomId" | "createdById" | "creatorCircle" | "title" | "topic" | "priority" | "status" | "circles" | "private" | "allowReplies" | "assigneeId" | "aiSummary" | "summaryAt" | "protocolKey" | "protocolSteps" | "lastMessageAt" | "lastAuthorCircle" | "resolvedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["roomThread"]>
+  export type RoomThreadInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+    messages?: boolean | RoomThread$messagesArgs<ExtArgs>
+    _count?: boolean | RoomThreadCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type RoomThreadIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+  }
+  export type RoomThreadIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    room?: boolean | EventRoomDefaultArgs<ExtArgs>
+  }
+
+  export type $RoomThreadPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "RoomThread"
+    objects: {
+      room: Prisma.$EventRoomPayload<ExtArgs>
+      messages: Prisma.$RoomMessagePayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      roomId: string
+      createdById: string
+      creatorCircle: $Enums.RoomCircle
+      title: string
+      topic: $Enums.RoomThreadTopic
+      priority: $Enums.RoomThreadPriority
+      status: $Enums.RoomThreadStatus
+      /**
+       * Audiencia: círculos que lo ven (DIRECCION siempre, implícito).
+       */
+      circles: $Enums.RoomCircle[]
+      /**
+       * De CLIENTE/CAMPO solo lo ve quien lo abrió.
+       */
+      private: boolean
+      allowReplies: boolean
+      assigneeId: string | null
+      aiSummary: string | null
+      summaryAt: Date | null
+      protocolKey: string | null
+      /**
+       * [{ key, label, done, doneById, doneAt }]
+       */
+      protocolSteps: Prisma.JsonValue | null
+      lastMessageAt: Date
+      /**
+       * Círculo del autor del último mensaje de persona (para saber a quién le toca).
+       */
+      lastAuthorCircle: $Enums.RoomCircle | null
+      resolvedAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["roomThread"]>
+    composites: {}
+  }
+
+  type RoomThreadGetPayload<S extends boolean | null | undefined | RoomThreadDefaultArgs> = $Result.GetResult<Prisma.$RoomThreadPayload, S>
+
+  type RoomThreadCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<RoomThreadFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: RoomThreadCountAggregateInputType | true
+    }
+
+  export interface RoomThreadDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['RoomThread'], meta: { name: 'RoomThread' } }
+    /**
+     * Find zero or one RoomThread that matches the filter.
+     * @param {RoomThreadFindUniqueArgs} args - Arguments to find a RoomThread
+     * @example
+     * // Get one RoomThread
+     * const roomThread = await prisma.roomThread.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends RoomThreadFindUniqueArgs>(args: SelectSubset<T, RoomThreadFindUniqueArgs<ExtArgs>>): Prisma__RoomThreadClient<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one RoomThread that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {RoomThreadFindUniqueOrThrowArgs} args - Arguments to find a RoomThread
+     * @example
+     * // Get one RoomThread
+     * const roomThread = await prisma.roomThread.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends RoomThreadFindUniqueOrThrowArgs>(args: SelectSubset<T, RoomThreadFindUniqueOrThrowArgs<ExtArgs>>): Prisma__RoomThreadClient<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first RoomThread that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomThreadFindFirstArgs} args - Arguments to find a RoomThread
+     * @example
+     * // Get one RoomThread
+     * const roomThread = await prisma.roomThread.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends RoomThreadFindFirstArgs>(args?: SelectSubset<T, RoomThreadFindFirstArgs<ExtArgs>>): Prisma__RoomThreadClient<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first RoomThread that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomThreadFindFirstOrThrowArgs} args - Arguments to find a RoomThread
+     * @example
+     * // Get one RoomThread
+     * const roomThread = await prisma.roomThread.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends RoomThreadFindFirstOrThrowArgs>(args?: SelectSubset<T, RoomThreadFindFirstOrThrowArgs<ExtArgs>>): Prisma__RoomThreadClient<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more RoomThreads that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomThreadFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all RoomThreads
+     * const roomThreads = await prisma.roomThread.findMany()
+     * 
+     * // Get first 10 RoomThreads
+     * const roomThreads = await prisma.roomThread.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const roomThreadWithIdOnly = await prisma.roomThread.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends RoomThreadFindManyArgs>(args?: SelectSubset<T, RoomThreadFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a RoomThread.
+     * @param {RoomThreadCreateArgs} args - Arguments to create a RoomThread.
+     * @example
+     * // Create one RoomThread
+     * const RoomThread = await prisma.roomThread.create({
+     *   data: {
+     *     // ... data to create a RoomThread
+     *   }
+     * })
+     * 
+     */
+    create<T extends RoomThreadCreateArgs>(args: SelectSubset<T, RoomThreadCreateArgs<ExtArgs>>): Prisma__RoomThreadClient<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many RoomThreads.
+     * @param {RoomThreadCreateManyArgs} args - Arguments to create many RoomThreads.
+     * @example
+     * // Create many RoomThreads
+     * const roomThread = await prisma.roomThread.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends RoomThreadCreateManyArgs>(args?: SelectSubset<T, RoomThreadCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many RoomThreads and returns the data saved in the database.
+     * @param {RoomThreadCreateManyAndReturnArgs} args - Arguments to create many RoomThreads.
+     * @example
+     * // Create many RoomThreads
+     * const roomThread = await prisma.roomThread.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many RoomThreads and only return the `id`
+     * const roomThreadWithIdOnly = await prisma.roomThread.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends RoomThreadCreateManyAndReturnArgs>(args?: SelectSubset<T, RoomThreadCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a RoomThread.
+     * @param {RoomThreadDeleteArgs} args - Arguments to delete one RoomThread.
+     * @example
+     * // Delete one RoomThread
+     * const RoomThread = await prisma.roomThread.delete({
+     *   where: {
+     *     // ... filter to delete one RoomThread
+     *   }
+     * })
+     * 
+     */
+    delete<T extends RoomThreadDeleteArgs>(args: SelectSubset<T, RoomThreadDeleteArgs<ExtArgs>>): Prisma__RoomThreadClient<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one RoomThread.
+     * @param {RoomThreadUpdateArgs} args - Arguments to update one RoomThread.
+     * @example
+     * // Update one RoomThread
+     * const roomThread = await prisma.roomThread.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends RoomThreadUpdateArgs>(args: SelectSubset<T, RoomThreadUpdateArgs<ExtArgs>>): Prisma__RoomThreadClient<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more RoomThreads.
+     * @param {RoomThreadDeleteManyArgs} args - Arguments to filter RoomThreads to delete.
+     * @example
+     * // Delete a few RoomThreads
+     * const { count } = await prisma.roomThread.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends RoomThreadDeleteManyArgs>(args?: SelectSubset<T, RoomThreadDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more RoomThreads.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomThreadUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many RoomThreads
+     * const roomThread = await prisma.roomThread.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends RoomThreadUpdateManyArgs>(args: SelectSubset<T, RoomThreadUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more RoomThreads and returns the data updated in the database.
+     * @param {RoomThreadUpdateManyAndReturnArgs} args - Arguments to update many RoomThreads.
+     * @example
+     * // Update many RoomThreads
+     * const roomThread = await prisma.roomThread.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more RoomThreads and only return the `id`
+     * const roomThreadWithIdOnly = await prisma.roomThread.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends RoomThreadUpdateManyAndReturnArgs>(args: SelectSubset<T, RoomThreadUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one RoomThread.
+     * @param {RoomThreadUpsertArgs} args - Arguments to update or create a RoomThread.
+     * @example
+     * // Update or create a RoomThread
+     * const roomThread = await prisma.roomThread.upsert({
+     *   create: {
+     *     // ... data to create a RoomThread
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the RoomThread we want to update
+     *   }
+     * })
+     */
+    upsert<T extends RoomThreadUpsertArgs>(args: SelectSubset<T, RoomThreadUpsertArgs<ExtArgs>>): Prisma__RoomThreadClient<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of RoomThreads.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomThreadCountArgs} args - Arguments to filter RoomThreads to count.
+     * @example
+     * // Count the number of RoomThreads
+     * const count = await prisma.roomThread.count({
+     *   where: {
+     *     // ... the filter for the RoomThreads we want to count
+     *   }
+     * })
+    **/
+    count<T extends RoomThreadCountArgs>(
+      args?: Subset<T, RoomThreadCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], RoomThreadCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a RoomThread.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomThreadAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends RoomThreadAggregateArgs>(args: Subset<T, RoomThreadAggregateArgs>): Prisma.PrismaPromise<GetRoomThreadAggregateType<T>>
+
+    /**
+     * Group by RoomThread.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomThreadGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends RoomThreadGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: RoomThreadGroupByArgs['orderBy'] }
+        : { orderBy?: RoomThreadGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, RoomThreadGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetRoomThreadGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the RoomThread model
+   */
+  readonly fields: RoomThreadFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for RoomThread.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__RoomThreadClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    room<T extends EventRoomDefaultArgs<ExtArgs> = {}>(args?: Subset<T, EventRoomDefaultArgs<ExtArgs>>): Prisma__EventRoomClient<$Result.GetResult<Prisma.$EventRoomPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    messages<T extends RoomThread$messagesArgs<ExtArgs> = {}>(args?: Subset<T, RoomThread$messagesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the RoomThread model
+   */
+  interface RoomThreadFieldRefs {
+    readonly id: FieldRef<"RoomThread", 'String'>
+    readonly roomId: FieldRef<"RoomThread", 'String'>
+    readonly createdById: FieldRef<"RoomThread", 'String'>
+    readonly creatorCircle: FieldRef<"RoomThread", 'RoomCircle'>
+    readonly title: FieldRef<"RoomThread", 'String'>
+    readonly topic: FieldRef<"RoomThread", 'RoomThreadTopic'>
+    readonly priority: FieldRef<"RoomThread", 'RoomThreadPriority'>
+    readonly status: FieldRef<"RoomThread", 'RoomThreadStatus'>
+    readonly circles: FieldRef<"RoomThread", 'RoomCircle[]'>
+    readonly private: FieldRef<"RoomThread", 'Boolean'>
+    readonly allowReplies: FieldRef<"RoomThread", 'Boolean'>
+    readonly assigneeId: FieldRef<"RoomThread", 'String'>
+    readonly aiSummary: FieldRef<"RoomThread", 'String'>
+    readonly summaryAt: FieldRef<"RoomThread", 'DateTime'>
+    readonly protocolKey: FieldRef<"RoomThread", 'String'>
+    readonly protocolSteps: FieldRef<"RoomThread", 'Json'>
+    readonly lastMessageAt: FieldRef<"RoomThread", 'DateTime'>
+    readonly lastAuthorCircle: FieldRef<"RoomThread", 'RoomCircle'>
+    readonly resolvedAt: FieldRef<"RoomThread", 'DateTime'>
+    readonly createdAt: FieldRef<"RoomThread", 'DateTime'>
+    readonly updatedAt: FieldRef<"RoomThread", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * RoomThread findUnique
+   */
+  export type RoomThreadFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomThread to fetch.
+     */
+    where: RoomThreadWhereUniqueInput
+  }
+
+  /**
+   * RoomThread findUniqueOrThrow
+   */
+  export type RoomThreadFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomThread to fetch.
+     */
+    where: RoomThreadWhereUniqueInput
+  }
+
+  /**
+   * RoomThread findFirst
+   */
+  export type RoomThreadFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomThread to fetch.
+     */
+    where?: RoomThreadWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomThreads to fetch.
+     */
+    orderBy?: RoomThreadOrderByWithRelationInput | RoomThreadOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RoomThreads.
+     */
+    cursor?: RoomThreadWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomThreads from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomThreads.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RoomThreads.
+     */
+    distinct?: RoomThreadScalarFieldEnum | RoomThreadScalarFieldEnum[]
+  }
+
+  /**
+   * RoomThread findFirstOrThrow
+   */
+  export type RoomThreadFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomThread to fetch.
+     */
+    where?: RoomThreadWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomThreads to fetch.
+     */
+    orderBy?: RoomThreadOrderByWithRelationInput | RoomThreadOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RoomThreads.
+     */
+    cursor?: RoomThreadWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomThreads from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomThreads.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RoomThreads.
+     */
+    distinct?: RoomThreadScalarFieldEnum | RoomThreadScalarFieldEnum[]
+  }
+
+  /**
+   * RoomThread findMany
+   */
+  export type RoomThreadFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomThreads to fetch.
+     */
+    where?: RoomThreadWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomThreads to fetch.
+     */
+    orderBy?: RoomThreadOrderByWithRelationInput | RoomThreadOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing RoomThreads.
+     */
+    cursor?: RoomThreadWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomThreads from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomThreads.
+     */
+    skip?: number
+    distinct?: RoomThreadScalarFieldEnum | RoomThreadScalarFieldEnum[]
+  }
+
+  /**
+   * RoomThread create
+   */
+  export type RoomThreadCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+    /**
+     * The data needed to create a RoomThread.
+     */
+    data: XOR<RoomThreadCreateInput, RoomThreadUncheckedCreateInput>
+  }
+
+  /**
+   * RoomThread createMany
+   */
+  export type RoomThreadCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many RoomThreads.
+     */
+    data: RoomThreadCreateManyInput | RoomThreadCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * RoomThread createManyAndReturn
+   */
+  export type RoomThreadCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * The data used to create many RoomThreads.
+     */
+    data: RoomThreadCreateManyInput | RoomThreadCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * RoomThread update
+   */
+  export type RoomThreadUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+    /**
+     * The data needed to update a RoomThread.
+     */
+    data: XOR<RoomThreadUpdateInput, RoomThreadUncheckedUpdateInput>
+    /**
+     * Choose, which RoomThread to update.
+     */
+    where: RoomThreadWhereUniqueInput
+  }
+
+  /**
+   * RoomThread updateMany
+   */
+  export type RoomThreadUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update RoomThreads.
+     */
+    data: XOR<RoomThreadUpdateManyMutationInput, RoomThreadUncheckedUpdateManyInput>
+    /**
+     * Filter which RoomThreads to update
+     */
+    where?: RoomThreadWhereInput
+    /**
+     * Limit how many RoomThreads to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * RoomThread updateManyAndReturn
+   */
+  export type RoomThreadUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * The data used to update RoomThreads.
+     */
+    data: XOR<RoomThreadUpdateManyMutationInput, RoomThreadUncheckedUpdateManyInput>
+    /**
+     * Filter which RoomThreads to update
+     */
+    where?: RoomThreadWhereInput
+    /**
+     * Limit how many RoomThreads to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * RoomThread upsert
+   */
+  export type RoomThreadUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+    /**
+     * The filter to search for the RoomThread to update in case it exists.
+     */
+    where: RoomThreadWhereUniqueInput
+    /**
+     * In case the RoomThread found by the `where` argument doesn't exist, create a new RoomThread with this data.
+     */
+    create: XOR<RoomThreadCreateInput, RoomThreadUncheckedCreateInput>
+    /**
+     * In case the RoomThread was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<RoomThreadUpdateInput, RoomThreadUncheckedUpdateInput>
+  }
+
+  /**
+   * RoomThread delete
+   */
+  export type RoomThreadDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+    /**
+     * Filter which RoomThread to delete.
+     */
+    where: RoomThreadWhereUniqueInput
+  }
+
+  /**
+   * RoomThread deleteMany
+   */
+  export type RoomThreadDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RoomThreads to delete
+     */
+    where?: RoomThreadWhereInput
+    /**
+     * Limit how many RoomThreads to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * RoomThread.messages
+   */
+  export type RoomThread$messagesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+    where?: RoomMessageWhereInput
+    orderBy?: RoomMessageOrderByWithRelationInput | RoomMessageOrderByWithRelationInput[]
+    cursor?: RoomMessageWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: RoomMessageScalarFieldEnum | RoomMessageScalarFieldEnum[]
+  }
+
+  /**
+   * RoomThread without action
+   */
+  export type RoomThreadDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomThread
+     */
+    select?: RoomThreadSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomThread
+     */
+    omit?: RoomThreadOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomThreadInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model RoomMessage
+   */
+
+  export type AggregateRoomMessage = {
+    _count: RoomMessageCountAggregateOutputType | null
+    _min: RoomMessageMinAggregateOutputType | null
+    _max: RoomMessageMaxAggregateOutputType | null
+  }
+
+  export type RoomMessageMinAggregateOutputType = {
+    id: string | null
+    threadId: string | null
+    authorId: string | null
+    authorCircle: $Enums.RoomCircle | null
+    kind: $Enums.RoomMessageKind | null
+    body: string | null
+    internal: boolean | null
+    createdAt: Date | null
+  }
+
+  export type RoomMessageMaxAggregateOutputType = {
+    id: string | null
+    threadId: string | null
+    authorId: string | null
+    authorCircle: $Enums.RoomCircle | null
+    kind: $Enums.RoomMessageKind | null
+    body: string | null
+    internal: boolean | null
+    createdAt: Date | null
+  }
+
+  export type RoomMessageCountAggregateOutputType = {
+    id: number
+    threadId: number
+    authorId: number
+    authorCircle: number
+    kind: number
+    body: number
+    internal: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type RoomMessageMinAggregateInputType = {
+    id?: true
+    threadId?: true
+    authorId?: true
+    authorCircle?: true
+    kind?: true
+    body?: true
+    internal?: true
+    createdAt?: true
+  }
+
+  export type RoomMessageMaxAggregateInputType = {
+    id?: true
+    threadId?: true
+    authorId?: true
+    authorCircle?: true
+    kind?: true
+    body?: true
+    internal?: true
+    createdAt?: true
+  }
+
+  export type RoomMessageCountAggregateInputType = {
+    id?: true
+    threadId?: true
+    authorId?: true
+    authorCircle?: true
+    kind?: true
+    body?: true
+    internal?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type RoomMessageAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RoomMessage to aggregate.
+     */
+    where?: RoomMessageWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomMessages to fetch.
+     */
+    orderBy?: RoomMessageOrderByWithRelationInput | RoomMessageOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: RoomMessageWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomMessages from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomMessages.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned RoomMessages
+    **/
+    _count?: true | RoomMessageCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: RoomMessageMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: RoomMessageMaxAggregateInputType
+  }
+
+  export type GetRoomMessageAggregateType<T extends RoomMessageAggregateArgs> = {
+        [P in keyof T & keyof AggregateRoomMessage]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateRoomMessage[P]>
+      : GetScalarType<T[P], AggregateRoomMessage[P]>
+  }
+
+
+
+
+  export type RoomMessageGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RoomMessageWhereInput
+    orderBy?: RoomMessageOrderByWithAggregationInput | RoomMessageOrderByWithAggregationInput[]
+    by: RoomMessageScalarFieldEnum[] | RoomMessageScalarFieldEnum
+    having?: RoomMessageScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: RoomMessageCountAggregateInputType | true
+    _min?: RoomMessageMinAggregateInputType
+    _max?: RoomMessageMaxAggregateInputType
+  }
+
+  export type RoomMessageGroupByOutputType = {
+    id: string
+    threadId: string
+    authorId: string | null
+    authorCircle: $Enums.RoomCircle | null
+    kind: $Enums.RoomMessageKind
+    body: string
+    internal: boolean
+    createdAt: Date
+    _count: RoomMessageCountAggregateOutputType | null
+    _min: RoomMessageMinAggregateOutputType | null
+    _max: RoomMessageMaxAggregateOutputType | null
+  }
+
+  type GetRoomMessageGroupByPayload<T extends RoomMessageGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<RoomMessageGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof RoomMessageGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], RoomMessageGroupByOutputType[P]>
+            : GetScalarType<T[P], RoomMessageGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type RoomMessageSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    threadId?: boolean
+    authorId?: boolean
+    authorCircle?: boolean
+    kind?: boolean
+    body?: boolean
+    internal?: boolean
+    createdAt?: boolean
+    thread?: boolean | RoomThreadDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["roomMessage"]>
+
+  export type RoomMessageSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    threadId?: boolean
+    authorId?: boolean
+    authorCircle?: boolean
+    kind?: boolean
+    body?: boolean
+    internal?: boolean
+    createdAt?: boolean
+    thread?: boolean | RoomThreadDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["roomMessage"]>
+
+  export type RoomMessageSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    threadId?: boolean
+    authorId?: boolean
+    authorCircle?: boolean
+    kind?: boolean
+    body?: boolean
+    internal?: boolean
+    createdAt?: boolean
+    thread?: boolean | RoomThreadDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["roomMessage"]>
+
+  export type RoomMessageSelectScalar = {
+    id?: boolean
+    threadId?: boolean
+    authorId?: boolean
+    authorCircle?: boolean
+    kind?: boolean
+    body?: boolean
+    internal?: boolean
+    createdAt?: boolean
+  }
+
+  export type RoomMessageOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "threadId" | "authorId" | "authorCircle" | "kind" | "body" | "internal" | "createdAt", ExtArgs["result"]["roomMessage"]>
+  export type RoomMessageInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    thread?: boolean | RoomThreadDefaultArgs<ExtArgs>
+  }
+  export type RoomMessageIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    thread?: boolean | RoomThreadDefaultArgs<ExtArgs>
+  }
+  export type RoomMessageIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    thread?: boolean | RoomThreadDefaultArgs<ExtArgs>
+  }
+
+  export type $RoomMessagePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "RoomMessage"
+    objects: {
+      thread: Prisma.$RoomThreadPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      threadId: string
+      authorId: string | null
+      authorCircle: $Enums.RoomCircle | null
+      kind: $Enums.RoomMessageKind
+      body: string
+      /**
+       * Nota interna: solo DIRECCION y CUENTA.
+       */
+      internal: boolean
+      createdAt: Date
+    }, ExtArgs["result"]["roomMessage"]>
+    composites: {}
+  }
+
+  type RoomMessageGetPayload<S extends boolean | null | undefined | RoomMessageDefaultArgs> = $Result.GetResult<Prisma.$RoomMessagePayload, S>
+
+  type RoomMessageCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<RoomMessageFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: RoomMessageCountAggregateInputType | true
+    }
+
+  export interface RoomMessageDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['RoomMessage'], meta: { name: 'RoomMessage' } }
+    /**
+     * Find zero or one RoomMessage that matches the filter.
+     * @param {RoomMessageFindUniqueArgs} args - Arguments to find a RoomMessage
+     * @example
+     * // Get one RoomMessage
+     * const roomMessage = await prisma.roomMessage.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends RoomMessageFindUniqueArgs>(args: SelectSubset<T, RoomMessageFindUniqueArgs<ExtArgs>>): Prisma__RoomMessageClient<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one RoomMessage that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {RoomMessageFindUniqueOrThrowArgs} args - Arguments to find a RoomMessage
+     * @example
+     * // Get one RoomMessage
+     * const roomMessage = await prisma.roomMessage.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends RoomMessageFindUniqueOrThrowArgs>(args: SelectSubset<T, RoomMessageFindUniqueOrThrowArgs<ExtArgs>>): Prisma__RoomMessageClient<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first RoomMessage that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMessageFindFirstArgs} args - Arguments to find a RoomMessage
+     * @example
+     * // Get one RoomMessage
+     * const roomMessage = await prisma.roomMessage.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends RoomMessageFindFirstArgs>(args?: SelectSubset<T, RoomMessageFindFirstArgs<ExtArgs>>): Prisma__RoomMessageClient<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first RoomMessage that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMessageFindFirstOrThrowArgs} args - Arguments to find a RoomMessage
+     * @example
+     * // Get one RoomMessage
+     * const roomMessage = await prisma.roomMessage.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends RoomMessageFindFirstOrThrowArgs>(args?: SelectSubset<T, RoomMessageFindFirstOrThrowArgs<ExtArgs>>): Prisma__RoomMessageClient<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more RoomMessages that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMessageFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all RoomMessages
+     * const roomMessages = await prisma.roomMessage.findMany()
+     * 
+     * // Get first 10 RoomMessages
+     * const roomMessages = await prisma.roomMessage.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const roomMessageWithIdOnly = await prisma.roomMessage.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends RoomMessageFindManyArgs>(args?: SelectSubset<T, RoomMessageFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a RoomMessage.
+     * @param {RoomMessageCreateArgs} args - Arguments to create a RoomMessage.
+     * @example
+     * // Create one RoomMessage
+     * const RoomMessage = await prisma.roomMessage.create({
+     *   data: {
+     *     // ... data to create a RoomMessage
+     *   }
+     * })
+     * 
+     */
+    create<T extends RoomMessageCreateArgs>(args: SelectSubset<T, RoomMessageCreateArgs<ExtArgs>>): Prisma__RoomMessageClient<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many RoomMessages.
+     * @param {RoomMessageCreateManyArgs} args - Arguments to create many RoomMessages.
+     * @example
+     * // Create many RoomMessages
+     * const roomMessage = await prisma.roomMessage.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends RoomMessageCreateManyArgs>(args?: SelectSubset<T, RoomMessageCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many RoomMessages and returns the data saved in the database.
+     * @param {RoomMessageCreateManyAndReturnArgs} args - Arguments to create many RoomMessages.
+     * @example
+     * // Create many RoomMessages
+     * const roomMessage = await prisma.roomMessage.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many RoomMessages and only return the `id`
+     * const roomMessageWithIdOnly = await prisma.roomMessage.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends RoomMessageCreateManyAndReturnArgs>(args?: SelectSubset<T, RoomMessageCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a RoomMessage.
+     * @param {RoomMessageDeleteArgs} args - Arguments to delete one RoomMessage.
+     * @example
+     * // Delete one RoomMessage
+     * const RoomMessage = await prisma.roomMessage.delete({
+     *   where: {
+     *     // ... filter to delete one RoomMessage
+     *   }
+     * })
+     * 
+     */
+    delete<T extends RoomMessageDeleteArgs>(args: SelectSubset<T, RoomMessageDeleteArgs<ExtArgs>>): Prisma__RoomMessageClient<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one RoomMessage.
+     * @param {RoomMessageUpdateArgs} args - Arguments to update one RoomMessage.
+     * @example
+     * // Update one RoomMessage
+     * const roomMessage = await prisma.roomMessage.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends RoomMessageUpdateArgs>(args: SelectSubset<T, RoomMessageUpdateArgs<ExtArgs>>): Prisma__RoomMessageClient<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more RoomMessages.
+     * @param {RoomMessageDeleteManyArgs} args - Arguments to filter RoomMessages to delete.
+     * @example
+     * // Delete a few RoomMessages
+     * const { count } = await prisma.roomMessage.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends RoomMessageDeleteManyArgs>(args?: SelectSubset<T, RoomMessageDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more RoomMessages.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMessageUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many RoomMessages
+     * const roomMessage = await prisma.roomMessage.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends RoomMessageUpdateManyArgs>(args: SelectSubset<T, RoomMessageUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more RoomMessages and returns the data updated in the database.
+     * @param {RoomMessageUpdateManyAndReturnArgs} args - Arguments to update many RoomMessages.
+     * @example
+     * // Update many RoomMessages
+     * const roomMessage = await prisma.roomMessage.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more RoomMessages and only return the `id`
+     * const roomMessageWithIdOnly = await prisma.roomMessage.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends RoomMessageUpdateManyAndReturnArgs>(args: SelectSubset<T, RoomMessageUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one RoomMessage.
+     * @param {RoomMessageUpsertArgs} args - Arguments to update or create a RoomMessage.
+     * @example
+     * // Update or create a RoomMessage
+     * const roomMessage = await prisma.roomMessage.upsert({
+     *   create: {
+     *     // ... data to create a RoomMessage
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the RoomMessage we want to update
+     *   }
+     * })
+     */
+    upsert<T extends RoomMessageUpsertArgs>(args: SelectSubset<T, RoomMessageUpsertArgs<ExtArgs>>): Prisma__RoomMessageClient<$Result.GetResult<Prisma.$RoomMessagePayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of RoomMessages.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMessageCountArgs} args - Arguments to filter RoomMessages to count.
+     * @example
+     * // Count the number of RoomMessages
+     * const count = await prisma.roomMessage.count({
+     *   where: {
+     *     // ... the filter for the RoomMessages we want to count
+     *   }
+     * })
+    **/
+    count<T extends RoomMessageCountArgs>(
+      args?: Subset<T, RoomMessageCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], RoomMessageCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a RoomMessage.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMessageAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends RoomMessageAggregateArgs>(args: Subset<T, RoomMessageAggregateArgs>): Prisma.PrismaPromise<GetRoomMessageAggregateType<T>>
+
+    /**
+     * Group by RoomMessage.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RoomMessageGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends RoomMessageGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: RoomMessageGroupByArgs['orderBy'] }
+        : { orderBy?: RoomMessageGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, RoomMessageGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetRoomMessageGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the RoomMessage model
+   */
+  readonly fields: RoomMessageFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for RoomMessage.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__RoomMessageClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    thread<T extends RoomThreadDefaultArgs<ExtArgs> = {}>(args?: Subset<T, RoomThreadDefaultArgs<ExtArgs>>): Prisma__RoomThreadClient<$Result.GetResult<Prisma.$RoomThreadPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the RoomMessage model
+   */
+  interface RoomMessageFieldRefs {
+    readonly id: FieldRef<"RoomMessage", 'String'>
+    readonly threadId: FieldRef<"RoomMessage", 'String'>
+    readonly authorId: FieldRef<"RoomMessage", 'String'>
+    readonly authorCircle: FieldRef<"RoomMessage", 'RoomCircle'>
+    readonly kind: FieldRef<"RoomMessage", 'RoomMessageKind'>
+    readonly body: FieldRef<"RoomMessage", 'String'>
+    readonly internal: FieldRef<"RoomMessage", 'Boolean'>
+    readonly createdAt: FieldRef<"RoomMessage", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * RoomMessage findUnique
+   */
+  export type RoomMessageFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomMessage to fetch.
+     */
+    where: RoomMessageWhereUniqueInput
+  }
+
+  /**
+   * RoomMessage findUniqueOrThrow
+   */
+  export type RoomMessageFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomMessage to fetch.
+     */
+    where: RoomMessageWhereUniqueInput
+  }
+
+  /**
+   * RoomMessage findFirst
+   */
+  export type RoomMessageFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomMessage to fetch.
+     */
+    where?: RoomMessageWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomMessages to fetch.
+     */
+    orderBy?: RoomMessageOrderByWithRelationInput | RoomMessageOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RoomMessages.
+     */
+    cursor?: RoomMessageWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomMessages from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomMessages.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RoomMessages.
+     */
+    distinct?: RoomMessageScalarFieldEnum | RoomMessageScalarFieldEnum[]
+  }
+
+  /**
+   * RoomMessage findFirstOrThrow
+   */
+  export type RoomMessageFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomMessage to fetch.
+     */
+    where?: RoomMessageWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomMessages to fetch.
+     */
+    orderBy?: RoomMessageOrderByWithRelationInput | RoomMessageOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RoomMessages.
+     */
+    cursor?: RoomMessageWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomMessages from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomMessages.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RoomMessages.
+     */
+    distinct?: RoomMessageScalarFieldEnum | RoomMessageScalarFieldEnum[]
+  }
+
+  /**
+   * RoomMessage findMany
+   */
+  export type RoomMessageFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+    /**
+     * Filter, which RoomMessages to fetch.
+     */
+    where?: RoomMessageWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RoomMessages to fetch.
+     */
+    orderBy?: RoomMessageOrderByWithRelationInput | RoomMessageOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing RoomMessages.
+     */
+    cursor?: RoomMessageWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RoomMessages from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RoomMessages.
+     */
+    skip?: number
+    distinct?: RoomMessageScalarFieldEnum | RoomMessageScalarFieldEnum[]
+  }
+
+  /**
+   * RoomMessage create
+   */
+  export type RoomMessageCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+    /**
+     * The data needed to create a RoomMessage.
+     */
+    data: XOR<RoomMessageCreateInput, RoomMessageUncheckedCreateInput>
+  }
+
+  /**
+   * RoomMessage createMany
+   */
+  export type RoomMessageCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many RoomMessages.
+     */
+    data: RoomMessageCreateManyInput | RoomMessageCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * RoomMessage createManyAndReturn
+   */
+  export type RoomMessageCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * The data used to create many RoomMessages.
+     */
+    data: RoomMessageCreateManyInput | RoomMessageCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * RoomMessage update
+   */
+  export type RoomMessageUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+    /**
+     * The data needed to update a RoomMessage.
+     */
+    data: XOR<RoomMessageUpdateInput, RoomMessageUncheckedUpdateInput>
+    /**
+     * Choose, which RoomMessage to update.
+     */
+    where: RoomMessageWhereUniqueInput
+  }
+
+  /**
+   * RoomMessage updateMany
+   */
+  export type RoomMessageUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update RoomMessages.
+     */
+    data: XOR<RoomMessageUpdateManyMutationInput, RoomMessageUncheckedUpdateManyInput>
+    /**
+     * Filter which RoomMessages to update
+     */
+    where?: RoomMessageWhereInput
+    /**
+     * Limit how many RoomMessages to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * RoomMessage updateManyAndReturn
+   */
+  export type RoomMessageUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * The data used to update RoomMessages.
+     */
+    data: XOR<RoomMessageUpdateManyMutationInput, RoomMessageUncheckedUpdateManyInput>
+    /**
+     * Filter which RoomMessages to update
+     */
+    where?: RoomMessageWhereInput
+    /**
+     * Limit how many RoomMessages to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * RoomMessage upsert
+   */
+  export type RoomMessageUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+    /**
+     * The filter to search for the RoomMessage to update in case it exists.
+     */
+    where: RoomMessageWhereUniqueInput
+    /**
+     * In case the RoomMessage found by the `where` argument doesn't exist, create a new RoomMessage with this data.
+     */
+    create: XOR<RoomMessageCreateInput, RoomMessageUncheckedCreateInput>
+    /**
+     * In case the RoomMessage was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<RoomMessageUpdateInput, RoomMessageUncheckedUpdateInput>
+  }
+
+  /**
+   * RoomMessage delete
+   */
+  export type RoomMessageDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+    /**
+     * Filter which RoomMessage to delete.
+     */
+    where: RoomMessageWhereUniqueInput
+  }
+
+  /**
+   * RoomMessage deleteMany
+   */
+  export type RoomMessageDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RoomMessages to delete
+     */
+    where?: RoomMessageWhereInput
+    /**
+     * Limit how many RoomMessages to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * RoomMessage without action
+   */
+  export type RoomMessageDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RoomMessage
+     */
+    select?: RoomMessageSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RoomMessage
+     */
+    omit?: RoomMessageOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RoomMessageInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ClientAccount
+   */
+
+  export type AggregateClientAccount = {
+    _count: ClientAccountCountAggregateOutputType | null
+    _min: ClientAccountMinAggregateOutputType | null
+    _max: ClientAccountMaxAggregateOutputType | null
+  }
+
+  export type ClientAccountMinAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    userId: string | null
+    kind: $Enums.ClientAccountKind | null
+    type: $Enums.ClientAccountType | null
+    label: string | null
+    branch: string | null
+    username: string | null
+    recoveryEmail: string | null
+    managerUserId: string | null
+    clientUserId: string | null
+    createdById: string | null
+    disabledAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ClientAccountMaxAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    userId: string | null
+    kind: $Enums.ClientAccountKind | null
+    type: $Enums.ClientAccountType | null
+    label: string | null
+    branch: string | null
+    username: string | null
+    recoveryEmail: string | null
+    managerUserId: string | null
+    clientUserId: string | null
+    createdById: string | null
+    disabledAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ClientAccountCountAggregateOutputType = {
+    id: number
+    organizationId: number
+    userId: number
+    kind: number
+    type: number
+    label: number
+    branch: number
+    username: number
+    recoveryEmail: number
+    managerUserId: number
+    clientUserId: number
+    createdById: number
+    disabledAt: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type ClientAccountMinAggregateInputType = {
+    id?: true
+    organizationId?: true
+    userId?: true
+    kind?: true
+    type?: true
+    label?: true
+    branch?: true
+    username?: true
+    recoveryEmail?: true
+    managerUserId?: true
+    clientUserId?: true
+    createdById?: true
+    disabledAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ClientAccountMaxAggregateInputType = {
+    id?: true
+    organizationId?: true
+    userId?: true
+    kind?: true
+    type?: true
+    label?: true
+    branch?: true
+    username?: true
+    recoveryEmail?: true
+    managerUserId?: true
+    clientUserId?: true
+    createdById?: true
+    disabledAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ClientAccountCountAggregateInputType = {
+    id?: true
+    organizationId?: true
+    userId?: true
+    kind?: true
+    type?: true
+    label?: true
+    branch?: true
+    username?: true
+    recoveryEmail?: true
+    managerUserId?: true
+    clientUserId?: true
+    createdById?: true
+    disabledAt?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type ClientAccountAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ClientAccount to aggregate.
+     */
+    where?: ClientAccountWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ClientAccounts to fetch.
+     */
+    orderBy?: ClientAccountOrderByWithRelationInput | ClientAccountOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ClientAccountWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ClientAccounts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ClientAccounts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ClientAccounts
+    **/
+    _count?: true | ClientAccountCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ClientAccountMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ClientAccountMaxAggregateInputType
+  }
+
+  export type GetClientAccountAggregateType<T extends ClientAccountAggregateArgs> = {
+        [P in keyof T & keyof AggregateClientAccount]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateClientAccount[P]>
+      : GetScalarType<T[P], AggregateClientAccount[P]>
+  }
+
+
+
+
+  export type ClientAccountGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ClientAccountWhereInput
+    orderBy?: ClientAccountOrderByWithAggregationInput | ClientAccountOrderByWithAggregationInput[]
+    by: ClientAccountScalarFieldEnum[] | ClientAccountScalarFieldEnum
+    having?: ClientAccountScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ClientAccountCountAggregateInputType | true
+    _min?: ClientAccountMinAggregateInputType
+    _max?: ClientAccountMaxAggregateInputType
+  }
+
+  export type ClientAccountGroupByOutputType = {
+    id: string
+    organizationId: string
+    userId: string
+    kind: $Enums.ClientAccountKind
+    type: $Enums.ClientAccountType
+    label: string
+    branch: string | null
+    username: string
+    recoveryEmail: string | null
+    managerUserId: string | null
+    clientUserId: string | null
+    createdById: string | null
+    disabledAt: Date | null
+    createdAt: Date
+    updatedAt: Date
+    _count: ClientAccountCountAggregateOutputType | null
+    _min: ClientAccountMinAggregateOutputType | null
+    _max: ClientAccountMaxAggregateOutputType | null
+  }
+
+  type GetClientAccountGroupByPayload<T extends ClientAccountGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ClientAccountGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ClientAccountGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ClientAccountGroupByOutputType[P]>
+            : GetScalarType<T[P], ClientAccountGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ClientAccountSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    userId?: boolean
+    kind?: boolean
+    type?: boolean
+    label?: boolean
+    branch?: boolean
+    username?: boolean
+    recoveryEmail?: boolean
+    managerUserId?: boolean
+    clientUserId?: boolean
+    createdById?: boolean
+    disabledAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    vault?: boolean | ClientAccount$vaultArgs<ExtArgs>
+  }, ExtArgs["result"]["clientAccount"]>
+
+  export type ClientAccountSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    userId?: boolean
+    kind?: boolean
+    type?: boolean
+    label?: boolean
+    branch?: boolean
+    username?: boolean
+    recoveryEmail?: boolean
+    managerUserId?: boolean
+    clientUserId?: boolean
+    createdById?: boolean
+    disabledAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["clientAccount"]>
+
+  export type ClientAccountSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    userId?: boolean
+    kind?: boolean
+    type?: boolean
+    label?: boolean
+    branch?: boolean
+    username?: boolean
+    recoveryEmail?: boolean
+    managerUserId?: boolean
+    clientUserId?: boolean
+    createdById?: boolean
+    disabledAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["clientAccount"]>
+
+  export type ClientAccountSelectScalar = {
+    id?: boolean
+    organizationId?: boolean
+    userId?: boolean
+    kind?: boolean
+    type?: boolean
+    label?: boolean
+    branch?: boolean
+    username?: boolean
+    recoveryEmail?: boolean
+    managerUserId?: boolean
+    clientUserId?: boolean
+    createdById?: boolean
+    disabledAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type ClientAccountOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "userId" | "kind" | "type" | "label" | "branch" | "username" | "recoveryEmail" | "managerUserId" | "clientUserId" | "createdById" | "disabledAt" | "createdAt" | "updatedAt", ExtArgs["result"]["clientAccount"]>
+  export type ClientAccountInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    vault?: boolean | ClientAccount$vaultArgs<ExtArgs>
+  }
+  export type ClientAccountIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+  export type ClientAccountIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+
+  export type $ClientAccountPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ClientAccount"
+    objects: {
+      vault: Prisma.$VaultSecretPayload<ExtArgs> | null
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      /**
+       * Organización del cliente; la cuenta (User) queda en ella.
+       */
+      organizationId: string
+      userId: string
+      kind: $Enums.ClientAccountKind
+      type: $Enums.ClientAccountType
+      label: string
+      branch: string | null
+      username: string
+      /**
+       * Correo para recuperar (opcional, cuentas de punto).
+       */
+      recoveryEmail: string | null
+      /**
+       * Encargado de la cuenta en Black Ticket.
+       */
+      managerUserId: string | null
+      /**
+       * Promotor dueño (cuando el cliente vive dentro de la organización de la boletera).
+       */
+      clientUserId: string | null
+      createdById: string | null
+      disabledAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["clientAccount"]>
+    composites: {}
+  }
+
+  type ClientAccountGetPayload<S extends boolean | null | undefined | ClientAccountDefaultArgs> = $Result.GetResult<Prisma.$ClientAccountPayload, S>
+
+  type ClientAccountCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<ClientAccountFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: ClientAccountCountAggregateInputType | true
+    }
+
+  export interface ClientAccountDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ClientAccount'], meta: { name: 'ClientAccount' } }
+    /**
+     * Find zero or one ClientAccount that matches the filter.
+     * @param {ClientAccountFindUniqueArgs} args - Arguments to find a ClientAccount
+     * @example
+     * // Get one ClientAccount
+     * const clientAccount = await prisma.clientAccount.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ClientAccountFindUniqueArgs>(args: SelectSubset<T, ClientAccountFindUniqueArgs<ExtArgs>>): Prisma__ClientAccountClient<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one ClientAccount that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {ClientAccountFindUniqueOrThrowArgs} args - Arguments to find a ClientAccount
+     * @example
+     * // Get one ClientAccount
+     * const clientAccount = await prisma.clientAccount.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ClientAccountFindUniqueOrThrowArgs>(args: SelectSubset<T, ClientAccountFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ClientAccountClient<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ClientAccount that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ClientAccountFindFirstArgs} args - Arguments to find a ClientAccount
+     * @example
+     * // Get one ClientAccount
+     * const clientAccount = await prisma.clientAccount.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ClientAccountFindFirstArgs>(args?: SelectSubset<T, ClientAccountFindFirstArgs<ExtArgs>>): Prisma__ClientAccountClient<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ClientAccount that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ClientAccountFindFirstOrThrowArgs} args - Arguments to find a ClientAccount
+     * @example
+     * // Get one ClientAccount
+     * const clientAccount = await prisma.clientAccount.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ClientAccountFindFirstOrThrowArgs>(args?: SelectSubset<T, ClientAccountFindFirstOrThrowArgs<ExtArgs>>): Prisma__ClientAccountClient<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more ClientAccounts that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ClientAccountFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ClientAccounts
+     * const clientAccounts = await prisma.clientAccount.findMany()
+     * 
+     * // Get first 10 ClientAccounts
+     * const clientAccounts = await prisma.clientAccount.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const clientAccountWithIdOnly = await prisma.clientAccount.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ClientAccountFindManyArgs>(args?: SelectSubset<T, ClientAccountFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a ClientAccount.
+     * @param {ClientAccountCreateArgs} args - Arguments to create a ClientAccount.
+     * @example
+     * // Create one ClientAccount
+     * const ClientAccount = await prisma.clientAccount.create({
+     *   data: {
+     *     // ... data to create a ClientAccount
+     *   }
+     * })
+     * 
+     */
+    create<T extends ClientAccountCreateArgs>(args: SelectSubset<T, ClientAccountCreateArgs<ExtArgs>>): Prisma__ClientAccountClient<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many ClientAccounts.
+     * @param {ClientAccountCreateManyArgs} args - Arguments to create many ClientAccounts.
+     * @example
+     * // Create many ClientAccounts
+     * const clientAccount = await prisma.clientAccount.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ClientAccountCreateManyArgs>(args?: SelectSubset<T, ClientAccountCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ClientAccounts and returns the data saved in the database.
+     * @param {ClientAccountCreateManyAndReturnArgs} args - Arguments to create many ClientAccounts.
+     * @example
+     * // Create many ClientAccounts
+     * const clientAccount = await prisma.clientAccount.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ClientAccounts and only return the `id`
+     * const clientAccountWithIdOnly = await prisma.clientAccount.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ClientAccountCreateManyAndReturnArgs>(args?: SelectSubset<T, ClientAccountCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a ClientAccount.
+     * @param {ClientAccountDeleteArgs} args - Arguments to delete one ClientAccount.
+     * @example
+     * // Delete one ClientAccount
+     * const ClientAccount = await prisma.clientAccount.delete({
+     *   where: {
+     *     // ... filter to delete one ClientAccount
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ClientAccountDeleteArgs>(args: SelectSubset<T, ClientAccountDeleteArgs<ExtArgs>>): Prisma__ClientAccountClient<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one ClientAccount.
+     * @param {ClientAccountUpdateArgs} args - Arguments to update one ClientAccount.
+     * @example
+     * // Update one ClientAccount
+     * const clientAccount = await prisma.clientAccount.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ClientAccountUpdateArgs>(args: SelectSubset<T, ClientAccountUpdateArgs<ExtArgs>>): Prisma__ClientAccountClient<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more ClientAccounts.
+     * @param {ClientAccountDeleteManyArgs} args - Arguments to filter ClientAccounts to delete.
+     * @example
+     * // Delete a few ClientAccounts
+     * const { count } = await prisma.clientAccount.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ClientAccountDeleteManyArgs>(args?: SelectSubset<T, ClientAccountDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ClientAccounts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ClientAccountUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ClientAccounts
+     * const clientAccount = await prisma.clientAccount.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ClientAccountUpdateManyArgs>(args: SelectSubset<T, ClientAccountUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ClientAccounts and returns the data updated in the database.
+     * @param {ClientAccountUpdateManyAndReturnArgs} args - Arguments to update many ClientAccounts.
+     * @example
+     * // Update many ClientAccounts
+     * const clientAccount = await prisma.clientAccount.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more ClientAccounts and only return the `id`
+     * const clientAccountWithIdOnly = await prisma.clientAccount.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends ClientAccountUpdateManyAndReturnArgs>(args: SelectSubset<T, ClientAccountUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one ClientAccount.
+     * @param {ClientAccountUpsertArgs} args - Arguments to update or create a ClientAccount.
+     * @example
+     * // Update or create a ClientAccount
+     * const clientAccount = await prisma.clientAccount.upsert({
+     *   create: {
+     *     // ... data to create a ClientAccount
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ClientAccount we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ClientAccountUpsertArgs>(args: SelectSubset<T, ClientAccountUpsertArgs<ExtArgs>>): Prisma__ClientAccountClient<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of ClientAccounts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ClientAccountCountArgs} args - Arguments to filter ClientAccounts to count.
+     * @example
+     * // Count the number of ClientAccounts
+     * const count = await prisma.clientAccount.count({
+     *   where: {
+     *     // ... the filter for the ClientAccounts we want to count
+     *   }
+     * })
+    **/
+    count<T extends ClientAccountCountArgs>(
+      args?: Subset<T, ClientAccountCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ClientAccountCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ClientAccount.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ClientAccountAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ClientAccountAggregateArgs>(args: Subset<T, ClientAccountAggregateArgs>): Prisma.PrismaPromise<GetClientAccountAggregateType<T>>
+
+    /**
+     * Group by ClientAccount.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ClientAccountGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ClientAccountGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ClientAccountGroupByArgs['orderBy'] }
+        : { orderBy?: ClientAccountGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ClientAccountGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetClientAccountGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ClientAccount model
+   */
+  readonly fields: ClientAccountFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ClientAccount.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ClientAccountClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    vault<T extends ClientAccount$vaultArgs<ExtArgs> = {}>(args?: Subset<T, ClientAccount$vaultArgs<ExtArgs>>): Prisma__VaultSecretClient<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ClientAccount model
+   */
+  interface ClientAccountFieldRefs {
+    readonly id: FieldRef<"ClientAccount", 'String'>
+    readonly organizationId: FieldRef<"ClientAccount", 'String'>
+    readonly userId: FieldRef<"ClientAccount", 'String'>
+    readonly kind: FieldRef<"ClientAccount", 'ClientAccountKind'>
+    readonly type: FieldRef<"ClientAccount", 'ClientAccountType'>
+    readonly label: FieldRef<"ClientAccount", 'String'>
+    readonly branch: FieldRef<"ClientAccount", 'String'>
+    readonly username: FieldRef<"ClientAccount", 'String'>
+    readonly recoveryEmail: FieldRef<"ClientAccount", 'String'>
+    readonly managerUserId: FieldRef<"ClientAccount", 'String'>
+    readonly clientUserId: FieldRef<"ClientAccount", 'String'>
+    readonly createdById: FieldRef<"ClientAccount", 'String'>
+    readonly disabledAt: FieldRef<"ClientAccount", 'DateTime'>
+    readonly createdAt: FieldRef<"ClientAccount", 'DateTime'>
+    readonly updatedAt: FieldRef<"ClientAccount", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ClientAccount findUnique
+   */
+  export type ClientAccountFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClientAccountInclude<ExtArgs> | null
+    /**
+     * Filter, which ClientAccount to fetch.
+     */
+    where: ClientAccountWhereUniqueInput
+  }
+
+  /**
+   * ClientAccount findUniqueOrThrow
+   */
+  export type ClientAccountFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClientAccountInclude<ExtArgs> | null
+    /**
+     * Filter, which ClientAccount to fetch.
+     */
+    where: ClientAccountWhereUniqueInput
+  }
+
+  /**
+   * ClientAccount findFirst
+   */
+  export type ClientAccountFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClientAccountInclude<ExtArgs> | null
+    /**
+     * Filter, which ClientAccount to fetch.
+     */
+    where?: ClientAccountWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ClientAccounts to fetch.
+     */
+    orderBy?: ClientAccountOrderByWithRelationInput | ClientAccountOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ClientAccounts.
+     */
+    cursor?: ClientAccountWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ClientAccounts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ClientAccounts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ClientAccounts.
+     */
+    distinct?: ClientAccountScalarFieldEnum | ClientAccountScalarFieldEnum[]
+  }
+
+  /**
+   * ClientAccount findFirstOrThrow
+   */
+  export type ClientAccountFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClientAccountInclude<ExtArgs> | null
+    /**
+     * Filter, which ClientAccount to fetch.
+     */
+    where?: ClientAccountWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ClientAccounts to fetch.
+     */
+    orderBy?: ClientAccountOrderByWithRelationInput | ClientAccountOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ClientAccounts.
+     */
+    cursor?: ClientAccountWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ClientAccounts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ClientAccounts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ClientAccounts.
+     */
+    distinct?: ClientAccountScalarFieldEnum | ClientAccountScalarFieldEnum[]
+  }
+
+  /**
+   * ClientAccount findMany
+   */
+  export type ClientAccountFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClientAccountInclude<ExtArgs> | null
+    /**
+     * Filter, which ClientAccounts to fetch.
+     */
+    where?: ClientAccountWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ClientAccounts to fetch.
+     */
+    orderBy?: ClientAccountOrderByWithRelationInput | ClientAccountOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ClientAccounts.
+     */
+    cursor?: ClientAccountWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ClientAccounts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ClientAccounts.
+     */
+    skip?: number
+    distinct?: ClientAccountScalarFieldEnum | ClientAccountScalarFieldEnum[]
+  }
+
+  /**
+   * ClientAccount create
+   */
+  export type ClientAccountCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClientAccountInclude<ExtArgs> | null
+    /**
+     * The data needed to create a ClientAccount.
+     */
+    data: XOR<ClientAccountCreateInput, ClientAccountUncheckedCreateInput>
+  }
+
+  /**
+   * ClientAccount createMany
+   */
+  export type ClientAccountCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ClientAccounts.
+     */
+    data: ClientAccountCreateManyInput | ClientAccountCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ClientAccount createManyAndReturn
+   */
+  export type ClientAccountCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * The data used to create many ClientAccounts.
+     */
+    data: ClientAccountCreateManyInput | ClientAccountCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ClientAccount update
+   */
+  export type ClientAccountUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClientAccountInclude<ExtArgs> | null
+    /**
+     * The data needed to update a ClientAccount.
+     */
+    data: XOR<ClientAccountUpdateInput, ClientAccountUncheckedUpdateInput>
+    /**
+     * Choose, which ClientAccount to update.
+     */
+    where: ClientAccountWhereUniqueInput
+  }
+
+  /**
+   * ClientAccount updateMany
+   */
+  export type ClientAccountUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ClientAccounts.
+     */
+    data: XOR<ClientAccountUpdateManyMutationInput, ClientAccountUncheckedUpdateManyInput>
+    /**
+     * Filter which ClientAccounts to update
+     */
+    where?: ClientAccountWhereInput
+    /**
+     * Limit how many ClientAccounts to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * ClientAccount updateManyAndReturn
+   */
+  export type ClientAccountUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * The data used to update ClientAccounts.
+     */
+    data: XOR<ClientAccountUpdateManyMutationInput, ClientAccountUncheckedUpdateManyInput>
+    /**
+     * Filter which ClientAccounts to update
+     */
+    where?: ClientAccountWhereInput
+    /**
+     * Limit how many ClientAccounts to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * ClientAccount upsert
+   */
+  export type ClientAccountUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClientAccountInclude<ExtArgs> | null
+    /**
+     * The filter to search for the ClientAccount to update in case it exists.
+     */
+    where: ClientAccountWhereUniqueInput
+    /**
+     * In case the ClientAccount found by the `where` argument doesn't exist, create a new ClientAccount with this data.
+     */
+    create: XOR<ClientAccountCreateInput, ClientAccountUncheckedCreateInput>
+    /**
+     * In case the ClientAccount was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ClientAccountUpdateInput, ClientAccountUncheckedUpdateInput>
+  }
+
+  /**
+   * ClientAccount delete
+   */
+  export type ClientAccountDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClientAccountInclude<ExtArgs> | null
+    /**
+     * Filter which ClientAccount to delete.
+     */
+    where: ClientAccountWhereUniqueInput
+  }
+
+  /**
+   * ClientAccount deleteMany
+   */
+  export type ClientAccountDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ClientAccounts to delete
+     */
+    where?: ClientAccountWhereInput
+    /**
+     * Limit how many ClientAccounts to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * ClientAccount.vault
+   */
+  export type ClientAccount$vaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+    where?: VaultSecretWhereInput
+  }
+
+  /**
+   * ClientAccount without action
+   */
+  export type ClientAccountDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ClientAccount
+     */
+    select?: ClientAccountSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ClientAccount
+     */
+    omit?: ClientAccountOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ClientAccountInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model VaultSecret
+   */
+
+  export type AggregateVaultSecret = {
+    _count: VaultSecretCountAggregateOutputType | null
+    _avg: VaultSecretAvgAggregateOutputType | null
+    _sum: VaultSecretSumAggregateOutputType | null
+    _min: VaultSecretMinAggregateOutputType | null
+    _max: VaultSecretMaxAggregateOutputType | null
+  }
+
+  export type VaultSecretAvgAggregateOutputType = {
+    keyVersion: number | null
+  }
+
+  export type VaultSecretSumAggregateOutputType = {
+    keyVersion: number | null
+  }
+
+  export type VaultSecretMinAggregateOutputType = {
+    id: string | null
+    accountId: string | null
+    ciphertext: string | null
+    iv: string | null
+    tag: string | null
+    keyVersion: number | null
+    rotatedAt: Date | null
+    rotatedById: string | null
+    createdAt: Date | null
+  }
+
+  export type VaultSecretMaxAggregateOutputType = {
+    id: string | null
+    accountId: string | null
+    ciphertext: string | null
+    iv: string | null
+    tag: string | null
+    keyVersion: number | null
+    rotatedAt: Date | null
+    rotatedById: string | null
+    createdAt: Date | null
+  }
+
+  export type VaultSecretCountAggregateOutputType = {
+    id: number
+    accountId: number
+    ciphertext: number
+    iv: number
+    tag: number
+    keyVersion: number
+    rotatedAt: number
+    rotatedById: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type VaultSecretAvgAggregateInputType = {
+    keyVersion?: true
+  }
+
+  export type VaultSecretSumAggregateInputType = {
+    keyVersion?: true
+  }
+
+  export type VaultSecretMinAggregateInputType = {
+    id?: true
+    accountId?: true
+    ciphertext?: true
+    iv?: true
+    tag?: true
+    keyVersion?: true
+    rotatedAt?: true
+    rotatedById?: true
+    createdAt?: true
+  }
+
+  export type VaultSecretMaxAggregateInputType = {
+    id?: true
+    accountId?: true
+    ciphertext?: true
+    iv?: true
+    tag?: true
+    keyVersion?: true
+    rotatedAt?: true
+    rotatedById?: true
+    createdAt?: true
+  }
+
+  export type VaultSecretCountAggregateInputType = {
+    id?: true
+    accountId?: true
+    ciphertext?: true
+    iv?: true
+    tag?: true
+    keyVersion?: true
+    rotatedAt?: true
+    rotatedById?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type VaultSecretAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which VaultSecret to aggregate.
+     */
+    where?: VaultSecretWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of VaultSecrets to fetch.
+     */
+    orderBy?: VaultSecretOrderByWithRelationInput | VaultSecretOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: VaultSecretWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` VaultSecrets from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` VaultSecrets.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned VaultSecrets
+    **/
+    _count?: true | VaultSecretCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: VaultSecretAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: VaultSecretSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: VaultSecretMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: VaultSecretMaxAggregateInputType
+  }
+
+  export type GetVaultSecretAggregateType<T extends VaultSecretAggregateArgs> = {
+        [P in keyof T & keyof AggregateVaultSecret]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateVaultSecret[P]>
+      : GetScalarType<T[P], AggregateVaultSecret[P]>
+  }
+
+
+
+
+  export type VaultSecretGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: VaultSecretWhereInput
+    orderBy?: VaultSecretOrderByWithAggregationInput | VaultSecretOrderByWithAggregationInput[]
+    by: VaultSecretScalarFieldEnum[] | VaultSecretScalarFieldEnum
+    having?: VaultSecretScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: VaultSecretCountAggregateInputType | true
+    _avg?: VaultSecretAvgAggregateInputType
+    _sum?: VaultSecretSumAggregateInputType
+    _min?: VaultSecretMinAggregateInputType
+    _max?: VaultSecretMaxAggregateInputType
+  }
+
+  export type VaultSecretGroupByOutputType = {
+    id: string
+    accountId: string
+    ciphertext: string
+    iv: string
+    tag: string
+    keyVersion: number
+    rotatedAt: Date
+    rotatedById: string | null
+    createdAt: Date
+    _count: VaultSecretCountAggregateOutputType | null
+    _avg: VaultSecretAvgAggregateOutputType | null
+    _sum: VaultSecretSumAggregateOutputType | null
+    _min: VaultSecretMinAggregateOutputType | null
+    _max: VaultSecretMaxAggregateOutputType | null
+  }
+
+  type GetVaultSecretGroupByPayload<T extends VaultSecretGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<VaultSecretGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof VaultSecretGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], VaultSecretGroupByOutputType[P]>
+            : GetScalarType<T[P], VaultSecretGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type VaultSecretSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    accountId?: boolean
+    ciphertext?: boolean
+    iv?: boolean
+    tag?: boolean
+    keyVersion?: boolean
+    rotatedAt?: boolean
+    rotatedById?: boolean
+    createdAt?: boolean
+    account?: boolean | ClientAccountDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["vaultSecret"]>
+
+  export type VaultSecretSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    accountId?: boolean
+    ciphertext?: boolean
+    iv?: boolean
+    tag?: boolean
+    keyVersion?: boolean
+    rotatedAt?: boolean
+    rotatedById?: boolean
+    createdAt?: boolean
+    account?: boolean | ClientAccountDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["vaultSecret"]>
+
+  export type VaultSecretSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    accountId?: boolean
+    ciphertext?: boolean
+    iv?: boolean
+    tag?: boolean
+    keyVersion?: boolean
+    rotatedAt?: boolean
+    rotatedById?: boolean
+    createdAt?: boolean
+    account?: boolean | ClientAccountDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["vaultSecret"]>
+
+  export type VaultSecretSelectScalar = {
+    id?: boolean
+    accountId?: boolean
+    ciphertext?: boolean
+    iv?: boolean
+    tag?: boolean
+    keyVersion?: boolean
+    rotatedAt?: boolean
+    rotatedById?: boolean
+    createdAt?: boolean
+  }
+
+  export type VaultSecretOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "accountId" | "ciphertext" | "iv" | "tag" | "keyVersion" | "rotatedAt" | "rotatedById" | "createdAt", ExtArgs["result"]["vaultSecret"]>
+  export type VaultSecretInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    account?: boolean | ClientAccountDefaultArgs<ExtArgs>
+  }
+  export type VaultSecretIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    account?: boolean | ClientAccountDefaultArgs<ExtArgs>
+  }
+  export type VaultSecretIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    account?: boolean | ClientAccountDefaultArgs<ExtArgs>
+  }
+
+  export type $VaultSecretPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "VaultSecret"
+    objects: {
+      account: Prisma.$ClientAccountPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      accountId: string
+      ciphertext: string
+      iv: string
+      tag: string
+      keyVersion: number
+      rotatedAt: Date
+      rotatedById: string | null
+      createdAt: Date
+    }, ExtArgs["result"]["vaultSecret"]>
+    composites: {}
+  }
+
+  type VaultSecretGetPayload<S extends boolean | null | undefined | VaultSecretDefaultArgs> = $Result.GetResult<Prisma.$VaultSecretPayload, S>
+
+  type VaultSecretCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<VaultSecretFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: VaultSecretCountAggregateInputType | true
+    }
+
+  export interface VaultSecretDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['VaultSecret'], meta: { name: 'VaultSecret' } }
+    /**
+     * Find zero or one VaultSecret that matches the filter.
+     * @param {VaultSecretFindUniqueArgs} args - Arguments to find a VaultSecret
+     * @example
+     * // Get one VaultSecret
+     * const vaultSecret = await prisma.vaultSecret.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends VaultSecretFindUniqueArgs>(args: SelectSubset<T, VaultSecretFindUniqueArgs<ExtArgs>>): Prisma__VaultSecretClient<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one VaultSecret that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {VaultSecretFindUniqueOrThrowArgs} args - Arguments to find a VaultSecret
+     * @example
+     * // Get one VaultSecret
+     * const vaultSecret = await prisma.vaultSecret.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends VaultSecretFindUniqueOrThrowArgs>(args: SelectSubset<T, VaultSecretFindUniqueOrThrowArgs<ExtArgs>>): Prisma__VaultSecretClient<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first VaultSecret that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {VaultSecretFindFirstArgs} args - Arguments to find a VaultSecret
+     * @example
+     * // Get one VaultSecret
+     * const vaultSecret = await prisma.vaultSecret.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends VaultSecretFindFirstArgs>(args?: SelectSubset<T, VaultSecretFindFirstArgs<ExtArgs>>): Prisma__VaultSecretClient<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first VaultSecret that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {VaultSecretFindFirstOrThrowArgs} args - Arguments to find a VaultSecret
+     * @example
+     * // Get one VaultSecret
+     * const vaultSecret = await prisma.vaultSecret.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends VaultSecretFindFirstOrThrowArgs>(args?: SelectSubset<T, VaultSecretFindFirstOrThrowArgs<ExtArgs>>): Prisma__VaultSecretClient<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more VaultSecrets that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {VaultSecretFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all VaultSecrets
+     * const vaultSecrets = await prisma.vaultSecret.findMany()
+     * 
+     * // Get first 10 VaultSecrets
+     * const vaultSecrets = await prisma.vaultSecret.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const vaultSecretWithIdOnly = await prisma.vaultSecret.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends VaultSecretFindManyArgs>(args?: SelectSubset<T, VaultSecretFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a VaultSecret.
+     * @param {VaultSecretCreateArgs} args - Arguments to create a VaultSecret.
+     * @example
+     * // Create one VaultSecret
+     * const VaultSecret = await prisma.vaultSecret.create({
+     *   data: {
+     *     // ... data to create a VaultSecret
+     *   }
+     * })
+     * 
+     */
+    create<T extends VaultSecretCreateArgs>(args: SelectSubset<T, VaultSecretCreateArgs<ExtArgs>>): Prisma__VaultSecretClient<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many VaultSecrets.
+     * @param {VaultSecretCreateManyArgs} args - Arguments to create many VaultSecrets.
+     * @example
+     * // Create many VaultSecrets
+     * const vaultSecret = await prisma.vaultSecret.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends VaultSecretCreateManyArgs>(args?: SelectSubset<T, VaultSecretCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many VaultSecrets and returns the data saved in the database.
+     * @param {VaultSecretCreateManyAndReturnArgs} args - Arguments to create many VaultSecrets.
+     * @example
+     * // Create many VaultSecrets
+     * const vaultSecret = await prisma.vaultSecret.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many VaultSecrets and only return the `id`
+     * const vaultSecretWithIdOnly = await prisma.vaultSecret.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends VaultSecretCreateManyAndReturnArgs>(args?: SelectSubset<T, VaultSecretCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a VaultSecret.
+     * @param {VaultSecretDeleteArgs} args - Arguments to delete one VaultSecret.
+     * @example
+     * // Delete one VaultSecret
+     * const VaultSecret = await prisma.vaultSecret.delete({
+     *   where: {
+     *     // ... filter to delete one VaultSecret
+     *   }
+     * })
+     * 
+     */
+    delete<T extends VaultSecretDeleteArgs>(args: SelectSubset<T, VaultSecretDeleteArgs<ExtArgs>>): Prisma__VaultSecretClient<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one VaultSecret.
+     * @param {VaultSecretUpdateArgs} args - Arguments to update one VaultSecret.
+     * @example
+     * // Update one VaultSecret
+     * const vaultSecret = await prisma.vaultSecret.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends VaultSecretUpdateArgs>(args: SelectSubset<T, VaultSecretUpdateArgs<ExtArgs>>): Prisma__VaultSecretClient<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more VaultSecrets.
+     * @param {VaultSecretDeleteManyArgs} args - Arguments to filter VaultSecrets to delete.
+     * @example
+     * // Delete a few VaultSecrets
+     * const { count } = await prisma.vaultSecret.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends VaultSecretDeleteManyArgs>(args?: SelectSubset<T, VaultSecretDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more VaultSecrets.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {VaultSecretUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many VaultSecrets
+     * const vaultSecret = await prisma.vaultSecret.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends VaultSecretUpdateManyArgs>(args: SelectSubset<T, VaultSecretUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more VaultSecrets and returns the data updated in the database.
+     * @param {VaultSecretUpdateManyAndReturnArgs} args - Arguments to update many VaultSecrets.
+     * @example
+     * // Update many VaultSecrets
+     * const vaultSecret = await prisma.vaultSecret.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more VaultSecrets and only return the `id`
+     * const vaultSecretWithIdOnly = await prisma.vaultSecret.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends VaultSecretUpdateManyAndReturnArgs>(args: SelectSubset<T, VaultSecretUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one VaultSecret.
+     * @param {VaultSecretUpsertArgs} args - Arguments to update or create a VaultSecret.
+     * @example
+     * // Update or create a VaultSecret
+     * const vaultSecret = await prisma.vaultSecret.upsert({
+     *   create: {
+     *     // ... data to create a VaultSecret
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the VaultSecret we want to update
+     *   }
+     * })
+     */
+    upsert<T extends VaultSecretUpsertArgs>(args: SelectSubset<T, VaultSecretUpsertArgs<ExtArgs>>): Prisma__VaultSecretClient<$Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of VaultSecrets.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {VaultSecretCountArgs} args - Arguments to filter VaultSecrets to count.
+     * @example
+     * // Count the number of VaultSecrets
+     * const count = await prisma.vaultSecret.count({
+     *   where: {
+     *     // ... the filter for the VaultSecrets we want to count
+     *   }
+     * })
+    **/
+    count<T extends VaultSecretCountArgs>(
+      args?: Subset<T, VaultSecretCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], VaultSecretCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a VaultSecret.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {VaultSecretAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends VaultSecretAggregateArgs>(args: Subset<T, VaultSecretAggregateArgs>): Prisma.PrismaPromise<GetVaultSecretAggregateType<T>>
+
+    /**
+     * Group by VaultSecret.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {VaultSecretGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends VaultSecretGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: VaultSecretGroupByArgs['orderBy'] }
+        : { orderBy?: VaultSecretGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, VaultSecretGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetVaultSecretGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the VaultSecret model
+   */
+  readonly fields: VaultSecretFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for VaultSecret.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__VaultSecretClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    account<T extends ClientAccountDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ClientAccountDefaultArgs<ExtArgs>>): Prisma__ClientAccountClient<$Result.GetResult<Prisma.$ClientAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the VaultSecret model
+   */
+  interface VaultSecretFieldRefs {
+    readonly id: FieldRef<"VaultSecret", 'String'>
+    readonly accountId: FieldRef<"VaultSecret", 'String'>
+    readonly ciphertext: FieldRef<"VaultSecret", 'String'>
+    readonly iv: FieldRef<"VaultSecret", 'String'>
+    readonly tag: FieldRef<"VaultSecret", 'String'>
+    readonly keyVersion: FieldRef<"VaultSecret", 'Int'>
+    readonly rotatedAt: FieldRef<"VaultSecret", 'DateTime'>
+    readonly rotatedById: FieldRef<"VaultSecret", 'String'>
+    readonly createdAt: FieldRef<"VaultSecret", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * VaultSecret findUnique
+   */
+  export type VaultSecretFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+    /**
+     * Filter, which VaultSecret to fetch.
+     */
+    where: VaultSecretWhereUniqueInput
+  }
+
+  /**
+   * VaultSecret findUniqueOrThrow
+   */
+  export type VaultSecretFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+    /**
+     * Filter, which VaultSecret to fetch.
+     */
+    where: VaultSecretWhereUniqueInput
+  }
+
+  /**
+   * VaultSecret findFirst
+   */
+  export type VaultSecretFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+    /**
+     * Filter, which VaultSecret to fetch.
+     */
+    where?: VaultSecretWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of VaultSecrets to fetch.
+     */
+    orderBy?: VaultSecretOrderByWithRelationInput | VaultSecretOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for VaultSecrets.
+     */
+    cursor?: VaultSecretWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` VaultSecrets from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` VaultSecrets.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of VaultSecrets.
+     */
+    distinct?: VaultSecretScalarFieldEnum | VaultSecretScalarFieldEnum[]
+  }
+
+  /**
+   * VaultSecret findFirstOrThrow
+   */
+  export type VaultSecretFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+    /**
+     * Filter, which VaultSecret to fetch.
+     */
+    where?: VaultSecretWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of VaultSecrets to fetch.
+     */
+    orderBy?: VaultSecretOrderByWithRelationInput | VaultSecretOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for VaultSecrets.
+     */
+    cursor?: VaultSecretWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` VaultSecrets from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` VaultSecrets.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of VaultSecrets.
+     */
+    distinct?: VaultSecretScalarFieldEnum | VaultSecretScalarFieldEnum[]
+  }
+
+  /**
+   * VaultSecret findMany
+   */
+  export type VaultSecretFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+    /**
+     * Filter, which VaultSecrets to fetch.
+     */
+    where?: VaultSecretWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of VaultSecrets to fetch.
+     */
+    orderBy?: VaultSecretOrderByWithRelationInput | VaultSecretOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing VaultSecrets.
+     */
+    cursor?: VaultSecretWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` VaultSecrets from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` VaultSecrets.
+     */
+    skip?: number
+    distinct?: VaultSecretScalarFieldEnum | VaultSecretScalarFieldEnum[]
+  }
+
+  /**
+   * VaultSecret create
+   */
+  export type VaultSecretCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+    /**
+     * The data needed to create a VaultSecret.
+     */
+    data: XOR<VaultSecretCreateInput, VaultSecretUncheckedCreateInput>
+  }
+
+  /**
+   * VaultSecret createMany
+   */
+  export type VaultSecretCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many VaultSecrets.
+     */
+    data: VaultSecretCreateManyInput | VaultSecretCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * VaultSecret createManyAndReturn
+   */
+  export type VaultSecretCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * The data used to create many VaultSecrets.
+     */
+    data: VaultSecretCreateManyInput | VaultSecretCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * VaultSecret update
+   */
+  export type VaultSecretUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+    /**
+     * The data needed to update a VaultSecret.
+     */
+    data: XOR<VaultSecretUpdateInput, VaultSecretUncheckedUpdateInput>
+    /**
+     * Choose, which VaultSecret to update.
+     */
+    where: VaultSecretWhereUniqueInput
+  }
+
+  /**
+   * VaultSecret updateMany
+   */
+  export type VaultSecretUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update VaultSecrets.
+     */
+    data: XOR<VaultSecretUpdateManyMutationInput, VaultSecretUncheckedUpdateManyInput>
+    /**
+     * Filter which VaultSecrets to update
+     */
+    where?: VaultSecretWhereInput
+    /**
+     * Limit how many VaultSecrets to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * VaultSecret updateManyAndReturn
+   */
+  export type VaultSecretUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * The data used to update VaultSecrets.
+     */
+    data: XOR<VaultSecretUpdateManyMutationInput, VaultSecretUncheckedUpdateManyInput>
+    /**
+     * Filter which VaultSecrets to update
+     */
+    where?: VaultSecretWhereInput
+    /**
+     * Limit how many VaultSecrets to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * VaultSecret upsert
+   */
+  export type VaultSecretUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+    /**
+     * The filter to search for the VaultSecret to update in case it exists.
+     */
+    where: VaultSecretWhereUniqueInput
+    /**
+     * In case the VaultSecret found by the `where` argument doesn't exist, create a new VaultSecret with this data.
+     */
+    create: XOR<VaultSecretCreateInput, VaultSecretUncheckedCreateInput>
+    /**
+     * In case the VaultSecret was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<VaultSecretUpdateInput, VaultSecretUncheckedUpdateInput>
+  }
+
+  /**
+   * VaultSecret delete
+   */
+  export type VaultSecretDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+    /**
+     * Filter which VaultSecret to delete.
+     */
+    where: VaultSecretWhereUniqueInput
+  }
+
+  /**
+   * VaultSecret deleteMany
+   */
+  export type VaultSecretDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which VaultSecrets to delete
+     */
+    where?: VaultSecretWhereInput
+    /**
+     * Limit how many VaultSecrets to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * VaultSecret without action
+   */
+  export type VaultSecretDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the VaultSecret
+     */
+    select?: VaultSecretSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the VaultSecret
+     */
+    omit?: VaultSecretOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VaultSecretInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -92810,6 +107342,8 @@ export namespace Prisma {
     refundable: 'refundable',
     nonTransferable: 'nonTransferable',
     holdExpiration: 'holdExpiration',
+    ticketVatTreatment: 'ticketVatTreatment',
+    municipalTaxRate: 'municipalTaxRate',
     enableDynamic: 'enableDynamic',
     surgeThreshold: 'surgeThreshold',
     surgePriceMultiplier: 'surgePriceMultiplier',
@@ -92958,6 +107492,7 @@ export namespace Prisma {
     channel: 'channel',
     cashierId: 'cashierId',
     posOps: 'posOps',
+    chargeLines: 'chargeLines',
     clientSaleId: 'clientSaleId',
     expiresAt: 'expiresAt',
     completedAt: 'completedAt',
@@ -93323,6 +107858,8 @@ export namespace Prisma {
     status: 'status',
     method: 'method',
     referenceId: 'referenceId',
+    reserveAmount: 'reserveAmount',
+    reserveReleaseAt: 'reserveReleaseAt',
     processedAt: 'processedAt',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
@@ -93745,6 +108282,217 @@ export namespace Prisma {
   export type EventPromoterAccessScalarFieldEnum = (typeof EventPromoterAccessScalarFieldEnum)[keyof typeof EventPromoterAccessScalarFieldEnum]
 
 
+  export const ChargeRuleScalarFieldEnum: {
+    id: 'id',
+    concept: 'concept',
+    scope: 'scope',
+    organizationId: 'organizationId',
+    eventId: 'eventId',
+    offerId: 'offerId',
+    channel: 'channel',
+    paymentMethod: 'paymentMethod',
+    minInstallments: 'minInstallments',
+    label: 'label',
+    percent: 'percent',
+    fixedAmount: 'fixedAmount',
+    minAmount: 'minAmount',
+    maxAmount: 'maxAmount',
+    tiers: 'tiers',
+    perUnit: 'perUnit',
+    payer: 'payer',
+    absorbedByPromoter: 'absorbedByPromoter',
+    beneficiary: 'beneficiary',
+    rebatePercent: 'rebatePercent',
+    vatRate: 'vatRate',
+    refundable: 'refundable',
+    optional: 'optional',
+    enabled: 'enabled',
+    activeFrom: 'activeFrom',
+    activeTo: 'activeTo',
+    version: 'version',
+    createdBy: 'createdBy',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type ChargeRuleScalarFieldEnum = (typeof ChargeRuleScalarFieldEnum)[keyof typeof ChargeRuleScalarFieldEnum]
+
+
+  export const PromoterPayoutLineScalarFieldEnum: {
+    id: 'id',
+    payoutId: 'payoutId',
+    concept: 'concept',
+    label: 'label',
+    amount: 'amount',
+    vat: 'vat',
+    orderId: 'orderId',
+    createdAt: 'createdAt'
+  };
+
+  export type PromoterPayoutLineScalarFieldEnum = (typeof PromoterPayoutLineScalarFieldEnum)[keyof typeof PromoterPayoutLineScalarFieldEnum]
+
+
+  export const AutomationJobScalarFieldEnum: {
+    id: 'id',
+    name: 'name',
+    description: 'description',
+    intervalSeconds: 'intervalSeconds',
+    enabled: 'enabled',
+    lastRunAt: 'lastRunAt',
+    lastOkAt: 'lastOkAt',
+    lastErrorAt: 'lastErrorAt',
+    lastError: 'lastError',
+    lastProcessed: 'lastProcessed',
+    runs: 'runs',
+    failures: 'failures',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type AutomationJobScalarFieldEnum = (typeof AutomationJobScalarFieldEnum)[keyof typeof AutomationJobScalarFieldEnum]
+
+
+  export const AutomationRunScalarFieldEnum: {
+    id: 'id',
+    jobId: 'jobId',
+    startedAt: 'startedAt',
+    finishedAt: 'finishedAt',
+    status: 'status',
+    processed: 'processed',
+    message: 'message',
+    detail: 'detail'
+  };
+
+  export type AutomationRunScalarFieldEnum = (typeof AutomationRunScalarFieldEnum)[keyof typeof AutomationRunScalarFieldEnum]
+
+
+  export const NotificationOutboxScalarFieldEnum: {
+    id: 'id',
+    kind: 'kind',
+    dedupeKey: 'dedupeKey',
+    orderId: 'orderId',
+    organizationId: 'organizationId',
+    payload: 'payload',
+    attempts: 'attempts',
+    status: 'status',
+    nextAttemptAt: 'nextAttemptAt',
+    lastError: 'lastError',
+    sentAt: 'sentAt',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type NotificationOutboxScalarFieldEnum = (typeof NotificationOutboxScalarFieldEnum)[keyof typeof NotificationOutboxScalarFieldEnum]
+
+
+  export const EventRoomScalarFieldEnum: {
+    id: 'id',
+    eventId: 'eventId',
+    organizationId: 'organizationId',
+    createdById: 'createdById',
+    lastActivityAt: 'lastActivityAt',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type EventRoomScalarFieldEnum = (typeof EventRoomScalarFieldEnum)[keyof typeof EventRoomScalarFieldEnum]
+
+
+  export const RoomMemberScalarFieldEnum: {
+    id: 'id',
+    roomId: 'roomId',
+    userId: 'userId',
+    circle: 'circle',
+    canStartThreads: 'canStartThreads',
+    canReply: 'canReply',
+    canReplyTo: 'canReplyTo',
+    muted: 'muted',
+    active: 'active',
+    addedById: 'addedById',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type RoomMemberScalarFieldEnum = (typeof RoomMemberScalarFieldEnum)[keyof typeof RoomMemberScalarFieldEnum]
+
+
+  export const RoomThreadScalarFieldEnum: {
+    id: 'id',
+    roomId: 'roomId',
+    createdById: 'createdById',
+    creatorCircle: 'creatorCircle',
+    title: 'title',
+    topic: 'topic',
+    priority: 'priority',
+    status: 'status',
+    circles: 'circles',
+    private: 'private',
+    allowReplies: 'allowReplies',
+    assigneeId: 'assigneeId',
+    aiSummary: 'aiSummary',
+    summaryAt: 'summaryAt',
+    protocolKey: 'protocolKey',
+    protocolSteps: 'protocolSteps',
+    lastMessageAt: 'lastMessageAt',
+    lastAuthorCircle: 'lastAuthorCircle',
+    resolvedAt: 'resolvedAt',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type RoomThreadScalarFieldEnum = (typeof RoomThreadScalarFieldEnum)[keyof typeof RoomThreadScalarFieldEnum]
+
+
+  export const RoomMessageScalarFieldEnum: {
+    id: 'id',
+    threadId: 'threadId',
+    authorId: 'authorId',
+    authorCircle: 'authorCircle',
+    kind: 'kind',
+    body: 'body',
+    internal: 'internal',
+    createdAt: 'createdAt'
+  };
+
+  export type RoomMessageScalarFieldEnum = (typeof RoomMessageScalarFieldEnum)[keyof typeof RoomMessageScalarFieldEnum]
+
+
+  export const ClientAccountScalarFieldEnum: {
+    id: 'id',
+    organizationId: 'organizationId',
+    userId: 'userId',
+    kind: 'kind',
+    type: 'type',
+    label: 'label',
+    branch: 'branch',
+    username: 'username',
+    recoveryEmail: 'recoveryEmail',
+    managerUserId: 'managerUserId',
+    clientUserId: 'clientUserId',
+    createdById: 'createdById',
+    disabledAt: 'disabledAt',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type ClientAccountScalarFieldEnum = (typeof ClientAccountScalarFieldEnum)[keyof typeof ClientAccountScalarFieldEnum]
+
+
+  export const VaultSecretScalarFieldEnum: {
+    id: 'id',
+    accountId: 'accountId',
+    ciphertext: 'ciphertext',
+    iv: 'iv',
+    tag: 'tag',
+    keyVersion: 'keyVersion',
+    rotatedAt: 'rotatedAt',
+    rotatedById: 'rotatedById',
+    createdAt: 'createdAt'
+  };
+
+  export type VaultSecretScalarFieldEnum = (typeof VaultSecretScalarFieldEnum)[keyof typeof VaultSecretScalarFieldEnum]
+
+
   export const SortOrder: {
     asc: 'asc',
     desc: 'desc'
@@ -94040,6 +108788,20 @@ export namespace Prisma {
    * Reference to a field of type 'EventStatus[]'
    */
   export type ListEnumEventStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EventStatus[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'TicketVatTreatment'
+   */
+  export type EnumTicketVatTreatmentFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TicketVatTreatment'>
+    
+
+
+  /**
+   * Reference to a field of type 'TicketVatTreatment[]'
+   */
+  export type ListEnumTicketVatTreatmentFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TicketVatTreatment[]'>
     
 
 
@@ -94432,6 +109194,202 @@ export namespace Prisma {
    * Reference to a field of type 'PricingRecommendationStatus[]'
    */
   export type ListEnumPricingRecommendationStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PricingRecommendationStatus[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'ChargeConcept'
+   */
+  export type EnumChargeConceptFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChargeConcept'>
+    
+
+
+  /**
+   * Reference to a field of type 'ChargeConcept[]'
+   */
+  export type ListEnumChargeConceptFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChargeConcept[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'ChargeScope'
+   */
+  export type EnumChargeScopeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChargeScope'>
+    
+
+
+  /**
+   * Reference to a field of type 'ChargeScope[]'
+   */
+  export type ListEnumChargeScopeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChargeScope[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'ChargeUnit'
+   */
+  export type EnumChargeUnitFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChargeUnit'>
+    
+
+
+  /**
+   * Reference to a field of type 'ChargeUnit[]'
+   */
+  export type ListEnumChargeUnitFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChargeUnit[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'ChargePayer'
+   */
+  export type EnumChargePayerFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChargePayer'>
+    
+
+
+  /**
+   * Reference to a field of type 'ChargePayer[]'
+   */
+  export type ListEnumChargePayerFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChargePayer[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'ChargeBeneficiary'
+   */
+  export type EnumChargeBeneficiaryFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChargeBeneficiary'>
+    
+
+
+  /**
+   * Reference to a field of type 'ChargeBeneficiary[]'
+   */
+  export type ListEnumChargeBeneficiaryFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChargeBeneficiary[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'AutomationRunStatus'
+   */
+  export type EnumAutomationRunStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AutomationRunStatus'>
+    
+
+
+  /**
+   * Reference to a field of type 'AutomationRunStatus[]'
+   */
+  export type ListEnumAutomationRunStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AutomationRunStatus[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'NotificationOutboxStatus'
+   */
+  export type EnumNotificationOutboxStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'NotificationOutboxStatus'>
+    
+
+
+  /**
+   * Reference to a field of type 'NotificationOutboxStatus[]'
+   */
+  export type ListEnumNotificationOutboxStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'NotificationOutboxStatus[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'RoomCircle'
+   */
+  export type EnumRoomCircleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoomCircle'>
+    
+
+
+  /**
+   * Reference to a field of type 'RoomCircle[]'
+   */
+  export type ListEnumRoomCircleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoomCircle[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'RoomThreadTopic'
+   */
+  export type EnumRoomThreadTopicFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoomThreadTopic'>
+    
+
+
+  /**
+   * Reference to a field of type 'RoomThreadTopic[]'
+   */
+  export type ListEnumRoomThreadTopicFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoomThreadTopic[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'RoomThreadPriority'
+   */
+  export type EnumRoomThreadPriorityFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoomThreadPriority'>
+    
+
+
+  /**
+   * Reference to a field of type 'RoomThreadPriority[]'
+   */
+  export type ListEnumRoomThreadPriorityFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoomThreadPriority[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'RoomThreadStatus'
+   */
+  export type EnumRoomThreadStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoomThreadStatus'>
+    
+
+
+  /**
+   * Reference to a field of type 'RoomThreadStatus[]'
+   */
+  export type ListEnumRoomThreadStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoomThreadStatus[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'RoomMessageKind'
+   */
+  export type EnumRoomMessageKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoomMessageKind'>
+    
+
+
+  /**
+   * Reference to a field of type 'RoomMessageKind[]'
+   */
+  export type ListEnumRoomMessageKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RoomMessageKind[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'ClientAccountKind'
+   */
+  export type EnumClientAccountKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ClientAccountKind'>
+    
+
+
+  /**
+   * Reference to a field of type 'ClientAccountKind[]'
+   */
+  export type ListEnumClientAccountKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ClientAccountKind[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'ClientAccountType'
+   */
+  export type EnumClientAccountTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ClientAccountType'>
+    
+
+
+  /**
+   * Reference to a field of type 'ClientAccountType[]'
+   */
+  export type ListEnumClientAccountTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ClientAccountType[]'>
     
   /**
    * Deep Input Types
@@ -96111,6 +111069,8 @@ export namespace Prisma {
     refundable?: BoolFilter<"Event"> | boolean
     nonTransferable?: BoolFilter<"Event"> | boolean
     holdExpiration?: IntFilter<"Event"> | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFilter<"Event"> | $Enums.TicketVatTreatment
+    municipalTaxRate?: DecimalNullableFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFilter<"Event"> | boolean
     surgeThreshold?: FloatFilter<"Event"> | number
     surgePriceMultiplier?: FloatFilter<"Event"> | number
@@ -96179,6 +111139,8 @@ export namespace Prisma {
     refundable?: SortOrder
     nonTransferable?: SortOrder
     holdExpiration?: SortOrder
+    ticketVatTreatment?: SortOrder
+    municipalTaxRate?: SortOrderInput | SortOrder
     enableDynamic?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
@@ -96250,6 +111212,8 @@ export namespace Prisma {
     refundable?: BoolFilter<"Event"> | boolean
     nonTransferable?: BoolFilter<"Event"> | boolean
     holdExpiration?: IntFilter<"Event"> | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFilter<"Event"> | $Enums.TicketVatTreatment
+    municipalTaxRate?: DecimalNullableFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFilter<"Event"> | boolean
     surgeThreshold?: FloatFilter<"Event"> | number
     surgePriceMultiplier?: FloatFilter<"Event"> | number
@@ -96318,6 +111282,8 @@ export namespace Prisma {
     refundable?: SortOrder
     nonTransferable?: SortOrder
     holdExpiration?: SortOrder
+    ticketVatTreatment?: SortOrder
+    municipalTaxRate?: SortOrderInput | SortOrder
     enableDynamic?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
@@ -96374,6 +111340,8 @@ export namespace Prisma {
     refundable?: BoolWithAggregatesFilter<"Event"> | boolean
     nonTransferable?: BoolWithAggregatesFilter<"Event"> | boolean
     holdExpiration?: IntWithAggregatesFilter<"Event"> | number
+    ticketVatTreatment?: EnumTicketVatTreatmentWithAggregatesFilter<"Event"> | $Enums.TicketVatTreatment
+    municipalTaxRate?: DecimalNullableWithAggregatesFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolWithAggregatesFilter<"Event"> | boolean
     surgeThreshold?: FloatWithAggregatesFilter<"Event"> | number
     surgePriceMultiplier?: FloatWithAggregatesFilter<"Event"> | number
@@ -97013,6 +111981,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFilter<"Order"> | $Enums.SalesChannel
     cashierId?: StringNullableFilter<"Order"> | string | null
     posOps?: JsonNullableFilter<"Order">
+    chargeLines?: JsonNullableFilter<"Order">
     clientSaleId?: StringNullableFilter<"Order"> | string | null
     expiresAt?: DateTimeFilter<"Order"> | Date | string
     completedAt?: DateTimeNullableFilter<"Order"> | Date | string | null
@@ -97057,6 +112026,7 @@ export namespace Prisma {
     channel?: SortOrder
     cashierId?: SortOrderInput | SortOrder
     posOps?: SortOrderInput | SortOrder
+    chargeLines?: SortOrderInput | SortOrder
     clientSaleId?: SortOrderInput | SortOrder
     expiresAt?: SortOrder
     completedAt?: SortOrderInput | SortOrder
@@ -97105,6 +112075,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFilter<"Order"> | $Enums.SalesChannel
     cashierId?: StringNullableFilter<"Order"> | string | null
     posOps?: JsonNullableFilter<"Order">
+    chargeLines?: JsonNullableFilter<"Order">
     clientSaleId?: StringNullableFilter<"Order"> | string | null
     expiresAt?: DateTimeFilter<"Order"> | Date | string
     completedAt?: DateTimeNullableFilter<"Order"> | Date | string | null
@@ -97149,6 +112120,7 @@ export namespace Prisma {
     channel?: SortOrder
     cashierId?: SortOrderInput | SortOrder
     posOps?: SortOrderInput | SortOrder
+    chargeLines?: SortOrderInput | SortOrder
     clientSaleId?: SortOrderInput | SortOrder
     expiresAt?: SortOrder
     completedAt?: SortOrderInput | SortOrder
@@ -97192,6 +112164,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelWithAggregatesFilter<"Order"> | $Enums.SalesChannel
     cashierId?: StringNullableWithAggregatesFilter<"Order"> | string | null
     posOps?: JsonNullableWithAggregatesFilter<"Order">
+    chargeLines?: JsonNullableWithAggregatesFilter<"Order">
     clientSaleId?: StringNullableWithAggregatesFilter<"Order"> | string | null
     expiresAt?: DateTimeWithAggregatesFilter<"Order"> | Date | string
     completedAt?: DateTimeNullableWithAggregatesFilter<"Order"> | Date | string | null
@@ -99029,10 +114002,13 @@ export namespace Prisma {
     status?: EnumPayoutStatusFilter<"PromoterPayout"> | $Enums.PayoutStatus
     method?: EnumPaymentMethodFilter<"PromoterPayout"> | $Enums.PaymentMethod
     referenceId?: StringNullableFilter<"PromoterPayout"> | string | null
+    reserveAmount?: DecimalNullableFilter<"PromoterPayout"> | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: DateTimeNullableFilter<"PromoterPayout"> | Date | string | null
     processedAt?: DateTimeNullableFilter<"PromoterPayout"> | Date | string | null
     createdAt?: DateTimeFilter<"PromoterPayout"> | Date | string
     updatedAt?: DateTimeFilter<"PromoterPayout"> | Date | string
     organization?: XOR<OrganizationScalarRelationFilter, OrganizationWhereInput>
+    lines?: PromoterPayoutLineListRelationFilter
   }
 
   export type PromoterPayoutOrderByWithRelationInput = {
@@ -99047,10 +114023,13 @@ export namespace Prisma {
     status?: SortOrder
     method?: SortOrder
     referenceId?: SortOrderInput | SortOrder
+    reserveAmount?: SortOrderInput | SortOrder
+    reserveReleaseAt?: SortOrderInput | SortOrder
     processedAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     organization?: OrganizationOrderByWithRelationInput
+    lines?: PromoterPayoutLineOrderByRelationAggregateInput
   }
 
   export type PromoterPayoutWhereUniqueInput = Prisma.AtLeast<{
@@ -99068,10 +114047,13 @@ export namespace Prisma {
     status?: EnumPayoutStatusFilter<"PromoterPayout"> | $Enums.PayoutStatus
     method?: EnumPaymentMethodFilter<"PromoterPayout"> | $Enums.PaymentMethod
     referenceId?: StringNullableFilter<"PromoterPayout"> | string | null
+    reserveAmount?: DecimalNullableFilter<"PromoterPayout"> | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: DateTimeNullableFilter<"PromoterPayout"> | Date | string | null
     processedAt?: DateTimeNullableFilter<"PromoterPayout"> | Date | string | null
     createdAt?: DateTimeFilter<"PromoterPayout"> | Date | string
     updatedAt?: DateTimeFilter<"PromoterPayout"> | Date | string
     organization?: XOR<OrganizationScalarRelationFilter, OrganizationWhereInput>
+    lines?: PromoterPayoutLineListRelationFilter
   }, "id">
 
   export type PromoterPayoutOrderByWithAggregationInput = {
@@ -99086,6 +114068,8 @@ export namespace Prisma {
     status?: SortOrder
     method?: SortOrder
     referenceId?: SortOrderInput | SortOrder
+    reserveAmount?: SortOrderInput | SortOrder
+    reserveReleaseAt?: SortOrderInput | SortOrder
     processedAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -99111,6 +114095,8 @@ export namespace Prisma {
     status?: EnumPayoutStatusWithAggregatesFilter<"PromoterPayout"> | $Enums.PayoutStatus
     method?: EnumPaymentMethodWithAggregatesFilter<"PromoterPayout"> | $Enums.PaymentMethod
     referenceId?: StringNullableWithAggregatesFilter<"PromoterPayout"> | string | null
+    reserveAmount?: DecimalNullableWithAggregatesFilter<"PromoterPayout"> | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: DateTimeNullableWithAggregatesFilter<"PromoterPayout"> | Date | string | null
     processedAt?: DateTimeNullableWithAggregatesFilter<"PromoterPayout"> | Date | string | null
     createdAt?: DateTimeWithAggregatesFilter<"PromoterPayout"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"PromoterPayout"> | Date | string
@@ -101280,6 +116266,1074 @@ export namespace Prisma {
     revokedAt?: DateTimeNullableWithAggregatesFilter<"EventPromoterAccess"> | Date | string | null
   }
 
+  export type ChargeRuleWhereInput = {
+    AND?: ChargeRuleWhereInput | ChargeRuleWhereInput[]
+    OR?: ChargeRuleWhereInput[]
+    NOT?: ChargeRuleWhereInput | ChargeRuleWhereInput[]
+    id?: StringFilter<"ChargeRule"> | string
+    concept?: EnumChargeConceptFilter<"ChargeRule"> | $Enums.ChargeConcept
+    scope?: EnumChargeScopeFilter<"ChargeRule"> | $Enums.ChargeScope
+    organizationId?: StringNullableFilter<"ChargeRule"> | string | null
+    eventId?: StringNullableFilter<"ChargeRule"> | string | null
+    offerId?: StringNullableFilter<"ChargeRule"> | string | null
+    channel?: EnumSalesChannelNullableFilter<"ChargeRule"> | $Enums.SalesChannel | null
+    paymentMethod?: EnumPaymentMethodNullableFilter<"ChargeRule"> | $Enums.PaymentMethod | null
+    minInstallments?: IntNullableFilter<"ChargeRule"> | number | null
+    label?: StringNullableFilter<"ChargeRule"> | string | null
+    percent?: DecimalFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string
+    fixedAmount?: DecimalFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string
+    minAmount?: DecimalNullableFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string | null
+    maxAmount?: DecimalNullableFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string | null
+    tiers?: JsonNullableFilter<"ChargeRule">
+    perUnit?: EnumChargeUnitFilter<"ChargeRule"> | $Enums.ChargeUnit
+    payer?: EnumChargePayerFilter<"ChargeRule"> | $Enums.ChargePayer
+    absorbedByPromoter?: BoolFilter<"ChargeRule"> | boolean
+    beneficiary?: EnumChargeBeneficiaryFilter<"ChargeRule"> | $Enums.ChargeBeneficiary
+    rebatePercent?: DecimalNullableFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string | null
+    vatRate?: DecimalFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string
+    refundable?: BoolFilter<"ChargeRule"> | boolean
+    optional?: BoolFilter<"ChargeRule"> | boolean
+    enabled?: BoolFilter<"ChargeRule"> | boolean
+    activeFrom?: DateTimeNullableFilter<"ChargeRule"> | Date | string | null
+    activeTo?: DateTimeNullableFilter<"ChargeRule"> | Date | string | null
+    version?: IntFilter<"ChargeRule"> | number
+    createdBy?: StringNullableFilter<"ChargeRule"> | string | null
+    createdAt?: DateTimeFilter<"ChargeRule"> | Date | string
+    updatedAt?: DateTimeFilter<"ChargeRule"> | Date | string
+  }
+
+  export type ChargeRuleOrderByWithRelationInput = {
+    id?: SortOrder
+    concept?: SortOrder
+    scope?: SortOrder
+    organizationId?: SortOrderInput | SortOrder
+    eventId?: SortOrderInput | SortOrder
+    offerId?: SortOrderInput | SortOrder
+    channel?: SortOrderInput | SortOrder
+    paymentMethod?: SortOrderInput | SortOrder
+    minInstallments?: SortOrderInput | SortOrder
+    label?: SortOrderInput | SortOrder
+    percent?: SortOrder
+    fixedAmount?: SortOrder
+    minAmount?: SortOrderInput | SortOrder
+    maxAmount?: SortOrderInput | SortOrder
+    tiers?: SortOrderInput | SortOrder
+    perUnit?: SortOrder
+    payer?: SortOrder
+    absorbedByPromoter?: SortOrder
+    beneficiary?: SortOrder
+    rebatePercent?: SortOrderInput | SortOrder
+    vatRate?: SortOrder
+    refundable?: SortOrder
+    optional?: SortOrder
+    enabled?: SortOrder
+    activeFrom?: SortOrderInput | SortOrder
+    activeTo?: SortOrderInput | SortOrder
+    version?: SortOrder
+    createdBy?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ChargeRuleWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: ChargeRuleWhereInput | ChargeRuleWhereInput[]
+    OR?: ChargeRuleWhereInput[]
+    NOT?: ChargeRuleWhereInput | ChargeRuleWhereInput[]
+    concept?: EnumChargeConceptFilter<"ChargeRule"> | $Enums.ChargeConcept
+    scope?: EnumChargeScopeFilter<"ChargeRule"> | $Enums.ChargeScope
+    organizationId?: StringNullableFilter<"ChargeRule"> | string | null
+    eventId?: StringNullableFilter<"ChargeRule"> | string | null
+    offerId?: StringNullableFilter<"ChargeRule"> | string | null
+    channel?: EnumSalesChannelNullableFilter<"ChargeRule"> | $Enums.SalesChannel | null
+    paymentMethod?: EnumPaymentMethodNullableFilter<"ChargeRule"> | $Enums.PaymentMethod | null
+    minInstallments?: IntNullableFilter<"ChargeRule"> | number | null
+    label?: StringNullableFilter<"ChargeRule"> | string | null
+    percent?: DecimalFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string
+    fixedAmount?: DecimalFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string
+    minAmount?: DecimalNullableFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string | null
+    maxAmount?: DecimalNullableFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string | null
+    tiers?: JsonNullableFilter<"ChargeRule">
+    perUnit?: EnumChargeUnitFilter<"ChargeRule"> | $Enums.ChargeUnit
+    payer?: EnumChargePayerFilter<"ChargeRule"> | $Enums.ChargePayer
+    absorbedByPromoter?: BoolFilter<"ChargeRule"> | boolean
+    beneficiary?: EnumChargeBeneficiaryFilter<"ChargeRule"> | $Enums.ChargeBeneficiary
+    rebatePercent?: DecimalNullableFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string | null
+    vatRate?: DecimalFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string
+    refundable?: BoolFilter<"ChargeRule"> | boolean
+    optional?: BoolFilter<"ChargeRule"> | boolean
+    enabled?: BoolFilter<"ChargeRule"> | boolean
+    activeFrom?: DateTimeNullableFilter<"ChargeRule"> | Date | string | null
+    activeTo?: DateTimeNullableFilter<"ChargeRule"> | Date | string | null
+    version?: IntFilter<"ChargeRule"> | number
+    createdBy?: StringNullableFilter<"ChargeRule"> | string | null
+    createdAt?: DateTimeFilter<"ChargeRule"> | Date | string
+    updatedAt?: DateTimeFilter<"ChargeRule"> | Date | string
+  }, "id">
+
+  export type ChargeRuleOrderByWithAggregationInput = {
+    id?: SortOrder
+    concept?: SortOrder
+    scope?: SortOrder
+    organizationId?: SortOrderInput | SortOrder
+    eventId?: SortOrderInput | SortOrder
+    offerId?: SortOrderInput | SortOrder
+    channel?: SortOrderInput | SortOrder
+    paymentMethod?: SortOrderInput | SortOrder
+    minInstallments?: SortOrderInput | SortOrder
+    label?: SortOrderInput | SortOrder
+    percent?: SortOrder
+    fixedAmount?: SortOrder
+    minAmount?: SortOrderInput | SortOrder
+    maxAmount?: SortOrderInput | SortOrder
+    tiers?: SortOrderInput | SortOrder
+    perUnit?: SortOrder
+    payer?: SortOrder
+    absorbedByPromoter?: SortOrder
+    beneficiary?: SortOrder
+    rebatePercent?: SortOrderInput | SortOrder
+    vatRate?: SortOrder
+    refundable?: SortOrder
+    optional?: SortOrder
+    enabled?: SortOrder
+    activeFrom?: SortOrderInput | SortOrder
+    activeTo?: SortOrderInput | SortOrder
+    version?: SortOrder
+    createdBy?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: ChargeRuleCountOrderByAggregateInput
+    _avg?: ChargeRuleAvgOrderByAggregateInput
+    _max?: ChargeRuleMaxOrderByAggregateInput
+    _min?: ChargeRuleMinOrderByAggregateInput
+    _sum?: ChargeRuleSumOrderByAggregateInput
+  }
+
+  export type ChargeRuleScalarWhereWithAggregatesInput = {
+    AND?: ChargeRuleScalarWhereWithAggregatesInput | ChargeRuleScalarWhereWithAggregatesInput[]
+    OR?: ChargeRuleScalarWhereWithAggregatesInput[]
+    NOT?: ChargeRuleScalarWhereWithAggregatesInput | ChargeRuleScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ChargeRule"> | string
+    concept?: EnumChargeConceptWithAggregatesFilter<"ChargeRule"> | $Enums.ChargeConcept
+    scope?: EnumChargeScopeWithAggregatesFilter<"ChargeRule"> | $Enums.ChargeScope
+    organizationId?: StringNullableWithAggregatesFilter<"ChargeRule"> | string | null
+    eventId?: StringNullableWithAggregatesFilter<"ChargeRule"> | string | null
+    offerId?: StringNullableWithAggregatesFilter<"ChargeRule"> | string | null
+    channel?: EnumSalesChannelNullableWithAggregatesFilter<"ChargeRule"> | $Enums.SalesChannel | null
+    paymentMethod?: EnumPaymentMethodNullableWithAggregatesFilter<"ChargeRule"> | $Enums.PaymentMethod | null
+    minInstallments?: IntNullableWithAggregatesFilter<"ChargeRule"> | number | null
+    label?: StringNullableWithAggregatesFilter<"ChargeRule"> | string | null
+    percent?: DecimalWithAggregatesFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string
+    fixedAmount?: DecimalWithAggregatesFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string
+    minAmount?: DecimalNullableWithAggregatesFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string | null
+    maxAmount?: DecimalNullableWithAggregatesFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string | null
+    tiers?: JsonNullableWithAggregatesFilter<"ChargeRule">
+    perUnit?: EnumChargeUnitWithAggregatesFilter<"ChargeRule"> | $Enums.ChargeUnit
+    payer?: EnumChargePayerWithAggregatesFilter<"ChargeRule"> | $Enums.ChargePayer
+    absorbedByPromoter?: BoolWithAggregatesFilter<"ChargeRule"> | boolean
+    beneficiary?: EnumChargeBeneficiaryWithAggregatesFilter<"ChargeRule"> | $Enums.ChargeBeneficiary
+    rebatePercent?: DecimalNullableWithAggregatesFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string | null
+    vatRate?: DecimalWithAggregatesFilter<"ChargeRule"> | Decimal | DecimalJsLike | number | string
+    refundable?: BoolWithAggregatesFilter<"ChargeRule"> | boolean
+    optional?: BoolWithAggregatesFilter<"ChargeRule"> | boolean
+    enabled?: BoolWithAggregatesFilter<"ChargeRule"> | boolean
+    activeFrom?: DateTimeNullableWithAggregatesFilter<"ChargeRule"> | Date | string | null
+    activeTo?: DateTimeNullableWithAggregatesFilter<"ChargeRule"> | Date | string | null
+    version?: IntWithAggregatesFilter<"ChargeRule"> | number
+    createdBy?: StringNullableWithAggregatesFilter<"ChargeRule"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"ChargeRule"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"ChargeRule"> | Date | string
+  }
+
+  export type PromoterPayoutLineWhereInput = {
+    AND?: PromoterPayoutLineWhereInput | PromoterPayoutLineWhereInput[]
+    OR?: PromoterPayoutLineWhereInput[]
+    NOT?: PromoterPayoutLineWhereInput | PromoterPayoutLineWhereInput[]
+    id?: StringFilter<"PromoterPayoutLine"> | string
+    payoutId?: StringFilter<"PromoterPayoutLine"> | string
+    concept?: StringFilter<"PromoterPayoutLine"> | string
+    label?: StringFilter<"PromoterPayoutLine"> | string
+    amount?: DecimalFilter<"PromoterPayoutLine"> | Decimal | DecimalJsLike | number | string
+    vat?: DecimalFilter<"PromoterPayoutLine"> | Decimal | DecimalJsLike | number | string
+    orderId?: StringNullableFilter<"PromoterPayoutLine"> | string | null
+    createdAt?: DateTimeFilter<"PromoterPayoutLine"> | Date | string
+    payout?: XOR<PromoterPayoutScalarRelationFilter, PromoterPayoutWhereInput>
+  }
+
+  export type PromoterPayoutLineOrderByWithRelationInput = {
+    id?: SortOrder
+    payoutId?: SortOrder
+    concept?: SortOrder
+    label?: SortOrder
+    amount?: SortOrder
+    vat?: SortOrder
+    orderId?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    payout?: PromoterPayoutOrderByWithRelationInput
+  }
+
+  export type PromoterPayoutLineWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: PromoterPayoutLineWhereInput | PromoterPayoutLineWhereInput[]
+    OR?: PromoterPayoutLineWhereInput[]
+    NOT?: PromoterPayoutLineWhereInput | PromoterPayoutLineWhereInput[]
+    payoutId?: StringFilter<"PromoterPayoutLine"> | string
+    concept?: StringFilter<"PromoterPayoutLine"> | string
+    label?: StringFilter<"PromoterPayoutLine"> | string
+    amount?: DecimalFilter<"PromoterPayoutLine"> | Decimal | DecimalJsLike | number | string
+    vat?: DecimalFilter<"PromoterPayoutLine"> | Decimal | DecimalJsLike | number | string
+    orderId?: StringNullableFilter<"PromoterPayoutLine"> | string | null
+    createdAt?: DateTimeFilter<"PromoterPayoutLine"> | Date | string
+    payout?: XOR<PromoterPayoutScalarRelationFilter, PromoterPayoutWhereInput>
+  }, "id">
+
+  export type PromoterPayoutLineOrderByWithAggregationInput = {
+    id?: SortOrder
+    payoutId?: SortOrder
+    concept?: SortOrder
+    label?: SortOrder
+    amount?: SortOrder
+    vat?: SortOrder
+    orderId?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: PromoterPayoutLineCountOrderByAggregateInput
+    _avg?: PromoterPayoutLineAvgOrderByAggregateInput
+    _max?: PromoterPayoutLineMaxOrderByAggregateInput
+    _min?: PromoterPayoutLineMinOrderByAggregateInput
+    _sum?: PromoterPayoutLineSumOrderByAggregateInput
+  }
+
+  export type PromoterPayoutLineScalarWhereWithAggregatesInput = {
+    AND?: PromoterPayoutLineScalarWhereWithAggregatesInput | PromoterPayoutLineScalarWhereWithAggregatesInput[]
+    OR?: PromoterPayoutLineScalarWhereWithAggregatesInput[]
+    NOT?: PromoterPayoutLineScalarWhereWithAggregatesInput | PromoterPayoutLineScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"PromoterPayoutLine"> | string
+    payoutId?: StringWithAggregatesFilter<"PromoterPayoutLine"> | string
+    concept?: StringWithAggregatesFilter<"PromoterPayoutLine"> | string
+    label?: StringWithAggregatesFilter<"PromoterPayoutLine"> | string
+    amount?: DecimalWithAggregatesFilter<"PromoterPayoutLine"> | Decimal | DecimalJsLike | number | string
+    vat?: DecimalWithAggregatesFilter<"PromoterPayoutLine"> | Decimal | DecimalJsLike | number | string
+    orderId?: StringNullableWithAggregatesFilter<"PromoterPayoutLine"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"PromoterPayoutLine"> | Date | string
+  }
+
+  export type AutomationJobWhereInput = {
+    AND?: AutomationJobWhereInput | AutomationJobWhereInput[]
+    OR?: AutomationJobWhereInput[]
+    NOT?: AutomationJobWhereInput | AutomationJobWhereInput[]
+    id?: StringFilter<"AutomationJob"> | string
+    name?: StringFilter<"AutomationJob"> | string
+    description?: StringFilter<"AutomationJob"> | string
+    intervalSeconds?: IntFilter<"AutomationJob"> | number
+    enabled?: BoolFilter<"AutomationJob"> | boolean
+    lastRunAt?: DateTimeNullableFilter<"AutomationJob"> | Date | string | null
+    lastOkAt?: DateTimeNullableFilter<"AutomationJob"> | Date | string | null
+    lastErrorAt?: DateTimeNullableFilter<"AutomationJob"> | Date | string | null
+    lastError?: StringNullableFilter<"AutomationJob"> | string | null
+    lastProcessed?: IntFilter<"AutomationJob"> | number
+    runs?: IntFilter<"AutomationJob"> | number
+    failures?: IntFilter<"AutomationJob"> | number
+    createdAt?: DateTimeFilter<"AutomationJob"> | Date | string
+    updatedAt?: DateTimeFilter<"AutomationJob"> | Date | string
+    runLog?: AutomationRunListRelationFilter
+  }
+
+  export type AutomationJobOrderByWithRelationInput = {
+    id?: SortOrder
+    name?: SortOrder
+    description?: SortOrder
+    intervalSeconds?: SortOrder
+    enabled?: SortOrder
+    lastRunAt?: SortOrderInput | SortOrder
+    lastOkAt?: SortOrderInput | SortOrder
+    lastErrorAt?: SortOrderInput | SortOrder
+    lastError?: SortOrderInput | SortOrder
+    lastProcessed?: SortOrder
+    runs?: SortOrder
+    failures?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    runLog?: AutomationRunOrderByRelationAggregateInput
+  }
+
+  export type AutomationJobWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    name?: string
+    AND?: AutomationJobWhereInput | AutomationJobWhereInput[]
+    OR?: AutomationJobWhereInput[]
+    NOT?: AutomationJobWhereInput | AutomationJobWhereInput[]
+    description?: StringFilter<"AutomationJob"> | string
+    intervalSeconds?: IntFilter<"AutomationJob"> | number
+    enabled?: BoolFilter<"AutomationJob"> | boolean
+    lastRunAt?: DateTimeNullableFilter<"AutomationJob"> | Date | string | null
+    lastOkAt?: DateTimeNullableFilter<"AutomationJob"> | Date | string | null
+    lastErrorAt?: DateTimeNullableFilter<"AutomationJob"> | Date | string | null
+    lastError?: StringNullableFilter<"AutomationJob"> | string | null
+    lastProcessed?: IntFilter<"AutomationJob"> | number
+    runs?: IntFilter<"AutomationJob"> | number
+    failures?: IntFilter<"AutomationJob"> | number
+    createdAt?: DateTimeFilter<"AutomationJob"> | Date | string
+    updatedAt?: DateTimeFilter<"AutomationJob"> | Date | string
+    runLog?: AutomationRunListRelationFilter
+  }, "id" | "name">
+
+  export type AutomationJobOrderByWithAggregationInput = {
+    id?: SortOrder
+    name?: SortOrder
+    description?: SortOrder
+    intervalSeconds?: SortOrder
+    enabled?: SortOrder
+    lastRunAt?: SortOrderInput | SortOrder
+    lastOkAt?: SortOrderInput | SortOrder
+    lastErrorAt?: SortOrderInput | SortOrder
+    lastError?: SortOrderInput | SortOrder
+    lastProcessed?: SortOrder
+    runs?: SortOrder
+    failures?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: AutomationJobCountOrderByAggregateInput
+    _avg?: AutomationJobAvgOrderByAggregateInput
+    _max?: AutomationJobMaxOrderByAggregateInput
+    _min?: AutomationJobMinOrderByAggregateInput
+    _sum?: AutomationJobSumOrderByAggregateInput
+  }
+
+  export type AutomationJobScalarWhereWithAggregatesInput = {
+    AND?: AutomationJobScalarWhereWithAggregatesInput | AutomationJobScalarWhereWithAggregatesInput[]
+    OR?: AutomationJobScalarWhereWithAggregatesInput[]
+    NOT?: AutomationJobScalarWhereWithAggregatesInput | AutomationJobScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"AutomationJob"> | string
+    name?: StringWithAggregatesFilter<"AutomationJob"> | string
+    description?: StringWithAggregatesFilter<"AutomationJob"> | string
+    intervalSeconds?: IntWithAggregatesFilter<"AutomationJob"> | number
+    enabled?: BoolWithAggregatesFilter<"AutomationJob"> | boolean
+    lastRunAt?: DateTimeNullableWithAggregatesFilter<"AutomationJob"> | Date | string | null
+    lastOkAt?: DateTimeNullableWithAggregatesFilter<"AutomationJob"> | Date | string | null
+    lastErrorAt?: DateTimeNullableWithAggregatesFilter<"AutomationJob"> | Date | string | null
+    lastError?: StringNullableWithAggregatesFilter<"AutomationJob"> | string | null
+    lastProcessed?: IntWithAggregatesFilter<"AutomationJob"> | number
+    runs?: IntWithAggregatesFilter<"AutomationJob"> | number
+    failures?: IntWithAggregatesFilter<"AutomationJob"> | number
+    createdAt?: DateTimeWithAggregatesFilter<"AutomationJob"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"AutomationJob"> | Date | string
+  }
+
+  export type AutomationRunWhereInput = {
+    AND?: AutomationRunWhereInput | AutomationRunWhereInput[]
+    OR?: AutomationRunWhereInput[]
+    NOT?: AutomationRunWhereInput | AutomationRunWhereInput[]
+    id?: StringFilter<"AutomationRun"> | string
+    jobId?: StringFilter<"AutomationRun"> | string
+    startedAt?: DateTimeFilter<"AutomationRun"> | Date | string
+    finishedAt?: DateTimeFilter<"AutomationRun"> | Date | string
+    status?: EnumAutomationRunStatusFilter<"AutomationRun"> | $Enums.AutomationRunStatus
+    processed?: IntFilter<"AutomationRun"> | number
+    message?: StringNullableFilter<"AutomationRun"> | string | null
+    detail?: JsonNullableFilter<"AutomationRun">
+    job?: XOR<AutomationJobScalarRelationFilter, AutomationJobWhereInput>
+  }
+
+  export type AutomationRunOrderByWithRelationInput = {
+    id?: SortOrder
+    jobId?: SortOrder
+    startedAt?: SortOrder
+    finishedAt?: SortOrder
+    status?: SortOrder
+    processed?: SortOrder
+    message?: SortOrderInput | SortOrder
+    detail?: SortOrderInput | SortOrder
+    job?: AutomationJobOrderByWithRelationInput
+  }
+
+  export type AutomationRunWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: AutomationRunWhereInput | AutomationRunWhereInput[]
+    OR?: AutomationRunWhereInput[]
+    NOT?: AutomationRunWhereInput | AutomationRunWhereInput[]
+    jobId?: StringFilter<"AutomationRun"> | string
+    startedAt?: DateTimeFilter<"AutomationRun"> | Date | string
+    finishedAt?: DateTimeFilter<"AutomationRun"> | Date | string
+    status?: EnumAutomationRunStatusFilter<"AutomationRun"> | $Enums.AutomationRunStatus
+    processed?: IntFilter<"AutomationRun"> | number
+    message?: StringNullableFilter<"AutomationRun"> | string | null
+    detail?: JsonNullableFilter<"AutomationRun">
+    job?: XOR<AutomationJobScalarRelationFilter, AutomationJobWhereInput>
+  }, "id">
+
+  export type AutomationRunOrderByWithAggregationInput = {
+    id?: SortOrder
+    jobId?: SortOrder
+    startedAt?: SortOrder
+    finishedAt?: SortOrder
+    status?: SortOrder
+    processed?: SortOrder
+    message?: SortOrderInput | SortOrder
+    detail?: SortOrderInput | SortOrder
+    _count?: AutomationRunCountOrderByAggregateInput
+    _avg?: AutomationRunAvgOrderByAggregateInput
+    _max?: AutomationRunMaxOrderByAggregateInput
+    _min?: AutomationRunMinOrderByAggregateInput
+    _sum?: AutomationRunSumOrderByAggregateInput
+  }
+
+  export type AutomationRunScalarWhereWithAggregatesInput = {
+    AND?: AutomationRunScalarWhereWithAggregatesInput | AutomationRunScalarWhereWithAggregatesInput[]
+    OR?: AutomationRunScalarWhereWithAggregatesInput[]
+    NOT?: AutomationRunScalarWhereWithAggregatesInput | AutomationRunScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"AutomationRun"> | string
+    jobId?: StringWithAggregatesFilter<"AutomationRun"> | string
+    startedAt?: DateTimeWithAggregatesFilter<"AutomationRun"> | Date | string
+    finishedAt?: DateTimeWithAggregatesFilter<"AutomationRun"> | Date | string
+    status?: EnumAutomationRunStatusWithAggregatesFilter<"AutomationRun"> | $Enums.AutomationRunStatus
+    processed?: IntWithAggregatesFilter<"AutomationRun"> | number
+    message?: StringNullableWithAggregatesFilter<"AutomationRun"> | string | null
+    detail?: JsonNullableWithAggregatesFilter<"AutomationRun">
+  }
+
+  export type NotificationOutboxWhereInput = {
+    AND?: NotificationOutboxWhereInput | NotificationOutboxWhereInput[]
+    OR?: NotificationOutboxWhereInput[]
+    NOT?: NotificationOutboxWhereInput | NotificationOutboxWhereInput[]
+    id?: StringFilter<"NotificationOutbox"> | string
+    kind?: StringFilter<"NotificationOutbox"> | string
+    dedupeKey?: StringNullableFilter<"NotificationOutbox"> | string | null
+    orderId?: StringNullableFilter<"NotificationOutbox"> | string | null
+    organizationId?: StringNullableFilter<"NotificationOutbox"> | string | null
+    payload?: JsonFilter<"NotificationOutbox">
+    attempts?: IntFilter<"NotificationOutbox"> | number
+    status?: EnumNotificationOutboxStatusFilter<"NotificationOutbox"> | $Enums.NotificationOutboxStatus
+    nextAttemptAt?: DateTimeFilter<"NotificationOutbox"> | Date | string
+    lastError?: StringNullableFilter<"NotificationOutbox"> | string | null
+    sentAt?: DateTimeNullableFilter<"NotificationOutbox"> | Date | string | null
+    createdAt?: DateTimeFilter<"NotificationOutbox"> | Date | string
+    updatedAt?: DateTimeFilter<"NotificationOutbox"> | Date | string
+  }
+
+  export type NotificationOutboxOrderByWithRelationInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    dedupeKey?: SortOrderInput | SortOrder
+    orderId?: SortOrderInput | SortOrder
+    organizationId?: SortOrderInput | SortOrder
+    payload?: SortOrder
+    attempts?: SortOrder
+    status?: SortOrder
+    nextAttemptAt?: SortOrder
+    lastError?: SortOrderInput | SortOrder
+    sentAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type NotificationOutboxWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    dedupeKey?: string
+    AND?: NotificationOutboxWhereInput | NotificationOutboxWhereInput[]
+    OR?: NotificationOutboxWhereInput[]
+    NOT?: NotificationOutboxWhereInput | NotificationOutboxWhereInput[]
+    kind?: StringFilter<"NotificationOutbox"> | string
+    orderId?: StringNullableFilter<"NotificationOutbox"> | string | null
+    organizationId?: StringNullableFilter<"NotificationOutbox"> | string | null
+    payload?: JsonFilter<"NotificationOutbox">
+    attempts?: IntFilter<"NotificationOutbox"> | number
+    status?: EnumNotificationOutboxStatusFilter<"NotificationOutbox"> | $Enums.NotificationOutboxStatus
+    nextAttemptAt?: DateTimeFilter<"NotificationOutbox"> | Date | string
+    lastError?: StringNullableFilter<"NotificationOutbox"> | string | null
+    sentAt?: DateTimeNullableFilter<"NotificationOutbox"> | Date | string | null
+    createdAt?: DateTimeFilter<"NotificationOutbox"> | Date | string
+    updatedAt?: DateTimeFilter<"NotificationOutbox"> | Date | string
+  }, "id" | "dedupeKey">
+
+  export type NotificationOutboxOrderByWithAggregationInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    dedupeKey?: SortOrderInput | SortOrder
+    orderId?: SortOrderInput | SortOrder
+    organizationId?: SortOrderInput | SortOrder
+    payload?: SortOrder
+    attempts?: SortOrder
+    status?: SortOrder
+    nextAttemptAt?: SortOrder
+    lastError?: SortOrderInput | SortOrder
+    sentAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: NotificationOutboxCountOrderByAggregateInput
+    _avg?: NotificationOutboxAvgOrderByAggregateInput
+    _max?: NotificationOutboxMaxOrderByAggregateInput
+    _min?: NotificationOutboxMinOrderByAggregateInput
+    _sum?: NotificationOutboxSumOrderByAggregateInput
+  }
+
+  export type NotificationOutboxScalarWhereWithAggregatesInput = {
+    AND?: NotificationOutboxScalarWhereWithAggregatesInput | NotificationOutboxScalarWhereWithAggregatesInput[]
+    OR?: NotificationOutboxScalarWhereWithAggregatesInput[]
+    NOT?: NotificationOutboxScalarWhereWithAggregatesInput | NotificationOutboxScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"NotificationOutbox"> | string
+    kind?: StringWithAggregatesFilter<"NotificationOutbox"> | string
+    dedupeKey?: StringNullableWithAggregatesFilter<"NotificationOutbox"> | string | null
+    orderId?: StringNullableWithAggregatesFilter<"NotificationOutbox"> | string | null
+    organizationId?: StringNullableWithAggregatesFilter<"NotificationOutbox"> | string | null
+    payload?: JsonWithAggregatesFilter<"NotificationOutbox">
+    attempts?: IntWithAggregatesFilter<"NotificationOutbox"> | number
+    status?: EnumNotificationOutboxStatusWithAggregatesFilter<"NotificationOutbox"> | $Enums.NotificationOutboxStatus
+    nextAttemptAt?: DateTimeWithAggregatesFilter<"NotificationOutbox"> | Date | string
+    lastError?: StringNullableWithAggregatesFilter<"NotificationOutbox"> | string | null
+    sentAt?: DateTimeNullableWithAggregatesFilter<"NotificationOutbox"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"NotificationOutbox"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"NotificationOutbox"> | Date | string
+  }
+
+  export type EventRoomWhereInput = {
+    AND?: EventRoomWhereInput | EventRoomWhereInput[]
+    OR?: EventRoomWhereInput[]
+    NOT?: EventRoomWhereInput | EventRoomWhereInput[]
+    id?: StringFilter<"EventRoom"> | string
+    eventId?: StringFilter<"EventRoom"> | string
+    organizationId?: StringFilter<"EventRoom"> | string
+    createdById?: StringNullableFilter<"EventRoom"> | string | null
+    lastActivityAt?: DateTimeFilter<"EventRoom"> | Date | string
+    createdAt?: DateTimeFilter<"EventRoom"> | Date | string
+    updatedAt?: DateTimeFilter<"EventRoom"> | Date | string
+    members?: RoomMemberListRelationFilter
+    threads?: RoomThreadListRelationFilter
+  }
+
+  export type EventRoomOrderByWithRelationInput = {
+    id?: SortOrder
+    eventId?: SortOrder
+    organizationId?: SortOrder
+    createdById?: SortOrderInput | SortOrder
+    lastActivityAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    members?: RoomMemberOrderByRelationAggregateInput
+    threads?: RoomThreadOrderByRelationAggregateInput
+  }
+
+  export type EventRoomWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    eventId?: string
+    AND?: EventRoomWhereInput | EventRoomWhereInput[]
+    OR?: EventRoomWhereInput[]
+    NOT?: EventRoomWhereInput | EventRoomWhereInput[]
+    organizationId?: StringFilter<"EventRoom"> | string
+    createdById?: StringNullableFilter<"EventRoom"> | string | null
+    lastActivityAt?: DateTimeFilter<"EventRoom"> | Date | string
+    createdAt?: DateTimeFilter<"EventRoom"> | Date | string
+    updatedAt?: DateTimeFilter<"EventRoom"> | Date | string
+    members?: RoomMemberListRelationFilter
+    threads?: RoomThreadListRelationFilter
+  }, "id" | "eventId">
+
+  export type EventRoomOrderByWithAggregationInput = {
+    id?: SortOrder
+    eventId?: SortOrder
+    organizationId?: SortOrder
+    createdById?: SortOrderInput | SortOrder
+    lastActivityAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: EventRoomCountOrderByAggregateInput
+    _max?: EventRoomMaxOrderByAggregateInput
+    _min?: EventRoomMinOrderByAggregateInput
+  }
+
+  export type EventRoomScalarWhereWithAggregatesInput = {
+    AND?: EventRoomScalarWhereWithAggregatesInput | EventRoomScalarWhereWithAggregatesInput[]
+    OR?: EventRoomScalarWhereWithAggregatesInput[]
+    NOT?: EventRoomScalarWhereWithAggregatesInput | EventRoomScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"EventRoom"> | string
+    eventId?: StringWithAggregatesFilter<"EventRoom"> | string
+    organizationId?: StringWithAggregatesFilter<"EventRoom"> | string
+    createdById?: StringNullableWithAggregatesFilter<"EventRoom"> | string | null
+    lastActivityAt?: DateTimeWithAggregatesFilter<"EventRoom"> | Date | string
+    createdAt?: DateTimeWithAggregatesFilter<"EventRoom"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"EventRoom"> | Date | string
+  }
+
+  export type RoomMemberWhereInput = {
+    AND?: RoomMemberWhereInput | RoomMemberWhereInput[]
+    OR?: RoomMemberWhereInput[]
+    NOT?: RoomMemberWhereInput | RoomMemberWhereInput[]
+    id?: StringFilter<"RoomMember"> | string
+    roomId?: StringFilter<"RoomMember"> | string
+    userId?: StringFilter<"RoomMember"> | string
+    circle?: EnumRoomCircleFilter<"RoomMember"> | $Enums.RoomCircle
+    canStartThreads?: BoolFilter<"RoomMember"> | boolean
+    canReply?: BoolFilter<"RoomMember"> | boolean
+    canReplyTo?: EnumRoomCircleNullableListFilter<"RoomMember">
+    muted?: BoolFilter<"RoomMember"> | boolean
+    active?: BoolFilter<"RoomMember"> | boolean
+    addedById?: StringNullableFilter<"RoomMember"> | string | null
+    createdAt?: DateTimeFilter<"RoomMember"> | Date | string
+    updatedAt?: DateTimeFilter<"RoomMember"> | Date | string
+    room?: XOR<EventRoomScalarRelationFilter, EventRoomWhereInput>
+  }
+
+  export type RoomMemberOrderByWithRelationInput = {
+    id?: SortOrder
+    roomId?: SortOrder
+    userId?: SortOrder
+    circle?: SortOrder
+    canStartThreads?: SortOrder
+    canReply?: SortOrder
+    canReplyTo?: SortOrder
+    muted?: SortOrder
+    active?: SortOrder
+    addedById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    room?: EventRoomOrderByWithRelationInput
+  }
+
+  export type RoomMemberWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    roomId_userId?: RoomMemberRoomIdUserIdCompoundUniqueInput
+    AND?: RoomMemberWhereInput | RoomMemberWhereInput[]
+    OR?: RoomMemberWhereInput[]
+    NOT?: RoomMemberWhereInput | RoomMemberWhereInput[]
+    roomId?: StringFilter<"RoomMember"> | string
+    userId?: StringFilter<"RoomMember"> | string
+    circle?: EnumRoomCircleFilter<"RoomMember"> | $Enums.RoomCircle
+    canStartThreads?: BoolFilter<"RoomMember"> | boolean
+    canReply?: BoolFilter<"RoomMember"> | boolean
+    canReplyTo?: EnumRoomCircleNullableListFilter<"RoomMember">
+    muted?: BoolFilter<"RoomMember"> | boolean
+    active?: BoolFilter<"RoomMember"> | boolean
+    addedById?: StringNullableFilter<"RoomMember"> | string | null
+    createdAt?: DateTimeFilter<"RoomMember"> | Date | string
+    updatedAt?: DateTimeFilter<"RoomMember"> | Date | string
+    room?: XOR<EventRoomScalarRelationFilter, EventRoomWhereInput>
+  }, "id" | "roomId_userId">
+
+  export type RoomMemberOrderByWithAggregationInput = {
+    id?: SortOrder
+    roomId?: SortOrder
+    userId?: SortOrder
+    circle?: SortOrder
+    canStartThreads?: SortOrder
+    canReply?: SortOrder
+    canReplyTo?: SortOrder
+    muted?: SortOrder
+    active?: SortOrder
+    addedById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: RoomMemberCountOrderByAggregateInput
+    _max?: RoomMemberMaxOrderByAggregateInput
+    _min?: RoomMemberMinOrderByAggregateInput
+  }
+
+  export type RoomMemberScalarWhereWithAggregatesInput = {
+    AND?: RoomMemberScalarWhereWithAggregatesInput | RoomMemberScalarWhereWithAggregatesInput[]
+    OR?: RoomMemberScalarWhereWithAggregatesInput[]
+    NOT?: RoomMemberScalarWhereWithAggregatesInput | RoomMemberScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"RoomMember"> | string
+    roomId?: StringWithAggregatesFilter<"RoomMember"> | string
+    userId?: StringWithAggregatesFilter<"RoomMember"> | string
+    circle?: EnumRoomCircleWithAggregatesFilter<"RoomMember"> | $Enums.RoomCircle
+    canStartThreads?: BoolWithAggregatesFilter<"RoomMember"> | boolean
+    canReply?: BoolWithAggregatesFilter<"RoomMember"> | boolean
+    canReplyTo?: EnumRoomCircleNullableListFilter<"RoomMember">
+    muted?: BoolWithAggregatesFilter<"RoomMember"> | boolean
+    active?: BoolWithAggregatesFilter<"RoomMember"> | boolean
+    addedById?: StringNullableWithAggregatesFilter<"RoomMember"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"RoomMember"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"RoomMember"> | Date | string
+  }
+
+  export type RoomThreadWhereInput = {
+    AND?: RoomThreadWhereInput | RoomThreadWhereInput[]
+    OR?: RoomThreadWhereInput[]
+    NOT?: RoomThreadWhereInput | RoomThreadWhereInput[]
+    id?: StringFilter<"RoomThread"> | string
+    roomId?: StringFilter<"RoomThread"> | string
+    createdById?: StringFilter<"RoomThread"> | string
+    creatorCircle?: EnumRoomCircleFilter<"RoomThread"> | $Enums.RoomCircle
+    title?: StringFilter<"RoomThread"> | string
+    topic?: EnumRoomThreadTopicFilter<"RoomThread"> | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFilter<"RoomThread"> | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFilter<"RoomThread"> | $Enums.RoomThreadStatus
+    circles?: EnumRoomCircleNullableListFilter<"RoomThread">
+    private?: BoolFilter<"RoomThread"> | boolean
+    allowReplies?: BoolFilter<"RoomThread"> | boolean
+    assigneeId?: StringNullableFilter<"RoomThread"> | string | null
+    aiSummary?: StringNullableFilter<"RoomThread"> | string | null
+    summaryAt?: DateTimeNullableFilter<"RoomThread"> | Date | string | null
+    protocolKey?: StringNullableFilter<"RoomThread"> | string | null
+    protocolSteps?: JsonNullableFilter<"RoomThread">
+    lastMessageAt?: DateTimeFilter<"RoomThread"> | Date | string
+    lastAuthorCircle?: EnumRoomCircleNullableFilter<"RoomThread"> | $Enums.RoomCircle | null
+    resolvedAt?: DateTimeNullableFilter<"RoomThread"> | Date | string | null
+    createdAt?: DateTimeFilter<"RoomThread"> | Date | string
+    updatedAt?: DateTimeFilter<"RoomThread"> | Date | string
+    room?: XOR<EventRoomScalarRelationFilter, EventRoomWhereInput>
+    messages?: RoomMessageListRelationFilter
+  }
+
+  export type RoomThreadOrderByWithRelationInput = {
+    id?: SortOrder
+    roomId?: SortOrder
+    createdById?: SortOrder
+    creatorCircle?: SortOrder
+    title?: SortOrder
+    topic?: SortOrder
+    priority?: SortOrder
+    status?: SortOrder
+    circles?: SortOrder
+    private?: SortOrder
+    allowReplies?: SortOrder
+    assigneeId?: SortOrderInput | SortOrder
+    aiSummary?: SortOrderInput | SortOrder
+    summaryAt?: SortOrderInput | SortOrder
+    protocolKey?: SortOrderInput | SortOrder
+    protocolSteps?: SortOrderInput | SortOrder
+    lastMessageAt?: SortOrder
+    lastAuthorCircle?: SortOrderInput | SortOrder
+    resolvedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    room?: EventRoomOrderByWithRelationInput
+    messages?: RoomMessageOrderByRelationAggregateInput
+  }
+
+  export type RoomThreadWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: RoomThreadWhereInput | RoomThreadWhereInput[]
+    OR?: RoomThreadWhereInput[]
+    NOT?: RoomThreadWhereInput | RoomThreadWhereInput[]
+    roomId?: StringFilter<"RoomThread"> | string
+    createdById?: StringFilter<"RoomThread"> | string
+    creatorCircle?: EnumRoomCircleFilter<"RoomThread"> | $Enums.RoomCircle
+    title?: StringFilter<"RoomThread"> | string
+    topic?: EnumRoomThreadTopicFilter<"RoomThread"> | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFilter<"RoomThread"> | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFilter<"RoomThread"> | $Enums.RoomThreadStatus
+    circles?: EnumRoomCircleNullableListFilter<"RoomThread">
+    private?: BoolFilter<"RoomThread"> | boolean
+    allowReplies?: BoolFilter<"RoomThread"> | boolean
+    assigneeId?: StringNullableFilter<"RoomThread"> | string | null
+    aiSummary?: StringNullableFilter<"RoomThread"> | string | null
+    summaryAt?: DateTimeNullableFilter<"RoomThread"> | Date | string | null
+    protocolKey?: StringNullableFilter<"RoomThread"> | string | null
+    protocolSteps?: JsonNullableFilter<"RoomThread">
+    lastMessageAt?: DateTimeFilter<"RoomThread"> | Date | string
+    lastAuthorCircle?: EnumRoomCircleNullableFilter<"RoomThread"> | $Enums.RoomCircle | null
+    resolvedAt?: DateTimeNullableFilter<"RoomThread"> | Date | string | null
+    createdAt?: DateTimeFilter<"RoomThread"> | Date | string
+    updatedAt?: DateTimeFilter<"RoomThread"> | Date | string
+    room?: XOR<EventRoomScalarRelationFilter, EventRoomWhereInput>
+    messages?: RoomMessageListRelationFilter
+  }, "id">
+
+  export type RoomThreadOrderByWithAggregationInput = {
+    id?: SortOrder
+    roomId?: SortOrder
+    createdById?: SortOrder
+    creatorCircle?: SortOrder
+    title?: SortOrder
+    topic?: SortOrder
+    priority?: SortOrder
+    status?: SortOrder
+    circles?: SortOrder
+    private?: SortOrder
+    allowReplies?: SortOrder
+    assigneeId?: SortOrderInput | SortOrder
+    aiSummary?: SortOrderInput | SortOrder
+    summaryAt?: SortOrderInput | SortOrder
+    protocolKey?: SortOrderInput | SortOrder
+    protocolSteps?: SortOrderInput | SortOrder
+    lastMessageAt?: SortOrder
+    lastAuthorCircle?: SortOrderInput | SortOrder
+    resolvedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: RoomThreadCountOrderByAggregateInput
+    _max?: RoomThreadMaxOrderByAggregateInput
+    _min?: RoomThreadMinOrderByAggregateInput
+  }
+
+  export type RoomThreadScalarWhereWithAggregatesInput = {
+    AND?: RoomThreadScalarWhereWithAggregatesInput | RoomThreadScalarWhereWithAggregatesInput[]
+    OR?: RoomThreadScalarWhereWithAggregatesInput[]
+    NOT?: RoomThreadScalarWhereWithAggregatesInput | RoomThreadScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"RoomThread"> | string
+    roomId?: StringWithAggregatesFilter<"RoomThread"> | string
+    createdById?: StringWithAggregatesFilter<"RoomThread"> | string
+    creatorCircle?: EnumRoomCircleWithAggregatesFilter<"RoomThread"> | $Enums.RoomCircle
+    title?: StringWithAggregatesFilter<"RoomThread"> | string
+    topic?: EnumRoomThreadTopicWithAggregatesFilter<"RoomThread"> | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityWithAggregatesFilter<"RoomThread"> | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusWithAggregatesFilter<"RoomThread"> | $Enums.RoomThreadStatus
+    circles?: EnumRoomCircleNullableListFilter<"RoomThread">
+    private?: BoolWithAggregatesFilter<"RoomThread"> | boolean
+    allowReplies?: BoolWithAggregatesFilter<"RoomThread"> | boolean
+    assigneeId?: StringNullableWithAggregatesFilter<"RoomThread"> | string | null
+    aiSummary?: StringNullableWithAggregatesFilter<"RoomThread"> | string | null
+    summaryAt?: DateTimeNullableWithAggregatesFilter<"RoomThread"> | Date | string | null
+    protocolKey?: StringNullableWithAggregatesFilter<"RoomThread"> | string | null
+    protocolSteps?: JsonNullableWithAggregatesFilter<"RoomThread">
+    lastMessageAt?: DateTimeWithAggregatesFilter<"RoomThread"> | Date | string
+    lastAuthorCircle?: EnumRoomCircleNullableWithAggregatesFilter<"RoomThread"> | $Enums.RoomCircle | null
+    resolvedAt?: DateTimeNullableWithAggregatesFilter<"RoomThread"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"RoomThread"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"RoomThread"> | Date | string
+  }
+
+  export type RoomMessageWhereInput = {
+    AND?: RoomMessageWhereInput | RoomMessageWhereInput[]
+    OR?: RoomMessageWhereInput[]
+    NOT?: RoomMessageWhereInput | RoomMessageWhereInput[]
+    id?: StringFilter<"RoomMessage"> | string
+    threadId?: StringFilter<"RoomMessage"> | string
+    authorId?: StringNullableFilter<"RoomMessage"> | string | null
+    authorCircle?: EnumRoomCircleNullableFilter<"RoomMessage"> | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindFilter<"RoomMessage"> | $Enums.RoomMessageKind
+    body?: StringFilter<"RoomMessage"> | string
+    internal?: BoolFilter<"RoomMessage"> | boolean
+    createdAt?: DateTimeFilter<"RoomMessage"> | Date | string
+    thread?: XOR<RoomThreadScalarRelationFilter, RoomThreadWhereInput>
+  }
+
+  export type RoomMessageOrderByWithRelationInput = {
+    id?: SortOrder
+    threadId?: SortOrder
+    authorId?: SortOrderInput | SortOrder
+    authorCircle?: SortOrderInput | SortOrder
+    kind?: SortOrder
+    body?: SortOrder
+    internal?: SortOrder
+    createdAt?: SortOrder
+    thread?: RoomThreadOrderByWithRelationInput
+  }
+
+  export type RoomMessageWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: RoomMessageWhereInput | RoomMessageWhereInput[]
+    OR?: RoomMessageWhereInput[]
+    NOT?: RoomMessageWhereInput | RoomMessageWhereInput[]
+    threadId?: StringFilter<"RoomMessage"> | string
+    authorId?: StringNullableFilter<"RoomMessage"> | string | null
+    authorCircle?: EnumRoomCircleNullableFilter<"RoomMessage"> | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindFilter<"RoomMessage"> | $Enums.RoomMessageKind
+    body?: StringFilter<"RoomMessage"> | string
+    internal?: BoolFilter<"RoomMessage"> | boolean
+    createdAt?: DateTimeFilter<"RoomMessage"> | Date | string
+    thread?: XOR<RoomThreadScalarRelationFilter, RoomThreadWhereInput>
+  }, "id">
+
+  export type RoomMessageOrderByWithAggregationInput = {
+    id?: SortOrder
+    threadId?: SortOrder
+    authorId?: SortOrderInput | SortOrder
+    authorCircle?: SortOrderInput | SortOrder
+    kind?: SortOrder
+    body?: SortOrder
+    internal?: SortOrder
+    createdAt?: SortOrder
+    _count?: RoomMessageCountOrderByAggregateInput
+    _max?: RoomMessageMaxOrderByAggregateInput
+    _min?: RoomMessageMinOrderByAggregateInput
+  }
+
+  export type RoomMessageScalarWhereWithAggregatesInput = {
+    AND?: RoomMessageScalarWhereWithAggregatesInput | RoomMessageScalarWhereWithAggregatesInput[]
+    OR?: RoomMessageScalarWhereWithAggregatesInput[]
+    NOT?: RoomMessageScalarWhereWithAggregatesInput | RoomMessageScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"RoomMessage"> | string
+    threadId?: StringWithAggregatesFilter<"RoomMessage"> | string
+    authorId?: StringNullableWithAggregatesFilter<"RoomMessage"> | string | null
+    authorCircle?: EnumRoomCircleNullableWithAggregatesFilter<"RoomMessage"> | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindWithAggregatesFilter<"RoomMessage"> | $Enums.RoomMessageKind
+    body?: StringWithAggregatesFilter<"RoomMessage"> | string
+    internal?: BoolWithAggregatesFilter<"RoomMessage"> | boolean
+    createdAt?: DateTimeWithAggregatesFilter<"RoomMessage"> | Date | string
+  }
+
+  export type ClientAccountWhereInput = {
+    AND?: ClientAccountWhereInput | ClientAccountWhereInput[]
+    OR?: ClientAccountWhereInput[]
+    NOT?: ClientAccountWhereInput | ClientAccountWhereInput[]
+    id?: StringFilter<"ClientAccount"> | string
+    organizationId?: StringFilter<"ClientAccount"> | string
+    userId?: StringFilter<"ClientAccount"> | string
+    kind?: EnumClientAccountKindFilter<"ClientAccount"> | $Enums.ClientAccountKind
+    type?: EnumClientAccountTypeFilter<"ClientAccount"> | $Enums.ClientAccountType
+    label?: StringFilter<"ClientAccount"> | string
+    branch?: StringNullableFilter<"ClientAccount"> | string | null
+    username?: StringFilter<"ClientAccount"> | string
+    recoveryEmail?: StringNullableFilter<"ClientAccount"> | string | null
+    managerUserId?: StringNullableFilter<"ClientAccount"> | string | null
+    clientUserId?: StringNullableFilter<"ClientAccount"> | string | null
+    createdById?: StringNullableFilter<"ClientAccount"> | string | null
+    disabledAt?: DateTimeNullableFilter<"ClientAccount"> | Date | string | null
+    createdAt?: DateTimeFilter<"ClientAccount"> | Date | string
+    updatedAt?: DateTimeFilter<"ClientAccount"> | Date | string
+    vault?: XOR<VaultSecretNullableScalarRelationFilter, VaultSecretWhereInput> | null
+  }
+
+  export type ClientAccountOrderByWithRelationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    userId?: SortOrder
+    kind?: SortOrder
+    type?: SortOrder
+    label?: SortOrder
+    branch?: SortOrderInput | SortOrder
+    username?: SortOrder
+    recoveryEmail?: SortOrderInput | SortOrder
+    managerUserId?: SortOrderInput | SortOrder
+    clientUserId?: SortOrderInput | SortOrder
+    createdById?: SortOrderInput | SortOrder
+    disabledAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    vault?: VaultSecretOrderByWithRelationInput
+  }
+
+  export type ClientAccountWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    userId?: string
+    AND?: ClientAccountWhereInput | ClientAccountWhereInput[]
+    OR?: ClientAccountWhereInput[]
+    NOT?: ClientAccountWhereInput | ClientAccountWhereInput[]
+    organizationId?: StringFilter<"ClientAccount"> | string
+    kind?: EnumClientAccountKindFilter<"ClientAccount"> | $Enums.ClientAccountKind
+    type?: EnumClientAccountTypeFilter<"ClientAccount"> | $Enums.ClientAccountType
+    label?: StringFilter<"ClientAccount"> | string
+    branch?: StringNullableFilter<"ClientAccount"> | string | null
+    username?: StringFilter<"ClientAccount"> | string
+    recoveryEmail?: StringNullableFilter<"ClientAccount"> | string | null
+    managerUserId?: StringNullableFilter<"ClientAccount"> | string | null
+    clientUserId?: StringNullableFilter<"ClientAccount"> | string | null
+    createdById?: StringNullableFilter<"ClientAccount"> | string | null
+    disabledAt?: DateTimeNullableFilter<"ClientAccount"> | Date | string | null
+    createdAt?: DateTimeFilter<"ClientAccount"> | Date | string
+    updatedAt?: DateTimeFilter<"ClientAccount"> | Date | string
+    vault?: XOR<VaultSecretNullableScalarRelationFilter, VaultSecretWhereInput> | null
+  }, "id" | "userId">
+
+  export type ClientAccountOrderByWithAggregationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    userId?: SortOrder
+    kind?: SortOrder
+    type?: SortOrder
+    label?: SortOrder
+    branch?: SortOrderInput | SortOrder
+    username?: SortOrder
+    recoveryEmail?: SortOrderInput | SortOrder
+    managerUserId?: SortOrderInput | SortOrder
+    clientUserId?: SortOrderInput | SortOrder
+    createdById?: SortOrderInput | SortOrder
+    disabledAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: ClientAccountCountOrderByAggregateInput
+    _max?: ClientAccountMaxOrderByAggregateInput
+    _min?: ClientAccountMinOrderByAggregateInput
+  }
+
+  export type ClientAccountScalarWhereWithAggregatesInput = {
+    AND?: ClientAccountScalarWhereWithAggregatesInput | ClientAccountScalarWhereWithAggregatesInput[]
+    OR?: ClientAccountScalarWhereWithAggregatesInput[]
+    NOT?: ClientAccountScalarWhereWithAggregatesInput | ClientAccountScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ClientAccount"> | string
+    organizationId?: StringWithAggregatesFilter<"ClientAccount"> | string
+    userId?: StringWithAggregatesFilter<"ClientAccount"> | string
+    kind?: EnumClientAccountKindWithAggregatesFilter<"ClientAccount"> | $Enums.ClientAccountKind
+    type?: EnumClientAccountTypeWithAggregatesFilter<"ClientAccount"> | $Enums.ClientAccountType
+    label?: StringWithAggregatesFilter<"ClientAccount"> | string
+    branch?: StringNullableWithAggregatesFilter<"ClientAccount"> | string | null
+    username?: StringWithAggregatesFilter<"ClientAccount"> | string
+    recoveryEmail?: StringNullableWithAggregatesFilter<"ClientAccount"> | string | null
+    managerUserId?: StringNullableWithAggregatesFilter<"ClientAccount"> | string | null
+    clientUserId?: StringNullableWithAggregatesFilter<"ClientAccount"> | string | null
+    createdById?: StringNullableWithAggregatesFilter<"ClientAccount"> | string | null
+    disabledAt?: DateTimeNullableWithAggregatesFilter<"ClientAccount"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"ClientAccount"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"ClientAccount"> | Date | string
+  }
+
+  export type VaultSecretWhereInput = {
+    AND?: VaultSecretWhereInput | VaultSecretWhereInput[]
+    OR?: VaultSecretWhereInput[]
+    NOT?: VaultSecretWhereInput | VaultSecretWhereInput[]
+    id?: StringFilter<"VaultSecret"> | string
+    accountId?: StringFilter<"VaultSecret"> | string
+    ciphertext?: StringFilter<"VaultSecret"> | string
+    iv?: StringFilter<"VaultSecret"> | string
+    tag?: StringFilter<"VaultSecret"> | string
+    keyVersion?: IntFilter<"VaultSecret"> | number
+    rotatedAt?: DateTimeFilter<"VaultSecret"> | Date | string
+    rotatedById?: StringNullableFilter<"VaultSecret"> | string | null
+    createdAt?: DateTimeFilter<"VaultSecret"> | Date | string
+    account?: XOR<ClientAccountScalarRelationFilter, ClientAccountWhereInput>
+  }
+
+  export type VaultSecretOrderByWithRelationInput = {
+    id?: SortOrder
+    accountId?: SortOrder
+    ciphertext?: SortOrder
+    iv?: SortOrder
+    tag?: SortOrder
+    keyVersion?: SortOrder
+    rotatedAt?: SortOrder
+    rotatedById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    account?: ClientAccountOrderByWithRelationInput
+  }
+
+  export type VaultSecretWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    accountId?: string
+    AND?: VaultSecretWhereInput | VaultSecretWhereInput[]
+    OR?: VaultSecretWhereInput[]
+    NOT?: VaultSecretWhereInput | VaultSecretWhereInput[]
+    ciphertext?: StringFilter<"VaultSecret"> | string
+    iv?: StringFilter<"VaultSecret"> | string
+    tag?: StringFilter<"VaultSecret"> | string
+    keyVersion?: IntFilter<"VaultSecret"> | number
+    rotatedAt?: DateTimeFilter<"VaultSecret"> | Date | string
+    rotatedById?: StringNullableFilter<"VaultSecret"> | string | null
+    createdAt?: DateTimeFilter<"VaultSecret"> | Date | string
+    account?: XOR<ClientAccountScalarRelationFilter, ClientAccountWhereInput>
+  }, "id" | "accountId">
+
+  export type VaultSecretOrderByWithAggregationInput = {
+    id?: SortOrder
+    accountId?: SortOrder
+    ciphertext?: SortOrder
+    iv?: SortOrder
+    tag?: SortOrder
+    keyVersion?: SortOrder
+    rotatedAt?: SortOrder
+    rotatedById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: VaultSecretCountOrderByAggregateInput
+    _avg?: VaultSecretAvgOrderByAggregateInput
+    _max?: VaultSecretMaxOrderByAggregateInput
+    _min?: VaultSecretMinOrderByAggregateInput
+    _sum?: VaultSecretSumOrderByAggregateInput
+  }
+
+  export type VaultSecretScalarWhereWithAggregatesInput = {
+    AND?: VaultSecretScalarWhereWithAggregatesInput | VaultSecretScalarWhereWithAggregatesInput[]
+    OR?: VaultSecretScalarWhereWithAggregatesInput[]
+    NOT?: VaultSecretScalarWhereWithAggregatesInput | VaultSecretScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"VaultSecret"> | string
+    accountId?: StringWithAggregatesFilter<"VaultSecret"> | string
+    ciphertext?: StringWithAggregatesFilter<"VaultSecret"> | string
+    iv?: StringWithAggregatesFilter<"VaultSecret"> | string
+    tag?: StringWithAggregatesFilter<"VaultSecret"> | string
+    keyVersion?: IntWithAggregatesFilter<"VaultSecret"> | number
+    rotatedAt?: DateTimeWithAggregatesFilter<"VaultSecret"> | Date | string
+    rotatedById?: StringNullableWithAggregatesFilter<"VaultSecret"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"VaultSecret"> | Date | string
+  }
+
   export type OrganizationCreateInput = {
     id?: string
     name: string
@@ -103194,6 +119248,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -103262,6 +119318,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -103324,6 +119382,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -103392,6 +119452,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -103457,6 +119519,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -103502,6 +119566,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -103550,6 +119616,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -104276,6 +120344,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -104320,6 +120389,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -104354,6 +120424,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -104398,6 +120469,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -104437,6 +120509,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -104467,6 +120540,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -104502,6 +120576,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -106534,10 +122609,13 @@ export namespace Prisma {
     status?: $Enums.PayoutStatus
     method?: $Enums.PaymentMethod
     referenceId?: string | null
+    reserveAmount?: Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: Date | string | null
     processedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     organization: OrganizationCreateNestedOneWithoutPromoterPayoutsInput
+    lines?: PromoterPayoutLineCreateNestedManyWithoutPayoutInput
   }
 
   export type PromoterPayoutUncheckedCreateInput = {
@@ -106552,9 +122630,12 @@ export namespace Prisma {
     status?: $Enums.PayoutStatus
     method?: $Enums.PaymentMethod
     referenceId?: string | null
+    reserveAmount?: Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: Date | string | null
     processedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    lines?: PromoterPayoutLineUncheckedCreateNestedManyWithoutPayoutInput
   }
 
   export type PromoterPayoutUpdateInput = {
@@ -106568,10 +122649,13 @@ export namespace Prisma {
     status?: EnumPayoutStatusFieldUpdateOperationsInput | $Enums.PayoutStatus
     method?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
     referenceId?: NullableStringFieldUpdateOperationsInput | string | null
+    reserveAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     organization?: OrganizationUpdateOneRequiredWithoutPromoterPayoutsNestedInput
+    lines?: PromoterPayoutLineUpdateManyWithoutPayoutNestedInput
   }
 
   export type PromoterPayoutUncheckedUpdateInput = {
@@ -106586,9 +122670,12 @@ export namespace Prisma {
     status?: EnumPayoutStatusFieldUpdateOperationsInput | $Enums.PayoutStatus
     method?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
     referenceId?: NullableStringFieldUpdateOperationsInput | string | null
+    reserveAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lines?: PromoterPayoutLineUncheckedUpdateManyWithoutPayoutNestedInput
   }
 
   export type PromoterPayoutCreateManyInput = {
@@ -106603,6 +122690,8 @@ export namespace Prisma {
     status?: $Enums.PayoutStatus
     method?: $Enums.PaymentMethod
     referenceId?: string | null
+    reserveAmount?: Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: Date | string | null
     processedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -106619,6 +122708,8 @@ export namespace Prisma {
     status?: EnumPayoutStatusFieldUpdateOperationsInput | $Enums.PayoutStatus
     method?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
     referenceId?: NullableStringFieldUpdateOperationsInput | string | null
+    reserveAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -106636,6 +122727,8 @@ export namespace Prisma {
     status?: EnumPayoutStatusFieldUpdateOperationsInput | $Enums.PayoutStatus
     method?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
     referenceId?: NullableStringFieldUpdateOperationsInput | string | null
+    reserveAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -109060,6 +125153,1266 @@ export namespace Prisma {
     revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
+  export type ChargeRuleCreateInput = {
+    id?: string
+    concept: $Enums.ChargeConcept
+    scope: $Enums.ChargeScope
+    organizationId?: string | null
+    eventId?: string | null
+    offerId?: string | null
+    channel?: $Enums.SalesChannel | null
+    paymentMethod?: $Enums.PaymentMethod | null
+    minInstallments?: number | null
+    label?: string | null
+    percent?: Decimal | DecimalJsLike | number | string
+    fixedAmount?: Decimal | DecimalJsLike | number | string
+    minAmount?: Decimal | DecimalJsLike | number | string | null
+    maxAmount?: Decimal | DecimalJsLike | number | string | null
+    tiers?: NullableJsonNullValueInput | InputJsonValue
+    perUnit?: $Enums.ChargeUnit
+    payer?: $Enums.ChargePayer
+    absorbedByPromoter?: boolean
+    beneficiary?: $Enums.ChargeBeneficiary
+    rebatePercent?: Decimal | DecimalJsLike | number | string | null
+    vatRate?: Decimal | DecimalJsLike | number | string
+    refundable?: boolean
+    optional?: boolean
+    enabled?: boolean
+    activeFrom?: Date | string | null
+    activeTo?: Date | string | null
+    version?: number
+    createdBy?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ChargeRuleUncheckedCreateInput = {
+    id?: string
+    concept: $Enums.ChargeConcept
+    scope: $Enums.ChargeScope
+    organizationId?: string | null
+    eventId?: string | null
+    offerId?: string | null
+    channel?: $Enums.SalesChannel | null
+    paymentMethod?: $Enums.PaymentMethod | null
+    minInstallments?: number | null
+    label?: string | null
+    percent?: Decimal | DecimalJsLike | number | string
+    fixedAmount?: Decimal | DecimalJsLike | number | string
+    minAmount?: Decimal | DecimalJsLike | number | string | null
+    maxAmount?: Decimal | DecimalJsLike | number | string | null
+    tiers?: NullableJsonNullValueInput | InputJsonValue
+    perUnit?: $Enums.ChargeUnit
+    payer?: $Enums.ChargePayer
+    absorbedByPromoter?: boolean
+    beneficiary?: $Enums.ChargeBeneficiary
+    rebatePercent?: Decimal | DecimalJsLike | number | string | null
+    vatRate?: Decimal | DecimalJsLike | number | string
+    refundable?: boolean
+    optional?: boolean
+    enabled?: boolean
+    activeFrom?: Date | string | null
+    activeTo?: Date | string | null
+    version?: number
+    createdBy?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ChargeRuleUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    concept?: EnumChargeConceptFieldUpdateOperationsInput | $Enums.ChargeConcept
+    scope?: EnumChargeScopeFieldUpdateOperationsInput | $Enums.ChargeScope
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    eventId?: NullableStringFieldUpdateOperationsInput | string | null
+    offerId?: NullableStringFieldUpdateOperationsInput | string | null
+    channel?: NullableEnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel | null
+    paymentMethod?: NullableEnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod | null
+    minInstallments?: NullableIntFieldUpdateOperationsInput | number | null
+    label?: NullableStringFieldUpdateOperationsInput | string | null
+    percent?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    fixedAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    minAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    maxAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    tiers?: NullableJsonNullValueInput | InputJsonValue
+    perUnit?: EnumChargeUnitFieldUpdateOperationsInput | $Enums.ChargeUnit
+    payer?: EnumChargePayerFieldUpdateOperationsInput | $Enums.ChargePayer
+    absorbedByPromoter?: BoolFieldUpdateOperationsInput | boolean
+    beneficiary?: EnumChargeBeneficiaryFieldUpdateOperationsInput | $Enums.ChargeBeneficiary
+    rebatePercent?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    vatRate?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    optional?: BoolFieldUpdateOperationsInput | boolean
+    enabled?: BoolFieldUpdateOperationsInput | boolean
+    activeFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    activeTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    version?: IntFieldUpdateOperationsInput | number
+    createdBy?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ChargeRuleUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    concept?: EnumChargeConceptFieldUpdateOperationsInput | $Enums.ChargeConcept
+    scope?: EnumChargeScopeFieldUpdateOperationsInput | $Enums.ChargeScope
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    eventId?: NullableStringFieldUpdateOperationsInput | string | null
+    offerId?: NullableStringFieldUpdateOperationsInput | string | null
+    channel?: NullableEnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel | null
+    paymentMethod?: NullableEnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod | null
+    minInstallments?: NullableIntFieldUpdateOperationsInput | number | null
+    label?: NullableStringFieldUpdateOperationsInput | string | null
+    percent?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    fixedAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    minAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    maxAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    tiers?: NullableJsonNullValueInput | InputJsonValue
+    perUnit?: EnumChargeUnitFieldUpdateOperationsInput | $Enums.ChargeUnit
+    payer?: EnumChargePayerFieldUpdateOperationsInput | $Enums.ChargePayer
+    absorbedByPromoter?: BoolFieldUpdateOperationsInput | boolean
+    beneficiary?: EnumChargeBeneficiaryFieldUpdateOperationsInput | $Enums.ChargeBeneficiary
+    rebatePercent?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    vatRate?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    optional?: BoolFieldUpdateOperationsInput | boolean
+    enabled?: BoolFieldUpdateOperationsInput | boolean
+    activeFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    activeTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    version?: IntFieldUpdateOperationsInput | number
+    createdBy?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ChargeRuleCreateManyInput = {
+    id?: string
+    concept: $Enums.ChargeConcept
+    scope: $Enums.ChargeScope
+    organizationId?: string | null
+    eventId?: string | null
+    offerId?: string | null
+    channel?: $Enums.SalesChannel | null
+    paymentMethod?: $Enums.PaymentMethod | null
+    minInstallments?: number | null
+    label?: string | null
+    percent?: Decimal | DecimalJsLike | number | string
+    fixedAmount?: Decimal | DecimalJsLike | number | string
+    minAmount?: Decimal | DecimalJsLike | number | string | null
+    maxAmount?: Decimal | DecimalJsLike | number | string | null
+    tiers?: NullableJsonNullValueInput | InputJsonValue
+    perUnit?: $Enums.ChargeUnit
+    payer?: $Enums.ChargePayer
+    absorbedByPromoter?: boolean
+    beneficiary?: $Enums.ChargeBeneficiary
+    rebatePercent?: Decimal | DecimalJsLike | number | string | null
+    vatRate?: Decimal | DecimalJsLike | number | string
+    refundable?: boolean
+    optional?: boolean
+    enabled?: boolean
+    activeFrom?: Date | string | null
+    activeTo?: Date | string | null
+    version?: number
+    createdBy?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ChargeRuleUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    concept?: EnumChargeConceptFieldUpdateOperationsInput | $Enums.ChargeConcept
+    scope?: EnumChargeScopeFieldUpdateOperationsInput | $Enums.ChargeScope
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    eventId?: NullableStringFieldUpdateOperationsInput | string | null
+    offerId?: NullableStringFieldUpdateOperationsInput | string | null
+    channel?: NullableEnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel | null
+    paymentMethod?: NullableEnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod | null
+    minInstallments?: NullableIntFieldUpdateOperationsInput | number | null
+    label?: NullableStringFieldUpdateOperationsInput | string | null
+    percent?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    fixedAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    minAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    maxAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    tiers?: NullableJsonNullValueInput | InputJsonValue
+    perUnit?: EnumChargeUnitFieldUpdateOperationsInput | $Enums.ChargeUnit
+    payer?: EnumChargePayerFieldUpdateOperationsInput | $Enums.ChargePayer
+    absorbedByPromoter?: BoolFieldUpdateOperationsInput | boolean
+    beneficiary?: EnumChargeBeneficiaryFieldUpdateOperationsInput | $Enums.ChargeBeneficiary
+    rebatePercent?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    vatRate?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    optional?: BoolFieldUpdateOperationsInput | boolean
+    enabled?: BoolFieldUpdateOperationsInput | boolean
+    activeFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    activeTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    version?: IntFieldUpdateOperationsInput | number
+    createdBy?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ChargeRuleUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    concept?: EnumChargeConceptFieldUpdateOperationsInput | $Enums.ChargeConcept
+    scope?: EnumChargeScopeFieldUpdateOperationsInput | $Enums.ChargeScope
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    eventId?: NullableStringFieldUpdateOperationsInput | string | null
+    offerId?: NullableStringFieldUpdateOperationsInput | string | null
+    channel?: NullableEnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel | null
+    paymentMethod?: NullableEnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod | null
+    minInstallments?: NullableIntFieldUpdateOperationsInput | number | null
+    label?: NullableStringFieldUpdateOperationsInput | string | null
+    percent?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    fixedAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    minAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    maxAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    tiers?: NullableJsonNullValueInput | InputJsonValue
+    perUnit?: EnumChargeUnitFieldUpdateOperationsInput | $Enums.ChargeUnit
+    payer?: EnumChargePayerFieldUpdateOperationsInput | $Enums.ChargePayer
+    absorbedByPromoter?: BoolFieldUpdateOperationsInput | boolean
+    beneficiary?: EnumChargeBeneficiaryFieldUpdateOperationsInput | $Enums.ChargeBeneficiary
+    rebatePercent?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    vatRate?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    optional?: BoolFieldUpdateOperationsInput | boolean
+    enabled?: BoolFieldUpdateOperationsInput | boolean
+    activeFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    activeTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    version?: IntFieldUpdateOperationsInput | number
+    createdBy?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PromoterPayoutLineCreateInput = {
+    id?: string
+    concept: string
+    label: string
+    amount: Decimal | DecimalJsLike | number | string
+    vat?: Decimal | DecimalJsLike | number | string
+    orderId?: string | null
+    createdAt?: Date | string
+    payout: PromoterPayoutCreateNestedOneWithoutLinesInput
+  }
+
+  export type PromoterPayoutLineUncheckedCreateInput = {
+    id?: string
+    payoutId: string
+    concept: string
+    label: string
+    amount: Decimal | DecimalJsLike | number | string
+    vat?: Decimal | DecimalJsLike | number | string
+    orderId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type PromoterPayoutLineUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    concept?: StringFieldUpdateOperationsInput | string
+    label?: StringFieldUpdateOperationsInput | string
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    vat?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout?: PromoterPayoutUpdateOneRequiredWithoutLinesNestedInput
+  }
+
+  export type PromoterPayoutLineUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    payoutId?: StringFieldUpdateOperationsInput | string
+    concept?: StringFieldUpdateOperationsInput | string
+    label?: StringFieldUpdateOperationsInput | string
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    vat?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PromoterPayoutLineCreateManyInput = {
+    id?: string
+    payoutId: string
+    concept: string
+    label: string
+    amount: Decimal | DecimalJsLike | number | string
+    vat?: Decimal | DecimalJsLike | number | string
+    orderId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type PromoterPayoutLineUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    concept?: StringFieldUpdateOperationsInput | string
+    label?: StringFieldUpdateOperationsInput | string
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    vat?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PromoterPayoutLineUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    payoutId?: StringFieldUpdateOperationsInput | string
+    concept?: StringFieldUpdateOperationsInput | string
+    label?: StringFieldUpdateOperationsInput | string
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    vat?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AutomationJobCreateInput = {
+    id?: string
+    name: string
+    description: string
+    intervalSeconds: number
+    enabled?: boolean
+    lastRunAt?: Date | string | null
+    lastOkAt?: Date | string | null
+    lastErrorAt?: Date | string | null
+    lastError?: string | null
+    lastProcessed?: number
+    runs?: number
+    failures?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    runLog?: AutomationRunCreateNestedManyWithoutJobInput
+  }
+
+  export type AutomationJobUncheckedCreateInput = {
+    id?: string
+    name: string
+    description: string
+    intervalSeconds: number
+    enabled?: boolean
+    lastRunAt?: Date | string | null
+    lastOkAt?: Date | string | null
+    lastErrorAt?: Date | string | null
+    lastError?: string | null
+    lastProcessed?: number
+    runs?: number
+    failures?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    runLog?: AutomationRunUncheckedCreateNestedManyWithoutJobInput
+  }
+
+  export type AutomationJobUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: StringFieldUpdateOperationsInput | string
+    intervalSeconds?: IntFieldUpdateOperationsInput | number
+    enabled?: BoolFieldUpdateOperationsInput | boolean
+    lastRunAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastOkAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastErrorAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    lastProcessed?: IntFieldUpdateOperationsInput | number
+    runs?: IntFieldUpdateOperationsInput | number
+    failures?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    runLog?: AutomationRunUpdateManyWithoutJobNestedInput
+  }
+
+  export type AutomationJobUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: StringFieldUpdateOperationsInput | string
+    intervalSeconds?: IntFieldUpdateOperationsInput | number
+    enabled?: BoolFieldUpdateOperationsInput | boolean
+    lastRunAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastOkAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastErrorAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    lastProcessed?: IntFieldUpdateOperationsInput | number
+    runs?: IntFieldUpdateOperationsInput | number
+    failures?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    runLog?: AutomationRunUncheckedUpdateManyWithoutJobNestedInput
+  }
+
+  export type AutomationJobCreateManyInput = {
+    id?: string
+    name: string
+    description: string
+    intervalSeconds: number
+    enabled?: boolean
+    lastRunAt?: Date | string | null
+    lastOkAt?: Date | string | null
+    lastErrorAt?: Date | string | null
+    lastError?: string | null
+    lastProcessed?: number
+    runs?: number
+    failures?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type AutomationJobUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: StringFieldUpdateOperationsInput | string
+    intervalSeconds?: IntFieldUpdateOperationsInput | number
+    enabled?: BoolFieldUpdateOperationsInput | boolean
+    lastRunAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastOkAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastErrorAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    lastProcessed?: IntFieldUpdateOperationsInput | number
+    runs?: IntFieldUpdateOperationsInput | number
+    failures?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AutomationJobUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: StringFieldUpdateOperationsInput | string
+    intervalSeconds?: IntFieldUpdateOperationsInput | number
+    enabled?: BoolFieldUpdateOperationsInput | boolean
+    lastRunAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastOkAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastErrorAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    lastProcessed?: IntFieldUpdateOperationsInput | number
+    runs?: IntFieldUpdateOperationsInput | number
+    failures?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AutomationRunCreateInput = {
+    id?: string
+    startedAt: Date | string
+    finishedAt: Date | string
+    status: $Enums.AutomationRunStatus
+    processed?: number
+    message?: string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+    job: AutomationJobCreateNestedOneWithoutRunLogInput
+  }
+
+  export type AutomationRunUncheckedCreateInput = {
+    id?: string
+    jobId: string
+    startedAt: Date | string
+    finishedAt: Date | string
+    status: $Enums.AutomationRunStatus
+    processed?: number
+    message?: string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type AutomationRunUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    status?: EnumAutomationRunStatusFieldUpdateOperationsInput | $Enums.AutomationRunStatus
+    processed?: IntFieldUpdateOperationsInput | number
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+    job?: AutomationJobUpdateOneRequiredWithoutRunLogNestedInput
+  }
+
+  export type AutomationRunUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    jobId?: StringFieldUpdateOperationsInput | string
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    status?: EnumAutomationRunStatusFieldUpdateOperationsInput | $Enums.AutomationRunStatus
+    processed?: IntFieldUpdateOperationsInput | number
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type AutomationRunCreateManyInput = {
+    id?: string
+    jobId: string
+    startedAt: Date | string
+    finishedAt: Date | string
+    status: $Enums.AutomationRunStatus
+    processed?: number
+    message?: string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type AutomationRunUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    status?: EnumAutomationRunStatusFieldUpdateOperationsInput | $Enums.AutomationRunStatus
+    processed?: IntFieldUpdateOperationsInput | number
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type AutomationRunUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    jobId?: StringFieldUpdateOperationsInput | string
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    status?: EnumAutomationRunStatusFieldUpdateOperationsInput | $Enums.AutomationRunStatus
+    processed?: IntFieldUpdateOperationsInput | number
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type NotificationOutboxCreateInput = {
+    id?: string
+    kind: string
+    dedupeKey?: string | null
+    orderId?: string | null
+    organizationId?: string | null
+    payload: JsonNullValueInput | InputJsonValue
+    attempts?: number
+    status?: $Enums.NotificationOutboxStatus
+    nextAttemptAt?: Date | string
+    lastError?: string | null
+    sentAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type NotificationOutboxUncheckedCreateInput = {
+    id?: string
+    kind: string
+    dedupeKey?: string | null
+    orderId?: string | null
+    organizationId?: string | null
+    payload: JsonNullValueInput | InputJsonValue
+    attempts?: number
+    status?: $Enums.NotificationOutboxStatus
+    nextAttemptAt?: Date | string
+    lastError?: string | null
+    sentAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type NotificationOutboxUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    dedupeKey?: NullableStringFieldUpdateOperationsInput | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    attempts?: IntFieldUpdateOperationsInput | number
+    status?: EnumNotificationOutboxStatusFieldUpdateOperationsInput | $Enums.NotificationOutboxStatus
+    nextAttemptAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    sentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type NotificationOutboxUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    dedupeKey?: NullableStringFieldUpdateOperationsInput | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    attempts?: IntFieldUpdateOperationsInput | number
+    status?: EnumNotificationOutboxStatusFieldUpdateOperationsInput | $Enums.NotificationOutboxStatus
+    nextAttemptAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    sentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type NotificationOutboxCreateManyInput = {
+    id?: string
+    kind: string
+    dedupeKey?: string | null
+    orderId?: string | null
+    organizationId?: string | null
+    payload: JsonNullValueInput | InputJsonValue
+    attempts?: number
+    status?: $Enums.NotificationOutboxStatus
+    nextAttemptAt?: Date | string
+    lastError?: string | null
+    sentAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type NotificationOutboxUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    dedupeKey?: NullableStringFieldUpdateOperationsInput | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    attempts?: IntFieldUpdateOperationsInput | number
+    status?: EnumNotificationOutboxStatusFieldUpdateOperationsInput | $Enums.NotificationOutboxStatus
+    nextAttemptAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    sentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type NotificationOutboxUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    dedupeKey?: NullableStringFieldUpdateOperationsInput | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    attempts?: IntFieldUpdateOperationsInput | number
+    status?: EnumNotificationOutboxStatusFieldUpdateOperationsInput | $Enums.NotificationOutboxStatus
+    nextAttemptAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    sentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type EventRoomCreateInput = {
+    id?: string
+    eventId: string
+    organizationId: string
+    createdById?: string | null
+    lastActivityAt?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    members?: RoomMemberCreateNestedManyWithoutRoomInput
+    threads?: RoomThreadCreateNestedManyWithoutRoomInput
+  }
+
+  export type EventRoomUncheckedCreateInput = {
+    id?: string
+    eventId: string
+    organizationId: string
+    createdById?: string | null
+    lastActivityAt?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    members?: RoomMemberUncheckedCreateNestedManyWithoutRoomInput
+    threads?: RoomThreadUncheckedCreateNestedManyWithoutRoomInput
+  }
+
+  export type EventRoomUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    lastActivityAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    members?: RoomMemberUpdateManyWithoutRoomNestedInput
+    threads?: RoomThreadUpdateManyWithoutRoomNestedInput
+  }
+
+  export type EventRoomUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    lastActivityAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    members?: RoomMemberUncheckedUpdateManyWithoutRoomNestedInput
+    threads?: RoomThreadUncheckedUpdateManyWithoutRoomNestedInput
+  }
+
+  export type EventRoomCreateManyInput = {
+    id?: string
+    eventId: string
+    organizationId: string
+    createdById?: string | null
+    lastActivityAt?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type EventRoomUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    lastActivityAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type EventRoomUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    lastActivityAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMemberCreateInput = {
+    id?: string
+    userId: string
+    circle: $Enums.RoomCircle
+    canStartThreads?: boolean
+    canReply?: boolean
+    canReplyTo?: RoomMemberCreatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: boolean
+    active?: boolean
+    addedById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    room: EventRoomCreateNestedOneWithoutMembersInput
+  }
+
+  export type RoomMemberUncheckedCreateInput = {
+    id?: string
+    roomId: string
+    userId: string
+    circle: $Enums.RoomCircle
+    canStartThreads?: boolean
+    canReply?: boolean
+    canReplyTo?: RoomMemberCreatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: boolean
+    active?: boolean
+    addedById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type RoomMemberUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    circle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    canStartThreads?: BoolFieldUpdateOperationsInput | boolean
+    canReply?: BoolFieldUpdateOperationsInput | boolean
+    canReplyTo?: RoomMemberUpdatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: BoolFieldUpdateOperationsInput | boolean
+    active?: BoolFieldUpdateOperationsInput | boolean
+    addedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    room?: EventRoomUpdateOneRequiredWithoutMembersNestedInput
+  }
+
+  export type RoomMemberUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    roomId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    circle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    canStartThreads?: BoolFieldUpdateOperationsInput | boolean
+    canReply?: BoolFieldUpdateOperationsInput | boolean
+    canReplyTo?: RoomMemberUpdatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: BoolFieldUpdateOperationsInput | boolean
+    active?: BoolFieldUpdateOperationsInput | boolean
+    addedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMemberCreateManyInput = {
+    id?: string
+    roomId: string
+    userId: string
+    circle: $Enums.RoomCircle
+    canStartThreads?: boolean
+    canReply?: boolean
+    canReplyTo?: RoomMemberCreatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: boolean
+    active?: boolean
+    addedById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type RoomMemberUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    circle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    canStartThreads?: BoolFieldUpdateOperationsInput | boolean
+    canReply?: BoolFieldUpdateOperationsInput | boolean
+    canReplyTo?: RoomMemberUpdatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: BoolFieldUpdateOperationsInput | boolean
+    active?: BoolFieldUpdateOperationsInput | boolean
+    addedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMemberUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    roomId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    circle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    canStartThreads?: BoolFieldUpdateOperationsInput | boolean
+    canReply?: BoolFieldUpdateOperationsInput | boolean
+    canReplyTo?: RoomMemberUpdatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: BoolFieldUpdateOperationsInput | boolean
+    active?: BoolFieldUpdateOperationsInput | boolean
+    addedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomThreadCreateInput = {
+    id?: string
+    createdById: string
+    creatorCircle: $Enums.RoomCircle
+    title: string
+    topic?: $Enums.RoomThreadTopic
+    priority?: $Enums.RoomThreadPriority
+    status?: $Enums.RoomThreadStatus
+    circles?: RoomThreadCreatecirclesInput | $Enums.RoomCircle[]
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: string | null
+    aiSummary?: string | null
+    summaryAt?: Date | string | null
+    protocolKey?: string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: Date | string
+    lastAuthorCircle?: $Enums.RoomCircle | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    room: EventRoomCreateNestedOneWithoutThreadsInput
+    messages?: RoomMessageCreateNestedManyWithoutThreadInput
+  }
+
+  export type RoomThreadUncheckedCreateInput = {
+    id?: string
+    roomId: string
+    createdById: string
+    creatorCircle: $Enums.RoomCircle
+    title: string
+    topic?: $Enums.RoomThreadTopic
+    priority?: $Enums.RoomThreadPriority
+    status?: $Enums.RoomThreadStatus
+    circles?: RoomThreadCreatecirclesInput | $Enums.RoomCircle[]
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: string | null
+    aiSummary?: string | null
+    summaryAt?: Date | string | null
+    protocolKey?: string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: Date | string
+    lastAuthorCircle?: $Enums.RoomCircle | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    messages?: RoomMessageUncheckedCreateNestedManyWithoutThreadInput
+  }
+
+  export type RoomThreadUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdById?: StringFieldUpdateOperationsInput | string
+    creatorCircle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    title?: StringFieldUpdateOperationsInput | string
+    topic?: EnumRoomThreadTopicFieldUpdateOperationsInput | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFieldUpdateOperationsInput | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFieldUpdateOperationsInput | $Enums.RoomThreadStatus
+    circles?: RoomThreadUpdatecirclesInput | $Enums.RoomCircle[]
+    private?: BoolFieldUpdateOperationsInput | boolean
+    allowReplies?: BoolFieldUpdateOperationsInput | boolean
+    assigneeId?: NullableStringFieldUpdateOperationsInput | string | null
+    aiSummary?: NullableStringFieldUpdateOperationsInput | string | null
+    summaryAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    protocolKey?: NullableStringFieldUpdateOperationsInput | string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastAuthorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    room?: EventRoomUpdateOneRequiredWithoutThreadsNestedInput
+    messages?: RoomMessageUpdateManyWithoutThreadNestedInput
+  }
+
+  export type RoomThreadUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    roomId?: StringFieldUpdateOperationsInput | string
+    createdById?: StringFieldUpdateOperationsInput | string
+    creatorCircle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    title?: StringFieldUpdateOperationsInput | string
+    topic?: EnumRoomThreadTopicFieldUpdateOperationsInput | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFieldUpdateOperationsInput | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFieldUpdateOperationsInput | $Enums.RoomThreadStatus
+    circles?: RoomThreadUpdatecirclesInput | $Enums.RoomCircle[]
+    private?: BoolFieldUpdateOperationsInput | boolean
+    allowReplies?: BoolFieldUpdateOperationsInput | boolean
+    assigneeId?: NullableStringFieldUpdateOperationsInput | string | null
+    aiSummary?: NullableStringFieldUpdateOperationsInput | string | null
+    summaryAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    protocolKey?: NullableStringFieldUpdateOperationsInput | string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastAuthorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    messages?: RoomMessageUncheckedUpdateManyWithoutThreadNestedInput
+  }
+
+  export type RoomThreadCreateManyInput = {
+    id?: string
+    roomId: string
+    createdById: string
+    creatorCircle: $Enums.RoomCircle
+    title: string
+    topic?: $Enums.RoomThreadTopic
+    priority?: $Enums.RoomThreadPriority
+    status?: $Enums.RoomThreadStatus
+    circles?: RoomThreadCreatecirclesInput | $Enums.RoomCircle[]
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: string | null
+    aiSummary?: string | null
+    summaryAt?: Date | string | null
+    protocolKey?: string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: Date | string
+    lastAuthorCircle?: $Enums.RoomCircle | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type RoomThreadUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdById?: StringFieldUpdateOperationsInput | string
+    creatorCircle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    title?: StringFieldUpdateOperationsInput | string
+    topic?: EnumRoomThreadTopicFieldUpdateOperationsInput | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFieldUpdateOperationsInput | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFieldUpdateOperationsInput | $Enums.RoomThreadStatus
+    circles?: RoomThreadUpdatecirclesInput | $Enums.RoomCircle[]
+    private?: BoolFieldUpdateOperationsInput | boolean
+    allowReplies?: BoolFieldUpdateOperationsInput | boolean
+    assigneeId?: NullableStringFieldUpdateOperationsInput | string | null
+    aiSummary?: NullableStringFieldUpdateOperationsInput | string | null
+    summaryAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    protocolKey?: NullableStringFieldUpdateOperationsInput | string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastAuthorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomThreadUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    roomId?: StringFieldUpdateOperationsInput | string
+    createdById?: StringFieldUpdateOperationsInput | string
+    creatorCircle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    title?: StringFieldUpdateOperationsInput | string
+    topic?: EnumRoomThreadTopicFieldUpdateOperationsInput | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFieldUpdateOperationsInput | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFieldUpdateOperationsInput | $Enums.RoomThreadStatus
+    circles?: RoomThreadUpdatecirclesInput | $Enums.RoomCircle[]
+    private?: BoolFieldUpdateOperationsInput | boolean
+    allowReplies?: BoolFieldUpdateOperationsInput | boolean
+    assigneeId?: NullableStringFieldUpdateOperationsInput | string | null
+    aiSummary?: NullableStringFieldUpdateOperationsInput | string | null
+    summaryAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    protocolKey?: NullableStringFieldUpdateOperationsInput | string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastAuthorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMessageCreateInput = {
+    id?: string
+    authorId?: string | null
+    authorCircle?: $Enums.RoomCircle | null
+    kind?: $Enums.RoomMessageKind
+    body: string
+    internal?: boolean
+    createdAt?: Date | string
+    thread: RoomThreadCreateNestedOneWithoutMessagesInput
+  }
+
+  export type RoomMessageUncheckedCreateInput = {
+    id?: string
+    threadId: string
+    authorId?: string | null
+    authorCircle?: $Enums.RoomCircle | null
+    kind?: $Enums.RoomMessageKind
+    body: string
+    internal?: boolean
+    createdAt?: Date | string
+  }
+
+  export type RoomMessageUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    authorId?: NullableStringFieldUpdateOperationsInput | string | null
+    authorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindFieldUpdateOperationsInput | $Enums.RoomMessageKind
+    body?: StringFieldUpdateOperationsInput | string
+    internal?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    thread?: RoomThreadUpdateOneRequiredWithoutMessagesNestedInput
+  }
+
+  export type RoomMessageUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    threadId?: StringFieldUpdateOperationsInput | string
+    authorId?: NullableStringFieldUpdateOperationsInput | string | null
+    authorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindFieldUpdateOperationsInput | $Enums.RoomMessageKind
+    body?: StringFieldUpdateOperationsInput | string
+    internal?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMessageCreateManyInput = {
+    id?: string
+    threadId: string
+    authorId?: string | null
+    authorCircle?: $Enums.RoomCircle | null
+    kind?: $Enums.RoomMessageKind
+    body: string
+    internal?: boolean
+    createdAt?: Date | string
+  }
+
+  export type RoomMessageUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    authorId?: NullableStringFieldUpdateOperationsInput | string | null
+    authorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindFieldUpdateOperationsInput | $Enums.RoomMessageKind
+    body?: StringFieldUpdateOperationsInput | string
+    internal?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMessageUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    threadId?: StringFieldUpdateOperationsInput | string
+    authorId?: NullableStringFieldUpdateOperationsInput | string | null
+    authorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindFieldUpdateOperationsInput | $Enums.RoomMessageKind
+    body?: StringFieldUpdateOperationsInput | string
+    internal?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ClientAccountCreateInput = {
+    id?: string
+    organizationId: string
+    userId: string
+    kind: $Enums.ClientAccountKind
+    type: $Enums.ClientAccountType
+    label: string
+    branch?: string | null
+    username: string
+    recoveryEmail?: string | null
+    managerUserId?: string | null
+    clientUserId?: string | null
+    createdById?: string | null
+    disabledAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    vault?: VaultSecretCreateNestedOneWithoutAccountInput
+  }
+
+  export type ClientAccountUncheckedCreateInput = {
+    id?: string
+    organizationId: string
+    userId: string
+    kind: $Enums.ClientAccountKind
+    type: $Enums.ClientAccountType
+    label: string
+    branch?: string | null
+    username: string
+    recoveryEmail?: string | null
+    managerUserId?: string | null
+    clientUserId?: string | null
+    createdById?: string | null
+    disabledAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    vault?: VaultSecretUncheckedCreateNestedOneWithoutAccountInput
+  }
+
+  export type ClientAccountUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    kind?: EnumClientAccountKindFieldUpdateOperationsInput | $Enums.ClientAccountKind
+    type?: EnumClientAccountTypeFieldUpdateOperationsInput | $Enums.ClientAccountType
+    label?: StringFieldUpdateOperationsInput | string
+    branch?: NullableStringFieldUpdateOperationsInput | string | null
+    username?: StringFieldUpdateOperationsInput | string
+    recoveryEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    managerUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    vault?: VaultSecretUpdateOneWithoutAccountNestedInput
+  }
+
+  export type ClientAccountUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    kind?: EnumClientAccountKindFieldUpdateOperationsInput | $Enums.ClientAccountKind
+    type?: EnumClientAccountTypeFieldUpdateOperationsInput | $Enums.ClientAccountType
+    label?: StringFieldUpdateOperationsInput | string
+    branch?: NullableStringFieldUpdateOperationsInput | string | null
+    username?: StringFieldUpdateOperationsInput | string
+    recoveryEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    managerUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    vault?: VaultSecretUncheckedUpdateOneWithoutAccountNestedInput
+  }
+
+  export type ClientAccountCreateManyInput = {
+    id?: string
+    organizationId: string
+    userId: string
+    kind: $Enums.ClientAccountKind
+    type: $Enums.ClientAccountType
+    label: string
+    branch?: string | null
+    username: string
+    recoveryEmail?: string | null
+    managerUserId?: string | null
+    clientUserId?: string | null
+    createdById?: string | null
+    disabledAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ClientAccountUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    kind?: EnumClientAccountKindFieldUpdateOperationsInput | $Enums.ClientAccountKind
+    type?: EnumClientAccountTypeFieldUpdateOperationsInput | $Enums.ClientAccountType
+    label?: StringFieldUpdateOperationsInput | string
+    branch?: NullableStringFieldUpdateOperationsInput | string | null
+    username?: StringFieldUpdateOperationsInput | string
+    recoveryEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    managerUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ClientAccountUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    kind?: EnumClientAccountKindFieldUpdateOperationsInput | $Enums.ClientAccountKind
+    type?: EnumClientAccountTypeFieldUpdateOperationsInput | $Enums.ClientAccountType
+    label?: StringFieldUpdateOperationsInput | string
+    branch?: NullableStringFieldUpdateOperationsInput | string | null
+    username?: StringFieldUpdateOperationsInput | string
+    recoveryEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    managerUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type VaultSecretCreateInput = {
+    id?: string
+    ciphertext: string
+    iv: string
+    tag: string
+    keyVersion?: number
+    rotatedAt?: Date | string
+    rotatedById?: string | null
+    createdAt?: Date | string
+    account: ClientAccountCreateNestedOneWithoutVaultInput
+  }
+
+  export type VaultSecretUncheckedCreateInput = {
+    id?: string
+    accountId: string
+    ciphertext: string
+    iv: string
+    tag: string
+    keyVersion?: number
+    rotatedAt?: Date | string
+    rotatedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type VaultSecretUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ciphertext?: StringFieldUpdateOperationsInput | string
+    iv?: StringFieldUpdateOperationsInput | string
+    tag?: StringFieldUpdateOperationsInput | string
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    rotatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rotatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    account?: ClientAccountUpdateOneRequiredWithoutVaultNestedInput
+  }
+
+  export type VaultSecretUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    accountId?: StringFieldUpdateOperationsInput | string
+    ciphertext?: StringFieldUpdateOperationsInput | string
+    iv?: StringFieldUpdateOperationsInput | string
+    tag?: StringFieldUpdateOperationsInput | string
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    rotatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rotatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type VaultSecretCreateManyInput = {
+    id?: string
+    accountId: string
+    ciphertext: string
+    iv: string
+    tag: string
+    keyVersion?: number
+    rotatedAt?: Date | string
+    rotatedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type VaultSecretUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ciphertext?: StringFieldUpdateOperationsInput | string
+    iv?: StringFieldUpdateOperationsInput | string
+    tag?: StringFieldUpdateOperationsInput | string
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    rotatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rotatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type VaultSecretUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    accountId?: StringFieldUpdateOperationsInput | string
+    ciphertext?: StringFieldUpdateOperationsInput | string
+    iv?: StringFieldUpdateOperationsInput | string
+    tag?: StringFieldUpdateOperationsInput | string
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    rotatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rotatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -110801,6 +128154,13 @@ export namespace Prisma {
     not?: NestedEnumEventStatusFilter<$PrismaModel> | $Enums.EventStatus
   }
 
+  export type EnumTicketVatTreatmentFilter<$PrismaModel = never> = {
+    equals?: $Enums.TicketVatTreatment | EnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    in?: $Enums.TicketVatTreatment[] | ListEnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    notIn?: $Enums.TicketVatTreatment[] | ListEnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    not?: NestedEnumTicketVatTreatmentFilter<$PrismaModel> | $Enums.TicketVatTreatment
+  }
+
   export type EventSeriesNullableScalarRelationFilter = {
     is?: EventSeriesWhereInput | null
     isNot?: EventSeriesWhereInput | null
@@ -110971,6 +128331,8 @@ export namespace Prisma {
     refundable?: SortOrder
     nonTransferable?: SortOrder
     holdExpiration?: SortOrder
+    ticketVatTreatment?: SortOrder
+    municipalTaxRate?: SortOrder
     enableDynamic?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
@@ -110987,6 +128349,7 @@ export namespace Prisma {
     totalCapacity?: SortOrder
     holdableCapacity?: SortOrder
     holdExpiration?: SortOrder
+    municipalTaxRate?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
   }
@@ -111031,6 +128394,8 @@ export namespace Prisma {
     refundable?: SortOrder
     nonTransferable?: SortOrder
     holdExpiration?: SortOrder
+    ticketVatTreatment?: SortOrder
+    municipalTaxRate?: SortOrder
     enableDynamic?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
@@ -111078,6 +128443,8 @@ export namespace Prisma {
     refundable?: SortOrder
     nonTransferable?: SortOrder
     holdExpiration?: SortOrder
+    ticketVatTreatment?: SortOrder
+    municipalTaxRate?: SortOrder
     enableDynamic?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
@@ -111093,6 +128460,7 @@ export namespace Prisma {
     totalCapacity?: SortOrder
     holdableCapacity?: SortOrder
     holdExpiration?: SortOrder
+    municipalTaxRate?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
   }
@@ -111115,6 +128483,16 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumEventStatusFilter<$PrismaModel>
     _max?: NestedEnumEventStatusFilter<$PrismaModel>
+  }
+
+  export type EnumTicketVatTreatmentWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.TicketVatTreatment | EnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    in?: $Enums.TicketVatTreatment[] | ListEnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    notIn?: $Enums.TicketVatTreatment[] | ListEnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    not?: NestedEnumTicketVatTreatmentWithAggregatesFilter<$PrismaModel> | $Enums.TicketVatTreatment
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumTicketVatTreatmentFilter<$PrismaModel>
+    _max?: NestedEnumTicketVatTreatmentFilter<$PrismaModel>
   }
 
   export type EnumEventSeriesKindFilter<$PrismaModel = never> = {
@@ -111671,6 +129049,7 @@ export namespace Prisma {
     channel?: SortOrder
     cashierId?: SortOrder
     posOps?: SortOrder
+    chargeLines?: SortOrder
     clientSaleId?: SortOrder
     expiresAt?: SortOrder
     completedAt?: SortOrder
@@ -113151,6 +130530,16 @@ export namespace Prisma {
     not?: NestedEnumPayoutStatusFilter<$PrismaModel> | $Enums.PayoutStatus
   }
 
+  export type PromoterPayoutLineListRelationFilter = {
+    every?: PromoterPayoutLineWhereInput
+    some?: PromoterPayoutLineWhereInput
+    none?: PromoterPayoutLineWhereInput
+  }
+
+  export type PromoterPayoutLineOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
   export type PromoterPayoutCountOrderByAggregateInput = {
     id?: SortOrder
     organizationId?: SortOrder
@@ -113163,6 +130552,8 @@ export namespace Prisma {
     status?: SortOrder
     method?: SortOrder
     referenceId?: SortOrder
+    reserveAmount?: SortOrder
+    reserveReleaseAt?: SortOrder
     processedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -113172,6 +130563,7 @@ export namespace Prisma {
     grossRevenue?: SortOrder
     commission?: SortOrder
     netAmount?: SortOrder
+    reserveAmount?: SortOrder
   }
 
   export type PromoterPayoutMaxOrderByAggregateInput = {
@@ -113186,6 +130578,8 @@ export namespace Prisma {
     status?: SortOrder
     method?: SortOrder
     referenceId?: SortOrder
+    reserveAmount?: SortOrder
+    reserveReleaseAt?: SortOrder
     processedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -113203,6 +130597,8 @@ export namespace Prisma {
     status?: SortOrder
     method?: SortOrder
     referenceId?: SortOrder
+    reserveAmount?: SortOrder
+    reserveReleaseAt?: SortOrder
     processedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -113212,6 +130608,7 @@ export namespace Prisma {
     grossRevenue?: SortOrder
     commission?: SortOrder
     netAmount?: SortOrder
+    reserveAmount?: SortOrder
   }
 
   export type EnumPayoutStatusWithAggregatesFilter<$PrismaModel = never> = {
@@ -114650,6 +132047,970 @@ export namespace Prisma {
     createdById?: SortOrder
     createdAt?: SortOrder
     revokedAt?: SortOrder
+  }
+
+  export type EnumChargeConceptFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeConcept | EnumChargeConceptFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeConcept[] | ListEnumChargeConceptFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeConcept[] | ListEnumChargeConceptFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeConceptFilter<$PrismaModel> | $Enums.ChargeConcept
+  }
+
+  export type EnumChargeScopeFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeScope | EnumChargeScopeFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeScope[] | ListEnumChargeScopeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeScope[] | ListEnumChargeScopeFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeScopeFilter<$PrismaModel> | $Enums.ChargeScope
+  }
+
+  export type EnumSalesChannelNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.SalesChannel | EnumSalesChannelFieldRefInput<$PrismaModel> | null
+    in?: $Enums.SalesChannel[] | ListEnumSalesChannelFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.SalesChannel[] | ListEnumSalesChannelFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumSalesChannelNullableFilter<$PrismaModel> | $Enums.SalesChannel | null
+  }
+
+  export type EnumPaymentMethodNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.PaymentMethod | EnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    in?: $Enums.PaymentMethod[] | ListEnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.PaymentMethod[] | ListEnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumPaymentMethodNullableFilter<$PrismaModel> | $Enums.PaymentMethod | null
+  }
+
+  export type EnumChargeUnitFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeUnit | EnumChargeUnitFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeUnit[] | ListEnumChargeUnitFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeUnit[] | ListEnumChargeUnitFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeUnitFilter<$PrismaModel> | $Enums.ChargeUnit
+  }
+
+  export type EnumChargePayerFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargePayer | EnumChargePayerFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargePayer[] | ListEnumChargePayerFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargePayer[] | ListEnumChargePayerFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargePayerFilter<$PrismaModel> | $Enums.ChargePayer
+  }
+
+  export type EnumChargeBeneficiaryFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeBeneficiary | EnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeBeneficiary[] | ListEnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeBeneficiary[] | ListEnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeBeneficiaryFilter<$PrismaModel> | $Enums.ChargeBeneficiary
+  }
+
+  export type ChargeRuleCountOrderByAggregateInput = {
+    id?: SortOrder
+    concept?: SortOrder
+    scope?: SortOrder
+    organizationId?: SortOrder
+    eventId?: SortOrder
+    offerId?: SortOrder
+    channel?: SortOrder
+    paymentMethod?: SortOrder
+    minInstallments?: SortOrder
+    label?: SortOrder
+    percent?: SortOrder
+    fixedAmount?: SortOrder
+    minAmount?: SortOrder
+    maxAmount?: SortOrder
+    tiers?: SortOrder
+    perUnit?: SortOrder
+    payer?: SortOrder
+    absorbedByPromoter?: SortOrder
+    beneficiary?: SortOrder
+    rebatePercent?: SortOrder
+    vatRate?: SortOrder
+    refundable?: SortOrder
+    optional?: SortOrder
+    enabled?: SortOrder
+    activeFrom?: SortOrder
+    activeTo?: SortOrder
+    version?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ChargeRuleAvgOrderByAggregateInput = {
+    minInstallments?: SortOrder
+    percent?: SortOrder
+    fixedAmount?: SortOrder
+    minAmount?: SortOrder
+    maxAmount?: SortOrder
+    rebatePercent?: SortOrder
+    vatRate?: SortOrder
+    version?: SortOrder
+  }
+
+  export type ChargeRuleMaxOrderByAggregateInput = {
+    id?: SortOrder
+    concept?: SortOrder
+    scope?: SortOrder
+    organizationId?: SortOrder
+    eventId?: SortOrder
+    offerId?: SortOrder
+    channel?: SortOrder
+    paymentMethod?: SortOrder
+    minInstallments?: SortOrder
+    label?: SortOrder
+    percent?: SortOrder
+    fixedAmount?: SortOrder
+    minAmount?: SortOrder
+    maxAmount?: SortOrder
+    perUnit?: SortOrder
+    payer?: SortOrder
+    absorbedByPromoter?: SortOrder
+    beneficiary?: SortOrder
+    rebatePercent?: SortOrder
+    vatRate?: SortOrder
+    refundable?: SortOrder
+    optional?: SortOrder
+    enabled?: SortOrder
+    activeFrom?: SortOrder
+    activeTo?: SortOrder
+    version?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ChargeRuleMinOrderByAggregateInput = {
+    id?: SortOrder
+    concept?: SortOrder
+    scope?: SortOrder
+    organizationId?: SortOrder
+    eventId?: SortOrder
+    offerId?: SortOrder
+    channel?: SortOrder
+    paymentMethod?: SortOrder
+    minInstallments?: SortOrder
+    label?: SortOrder
+    percent?: SortOrder
+    fixedAmount?: SortOrder
+    minAmount?: SortOrder
+    maxAmount?: SortOrder
+    perUnit?: SortOrder
+    payer?: SortOrder
+    absorbedByPromoter?: SortOrder
+    beneficiary?: SortOrder
+    rebatePercent?: SortOrder
+    vatRate?: SortOrder
+    refundable?: SortOrder
+    optional?: SortOrder
+    enabled?: SortOrder
+    activeFrom?: SortOrder
+    activeTo?: SortOrder
+    version?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ChargeRuleSumOrderByAggregateInput = {
+    minInstallments?: SortOrder
+    percent?: SortOrder
+    fixedAmount?: SortOrder
+    minAmount?: SortOrder
+    maxAmount?: SortOrder
+    rebatePercent?: SortOrder
+    vatRate?: SortOrder
+    version?: SortOrder
+  }
+
+  export type EnumChargeConceptWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeConcept | EnumChargeConceptFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeConcept[] | ListEnumChargeConceptFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeConcept[] | ListEnumChargeConceptFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeConceptWithAggregatesFilter<$PrismaModel> | $Enums.ChargeConcept
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumChargeConceptFilter<$PrismaModel>
+    _max?: NestedEnumChargeConceptFilter<$PrismaModel>
+  }
+
+  export type EnumChargeScopeWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeScope | EnumChargeScopeFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeScope[] | ListEnumChargeScopeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeScope[] | ListEnumChargeScopeFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeScopeWithAggregatesFilter<$PrismaModel> | $Enums.ChargeScope
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumChargeScopeFilter<$PrismaModel>
+    _max?: NestedEnumChargeScopeFilter<$PrismaModel>
+  }
+
+  export type EnumSalesChannelNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.SalesChannel | EnumSalesChannelFieldRefInput<$PrismaModel> | null
+    in?: $Enums.SalesChannel[] | ListEnumSalesChannelFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.SalesChannel[] | ListEnumSalesChannelFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumSalesChannelNullableWithAggregatesFilter<$PrismaModel> | $Enums.SalesChannel | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumSalesChannelNullableFilter<$PrismaModel>
+    _max?: NestedEnumSalesChannelNullableFilter<$PrismaModel>
+  }
+
+  export type EnumPaymentMethodNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.PaymentMethod | EnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    in?: $Enums.PaymentMethod[] | ListEnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.PaymentMethod[] | ListEnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumPaymentMethodNullableWithAggregatesFilter<$PrismaModel> | $Enums.PaymentMethod | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumPaymentMethodNullableFilter<$PrismaModel>
+    _max?: NestedEnumPaymentMethodNullableFilter<$PrismaModel>
+  }
+
+  export type EnumChargeUnitWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeUnit | EnumChargeUnitFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeUnit[] | ListEnumChargeUnitFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeUnit[] | ListEnumChargeUnitFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeUnitWithAggregatesFilter<$PrismaModel> | $Enums.ChargeUnit
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumChargeUnitFilter<$PrismaModel>
+    _max?: NestedEnumChargeUnitFilter<$PrismaModel>
+  }
+
+  export type EnumChargePayerWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargePayer | EnumChargePayerFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargePayer[] | ListEnumChargePayerFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargePayer[] | ListEnumChargePayerFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargePayerWithAggregatesFilter<$PrismaModel> | $Enums.ChargePayer
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumChargePayerFilter<$PrismaModel>
+    _max?: NestedEnumChargePayerFilter<$PrismaModel>
+  }
+
+  export type EnumChargeBeneficiaryWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeBeneficiary | EnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeBeneficiary[] | ListEnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeBeneficiary[] | ListEnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeBeneficiaryWithAggregatesFilter<$PrismaModel> | $Enums.ChargeBeneficiary
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumChargeBeneficiaryFilter<$PrismaModel>
+    _max?: NestedEnumChargeBeneficiaryFilter<$PrismaModel>
+  }
+
+  export type PromoterPayoutScalarRelationFilter = {
+    is?: PromoterPayoutWhereInput
+    isNot?: PromoterPayoutWhereInput
+  }
+
+  export type PromoterPayoutLineCountOrderByAggregateInput = {
+    id?: SortOrder
+    payoutId?: SortOrder
+    concept?: SortOrder
+    label?: SortOrder
+    amount?: SortOrder
+    vat?: SortOrder
+    orderId?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PromoterPayoutLineAvgOrderByAggregateInput = {
+    amount?: SortOrder
+    vat?: SortOrder
+  }
+
+  export type PromoterPayoutLineMaxOrderByAggregateInput = {
+    id?: SortOrder
+    payoutId?: SortOrder
+    concept?: SortOrder
+    label?: SortOrder
+    amount?: SortOrder
+    vat?: SortOrder
+    orderId?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PromoterPayoutLineMinOrderByAggregateInput = {
+    id?: SortOrder
+    payoutId?: SortOrder
+    concept?: SortOrder
+    label?: SortOrder
+    amount?: SortOrder
+    vat?: SortOrder
+    orderId?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PromoterPayoutLineSumOrderByAggregateInput = {
+    amount?: SortOrder
+    vat?: SortOrder
+  }
+
+  export type AutomationRunListRelationFilter = {
+    every?: AutomationRunWhereInput
+    some?: AutomationRunWhereInput
+    none?: AutomationRunWhereInput
+  }
+
+  export type AutomationRunOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type AutomationJobCountOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    description?: SortOrder
+    intervalSeconds?: SortOrder
+    enabled?: SortOrder
+    lastRunAt?: SortOrder
+    lastOkAt?: SortOrder
+    lastErrorAt?: SortOrder
+    lastError?: SortOrder
+    lastProcessed?: SortOrder
+    runs?: SortOrder
+    failures?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type AutomationJobAvgOrderByAggregateInput = {
+    intervalSeconds?: SortOrder
+    lastProcessed?: SortOrder
+    runs?: SortOrder
+    failures?: SortOrder
+  }
+
+  export type AutomationJobMaxOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    description?: SortOrder
+    intervalSeconds?: SortOrder
+    enabled?: SortOrder
+    lastRunAt?: SortOrder
+    lastOkAt?: SortOrder
+    lastErrorAt?: SortOrder
+    lastError?: SortOrder
+    lastProcessed?: SortOrder
+    runs?: SortOrder
+    failures?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type AutomationJobMinOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    description?: SortOrder
+    intervalSeconds?: SortOrder
+    enabled?: SortOrder
+    lastRunAt?: SortOrder
+    lastOkAt?: SortOrder
+    lastErrorAt?: SortOrder
+    lastError?: SortOrder
+    lastProcessed?: SortOrder
+    runs?: SortOrder
+    failures?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type AutomationJobSumOrderByAggregateInput = {
+    intervalSeconds?: SortOrder
+    lastProcessed?: SortOrder
+    runs?: SortOrder
+    failures?: SortOrder
+  }
+
+  export type EnumAutomationRunStatusFilter<$PrismaModel = never> = {
+    equals?: $Enums.AutomationRunStatus | EnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.AutomationRunStatus[] | ListEnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AutomationRunStatus[] | ListEnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumAutomationRunStatusFilter<$PrismaModel> | $Enums.AutomationRunStatus
+  }
+
+  export type AutomationJobScalarRelationFilter = {
+    is?: AutomationJobWhereInput
+    isNot?: AutomationJobWhereInput
+  }
+
+  export type AutomationRunCountOrderByAggregateInput = {
+    id?: SortOrder
+    jobId?: SortOrder
+    startedAt?: SortOrder
+    finishedAt?: SortOrder
+    status?: SortOrder
+    processed?: SortOrder
+    message?: SortOrder
+    detail?: SortOrder
+  }
+
+  export type AutomationRunAvgOrderByAggregateInput = {
+    processed?: SortOrder
+  }
+
+  export type AutomationRunMaxOrderByAggregateInput = {
+    id?: SortOrder
+    jobId?: SortOrder
+    startedAt?: SortOrder
+    finishedAt?: SortOrder
+    status?: SortOrder
+    processed?: SortOrder
+    message?: SortOrder
+  }
+
+  export type AutomationRunMinOrderByAggregateInput = {
+    id?: SortOrder
+    jobId?: SortOrder
+    startedAt?: SortOrder
+    finishedAt?: SortOrder
+    status?: SortOrder
+    processed?: SortOrder
+    message?: SortOrder
+  }
+
+  export type AutomationRunSumOrderByAggregateInput = {
+    processed?: SortOrder
+  }
+
+  export type EnumAutomationRunStatusWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.AutomationRunStatus | EnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.AutomationRunStatus[] | ListEnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AutomationRunStatus[] | ListEnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumAutomationRunStatusWithAggregatesFilter<$PrismaModel> | $Enums.AutomationRunStatus
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumAutomationRunStatusFilter<$PrismaModel>
+    _max?: NestedEnumAutomationRunStatusFilter<$PrismaModel>
+  }
+
+  export type EnumNotificationOutboxStatusFilter<$PrismaModel = never> = {
+    equals?: $Enums.NotificationOutboxStatus | EnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.NotificationOutboxStatus[] | ListEnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.NotificationOutboxStatus[] | ListEnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumNotificationOutboxStatusFilter<$PrismaModel> | $Enums.NotificationOutboxStatus
+  }
+
+  export type NotificationOutboxCountOrderByAggregateInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    dedupeKey?: SortOrder
+    orderId?: SortOrder
+    organizationId?: SortOrder
+    payload?: SortOrder
+    attempts?: SortOrder
+    status?: SortOrder
+    nextAttemptAt?: SortOrder
+    lastError?: SortOrder
+    sentAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type NotificationOutboxAvgOrderByAggregateInput = {
+    attempts?: SortOrder
+  }
+
+  export type NotificationOutboxMaxOrderByAggregateInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    dedupeKey?: SortOrder
+    orderId?: SortOrder
+    organizationId?: SortOrder
+    attempts?: SortOrder
+    status?: SortOrder
+    nextAttemptAt?: SortOrder
+    lastError?: SortOrder
+    sentAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type NotificationOutboxMinOrderByAggregateInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    dedupeKey?: SortOrder
+    orderId?: SortOrder
+    organizationId?: SortOrder
+    attempts?: SortOrder
+    status?: SortOrder
+    nextAttemptAt?: SortOrder
+    lastError?: SortOrder
+    sentAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type NotificationOutboxSumOrderByAggregateInput = {
+    attempts?: SortOrder
+  }
+
+  export type EnumNotificationOutboxStatusWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.NotificationOutboxStatus | EnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.NotificationOutboxStatus[] | ListEnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.NotificationOutboxStatus[] | ListEnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumNotificationOutboxStatusWithAggregatesFilter<$PrismaModel> | $Enums.NotificationOutboxStatus
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumNotificationOutboxStatusFilter<$PrismaModel>
+    _max?: NestedEnumNotificationOutboxStatusFilter<$PrismaModel>
+  }
+
+  export type RoomMemberListRelationFilter = {
+    every?: RoomMemberWhereInput
+    some?: RoomMemberWhereInput
+    none?: RoomMemberWhereInput
+  }
+
+  export type RoomThreadListRelationFilter = {
+    every?: RoomThreadWhereInput
+    some?: RoomThreadWhereInput
+    none?: RoomThreadWhereInput
+  }
+
+  export type RoomMemberOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type RoomThreadOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type EventRoomCountOrderByAggregateInput = {
+    id?: SortOrder
+    eventId?: SortOrder
+    organizationId?: SortOrder
+    createdById?: SortOrder
+    lastActivityAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type EventRoomMaxOrderByAggregateInput = {
+    id?: SortOrder
+    eventId?: SortOrder
+    organizationId?: SortOrder
+    createdById?: SortOrder
+    lastActivityAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type EventRoomMinOrderByAggregateInput = {
+    id?: SortOrder
+    eventId?: SortOrder
+    organizationId?: SortOrder
+    createdById?: SortOrder
+    lastActivityAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type EnumRoomCircleFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomCircle | EnumRoomCircleFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomCircleFilter<$PrismaModel> | $Enums.RoomCircle
+  }
+
+  export type EnumRoomCircleNullableListFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel> | null
+    has?: $Enums.RoomCircle | EnumRoomCircleFieldRefInput<$PrismaModel> | null
+    hasEvery?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel>
+    hasSome?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel>
+    isEmpty?: boolean
+  }
+
+  export type EventRoomScalarRelationFilter = {
+    is?: EventRoomWhereInput
+    isNot?: EventRoomWhereInput
+  }
+
+  export type RoomMemberRoomIdUserIdCompoundUniqueInput = {
+    roomId: string
+    userId: string
+  }
+
+  export type RoomMemberCountOrderByAggregateInput = {
+    id?: SortOrder
+    roomId?: SortOrder
+    userId?: SortOrder
+    circle?: SortOrder
+    canStartThreads?: SortOrder
+    canReply?: SortOrder
+    canReplyTo?: SortOrder
+    muted?: SortOrder
+    active?: SortOrder
+    addedById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type RoomMemberMaxOrderByAggregateInput = {
+    id?: SortOrder
+    roomId?: SortOrder
+    userId?: SortOrder
+    circle?: SortOrder
+    canStartThreads?: SortOrder
+    canReply?: SortOrder
+    muted?: SortOrder
+    active?: SortOrder
+    addedById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type RoomMemberMinOrderByAggregateInput = {
+    id?: SortOrder
+    roomId?: SortOrder
+    userId?: SortOrder
+    circle?: SortOrder
+    canStartThreads?: SortOrder
+    canReply?: SortOrder
+    muted?: SortOrder
+    active?: SortOrder
+    addedById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type EnumRoomCircleWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomCircle | EnumRoomCircleFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomCircleWithAggregatesFilter<$PrismaModel> | $Enums.RoomCircle
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumRoomCircleFilter<$PrismaModel>
+    _max?: NestedEnumRoomCircleFilter<$PrismaModel>
+  }
+
+  export type EnumRoomThreadTopicFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadTopic | EnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadTopic[] | ListEnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadTopic[] | ListEnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadTopicFilter<$PrismaModel> | $Enums.RoomThreadTopic
+  }
+
+  export type EnumRoomThreadPriorityFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadPriority | EnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadPriority[] | ListEnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadPriority[] | ListEnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadPriorityFilter<$PrismaModel> | $Enums.RoomThreadPriority
+  }
+
+  export type EnumRoomThreadStatusFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadStatus | EnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadStatus[] | ListEnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadStatus[] | ListEnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadStatusFilter<$PrismaModel> | $Enums.RoomThreadStatus
+  }
+
+  export type EnumRoomCircleNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomCircle | EnumRoomCircleFieldRefInput<$PrismaModel> | null
+    in?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumRoomCircleNullableFilter<$PrismaModel> | $Enums.RoomCircle | null
+  }
+
+  export type RoomMessageListRelationFilter = {
+    every?: RoomMessageWhereInput
+    some?: RoomMessageWhereInput
+    none?: RoomMessageWhereInput
+  }
+
+  export type RoomMessageOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type RoomThreadCountOrderByAggregateInput = {
+    id?: SortOrder
+    roomId?: SortOrder
+    createdById?: SortOrder
+    creatorCircle?: SortOrder
+    title?: SortOrder
+    topic?: SortOrder
+    priority?: SortOrder
+    status?: SortOrder
+    circles?: SortOrder
+    private?: SortOrder
+    allowReplies?: SortOrder
+    assigneeId?: SortOrder
+    aiSummary?: SortOrder
+    summaryAt?: SortOrder
+    protocolKey?: SortOrder
+    protocolSteps?: SortOrder
+    lastMessageAt?: SortOrder
+    lastAuthorCircle?: SortOrder
+    resolvedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type RoomThreadMaxOrderByAggregateInput = {
+    id?: SortOrder
+    roomId?: SortOrder
+    createdById?: SortOrder
+    creatorCircle?: SortOrder
+    title?: SortOrder
+    topic?: SortOrder
+    priority?: SortOrder
+    status?: SortOrder
+    private?: SortOrder
+    allowReplies?: SortOrder
+    assigneeId?: SortOrder
+    aiSummary?: SortOrder
+    summaryAt?: SortOrder
+    protocolKey?: SortOrder
+    lastMessageAt?: SortOrder
+    lastAuthorCircle?: SortOrder
+    resolvedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type RoomThreadMinOrderByAggregateInput = {
+    id?: SortOrder
+    roomId?: SortOrder
+    createdById?: SortOrder
+    creatorCircle?: SortOrder
+    title?: SortOrder
+    topic?: SortOrder
+    priority?: SortOrder
+    status?: SortOrder
+    private?: SortOrder
+    allowReplies?: SortOrder
+    assigneeId?: SortOrder
+    aiSummary?: SortOrder
+    summaryAt?: SortOrder
+    protocolKey?: SortOrder
+    lastMessageAt?: SortOrder
+    lastAuthorCircle?: SortOrder
+    resolvedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type EnumRoomThreadTopicWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadTopic | EnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadTopic[] | ListEnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadTopic[] | ListEnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadTopicWithAggregatesFilter<$PrismaModel> | $Enums.RoomThreadTopic
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumRoomThreadTopicFilter<$PrismaModel>
+    _max?: NestedEnumRoomThreadTopicFilter<$PrismaModel>
+  }
+
+  export type EnumRoomThreadPriorityWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadPriority | EnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadPriority[] | ListEnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadPriority[] | ListEnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadPriorityWithAggregatesFilter<$PrismaModel> | $Enums.RoomThreadPriority
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumRoomThreadPriorityFilter<$PrismaModel>
+    _max?: NestedEnumRoomThreadPriorityFilter<$PrismaModel>
+  }
+
+  export type EnumRoomThreadStatusWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadStatus | EnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadStatus[] | ListEnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadStatus[] | ListEnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadStatusWithAggregatesFilter<$PrismaModel> | $Enums.RoomThreadStatus
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumRoomThreadStatusFilter<$PrismaModel>
+    _max?: NestedEnumRoomThreadStatusFilter<$PrismaModel>
+  }
+
+  export type EnumRoomCircleNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomCircle | EnumRoomCircleFieldRefInput<$PrismaModel> | null
+    in?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumRoomCircleNullableWithAggregatesFilter<$PrismaModel> | $Enums.RoomCircle | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumRoomCircleNullableFilter<$PrismaModel>
+    _max?: NestedEnumRoomCircleNullableFilter<$PrismaModel>
+  }
+
+  export type EnumRoomMessageKindFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomMessageKind | EnumRoomMessageKindFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomMessageKind[] | ListEnumRoomMessageKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomMessageKind[] | ListEnumRoomMessageKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomMessageKindFilter<$PrismaModel> | $Enums.RoomMessageKind
+  }
+
+  export type RoomThreadScalarRelationFilter = {
+    is?: RoomThreadWhereInput
+    isNot?: RoomThreadWhereInput
+  }
+
+  export type RoomMessageCountOrderByAggregateInput = {
+    id?: SortOrder
+    threadId?: SortOrder
+    authorId?: SortOrder
+    authorCircle?: SortOrder
+    kind?: SortOrder
+    body?: SortOrder
+    internal?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type RoomMessageMaxOrderByAggregateInput = {
+    id?: SortOrder
+    threadId?: SortOrder
+    authorId?: SortOrder
+    authorCircle?: SortOrder
+    kind?: SortOrder
+    body?: SortOrder
+    internal?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type RoomMessageMinOrderByAggregateInput = {
+    id?: SortOrder
+    threadId?: SortOrder
+    authorId?: SortOrder
+    authorCircle?: SortOrder
+    kind?: SortOrder
+    body?: SortOrder
+    internal?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type EnumRoomMessageKindWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomMessageKind | EnumRoomMessageKindFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomMessageKind[] | ListEnumRoomMessageKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomMessageKind[] | ListEnumRoomMessageKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomMessageKindWithAggregatesFilter<$PrismaModel> | $Enums.RoomMessageKind
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumRoomMessageKindFilter<$PrismaModel>
+    _max?: NestedEnumRoomMessageKindFilter<$PrismaModel>
+  }
+
+  export type EnumClientAccountKindFilter<$PrismaModel = never> = {
+    equals?: $Enums.ClientAccountKind | EnumClientAccountKindFieldRefInput<$PrismaModel>
+    in?: $Enums.ClientAccountKind[] | ListEnumClientAccountKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ClientAccountKind[] | ListEnumClientAccountKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumClientAccountKindFilter<$PrismaModel> | $Enums.ClientAccountKind
+  }
+
+  export type EnumClientAccountTypeFilter<$PrismaModel = never> = {
+    equals?: $Enums.ClientAccountType | EnumClientAccountTypeFieldRefInput<$PrismaModel>
+    in?: $Enums.ClientAccountType[] | ListEnumClientAccountTypeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ClientAccountType[] | ListEnumClientAccountTypeFieldRefInput<$PrismaModel>
+    not?: NestedEnumClientAccountTypeFilter<$PrismaModel> | $Enums.ClientAccountType
+  }
+
+  export type VaultSecretNullableScalarRelationFilter = {
+    is?: VaultSecretWhereInput | null
+    isNot?: VaultSecretWhereInput | null
+  }
+
+  export type ClientAccountCountOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    userId?: SortOrder
+    kind?: SortOrder
+    type?: SortOrder
+    label?: SortOrder
+    branch?: SortOrder
+    username?: SortOrder
+    recoveryEmail?: SortOrder
+    managerUserId?: SortOrder
+    clientUserId?: SortOrder
+    createdById?: SortOrder
+    disabledAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ClientAccountMaxOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    userId?: SortOrder
+    kind?: SortOrder
+    type?: SortOrder
+    label?: SortOrder
+    branch?: SortOrder
+    username?: SortOrder
+    recoveryEmail?: SortOrder
+    managerUserId?: SortOrder
+    clientUserId?: SortOrder
+    createdById?: SortOrder
+    disabledAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ClientAccountMinOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    userId?: SortOrder
+    kind?: SortOrder
+    type?: SortOrder
+    label?: SortOrder
+    branch?: SortOrder
+    username?: SortOrder
+    recoveryEmail?: SortOrder
+    managerUserId?: SortOrder
+    clientUserId?: SortOrder
+    createdById?: SortOrder
+    disabledAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type EnumClientAccountKindWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ClientAccountKind | EnumClientAccountKindFieldRefInput<$PrismaModel>
+    in?: $Enums.ClientAccountKind[] | ListEnumClientAccountKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ClientAccountKind[] | ListEnumClientAccountKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumClientAccountKindWithAggregatesFilter<$PrismaModel> | $Enums.ClientAccountKind
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumClientAccountKindFilter<$PrismaModel>
+    _max?: NestedEnumClientAccountKindFilter<$PrismaModel>
+  }
+
+  export type EnumClientAccountTypeWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ClientAccountType | EnumClientAccountTypeFieldRefInput<$PrismaModel>
+    in?: $Enums.ClientAccountType[] | ListEnumClientAccountTypeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ClientAccountType[] | ListEnumClientAccountTypeFieldRefInput<$PrismaModel>
+    not?: NestedEnumClientAccountTypeWithAggregatesFilter<$PrismaModel> | $Enums.ClientAccountType
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumClientAccountTypeFilter<$PrismaModel>
+    _max?: NestedEnumClientAccountTypeFilter<$PrismaModel>
+  }
+
+  export type ClientAccountScalarRelationFilter = {
+    is?: ClientAccountWhereInput
+    isNot?: ClientAccountWhereInput
+  }
+
+  export type VaultSecretCountOrderByAggregateInput = {
+    id?: SortOrder
+    accountId?: SortOrder
+    ciphertext?: SortOrder
+    iv?: SortOrder
+    tag?: SortOrder
+    keyVersion?: SortOrder
+    rotatedAt?: SortOrder
+    rotatedById?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type VaultSecretAvgOrderByAggregateInput = {
+    keyVersion?: SortOrder
+  }
+
+  export type VaultSecretMaxOrderByAggregateInput = {
+    id?: SortOrder
+    accountId?: SortOrder
+    ciphertext?: SortOrder
+    iv?: SortOrder
+    tag?: SortOrder
+    keyVersion?: SortOrder
+    rotatedAt?: SortOrder
+    rotatedById?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type VaultSecretMinOrderByAggregateInput = {
+    id?: SortOrder
+    accountId?: SortOrder
+    ciphertext?: SortOrder
+    iv?: SortOrder
+    tag?: SortOrder
+    keyVersion?: SortOrder
+    rotatedAt?: SortOrder
+    rotatedById?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type VaultSecretSumOrderByAggregateInput = {
+    keyVersion?: SortOrder
   }
 
   export type OrgInvitationCreateNestedManyWithoutOrganizationInput = {
@@ -116558,6 +134919,10 @@ export namespace Prisma {
 
   export type EnumEventStatusFieldUpdateOperationsInput = {
     set?: $Enums.EventStatus
+  }
+
+  export type EnumTicketVatTreatmentFieldUpdateOperationsInput = {
+    set?: $Enums.TicketVatTreatment
   }
 
   export type OrganizationUpdateOneRequiredWithoutEventsNestedInput = {
@@ -119167,6 +137532,20 @@ export namespace Prisma {
     connect?: OrganizationWhereUniqueInput
   }
 
+  export type PromoterPayoutLineCreateNestedManyWithoutPayoutInput = {
+    create?: XOR<PromoterPayoutLineCreateWithoutPayoutInput, PromoterPayoutLineUncheckedCreateWithoutPayoutInput> | PromoterPayoutLineCreateWithoutPayoutInput[] | PromoterPayoutLineUncheckedCreateWithoutPayoutInput[]
+    connectOrCreate?: PromoterPayoutLineCreateOrConnectWithoutPayoutInput | PromoterPayoutLineCreateOrConnectWithoutPayoutInput[]
+    createMany?: PromoterPayoutLineCreateManyPayoutInputEnvelope
+    connect?: PromoterPayoutLineWhereUniqueInput | PromoterPayoutLineWhereUniqueInput[]
+  }
+
+  export type PromoterPayoutLineUncheckedCreateNestedManyWithoutPayoutInput = {
+    create?: XOR<PromoterPayoutLineCreateWithoutPayoutInput, PromoterPayoutLineUncheckedCreateWithoutPayoutInput> | PromoterPayoutLineCreateWithoutPayoutInput[] | PromoterPayoutLineUncheckedCreateWithoutPayoutInput[]
+    connectOrCreate?: PromoterPayoutLineCreateOrConnectWithoutPayoutInput | PromoterPayoutLineCreateOrConnectWithoutPayoutInput[]
+    createMany?: PromoterPayoutLineCreateManyPayoutInputEnvelope
+    connect?: PromoterPayoutLineWhereUniqueInput | PromoterPayoutLineWhereUniqueInput[]
+  }
+
   export type EnumPayoutStatusFieldUpdateOperationsInput = {
     set?: $Enums.PayoutStatus
   }
@@ -119177,6 +137556,34 @@ export namespace Prisma {
     upsert?: OrganizationUpsertWithoutPromoterPayoutsInput
     connect?: OrganizationWhereUniqueInput
     update?: XOR<XOR<OrganizationUpdateToOneWithWhereWithoutPromoterPayoutsInput, OrganizationUpdateWithoutPromoterPayoutsInput>, OrganizationUncheckedUpdateWithoutPromoterPayoutsInput>
+  }
+
+  export type PromoterPayoutLineUpdateManyWithoutPayoutNestedInput = {
+    create?: XOR<PromoterPayoutLineCreateWithoutPayoutInput, PromoterPayoutLineUncheckedCreateWithoutPayoutInput> | PromoterPayoutLineCreateWithoutPayoutInput[] | PromoterPayoutLineUncheckedCreateWithoutPayoutInput[]
+    connectOrCreate?: PromoterPayoutLineCreateOrConnectWithoutPayoutInput | PromoterPayoutLineCreateOrConnectWithoutPayoutInput[]
+    upsert?: PromoterPayoutLineUpsertWithWhereUniqueWithoutPayoutInput | PromoterPayoutLineUpsertWithWhereUniqueWithoutPayoutInput[]
+    createMany?: PromoterPayoutLineCreateManyPayoutInputEnvelope
+    set?: PromoterPayoutLineWhereUniqueInput | PromoterPayoutLineWhereUniqueInput[]
+    disconnect?: PromoterPayoutLineWhereUniqueInput | PromoterPayoutLineWhereUniqueInput[]
+    delete?: PromoterPayoutLineWhereUniqueInput | PromoterPayoutLineWhereUniqueInput[]
+    connect?: PromoterPayoutLineWhereUniqueInput | PromoterPayoutLineWhereUniqueInput[]
+    update?: PromoterPayoutLineUpdateWithWhereUniqueWithoutPayoutInput | PromoterPayoutLineUpdateWithWhereUniqueWithoutPayoutInput[]
+    updateMany?: PromoterPayoutLineUpdateManyWithWhereWithoutPayoutInput | PromoterPayoutLineUpdateManyWithWhereWithoutPayoutInput[]
+    deleteMany?: PromoterPayoutLineScalarWhereInput | PromoterPayoutLineScalarWhereInput[]
+  }
+
+  export type PromoterPayoutLineUncheckedUpdateManyWithoutPayoutNestedInput = {
+    create?: XOR<PromoterPayoutLineCreateWithoutPayoutInput, PromoterPayoutLineUncheckedCreateWithoutPayoutInput> | PromoterPayoutLineCreateWithoutPayoutInput[] | PromoterPayoutLineUncheckedCreateWithoutPayoutInput[]
+    connectOrCreate?: PromoterPayoutLineCreateOrConnectWithoutPayoutInput | PromoterPayoutLineCreateOrConnectWithoutPayoutInput[]
+    upsert?: PromoterPayoutLineUpsertWithWhereUniqueWithoutPayoutInput | PromoterPayoutLineUpsertWithWhereUniqueWithoutPayoutInput[]
+    createMany?: PromoterPayoutLineCreateManyPayoutInputEnvelope
+    set?: PromoterPayoutLineWhereUniqueInput | PromoterPayoutLineWhereUniqueInput[]
+    disconnect?: PromoterPayoutLineWhereUniqueInput | PromoterPayoutLineWhereUniqueInput[]
+    delete?: PromoterPayoutLineWhereUniqueInput | PromoterPayoutLineWhereUniqueInput[]
+    connect?: PromoterPayoutLineWhereUniqueInput | PromoterPayoutLineWhereUniqueInput[]
+    update?: PromoterPayoutLineUpdateWithWhereUniqueWithoutPayoutInput | PromoterPayoutLineUpdateWithWhereUniqueWithoutPayoutInput[]
+    updateMany?: PromoterPayoutLineUpdateManyWithWhereWithoutPayoutInput | PromoterPayoutLineUpdateManyWithWhereWithoutPayoutInput[]
+    deleteMany?: PromoterPayoutLineScalarWhereInput | PromoterPayoutLineScalarWhereInput[]
   }
 
   export type UserCreateNestedOneWithoutCartInput = {
@@ -120050,6 +138457,376 @@ export namespace Prisma {
     update?: XOR<XOR<UserUpdateToOneWithWhereWithoutPromoterAccessInput, UserUpdateWithoutPromoterAccessInput>, UserUncheckedUpdateWithoutPromoterAccessInput>
   }
 
+  export type EnumChargeConceptFieldUpdateOperationsInput = {
+    set?: $Enums.ChargeConcept
+  }
+
+  export type EnumChargeScopeFieldUpdateOperationsInput = {
+    set?: $Enums.ChargeScope
+  }
+
+  export type NullableEnumSalesChannelFieldUpdateOperationsInput = {
+    set?: $Enums.SalesChannel | null
+  }
+
+  export type NullableEnumPaymentMethodFieldUpdateOperationsInput = {
+    set?: $Enums.PaymentMethod | null
+  }
+
+  export type EnumChargeUnitFieldUpdateOperationsInput = {
+    set?: $Enums.ChargeUnit
+  }
+
+  export type EnumChargePayerFieldUpdateOperationsInput = {
+    set?: $Enums.ChargePayer
+  }
+
+  export type EnumChargeBeneficiaryFieldUpdateOperationsInput = {
+    set?: $Enums.ChargeBeneficiary
+  }
+
+  export type PromoterPayoutCreateNestedOneWithoutLinesInput = {
+    create?: XOR<PromoterPayoutCreateWithoutLinesInput, PromoterPayoutUncheckedCreateWithoutLinesInput>
+    connectOrCreate?: PromoterPayoutCreateOrConnectWithoutLinesInput
+    connect?: PromoterPayoutWhereUniqueInput
+  }
+
+  export type PromoterPayoutUpdateOneRequiredWithoutLinesNestedInput = {
+    create?: XOR<PromoterPayoutCreateWithoutLinesInput, PromoterPayoutUncheckedCreateWithoutLinesInput>
+    connectOrCreate?: PromoterPayoutCreateOrConnectWithoutLinesInput
+    upsert?: PromoterPayoutUpsertWithoutLinesInput
+    connect?: PromoterPayoutWhereUniqueInput
+    update?: XOR<XOR<PromoterPayoutUpdateToOneWithWhereWithoutLinesInput, PromoterPayoutUpdateWithoutLinesInput>, PromoterPayoutUncheckedUpdateWithoutLinesInput>
+  }
+
+  export type AutomationRunCreateNestedManyWithoutJobInput = {
+    create?: XOR<AutomationRunCreateWithoutJobInput, AutomationRunUncheckedCreateWithoutJobInput> | AutomationRunCreateWithoutJobInput[] | AutomationRunUncheckedCreateWithoutJobInput[]
+    connectOrCreate?: AutomationRunCreateOrConnectWithoutJobInput | AutomationRunCreateOrConnectWithoutJobInput[]
+    createMany?: AutomationRunCreateManyJobInputEnvelope
+    connect?: AutomationRunWhereUniqueInput | AutomationRunWhereUniqueInput[]
+  }
+
+  export type AutomationRunUncheckedCreateNestedManyWithoutJobInput = {
+    create?: XOR<AutomationRunCreateWithoutJobInput, AutomationRunUncheckedCreateWithoutJobInput> | AutomationRunCreateWithoutJobInput[] | AutomationRunUncheckedCreateWithoutJobInput[]
+    connectOrCreate?: AutomationRunCreateOrConnectWithoutJobInput | AutomationRunCreateOrConnectWithoutJobInput[]
+    createMany?: AutomationRunCreateManyJobInputEnvelope
+    connect?: AutomationRunWhereUniqueInput | AutomationRunWhereUniqueInput[]
+  }
+
+  export type AutomationRunUpdateManyWithoutJobNestedInput = {
+    create?: XOR<AutomationRunCreateWithoutJobInput, AutomationRunUncheckedCreateWithoutJobInput> | AutomationRunCreateWithoutJobInput[] | AutomationRunUncheckedCreateWithoutJobInput[]
+    connectOrCreate?: AutomationRunCreateOrConnectWithoutJobInput | AutomationRunCreateOrConnectWithoutJobInput[]
+    upsert?: AutomationRunUpsertWithWhereUniqueWithoutJobInput | AutomationRunUpsertWithWhereUniqueWithoutJobInput[]
+    createMany?: AutomationRunCreateManyJobInputEnvelope
+    set?: AutomationRunWhereUniqueInput | AutomationRunWhereUniqueInput[]
+    disconnect?: AutomationRunWhereUniqueInput | AutomationRunWhereUniqueInput[]
+    delete?: AutomationRunWhereUniqueInput | AutomationRunWhereUniqueInput[]
+    connect?: AutomationRunWhereUniqueInput | AutomationRunWhereUniqueInput[]
+    update?: AutomationRunUpdateWithWhereUniqueWithoutJobInput | AutomationRunUpdateWithWhereUniqueWithoutJobInput[]
+    updateMany?: AutomationRunUpdateManyWithWhereWithoutJobInput | AutomationRunUpdateManyWithWhereWithoutJobInput[]
+    deleteMany?: AutomationRunScalarWhereInput | AutomationRunScalarWhereInput[]
+  }
+
+  export type AutomationRunUncheckedUpdateManyWithoutJobNestedInput = {
+    create?: XOR<AutomationRunCreateWithoutJobInput, AutomationRunUncheckedCreateWithoutJobInput> | AutomationRunCreateWithoutJobInput[] | AutomationRunUncheckedCreateWithoutJobInput[]
+    connectOrCreate?: AutomationRunCreateOrConnectWithoutJobInput | AutomationRunCreateOrConnectWithoutJobInput[]
+    upsert?: AutomationRunUpsertWithWhereUniqueWithoutJobInput | AutomationRunUpsertWithWhereUniqueWithoutJobInput[]
+    createMany?: AutomationRunCreateManyJobInputEnvelope
+    set?: AutomationRunWhereUniqueInput | AutomationRunWhereUniqueInput[]
+    disconnect?: AutomationRunWhereUniqueInput | AutomationRunWhereUniqueInput[]
+    delete?: AutomationRunWhereUniqueInput | AutomationRunWhereUniqueInput[]
+    connect?: AutomationRunWhereUniqueInput | AutomationRunWhereUniqueInput[]
+    update?: AutomationRunUpdateWithWhereUniqueWithoutJobInput | AutomationRunUpdateWithWhereUniqueWithoutJobInput[]
+    updateMany?: AutomationRunUpdateManyWithWhereWithoutJobInput | AutomationRunUpdateManyWithWhereWithoutJobInput[]
+    deleteMany?: AutomationRunScalarWhereInput | AutomationRunScalarWhereInput[]
+  }
+
+  export type AutomationJobCreateNestedOneWithoutRunLogInput = {
+    create?: XOR<AutomationJobCreateWithoutRunLogInput, AutomationJobUncheckedCreateWithoutRunLogInput>
+    connectOrCreate?: AutomationJobCreateOrConnectWithoutRunLogInput
+    connect?: AutomationJobWhereUniqueInput
+  }
+
+  export type EnumAutomationRunStatusFieldUpdateOperationsInput = {
+    set?: $Enums.AutomationRunStatus
+  }
+
+  export type AutomationJobUpdateOneRequiredWithoutRunLogNestedInput = {
+    create?: XOR<AutomationJobCreateWithoutRunLogInput, AutomationJobUncheckedCreateWithoutRunLogInput>
+    connectOrCreate?: AutomationJobCreateOrConnectWithoutRunLogInput
+    upsert?: AutomationJobUpsertWithoutRunLogInput
+    connect?: AutomationJobWhereUniqueInput
+    update?: XOR<XOR<AutomationJobUpdateToOneWithWhereWithoutRunLogInput, AutomationJobUpdateWithoutRunLogInput>, AutomationJobUncheckedUpdateWithoutRunLogInput>
+  }
+
+  export type EnumNotificationOutboxStatusFieldUpdateOperationsInput = {
+    set?: $Enums.NotificationOutboxStatus
+  }
+
+  export type RoomMemberCreateNestedManyWithoutRoomInput = {
+    create?: XOR<RoomMemberCreateWithoutRoomInput, RoomMemberUncheckedCreateWithoutRoomInput> | RoomMemberCreateWithoutRoomInput[] | RoomMemberUncheckedCreateWithoutRoomInput[]
+    connectOrCreate?: RoomMemberCreateOrConnectWithoutRoomInput | RoomMemberCreateOrConnectWithoutRoomInput[]
+    createMany?: RoomMemberCreateManyRoomInputEnvelope
+    connect?: RoomMemberWhereUniqueInput | RoomMemberWhereUniqueInput[]
+  }
+
+  export type RoomThreadCreateNestedManyWithoutRoomInput = {
+    create?: XOR<RoomThreadCreateWithoutRoomInput, RoomThreadUncheckedCreateWithoutRoomInput> | RoomThreadCreateWithoutRoomInput[] | RoomThreadUncheckedCreateWithoutRoomInput[]
+    connectOrCreate?: RoomThreadCreateOrConnectWithoutRoomInput | RoomThreadCreateOrConnectWithoutRoomInput[]
+    createMany?: RoomThreadCreateManyRoomInputEnvelope
+    connect?: RoomThreadWhereUniqueInput | RoomThreadWhereUniqueInput[]
+  }
+
+  export type RoomMemberUncheckedCreateNestedManyWithoutRoomInput = {
+    create?: XOR<RoomMemberCreateWithoutRoomInput, RoomMemberUncheckedCreateWithoutRoomInput> | RoomMemberCreateWithoutRoomInput[] | RoomMemberUncheckedCreateWithoutRoomInput[]
+    connectOrCreate?: RoomMemberCreateOrConnectWithoutRoomInput | RoomMemberCreateOrConnectWithoutRoomInput[]
+    createMany?: RoomMemberCreateManyRoomInputEnvelope
+    connect?: RoomMemberWhereUniqueInput | RoomMemberWhereUniqueInput[]
+  }
+
+  export type RoomThreadUncheckedCreateNestedManyWithoutRoomInput = {
+    create?: XOR<RoomThreadCreateWithoutRoomInput, RoomThreadUncheckedCreateWithoutRoomInput> | RoomThreadCreateWithoutRoomInput[] | RoomThreadUncheckedCreateWithoutRoomInput[]
+    connectOrCreate?: RoomThreadCreateOrConnectWithoutRoomInput | RoomThreadCreateOrConnectWithoutRoomInput[]
+    createMany?: RoomThreadCreateManyRoomInputEnvelope
+    connect?: RoomThreadWhereUniqueInput | RoomThreadWhereUniqueInput[]
+  }
+
+  export type RoomMemberUpdateManyWithoutRoomNestedInput = {
+    create?: XOR<RoomMemberCreateWithoutRoomInput, RoomMemberUncheckedCreateWithoutRoomInput> | RoomMemberCreateWithoutRoomInput[] | RoomMemberUncheckedCreateWithoutRoomInput[]
+    connectOrCreate?: RoomMemberCreateOrConnectWithoutRoomInput | RoomMemberCreateOrConnectWithoutRoomInput[]
+    upsert?: RoomMemberUpsertWithWhereUniqueWithoutRoomInput | RoomMemberUpsertWithWhereUniqueWithoutRoomInput[]
+    createMany?: RoomMemberCreateManyRoomInputEnvelope
+    set?: RoomMemberWhereUniqueInput | RoomMemberWhereUniqueInput[]
+    disconnect?: RoomMemberWhereUniqueInput | RoomMemberWhereUniqueInput[]
+    delete?: RoomMemberWhereUniqueInput | RoomMemberWhereUniqueInput[]
+    connect?: RoomMemberWhereUniqueInput | RoomMemberWhereUniqueInput[]
+    update?: RoomMemberUpdateWithWhereUniqueWithoutRoomInput | RoomMemberUpdateWithWhereUniqueWithoutRoomInput[]
+    updateMany?: RoomMemberUpdateManyWithWhereWithoutRoomInput | RoomMemberUpdateManyWithWhereWithoutRoomInput[]
+    deleteMany?: RoomMemberScalarWhereInput | RoomMemberScalarWhereInput[]
+  }
+
+  export type RoomThreadUpdateManyWithoutRoomNestedInput = {
+    create?: XOR<RoomThreadCreateWithoutRoomInput, RoomThreadUncheckedCreateWithoutRoomInput> | RoomThreadCreateWithoutRoomInput[] | RoomThreadUncheckedCreateWithoutRoomInput[]
+    connectOrCreate?: RoomThreadCreateOrConnectWithoutRoomInput | RoomThreadCreateOrConnectWithoutRoomInput[]
+    upsert?: RoomThreadUpsertWithWhereUniqueWithoutRoomInput | RoomThreadUpsertWithWhereUniqueWithoutRoomInput[]
+    createMany?: RoomThreadCreateManyRoomInputEnvelope
+    set?: RoomThreadWhereUniqueInput | RoomThreadWhereUniqueInput[]
+    disconnect?: RoomThreadWhereUniqueInput | RoomThreadWhereUniqueInput[]
+    delete?: RoomThreadWhereUniqueInput | RoomThreadWhereUniqueInput[]
+    connect?: RoomThreadWhereUniqueInput | RoomThreadWhereUniqueInput[]
+    update?: RoomThreadUpdateWithWhereUniqueWithoutRoomInput | RoomThreadUpdateWithWhereUniqueWithoutRoomInput[]
+    updateMany?: RoomThreadUpdateManyWithWhereWithoutRoomInput | RoomThreadUpdateManyWithWhereWithoutRoomInput[]
+    deleteMany?: RoomThreadScalarWhereInput | RoomThreadScalarWhereInput[]
+  }
+
+  export type RoomMemberUncheckedUpdateManyWithoutRoomNestedInput = {
+    create?: XOR<RoomMemberCreateWithoutRoomInput, RoomMemberUncheckedCreateWithoutRoomInput> | RoomMemberCreateWithoutRoomInput[] | RoomMemberUncheckedCreateWithoutRoomInput[]
+    connectOrCreate?: RoomMemberCreateOrConnectWithoutRoomInput | RoomMemberCreateOrConnectWithoutRoomInput[]
+    upsert?: RoomMemberUpsertWithWhereUniqueWithoutRoomInput | RoomMemberUpsertWithWhereUniqueWithoutRoomInput[]
+    createMany?: RoomMemberCreateManyRoomInputEnvelope
+    set?: RoomMemberWhereUniqueInput | RoomMemberWhereUniqueInput[]
+    disconnect?: RoomMemberWhereUniqueInput | RoomMemberWhereUniqueInput[]
+    delete?: RoomMemberWhereUniqueInput | RoomMemberWhereUniqueInput[]
+    connect?: RoomMemberWhereUniqueInput | RoomMemberWhereUniqueInput[]
+    update?: RoomMemberUpdateWithWhereUniqueWithoutRoomInput | RoomMemberUpdateWithWhereUniqueWithoutRoomInput[]
+    updateMany?: RoomMemberUpdateManyWithWhereWithoutRoomInput | RoomMemberUpdateManyWithWhereWithoutRoomInput[]
+    deleteMany?: RoomMemberScalarWhereInput | RoomMemberScalarWhereInput[]
+  }
+
+  export type RoomThreadUncheckedUpdateManyWithoutRoomNestedInput = {
+    create?: XOR<RoomThreadCreateWithoutRoomInput, RoomThreadUncheckedCreateWithoutRoomInput> | RoomThreadCreateWithoutRoomInput[] | RoomThreadUncheckedCreateWithoutRoomInput[]
+    connectOrCreate?: RoomThreadCreateOrConnectWithoutRoomInput | RoomThreadCreateOrConnectWithoutRoomInput[]
+    upsert?: RoomThreadUpsertWithWhereUniqueWithoutRoomInput | RoomThreadUpsertWithWhereUniqueWithoutRoomInput[]
+    createMany?: RoomThreadCreateManyRoomInputEnvelope
+    set?: RoomThreadWhereUniqueInput | RoomThreadWhereUniqueInput[]
+    disconnect?: RoomThreadWhereUniqueInput | RoomThreadWhereUniqueInput[]
+    delete?: RoomThreadWhereUniqueInput | RoomThreadWhereUniqueInput[]
+    connect?: RoomThreadWhereUniqueInput | RoomThreadWhereUniqueInput[]
+    update?: RoomThreadUpdateWithWhereUniqueWithoutRoomInput | RoomThreadUpdateWithWhereUniqueWithoutRoomInput[]
+    updateMany?: RoomThreadUpdateManyWithWhereWithoutRoomInput | RoomThreadUpdateManyWithWhereWithoutRoomInput[]
+    deleteMany?: RoomThreadScalarWhereInput | RoomThreadScalarWhereInput[]
+  }
+
+  export type RoomMemberCreatecanReplyToInput = {
+    set: $Enums.RoomCircle[]
+  }
+
+  export type EventRoomCreateNestedOneWithoutMembersInput = {
+    create?: XOR<EventRoomCreateWithoutMembersInput, EventRoomUncheckedCreateWithoutMembersInput>
+    connectOrCreate?: EventRoomCreateOrConnectWithoutMembersInput
+    connect?: EventRoomWhereUniqueInput
+  }
+
+  export type EnumRoomCircleFieldUpdateOperationsInput = {
+    set?: $Enums.RoomCircle
+  }
+
+  export type RoomMemberUpdatecanReplyToInput = {
+    set?: $Enums.RoomCircle[]
+    push?: $Enums.RoomCircle | $Enums.RoomCircle[]
+  }
+
+  export type EventRoomUpdateOneRequiredWithoutMembersNestedInput = {
+    create?: XOR<EventRoomCreateWithoutMembersInput, EventRoomUncheckedCreateWithoutMembersInput>
+    connectOrCreate?: EventRoomCreateOrConnectWithoutMembersInput
+    upsert?: EventRoomUpsertWithoutMembersInput
+    connect?: EventRoomWhereUniqueInput
+    update?: XOR<XOR<EventRoomUpdateToOneWithWhereWithoutMembersInput, EventRoomUpdateWithoutMembersInput>, EventRoomUncheckedUpdateWithoutMembersInput>
+  }
+
+  export type RoomThreadCreatecirclesInput = {
+    set: $Enums.RoomCircle[]
+  }
+
+  export type EventRoomCreateNestedOneWithoutThreadsInput = {
+    create?: XOR<EventRoomCreateWithoutThreadsInput, EventRoomUncheckedCreateWithoutThreadsInput>
+    connectOrCreate?: EventRoomCreateOrConnectWithoutThreadsInput
+    connect?: EventRoomWhereUniqueInput
+  }
+
+  export type RoomMessageCreateNestedManyWithoutThreadInput = {
+    create?: XOR<RoomMessageCreateWithoutThreadInput, RoomMessageUncheckedCreateWithoutThreadInput> | RoomMessageCreateWithoutThreadInput[] | RoomMessageUncheckedCreateWithoutThreadInput[]
+    connectOrCreate?: RoomMessageCreateOrConnectWithoutThreadInput | RoomMessageCreateOrConnectWithoutThreadInput[]
+    createMany?: RoomMessageCreateManyThreadInputEnvelope
+    connect?: RoomMessageWhereUniqueInput | RoomMessageWhereUniqueInput[]
+  }
+
+  export type RoomMessageUncheckedCreateNestedManyWithoutThreadInput = {
+    create?: XOR<RoomMessageCreateWithoutThreadInput, RoomMessageUncheckedCreateWithoutThreadInput> | RoomMessageCreateWithoutThreadInput[] | RoomMessageUncheckedCreateWithoutThreadInput[]
+    connectOrCreate?: RoomMessageCreateOrConnectWithoutThreadInput | RoomMessageCreateOrConnectWithoutThreadInput[]
+    createMany?: RoomMessageCreateManyThreadInputEnvelope
+    connect?: RoomMessageWhereUniqueInput | RoomMessageWhereUniqueInput[]
+  }
+
+  export type EnumRoomThreadTopicFieldUpdateOperationsInput = {
+    set?: $Enums.RoomThreadTopic
+  }
+
+  export type EnumRoomThreadPriorityFieldUpdateOperationsInput = {
+    set?: $Enums.RoomThreadPriority
+  }
+
+  export type EnumRoomThreadStatusFieldUpdateOperationsInput = {
+    set?: $Enums.RoomThreadStatus
+  }
+
+  export type RoomThreadUpdatecirclesInput = {
+    set?: $Enums.RoomCircle[]
+    push?: $Enums.RoomCircle | $Enums.RoomCircle[]
+  }
+
+  export type NullableEnumRoomCircleFieldUpdateOperationsInput = {
+    set?: $Enums.RoomCircle | null
+  }
+
+  export type EventRoomUpdateOneRequiredWithoutThreadsNestedInput = {
+    create?: XOR<EventRoomCreateWithoutThreadsInput, EventRoomUncheckedCreateWithoutThreadsInput>
+    connectOrCreate?: EventRoomCreateOrConnectWithoutThreadsInput
+    upsert?: EventRoomUpsertWithoutThreadsInput
+    connect?: EventRoomWhereUniqueInput
+    update?: XOR<XOR<EventRoomUpdateToOneWithWhereWithoutThreadsInput, EventRoomUpdateWithoutThreadsInput>, EventRoomUncheckedUpdateWithoutThreadsInput>
+  }
+
+  export type RoomMessageUpdateManyWithoutThreadNestedInput = {
+    create?: XOR<RoomMessageCreateWithoutThreadInput, RoomMessageUncheckedCreateWithoutThreadInput> | RoomMessageCreateWithoutThreadInput[] | RoomMessageUncheckedCreateWithoutThreadInput[]
+    connectOrCreate?: RoomMessageCreateOrConnectWithoutThreadInput | RoomMessageCreateOrConnectWithoutThreadInput[]
+    upsert?: RoomMessageUpsertWithWhereUniqueWithoutThreadInput | RoomMessageUpsertWithWhereUniqueWithoutThreadInput[]
+    createMany?: RoomMessageCreateManyThreadInputEnvelope
+    set?: RoomMessageWhereUniqueInput | RoomMessageWhereUniqueInput[]
+    disconnect?: RoomMessageWhereUniqueInput | RoomMessageWhereUniqueInput[]
+    delete?: RoomMessageWhereUniqueInput | RoomMessageWhereUniqueInput[]
+    connect?: RoomMessageWhereUniqueInput | RoomMessageWhereUniqueInput[]
+    update?: RoomMessageUpdateWithWhereUniqueWithoutThreadInput | RoomMessageUpdateWithWhereUniqueWithoutThreadInput[]
+    updateMany?: RoomMessageUpdateManyWithWhereWithoutThreadInput | RoomMessageUpdateManyWithWhereWithoutThreadInput[]
+    deleteMany?: RoomMessageScalarWhereInput | RoomMessageScalarWhereInput[]
+  }
+
+  export type RoomMessageUncheckedUpdateManyWithoutThreadNestedInput = {
+    create?: XOR<RoomMessageCreateWithoutThreadInput, RoomMessageUncheckedCreateWithoutThreadInput> | RoomMessageCreateWithoutThreadInput[] | RoomMessageUncheckedCreateWithoutThreadInput[]
+    connectOrCreate?: RoomMessageCreateOrConnectWithoutThreadInput | RoomMessageCreateOrConnectWithoutThreadInput[]
+    upsert?: RoomMessageUpsertWithWhereUniqueWithoutThreadInput | RoomMessageUpsertWithWhereUniqueWithoutThreadInput[]
+    createMany?: RoomMessageCreateManyThreadInputEnvelope
+    set?: RoomMessageWhereUniqueInput | RoomMessageWhereUniqueInput[]
+    disconnect?: RoomMessageWhereUniqueInput | RoomMessageWhereUniqueInput[]
+    delete?: RoomMessageWhereUniqueInput | RoomMessageWhereUniqueInput[]
+    connect?: RoomMessageWhereUniqueInput | RoomMessageWhereUniqueInput[]
+    update?: RoomMessageUpdateWithWhereUniqueWithoutThreadInput | RoomMessageUpdateWithWhereUniqueWithoutThreadInput[]
+    updateMany?: RoomMessageUpdateManyWithWhereWithoutThreadInput | RoomMessageUpdateManyWithWhereWithoutThreadInput[]
+    deleteMany?: RoomMessageScalarWhereInput | RoomMessageScalarWhereInput[]
+  }
+
+  export type RoomThreadCreateNestedOneWithoutMessagesInput = {
+    create?: XOR<RoomThreadCreateWithoutMessagesInput, RoomThreadUncheckedCreateWithoutMessagesInput>
+    connectOrCreate?: RoomThreadCreateOrConnectWithoutMessagesInput
+    connect?: RoomThreadWhereUniqueInput
+  }
+
+  export type EnumRoomMessageKindFieldUpdateOperationsInput = {
+    set?: $Enums.RoomMessageKind
+  }
+
+  export type RoomThreadUpdateOneRequiredWithoutMessagesNestedInput = {
+    create?: XOR<RoomThreadCreateWithoutMessagesInput, RoomThreadUncheckedCreateWithoutMessagesInput>
+    connectOrCreate?: RoomThreadCreateOrConnectWithoutMessagesInput
+    upsert?: RoomThreadUpsertWithoutMessagesInput
+    connect?: RoomThreadWhereUniqueInput
+    update?: XOR<XOR<RoomThreadUpdateToOneWithWhereWithoutMessagesInput, RoomThreadUpdateWithoutMessagesInput>, RoomThreadUncheckedUpdateWithoutMessagesInput>
+  }
+
+  export type VaultSecretCreateNestedOneWithoutAccountInput = {
+    create?: XOR<VaultSecretCreateWithoutAccountInput, VaultSecretUncheckedCreateWithoutAccountInput>
+    connectOrCreate?: VaultSecretCreateOrConnectWithoutAccountInput
+    connect?: VaultSecretWhereUniqueInput
+  }
+
+  export type VaultSecretUncheckedCreateNestedOneWithoutAccountInput = {
+    create?: XOR<VaultSecretCreateWithoutAccountInput, VaultSecretUncheckedCreateWithoutAccountInput>
+    connectOrCreate?: VaultSecretCreateOrConnectWithoutAccountInput
+    connect?: VaultSecretWhereUniqueInput
+  }
+
+  export type EnumClientAccountKindFieldUpdateOperationsInput = {
+    set?: $Enums.ClientAccountKind
+  }
+
+  export type EnumClientAccountTypeFieldUpdateOperationsInput = {
+    set?: $Enums.ClientAccountType
+  }
+
+  export type VaultSecretUpdateOneWithoutAccountNestedInput = {
+    create?: XOR<VaultSecretCreateWithoutAccountInput, VaultSecretUncheckedCreateWithoutAccountInput>
+    connectOrCreate?: VaultSecretCreateOrConnectWithoutAccountInput
+    upsert?: VaultSecretUpsertWithoutAccountInput
+    disconnect?: VaultSecretWhereInput | boolean
+    delete?: VaultSecretWhereInput | boolean
+    connect?: VaultSecretWhereUniqueInput
+    update?: XOR<XOR<VaultSecretUpdateToOneWithWhereWithoutAccountInput, VaultSecretUpdateWithoutAccountInput>, VaultSecretUncheckedUpdateWithoutAccountInput>
+  }
+
+  export type VaultSecretUncheckedUpdateOneWithoutAccountNestedInput = {
+    create?: XOR<VaultSecretCreateWithoutAccountInput, VaultSecretUncheckedCreateWithoutAccountInput>
+    connectOrCreate?: VaultSecretCreateOrConnectWithoutAccountInput
+    upsert?: VaultSecretUpsertWithoutAccountInput
+    disconnect?: VaultSecretWhereInput | boolean
+    delete?: VaultSecretWhereInput | boolean
+    connect?: VaultSecretWhereUniqueInput
+    update?: XOR<XOR<VaultSecretUpdateToOneWithWhereWithoutAccountInput, VaultSecretUpdateWithoutAccountInput>, VaultSecretUncheckedUpdateWithoutAccountInput>
+  }
+
+  export type ClientAccountCreateNestedOneWithoutVaultInput = {
+    create?: XOR<ClientAccountCreateWithoutVaultInput, ClientAccountUncheckedCreateWithoutVaultInput>
+    connectOrCreate?: ClientAccountCreateOrConnectWithoutVaultInput
+    connect?: ClientAccountWhereUniqueInput
+  }
+
+  export type ClientAccountUpdateOneRequiredWithoutVaultNestedInput = {
+    create?: XOR<ClientAccountCreateWithoutVaultInput, ClientAccountUncheckedCreateWithoutVaultInput>
+    connectOrCreate?: ClientAccountCreateOrConnectWithoutVaultInput
+    upsert?: ClientAccountUpsertWithoutVaultInput
+    connect?: ClientAccountWhereUniqueInput
+    update?: XOR<XOR<ClientAccountUpdateToOneWithWhereWithoutVaultInput, ClientAccountUpdateWithoutVaultInput>, ClientAccountUncheckedUpdateWithoutVaultInput>
+  }
+
   export type NestedStringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -120550,6 +139327,13 @@ export namespace Prisma {
     not?: NestedEnumEventStatusFilter<$PrismaModel> | $Enums.EventStatus
   }
 
+  export type NestedEnumTicketVatTreatmentFilter<$PrismaModel = never> = {
+    equals?: $Enums.TicketVatTreatment | EnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    in?: $Enums.TicketVatTreatment[] | ListEnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    notIn?: $Enums.TicketVatTreatment[] | ListEnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    not?: NestedEnumTicketVatTreatmentFilter<$PrismaModel> | $Enums.TicketVatTreatment
+  }
+
   export type NestedEnumEventCategoryWithAggregatesFilter<$PrismaModel = never> = {
     equals?: $Enums.EventCategory | EnumEventCategoryFieldRefInput<$PrismaModel>
     in?: $Enums.EventCategory[] | ListEnumEventCategoryFieldRefInput<$PrismaModel>
@@ -120568,6 +139352,16 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumEventStatusFilter<$PrismaModel>
     _max?: NestedEnumEventStatusFilter<$PrismaModel>
+  }
+
+  export type NestedEnumTicketVatTreatmentWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.TicketVatTreatment | EnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    in?: $Enums.TicketVatTreatment[] | ListEnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    notIn?: $Enums.TicketVatTreatment[] | ListEnumTicketVatTreatmentFieldRefInput<$PrismaModel>
+    not?: NestedEnumTicketVatTreatmentWithAggregatesFilter<$PrismaModel> | $Enums.TicketVatTreatment
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumTicketVatTreatmentFilter<$PrismaModel>
+    _max?: NestedEnumTicketVatTreatmentFilter<$PrismaModel>
   }
 
   export type NestedEnumEventSeriesKindFilter<$PrismaModel = never> = {
@@ -121046,6 +139840,295 @@ export namespace Prisma {
     _max?: NestedEnumPricingRecommendationStatusFilter<$PrismaModel>
   }
 
+  export type NestedEnumChargeConceptFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeConcept | EnumChargeConceptFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeConcept[] | ListEnumChargeConceptFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeConcept[] | ListEnumChargeConceptFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeConceptFilter<$PrismaModel> | $Enums.ChargeConcept
+  }
+
+  export type NestedEnumChargeScopeFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeScope | EnumChargeScopeFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeScope[] | ListEnumChargeScopeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeScope[] | ListEnumChargeScopeFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeScopeFilter<$PrismaModel> | $Enums.ChargeScope
+  }
+
+  export type NestedEnumSalesChannelNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.SalesChannel | EnumSalesChannelFieldRefInput<$PrismaModel> | null
+    in?: $Enums.SalesChannel[] | ListEnumSalesChannelFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.SalesChannel[] | ListEnumSalesChannelFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumSalesChannelNullableFilter<$PrismaModel> | $Enums.SalesChannel | null
+  }
+
+  export type NestedEnumPaymentMethodNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.PaymentMethod | EnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    in?: $Enums.PaymentMethod[] | ListEnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.PaymentMethod[] | ListEnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumPaymentMethodNullableFilter<$PrismaModel> | $Enums.PaymentMethod | null
+  }
+
+  export type NestedEnumChargeUnitFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeUnit | EnumChargeUnitFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeUnit[] | ListEnumChargeUnitFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeUnit[] | ListEnumChargeUnitFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeUnitFilter<$PrismaModel> | $Enums.ChargeUnit
+  }
+
+  export type NestedEnumChargePayerFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargePayer | EnumChargePayerFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargePayer[] | ListEnumChargePayerFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargePayer[] | ListEnumChargePayerFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargePayerFilter<$PrismaModel> | $Enums.ChargePayer
+  }
+
+  export type NestedEnumChargeBeneficiaryFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeBeneficiary | EnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeBeneficiary[] | ListEnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeBeneficiary[] | ListEnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeBeneficiaryFilter<$PrismaModel> | $Enums.ChargeBeneficiary
+  }
+
+  export type NestedEnumChargeConceptWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeConcept | EnumChargeConceptFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeConcept[] | ListEnumChargeConceptFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeConcept[] | ListEnumChargeConceptFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeConceptWithAggregatesFilter<$PrismaModel> | $Enums.ChargeConcept
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumChargeConceptFilter<$PrismaModel>
+    _max?: NestedEnumChargeConceptFilter<$PrismaModel>
+  }
+
+  export type NestedEnumChargeScopeWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeScope | EnumChargeScopeFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeScope[] | ListEnumChargeScopeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeScope[] | ListEnumChargeScopeFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeScopeWithAggregatesFilter<$PrismaModel> | $Enums.ChargeScope
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumChargeScopeFilter<$PrismaModel>
+    _max?: NestedEnumChargeScopeFilter<$PrismaModel>
+  }
+
+  export type NestedEnumSalesChannelNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.SalesChannel | EnumSalesChannelFieldRefInput<$PrismaModel> | null
+    in?: $Enums.SalesChannel[] | ListEnumSalesChannelFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.SalesChannel[] | ListEnumSalesChannelFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumSalesChannelNullableWithAggregatesFilter<$PrismaModel> | $Enums.SalesChannel | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumSalesChannelNullableFilter<$PrismaModel>
+    _max?: NestedEnumSalesChannelNullableFilter<$PrismaModel>
+  }
+
+  export type NestedEnumPaymentMethodNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.PaymentMethod | EnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    in?: $Enums.PaymentMethod[] | ListEnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.PaymentMethod[] | ListEnumPaymentMethodFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumPaymentMethodNullableWithAggregatesFilter<$PrismaModel> | $Enums.PaymentMethod | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumPaymentMethodNullableFilter<$PrismaModel>
+    _max?: NestedEnumPaymentMethodNullableFilter<$PrismaModel>
+  }
+
+  export type NestedEnumChargeUnitWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeUnit | EnumChargeUnitFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeUnit[] | ListEnumChargeUnitFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeUnit[] | ListEnumChargeUnitFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeUnitWithAggregatesFilter<$PrismaModel> | $Enums.ChargeUnit
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumChargeUnitFilter<$PrismaModel>
+    _max?: NestedEnumChargeUnitFilter<$PrismaModel>
+  }
+
+  export type NestedEnumChargePayerWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargePayer | EnumChargePayerFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargePayer[] | ListEnumChargePayerFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargePayer[] | ListEnumChargePayerFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargePayerWithAggregatesFilter<$PrismaModel> | $Enums.ChargePayer
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumChargePayerFilter<$PrismaModel>
+    _max?: NestedEnumChargePayerFilter<$PrismaModel>
+  }
+
+  export type NestedEnumChargeBeneficiaryWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ChargeBeneficiary | EnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    in?: $Enums.ChargeBeneficiary[] | ListEnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ChargeBeneficiary[] | ListEnumChargeBeneficiaryFieldRefInput<$PrismaModel>
+    not?: NestedEnumChargeBeneficiaryWithAggregatesFilter<$PrismaModel> | $Enums.ChargeBeneficiary
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumChargeBeneficiaryFilter<$PrismaModel>
+    _max?: NestedEnumChargeBeneficiaryFilter<$PrismaModel>
+  }
+
+  export type NestedEnumAutomationRunStatusFilter<$PrismaModel = never> = {
+    equals?: $Enums.AutomationRunStatus | EnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.AutomationRunStatus[] | ListEnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AutomationRunStatus[] | ListEnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumAutomationRunStatusFilter<$PrismaModel> | $Enums.AutomationRunStatus
+  }
+
+  export type NestedEnumAutomationRunStatusWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.AutomationRunStatus | EnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.AutomationRunStatus[] | ListEnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AutomationRunStatus[] | ListEnumAutomationRunStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumAutomationRunStatusWithAggregatesFilter<$PrismaModel> | $Enums.AutomationRunStatus
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumAutomationRunStatusFilter<$PrismaModel>
+    _max?: NestedEnumAutomationRunStatusFilter<$PrismaModel>
+  }
+
+  export type NestedEnumNotificationOutboxStatusFilter<$PrismaModel = never> = {
+    equals?: $Enums.NotificationOutboxStatus | EnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.NotificationOutboxStatus[] | ListEnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.NotificationOutboxStatus[] | ListEnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumNotificationOutboxStatusFilter<$PrismaModel> | $Enums.NotificationOutboxStatus
+  }
+
+  export type NestedEnumNotificationOutboxStatusWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.NotificationOutboxStatus | EnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.NotificationOutboxStatus[] | ListEnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.NotificationOutboxStatus[] | ListEnumNotificationOutboxStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumNotificationOutboxStatusWithAggregatesFilter<$PrismaModel> | $Enums.NotificationOutboxStatus
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumNotificationOutboxStatusFilter<$PrismaModel>
+    _max?: NestedEnumNotificationOutboxStatusFilter<$PrismaModel>
+  }
+
+  export type NestedEnumRoomCircleFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomCircle | EnumRoomCircleFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomCircleFilter<$PrismaModel> | $Enums.RoomCircle
+  }
+
+  export type NestedEnumRoomCircleWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomCircle | EnumRoomCircleFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomCircleWithAggregatesFilter<$PrismaModel> | $Enums.RoomCircle
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumRoomCircleFilter<$PrismaModel>
+    _max?: NestedEnumRoomCircleFilter<$PrismaModel>
+  }
+
+  export type NestedEnumRoomThreadTopicFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadTopic | EnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadTopic[] | ListEnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadTopic[] | ListEnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadTopicFilter<$PrismaModel> | $Enums.RoomThreadTopic
+  }
+
+  export type NestedEnumRoomThreadPriorityFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadPriority | EnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadPriority[] | ListEnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadPriority[] | ListEnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadPriorityFilter<$PrismaModel> | $Enums.RoomThreadPriority
+  }
+
+  export type NestedEnumRoomThreadStatusFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadStatus | EnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadStatus[] | ListEnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadStatus[] | ListEnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadStatusFilter<$PrismaModel> | $Enums.RoomThreadStatus
+  }
+
+  export type NestedEnumRoomCircleNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomCircle | EnumRoomCircleFieldRefInput<$PrismaModel> | null
+    in?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumRoomCircleNullableFilter<$PrismaModel> | $Enums.RoomCircle | null
+  }
+
+  export type NestedEnumRoomThreadTopicWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadTopic | EnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadTopic[] | ListEnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadTopic[] | ListEnumRoomThreadTopicFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadTopicWithAggregatesFilter<$PrismaModel> | $Enums.RoomThreadTopic
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumRoomThreadTopicFilter<$PrismaModel>
+    _max?: NestedEnumRoomThreadTopicFilter<$PrismaModel>
+  }
+
+  export type NestedEnumRoomThreadPriorityWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadPriority | EnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadPriority[] | ListEnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadPriority[] | ListEnumRoomThreadPriorityFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadPriorityWithAggregatesFilter<$PrismaModel> | $Enums.RoomThreadPriority
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumRoomThreadPriorityFilter<$PrismaModel>
+    _max?: NestedEnumRoomThreadPriorityFilter<$PrismaModel>
+  }
+
+  export type NestedEnumRoomThreadStatusWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomThreadStatus | EnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomThreadStatus[] | ListEnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomThreadStatus[] | ListEnumRoomThreadStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomThreadStatusWithAggregatesFilter<$PrismaModel> | $Enums.RoomThreadStatus
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumRoomThreadStatusFilter<$PrismaModel>
+    _max?: NestedEnumRoomThreadStatusFilter<$PrismaModel>
+  }
+
+  export type NestedEnumRoomCircleNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomCircle | EnumRoomCircleFieldRefInput<$PrismaModel> | null
+    in?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.RoomCircle[] | ListEnumRoomCircleFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumRoomCircleNullableWithAggregatesFilter<$PrismaModel> | $Enums.RoomCircle | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumRoomCircleNullableFilter<$PrismaModel>
+    _max?: NestedEnumRoomCircleNullableFilter<$PrismaModel>
+  }
+
+  export type NestedEnumRoomMessageKindFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomMessageKind | EnumRoomMessageKindFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomMessageKind[] | ListEnumRoomMessageKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomMessageKind[] | ListEnumRoomMessageKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomMessageKindFilter<$PrismaModel> | $Enums.RoomMessageKind
+  }
+
+  export type NestedEnumRoomMessageKindWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.RoomMessageKind | EnumRoomMessageKindFieldRefInput<$PrismaModel>
+    in?: $Enums.RoomMessageKind[] | ListEnumRoomMessageKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.RoomMessageKind[] | ListEnumRoomMessageKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumRoomMessageKindWithAggregatesFilter<$PrismaModel> | $Enums.RoomMessageKind
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumRoomMessageKindFilter<$PrismaModel>
+    _max?: NestedEnumRoomMessageKindFilter<$PrismaModel>
+  }
+
+  export type NestedEnumClientAccountKindFilter<$PrismaModel = never> = {
+    equals?: $Enums.ClientAccountKind | EnumClientAccountKindFieldRefInput<$PrismaModel>
+    in?: $Enums.ClientAccountKind[] | ListEnumClientAccountKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ClientAccountKind[] | ListEnumClientAccountKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumClientAccountKindFilter<$PrismaModel> | $Enums.ClientAccountKind
+  }
+
+  export type NestedEnumClientAccountTypeFilter<$PrismaModel = never> = {
+    equals?: $Enums.ClientAccountType | EnumClientAccountTypeFieldRefInput<$PrismaModel>
+    in?: $Enums.ClientAccountType[] | ListEnumClientAccountTypeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ClientAccountType[] | ListEnumClientAccountTypeFieldRefInput<$PrismaModel>
+    not?: NestedEnumClientAccountTypeFilter<$PrismaModel> | $Enums.ClientAccountType
+  }
+
+  export type NestedEnumClientAccountKindWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ClientAccountKind | EnumClientAccountKindFieldRefInput<$PrismaModel>
+    in?: $Enums.ClientAccountKind[] | ListEnumClientAccountKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ClientAccountKind[] | ListEnumClientAccountKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumClientAccountKindWithAggregatesFilter<$PrismaModel> | $Enums.ClientAccountKind
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumClientAccountKindFilter<$PrismaModel>
+    _max?: NestedEnumClientAccountKindFilter<$PrismaModel>
+  }
+
+  export type NestedEnumClientAccountTypeWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ClientAccountType | EnumClientAccountTypeFieldRefInput<$PrismaModel>
+    in?: $Enums.ClientAccountType[] | ListEnumClientAccountTypeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ClientAccountType[] | ListEnumClientAccountTypeFieldRefInput<$PrismaModel>
+    not?: NestedEnumClientAccountTypeWithAggregatesFilter<$PrismaModel> | $Enums.ClientAccountType
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumClientAccountTypeFilter<$PrismaModel>
+    _max?: NestedEnumClientAccountTypeFilter<$PrismaModel>
+  }
+
   export type OrgInvitationCreateWithoutOrganizationInput = {
     id?: string
     email: string
@@ -121191,6 +140274,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -121257,6 +140342,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -121442,6 +140529,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -121484,6 +140572,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -121517,9 +140606,12 @@ export namespace Prisma {
     status?: $Enums.PayoutStatus
     method?: $Enums.PaymentMethod
     referenceId?: string | null
+    reserveAmount?: Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: Date | string | null
     processedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    lines?: PromoterPayoutLineCreateNestedManyWithoutPayoutInput
   }
 
   export type PromoterPayoutUncheckedCreateWithoutOrganizationInput = {
@@ -121533,9 +140625,12 @@ export namespace Prisma {
     status?: $Enums.PayoutStatus
     method?: $Enums.PaymentMethod
     referenceId?: string | null
+    reserveAmount?: Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: Date | string | null
     processedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    lines?: PromoterPayoutLineUncheckedCreateNestedManyWithoutPayoutInput
   }
 
   export type PromoterPayoutCreateOrConnectWithoutOrganizationInput = {
@@ -122029,6 +141124,8 @@ export namespace Prisma {
     refundable?: BoolFilter<"Event"> | boolean
     nonTransferable?: BoolFilter<"Event"> | boolean
     holdExpiration?: IntFilter<"Event"> | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFilter<"Event"> | $Enums.TicketVatTreatment
+    municipalTaxRate?: DecimalNullableFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFilter<"Event"> | boolean
     surgeThreshold?: FloatFilter<"Event"> | number
     surgePriceMultiplier?: FloatFilter<"Event"> | number
@@ -122165,6 +141262,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFilter<"Order"> | $Enums.SalesChannel
     cashierId?: StringNullableFilter<"Order"> | string | null
     posOps?: JsonNullableFilter<"Order">
+    chargeLines?: JsonNullableFilter<"Order">
     clientSaleId?: StringNullableFilter<"Order"> | string | null
     expiresAt?: DateTimeFilter<"Order"> | Date | string
     completedAt?: DateTimeNullableFilter<"Order"> | Date | string | null
@@ -122204,6 +141302,8 @@ export namespace Prisma {
     status?: EnumPayoutStatusFilter<"PromoterPayout"> | $Enums.PayoutStatus
     method?: EnumPaymentMethodFilter<"PromoterPayout"> | $Enums.PaymentMethod
     referenceId?: StringNullableFilter<"PromoterPayout"> | string | null
+    reserveAmount?: DecimalNullableFilter<"PromoterPayout"> | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: DateTimeNullableFilter<"PromoterPayout"> | Date | string | null
     processedAt?: DateTimeNullableFilter<"PromoterPayout"> | Date | string | null
     createdAt?: DateTimeFilter<"PromoterPayout"> | Date | string
     updatedAt?: DateTimeFilter<"PromoterPayout"> | Date | string
@@ -122655,6 +141755,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -122721,6 +141823,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -124443,6 +143547,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -124510,6 +143616,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -124634,6 +143742,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -124701,6 +143811,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -124815,6 +143927,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -124882,6 +143996,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -125000,6 +144116,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -125067,6 +144185,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -125175,6 +144295,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -125242,6 +144364,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -125419,6 +144543,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -125486,6 +144612,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -126599,6 +145727,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -126641,6 +145770,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -128124,6 +147254,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -128190,6 +147322,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -128470,6 +147604,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -128537,6 +147673,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -128614,6 +147752,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -128681,6 +147821,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -128890,6 +148032,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -128957,6 +148101,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -129224,6 +148370,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -129291,6 +148439,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -129434,6 +148584,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -129501,6 +148653,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -129908,6 +149062,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -129975,6 +149131,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -130424,6 +149582,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -130491,6 +149651,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -131034,6 +150196,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -131101,6 +150265,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -131410,6 +150576,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -131453,6 +150620,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -131660,6 +150828,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -131703,6 +150872,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -131873,6 +151043,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -131940,6 +151112,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -132057,6 +151231,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -132124,6 +151300,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -132463,6 +151641,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -132530,6 +151710,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -132642,6 +151824,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -132709,6 +151893,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -132796,6 +151982,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -132838,6 +152025,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -132898,6 +152086,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -132941,6 +152130,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -132990,6 +152180,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -133033,6 +152224,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -133175,6 +152367,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -133217,6 +152410,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -135382,6 +154576,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -135449,6 +154645,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -135585,6 +154783,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -135652,6 +154852,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -135763,6 +154965,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -135805,6 +155008,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -135880,6 +155084,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -135947,6 +155153,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -135998,6 +155206,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -136041,6 +155250,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -136243,6 +155453,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -136310,6 +155522,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -136367,6 +155581,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -136410,6 +155625,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -136680,6 +155896,36 @@ export namespace Prisma {
     create: XOR<OrganizationCreateWithoutPromoterPayoutsInput, OrganizationUncheckedCreateWithoutPromoterPayoutsInput>
   }
 
+  export type PromoterPayoutLineCreateWithoutPayoutInput = {
+    id?: string
+    concept: string
+    label: string
+    amount: Decimal | DecimalJsLike | number | string
+    vat?: Decimal | DecimalJsLike | number | string
+    orderId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type PromoterPayoutLineUncheckedCreateWithoutPayoutInput = {
+    id?: string
+    concept: string
+    label: string
+    amount: Decimal | DecimalJsLike | number | string
+    vat?: Decimal | DecimalJsLike | number | string
+    orderId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type PromoterPayoutLineCreateOrConnectWithoutPayoutInput = {
+    where: PromoterPayoutLineWhereUniqueInput
+    create: XOR<PromoterPayoutLineCreateWithoutPayoutInput, PromoterPayoutLineUncheckedCreateWithoutPayoutInput>
+  }
+
+  export type PromoterPayoutLineCreateManyPayoutInputEnvelope = {
+    data: PromoterPayoutLineCreateManyPayoutInput | PromoterPayoutLineCreateManyPayoutInput[]
+    skipDuplicates?: boolean
+  }
+
   export type OrganizationUpsertWithoutPromoterPayoutsInput = {
     update: XOR<OrganizationUpdateWithoutPromoterPayoutsInput, OrganizationUncheckedUpdateWithoutPromoterPayoutsInput>
     create: XOR<OrganizationCreateWithoutPromoterPayoutsInput, OrganizationUncheckedCreateWithoutPromoterPayoutsInput>
@@ -136793,6 +156039,36 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+  }
+
+  export type PromoterPayoutLineUpsertWithWhereUniqueWithoutPayoutInput = {
+    where: PromoterPayoutLineWhereUniqueInput
+    update: XOR<PromoterPayoutLineUpdateWithoutPayoutInput, PromoterPayoutLineUncheckedUpdateWithoutPayoutInput>
+    create: XOR<PromoterPayoutLineCreateWithoutPayoutInput, PromoterPayoutLineUncheckedCreateWithoutPayoutInput>
+  }
+
+  export type PromoterPayoutLineUpdateWithWhereUniqueWithoutPayoutInput = {
+    where: PromoterPayoutLineWhereUniqueInput
+    data: XOR<PromoterPayoutLineUpdateWithoutPayoutInput, PromoterPayoutLineUncheckedUpdateWithoutPayoutInput>
+  }
+
+  export type PromoterPayoutLineUpdateManyWithWhereWithoutPayoutInput = {
+    where: PromoterPayoutLineScalarWhereInput
+    data: XOR<PromoterPayoutLineUpdateManyMutationInput, PromoterPayoutLineUncheckedUpdateManyWithoutPayoutInput>
+  }
+
+  export type PromoterPayoutLineScalarWhereInput = {
+    AND?: PromoterPayoutLineScalarWhereInput | PromoterPayoutLineScalarWhereInput[]
+    OR?: PromoterPayoutLineScalarWhereInput[]
+    NOT?: PromoterPayoutLineScalarWhereInput | PromoterPayoutLineScalarWhereInput[]
+    id?: StringFilter<"PromoterPayoutLine"> | string
+    payoutId?: StringFilter<"PromoterPayoutLine"> | string
+    concept?: StringFilter<"PromoterPayoutLine"> | string
+    label?: StringFilter<"PromoterPayoutLine"> | string
+    amount?: DecimalFilter<"PromoterPayoutLine"> | Decimal | DecimalJsLike | number | string
+    vat?: DecimalFilter<"PromoterPayoutLine"> | Decimal | DecimalJsLike | number | string
+    orderId?: StringNullableFilter<"PromoterPayoutLine"> | string | null
+    createdAt?: DateTimeFilter<"PromoterPayoutLine"> | Date | string
   }
 
   export type UserCreateWithoutCartInput = {
@@ -137160,6 +156436,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -137227,6 +156505,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -137383,6 +156663,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -137450,6 +156732,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -137596,6 +156880,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -137663,6 +156949,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -137740,6 +157028,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -137807,6 +157097,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -138534,6 +157826,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -138577,6 +157870,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -138741,6 +158035,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -138784,6 +158079,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -139445,6 +158741,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -139512,6 +158810,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -139644,6 +158944,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -139711,6 +159013,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -140204,6 +159508,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -140271,6 +159577,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -140348,6 +159656,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -140415,6 +159725,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -141942,6 +161254,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -142009,6 +161323,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -142145,6 +161461,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -142212,6 +161530,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -142338,6 +161658,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -142405,6 +161727,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -142561,6 +161885,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -142628,6 +161954,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -142737,6 +162065,855 @@ export namespace Prisma {
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
   }
 
+  export type PromoterPayoutCreateWithoutLinesInput = {
+    id?: string
+    periodStart: Date | string
+    periodEnd: Date | string
+    grossRevenue: Decimal | DecimalJsLike | number | string
+    commission: Decimal | DecimalJsLike | number | string
+    netAmount: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    status?: $Enums.PayoutStatus
+    method?: $Enums.PaymentMethod
+    referenceId?: string | null
+    reserveAmount?: Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: Date | string | null
+    processedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutPromoterPayoutsInput
+  }
+
+  export type PromoterPayoutUncheckedCreateWithoutLinesInput = {
+    id?: string
+    organizationId: string
+    periodStart: Date | string
+    periodEnd: Date | string
+    grossRevenue: Decimal | DecimalJsLike | number | string
+    commission: Decimal | DecimalJsLike | number | string
+    netAmount: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    status?: $Enums.PayoutStatus
+    method?: $Enums.PaymentMethod
+    referenceId?: string | null
+    reserveAmount?: Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: Date | string | null
+    processedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type PromoterPayoutCreateOrConnectWithoutLinesInput = {
+    where: PromoterPayoutWhereUniqueInput
+    create: XOR<PromoterPayoutCreateWithoutLinesInput, PromoterPayoutUncheckedCreateWithoutLinesInput>
+  }
+
+  export type PromoterPayoutUpsertWithoutLinesInput = {
+    update: XOR<PromoterPayoutUpdateWithoutLinesInput, PromoterPayoutUncheckedUpdateWithoutLinesInput>
+    create: XOR<PromoterPayoutCreateWithoutLinesInput, PromoterPayoutUncheckedCreateWithoutLinesInput>
+    where?: PromoterPayoutWhereInput
+  }
+
+  export type PromoterPayoutUpdateToOneWithWhereWithoutLinesInput = {
+    where?: PromoterPayoutWhereInput
+    data: XOR<PromoterPayoutUpdateWithoutLinesInput, PromoterPayoutUncheckedUpdateWithoutLinesInput>
+  }
+
+  export type PromoterPayoutUpdateWithoutLinesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    periodStart?: DateTimeFieldUpdateOperationsInput | Date | string
+    periodEnd?: DateTimeFieldUpdateOperationsInput | Date | string
+    grossRevenue?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    commission?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    netAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    status?: EnumPayoutStatusFieldUpdateOperationsInput | $Enums.PayoutStatus
+    method?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
+    referenceId?: NullableStringFieldUpdateOperationsInput | string | null
+    reserveAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutPromoterPayoutsNestedInput
+  }
+
+  export type PromoterPayoutUncheckedUpdateWithoutLinesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    periodStart?: DateTimeFieldUpdateOperationsInput | Date | string
+    periodEnd?: DateTimeFieldUpdateOperationsInput | Date | string
+    grossRevenue?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    commission?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    netAmount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    status?: EnumPayoutStatusFieldUpdateOperationsInput | $Enums.PayoutStatus
+    method?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
+    referenceId?: NullableStringFieldUpdateOperationsInput | string | null
+    reserveAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AutomationRunCreateWithoutJobInput = {
+    id?: string
+    startedAt: Date | string
+    finishedAt: Date | string
+    status: $Enums.AutomationRunStatus
+    processed?: number
+    message?: string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type AutomationRunUncheckedCreateWithoutJobInput = {
+    id?: string
+    startedAt: Date | string
+    finishedAt: Date | string
+    status: $Enums.AutomationRunStatus
+    processed?: number
+    message?: string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type AutomationRunCreateOrConnectWithoutJobInput = {
+    where: AutomationRunWhereUniqueInput
+    create: XOR<AutomationRunCreateWithoutJobInput, AutomationRunUncheckedCreateWithoutJobInput>
+  }
+
+  export type AutomationRunCreateManyJobInputEnvelope = {
+    data: AutomationRunCreateManyJobInput | AutomationRunCreateManyJobInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type AutomationRunUpsertWithWhereUniqueWithoutJobInput = {
+    where: AutomationRunWhereUniqueInput
+    update: XOR<AutomationRunUpdateWithoutJobInput, AutomationRunUncheckedUpdateWithoutJobInput>
+    create: XOR<AutomationRunCreateWithoutJobInput, AutomationRunUncheckedCreateWithoutJobInput>
+  }
+
+  export type AutomationRunUpdateWithWhereUniqueWithoutJobInput = {
+    where: AutomationRunWhereUniqueInput
+    data: XOR<AutomationRunUpdateWithoutJobInput, AutomationRunUncheckedUpdateWithoutJobInput>
+  }
+
+  export type AutomationRunUpdateManyWithWhereWithoutJobInput = {
+    where: AutomationRunScalarWhereInput
+    data: XOR<AutomationRunUpdateManyMutationInput, AutomationRunUncheckedUpdateManyWithoutJobInput>
+  }
+
+  export type AutomationRunScalarWhereInput = {
+    AND?: AutomationRunScalarWhereInput | AutomationRunScalarWhereInput[]
+    OR?: AutomationRunScalarWhereInput[]
+    NOT?: AutomationRunScalarWhereInput | AutomationRunScalarWhereInput[]
+    id?: StringFilter<"AutomationRun"> | string
+    jobId?: StringFilter<"AutomationRun"> | string
+    startedAt?: DateTimeFilter<"AutomationRun"> | Date | string
+    finishedAt?: DateTimeFilter<"AutomationRun"> | Date | string
+    status?: EnumAutomationRunStatusFilter<"AutomationRun"> | $Enums.AutomationRunStatus
+    processed?: IntFilter<"AutomationRun"> | number
+    message?: StringNullableFilter<"AutomationRun"> | string | null
+    detail?: JsonNullableFilter<"AutomationRun">
+  }
+
+  export type AutomationJobCreateWithoutRunLogInput = {
+    id?: string
+    name: string
+    description: string
+    intervalSeconds: number
+    enabled?: boolean
+    lastRunAt?: Date | string | null
+    lastOkAt?: Date | string | null
+    lastErrorAt?: Date | string | null
+    lastError?: string | null
+    lastProcessed?: number
+    runs?: number
+    failures?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type AutomationJobUncheckedCreateWithoutRunLogInput = {
+    id?: string
+    name: string
+    description: string
+    intervalSeconds: number
+    enabled?: boolean
+    lastRunAt?: Date | string | null
+    lastOkAt?: Date | string | null
+    lastErrorAt?: Date | string | null
+    lastError?: string | null
+    lastProcessed?: number
+    runs?: number
+    failures?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type AutomationJobCreateOrConnectWithoutRunLogInput = {
+    where: AutomationJobWhereUniqueInput
+    create: XOR<AutomationJobCreateWithoutRunLogInput, AutomationJobUncheckedCreateWithoutRunLogInput>
+  }
+
+  export type AutomationJobUpsertWithoutRunLogInput = {
+    update: XOR<AutomationJobUpdateWithoutRunLogInput, AutomationJobUncheckedUpdateWithoutRunLogInput>
+    create: XOR<AutomationJobCreateWithoutRunLogInput, AutomationJobUncheckedCreateWithoutRunLogInput>
+    where?: AutomationJobWhereInput
+  }
+
+  export type AutomationJobUpdateToOneWithWhereWithoutRunLogInput = {
+    where?: AutomationJobWhereInput
+    data: XOR<AutomationJobUpdateWithoutRunLogInput, AutomationJobUncheckedUpdateWithoutRunLogInput>
+  }
+
+  export type AutomationJobUpdateWithoutRunLogInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: StringFieldUpdateOperationsInput | string
+    intervalSeconds?: IntFieldUpdateOperationsInput | number
+    enabled?: BoolFieldUpdateOperationsInput | boolean
+    lastRunAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastOkAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastErrorAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    lastProcessed?: IntFieldUpdateOperationsInput | number
+    runs?: IntFieldUpdateOperationsInput | number
+    failures?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AutomationJobUncheckedUpdateWithoutRunLogInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: StringFieldUpdateOperationsInput | string
+    intervalSeconds?: IntFieldUpdateOperationsInput | number
+    enabled?: BoolFieldUpdateOperationsInput | boolean
+    lastRunAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastOkAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastErrorAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    lastProcessed?: IntFieldUpdateOperationsInput | number
+    runs?: IntFieldUpdateOperationsInput | number
+    failures?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMemberCreateWithoutRoomInput = {
+    id?: string
+    userId: string
+    circle: $Enums.RoomCircle
+    canStartThreads?: boolean
+    canReply?: boolean
+    canReplyTo?: RoomMemberCreatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: boolean
+    active?: boolean
+    addedById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type RoomMemberUncheckedCreateWithoutRoomInput = {
+    id?: string
+    userId: string
+    circle: $Enums.RoomCircle
+    canStartThreads?: boolean
+    canReply?: boolean
+    canReplyTo?: RoomMemberCreatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: boolean
+    active?: boolean
+    addedById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type RoomMemberCreateOrConnectWithoutRoomInput = {
+    where: RoomMemberWhereUniqueInput
+    create: XOR<RoomMemberCreateWithoutRoomInput, RoomMemberUncheckedCreateWithoutRoomInput>
+  }
+
+  export type RoomMemberCreateManyRoomInputEnvelope = {
+    data: RoomMemberCreateManyRoomInput | RoomMemberCreateManyRoomInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type RoomThreadCreateWithoutRoomInput = {
+    id?: string
+    createdById: string
+    creatorCircle: $Enums.RoomCircle
+    title: string
+    topic?: $Enums.RoomThreadTopic
+    priority?: $Enums.RoomThreadPriority
+    status?: $Enums.RoomThreadStatus
+    circles?: RoomThreadCreatecirclesInput | $Enums.RoomCircle[]
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: string | null
+    aiSummary?: string | null
+    summaryAt?: Date | string | null
+    protocolKey?: string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: Date | string
+    lastAuthorCircle?: $Enums.RoomCircle | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    messages?: RoomMessageCreateNestedManyWithoutThreadInput
+  }
+
+  export type RoomThreadUncheckedCreateWithoutRoomInput = {
+    id?: string
+    createdById: string
+    creatorCircle: $Enums.RoomCircle
+    title: string
+    topic?: $Enums.RoomThreadTopic
+    priority?: $Enums.RoomThreadPriority
+    status?: $Enums.RoomThreadStatus
+    circles?: RoomThreadCreatecirclesInput | $Enums.RoomCircle[]
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: string | null
+    aiSummary?: string | null
+    summaryAt?: Date | string | null
+    protocolKey?: string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: Date | string
+    lastAuthorCircle?: $Enums.RoomCircle | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    messages?: RoomMessageUncheckedCreateNestedManyWithoutThreadInput
+  }
+
+  export type RoomThreadCreateOrConnectWithoutRoomInput = {
+    where: RoomThreadWhereUniqueInput
+    create: XOR<RoomThreadCreateWithoutRoomInput, RoomThreadUncheckedCreateWithoutRoomInput>
+  }
+
+  export type RoomThreadCreateManyRoomInputEnvelope = {
+    data: RoomThreadCreateManyRoomInput | RoomThreadCreateManyRoomInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type RoomMemberUpsertWithWhereUniqueWithoutRoomInput = {
+    where: RoomMemberWhereUniqueInput
+    update: XOR<RoomMemberUpdateWithoutRoomInput, RoomMemberUncheckedUpdateWithoutRoomInput>
+    create: XOR<RoomMemberCreateWithoutRoomInput, RoomMemberUncheckedCreateWithoutRoomInput>
+  }
+
+  export type RoomMemberUpdateWithWhereUniqueWithoutRoomInput = {
+    where: RoomMemberWhereUniqueInput
+    data: XOR<RoomMemberUpdateWithoutRoomInput, RoomMemberUncheckedUpdateWithoutRoomInput>
+  }
+
+  export type RoomMemberUpdateManyWithWhereWithoutRoomInput = {
+    where: RoomMemberScalarWhereInput
+    data: XOR<RoomMemberUpdateManyMutationInput, RoomMemberUncheckedUpdateManyWithoutRoomInput>
+  }
+
+  export type RoomMemberScalarWhereInput = {
+    AND?: RoomMemberScalarWhereInput | RoomMemberScalarWhereInput[]
+    OR?: RoomMemberScalarWhereInput[]
+    NOT?: RoomMemberScalarWhereInput | RoomMemberScalarWhereInput[]
+    id?: StringFilter<"RoomMember"> | string
+    roomId?: StringFilter<"RoomMember"> | string
+    userId?: StringFilter<"RoomMember"> | string
+    circle?: EnumRoomCircleFilter<"RoomMember"> | $Enums.RoomCircle
+    canStartThreads?: BoolFilter<"RoomMember"> | boolean
+    canReply?: BoolFilter<"RoomMember"> | boolean
+    canReplyTo?: EnumRoomCircleNullableListFilter<"RoomMember">
+    muted?: BoolFilter<"RoomMember"> | boolean
+    active?: BoolFilter<"RoomMember"> | boolean
+    addedById?: StringNullableFilter<"RoomMember"> | string | null
+    createdAt?: DateTimeFilter<"RoomMember"> | Date | string
+    updatedAt?: DateTimeFilter<"RoomMember"> | Date | string
+  }
+
+  export type RoomThreadUpsertWithWhereUniqueWithoutRoomInput = {
+    where: RoomThreadWhereUniqueInput
+    update: XOR<RoomThreadUpdateWithoutRoomInput, RoomThreadUncheckedUpdateWithoutRoomInput>
+    create: XOR<RoomThreadCreateWithoutRoomInput, RoomThreadUncheckedCreateWithoutRoomInput>
+  }
+
+  export type RoomThreadUpdateWithWhereUniqueWithoutRoomInput = {
+    where: RoomThreadWhereUniqueInput
+    data: XOR<RoomThreadUpdateWithoutRoomInput, RoomThreadUncheckedUpdateWithoutRoomInput>
+  }
+
+  export type RoomThreadUpdateManyWithWhereWithoutRoomInput = {
+    where: RoomThreadScalarWhereInput
+    data: XOR<RoomThreadUpdateManyMutationInput, RoomThreadUncheckedUpdateManyWithoutRoomInput>
+  }
+
+  export type RoomThreadScalarWhereInput = {
+    AND?: RoomThreadScalarWhereInput | RoomThreadScalarWhereInput[]
+    OR?: RoomThreadScalarWhereInput[]
+    NOT?: RoomThreadScalarWhereInput | RoomThreadScalarWhereInput[]
+    id?: StringFilter<"RoomThread"> | string
+    roomId?: StringFilter<"RoomThread"> | string
+    createdById?: StringFilter<"RoomThread"> | string
+    creatorCircle?: EnumRoomCircleFilter<"RoomThread"> | $Enums.RoomCircle
+    title?: StringFilter<"RoomThread"> | string
+    topic?: EnumRoomThreadTopicFilter<"RoomThread"> | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFilter<"RoomThread"> | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFilter<"RoomThread"> | $Enums.RoomThreadStatus
+    circles?: EnumRoomCircleNullableListFilter<"RoomThread">
+    private?: BoolFilter<"RoomThread"> | boolean
+    allowReplies?: BoolFilter<"RoomThread"> | boolean
+    assigneeId?: StringNullableFilter<"RoomThread"> | string | null
+    aiSummary?: StringNullableFilter<"RoomThread"> | string | null
+    summaryAt?: DateTimeNullableFilter<"RoomThread"> | Date | string | null
+    protocolKey?: StringNullableFilter<"RoomThread"> | string | null
+    protocolSteps?: JsonNullableFilter<"RoomThread">
+    lastMessageAt?: DateTimeFilter<"RoomThread"> | Date | string
+    lastAuthorCircle?: EnumRoomCircleNullableFilter<"RoomThread"> | $Enums.RoomCircle | null
+    resolvedAt?: DateTimeNullableFilter<"RoomThread"> | Date | string | null
+    createdAt?: DateTimeFilter<"RoomThread"> | Date | string
+    updatedAt?: DateTimeFilter<"RoomThread"> | Date | string
+  }
+
+  export type EventRoomCreateWithoutMembersInput = {
+    id?: string
+    eventId: string
+    organizationId: string
+    createdById?: string | null
+    lastActivityAt?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    threads?: RoomThreadCreateNestedManyWithoutRoomInput
+  }
+
+  export type EventRoomUncheckedCreateWithoutMembersInput = {
+    id?: string
+    eventId: string
+    organizationId: string
+    createdById?: string | null
+    lastActivityAt?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    threads?: RoomThreadUncheckedCreateNestedManyWithoutRoomInput
+  }
+
+  export type EventRoomCreateOrConnectWithoutMembersInput = {
+    where: EventRoomWhereUniqueInput
+    create: XOR<EventRoomCreateWithoutMembersInput, EventRoomUncheckedCreateWithoutMembersInput>
+  }
+
+  export type EventRoomUpsertWithoutMembersInput = {
+    update: XOR<EventRoomUpdateWithoutMembersInput, EventRoomUncheckedUpdateWithoutMembersInput>
+    create: XOR<EventRoomCreateWithoutMembersInput, EventRoomUncheckedCreateWithoutMembersInput>
+    where?: EventRoomWhereInput
+  }
+
+  export type EventRoomUpdateToOneWithWhereWithoutMembersInput = {
+    where?: EventRoomWhereInput
+    data: XOR<EventRoomUpdateWithoutMembersInput, EventRoomUncheckedUpdateWithoutMembersInput>
+  }
+
+  export type EventRoomUpdateWithoutMembersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    lastActivityAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    threads?: RoomThreadUpdateManyWithoutRoomNestedInput
+  }
+
+  export type EventRoomUncheckedUpdateWithoutMembersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    lastActivityAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    threads?: RoomThreadUncheckedUpdateManyWithoutRoomNestedInput
+  }
+
+  export type EventRoomCreateWithoutThreadsInput = {
+    id?: string
+    eventId: string
+    organizationId: string
+    createdById?: string | null
+    lastActivityAt?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    members?: RoomMemberCreateNestedManyWithoutRoomInput
+  }
+
+  export type EventRoomUncheckedCreateWithoutThreadsInput = {
+    id?: string
+    eventId: string
+    organizationId: string
+    createdById?: string | null
+    lastActivityAt?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    members?: RoomMemberUncheckedCreateNestedManyWithoutRoomInput
+  }
+
+  export type EventRoomCreateOrConnectWithoutThreadsInput = {
+    where: EventRoomWhereUniqueInput
+    create: XOR<EventRoomCreateWithoutThreadsInput, EventRoomUncheckedCreateWithoutThreadsInput>
+  }
+
+  export type RoomMessageCreateWithoutThreadInput = {
+    id?: string
+    authorId?: string | null
+    authorCircle?: $Enums.RoomCircle | null
+    kind?: $Enums.RoomMessageKind
+    body: string
+    internal?: boolean
+    createdAt?: Date | string
+  }
+
+  export type RoomMessageUncheckedCreateWithoutThreadInput = {
+    id?: string
+    authorId?: string | null
+    authorCircle?: $Enums.RoomCircle | null
+    kind?: $Enums.RoomMessageKind
+    body: string
+    internal?: boolean
+    createdAt?: Date | string
+  }
+
+  export type RoomMessageCreateOrConnectWithoutThreadInput = {
+    where: RoomMessageWhereUniqueInput
+    create: XOR<RoomMessageCreateWithoutThreadInput, RoomMessageUncheckedCreateWithoutThreadInput>
+  }
+
+  export type RoomMessageCreateManyThreadInputEnvelope = {
+    data: RoomMessageCreateManyThreadInput | RoomMessageCreateManyThreadInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type EventRoomUpsertWithoutThreadsInput = {
+    update: XOR<EventRoomUpdateWithoutThreadsInput, EventRoomUncheckedUpdateWithoutThreadsInput>
+    create: XOR<EventRoomCreateWithoutThreadsInput, EventRoomUncheckedCreateWithoutThreadsInput>
+    where?: EventRoomWhereInput
+  }
+
+  export type EventRoomUpdateToOneWithWhereWithoutThreadsInput = {
+    where?: EventRoomWhereInput
+    data: XOR<EventRoomUpdateWithoutThreadsInput, EventRoomUncheckedUpdateWithoutThreadsInput>
+  }
+
+  export type EventRoomUpdateWithoutThreadsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    lastActivityAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    members?: RoomMemberUpdateManyWithoutRoomNestedInput
+  }
+
+  export type EventRoomUncheckedUpdateWithoutThreadsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    lastActivityAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    members?: RoomMemberUncheckedUpdateManyWithoutRoomNestedInput
+  }
+
+  export type RoomMessageUpsertWithWhereUniqueWithoutThreadInput = {
+    where: RoomMessageWhereUniqueInput
+    update: XOR<RoomMessageUpdateWithoutThreadInput, RoomMessageUncheckedUpdateWithoutThreadInput>
+    create: XOR<RoomMessageCreateWithoutThreadInput, RoomMessageUncheckedCreateWithoutThreadInput>
+  }
+
+  export type RoomMessageUpdateWithWhereUniqueWithoutThreadInput = {
+    where: RoomMessageWhereUniqueInput
+    data: XOR<RoomMessageUpdateWithoutThreadInput, RoomMessageUncheckedUpdateWithoutThreadInput>
+  }
+
+  export type RoomMessageUpdateManyWithWhereWithoutThreadInput = {
+    where: RoomMessageScalarWhereInput
+    data: XOR<RoomMessageUpdateManyMutationInput, RoomMessageUncheckedUpdateManyWithoutThreadInput>
+  }
+
+  export type RoomMessageScalarWhereInput = {
+    AND?: RoomMessageScalarWhereInput | RoomMessageScalarWhereInput[]
+    OR?: RoomMessageScalarWhereInput[]
+    NOT?: RoomMessageScalarWhereInput | RoomMessageScalarWhereInput[]
+    id?: StringFilter<"RoomMessage"> | string
+    threadId?: StringFilter<"RoomMessage"> | string
+    authorId?: StringNullableFilter<"RoomMessage"> | string | null
+    authorCircle?: EnumRoomCircleNullableFilter<"RoomMessage"> | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindFilter<"RoomMessage"> | $Enums.RoomMessageKind
+    body?: StringFilter<"RoomMessage"> | string
+    internal?: BoolFilter<"RoomMessage"> | boolean
+    createdAt?: DateTimeFilter<"RoomMessage"> | Date | string
+  }
+
+  export type RoomThreadCreateWithoutMessagesInput = {
+    id?: string
+    createdById: string
+    creatorCircle: $Enums.RoomCircle
+    title: string
+    topic?: $Enums.RoomThreadTopic
+    priority?: $Enums.RoomThreadPriority
+    status?: $Enums.RoomThreadStatus
+    circles?: RoomThreadCreatecirclesInput | $Enums.RoomCircle[]
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: string | null
+    aiSummary?: string | null
+    summaryAt?: Date | string | null
+    protocolKey?: string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: Date | string
+    lastAuthorCircle?: $Enums.RoomCircle | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    room: EventRoomCreateNestedOneWithoutThreadsInput
+  }
+
+  export type RoomThreadUncheckedCreateWithoutMessagesInput = {
+    id?: string
+    roomId: string
+    createdById: string
+    creatorCircle: $Enums.RoomCircle
+    title: string
+    topic?: $Enums.RoomThreadTopic
+    priority?: $Enums.RoomThreadPriority
+    status?: $Enums.RoomThreadStatus
+    circles?: RoomThreadCreatecirclesInput | $Enums.RoomCircle[]
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: string | null
+    aiSummary?: string | null
+    summaryAt?: Date | string | null
+    protocolKey?: string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: Date | string
+    lastAuthorCircle?: $Enums.RoomCircle | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type RoomThreadCreateOrConnectWithoutMessagesInput = {
+    where: RoomThreadWhereUniqueInput
+    create: XOR<RoomThreadCreateWithoutMessagesInput, RoomThreadUncheckedCreateWithoutMessagesInput>
+  }
+
+  export type RoomThreadUpsertWithoutMessagesInput = {
+    update: XOR<RoomThreadUpdateWithoutMessagesInput, RoomThreadUncheckedUpdateWithoutMessagesInput>
+    create: XOR<RoomThreadCreateWithoutMessagesInput, RoomThreadUncheckedCreateWithoutMessagesInput>
+    where?: RoomThreadWhereInput
+  }
+
+  export type RoomThreadUpdateToOneWithWhereWithoutMessagesInput = {
+    where?: RoomThreadWhereInput
+    data: XOR<RoomThreadUpdateWithoutMessagesInput, RoomThreadUncheckedUpdateWithoutMessagesInput>
+  }
+
+  export type RoomThreadUpdateWithoutMessagesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdById?: StringFieldUpdateOperationsInput | string
+    creatorCircle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    title?: StringFieldUpdateOperationsInput | string
+    topic?: EnumRoomThreadTopicFieldUpdateOperationsInput | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFieldUpdateOperationsInput | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFieldUpdateOperationsInput | $Enums.RoomThreadStatus
+    circles?: RoomThreadUpdatecirclesInput | $Enums.RoomCircle[]
+    private?: BoolFieldUpdateOperationsInput | boolean
+    allowReplies?: BoolFieldUpdateOperationsInput | boolean
+    assigneeId?: NullableStringFieldUpdateOperationsInput | string | null
+    aiSummary?: NullableStringFieldUpdateOperationsInput | string | null
+    summaryAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    protocolKey?: NullableStringFieldUpdateOperationsInput | string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastAuthorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    room?: EventRoomUpdateOneRequiredWithoutThreadsNestedInput
+  }
+
+  export type RoomThreadUncheckedUpdateWithoutMessagesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    roomId?: StringFieldUpdateOperationsInput | string
+    createdById?: StringFieldUpdateOperationsInput | string
+    creatorCircle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    title?: StringFieldUpdateOperationsInput | string
+    topic?: EnumRoomThreadTopicFieldUpdateOperationsInput | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFieldUpdateOperationsInput | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFieldUpdateOperationsInput | $Enums.RoomThreadStatus
+    circles?: RoomThreadUpdatecirclesInput | $Enums.RoomCircle[]
+    private?: BoolFieldUpdateOperationsInput | boolean
+    allowReplies?: BoolFieldUpdateOperationsInput | boolean
+    assigneeId?: NullableStringFieldUpdateOperationsInput | string | null
+    aiSummary?: NullableStringFieldUpdateOperationsInput | string | null
+    summaryAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    protocolKey?: NullableStringFieldUpdateOperationsInput | string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastAuthorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type VaultSecretCreateWithoutAccountInput = {
+    id?: string
+    ciphertext: string
+    iv: string
+    tag: string
+    keyVersion?: number
+    rotatedAt?: Date | string
+    rotatedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type VaultSecretUncheckedCreateWithoutAccountInput = {
+    id?: string
+    ciphertext: string
+    iv: string
+    tag: string
+    keyVersion?: number
+    rotatedAt?: Date | string
+    rotatedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type VaultSecretCreateOrConnectWithoutAccountInput = {
+    where: VaultSecretWhereUniqueInput
+    create: XOR<VaultSecretCreateWithoutAccountInput, VaultSecretUncheckedCreateWithoutAccountInput>
+  }
+
+  export type VaultSecretUpsertWithoutAccountInput = {
+    update: XOR<VaultSecretUpdateWithoutAccountInput, VaultSecretUncheckedUpdateWithoutAccountInput>
+    create: XOR<VaultSecretCreateWithoutAccountInput, VaultSecretUncheckedCreateWithoutAccountInput>
+    where?: VaultSecretWhereInput
+  }
+
+  export type VaultSecretUpdateToOneWithWhereWithoutAccountInput = {
+    where?: VaultSecretWhereInput
+    data: XOR<VaultSecretUpdateWithoutAccountInput, VaultSecretUncheckedUpdateWithoutAccountInput>
+  }
+
+  export type VaultSecretUpdateWithoutAccountInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ciphertext?: StringFieldUpdateOperationsInput | string
+    iv?: StringFieldUpdateOperationsInput | string
+    tag?: StringFieldUpdateOperationsInput | string
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    rotatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rotatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type VaultSecretUncheckedUpdateWithoutAccountInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ciphertext?: StringFieldUpdateOperationsInput | string
+    iv?: StringFieldUpdateOperationsInput | string
+    tag?: StringFieldUpdateOperationsInput | string
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    rotatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rotatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ClientAccountCreateWithoutVaultInput = {
+    id?: string
+    organizationId: string
+    userId: string
+    kind: $Enums.ClientAccountKind
+    type: $Enums.ClientAccountType
+    label: string
+    branch?: string | null
+    username: string
+    recoveryEmail?: string | null
+    managerUserId?: string | null
+    clientUserId?: string | null
+    createdById?: string | null
+    disabledAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ClientAccountUncheckedCreateWithoutVaultInput = {
+    id?: string
+    organizationId: string
+    userId: string
+    kind: $Enums.ClientAccountKind
+    type: $Enums.ClientAccountType
+    label: string
+    branch?: string | null
+    username: string
+    recoveryEmail?: string | null
+    managerUserId?: string | null
+    clientUserId?: string | null
+    createdById?: string | null
+    disabledAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ClientAccountCreateOrConnectWithoutVaultInput = {
+    where: ClientAccountWhereUniqueInput
+    create: XOR<ClientAccountCreateWithoutVaultInput, ClientAccountUncheckedCreateWithoutVaultInput>
+  }
+
+  export type ClientAccountUpsertWithoutVaultInput = {
+    update: XOR<ClientAccountUpdateWithoutVaultInput, ClientAccountUncheckedUpdateWithoutVaultInput>
+    create: XOR<ClientAccountCreateWithoutVaultInput, ClientAccountUncheckedCreateWithoutVaultInput>
+    where?: ClientAccountWhereInput
+  }
+
+  export type ClientAccountUpdateToOneWithWhereWithoutVaultInput = {
+    where?: ClientAccountWhereInput
+    data: XOR<ClientAccountUpdateWithoutVaultInput, ClientAccountUncheckedUpdateWithoutVaultInput>
+  }
+
+  export type ClientAccountUpdateWithoutVaultInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    kind?: EnumClientAccountKindFieldUpdateOperationsInput | $Enums.ClientAccountKind
+    type?: EnumClientAccountTypeFieldUpdateOperationsInput | $Enums.ClientAccountType
+    label?: StringFieldUpdateOperationsInput | string
+    branch?: NullableStringFieldUpdateOperationsInput | string | null
+    username?: StringFieldUpdateOperationsInput | string
+    recoveryEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    managerUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ClientAccountUncheckedUpdateWithoutVaultInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    kind?: EnumClientAccountKindFieldUpdateOperationsInput | $Enums.ClientAccountKind
+    type?: EnumClientAccountTypeFieldUpdateOperationsInput | $Enums.ClientAccountType
+    label?: StringFieldUpdateOperationsInput | string
+    branch?: NullableStringFieldUpdateOperationsInput | string | null
+    username?: StringFieldUpdateOperationsInput | string
+    recoveryEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    managerUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type OrgInvitationCreateManyOrganizationInput = {
     id?: string
     email: string
@@ -142814,6 +162991,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -142890,6 +163069,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -142909,6 +163089,8 @@ export namespace Prisma {
     status?: $Enums.PayoutStatus
     method?: $Enums.PaymentMethod
     referenceId?: string | null
+    reserveAmount?: Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: Date | string | null
     processedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -143177,6 +163359,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -143243,6 +163427,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -143307,6 +163493,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -143487,6 +163675,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -143529,6 +163718,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -143567,6 +163757,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -143586,9 +163777,12 @@ export namespace Prisma {
     status?: EnumPayoutStatusFieldUpdateOperationsInput | $Enums.PayoutStatus
     method?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
     referenceId?: NullableStringFieldUpdateOperationsInput | string | null
+    reserveAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lines?: PromoterPayoutLineUpdateManyWithoutPayoutNestedInput
   }
 
   export type PromoterPayoutUncheckedUpdateWithoutOrganizationInput = {
@@ -143602,9 +163796,12 @@ export namespace Prisma {
     status?: EnumPayoutStatusFieldUpdateOperationsInput | $Enums.PayoutStatus
     method?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
     referenceId?: NullableStringFieldUpdateOperationsInput | string | null
+    reserveAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lines?: PromoterPayoutLineUncheckedUpdateManyWithoutPayoutNestedInput
   }
 
   export type PromoterPayoutUncheckedUpdateManyWithoutOrganizationInput = {
@@ -143618,6 +163815,8 @@ export namespace Prisma {
     status?: EnumPayoutStatusFieldUpdateOperationsInput | $Enums.PayoutStatus
     method?: EnumPaymentMethodFieldUpdateOperationsInput | $Enums.PaymentMethod
     referenceId?: NullableStringFieldUpdateOperationsInput | string | null
+    reserveAmount?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    reserveReleaseAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -143978,6 +164177,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -144095,6 +164296,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -144161,6 +164364,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -144225,6 +164430,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -145096,6 +165303,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -145457,6 +165665,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -145499,6 +165708,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -145537,6 +165747,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -146120,6 +166331,8 @@ export namespace Prisma {
     refundable?: boolean
     nonTransferable?: boolean
     holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
@@ -146165,6 +166378,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -146231,6 +166446,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -146295,6 +166512,8 @@ export namespace Prisma {
     refundable?: BoolFieldUpdateOperationsInput | boolean
     nonTransferable?: BoolFieldUpdateOperationsInput | boolean
     holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
@@ -147327,6 +167546,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -147357,6 +167577,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -147399,6 +167620,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -147437,6 +167659,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -147471,6 +167694,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -147602,6 +167826,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -147644,6 +167869,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -147682,6 +167908,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -148259,6 +168486,7 @@ export namespace Prisma {
     channel?: $Enums.SalesChannel
     cashierId?: string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: string | null
     expiresAt: Date | string
     completedAt?: Date | string | null
@@ -148289,6 +168517,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -148331,6 +168560,7 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -148369,12 +168599,53 @@ export namespace Prisma {
     channel?: EnumSalesChannelFieldUpdateOperationsInput | $Enums.SalesChannel
     cashierId?: NullableStringFieldUpdateOperationsInput | string | null
     posOps?: NullableJsonNullValueInput | InputJsonValue
+    chargeLines?: NullableJsonNullValueInput | InputJsonValue
     clientSaleId?: NullableStringFieldUpdateOperationsInput | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     refundedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PromoterPayoutLineCreateManyPayoutInput = {
+    id?: string
+    concept: string
+    label: string
+    amount: Decimal | DecimalJsLike | number | string
+    vat?: Decimal | DecimalJsLike | number | string
+    orderId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type PromoterPayoutLineUpdateWithoutPayoutInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    concept?: StringFieldUpdateOperationsInput | string
+    label?: StringFieldUpdateOperationsInput | string
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    vat?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PromoterPayoutLineUncheckedUpdateWithoutPayoutInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    concept?: StringFieldUpdateOperationsInput | string
+    label?: StringFieldUpdateOperationsInput | string
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    vat?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PromoterPayoutLineUncheckedUpdateManyWithoutPayoutInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    concept?: StringFieldUpdateOperationsInput | string
+    label?: StringFieldUpdateOperationsInput | string
+    amount?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    vat?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type SeasonPassEventCreateManySeasonPassInput = {
@@ -148825,6 +169096,236 @@ export namespace Prisma {
     note?: NullableStringFieldUpdateOperationsInput | string | null
     recordedById?: NullableStringFieldUpdateOperationsInput | string | null
     redeemedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AutomationRunCreateManyJobInput = {
+    id?: string
+    startedAt: Date | string
+    finishedAt: Date | string
+    status: $Enums.AutomationRunStatus
+    processed?: number
+    message?: string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type AutomationRunUpdateWithoutJobInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    status?: EnumAutomationRunStatusFieldUpdateOperationsInput | $Enums.AutomationRunStatus
+    processed?: IntFieldUpdateOperationsInput | number
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type AutomationRunUncheckedUpdateWithoutJobInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    status?: EnumAutomationRunStatusFieldUpdateOperationsInput | $Enums.AutomationRunStatus
+    processed?: IntFieldUpdateOperationsInput | number
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type AutomationRunUncheckedUpdateManyWithoutJobInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    status?: EnumAutomationRunStatusFieldUpdateOperationsInput | $Enums.AutomationRunStatus
+    processed?: IntFieldUpdateOperationsInput | number
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    detail?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type RoomMemberCreateManyRoomInput = {
+    id?: string
+    userId: string
+    circle: $Enums.RoomCircle
+    canStartThreads?: boolean
+    canReply?: boolean
+    canReplyTo?: RoomMemberCreatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: boolean
+    active?: boolean
+    addedById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type RoomThreadCreateManyRoomInput = {
+    id?: string
+    createdById: string
+    creatorCircle: $Enums.RoomCircle
+    title: string
+    topic?: $Enums.RoomThreadTopic
+    priority?: $Enums.RoomThreadPriority
+    status?: $Enums.RoomThreadStatus
+    circles?: RoomThreadCreatecirclesInput | $Enums.RoomCircle[]
+    private?: boolean
+    allowReplies?: boolean
+    assigneeId?: string | null
+    aiSummary?: string | null
+    summaryAt?: Date | string | null
+    protocolKey?: string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: Date | string
+    lastAuthorCircle?: $Enums.RoomCircle | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type RoomMemberUpdateWithoutRoomInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    circle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    canStartThreads?: BoolFieldUpdateOperationsInput | boolean
+    canReply?: BoolFieldUpdateOperationsInput | boolean
+    canReplyTo?: RoomMemberUpdatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: BoolFieldUpdateOperationsInput | boolean
+    active?: BoolFieldUpdateOperationsInput | boolean
+    addedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMemberUncheckedUpdateWithoutRoomInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    circle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    canStartThreads?: BoolFieldUpdateOperationsInput | boolean
+    canReply?: BoolFieldUpdateOperationsInput | boolean
+    canReplyTo?: RoomMemberUpdatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: BoolFieldUpdateOperationsInput | boolean
+    active?: BoolFieldUpdateOperationsInput | boolean
+    addedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMemberUncheckedUpdateManyWithoutRoomInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    circle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    canStartThreads?: BoolFieldUpdateOperationsInput | boolean
+    canReply?: BoolFieldUpdateOperationsInput | boolean
+    canReplyTo?: RoomMemberUpdatecanReplyToInput | $Enums.RoomCircle[]
+    muted?: BoolFieldUpdateOperationsInput | boolean
+    active?: BoolFieldUpdateOperationsInput | boolean
+    addedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomThreadUpdateWithoutRoomInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdById?: StringFieldUpdateOperationsInput | string
+    creatorCircle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    title?: StringFieldUpdateOperationsInput | string
+    topic?: EnumRoomThreadTopicFieldUpdateOperationsInput | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFieldUpdateOperationsInput | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFieldUpdateOperationsInput | $Enums.RoomThreadStatus
+    circles?: RoomThreadUpdatecirclesInput | $Enums.RoomCircle[]
+    private?: BoolFieldUpdateOperationsInput | boolean
+    allowReplies?: BoolFieldUpdateOperationsInput | boolean
+    assigneeId?: NullableStringFieldUpdateOperationsInput | string | null
+    aiSummary?: NullableStringFieldUpdateOperationsInput | string | null
+    summaryAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    protocolKey?: NullableStringFieldUpdateOperationsInput | string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastAuthorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    messages?: RoomMessageUpdateManyWithoutThreadNestedInput
+  }
+
+  export type RoomThreadUncheckedUpdateWithoutRoomInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdById?: StringFieldUpdateOperationsInput | string
+    creatorCircle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    title?: StringFieldUpdateOperationsInput | string
+    topic?: EnumRoomThreadTopicFieldUpdateOperationsInput | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFieldUpdateOperationsInput | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFieldUpdateOperationsInput | $Enums.RoomThreadStatus
+    circles?: RoomThreadUpdatecirclesInput | $Enums.RoomCircle[]
+    private?: BoolFieldUpdateOperationsInput | boolean
+    allowReplies?: BoolFieldUpdateOperationsInput | boolean
+    assigneeId?: NullableStringFieldUpdateOperationsInput | string | null
+    aiSummary?: NullableStringFieldUpdateOperationsInput | string | null
+    summaryAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    protocolKey?: NullableStringFieldUpdateOperationsInput | string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastAuthorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    messages?: RoomMessageUncheckedUpdateManyWithoutThreadNestedInput
+  }
+
+  export type RoomThreadUncheckedUpdateManyWithoutRoomInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdById?: StringFieldUpdateOperationsInput | string
+    creatorCircle?: EnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle
+    title?: StringFieldUpdateOperationsInput | string
+    topic?: EnumRoomThreadTopicFieldUpdateOperationsInput | $Enums.RoomThreadTopic
+    priority?: EnumRoomThreadPriorityFieldUpdateOperationsInput | $Enums.RoomThreadPriority
+    status?: EnumRoomThreadStatusFieldUpdateOperationsInput | $Enums.RoomThreadStatus
+    circles?: RoomThreadUpdatecirclesInput | $Enums.RoomCircle[]
+    private?: BoolFieldUpdateOperationsInput | boolean
+    allowReplies?: BoolFieldUpdateOperationsInput | boolean
+    assigneeId?: NullableStringFieldUpdateOperationsInput | string | null
+    aiSummary?: NullableStringFieldUpdateOperationsInput | string | null
+    summaryAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    protocolKey?: NullableStringFieldUpdateOperationsInput | string | null
+    protocolSteps?: NullableJsonNullValueInput | InputJsonValue
+    lastMessageAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastAuthorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMessageCreateManyThreadInput = {
+    id?: string
+    authorId?: string | null
+    authorCircle?: $Enums.RoomCircle | null
+    kind?: $Enums.RoomMessageKind
+    body: string
+    internal?: boolean
+    createdAt?: Date | string
+  }
+
+  export type RoomMessageUpdateWithoutThreadInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    authorId?: NullableStringFieldUpdateOperationsInput | string | null
+    authorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindFieldUpdateOperationsInput | $Enums.RoomMessageKind
+    body?: StringFieldUpdateOperationsInput | string
+    internal?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMessageUncheckedUpdateWithoutThreadInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    authorId?: NullableStringFieldUpdateOperationsInput | string | null
+    authorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindFieldUpdateOperationsInput | $Enums.RoomMessageKind
+    body?: StringFieldUpdateOperationsInput | string
+    internal?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RoomMessageUncheckedUpdateManyWithoutThreadInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    authorId?: NullableStringFieldUpdateOperationsInput | string | null
+    authorCircle?: NullableEnumRoomCircleFieldUpdateOperationsInput | $Enums.RoomCircle | null
+    kind?: EnumRoomMessageKindFieldUpdateOperationsInput | $Enums.RoomMessageKind
+    body?: StringFieldUpdateOperationsInput | string
+    internal?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
 

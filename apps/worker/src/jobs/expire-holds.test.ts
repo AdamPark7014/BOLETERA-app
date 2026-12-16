@@ -263,3 +263,51 @@ describe('createExpireHoldsJob — cerrojo de re-entrada', () => {
     assert.equal(job.name, 'releaseExpiredHolds');
   });
 });
+
+describe('createExpireHoldsJob — registro de procesos', () => {
+  it('se registra como release-expired-holds cada 30 s', () => {
+    const job = createExpireHoldsJob({
+      db: noDb,
+      logger: fakeLogger(),
+      batchSize: 10,
+      maxRounds: 1,
+      runBatch: async () => 0,
+    });
+
+    assert.equal(job.spec?.key, 'release-expired-holds');
+    assert.equal(job.spec?.intervalSeconds, 30);
+  });
+
+  it('reporta cuántos apartados liberó', async () => {
+    const job = createExpireHoldsJob({
+      db: noDb,
+      logger: fakeLogger(),
+      batchSize: 10,
+      maxRounds: 1,
+      runBatch: async () => 4,
+    });
+
+    const outcome = await job.run();
+
+    assert.deepEqual(outcome, { processed: 4, message: 'Liberó 4 apartados vencidos' });
+  });
+
+  it('un lote que revienta se devuelve como ERROR (no como corrida sin trabajo)', async () => {
+    const logger = fakeLogger();
+    const job = createExpireHoldsJob({
+      db: noDb,
+      logger,
+      batchSize: 10,
+      maxRounds: 5,
+      runBatch: async () => {
+        throw new Error('deadlock detected');
+      },
+    });
+
+    const outcome = (await job.run()) as { status: string; message: string };
+
+    assert.equal(outcome.status, 'ERROR');
+    assert.match(outcome.message, /deadlock detected/);
+    assert.equal(logger.errors.length, 1, 'el log de siempre se conserva');
+  });
+});

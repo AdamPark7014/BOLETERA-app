@@ -194,11 +194,36 @@ export function createExpireHoldsJob(deps: ExpireHoldsDeps): Job {
 
   return {
     name: 'releaseExpiredHolds',
+    spec: {
+      key: 'release-expired-holds',
+      description: 'Libera los apartados vencidos para que sus lugares vuelvan a la venta.',
+      intervalSeconds: 30,
+    },
     async run() {
       if (sweeping) return;
       sweeping = true;
       try {
-        await sweepExpiredHolds(deps);
+        // El bucle ya registra en el log y sigue con el siguiente tick cuando un
+        // lote falla; aquí se recoge ese fallo para que también llegue al registro
+        // de procesos en vez de quedar como una corrida «sin trabajo».
+        const failures: string[] = [];
+        const total = await sweepExpiredHolds({
+          ...deps,
+          logger: {
+            info: (message) => deps.logger.info(message),
+            error: (message) => {
+              failures.push(message);
+              deps.logger.error(message);
+            },
+          },
+        });
+        if (failures.length) {
+          return { processed: total, status: 'ERROR' as const, message: failures[0] };
+        }
+        return {
+          processed: total,
+          ...(total ? { message: `Liberó ${total} apartados vencidos` } : {}),
+        };
       } finally {
         sweeping = false;
       }

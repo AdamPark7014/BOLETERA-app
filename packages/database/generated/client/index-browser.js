@@ -414,6 +414,8 @@ exports.Prisma.EventScalarFieldEnum = {
   refundable: 'refundable',
   nonTransferable: 'nonTransferable',
   holdExpiration: 'holdExpiration',
+  ticketVatTreatment: 'ticketVatTreatment',
+  municipalTaxRate: 'municipalTaxRate',
   enableDynamic: 'enableDynamic',
   surgeThreshold: 'surgeThreshold',
   surgePriceMultiplier: 'surgePriceMultiplier',
@@ -544,6 +546,7 @@ exports.Prisma.OrderScalarFieldEnum = {
   channel: 'channel',
   cashierId: 'cashierId',
   posOps: 'posOps',
+  chargeLines: 'chargeLines',
   clientSaleId: 'clientSaleId',
   expiresAt: 'expiresAt',
   completedAt: 'completedAt',
@@ -843,6 +846,8 @@ exports.Prisma.PromoterPayoutScalarFieldEnum = {
   status: 'status',
   method: 'method',
   referenceId: 'referenceId',
+  reserveAmount: 'reserveAmount',
+  reserveReleaseAt: 'reserveReleaseAt',
   processedAt: 'processedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -1193,6 +1198,184 @@ exports.Prisma.EventPromoterAccessScalarFieldEnum = {
   revokedAt: 'revokedAt'
 };
 
+exports.Prisma.ChargeRuleScalarFieldEnum = {
+  id: 'id',
+  concept: 'concept',
+  scope: 'scope',
+  organizationId: 'organizationId',
+  eventId: 'eventId',
+  offerId: 'offerId',
+  channel: 'channel',
+  paymentMethod: 'paymentMethod',
+  minInstallments: 'minInstallments',
+  label: 'label',
+  percent: 'percent',
+  fixedAmount: 'fixedAmount',
+  minAmount: 'minAmount',
+  maxAmount: 'maxAmount',
+  tiers: 'tiers',
+  perUnit: 'perUnit',
+  payer: 'payer',
+  absorbedByPromoter: 'absorbedByPromoter',
+  beneficiary: 'beneficiary',
+  rebatePercent: 'rebatePercent',
+  vatRate: 'vatRate',
+  refundable: 'refundable',
+  optional: 'optional',
+  enabled: 'enabled',
+  activeFrom: 'activeFrom',
+  activeTo: 'activeTo',
+  version: 'version',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PromoterPayoutLineScalarFieldEnum = {
+  id: 'id',
+  payoutId: 'payoutId',
+  concept: 'concept',
+  label: 'label',
+  amount: 'amount',
+  vat: 'vat',
+  orderId: 'orderId',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.AutomationJobScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  description: 'description',
+  intervalSeconds: 'intervalSeconds',
+  enabled: 'enabled',
+  lastRunAt: 'lastRunAt',
+  lastOkAt: 'lastOkAt',
+  lastErrorAt: 'lastErrorAt',
+  lastError: 'lastError',
+  lastProcessed: 'lastProcessed',
+  runs: 'runs',
+  failures: 'failures',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AutomationRunScalarFieldEnum = {
+  id: 'id',
+  jobId: 'jobId',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt',
+  status: 'status',
+  processed: 'processed',
+  message: 'message',
+  detail: 'detail'
+};
+
+exports.Prisma.NotificationOutboxScalarFieldEnum = {
+  id: 'id',
+  kind: 'kind',
+  dedupeKey: 'dedupeKey',
+  orderId: 'orderId',
+  organizationId: 'organizationId',
+  payload: 'payload',
+  attempts: 'attempts',
+  status: 'status',
+  nextAttemptAt: 'nextAttemptAt',
+  lastError: 'lastError',
+  sentAt: 'sentAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.EventRoomScalarFieldEnum = {
+  id: 'id',
+  eventId: 'eventId',
+  organizationId: 'organizationId',
+  createdById: 'createdById',
+  lastActivityAt: 'lastActivityAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.RoomMemberScalarFieldEnum = {
+  id: 'id',
+  roomId: 'roomId',
+  userId: 'userId',
+  circle: 'circle',
+  canStartThreads: 'canStartThreads',
+  canReply: 'canReply',
+  canReplyTo: 'canReplyTo',
+  muted: 'muted',
+  active: 'active',
+  addedById: 'addedById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.RoomThreadScalarFieldEnum = {
+  id: 'id',
+  roomId: 'roomId',
+  createdById: 'createdById',
+  creatorCircle: 'creatorCircle',
+  title: 'title',
+  topic: 'topic',
+  priority: 'priority',
+  status: 'status',
+  circles: 'circles',
+  private: 'private',
+  allowReplies: 'allowReplies',
+  assigneeId: 'assigneeId',
+  aiSummary: 'aiSummary',
+  summaryAt: 'summaryAt',
+  protocolKey: 'protocolKey',
+  protocolSteps: 'protocolSteps',
+  lastMessageAt: 'lastMessageAt',
+  lastAuthorCircle: 'lastAuthorCircle',
+  resolvedAt: 'resolvedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.RoomMessageScalarFieldEnum = {
+  id: 'id',
+  threadId: 'threadId',
+  authorId: 'authorId',
+  authorCircle: 'authorCircle',
+  kind: 'kind',
+  body: 'body',
+  internal: 'internal',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.ClientAccountScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  kind: 'kind',
+  type: 'type',
+  label: 'label',
+  branch: 'branch',
+  username: 'username',
+  recoveryEmail: 'recoveryEmail',
+  managerUserId: 'managerUserId',
+  clientUserId: 'clientUserId',
+  createdById: 'createdById',
+  disabledAt: 'disabledAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.VaultSecretScalarFieldEnum = {
+  id: 'id',
+  accountId: 'accountId',
+  ciphertext: 'ciphertext',
+  iv: 'iv',
+  tag: 'tag',
+  keyVersion: 'keyVersion',
+  rotatedAt: 'rotatedAt',
+  rotatedById: 'rotatedById',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -1336,6 +1519,11 @@ exports.EventStatus = exports.$Enums.EventStatus = {
   COMPLETED: 'COMPLETED',
   CANCELLED: 'CANCELLED',
   RESCHEDULED: 'RESCHEDULED'
+};
+
+exports.TicketVatTreatment = exports.$Enums.TicketVatTreatment = {
+  EXEMPT: 'EXEMPT',
+  TAXED: 'TAXED'
 };
 
 exports.EventSeriesKind = exports.$Enums.EventSeriesKind = {
@@ -1566,6 +1754,106 @@ exports.PricingRecommendationStatus = exports.$Enums.PricingRecommendationStatus
   SUPERSEDED: 'SUPERSEDED'
 };
 
+exports.ChargeConcept = exports.$Enums.ChargeConcept = {
+  SERVICE_FEE: 'SERVICE_FEE',
+  ORDER_FEE: 'ORDER_FEE',
+  PAYMENT_METHOD_FEE: 'PAYMENT_METHOD_FEE',
+  FACILITY_FEE: 'FACILITY_FEE',
+  DELIVERY_FEE: 'DELIVERY_FEE',
+  ADDON_FEE: 'ADDON_FEE',
+  RESALE_SELLER_FEE: 'RESALE_SELLER_FEE',
+  RESALE_BUYER_FEE: 'RESALE_BUYER_FEE',
+  PROMOTER_COMMISSION: 'PROMOTER_COMMISSION',
+  COURTESY_FEE: 'COURTESY_FEE',
+  CHARGEBACK_FEE: 'CHARGEBACK_FEE',
+  MUNICIPAL_TAX_INFO: 'MUNICIPAL_TAX_INFO'
+};
+
+exports.ChargeScope = exports.$Enums.ChargeScope = {
+  PLATFORM: 'PLATFORM',
+  ORGANIZATION: 'ORGANIZATION',
+  EVENT: 'EVENT',
+  OFFER: 'OFFER'
+};
+
+exports.ChargeUnit = exports.$Enums.ChargeUnit = {
+  TICKET: 'TICKET',
+  ORDER: 'ORDER'
+};
+
+exports.ChargePayer = exports.$Enums.ChargePayer = {
+  BUYER: 'BUYER',
+  PROMOTER: 'PROMOTER',
+  VENUE: 'VENUE'
+};
+
+exports.ChargeBeneficiary = exports.$Enums.ChargeBeneficiary = {
+  PLATFORM: 'PLATFORM',
+  VENUE: 'VENUE',
+  PROMOTER: 'PROMOTER'
+};
+
+exports.AutomationRunStatus = exports.$Enums.AutomationRunStatus = {
+  OK: 'OK',
+  WARN: 'WARN',
+  ERROR: 'ERROR'
+};
+
+exports.NotificationOutboxStatus = exports.$Enums.NotificationOutboxStatus = {
+  PENDING: 'PENDING',
+  SENT: 'SENT',
+  FAILED: 'FAILED'
+};
+
+exports.RoomCircle = exports.$Enums.RoomCircle = {
+  DIRECCION: 'DIRECCION',
+  CUENTA: 'CUENTA',
+  CLIENTE: 'CLIENTE',
+  CAMPO: 'CAMPO'
+};
+
+exports.RoomThreadTopic = exports.$Enums.RoomThreadTopic = {
+  AVANCE: 'AVANCE',
+  INCIDENCIA: 'INCIDENCIA',
+  PREGUNTA: 'PREGUNTA',
+  PAGOS: 'PAGOS',
+  ACCESO: 'ACCESO',
+  AVISO: 'AVISO'
+};
+
+exports.RoomThreadPriority = exports.$Enums.RoomThreadPriority = {
+  BAJA: 'BAJA',
+  NORMAL: 'NORMAL',
+  ALTA: 'ALTA',
+  URGENTE: 'URGENTE'
+};
+
+exports.RoomThreadStatus = exports.$Enums.RoomThreadStatus = {
+  ABIERTO: 'ABIERTO',
+  EN_ATENCION: 'EN_ATENCION',
+  RESUELTO: 'RESUELTO'
+};
+
+exports.RoomMessageKind = exports.$Enums.RoomMessageKind = {
+  USER: 'USER',
+  SYSTEM: 'SYSTEM',
+  AI: 'AI'
+};
+
+exports.ClientAccountKind = exports.$Enums.ClientAccountKind = {
+  PUNTO: 'PUNTO',
+  PERSONA: 'PERSONA'
+};
+
+exports.ClientAccountType = exports.$Enums.ClientAccountType = {
+  SUCURSAL: 'SUCURSAL',
+  PUNTO_DE_VENTA: 'PUNTO_DE_VENTA',
+  TAQUILLA: 'TAQUILLA',
+  PUERTA: 'PUERTA',
+  STAFF: 'STAFF',
+  ADMIN_CLIENTE: 'ADMIN_CLIENTE'
+};
+
 exports.Prisma.ModelName = {
   Organization: 'Organization',
   Venue: 'Venue',
@@ -1634,7 +1922,18 @@ exports.Prisma.ModelName = {
   MembershipCheckout: 'MembershipCheckout',
   ResaleCheckout: 'ResaleCheckout',
   PricingRecommendation: 'PricingRecommendation',
-  EventPromoterAccess: 'EventPromoterAccess'
+  EventPromoterAccess: 'EventPromoterAccess',
+  ChargeRule: 'ChargeRule',
+  PromoterPayoutLine: 'PromoterPayoutLine',
+  AutomationJob: 'AutomationJob',
+  AutomationRun: 'AutomationRun',
+  NotificationOutbox: 'NotificationOutbox',
+  EventRoom: 'EventRoom',
+  RoomMember: 'RoomMember',
+  RoomThread: 'RoomThread',
+  RoomMessage: 'RoomMessage',
+  ClientAccount: 'ClientAccount',
+  VaultSecret: 'VaultSecret'
 };
 
 /**

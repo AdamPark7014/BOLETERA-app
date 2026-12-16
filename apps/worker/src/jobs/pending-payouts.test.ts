@@ -5,6 +5,7 @@ import {
   PAYOUT_SCAN_LIMIT,
   createPendingPayoutsJob,
   reportPendingPayouts,
+  summarizePendingPayouts,
 } from './pending-payouts.ts';
 import type { Logger, PayoutsDb } from '../ports.ts';
 
@@ -84,5 +85,87 @@ describe('createPendingPayoutsJob', () => {
     const job = createPendingPayoutsJob({ db, logger: fakeLogger(), autoPayout: false });
 
     assert.equal(job.name, 'processPendingPayouts');
+  });
+});
+
+describe('summarizePendingPayouts (registro de procesos)', () => {
+  function groupedDb(
+    groups: Array<{ currency: string; _count: number; netAmount: string | null }>
+  ) {
+    const calls: unknown[] = [];
+    const db: PayoutsDb = {
+      promoterPayout: {
+        findMany: async () => [],
+        groupBy: async (args) => {
+          calls.push(args);
+          return groups.map((g) => ({
+            currency: g.currency,
+            _count: g._count,
+            _sum: { netAmount: g.netAmount },
+          }));
+        },
+      },
+    };
+    return { db, calls };
+  }
+
+  it('sin liquidaciones pendientes no deja nada que guardar', async () => {
+    const outcome = await summarizePendingPayouts(groupedDb([]).db);
+
+    assert.deepEqual(outcome, { processed: 0 });
+  });
+
+  it('cuenta cuántas esperan y su monto, y guarda la foto aunque ya haya corrido antes', async () => {
+    const { db, calls } = groupedDb([{ currency: 'MXN', _count: 3, netAmount: '12345.5' }]);
+
+    const outcome = await summarizePendingPayouts(db);
+
+    assert.equal(outcome?.processed, 3);
+    assert.equal(outcome?.message, '3 liquidaciones pendientes · $12,345.50 MXN');
+    assert.equal(outcome?.record, true);
+    assert.deepEqual((calls[0] as { where: unknown }).where, { status: 'PENDING' });
+  });
+
+  it('NO suma monedas distintas en una sola cifra', async () => {
+    const outcome = await summarizePendingPayouts(
+      groupedDb([
+        { currency: 'MXN', _count: 2, netAmount: '1000' },
+        { currency: 'USD', _count: 1, netAmount: '50' },
+      ]).db
+    );
+
+    assert.equal(outcome?.processed, 3);
+    assert.match(outcome?.message ?? '', /\$1,000\.00 MXN \+ \$50\.00 USD/);
+  });
+
+  it('un solo pendiente va en singular', async () => {
+    const outcome = await summarizePendingPayouts(
+      groupedDb([{ currency: 'MXN', _count: 1, netAmount: '10' }]).db
+    );
+
+    assert.match(outcome?.message ?? '', /^1 liquidación pendiente/);
+  });
+
+  it('un doble sin groupBy (el de siempre) solo avisa por el log', async () => {
+    const { db } = fakeDb([{ id: 'p1' }]);
+
+    assert.equal(await summarizePendingPayouts(db), null);
+  });
+
+  it('el job se registra como pending-payouts cada 15 minutos y devuelve el resumen', async () => {
+    const { db } = groupedDb([{ currency: 'MXN', _count: 2, netAmount: '300' }]);
+    const job = createPendingPayoutsJob({ db, logger: fakeLogger(), autoPayout: false });
+
+    const outcome = await job.run();
+
+    assert.equal(job.spec?.key, 'pending-payouts');
+    assert.equal(job.spec?.intervalSeconds, 15 * 60);
+    assert.equal((outcome as { processed: number }).processed, 2);
+  });
+
+  it('sigue sin escribir nada: solo findMany y groupBy', async () => {
+    const { db } = groupedDb([]);
+
+    assert.deepEqual(Object.keys(db.promoterPayout).sort(), ['findMany', 'groupBy']);
   });
 });

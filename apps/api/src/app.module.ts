@@ -45,6 +45,7 @@ import {
 } from './modules';
 import { TrackingLinksModule } from './modules/tracking-links/tracking-links.module';
 import { SmartSearchModule } from './modules/smart-search/smart-search.module';
+import { AutomationModule } from './modules/automation/automation.module';
 import { ClientHubModule } from './modules/client-hub/client-hub.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -317,6 +318,7 @@ import { PromoterPortalModule } from './modules/promoter-portal/promoter-portal.
     MembershipsModule,
     TrackingLinksModule,
     SmartSearchModule,
+    AutomationModule,
     ClientHubModule,
   ],
   controllers: [AppController],

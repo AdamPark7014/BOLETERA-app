@@ -756,6 +756,21 @@ export class PaymentService {
          * PENDING_REFUND son terminales: un abono posterior es dinero a devolver,
          * nunca una emisión.
          */
+        // Orden cancelada (p. ej. vencida por el barrido de 24 h) y el banco avisa que sí cobró: es dinero real
+        // sin boletos. Se marca PENDING_REFUND y se audita como liquidación tardía, nunca solo un 409 sin rastro.
+        if (order.status === OrderStatus.CANCELLED) {
+          throw new SettlementBlockedError(
+            'payment.late_settlement',
+            `Pago tardío en ${order.publicId}: la orden ya estaba cancelada. No se emiten boletos; requiere devolución.`,
+            {
+              previousStatus: order.status,
+              expectedAmount: Number(order.totalAmount),
+              settledAmount: settlement.amount ?? null,
+              settledCurrency: settlement.currency ?? null,
+              source: settlement.source ?? 'unknown',
+            }
+          );
+        }
         if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.FAILED) {
           throw new ConflictException(
             `La orden ${order.publicId} está en estado ${order.status}; un pago posterior requiere devolución, no emisión.`
@@ -1031,11 +1046,23 @@ export class PaymentService {
     // Reintento idempotente del IPN: no se reenvía la confirmación al comprador.
     if (result.alreadyCompleted) return result;
 
-    await this.notifications.enqueueOrderConfirmation(
-      result.order.id,
-      result.order.buyerEmail,
-      result.order.buyerName
-    );
+    // El cobro ya está confirmado y cerrado: un fallo al avisar al comprador no puede
+    // devolver 5xx al banco (reintentaría el IPN y ya no encontraría qué avisar). Si la
+    // cola no responde, `NotificationService` deja el aviso en el buzón; si ni eso se
+    // pudo, queda registrado aquí y el correo se reenvía desde el panel de la orden.
+    try {
+      await this.notifications.enqueueOrderConfirmation(
+        result.order.id,
+        result.order.buyerEmail,
+        result.order.buyerName
+      );
+    } catch (error) {
+      this.logger.error(
+        `Orden ${result.order.publicId} cobrada, pero no se pudo encolar la confirmación: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
     if (result.order.promotionId) {
       const promo = await this.prisma.promotion.findUnique({
         where: { id: result.order.promotionId },
@@ -1513,8 +1540,9 @@ export class PaymentService {
         source: 'banorte_ipn',
       });
     } else if (result.status === 'failed') {
-      await this.prisma.order.update({
-        where: { id: order.id },
+      // Condicionado: un rechazo que llega tarde nunca pisa una orden ya completada o devuelta.
+      await this.prisma.order.updateMany({
+        where: { id: order.id, status: OrderStatus.PENDING },
         data: { status: OrderStatus.FAILED },
       });
     }
