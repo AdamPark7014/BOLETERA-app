@@ -3,6 +3,44 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 16-12-2026, 01:20 (México) · claude-code · punch a la plataforma: 3D, tienda, puerta, criterio visual
+
+- Pedido de Adam (16-12, 00:19 y 00:42): «métele muchísimo punch» a la automatización, los procesos y lo visual;
+  «No uses cursor, ocúpate tú… que solo funcione con Claude, pero con mis dos cuentas»; «pulas cada módulo… que no se
+  encimen las cosas»; en los asientos «no puedes volver al asiento anterior o… girar la cámara para irte a un asiento
+  de atrás». Sin despliegue: todo en main local/remoto.
+- **Solo Claude (dos cuentas):** `AGENTS.md` lo dice; regla global `~/.claude/rules/cursor-motor.md` reescrita y
+  memoria compartida `C:\dev\.ai\memoria\feedback-solo-claude-dos-cuentas.md`. Cursor ya pedía `agent login`.
+- **Mapa 3D (ed542de):** `ShotCamera.tsx` monta controles al llegar: desde el asiento se arrastra para mirar
+  alrededor y «Mirar atrás» gira 180°; al elegir otro asiento la cámara se muda a él (también uno de atrás) y
+  «← N-24» regresa al anterior; chips para sentarse en cada lugar elegido; arrastrar ya no elige asientos.
+  Verificado en el navegador a 1440 en /events/concierto-demo-2026. Falta: gestos en teléfono, otros niveles y el
+  plano de la taquilla.
+- **Tienda r6 (7aa8287):** artistas y recintos en renglones en el teléfono, puntos de venta con un renglón por evento
+  (se enciman ya no) y letra del cuerpo de 16 px, columna más ancha en 2K. El capataz ya no confunde «Mis boletos» con
+  la compra (`C:\dev\scripts\capataz\lib\recorridos.mjs`).
+- **Puerta y taquilla (e4150e8, 20b3843):** totales de la función en cifras (antes una frase), contadores del turno
+  con título, aviso de red solo con lo pendiente, búsqueda manual abajo, textos que dicen qué hacer; en el corte las
+  dos formas de contar caben en el teléfono; buscar explica qué se escanea. El capataz mide además /acceso, /buscar,
+  /ajustes, /scanner y /automations.
+- **Criterio visual de Adam (16-12, 01:08), para todo módulo:** «amárralo con un diseño visual demasiado bien hecho,
+  impecable. Que toda la plataforma se vea futurista, de tech, pero al mismo tiempo muy como boletera, limpia, como
+  Apple; todo se ve impecable.» Reglas: marca Black Ticket (negro, champaña #A68A6B); mucho aire; una sola escala de
+  letra y espaciado (rejilla de 4 px); superficies sobrias sin sombras ni radios en todo; movimiento corto y suave
+  (respeta movimiento reducido); cero leyendas de relleno; cifras tabulares; nada encimado ni cortado; un botón
+  principal por pantalla.
+- **Demo local inestable:** los node de 3001/3002/3040/4000 mueren juntos cada ~15 min (los de otras sesiones no).
+  Se prenden con `C:\dev\temporal\boletera-demo\sin-docker\prender-suelto.ps1` (procesos sueltos de la consola) y
+  un vigía en el scratchpad registra quién los tumba. Las mediciones del capataz de 00:52–01:06 (admin 4.5,
+  taquilla 1.3) no valen: todas son «connection refused».
+- En curso: automatizaciones (subagente, encargo `.ai/encargos/automatizacion-2026-12-16.md`) y página de
+  Conciliación de pagos Banorte en el admin (`dinero/conciliacion`, subagente, solo archivos nuevos).
+- Pendiente: medir admin y taquilla con los servidores vivos; CLS de /events/clasico-regio a 360; /buscar en 2K;
+  supervisor; pagos (bitácora de webhooks entrantes, OXXO/SPEI, vencimiento, reembolsos) en modo demo; capturas 1440
+  y 390 de todo; la prueba del capataz falla en `limpia.html` (texto truncado, ajeno a este cambio).
+- Paridad: Web hecho · API sin cambio en este bloque · Android/iOS no aplica (las apps usan plano 2D nativo; la puerta
+  nativa la lleva otra sesión).
+
 ## 16-12-2026, 01:15 (México) · claude-code · motor de conceptos de cobro: un solo cálculo de punta a punta
 
 - Pedido de Adam (16-12): «los conceptos y adecuaciones tienes que generarlos tú con un deep research y una comparativa
