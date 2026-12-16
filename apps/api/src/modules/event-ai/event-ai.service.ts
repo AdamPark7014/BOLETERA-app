@@ -1,10 +1,19 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { EventCategory, Prisma } from '@prisma/client';
+import { EventCategory, Prisma, SalePhaseKind } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventManagementService } from '../event-management/event-management.service';
-import { EventAiClaude, type ClaudeEventDraft } from './event-ai.claude';
+import { EventAiClaude, type ClaudeEventFacts } from './event-ai.claude';
+import {
+  allowedNumbers,
+  clock,
+  composeCopy,
+  groundCopy,
+  longDate,
+  smartCase,
+  type CopyFacts,
+} from './event-draft-copy';
 import {
   addMinutesLocal,
   draftFromRules,
@@ -14,8 +23,14 @@ import {
 } from './event-draft-rules';
 import {
   EVENT_AI_CATEGORIES,
+  EVENT_AI_EVIDENCE_KEYS,
+  EVENT_AI_PHASE_KINDS,
   type EventAiCategory,
+  type EventAiEvidenceKey,
   type EventDraft,
+  type EventDraftDate,
+  type EventDraftEvidence,
+  type EventDraftPhase,
   type EventDraftRequest,
   type EventDraftZone,
   type VenueOption,
@@ -100,62 +115,167 @@ function isCategory(value: unknown): value is EventAiCategory {
   return typeof value === 'string' && (EVENT_AI_CATEGORIES as readonly string[]).includes(value);
 }
 
+const pad = (n: number) => String(n).padStart(2, '0');
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function at(day: string, raw: string): string {
+  const t = parseTime(raw ?? '');
+  return ISO_DAY.test(day) && t ? `${day}T${pad(t.h)}:${pad(t.m)}` : '';
+}
+
+function cleanEvidence(raw: unknown): EventDraftEvidence {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const from = ['cartel', 'texto', 'deducido', 'falta'].includes(String(r.from))
+    ? (r.from as EventDraftEvidence['from'])
+    : 'falta';
+  return { from, quote: from === 'falta' ? '' : cleanText(r.quote, 80) };
+}
+
+const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+/** «SÁB», «sábado», «Sat» → 6; nada reconocible → null. */
+export function weekdayIndex(raw: string): number | null {
+  const w = raw.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  if (!w) return null;
+  const keys = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'];
+  const en = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const i = keys.findIndex((k) => w.startsWith(k));
+  if (i >= 0) return i;
+  const j = en.findIndex((k) => w.startsWith(k));
+  return j >= 0 ? j : null;
+}
+
 /**
- * Une lo que dijo el modelo con lo que las reglas pueden comprobar. Las reglas
- * mandan en lo verificable: si el modelo da una fecha que no aparece en el
- * texto y las reglas encuentran otra, se avisa en lugar de callar.
+ * El título es el nombre del espectáculo: sin la fecha, el recinto ni la ciudad
+ * que a veces se cuelan («Noche de jazz… en el Teatro Degollado, 4 de abril»).
+ */
+export function cleanTitle(title: string, places: string[]): string {
+  let out = title;
+  const date =
+    /[,·|–-]\s*(?:(?:lun|mar|mi[eé]|jue|vie|s[aá]b|dom)\w*\.?\s*)?\d{1,2}\s+(?:de\s+)?[a-záéíóú]+\.?(?:\s+(?:de\s+)?\d{4})?\s*$/i;
+  out = out.replace(date, '').trim();
+  for (const place of places.filter((p) => p && p.length > 3)) {
+    const escaped = place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out
+      .replace(new RegExp(`\\s+(?:en|@)\\s+(?:el\\s+|la\\s+)?${escaped}\\b.*$`, 'i'), '')
+      .replace(new RegExp(`\\s*[,·|–-]\\s*${escaped}\\s*$`, 'i'), '')
+      .trim();
+  }
+  return out.replace(/[\s,·|–-]+$/, '').trim();
+}
+
+/**
+ * Los avisos propios (comprobados) van primero; de las dudas de la IA se quitan
+ * las que dicen lo mismo con otras palabras, para que el promotor no lea dos
+ * veces «falta la hora».
+ */
+function mergeWarnings(own: string[], doubts: string[]): string[] {
+  const topics: Array<[RegExp, RegExp]> = [
+    [/hora/i, /hora de inicio|sin hora|falta la hora|no (?:trae|viene|indica) (?:la )?hora/i],
+    [/precio/i, /precio/i],
+    [/recinto/i, /recinto/i],
+    [/coincide/i, /dice .+(?:y|;|,) ?el cartel|el cartel dice|no coincide|contradic/i],
+    [/Revisa la fecha/i, /d[ií]a de la semana/i],
+  ];
+  const kept = doubts.filter(
+    (d) =>
+      !topics.some(([ownRe, doubtRe]) => own.some((o) => ownRe.test(o)) && doubtRe.test(d)) &&
+      // El cupo lo pide la pantalla en cada zona; el aviso solo repetiría lo mismo.
+      !/solo texto|sin cartel|no trae cartel|cupo|a[nñ]o (?:deducido|asignado)/i.test(d)
+  );
+  return [...new Set([...own, ...kept])].slice(0, 6);
+}
+
+/**
+ * Une los datos que leyó la IA con lo que las reglas pueden comprobar. Las reglas
+ * mandan en lo verificable: si el modelo da una fecha que no aparece en el texto y
+ * las reglas encuentran otra, se avisa en lugar de callar. Los textos de la página
+ * se escriben después (`EventAiService.draft`), solo con lo que salga de aquí.
  */
 export function mergeClaudeDraft(
-  ai: ClaudeEventDraft,
+  ai: ClaudeEventFacts,
   text: string,
   venues: VenueOption[],
   now: Date
 ): EventDraft {
   const rules = draftFromRules(text, venues, now);
-  const warnings = cleanList(ai.doubts, 8, 200);
+  const doubts = cleanList(ai.doubts, 6, 200);
+  const warnings: string[] = [];
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: MEXICO }).format(now);
 
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(ai.date ?? '') ? ai.date : '';
-  const time = parseTime(ai.time ?? '') ?? null;
-  let startDate = '';
-  if (date && time)
-    startDate = `${date}T${String(time.h).padStart(2, '0')}:${String(time.m).padStart(2, '0')}`;
-  else if (date) {
-    startDate = `${date}T20:00`;
-    warnings.push('No venía la hora: puse 20:00; corrígela si es otra.');
-  } else startDate = rules.startDate;
+  type Fn = EventDraftDate & { endDate: string };
+  const functions: Fn[] = [];
+  for (const f of (Array.isArray(ai.functions) ? ai.functions : []).slice(0, 30)) {
+    if (!f || !ISO_DAY.test(f.date ?? '') || f.date < today) continue;
+    let startDate = at(f.date, f.time);
+    if (!startDate) {
+      startDate = `${f.date}T20:00`;
+      warnings.push(
+        `No venía la hora del ${longDate(`${f.date}T00:00`).replace(/^\S+ /, '')}: puse 20:00; corrígela si es otra.`
+      );
+    }
+    const said = weekdayIndex(f.weekday ?? '');
+    const real = new Date(`${f.date}T12:00:00Z`).getUTCDay();
+    if (said !== null && said !== real) {
+      warnings.push(
+        `El cartel dice ${WEEKDAYS[said]}, pero el ${longDate(`${f.date}T00:00`).replace(/^\S+ /, '')} es ${WEEKDAYS[real]}. Revisa la fecha.`
+      );
+    }
+    let endDate = at(f.date, f.endTime);
+    if (endDate && endDate <= startDate) endDate = addMinutesLocal(endDate, 24 * 60);
+    const venueText = cleanText(f.venueText, 120);
+    const venue = matchVenue(venueText, venues);
+    functions.push({
+      startDate,
+      doorsAt: at(f.date, f.doorsTime),
+      endDate,
+      venueText,
+      city: cleanText(f.city, 60) || venue?.city || '',
+      venueId: venue?.id ?? '',
+    });
+  }
+  functions.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const unique = functions.filter(
+    (f, i) =>
+      functions.findIndex((g) => g.startDate === f.startDate && g.venueText === f.venueText) === i
+  );
 
+  const main: Fn = unique[0] ?? {
+    startDate: rules.startDate,
+    doorsAt: rules.doorsAt,
+    endDate: '',
+    venueText: '',
+    city: '',
+    venueId: '',
+  };
+  if (!unique.length && !rules.startDate) warnings.push('No encontré la fecha: escríbela.');
   if (
     text.trim() &&
     rules.startDate &&
-    startDate &&
-    rules.startDate.slice(0, 10) !== startDate.slice(0, 10)
+    main.startDate &&
+    !unique.some((f) => f.startDate.slice(0, 10) === rules.startDate.slice(0, 10))
   ) {
     warnings.push(
-      `La fecha del cartel (${startDate.slice(0, 10)}) no coincide con la del texto (${rules.startDate.slice(0, 10)}). Revísala.`
+      `La fecha del cartel (${main.startDate.slice(0, 10)}) no coincide con la del texto (${rules.startDate.slice(0, 10)}). Revísala.`
     );
   }
-
-  const doors = parseTime(ai.doorsTime ?? '');
-  const end = parseTime(ai.endTime ?? '');
-  const day = startDate.slice(0, 10);
-  const doorsAt =
-    day && doors
-      ? `${day}T${String(doors.h).padStart(2, '0')}:${String(doors.m).padStart(2, '0')}`
-      : rules.doorsAt;
-  let endDate = '';
-  if (day && end) {
-    endDate = `${day}T${String(end.h).padStart(2, '0')}:${String(end.m).padStart(2, '0')}`;
-    if (endDate <= startDate) endDate = addMinutesLocal(endDate, 24 * 60);
+  // Si el cartel no nombra recinto pero el texto sí, el del texto vale para la función principal.
+  if (!main.venueId) {
+    const venue = matchVenue(text, venues);
+    if (venue) {
+      main.venueId = venue.id;
+      main.venueText ||= venue.name;
+      main.city ||= venue.city;
+    }
   }
-
-  const venueText = cleanText(ai.venueText, 120);
-  const venue = matchVenue(venueText, venues) ?? matchVenue(text, venues);
-  if (!venue) {
-    warnings.push(
-      venueText
-        ? `«${venueText}» no está entre tus recintos: elígelo o da de alta el recinto.`
-        : 'No encontré el recinto: elígelo de la lista.'
-    );
+  for (const f of unique.length ? unique : [main]) {
+    if (!f.venueId) {
+      warnings.push(
+        f.venueText
+          ? `«${f.venueText}» no está entre tus recintos: elígelo o da de alta el recinto.`
+          : 'No encontré el recinto: elígelo de la lista.'
+      );
+    }
   }
 
   let zones = cleanZones(ai.zones);
@@ -164,6 +284,25 @@ export function mergeClaudeDraft(
   else if (zones.some((z) => !z.price))
     warnings.push('Hay zonas sin precio: escríbelo antes de crear.');
 
+  const salesPhases: EventDraftPhase[] = [];
+  for (const p of (Array.isArray(ai.salesPhases) ? ai.salesPhases : []).slice(0, 4)) {
+    if (!p || !(EVENT_AI_PHASE_KINDS as readonly string[]).includes(p.kind)) continue;
+    const startsAt = at(p.startDate, p.startTime || '10:00');
+    if (!startsAt) continue;
+    // Sin fecha de cierre: la preventa dura ese día; la venta general, hasta el evento.
+    const endDay = p.endDate || (p.kind === 'PUBLIC' ? '' : p.startDate);
+    const endsAt = at(endDay, p.endTime || '23:59');
+    salesPhases.push({
+      name: cleanText(p.name, 60) || (p.kind === 'PRESALE' ? 'Preventa' : 'Venta general'),
+      kind: p.kind as EventDraftPhase['kind'],
+      startsAt,
+      endsAt: endsAt && endsAt > startsAt ? endsAt : '',
+      note: cleanText(p.note, 120),
+    });
+  }
+  // La venta general sigue hasta el evento; si el cartel no dice cuándo termina, termina al empezar.
+  for (const p of salesPhases) if (!p.endsAt && main.startDate) p.endsAt = main.startDate;
+
   const minAge =
     Number.isInteger(ai.minAge) && ai.minAge > 0 && ai.minAge < 100 ? ai.minAge : rules.minAge;
   const duration =
@@ -171,31 +310,83 @@ export function mergeClaudeDraft(
       ? ai.durationMinutes
       : rules.durationMinutes;
   const color = /^#[0-9a-f]{6}$/i.test(ai.color ?? '') ? ai.color.toUpperCase() : '';
-  const title = cleanText(ai.title, 120) || rules.title;
-  const description = cleanText(ai.description, 4000).replace(/\bnull\b/gi, title);
+  const title =
+    cleanTitle(
+      smartCase(
+        cleanText(ai.title, 120)
+          .replace(/\bnull\b/gi, '')
+          .trim()
+      ),
+      [main.venueText, venues.find((v) => v.id === main.venueId)?.name ?? '', main.city]
+    ) || rules.title;
 
+  const evidence: EventDraft['evidence'] = {};
+  for (const key of EVENT_AI_EVIDENCE_KEYS) evidence[key] = cleanEvidence(ai.evidence?.[key]);
+  // La cita manda sobre lo que el modelo diga: sin dato, «falta»; con dato y sin cita, «deducido».
+  const has: Record<EventAiEvidenceKey, boolean> = {
+    title: Boolean(title),
+    date: Boolean(main.startDate),
+    doors: Boolean(main.doorsAt),
+    venue: Boolean(main.venueId || main.venueText),
+    zones: zones.length > 0,
+    artists: (ai.artists ?? []).length > 0,
+    minAge: Boolean(minAge),
+  };
+  for (const key of EVENT_AI_EVIDENCE_KEYS) {
+    const e = evidence[key]!;
+    if (!has[key]) evidence[key] = { from: 'falta', quote: '' };
+    else if (e.from === 'falta') evidence[key] = { from: 'deducido', quote: '' };
+  }
+
+  const [, ...extra] = unique;
   return {
     title,
-    description,
-    summary: cleanText(ai.summary, 140),
-    metaDescription: cleanText(ai.metaDescription, 160),
+    description: '',
+    summary: '',
+    metaDescription: '',
     category: isCategory(ai.category) ? ai.category : guessCategory(`${title} ${text}`),
     genre: cleanText(ai.genre, 60),
-    tags: cleanList(ai.tags, 8, 40),
-    artists: cleanList(ai.artists, 10, 80),
-    startDate,
-    endDate,
-    doorsAt,
-    salesStartAt: '',
-    venueText: venueText || venue?.name || '',
-    city: cleanText(ai.city, 60) || venue?.city || '',
-    venueId: venue?.id ?? '',
+    tags: [],
+    artists: cleanList(ai.artists, 12, 80).map(smartCase),
+    startDate: main.startDate,
+    endDate: main.endDate,
+    doorsAt: main.doorsAt,
+    salesStartAt: salesPhases.length ? salesPhases.map((p) => p.startsAt).sort()[0] : '',
+    venueText: main.venueText || venues.find((v) => v.id === main.venueId)?.name || '',
+    city: main.city,
+    venueId: main.venueId,
     zones,
     minAge,
     durationMinutes: duration,
     color,
-    warnings: [...new Set(warnings)].slice(0, 10),
+    extraDates: extra.map(({ endDate: _end, ...rest }) => rest),
+    salesPhases,
+    priceNote: cleanText(ai.priceNote, 120),
+    evidence,
+    warnings: mergeWarnings(warnings, doubts),
     source: 'ia',
+  };
+}
+
+/** Lo que el editor de textos recibe: solo datos ya validados. */
+export function copyFactsOf(d: EventDraft, venues: VenueOption[]): CopyFacts {
+  const name = (id: string, fallback: string) => venues.find((v) => v.id === id)?.name ?? fallback;
+  return {
+    title: d.title,
+    artists: d.artists,
+    startDate: d.startDate,
+    doorsAt: d.doorsAt,
+    venueName: name(d.venueId, d.venueText),
+    city: d.city,
+    zones: d.zones,
+    minAge: d.minAge,
+    extraDates: d.extraDates.map((x) => ({
+      startDate: x.startDate,
+      venueName: name(x.venueId, x.venueText),
+      city: x.city,
+    })),
+    genre: d.genre,
+    priceNote: d.priceNote,
   };
 }
 
@@ -240,13 +431,17 @@ export class EventAiService {
       throw new BadRequestException('Pega el texto del evento o sube el cartel.');
 
     const venues = await this.venues(orgId);
-    const ai = await this.claude.draft({
+    const facts = await this.claude.extract({
       text,
       image,
       venueNames: venues.map((v) => `${v.name} (${v.city})`),
       today: todayInMexico(now),
     });
-    if (ai) return mergeClaudeDraft(ai, text, venues, now);
+    if (facts) {
+      const draft = mergeClaudeDraft(facts, text, venues, now);
+      await this.writeCopy(draft, venues);
+      return draft;
+    }
 
     const rules = draftFromRules(text, venues, now);
     rules.warnings.unshift(
@@ -258,10 +453,50 @@ export class EventAiService {
   }
 
   /**
-   * Crea el evento en BORRADOR con todas sus zonas, la descripción y los datos
-   * para buscadores. Valida aquí lo mismo que el alta normal y un poco más
-   * (cupo contra el recinto, zonas sin precio), porque el borrador pudo venir
-   * de la IA y el promotor pudo no tocar nada.
+   * Paso 2: la IA redacta con los datos ya validados; `groundCopy` quita cualquier
+   * frase con una cifra que esos datos no respaldan. Si la IA no responde o lo que
+   * queda es pobre, se usa el texto sobrio armado con los mismos datos.
+   */
+  private async writeCopy(draft: EventDraft, venues: VenueOption[]) {
+    const facts = copyFactsOf(draft, venues);
+    const fallback = composeCopy(facts);
+    const human = {
+      evento: facts.title,
+      artistas: facts.artists,
+      categoria: draft.category,
+      genero: facts.genre,
+      funciones: [
+        {
+          fecha: longDate(facts.startDate),
+          hora: clock(facts.startDate),
+          recinto: facts.venueName,
+          ciudad: facts.city,
+        },
+        ...facts.extraDates.map((x) => ({
+          fecha: longDate(x.startDate),
+          hora: clock(x.startDate),
+          recinto: x.venueName,
+          ciudad: x.city,
+        })),
+      ].filter((f) => f.fecha),
+      puertas: facts.doorsAt ? clock(facts.doorsAt) : '',
+      edadMinima: facts.minAge ?? 0,
+      zonas: facts.zones.map((z) => z.name),
+    };
+    const ai = draft.title ? await this.claude.write(human) : null;
+    const allowed = allowedNumbers(facts);
+    const ground = (value: unknown, max: number) =>
+      groundCopy(cleanText(value, max), allowed).text.slice(0, max);
+    const description = ai ? ground(ai.description, 2000) : '';
+    draft.description = description.length >= 80 ? description : fallback.description;
+    draft.summary = (ai && ground(ai.summary, 140)) || fallback.summary;
+    draft.metaDescription = (ai && ground(ai.metaDescription, 160)) || fallback.metaDescription;
+    draft.tags = ai ? cleanList(ai.tags, 6, 40).map((t) => t.toLowerCase()) : [];
+  }
+
+  /**
+   * Crea el evento (y sus otras funciones, si es gira) en BORRADOR. Se valida
+   * todo antes de crear nada, para no dejar media gira hecha.
    */
   async create(
     orgId: string,
@@ -270,6 +505,70 @@ export class EventAiService {
     now = new Date()
   ) {
     if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
+    const extra = (Array.isArray(input?.extraDates) ? input.extraDates : []).slice(0, 30);
+    for (const [index, f] of extra.entries()) {
+      const n = index + 2;
+      if (!f?.startDate || !LOCAL_RE.test(f.startDate)) {
+        throw new BadRequestException(`La función ${n} no tiene fecha y hora.`);
+      }
+      if (!f.venueId) throw new BadRequestException(`Elige el recinto de la función ${n}.`);
+    }
+    const venueIds = [...new Set([input?.venueId ?? '', ...extra.map((f) => f.venueId)])];
+    const owned = await this.prisma.venue.count({
+      where: { id: { in: venueIds }, organizationId: orgId },
+    });
+    if (owned !== venueIds.length) throw new NotFoundException('Elige uno de tus recintos.');
+
+    const main = await this.createOne(orgId, actorId, input, now, extra.length + 1);
+    const ids = [main.id];
+    for (const f of extra) {
+      const copy = await this.createOne(
+        orgId,
+        actorId,
+        { ...input, startDate: f.startDate, doorsAt: f.doorsAt, venueId: f.venueId, endDate: '' },
+        now,
+        extra.length + 1,
+        main.id
+      );
+      ids.push(copy.id);
+    }
+
+    const notes: string[] = [];
+    const phases = (Array.isArray(input?.salesPhases) ? input.salesPhases : []).slice(0, 4);
+    for (const id of ids) {
+      for (const phase of phases) {
+        if (!(EVENT_AI_PHASE_KINDS as readonly string[]).includes(phase?.kind)) continue;
+        if (!LOCAL_RE.test(phase.startsAt ?? '') || !LOCAL_RE.test(phase.endsAt ?? '')) continue;
+        try {
+          await this.events.createSalePhase(id, orgId, {
+            name: cleanText(phase.name, 60) || 'Preventa',
+            kind: phase.kind as SalePhaseKind,
+            startsAt: zonedLocalToUtc(phase.startsAt),
+            endsAt: zonedLocalToUtc(phase.endsAt),
+            notes: cleanText(phase.note, 200) || null,
+          });
+        } catch (error) {
+          notes.push(`No se creó la fase «${phase.name}»: ${(error as Error).message}`);
+        }
+      }
+    }
+    return { ...main, ids, notes: [...new Set(notes)] };
+  }
+
+  /**
+   * Crea el evento en BORRADOR con todas sus zonas, la descripción y los datos
+   * para buscadores. Valida aquí lo mismo que el alta normal y un poco más
+   * (cupo contra el recinto, zonas sin precio), porque el borrador pudo venir
+   * de la IA y el promotor pudo no tocar nada.
+   */
+  private async createOne(
+    orgId: string,
+    actorId: string | undefined,
+    input: CreateFromDraftInput,
+    now: Date,
+    functions: number,
+    groupOf?: string
+  ) {
     const title = cleanText(input?.title, 120);
     if (title.length < 3)
       throw new BadRequestException('El título necesita al menos 3 caracteres.');
@@ -364,6 +663,9 @@ export class EventAiService {
         metaDescription: cleanText(input.metaDescription, 160),
         tags: cleanList(input.tags, 8, 40),
         color: /^#[0-9a-f]{6}$/i.test(input.color ?? '') ? input.color : '',
+        priceNote: cleanText(input.priceNote, 120),
+        // Gira o doble función: todas las fechas apuntan a la primera.
+        ...(functions > 1 ? { functions, groupOf: groupOf ?? null } : {}),
         createdAt: now.toISOString(),
       },
     };

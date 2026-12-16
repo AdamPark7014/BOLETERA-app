@@ -225,3 +225,54 @@
     display: none;
   }
 }
+
+/* Cita del cartel bajo los controles que no son Field (recinto, zonas). */
+.source {
+  display: block;
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.functionRow,
+.phaseRow {
+  display: grid;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.functionRow {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.phaseRow {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+@media (max-width: 719px) {
+  .functionRow,
+  .phaseRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .functionRow > :nth-child(2),
+  .phaseRow > :nth-child(2),
+  .phaseRow > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .functionRow > :nth-child(3),
+  .phaseRow > :nth-child(4) {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}

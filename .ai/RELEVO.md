@@ -6,6 +6,30 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## Turno 16-12 15:30 (México) · claude-code · IA de «Crear evento» a nivel profesional (v2)
+
+- Pedido de Adam: «obvio debemos tener ia mucho más profesional».
+- **Medición primero:** `apps/api/eval/event-ai/` trae 12 casos reales con lo que se espera de cada uno (`casos.json`),
+  el generador de carteles (`carteles.py`) y el evaluador (`correr.mjs`, llama a `/events/ai/draft`). Los casos cubren
+  texto suelto, WhatsApp desordenado, gira de 3 ciudades, doble función, preventa, festival, familiar, texto sin hora,
+  instrucción inyectada y cartel contra texto. La v1 sacó 90/98 (91.8 %); la v2 saca **111/111 (100 %)** con Haiku.
+- **API (`apps/api/src/modules/event-ai`):** dos pasos. (1) `extract`: solo datos, cada uno con su cita
+  (`evidence`: cartel / texto / deducido / falta), funciones múltiples, fases de venta y nota de precios. (2) `write`:
+  la descripción se escribe solo con los datos ya validados y `groundCopy` borra cualquier frase con una cifra que no
+  esté en los datos o con relleno. Además: nombres en MAYÚSCULAS a tipo título (`smartCase`), título sin fecha ni
+  recinto (`cleanTitle`), aviso si el cartel dice «sábado» y la fecha cae en domingo, avisos sin repetir. Crear arma
+  un evento por función (gira) y sus fases de venta (preventa y venta general).
+- **Admin (`/events/new/ia`):** bajo cada dato dice de dónde salió («Del cartel: «…»», «Deducido: …», «No venía:
+  complétalo»), lista «Otras funciones» con fecha y recinto, «Fases de venta» editables, la nota de precios y el botón
+  «Crear 3 borradores» cuando es gira.
+- **Verificado:** 25 pruebas de jest en verde, tsc de API y admin limpio, eval 111/111, prueba de punta a punta en la
+  base demo (cartel de gira → 3 borradores creados; quedan en la demo local, no en producción).
+- **Capataz** (ronda 2, informe `C:\dev\datos\capataz\black-ticket-crear-con-ia\2026-12-16_1528\INFORME.md`):
+  0/10 general, pero ningún tachón cae en esta pantalla; todos son del marco del admin (barra lateral, buscador,
+  ligas de recintos a 23 px), que trabaja el hilo del capataz. No se despliega nada.
+- **No aplica / pendiente:** el cartel como imagen del evento necesita almacenamiento de archivos (hoy solo hay URL).
+  Android/iOS: la app del promotor no crea eventos todavía.
+
 ## Turno 16-12 15:05 (México) · claude-code · «Crear evento con IA» (primer hueco P0 frente a Palco4)
 
 - Pedido de Adam (por el hilo de Palco4): «comienza la implementación y date ideas de qué nos falta para hacer los

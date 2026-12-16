@@ -29,6 +29,42 @@ export type EventDraftZone = {
   capacity: number | null;
 };
 
+/** Otra función del mismo evento (gira o doble función): se crea como evento hermano. */
+export type EventDraftDate = {
+  startDate: string;
+  doorsAt: string;
+  venueText: string;
+  city: string;
+  /** Recinto de la organización que coincide; vacío si ninguno. */
+  venueId: string;
+};
+
+export const EVENT_AI_PHASE_KINDS = ['PRESALE', 'MEMBERS', 'PUBLIC'] as const;
+export type EventAiPhaseKind = (typeof EVENT_AI_PHASE_KINDS)[number];
+
+/** Fase de venta leída del cartel («Preventa Banamex 10 y 11 de febrero»). */
+export type EventDraftPhase = {
+  name: string;
+  kind: EventAiPhaseKind;
+  startsAt: string;
+  endsAt: string;
+  note: string;
+};
+
+/** De dónde salió cada dato, para que el promotor sepa qué revisar. */
+export type EventDraftOrigin = 'cartel' | 'texto' | 'deducido' | 'falta';
+export type EventDraftEvidence = { from: EventDraftOrigin; quote: string };
+export const EVENT_AI_EVIDENCE_KEYS = [
+  'title',
+  'date',
+  'doors',
+  'venue',
+  'zones',
+  'artists',
+  'minAge',
+] as const;
+export type EventAiEvidenceKey = (typeof EVENT_AI_EVIDENCE_KEYS)[number];
+
 export type EventDraft = {
   title: string;
   /** Descripción para la página del evento (2 a 4 párrafos cortos). */
@@ -55,6 +91,14 @@ export type EventDraft = {
   durationMinutes: number | null;
   /** Color dominante del cartel (#RRGGBB) para la página del evento. */
   color: string;
+  /** Otras funciones (gira, doble función). La primera fecha es `startDate`. */
+  extraDates: EventDraftDate[];
+  /** Preventa y venta general, si el cartel las trae. */
+  salesPhases: EventDraftPhase[];
+  /** Nota de precios tal como venía («Precios más cargos por servicio»). */
+  priceNote: string;
+  /** Cita del cartel o del texto que respalda cada dato. */
+  evidence: Partial<Record<EventAiEvidenceKey, EventDraftEvidence>>;
   /** Avisos para revisar: dato dudoso, faltante o inventado. */
   warnings: string[];
   /** De dónde salió el borrador. */

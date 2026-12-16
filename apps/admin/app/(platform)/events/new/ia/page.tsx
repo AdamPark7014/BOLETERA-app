@@ -12,6 +12,9 @@ import {
   draftEventWithAi,
   posterToBase64,
   type EventDraft,
+  type EventDraftDate,
+  type EventDraftPhase,
+  type EvidenceKey,
 } from '@/lib/event-ai-api';
 import { AnonymousView, NoOrgView, useSession } from '../../_shared/api-state';
 import { AdminFrame } from '../../_ticket/AdminFrame';
@@ -37,6 +40,12 @@ const EXAMPLE =
   'Los Ángeles Azules en concierto · Auditorio Metropolitano · 14 de febrero · 21:00 h · Puertas 19:30 · VIP $1,800 / General $650';
 
 type ZoneRow = { name: string; price: string; capacity: string };
+
+const PHASE_LABEL: Record<EventDraftPhase['kind'], string> = {
+  PRESALE: 'Preventa',
+  MEMBERS: 'Socios',
+  PUBLIC: 'Venta general',
+};
 
 function message(cause: unknown, fallback: string) {
   if (cause instanceof ApiError) return cause.userMessage;
@@ -127,6 +136,39 @@ function AiBody() {
     }
   }
 
+  /** De dónde salió el dato: lo que el promotor debe mirar primero. */
+  function source(key: EvidenceKey, required = false): string | undefined {
+    const e = draft?.evidence?.[key];
+    if (!e) return undefined;
+    if (e.from === 'falta') return required ? 'No venía en el cartel: complétalo.' : undefined;
+    if (e.from === 'deducido') return e.quote ? `Deducido: ${e.quote}` : 'Deducido: revísalo.';
+    return e.quote
+      ? `${e.from === 'cartel' ? 'Del cartel' : 'Del texto'}: «${e.quote}»`
+      : undefined;
+  }
+
+  function setExtra(index: number, patch: Partial<EventDraftDate>) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            extraDates: current.extraDates.map((d, i) => (i === index ? { ...d, ...patch } : d)),
+          }
+        : current
+    );
+  }
+
+  function setPhase(index: number, patch: Partial<EventDraftPhase>) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            salesPhases: current.salesPhases.map((p, i) => (i === index ? { ...p, ...patch } : p)),
+          }
+        : current
+    );
+  }
+
   function set<K extends keyof EventDraft>(key: K, value: EventDraft[K]) {
     setDraft((current) => (current ? { ...current, [key]: value } : current));
   }
@@ -144,10 +186,13 @@ function AiBody() {
     if (!(Number(z.capacity) > 0)) return 'Falta el cupo.';
     return '';
   });
+  const extraDates = draft?.extraDates ?? [];
+  const functionsCount = 1 + extraDates.length;
   const missing = [
     !draft?.title.trim() ? 'título' : '',
     !draft?.startDate ? 'fecha de inicio' : '',
     !draft?.venueId ? 'recinto' : '',
+    extraDates.some((d) => !d.startDate || !d.venueId) ? 'fecha y recinto de cada función' : '',
     zoneErrors.some(Boolean) ? 'zonas completas' : '',
   ].filter(Boolean);
 
@@ -174,7 +219,7 @@ function AiBody() {
           capacity: Math.round(Number(z.capacity)),
         })),
       });
-      router.push(`/events/${created.id}?seccion=zonas`);
+      router.push(created.ids?.length > 1 ? '/events' : `/events/${created.id}?seccion=zonas`);
     } catch (cause) {
       setError(message(cause, 'No se guardó. Revisa la conexión.'));
       setSaving(false);
@@ -277,6 +322,7 @@ function AiBody() {
           <div className={styles.grid}>
             <Field
               label="Título"
+              hint={source('title', true)}
               value={draft.title}
               maxLength={120}
               onChange={(event) => set('title', event.target.value)}
@@ -290,15 +336,20 @@ function AiBody() {
                 options={venues.map((v) => ({ value: v.id, label: v.name }))}
                 onChange={(venueId) => set('venueId', venueId)}
               />
+              {source('venue', true) ? (
+                <span className={styles.source}>{source('venue', true)}</span>
+              ) : null}
             </div>
             <Field
-              label="Inicio"
+              label={functionsCount > 1 ? 'Inicio (función 1)' : 'Inicio'}
+              hint={source('date', true)}
               type="datetime-local"
               value={draft.startDate}
               onChange={(event) => set('startDate', event.target.value)}
             />
             <Field
               label="Apertura de puertas"
+              hint={source('doors')}
               type="datetime-local"
               value={draft.doorsAt}
               onChange={(event) => set('doorsAt', event.target.value)}
@@ -333,7 +384,7 @@ function AiBody() {
             />
             <Field
               label="Artistas"
-              hint="Separados por coma; el primero es el principal."
+              hint={source('artists') ?? 'Separados por coma; el primero es el principal.'}
               value={draft.artists.join(', ')}
               onChange={(event) =>
                 set(
@@ -347,6 +398,7 @@ function AiBody() {
             />
             <Field
               label="Edad mínima"
+              hint={source('minAge')}
               inputMode="numeric"
               value={draft.minAge ? String(draft.minAge) : ''}
               placeholder="Todas"
@@ -356,6 +408,51 @@ function AiBody() {
               }}
             />
           </div>
+
+          {extraDates.length ? (
+            <section className={styles.block} aria-labelledby="ai-functions">
+              <div className={styles.zonesHead}>
+                <h3 id="ai-functions" className={styles.h3}>
+                  Otras funciones
+                </h3>
+                <span className={frame.quiet}>
+                  Se crearán {functionsCount} eventos en borrador con las mismas zonas
+                </span>
+              </div>
+              {extraDates.map((d, index) => (
+                <div key={index} className={styles.functionRow}>
+                  <Field
+                    label={`Inicio (función ${index + 2})`}
+                    type="datetime-local"
+                    value={d.startDate}
+                    onChange={(event) => setExtra(index, { startDate: event.target.value })}
+                  />
+                  <div className={styles.field}>
+                    <span className={styles.selectLabel}>Recinto</span>
+                    <SheetSelect
+                      label={`Recinto de la función ${index + 2}`}
+                      value={d.venueId}
+                      placeholder={d.venueText ? `«${d.venueText}»: elegir` : 'Elegir recinto'}
+                      options={venues.map((v) => ({ value: v.id, label: v.name }))}
+                      onChange={(venueId) => setExtra(index, { venueId })}
+                    />
+                  </div>
+                  <TicketButton
+                    variant="ghost"
+                    aria-label={`Quitar la función ${index + 2}`}
+                    onClick={() =>
+                      set(
+                        'extraDates',
+                        extraDates.filter((_, i) => i !== index)
+                      )
+                    }
+                  >
+                    Quitar
+                  </TicketButton>
+                </div>
+              ))}
+            </section>
+          ) : null}
 
           <label className={styles.label} htmlFor="ai-description">
             Descripción
@@ -421,6 +518,53 @@ function AiBody() {
               Agregar zona
             </TicketButton>
           </div>
+          {draft.priceNote ? <p className={frame.quiet}>{draft.priceNote}</p> : null}
+          {source('zones') ? <p className={styles.source}>{source('zones')}</p> : null}
+
+          {draft.salesPhases.length ? (
+            <section className={styles.block} aria-labelledby="ai-phases">
+              <div className={styles.zonesHead}>
+                <h3 id="ai-phases" className={styles.h3}>
+                  Fases de venta
+                </h3>
+                <span className={frame.quiet}>Se crean junto con el evento</span>
+              </div>
+              {draft.salesPhases.map((phase, index) => (
+                <div key={index} className={styles.phaseRow}>
+                  <Field
+                    label={PHASE_LABEL[phase.kind]}
+                    hint={phase.note && !phase.name.includes(phase.note) ? phase.note : undefined}
+                    value={phase.name}
+                    onChange={(event) => setPhase(index, { name: event.target.value })}
+                  />
+                  <Field
+                    label="Abre"
+                    type="datetime-local"
+                    value={phase.startsAt}
+                    onChange={(event) => setPhase(index, { startsAt: event.target.value })}
+                  />
+                  <Field
+                    label="Cierra"
+                    type="datetime-local"
+                    value={phase.endsAt}
+                    onChange={(event) => setPhase(index, { endsAt: event.target.value })}
+                  />
+                  <TicketButton
+                    variant="ghost"
+                    aria-label={`Quitar la fase ${phase.name}`}
+                    onClick={() =>
+                      set(
+                        'salesPhases',
+                        draft.salesPhases.filter((_, i) => i !== index)
+                      )
+                    }
+                  >
+                    Quitar
+                  </TicketButton>
+                </div>
+              ))}
+            </section>
+          ) : null}
 
           {error ? (
             <p className={frame.danger} role="alert">
@@ -437,7 +581,11 @@ function AiBody() {
                   )}`}
             </span>
             <TicketButton disabled={saving} onClick={() => void create()}>
-              {saving ? 'Creando…' : 'Crear borrador'}
+              {saving
+                ? 'Creando…'
+                : functionsCount > 1
+                  ? `Crear ${functionsCount} borradores`
+                  : 'Crear borrador'}
             </TicketButton>
           </div>
         </div>

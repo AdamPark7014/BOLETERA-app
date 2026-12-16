@@ -1,4 +1,11 @@
-import type { EventAiCategory, EventDraft, EventDraftZone, VenueOption } from './event-draft.types';
+import { composeCopy } from './event-draft-copy';
+import type {
+  EventAiCategory,
+  EventDraft,
+  EventDraftEvidence,
+  EventDraftZone,
+  VenueOption,
+} from './event-draft.types';
 
 /**
  * Intérprete por reglas: lo que la IA haría, sin IA. Sirve cuando la puerta no
@@ -238,12 +245,36 @@ export function draftFromRules(
   const duration = /(\d{2,3})\s*min(?:utos)?\b/i.exec(text);
 
   const category = guessCategory(text);
-  const summary = title ? `${title}${venue ? ` en ${venue.name}` : ''}.` : '';
+  const found = (quote: string): EventDraftEvidence => ({
+    from: 'texto',
+    quote: quote.slice(0, 80),
+  });
+  const missing: EventDraftEvidence = { from: 'falta', quote: '' };
+  const evidence: EventDraft['evidence'] = {
+    title: title ? found(title) : missing,
+    date: date ? found(text.slice(0, 80)) : missing,
+    doors: doorsMatch ? found(doorsMatch[0]) : missing,
+    venue: venue ? found(venue.name) : missing,
+    zones: zones.length ? found(zones.map((z) => `${z.name} $${z.price}`).join(' / ')) : missing,
+    artists: missing,
+    minAge: age ? found(age[0]) : missing,
+  };
+  const copy = composeCopy({
+    title,
+    artists: [],
+    startDate,
+    doorsAt,
+    venueName: venue?.name ?? '',
+    city: venue?.city ?? '',
+    zones,
+    minAge,
+    extraDates: [],
+  });
   return {
     title,
-    description: text.trim().slice(0, 2000),
-    summary: summary.slice(0, 140),
-    metaDescription: summary.slice(0, 160),
+    description: copy.description,
+    summary: copy.summary,
+    metaDescription: copy.metaDescription,
     category,
     genre: '',
     tags: [],
@@ -259,6 +290,10 @@ export function draftFromRules(
     minAge,
     durationMinutes: duration ? Number(duration[1]) : null,
     color: '',
+    extraDates: [],
+    salesPhases: [],
+    priceNote: /m[aá]s cargos/i.test(text) ? 'Precios más cargos por servicio' : '',
+    evidence,
     warnings,
     source: 'reglas',
   };

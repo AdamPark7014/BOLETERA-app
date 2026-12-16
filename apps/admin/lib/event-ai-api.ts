@@ -3,6 +3,25 @@ import { adminApi } from './api';
 /** Lo que devuelve `POST /events/ai/draft`: el evento completo, sin guardar. */
 export type EventDraftZone = { name: string; price: number; capacity: number | null };
 
+export type EventDraftDate = {
+  startDate: string;
+  doorsAt: string;
+  venueText: string;
+  city: string;
+  venueId: string;
+};
+
+export type EventDraftPhase = {
+  name: string;
+  kind: 'PRESALE' | 'MEMBERS' | 'PUBLIC';
+  startsAt: string;
+  endsAt: string;
+  note: string;
+};
+
+export type EventDraftEvidence = { from: 'cartel' | 'texto' | 'deducido' | 'falta'; quote: string };
+export type EvidenceKey = 'title' | 'date' | 'doors' | 'venue' | 'zones' | 'artists' | 'minAge';
+
 export type EventDraft = {
   title: string;
   description: string;
@@ -24,6 +43,13 @@ export type EventDraft = {
   minAge: number | null;
   durationMinutes: number | null;
   color: string;
+  /** Otras funciones (gira o doble función); se crean como eventos hermanos. */
+  extraDates: EventDraftDate[];
+  /** Preventa y venta general leídas del cartel. */
+  salesPhases: EventDraftPhase[];
+  priceNote: string;
+  /** Cita del cartel o del texto que respalda cada dato. */
+  evidence: Partial<Record<EvidenceKey, EventDraftEvidence>>;
   warnings: string[];
   source: 'ia' | 'reglas';
 };
@@ -44,7 +70,13 @@ export function createEventFromDraft(
     zones: { name: string; price: number; capacity: number }[];
   }
 ) {
-  return adminApi<{ id: string; zones: number; capacity: number }>('/events/ai/create', token, {
+  return adminApi<{
+    id: string;
+    ids: string[];
+    zones: number;
+    capacity: number;
+    notes: string[];
+  }>('/events/ai/create', token, {
     method: 'POST',
     body: JSON.stringify(body),
   });

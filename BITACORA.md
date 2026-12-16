@@ -3,6 +3,30 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 16-12-2026, 15:30 (México) · claude-code · IA de «Crear evento» a nivel profesional (v2)
+
+- Pedido de Adam: «obvio debemos tener ia mucho más profesional».
+- **Medición primero:** `apps/api/eval/event-ai/` trae 12 casos reales con lo que se espera de cada uno (`casos.json`),
+  el generador de carteles (`carteles.py`) y el evaluador (`correr.mjs`, llama a `/events/ai/draft`). Los casos cubren
+  texto suelto, WhatsApp desordenado, gira de 3 ciudades, doble función, preventa, festival, familiar, texto sin hora,
+  instrucción inyectada y cartel contra texto. La v1 sacó 90/98 (91.8 %); la v2 saca **111/111 (100 %)** con Haiku.
+- **API (`apps/api/src/modules/event-ai`):** dos pasos. (1) `extract`: solo datos, cada uno con su cita
+  (`evidence`: cartel / texto / deducido / falta), funciones múltiples, fases de venta y nota de precios. (2) `write`:
+  la descripción se escribe solo con los datos ya validados y `groundCopy` borra cualquier frase con una cifra que no
+  esté en los datos o con relleno. Además: nombres en MAYÚSCULAS a tipo título (`smartCase`), título sin fecha ni
+  recinto (`cleanTitle`), aviso si el cartel dice «sábado» y la fecha cae en domingo, avisos sin repetir. Crear arma
+  un evento por función (gira) y sus fases de venta (preventa y venta general).
+- **Admin (`/events/new/ia`):** bajo cada dato dice de dónde salió («Del cartel: «…»», «Deducido: …», «No venía:
+  complétalo»), lista «Otras funciones» con fecha y recinto, «Fases de venta» editables, la nota de precios y el botón
+  «Crear 3 borradores» cuando es gira.
+- **Verificado:** 25 pruebas de jest en verde, tsc de API y admin limpio, eval 111/111, prueba de punta a punta en la
+  base demo (cartel de gira → 3 borradores creados; quedan en la demo local, no en producción).
+- **Capataz** (ronda 2, informe `C:\dev\datos\capataz\black-ticket-crear-con-ia\2026-12-16_1528\INFORME.md`):
+  0/10 general, pero ningún tachón cae en esta pantalla; todos son del marco del admin (barra lateral, buscador,
+  ligas de recintos a 23 px), que trabaja el hilo del capataz. No se despliega nada.
+- **No aplica / pendiente:** el cartel como imagen del evento necesita almacenamiento de archivos (hoy solo hay URL).
+  Android/iOS: la app del promotor no crea eventos todavía.
+
 ## 16-12-2026, 15:45 (México) · claude-code · entorno de prueba en blackticketapp.com (preparado, sin publicar)
 
 - Adam compró `blackticketapp.com` en Cloudflare: «subes por api de cloudflare… taquilla.blackticketapp.com y
