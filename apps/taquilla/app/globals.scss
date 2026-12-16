@@ -214,6 +214,11 @@ html,
   font-weight: 600;
 }
 
+/* Quiosco: ningún botón compartido queda bajo 48 px (canon táctil de la taquilla; el «lg» del sistema mide 42). */
+.bt-app :is([class^='Button-module'], [class*=' Button-module']) {
+  min-height: 48px;
+}
+
 .bt-app [class*='Input-module'][class*='label'] {
   font-weight: 600;
 }
