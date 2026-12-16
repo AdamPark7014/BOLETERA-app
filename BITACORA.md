@@ -42,6 +42,25 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - Pendiente: apps Android/iOS (mismas rutas `/client-hub/*`); `VAULT_KEY` en el servidor antes de desplegar; nada
   desplegado. Cuentas de prueba `*.salas@prueba.test` solo en la base demo.
 
+## 16-12-2026, 10:55 (México) · claude-code · datos de la demo coherentes (solo base local)
+
+- Coordinador del proyecto (Adam pidió que los datos de demo los decidamos nosotros): arreglar la siembra para que
+  tablero y conciliación muestren números reales. Todo en `blackticket_demo`; producción no se tocó.
+- 157,255 boletos SOLD sin orden (los inventaba la siembra) → AVAILABLE; `Offer.soldQuantity` bajó en lo mismo (suma
+  78 = boletos de órdenes reales). Respaldos: tablas `_respaldo_boletos_huerfanos_20261216` y
+  `_respaldo_offer_sold_20261216`. La siembra local (`C:\dev\secrets\seeders\boletera\seed.ts`, copia
+  `seed.ts.bak-20261216`) ya no marca vendidos sin orden (`SIMULAR_VENDIDOS_SIN_ORDEN = false`); `seed.js` quedó viejo.
+- 23 órdenes completadas sin pago → pago simulado de Banorte (tarjeta; efectivo en taquilla; la cortesía de $0 sin
+  cobro), liquidado un minuto después. Respaldo: `_respaldo_ordenes_sin_pago_20261216`. Tres casos de diferencia
+  a propósito para que Conciliación tenga qué mostrar: SEED-ORD-VIP-001 liquidada $40 de menos; SEED-ORD-CORPORATE-001
+  con reembolso pendiente de $1,100; SEED-ORD-PHONE-001 OXXO pagado tres días después de vencer (PENDING_REFUND con su
+  incidencia `payment.late_settlement`).
+- Verificado en pantalla: Conciliación a 30 días esperado $12,052,107.40, liquidado $12,052,067.40, diferencia −$40,
+  «1 con monto distinto» y «$1,100 por reembolsar». Captura en
+  `C:\dev\datos\proyectos-claude\black-ticket\demo-datos\`.
+- Antes (09:40–10:40): nombres de cuentas sin el tipo repetido (866d8c8), botones de taquilla ≥ 48 px (2f852a0),
+  revisión a ojo con dos revisores aparte; tres arreglos en curso (datos del admin, navegación del admin, taquilla).
+
 ## 16-12-2026, 09:30 (México) · claude-code · capataz de admin y taquilla
 
 - Con la demo estable (lanzador sin ventana) el capataz por fin midió de verdad. Admin: 3 → 9.4 → 9.6 → 9 → **10/10
