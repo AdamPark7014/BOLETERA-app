@@ -42,6 +42,22 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - Pendiente: apps Android/iOS (mismas rutas `/client-hub/*`); `VAULT_KEY` en el servidor antes de desplegar; nada
   desplegado. Cuentas de prueba `*.salas@prueba.test` solo en la base demo.
 
+## 16-12-2026, 09:30 (México) · claude-code · capataz de admin y taquilla
+
+- Con la demo estable (lanzador sin ventana) el capataz por fin midió de verdad. Admin: 3 → 9.4 → 9.6 → 9 → **10/10
+  automático** (ronda 13, `C:\dev\datos\capataz\black-ticket-admin\2026-12-16_0329\INFORME.md`; 8 pantallas a
+  390 y 1366). Taquilla: 1.4 → **10/10 automático** en /acceso, /corte, /buscar y /venta con la matriz de 11 anchos.
+- Admin (c959f26, 0bf6ac3, e935b80): Automatizaciones sin textos cortados, renglones de 56 px con botón de 44 px en
+  teléfono; Conciliación sin objetivos pegados; filas de tabla de 48 px; espacios en la rejilla de 4 px; correos del
+  equipo enteros en escritorio y partidos en la @ en teléfono; cinco indicadores del tablero sin tarjeta huérfana;
+  la cola de avisos ya no dice «redis».
+- Taquilla (c6f811c): puerta sin saltos al cargar (CLS 0.266 → 0.004), objetivos de 56 px, contraste AA en Entrada,
+  cuerpo de 18 px parejo, contadores en una columna en teléfono, barras de desplazamiento del tema, pasos de venta
+  separados, tres pesos de letra (el «★ TICKET ★» del logo pasó de 500 a 600: un selector en `globals.scss`).
+- A ojo (no es 10 final todavía): datos de prueba con palabras repetidas («Puerta 02 Puerta») y 157 mil «boletos
+  huérfanos» en la demo; /ajustes de taquilla en 8.7 (botón «Conectar impresora USB» de 42 px). Falta la matriz
+  completa del admin y el segundo par de ojos. Sin despliegue.
+
 ## 16-12-2026, 08:10 (México) · claude-code · taquilla con color, automatizaciones y conciliación Banorte
 
 - Pedido de Adam (07:21–07:22): «darle un poquito más de color. La taquilla se ve muy vacía… muy gris… no tiene ni
