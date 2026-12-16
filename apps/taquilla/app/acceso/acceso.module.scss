@@ -80,55 +80,60 @@
 
 .scanRow {
   display: flex;
+  align-items: flex-end;
   gap: 12px;
   flex: none;
 }
 
+/* La etiqueta va arriba y la caja del campo es el propio input (56 px): todo el campo se toca, no solo la letra. */
 .scanField {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 16px;
-  border-radius: 16px;
-  background: var(--card, #1a1a1a);
-  border: 1px solid var(--line-strong, #34343a);
+  gap: 4px;
   cursor: text;
 
-  &:focus-within {
-    border-color: #fff;
-  }
-
   span {
-    font-size: 11px;
-    color: var(--text-secondary, #a8a29a);
+    font-size: 16px;
+    line-height: 20px;
+    color: var(--text-secondary, #bab4ab);
   }
 
   input {
     width: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
+    min-height: 56px;
+    padding: 0 16px;
+    border-radius: 16px;
+    background: var(--card, #1a1a1a);
+    /* Borde a 3:1 contra el fondo, como el resto de los campos de la taquilla. */
+    border: 1px solid #77777e;
     color: var(--text, #fff);
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 18px;
     outline: none;
 
+    &:focus {
+      border-color: #fff;
+      box-shadow: 0 0 0 1px #fff;
+    }
+
     &::placeholder {
       font-family: var(--font-ui, 'Roboto'), sans-serif;
-      color: #6a6a70;
+      color: #9a9aa1;
     }
   }
 }
 
+/* Acción principal: dorado de acción (--accent) con texto negro a 7:1; el dorado de marca daba 6.5:1. */
 .validate {
   flex: none;
   min-width: 120px;
+  min-height: 56px;
   padding: 0 24px;
   border-radius: var(--r-pill, 999px);
   border: 0;
-  background: var(--gold, #a68a6b);
+  background: var(--accent, #b89d80);
   color: #000;
   font: inherit;
   font-size: 18px;
@@ -138,7 +143,7 @@
 
   &:disabled {
     background: var(--elevated, #242424);
-    color: #6a6a70;
+    color: #9b9ba2;
     cursor: not-allowed;
   }
 }
@@ -251,9 +256,9 @@
   background: rgba(0, 0, 0, 0.16);
 
   small {
-    font-size: 10px;
+    font-size: 16px;
     font-weight: 600;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
   }
 
@@ -295,8 +300,8 @@
 
 .whiteBtn,
 .ghostBtn {
-  height: 50px;
-  padding: 0 20px;
+  min-height: 56px;
+  padding: 0 24px;
   border-radius: var(--r-pill, 999px);
   font: inherit;
   font-size: 18px;
@@ -361,7 +366,7 @@
 
 .idleText {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .nextBtn {
@@ -396,8 +401,9 @@
   border: 1px solid var(--line, #26262a);
 
   span {
-    font-size: 11px;
-    color: var(--text-secondary, #a8a29a);
+    font-size: 16px;
+    line-height: 20px;
+    color: var(--text-secondary, #bab4ab);
   }
 
   strong {
@@ -422,8 +428,8 @@
   }
 
   dt {
-    font-size: 13px;
-    color: var(--text-secondary, #a8a29a);
+    font-size: 16px;
+    color: var(--text-secondary, #bab4ab);
   }
 
   dd {
@@ -437,8 +443,8 @@
 
 .counterNote {
   margin: -8px 0 0;
-  font-size: 11px;
-  color: var(--text-secondary, #a8a29a);
+  font-size: 16px;
+  color: var(--text-secondary, #bab4ab);
 }
 
 .netOk,
@@ -446,8 +452,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 8px 8px 8px 16px;
+  min-height: 56px;
+  padding: 4px 4px 4px 16px;
   border-radius: var(--r-pill, 999px);
   border: 1px solid var(--line-strong, #34343a);
   font-size: 18px;
@@ -477,8 +483,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 44px;
-  padding: 0 16px;
+  height: 48px;
+  padding: 0 20px;
   border-radius: var(--r-pill, 999px);
   border: 1px solid var(--line-strong, #34343a);
   background: transparent;
@@ -492,8 +498,8 @@
 
   kbd {
     font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 10px;
-    color: var(--text-secondary, #a8a29a);
+    font-size: 16px;
+    color: var(--text-secondary, #bab4ab);
   }
 
   &:disabled {
@@ -503,7 +509,7 @@
 }
 
 .pill {
-  height: 44px;
+  height: 48px;
 }
 
 .recent {
@@ -665,7 +671,7 @@
   background: var(--elevated, #242424);
   color: var(--text, #fff);
   font: inherit;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -682,7 +688,7 @@
 }
 
 .option {
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 16px;
   border-radius: 12px;
   border: 1px solid var(--line, #26262a);
@@ -732,8 +738,8 @@
 
 /* Aviso clicable en la barra: descargar la lista para validar sin red. */
 .downloadChip {
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 48px;
+  padding: 0 20px;
   border: 1px solid var(--warn, #f5a524);
   border-radius: 999px;
   background: var(--warn-wash, rgba(245, 165, 36, 0.12));
@@ -802,6 +808,11 @@
   }
 }
 
+/* Hueco de las puertas: alto de un renglón desde antes de que llegue el dato (sin brinco al cargar). */
+.gatesSlot {
+  min-height: 24px;
+}
+
 .gates {
   display: grid;
   gap: 4px;
@@ -829,8 +840,8 @@
 
 .modeBtn,
 .modeActive {
-  min-height: 44px;
-  padding: 0 20px;
+  min-height: 56px;
+  padding: 0 24px;
   border-radius: var(--r-pill, 999px);
   font: inherit;
   font-size: 18px;
@@ -847,7 +858,7 @@
 
 .modeActive {
   border: 1px solid transparent;
-  background: var(--gold, #a68a6b);
+  background: var(--accent, #b89d80);
   color: #000;
 }
 
@@ -874,7 +885,7 @@
 
   strong {
     display: block;
-    font-size: 16px;
+    font-size: 18px;
   }
 
   span {
@@ -898,5 +909,22 @@
   .side {
     border-left: 0;
     border-top: 1px solid var(--line, #26262a);
+  }
+}
+
+/* Teléfono: los tres contadores del turno en una columna, etiqueta a la izquierda y cifra a la derecha
+   (tres tarjetas de 110 px lado a lado eran la versión de escritorio apretada). */
+@media (max-width: 480px) {
+  .counters {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .counter {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding: 8px 16px;
   }
 }

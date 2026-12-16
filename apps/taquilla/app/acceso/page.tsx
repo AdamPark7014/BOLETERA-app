@@ -106,6 +106,8 @@ function agoLabel(iso: string) {
 export default function AccesoPage() {
   const router = useRouter();
   const [events, setEvents] = useState<EventRow[]>([]);
+  /** Ya contestó la lista de funciones (bien o mal): hasta entonces no se sabe si falta elegir una. */
+  const [eventsReady, setEventsReady] = useState(false);
   const [eventId, setEventId] = useState('');
   /** Totales de toda la función (todas las puertas), no solo de este equipo. */
   const [live, setLive] = useState<LiveStats | null>(null);
@@ -167,7 +169,8 @@ export default function AccesoPage() {
         setEvents(sorted);
         setEventId((cur) => cur || sorted[0]?.id || '');
       })
-      .catch(() => setEvents([]));
+      .catch(() => setEvents([]))
+      .finally(() => setEventsReady(true));
   }, []);
 
   const refreshLocal = useCallback(() => {
@@ -708,11 +711,13 @@ export default function AccesoPage() {
           : ''
       }
       headerExtra={
-        !manifest && eventId ? (
+        !manifest ? (
+          // Presente desde el primer cuadro (apagado hasta elegir función): si aparece cuando llega la lista de
+          // funciones, el encabezado crece y toda la pantalla da un brinco.
           <button
             type="button"
             className={styles.downloadChip}
-            disabled={downloading != null}
+            disabled={downloading != null || !eventId}
             onClick={() => void doDownload()}
             aria-label="Descargar lista"
           >
@@ -921,51 +926,53 @@ export default function AccesoPage() {
         </div>
 
         <aside className={styles.side}>
-          {live ? (
-            <section className={styles.live} aria-label="Toda la función">
-              <div className={styles.liveHead}>
-                <h2 className={styles.label}>Toda la función</h2>
-                <span className={styles.liveCount}>
-                  {(live.insideNow ?? live.admitted).toLocaleString('es-MX')} dentro
-                </span>
+          {/* El bloque está siempre: con «—» mientras llegan los datos y con el mismo alto que con cifras,
+              para que lo de abajo no baje de golpe cuando contesta el servidor. */}
+          <section className={styles.live} aria-label="Toda la función">
+            <div className={styles.liveHead}>
+              <h2 className={styles.label}>Toda la función</h2>
+              <span className={styles.liveCount}>
+                {live ? (live.insideNow ?? live.admitted).toLocaleString('es-MX') : '—'} dentro
+              </span>
+            </div>
+            <div
+              className={styles.liveBar}
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={live?.expected || 1}
+              aria-valuenow={live ? (live.insideNow ?? live.admitted) : 0}
+              aria-label="Personas dentro del recinto"
+            >
+              <span
+                style={{
+                  width: `${
+                    live?.expected
+                      ? Math.min(100, ((live.insideNow ?? live.admitted) / live.expected) * 100)
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+            {/* Totales de la función en cifras (antes iban en una frase que repetía las tarjetas de abajo). */}
+            <dl className={styles.liveStats}>
+              <div>
+                <dt>Entraron</dt>
+                <dd>{live ? live.admitted.toLocaleString('es-MX') : '—'}</dd>
               </div>
-              <div
-                className={styles.liveBar}
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={live.expected || 1}
-                aria-valuenow={live.insideNow ?? live.admitted}
-                aria-label="Personas dentro del recinto"
-              >
-                <span
-                  style={{
-                    width: `${
-                      live.expected
-                        ? Math.min(100, ((live.insideNow ?? live.admitted) / live.expected) * 100)
-                        : 0
-                    }%`,
-                  }}
-                />
+              <div>
+                <dt>Salieron</dt>
+                <dd>{live ? (live.exited ?? 0).toLocaleString('es-MX') : '—'}</dd>
               </div>
-              {/* Totales de la función en cifras (antes iban en una frase que repetía las tarjetas de abajo). */}
-              <dl className={styles.liveStats}>
-                <div>
-                  <dt>Entraron</dt>
-                  <dd>{live.admitted.toLocaleString('es-MX')}</dd>
-                </div>
-                <div>
-                  <dt>Salieron</dt>
-                  <dd>{(live.exited ?? 0).toLocaleString('es-MX')}</dd>
-                </div>
-                <div>
-                  <dt>Faltan</dt>
-                  <dd>{live.remaining.toLocaleString('es-MX')}</dd>
-                </div>
-              </dl>
-              <p className={styles.quiet}>
-                {live.lastTenMinutes.toLocaleString('es-MX')} en los últimos 10 min
-              </p>
-              {live.byGate.length > 0 ? (
+              <div>
+                <dt>Faltan</dt>
+                <dd>{live ? live.remaining.toLocaleString('es-MX') : '—'}</dd>
+              </div>
+            </dl>
+            <p className={styles.quiet}>
+              {live ? live.lastTenMinutes.toLocaleString('es-MX') : '—'} en los últimos 10 min
+            </p>
+            <div className={styles.gatesSlot}>
+              {live && live.byGate.length > 0 ? (
                 <ul className={styles.gates}>
                   {live.byGate.map((g) => (
                     <li key={g.zoneId ?? 'none'}>
@@ -977,9 +984,11 @@ export default function AccesoPage() {
                     </li>
                   ))}
                 </ul>
+              ) : live ? (
+                <p className={styles.quiet}>Aún sin pasos por puerta.</p>
               ) : null}
-            </section>
-          ) : null}
+            </div>
+          </section>
 
           <h2 className={styles.label}>Esta puerta, tu turno</h2>
           <div className={styles.counters}>
@@ -1121,7 +1130,8 @@ export default function AccesoPage() {
             </div>
           </details>
 
-          <details className={styles.settings} open={!eventId}>
+          {/* Abierto solo cuando ya se sabe que no hay función elegida: antes de eso se abría y se cerraba solo. */}
+          <details className={styles.settings} open={eventsReady && !eventId}>
             <summary>Ajustes de la puerta</summary>
             <div className={styles.settingsBody}>
               <div>

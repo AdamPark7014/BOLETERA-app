@@ -19,8 +19,20 @@
   --bl-text-xs: 16px;
   --bl-text-sm: 18px;
   --bl-text-md: 18px;
-  --body-sm: 400 16px/22px var(--font-ui);
-  --caption: 400 16px/22px var(--font-ui);
+  /* Una sola letra base de 18 px en todas las pantallas (buscar, corte, puerta…): el texto de cuerpo, el de apoyo y
+     las etiquetas comparten escala, así el cuerpo no cambia de tamaño de una página a otra (canon de quiosco: 18–28). */
+  --body: 400 18px/26px var(--font-ui);
+  --body-sm: 400 18px/26px var(--font-ui);
+  --caption: 400 18px/26px var(--font-ui);
+  /* Tres pesos de texto (400, 600 y 700; el 900 es solo del titular de cartel): el 500 de los tokens pasa a 600. */
+  --weight-medium: 600;
+  --title: 600 28px/34px var(--font-ui);
+  --money: 600 18px/26px var(--font-ui);
+  --money-lg: 600 32px/36px var(--font-ui);
+  /* Barras de desplazamiento del tema: pulgar visible sobre pista transparente. */
+  --scroll-thumb: #5c5c64;
+  --scroll-thumb-hover: #8a8a92;
+  --scroll-track: transparent;
   --muted: var(--text-secondary);
   --muted-2: var(--text-tertiary);
   /* Dorado un paso más claro: el texto negro encima llega a 7:1. */
@@ -148,4 +160,60 @@ select {
 
 :root {
   --ticket-state-body: 18px;
+}
+
+/* Barras de desplazamiento con el tema (laterales, menús, listas): delgadas, con pulgar y pista del tema. En Chrome,
+   Edge y Firefox van por scrollbar-width / scrollbar-color; el bloque -webkit- es para Safari (iPad). */
+html,
+.bt-app,
+.bt-app * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb, #5c5c64) var(--scroll-track, transparent);
+}
+
+.bt-app *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.bt-app *::-webkit-scrollbar-track {
+  background: var(--scroll-track, transparent);
+}
+
+.bt-app *::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: var(--scroll-thumb, #5c5c64);
+  background-clip: content-box;
+}
+
+.bt-app *::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover, #8a8a92);
+}
+
+/* Titulares sin palabra viuda en el último renglón. */
+.bt-app h1,
+.bt-app h2,
+.bt-app h3 {
+  text-wrap: balance;
+}
+
+/* Tres pesos de texto (400, 600 y 700; el 900 es solo del titular de cartel): los componentes compartidos traen 500 y en
+   la taquilla suben a 600 (solo el módulo exacto, no TicketButton ni otros que lo contengan en el nombre). El
+   «★ TICKET ★» de la barra superior también traía 500 y bastaba para sumar un quinto peso en cada pantalla. */
+.bt-app [class*='BrandLogo-module'][class*='word'],
+.bt-app
+  :is(
+    [class^='Button-module'],
+    [class*=' Button-module'],
+    [class^='Badge-module'],
+    [class*=' Badge-module'],
+    [class^='SegmentedControl-module'],
+    [class*=' SegmentedControl-module']
+  ) {
+  font-weight: 600;
+}
+
+.bt-app [class*='Input-module'][class*='label'] {
+  font-weight: 600;
 }
