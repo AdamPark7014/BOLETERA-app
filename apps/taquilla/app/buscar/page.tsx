@@ -371,7 +371,11 @@ export default function BuscarPage() {
 
       {!result && !loading && !error && (
         <div className={styles.empty}>
-          <p className={styles.emptyTitle}>Busca un boleto o orden</p>
+          <p className={styles.emptyTitle}>Busca un boleto o una orden</p>
+          <p className={styles.note}>
+            Escanea el QR o escribe el folio de la orden o el código del boleto. Desde el resultado
+            puedes reimprimir, anular o cambiar boletos.
+          </p>
         </div>
       )}
 

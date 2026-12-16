@@ -98,10 +98,21 @@
     min-height: 48px;
     font-size: 18px;
   }
-  // Separadas: con el dedo no se toca la opción vecina.
+  // Separadas: con el dedo no se toca la opción vecina. Dos columnas iguales a todo el ancho:
+  // en el teléfono «Escribir total» se salía de la tarjeta (16-12).
   :global([role='radiogroup']),
   > :global(div) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
     gap: 8px;
+  }
+  @media (max-width: 480px) {
+    :global(button),
+    :global([role='radio']) {
+      font-size: 16px;
+      padding-inline: 8px;
+    }
   }
 }
 
