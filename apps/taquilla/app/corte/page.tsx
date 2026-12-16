@@ -25,6 +25,7 @@ import {
   getTerminalLabel,
 } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
+import { ReasonNote } from '@/components/ReasonNote';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import type { Hotkey } from '@/lib/hotkeys';
 import {
@@ -348,7 +349,7 @@ export default function CortePage() {
               <span>Esperado en caja</span>
               <strong>{formatTicketAmount(shownExpected)}</strong>
             </div>
-            <div className={styles.heroCell}>
+            <div className={hasCount ? styles.heroCell : styles.heroEmpty}>
               <IconTile name="cash" tone="green" size="sm" />
               <span>Contado</span>
               {hasCount ? (
@@ -362,7 +363,7 @@ export default function CortePage() {
             <div
               className={
                 !hasCount
-                  ? styles.heroCell
+                  ? styles.heroEmpty
                   : shownVariance === 0
                     ? styles.heroOk
                     : shownVariance > 0
@@ -392,18 +393,17 @@ export default function CortePage() {
               ) : (
                 <strong className={styles.heroPending}>—</strong>
               )}
+              {/* El color del chip lo da la tarjeta: ámbar pendiente/sobrante, verde cuadrada, rojo faltante. */}
               <small>
-                {!hasCount ? (
-                  <NamedStatus status="pendiente" />
-                ) : shownVariance === 0 ? (
-                  'Caja cuadrada'
-                ) : Math.abs(shownVariance) > variancePinThreshold ? (
-                  `${shownVariance > 0 ? 'Sobrante' : 'Faltante'} · pide PIN`
-                ) : shownVariance > 0 ? (
-                  'Sobrante'
-                ) : (
-                  'Faltante'
-                )}
+                {!hasCount
+                  ? 'Pendiente'
+                  : shownVariance === 0
+                    ? 'Caja cuadrada'
+                    : Math.abs(shownVariance) > variancePinThreshold
+                      ? `${shownVariance > 0 ? 'Sobrante' : 'Faltante'} · pide PIN`
+                      : shownVariance > 0
+                        ? 'Sobrante'
+                        : 'Faltante'}
               </small>
             </div>
           </section>
@@ -459,6 +459,7 @@ export default function CortePage() {
                           type="number"
                           min={0}
                           inputMode="numeric"
+                          placeholder="0"
                           value={counts[String(d)] ?? ''}
                           onChange={(e) => {
                             setCountTouched(true);
@@ -546,26 +547,32 @@ export default function CortePage() {
       )}
 
       {!closed && report && (
-        <div className={styles.actions}>
-          <Button variant="secondary" size="lg" onClick={() => setPrompt('DROP')}>
-            Retiro parcial
-          </Button>
-          <Button
-            variant="secondary"
-            size="lg"
-            disabled={!countEntered}
-            onClick={() => setPrompt('HANDOFF')}
-          >
-            Entregar turno
-          </Button>
-          <TicketButton
-            fullWidth
-            disabled={loading || !countEntered}
-            onClick={() => (needsPin ? setPrompt('CLOSE') : void closeShift())}
-          >
-            {loading ? 'Cerrando corte' : 'Cerrar corte'}
-          </TicketButton>
-        </div>
+        <>
+          <div className={styles.actions}>
+            <Button variant="secondary" size="lg" onClick={() => setPrompt('DROP')}>
+              Retiro parcial
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              disabled={!countEntered}
+              onClick={() => setPrompt('HANDOFF')}
+            >
+              Entregar turno
+            </Button>
+            <TicketButton
+              fullWidth
+              disabled={loading || !countEntered}
+              aria-describedby={countEntered ? undefined : 'corte-reason'}
+              onClick={() => (needsPin ? setPrompt('CLOSE') : void closeShift())}
+            >
+              {loading ? 'Cerrando corte' : 'Cerrar corte'}
+            </TicketButton>
+          </div>
+          <ReasonNote id="corte-reason" show={!countEntered && !loading} className={styles.reason}>
+            Cuenta el efectivo para cerrar
+          </ReasonNote>
+        </>
       )}
 
       {closed && (

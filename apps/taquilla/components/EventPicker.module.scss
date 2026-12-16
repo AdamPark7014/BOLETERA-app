@@ -21,7 +21,7 @@
 
 .headRow {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
@@ -54,10 +54,17 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  /* Flex: la última función crece a lo que sobra, nunca queda sola con un hueco al lado. */
-  display: flex;
-  flex-wrap: wrap;
+  /* Columnas fijas (auto-fill, no auto-fit): el último renglón conserva el ancho de las demás tarjetas en vez de
+     estirarse a lo que sobra (16-12: dos tarjetas quedaban más anchas que el resto). */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 12px;
+  align-items: stretch;
+}
+
+.events > li {
+  display: flex;
+  min-width: 0;
 }
 
 .eventSkeleton {
@@ -78,11 +85,13 @@
 .eventOn {
   position: relative;
   display: flex;
-  align-items: center;
+  /* Contenido pegado arriba: el título y la fecha de cada tarjeta arrancan en la misma línea del renglón. */
+  align-items: flex-start;
+  align-content: flex-start;
   gap: 12px;
   width: 100%;
   min-height: 80px;
-  height: 100%;
+  flex: 1;
   padding: 12px;
   border-radius: 16px;
   border: 1px solid var(--line, #26262a);
@@ -152,11 +161,16 @@
 
   strong {
     @include display;
-    /* El nombre del evento puede ser largo: sin mayúsculas sostenidas se lee mejor de lejos. */
+    /* El nombre del evento puede ser largo: sin mayúsculas sostenidas se lee mejor de lejos. Reserva dos renglones
+       (y deja crecer a tres, nunca «…») para que la fecha de las tarjetas de un renglón quede a la misma altura. */
     text-transform: none;
     font-size: 22px;
     line-height: 1.12;
     overflow-wrap: anywhere;
+
+    @media (min-width: 641px) {
+      min-height: 2.24em;
+    }
   }
 
   small {
@@ -182,6 +196,18 @@
     color: var(--tone-gold);
   }
 
+  /* Función de hoy: etiqueta verde «Hoy · 20:00» (lo que se vende ahora). */
+  .today {
+    align-self: flex-start;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--tone-green);
+    background: color-mix(in srgb, var(--tone-green) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tone-green) 40%, transparent);
+  }
+
   .price {
     align-self: flex-start;
     padding: 3px 10px;
@@ -194,7 +220,8 @@
   }
 }
 
-@media (max-width: 1023px) {
+/* Los números de atajo son del teclado: en pantallas táctiles no aportan y ocupan. */
+@media (max-width: 1023px), (pointer: coarse) {
   .event kbd,
   .eventOn kbd {
     display: none;
@@ -205,15 +232,9 @@
   }
 }
 
-/* La última función no se queda sola en su renglón: ocupa lo que sobra. */
-.events > li {
-  flex: 1 1 300px;
-  min-width: 0;
-}
-
-/* Una sola columna: cada tarjeta mide lo suyo (no se igualan alturas, que dejaba huecos). */
+/* Una sola columna en teléfono: cada tarjeta ocupa todo el ancho. */
 @media (max-width: 640px) {
-  .events > li {
-    flex-basis: 100%;
+  .events {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

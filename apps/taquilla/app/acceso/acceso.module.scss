@@ -29,7 +29,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 16px 20px 20px;
+  padding: 16px var(--page-gutter, 24px) 20px;
 }
 
 .side {
@@ -38,7 +38,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 16px 20px 20px;
+  padding: 16px var(--page-gutter, 24px) 20px;
   border-left: 1px solid var(--line, #26262a);
   background: var(--panel, #0c0c0d);
 }
@@ -141,11 +141,20 @@
   cursor: pointer;
   @include focus;
 
+  /* «Todavía no»: legible y distinto del botón listo; la razón va en la línea de abajo (.scanReason). */
   &:disabled {
-    background: var(--elevated, #242424);
-    color: #9b9ba2;
+    background: var(--disabled-bg);
+    color: var(--disabled-fg);
+    border: 1px dashed var(--disabled-border);
     cursor: not-allowed;
   }
+}
+
+/* El motivo va pegado a la fila del campo y del botón. */
+.scanRow + .scanReason {
+  flex: none;
+  margin: -8px 0 -4px;
+  justify-content: flex-end;
 }
 
 /* --- Resultado ------------------------------------------------------- */
@@ -166,10 +175,23 @@
   text-align: center;
 }
 
+/* Reposo: ni un vacío gris. Borde punteado y halo del color del modo (entrada verde, salida azul), con el ícono de
+   escaneo grande, para que se vea que la puerta está viva y esperando. */
 .resultIdle {
-  background: var(--card, #1a1a1a);
-  border: 1px dashed var(--line-strong, #34343a);
-  color: var(--text-secondary, #a8a29a);
+  --idle-tone: var(--tone-green);
+  background:
+    radial-gradient(
+      60% 55% at 50% 40%,
+      color-mix(in srgb, var(--idle-tone) 14%, transparent),
+      transparent 72%
+    ),
+    var(--card, #1a1a1a);
+  border: 2px dashed color-mix(in srgb, var(--idle-tone) 55%, transparent);
+  color: var(--text-secondary, #bab4ab);
+
+  &[data-mode='EXIT'] {
+    --idle-tone: var(--tone-blue);
+  }
 }
 
 .resultOk {
@@ -199,9 +221,10 @@
 }
 
 .iconIdle {
-  width: 64px;
-  height: 64px;
-  stroke-width: 1.6;
+  width: 104px;
+  height: 104px;
+  stroke-width: 1.5;
+  color: var(--idle-tone, var(--tone-green));
 }
 
 .verdict {
@@ -401,6 +424,8 @@
   border: 1px solid var(--line, #26262a);
 
   span {
+    /* Dos renglones reservados: «Dejaste pasar» se parte y su cifra bajaba respecto de las otras dos. */
+    min-height: 40px;
     font-size: 16px;
     line-height: 20px;
     color: var(--text-secondary, #bab4ab);
@@ -414,10 +439,26 @@
   }
 }
 
+/* Cifras con significado: pasaron en verde, rechazos en rojo; en cero, neutras. */
+.counterOk,
+.counterBad {
+  --counter-tone: var(--tone-green);
+  border-color: color-mix(in srgb, var(--counter-tone) 40%, transparent);
+  background: color-mix(in srgb, var(--counter-tone) 8%, var(--card, #1a1a1a));
+
+  strong {
+    color: var(--counter-tone);
+  }
+}
+
+.counterBad {
+  --counter-tone: var(--tone-red);
+}
+
 /* Totales de toda la función: tres cifras en renglón, sin tarjeta (las tarjetas son del turno). */
 .liveStats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin: 12px 0 4px;
 
@@ -438,6 +479,31 @@
     font-size: 24px;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* «Faltan» es la cifra que manda en la puerta: sola en el primer renglón y grande; entraron y salieron debajo,
+     con el color de su modo (entrada verde, salida azul). */
+  .statLeft {
+    grid-column: 1 / -1;
+    grid-row: 1;
+
+    dt {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text, #fff);
+    }
+
+    dd {
+      font-size: 56px;
+    }
+  }
+
+  .statIn dd {
+    color: var(--tone-green);
+  }
+
+  .statOut dd {
+    color: var(--tone-blue);
   }
 }
 
@@ -811,6 +877,11 @@
 /* Hueco de las puertas: alto de un renglón desde antes de que llegue el dato (sin brinco al cargar). */
 .gatesSlot {
   min-height: 24px;
+
+  /* Sin puertas que listar no hay hueco: «0 en los últimos 10 min» ya dice que no hay pasos. */
+  &:empty {
+    display: none;
+  }
 }
 
 .gates {
@@ -857,9 +928,27 @@
 }
 
 .modeActive {
-  border: 1px solid transparent;
-  background: var(--accent, #b89d80);
-  color: #000;
+  --mode-tone: var(--tone-green);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 2px solid var(--mode-tone);
+  background: color-mix(in srgb, var(--mode-tone) 20%, var(--card, #1a1a1a));
+  color: var(--text, #fff);
+
+  &::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--mode-tone);
+  }
+}
+
+/* Entrada en verde y salida en azul: el modo se reconoce por color, no solo por la etiqueta. El dorado queda para
+   «Validar», la acción. */
+.modeExit {
+  --mode-tone: var(--tone-blue);
 }
 
 .lookupRow {
@@ -926,5 +1015,9 @@
     justify-content: space-between;
     min-height: 56px;
     padding: 8px 16px;
+
+    span {
+      min-height: 0;
+    }
   }
 }

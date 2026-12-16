@@ -21,7 +21,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
-  align-items: start;
+  /* Campo y botón comparten el borde inferior: los dos miden 56 px, así sus cajas quedan a la misma altura
+     (antes el botón subía 8 px por un margen puesto a ojo contra la etiqueta). */
+  align-items: end;
   margin-bottom: 16px;
 
   @media (max-width: 640px) {
@@ -37,13 +39,11 @@
   }
 }
 
-// Alinea el botón con el control del campo, no con su etiqueta (16 px + 4 px).
 .searchButton {
-  margin-top: 20px;
+  height: 56px;
   min-width: 160px;
 
   @media (max-width: 640px) {
-    margin-top: 0;
     width: 100%;
   }
 }

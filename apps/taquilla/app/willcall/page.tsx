@@ -152,7 +152,7 @@ export default function WillcallPage() {
               id="willcall-q"
               kind="search"
               label="Buscar"
-              hint="Nombre, correo o folio"
+              placeholder="Nombre, correo o folio"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               autoFocus

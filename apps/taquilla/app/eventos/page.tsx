@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Field } from '@boletera/ui';
 import { EventPicker, type EventPickerRow } from '@/components/EventPicker';
 import { PosShell } from '@/components/PosShell';
 import { apiJson, getTaquillaToken } from '@/lib/auth';
@@ -12,6 +13,7 @@ export default function EventosTaquillaPage() {
   const [events, setEvents] = useState<EventPickerRow[]>([]);
   const [filter, setFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const filterRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!getTaquillaToken()) router.replace('/login');
@@ -54,12 +56,7 @@ export default function EventosTaquillaPage() {
       keys: 'F2',
       label: 'Buscar',
       whileTyping: true,
-      run: () => {
-        const input = document.querySelector<HTMLInputElement>(
-          'section[aria-label="Elige función"] input'
-        );
-        input?.focus();
-      },
+      run: () => filterRef.current?.focus(),
     },
     {
       keys: 'Esc',
@@ -71,8 +68,27 @@ export default function EventosTaquillaPage() {
   ];
 
   return (
-    <PosShell title="Elige función" backHref="/" size="md" hotkeys={hotkeys} escapeGoesBack={false}>
+    <PosShell
+      title="Elige función"
+      backHref="/"
+      size="wide"
+      hotkeys={hotkeys}
+      escapeGoesBack={false}
+      headerAside={
+        <Field
+          ref={filterRef}
+          kind="search"
+          label="Buscar función"
+          placeholder="Nombre o recinto"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+      }
+    >
+      {/* El título y el buscador viven en el encabezado de la pantalla: el selector va sin los suyos
+          (antes «Elige función» salía dos veces, como título y como rótulo). */}
       <EventPicker
+        bare
         events={events}
         loading={loading}
         filter={filter}

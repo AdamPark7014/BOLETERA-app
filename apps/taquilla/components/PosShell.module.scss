@@ -181,21 +181,25 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 24px 24px 12px;
+  padding: 24px var(--page-gutter, 24px) 12px;
   margin: 0 auto;
   width: 100%;
 }
 
-.page {
+/* Un solo contenedor para todas las pantallas con título (mismo borde izquierdo en todas). Lo que cambia entre
+   «sm», «md» y «wide» es el ancho del CONTENIDO, siempre alineado a la izquierda del contenedor. */
+.page,
+.pageMd,
+.pageWide {
+  max-width: var(--page-max, 1400px);
+}
+
+.page > .body {
   max-width: 760px;
 }
 
-.pageMd {
-  max-width: 1080px;
-}
-
-.pageWide {
-  max-width: 1400px;
+.pageMd > .body {
+  max-width: var(--page-col, 1080px);
 }
 
 .pageFill {
@@ -204,11 +208,36 @@
   min-height: 0;
 }
 
+/* Título a la izquierda y, si lo hay, un control a la derecha alineado al pie de la misma línea. */
 .viewHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+}
+
+.viewTitleBlock {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 20px;
+  min-width: 0;
+}
+
+.viewAside {
+  width: min(360px, 100%);
+  flex: none;
+}
+
+.viewExtra {
+  flex: 0 0 100%;
+}
+
+@media (max-width: 640px) {
+  .viewAside {
+    width: 100%;
+  }
 }
 
 .eyebrow {

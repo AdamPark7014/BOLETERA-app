@@ -4,6 +4,7 @@ import { formatDateTime } from '@boletera/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input } from '@boletera/ui';
+import { Glyph } from '@/components/Glyph';
 import { apiFetch, getOrgId, getTaquillaToken, getTaquillaUser, isManager } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
 import { connectSerialPrinter, getSerialPort, isSerialSupported } from '@/lib/thermal';
@@ -111,8 +112,20 @@ export default function AjustesPage() {
               : 'no disponible en este navegador (usa Chrome o Edge)'}
           .
         </p>
-        <p>Estado: {serialOk ? 'conectada' : 'sin conectar'}</p>
-        <Button type="button" variant="secondary" size="lg" onClick={() => void connectPrinter()}>
+        <p className={styles.statusRow}>
+          Estado
+          <span className={serialOk ? styles.chipOn : styles.chipOff} role="status">
+            <span className={styles.chipDot} aria-hidden="true" />
+            {serialOk ? 'Conectada' : 'Sin conectar'}
+          </span>
+        </p>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          iconLeft={<Glyph name="printer" size={20} />}
+          onClick={() => void connectPrinter()}
+        >
           Conectar impresora USB
         </Button>
       </section>

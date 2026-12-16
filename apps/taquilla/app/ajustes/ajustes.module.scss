@@ -15,18 +15,20 @@
   border: 1px solid var(--border);
   border-radius: var(--bl-radius-lg);
 
+  /* Un solo tamaño de cuerpo (18 px) en toda la pantalla; el título del bloque va a 20 px y en blanco. */
   h2 {
     margin: var(--bl-space-0) var(--bl-space-0) var(--bl-space-2);
-    font-size: var(--bl-text-md);
+    font-size: 20px;
+    line-height: 28px;
     font-weight: 600;
     color: var(--text);
   }
 
   p {
     margin: var(--bl-space-0) var(--bl-space-0) var(--bl-space-3);
-    font-size: var(--bl-text-sm);
+    font-size: 18px;
     color: var(--muted);
-    line-height: 1.45;
+    line-height: 26px;
   }
 }
 
@@ -60,14 +62,57 @@
   }
 
   span {
-    font-size: var(--bl-text-xs);
+    font-size: 18px;
     color: var(--muted);
   }
 }
 
 .note {
   margin: 0 !important;
-  font-size: 1rem !important;
-  line-height: 1.6 !important;
-  color: var(--muted-2) !important;
+  font-size: 18px !important;
+  line-height: 26px !important;
+  color: var(--muted) !important;
+}
+
+/* Estado de la impresora como etiqueta: ámbar «Sin conectar», verde «Conectada». */
+.statusRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chipOn,
+.chipOff {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chipOn {
+  --chip: var(--tone-green);
+}
+
+.chipOff {
+  --chip: var(--tone-amber);
+}
+
+.chipOn,
+.chipOff {
+  color: var(--chip);
+  background: color-mix(in srgb, var(--chip) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--chip) 45%, transparent);
+}
+
+.chipDot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 999px;
+  background: currentColor;
 }

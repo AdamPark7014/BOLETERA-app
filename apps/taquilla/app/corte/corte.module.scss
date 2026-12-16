@@ -52,6 +52,14 @@
 
 .section {
   margin-bottom: var(--bl-space-4);
+
+  /* Título del bloque más grande que las etiquetas de adentro (antes 16 px contra 18 px: jerarquía al revés). */
+  h2 {
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+    color: var(--text, #fff);
+  }
 }
 
 .details {
@@ -114,6 +122,19 @@
       padding-inline: 8px;
     }
   }
+
+  // La opción elegida se nota de lejos: tinte y borde dorados, letra clara. La otra queda con borde fino.
+  :global([role='radio']) {
+    border: 1px solid var(--line-strong, #34343a);
+    color: var(--text-secondary, #bab4ab);
+  }
+
+  :global([role='radio'][aria-checked='true']) {
+    border: 1.5px solid var(--tone-gold);
+    background: color-mix(in srgb, var(--tone-gold) 18%, var(--card, #1a1a1a));
+    color: var(--text, #fff);
+    font-weight: 700;
+  }
 }
 
 .denoms {
@@ -146,7 +167,7 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    min-height: 48px;
+    min-height: 56px;
     padding: var(--bl-space-0) var(--bl-space-3);
     font-size: var(--bl-text-xl);
     text-align: center;
@@ -156,6 +177,10 @@
     /* 3:1 contra el fondo: se ve dónde se escribe. */
     border: 1px solid #77777e;
     border-radius: var(--bl-radius-md);
+
+    &::placeholder {
+      color: #9a9aa1;
+    }
   }
 
   em {
@@ -328,6 +353,11 @@
   }
 }
 
+/* Motivo bajo la fila de botones: pegado a ella. */
+.actions + .reason {
+  margin: calc(-1 * var(--bl-space-2)) 0 var(--bl-space-4);
+}
+
 .doneCard {
   margin-bottom: var(--bl-space-4);
   border-color: var(--success-border);
@@ -362,6 +392,7 @@
 }
 
 .heroCell,
+.heroEmpty,
 .heroOk,
 .heroWarn,
 .heroBad {
@@ -428,14 +459,66 @@
   }
 }
 
+/* «Sin contar» / «—»: la tarjeta espera un dato, no es un error. Texto chico y apagado, caja punteada, y el mismo alto
+   que una cifra para que las tres tarjetas queden alineadas. */
+.heroEmpty {
+  background: transparent;
+  border: 1px dashed var(--line-strong, #34343a);
+}
+
+.heroEmpty strong,
 .heroPending {
-  color: var(--text-tertiary) !important;
+  font-family: var(--font-ui, 'Roboto'), sans-serif;
+  font-stretch: 100%;
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 52px;
+  color: var(--text-secondary, #bab4ab) !important;
+}
+
+/* Chip de estado de «Diferencia»: el color lo da la tarjeta (ámbar pendiente o sobrante, verde cuadrada, rojo
+   faltante), con letra del mismo tono; antes el pendiente era gris sobre gris. */
+.heroEmpty small,
+.heroOk small,
+.heroWarn small,
+.heroBad small {
+  --chip: var(--tone-amber);
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--chip);
+  background: color-mix(in srgb, var(--chip) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--chip) 45%, transparent);
+
+  &::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: currentColor;
+    flex: none;
+  }
+}
+
+.heroOk small {
+  --chip: var(--tone-green);
+}
+
+.heroBad small {
+  --chip: var(--tone-red);
 }
 
 /* Entre 721 y 1023 px las tres cifras comparten renglón en celdas de 174 a 275 px: a 52 px «$10,264.80» mide 232 px y se
    partía en dos renglones. Un solo tamaño por ancho (la escala de la pantalla no suma otro escalón). */
 @media (min-width: 721px) and (max-width: 819px) {
   .heroCell strong,
+  .heroEmpty strong,
   .heroOk strong,
   .heroWarn strong,
   .heroBad strong {
@@ -445,6 +528,7 @@
 
 @media (min-width: 820px) and (max-width: 1023px) {
   .heroCell strong,
+  .heroEmpty strong,
   .heroOk strong,
   .heroWarn strong,
   .heroBad strong {
@@ -492,6 +576,7 @@
 
 /* Etiquetas en oración, sin mayúsculas espaciadas. */
 .heroCell > span:first-child,
+.heroEmpty > span:first-child,
 .heroOk > span:first-child,
 .heroWarn > span:first-child,
 .heroBad > span:first-child {

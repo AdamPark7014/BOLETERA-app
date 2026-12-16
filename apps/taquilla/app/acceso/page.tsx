@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Field } from '@boletera/ui';
 import { ApiError, apiJson, getTaquillaToken } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
+import { ReasonNote } from '@/components/ReasonNote';
 import type { Hotkey } from '@/lib/hotkeys';
 import {
   downloadManifest,
@@ -737,7 +738,9 @@ export default function AccesoPage() {
           <div className={styles.modeRow} role="group" aria-label="Modo de escaneo">
             <button
               type="button"
-              className={scanMode === 'ENTRY' ? styles.modeActive : styles.modeBtn}
+              className={
+                scanMode === 'ENTRY' ? `${styles.modeActive} ${styles.modeEntry}` : styles.modeBtn
+              }
               aria-pressed={scanMode === 'ENTRY'}
               onClick={() => {
                 setScanMode('ENTRY');
@@ -748,7 +751,9 @@ export default function AccesoPage() {
             </button>
             <button
               type="button"
-              className={scanMode === 'EXIT' ? styles.modeActive : styles.modeBtn}
+              className={
+                scanMode === 'EXIT' ? `${styles.modeActive} ${styles.modeExit}` : styles.modeBtn
+              }
               aria-pressed={scanMode === 'EXIT'}
               onClick={() => {
                 setScanMode('EXIT');
@@ -780,10 +785,18 @@ export default function AccesoPage() {
                 spellCheck={false}
               />
             </label>
-            <button type="submit" className={styles.validate} disabled={busy || !code.trim()}>
+            <button
+              type="submit"
+              className={styles.validate}
+              disabled={busy || !code.trim()}
+              aria-describedby={code.trim() ? undefined : 'access-reason'}
+            >
               {busy ? 'Validando…' : scanMode === 'EXIT' ? 'Registrar salida' : 'Validar'}
             </button>
           </form>
+          <ReasonNote id="access-reason" show={!busy && !code.trim()} className={styles.scanReason}>
+            Escribe o escanea un código
+          </ReasonNote>
 
           <div
             className={
@@ -795,6 +808,7 @@ export default function AccesoPage() {
                     ? styles.resultWarn
                     : styles.resultIdle
             }
+            data-mode={outcome ? undefined : scanMode}
             role="status"
             aria-live="assertive"
             aria-atomic="true"
@@ -955,15 +969,15 @@ export default function AccesoPage() {
             </div>
             {/* Totales de la función en cifras (antes iban en una frase que repetía las tarjetas de abajo). */}
             <dl className={styles.liveStats}>
-              <div>
+              <div className={styles.statIn}>
                 <dt>Entraron</dt>
                 <dd>{live ? live.admitted.toLocaleString('es-MX') : '—'}</dd>
               </div>
-              <div>
+              <div className={styles.statOut}>
                 <dt>Salieron</dt>
                 <dd>{live ? (live.exited ?? 0).toLocaleString('es-MX') : '—'}</dd>
               </div>
-              <div>
+              <div className={styles.statLeft}>
                 <dt>Faltan</dt>
                 <dd>{live ? live.remaining.toLocaleString('es-MX') : '—'}</dd>
               </div>
@@ -984,15 +998,13 @@ export default function AccesoPage() {
                     </li>
                   ))}
                 </ul>
-              ) : live ? (
-                <p className={styles.quiet}>Aún sin pasos por puerta.</p>
               ) : null}
             </div>
           </section>
 
           <h2 className={styles.label}>Esta puerta, tu turno</h2>
           <div className={styles.counters}>
-            <div className={styles.counter}>
+            <div className={okCount > 0 ? `${styles.counter} ${styles.counterOk}` : styles.counter}>
               <span>Dejaste pasar</span>
               <strong>{String(okCount)}</strong>
             </div>
@@ -1000,7 +1012,11 @@ export default function AccesoPage() {
               <span>Por minuto</span>
               <strong>{String(perMinute)}</strong>
             </div>
-            <div className={styles.counter}>
+            <div
+              className={
+                rejectCount > 0 ? `${styles.counter} ${styles.counterBad}` : styles.counter
+              }
+            >
               <span>Rechazos</span>
               <strong>{String(rejectCount)}</strong>
             </div>

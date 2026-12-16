@@ -2,7 +2,14 @@
 
 import type { Ref } from 'react';
 import { stockImageForCategory } from '@boletera/shared';
-import { Field, StageArt, formatEventDate, formatTicketAmount, formatTime } from '@boletera/ui';
+import {
+  Field,
+  StageArt,
+  dayKey,
+  formatEventDate,
+  formatTicketAmount,
+  formatTime,
+} from '@boletera/ui';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
 import styles from './EventPicker.module.scss';
 
@@ -17,9 +24,17 @@ export type EventPickerRow = {
   offers?: EventPickerOffer[];
 };
 
-function whenLabel(startsAt: string): string {
+/** «Hoy» se decide con el día de México (America/Mexico_City), no con el del equipo. */
+function eventWhen(startsAt: string): { label: string; today: boolean } {
   const d = new Date(startsAt);
-  return `${formatEventDate(d)} · ${formatTime(d)}`;
+  const time = formatTime(d);
+  if (dayKey(d) === dayKey(new Date())) return { label: `Hoy · ${time}`, today: true };
+  return { label: `${formatEventDate(d)} · ${time}`, today: false };
+}
+
+/** «Desde $380» sin centavos cuando el precio es entero; con centavos si no lo es («Desde $380.50»). */
+function fromPrice(price: number): string {
+  return Number.isInteger(price) ? `$${price.toLocaleString('es-MX')}` : formatTicketAmount(price);
 }
 
 type EventPickerProps = {
@@ -33,6 +48,8 @@ type EventPickerProps = {
   showHotkeys?: boolean;
   heading?: string;
   searchPlaceholder?: string;
+  /** Sin título ni buscador propios: la pantalla (/eventos) ya los pone en su encabezado. */
+  bare?: boolean;
 };
 
 /** Selector de función compartido por `/venta` y `/eventos`. */
@@ -47,6 +64,7 @@ export function EventPicker({
   showHotkeys = false,
   heading = 'Elige función',
   searchPlaceholder = 'Nombre o recinto',
+  bare = false,
 }: EventPickerProps) {
   const needle = filter.trim().toLowerCase();
   const filtered = needle
@@ -59,19 +77,21 @@ export function EventPicker({
 
   return (
     <section className={styles.block} aria-label={heading}>
-      <div className={styles.headRow}>
-        <h2 className={styles.label}>{heading}</h2>
-        <div className={styles.filter}>
-          <Field
-            ref={filterInputRef}
-            kind="search"
-            label="Buscar función"
-            placeholder={searchPlaceholder}
-            value={filter}
-            onChange={(e) => onFilterChange(e.target.value)}
-          />
+      {bare ? null : (
+        <div className={styles.headRow}>
+          <h2 className={styles.label}>{heading}</h2>
+          <div className={styles.filter}>
+            <Field
+              ref={filterInputRef}
+              kind="search"
+              label="Buscar función"
+              placeholder={searchPlaceholder}
+              value={filter}
+              onChange={(e) => onFilterChange(e.target.value)}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {loading ? (
         <ul className={styles.events} aria-hidden="true">
@@ -92,6 +112,7 @@ export function EventPicker({
               .map((o) => Number(o.basePrice))
               .filter((n) => Number.isFinite(n) && n > 0);
             const price = prices.length ? Math.min(...prices) : 0;
+            const when = eventWhen(row.startsAt);
             return (
               <li key={row.id}>
                 <button
@@ -115,12 +136,12 @@ export function EventPicker({
                   </span>
                   <span className={styles.eventText}>
                     <strong>{row.title}</strong>
-                    <small className={styles.when}>{whenLabel(row.startsAt)}</small>
+                    <small className={when.today ? styles.today : styles.when}>{when.label}</small>
                     <small className={styles.where}>
                       {row.venue?.name ?? 'Recinto por confirmar'}
                     </small>
                     {price > 0 ? (
-                      <small className={styles.price}>Desde {formatTicketAmount(price)}</small>
+                      <small className={styles.price}>Desde {fromPrice(price)}</small>
                     ) : null}
                   </span>
                   {showHotkeys && i < 9 ? <kbd>{i + 1}</kbd> : null}

@@ -1,6 +1,6 @@
 'use client';
 
-import { formatTime as uiTime } from '@boletera/ui';
+import { dayKey, formatDayMonth, formatTime as uiTime } from '@boletera/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -31,6 +31,17 @@ const NAV_ITEMS = [
   { href: '/ajustes', label: 'Ajustes', keys: '', glyph: 'settings', tone: 'slate' },
 ] as const;
 
+/** «11:22» si el turno abrió hoy; «ayer 11:22» o «11 dic · 11:22» si abrió otro día (zona de México). */
+function openedLabel(startTime: string): string {
+  const d = new Date(startTime);
+  const key = dayKey(d);
+  if (!key) return '';
+  const now = new Date();
+  if (key === dayKey(now)) return uiTime(d);
+  if (key === dayKey(new Date(now.getTime() - 24 * 60 * 60 * 1000))) return `ayer ${uiTime(d)}`;
+  return `${formatDayMonth(d)} · ${uiTime(d)}`;
+}
+
 type PaletteItem = {
   label: string;
   keys: string;
@@ -54,6 +65,7 @@ export function PosShell({
   /** `false` mientras hay un diálogo modal encima (PIN, reautenticación). */
   hotkeysEnabled = true,
   headerExtra,
+  headerAside,
   fill = false,
   door = false,
   whoMain,
@@ -69,6 +81,8 @@ export function PosShell({
   escapeGoesBack?: boolean;
   hotkeysEnabled?: boolean;
   headerExtra?: React.ReactNode;
+  /** A la derecha del título, alineado al pie de la misma línea (buscador de funciones). */
+  headerAside?: React.ReactNode;
   /** Pantalla de trabajo a alto completo (venta): sin título y sin desplazar la página. */
   fill?: boolean;
   /** Puerta de acceso: sin ventas del turno ni botones de caja. */
@@ -320,7 +334,9 @@ export function PosShell({
   );
   useHotkeys(merged, hotkeysEnabled);
 
-  const openedAt = shift?.startTime ? uiTime(new Date(shift.startTime)) : null;
+  // Hora y día en America/Mexico_City (la misma zona del reloj). Un turno abierto otro día lleva la fecha: sin ella,
+  // «abierto 11:22» con el reloj en 10:39 se leía como una hora futura (16-12: el turno era del 11 de diciembre).
+  const openedAt = shift?.startTime ? openedLabel(shift.startTime) : null;
   const shiftLine = [
     cashierShort ? `Turno de ${cashierShort}` : cashierName,
     openedAt ? `abierto ${openedAt}` : null,
@@ -366,7 +382,8 @@ export function PosShell({
               </strong>
             </div>
           ) : null}
-          {door || isDoorRole ? null : (
+          {/* El menú también está en la puerta: sin él, quien no es personal de puerta no tenía cómo salir. */}
+          {isDoorRole ? null : (
             <div className={styles.menuWrap}>
               <button
                 type="button"
@@ -419,9 +436,12 @@ export function PosShell({
         <div className={fill ? styles.pageFill : pageClass}>
           {fill ? null : (
             <div className={styles.viewHead}>
-              {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
-              <h1 className={styles.viewTitle}>{title}</h1>
-              {headerExtra}
+              <div className={styles.viewTitleBlock}>
+                {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
+                <h1 className={styles.viewTitle}>{title}</h1>
+              </div>
+              {headerAside ? <div className={styles.viewAside}>{headerAside}</div> : null}
+              {headerExtra ? <div className={styles.viewExtra}>{headerExtra}</div> : null}
             </div>
           )}
           {fill ? <h1 className={styles.srOnly}>{title}</h1> : null}

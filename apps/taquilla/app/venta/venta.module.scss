@@ -662,11 +662,14 @@
   justify-content: flex-start;
   gap: 8px;
   min-width: 0;
-  height: 60px;
-  padding: 0 10px 0 10px;
+  height: 64px;
+  min-height: 64px;
+  padding: 0 12px 0 10px;
   line-height: 1.1;
-  background: var(--card, #1a1a1a) var(--surface-lit);
-  border-color: var(--line, #26262a);
+  /* Cada forma de pago lleva su color en toda la cara (16-12): tinte suave y borde del tono, no solo el cuadrito del
+     icono. Lo elegido se marca con borde blanco y tinte más fuerte (ver abajo). */
+  background: color-mix(in srgb, var(--tone) 8%, var(--card, #1a1a1a)) var(--surface-lit);
+  border-color: color-mix(in srgb, var(--tone) 38%, transparent);
   transition:
     border-color 160ms ease,
     background-color 160ms ease,
@@ -697,8 +700,9 @@
 }
 
 .methodOn {
-  border: 1.5px solid var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, var(--card, #1a1a1a));
+  /* 2 px (1.5 px se pintaba de 1 px en pantallas normales): lo elegido se distingue de lejos. */
+  border: 2px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 18%, var(--card, #1a1a1a));
   font-weight: 700;
 }
 
@@ -710,22 +714,41 @@
   display: flex;
   flex-direction: column;
   /* 8 px mínimo entre pasos (a 6 px se leían pegados); en teléfono 12 px. */
-  gap: 8px;
+  --step-gap: 8px;
+  gap: var(--step-gap);
 
   @media (max-width: 640px) {
-    gap: 12px;
+    --step-gap: 12px;
   }
 }
 
 .step,
 .stepOn,
 .stepDone {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
   border-radius: 14px;
   border: 1px solid transparent;
+
+  /* Hilo entre un número y el siguiente: los tres pasos se leen como un recorrido, no como tres renglones sueltos.
+     Del borde de un círculo (32 px) al del siguiente, con 4 px de aire en cada punta. */
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 27px;
+    top: calc(50% + 20px);
+    width: 2px;
+    height: calc(100% - 40px + var(--step-gap, 8px));
+    border-radius: 2px;
+    background: var(--line-strong, #34343a);
+  }
+}
+
+.stepDone:not(:last-child)::after {
+  background: color-mix(in srgb, var(--tone-green) 60%, transparent);
 }
 
 .stepOn {
@@ -958,7 +981,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 120px;
+  /* Con el motivo del botón apagado bajo «Cobrar» (28 px) y las formas de pago a 64 px, 120 px reservados hacían que
+     el panel se desplazara en 1366×768; el aviso de cambio crece solo si lo hay. */
+  min-height: 56px;
 }
 
 .idleText {
@@ -1013,7 +1038,6 @@
 }
 
 .chargeBtn {
-  margin-top: auto;
   flex: none;
   height: 68px;
   border-radius: 18px;
@@ -1030,11 +1054,32 @@
     background: var(--gold-soft, #d9c2a3);
   }
 
+  /* «Todavía no»: legible (≈8:1) y distinto del botón listo; la razón va en la línea de abajo. */
   &:disabled {
-    background: var(--elevated, #242424);
-    color: #6a6a70;
+    background: var(--disabled-bg);
+    color: var(--disabled-fg);
+    border: 1px dashed var(--disabled-border);
     cursor: not-allowed;
   }
+}
+
+/* Pie del cobro: «Cobrar» y, encima, el motivo si está apagado. Anclado abajo del panel, también cuando el panel se
+   desplaza (formas de pago a 64 px + teclado en 1366×768 no caben juntos). */
+.chargeFoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  flex: none;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  background: var(--panel, #0c0c0d);
+}
+
+.charge .chargeReason {
+  flex: none;
 }
 
 /* Tablet apaisada (1024×768): panel más angosto y todo un poco más bajo
@@ -1048,7 +1093,30 @@
 
   .method,
   .methodOn {
-    height: 50px;
+    height: 64px;
+  }
+
+  /* Con una venta en efectivo o mixta el teclado ocupa la pantalla: las formas de pago bajan a 56 px (el canon de
+     quiosco) solo en alturas cortas, para que «Cobrar» siga a la vista. */
+  .charge[data-compact='true'] {
+    gap: 4px;
+
+    .methods :is(.method, .methodOn) {
+      height: 56px;
+      min-height: 56px;
+    }
+
+    .chargeBtn {
+      height: 56px;
+    }
+
+    .chargeFoot {
+      padding-top: 4px;
+    }
+
+    .methods {
+      margin-block: 4px;
+    }
   }
 
   .total {
@@ -1149,11 +1217,12 @@
   }
 }
 
-/* Un solo dorado por vista («Cobrar»): lo elegido se marca en blanco. */
+/* Un solo dorado por vista («Cobrar»): lo elegido se marca en blanco (también con el puntero encima). */
 .eventOn,
 .eventCurrent,
 .sectionOn,
-.methodOn {
+.methodOn,
+.methodOn:hover {
   border-color: #fff;
 }
 
@@ -1195,9 +1264,9 @@
   }
 }
 
+/* Total en cero: apagado pero legible (antes #6a6a70 al 55 %, casi invisible). */
 .totalMuted strong {
-  color: var(--text-tertiary, #6a6a70);
-  opacity: 0.55;
+  color: var(--text-secondary, #bab4ab);
 }
 
 .mobileBar {
@@ -1207,15 +1276,15 @@
 /* En teléfono, total + «Cobrar» siempre a la vista. */
 @media (max-width: 767px) {
   .main {
-    padding-bottom: 112px;
+    padding-bottom: 148px;
   }
 
   .charge {
-    padding-bottom: 112px;
+    padding-bottom: 148px;
   }
 
   .charge > .total,
-  .charge > .chargeBtn {
+  .charge > .chargeFoot {
     display: none;
   }
 
@@ -1226,8 +1295,9 @@
     left: 0;
     z-index: 30;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 8px 12px;
     padding: 12px 16px;
     background: rgba(0, 0, 0, 0.92);
     border-top: 1px solid var(--line, #26262a);
@@ -1255,8 +1325,7 @@
   }
 
   .mobileTotalMuted strong {
-    color: var(--text-tertiary, #6a6a70);
-    opacity: 0.55;
+    color: var(--text-secondary, #bab4ab);
   }
 
   .mobileBar .chargeBtn {
@@ -1269,8 +1338,18 @@
   }
 }
 
-/* Atajos visibles solo en escritorio (≥1024). En móvil no aportan y ocupan. */
-@media (max-width: 1023px) {
+/* Motivo del botón apagado, arriba de total + «Cobrar» en la barra del teléfono. */
+.mobileBar .mobileReason {
+  flex: 0 0 100%;
+  order: -1;
+  justify-content: flex-start;
+  min-height: 24px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* Atajos visibles solo con teclado (escritorio, ≥1024 y puntero fino). En móvil o táctil no aportan y ocupan. */
+@media (max-width: 1023px), (pointer: coarse) {
   .event kbd,
   .eventOn kbd,
   .section kbd,

@@ -80,6 +80,20 @@
   --tone-slate: #a3a9b5;
   /* Profundidad sutil de las tarjetas: luz de arriba en vez de sombras. */
   --surface-lit: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 60%);
+
+  /* Un solo contenedor para todas las pantallas con título (16-12): mismo borde izquierdo y mismo ancho máximo, así el
+     titular no salta de x=24 a x=167 al cambiar de pantalla. Las de una columna limitan su CONTENIDO a --page-col,
+     alineado a la izquierda del mismo contenedor. */
+  --page-max: 1400px;
+  --page-col: 1080px;
+  --page-gutter: 24px;
+
+  /* Botón principal «todavía no» (16-12: antes gris sobre gris, 2.3:1). Sigue siendo del color de la acción, pero
+     apagado y con borde punteado: letra dorada clara sobre fondo oscuro con tinte dorado (≈8:1), se lee y se nota que
+     falta algo. Siempre va con una línea que dice qué falta. */
+  --disabled-bg: color-mix(in srgb, var(--tone-gold) 14%, var(--card, #1a1a1a));
+  --disabled-fg: var(--gold-soft, #d9c2a3);
+  --disabled-border: color-mix(in srgb, var(--tone-gold) 55%, transparent);
 }
 
 :root {
@@ -214,9 +228,47 @@ html,
   font-weight: 600;
 }
 
-/* Quiosco: ningún botón compartido queda bajo 48 px (canon táctil de la taquilla; el «lg» del sistema mide 42). */
-.bt-app :is([class^='Button-module'], [class*=' Button-module']) {
+/* Quiosco: ningún botón compartido queda bajo 48 px (canon táctil de la taquilla; el «lg» del sistema mide 42).
+   Solo el <button> raíz: la regla anterior también alcanzaba a su <span> de texto (clase Button-module…label), que
+   heredaba los 48 px y dejaba la letra pegada arriba de la caja (16-12: «Conectar impresora USB», «Retiro parcial»). */
+.bt-app button:is([class^='Button-module'], [class*=' Button-module']) {
   min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Una sola letra de cuerpo (18 px): el «lg» del sistema traía 16 px. */
+  font-size: 18px;
+}
+
+/* Secundario y contorno sobre tarjeta: el borde del sistema (#26262a) desaparecía contra #1a1a1a. Borde a 3:1 como el
+   de los campos, para que se vea que es un botón. */
+.bt-app
+  button:is([class^='Button-module'], [class*=' Button-module']):is(
+    [class*='__secondary'],
+    [class*='__outline']
+  ):not(:disabled) {
+  border-color: #77777e;
+}
+
+.bt-app
+  button:is([class^='Button-module'], [class*=' Button-module']):is(
+    [class*='__secondary'],
+    [class*='__outline']
+  ):not(:disabled):hover {
+  border-color: var(--text-secondary, #bab4ab);
+}
+
+/* Principal desactivado: legible y claramente «todavía no» (ver --disabled-* arriba). TicketButton y Button. */
+.bt-app
+  :is(
+    button[class*='TicketButton-module'],
+    button:is([class^='Button-module'], [class*=' Button-module'])
+  )[class*='__primary']:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-fg);
+  border: 1px dashed var(--disabled-border);
+  box-shadow: none;
+  opacity: 1;
 }
 
 .bt-app [class*='Input-module'][class*='label'] {

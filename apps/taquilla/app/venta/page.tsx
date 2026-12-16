@@ -1,7 +1,7 @@
 'use client';
 
 import { friendlyError } from '@/lib/errors';
-import { formatEventDate } from '@boletera/ui';
+import { dayKey, formatEventDate } from '@boletera/ui';
 import { formatTime as uiTime } from '@boletera/ui';
 import {
   Suspense,
@@ -16,6 +16,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { apiJson, getTaquillaToken } from '@/lib/auth';
 import { PosSeatMap, type PosMapData } from '@/components/PosSeatMap';
 import { PosShell } from '@/components/PosShell';
+import { ReasonNote } from '@/components/ReasonNote';
 import { IconTile } from '@/components/Glyph';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { enqueueSale } from '@/lib/offline-queue';
@@ -1117,10 +1118,31 @@ function VentaFlow() {
     (method !== 'CASH' || cash.sufficient) &&
     (method !== 'MIXED' || canChargeMixed(due, cashPart, cashReceived)) &&
     (method !== 'COMP' || Boolean(managerPin));
+  // Por qué «Cobrar» está apagado, en una línea (16-12: antes un botón gris sin explicación).
+  const chargeReason: string | null =
+    loading || releaseAsk
+      ? null
+      : stage === 'EVENT' || stage === 'DONE'
+        ? 'Elige una función'
+        : stage === 'ZONE'
+          ? 'Elige una sección'
+          : ticketCount < 1
+            ? seatMode
+              ? 'Elige tus asientos en el plano'
+              : 'Elige cuántos boletos'
+            : method === 'CASH' && !cash.sufficient
+              ? cashReceived
+                ? `Faltan ${formatTicketAmount(cash.missing)} de efectivo`
+                : 'Escribe el efectivo recibido'
+              : method === 'MIXED' && !canChargeMixed(due, cashPart, cashReceived)
+                ? 'Completa el pago mixto'
+                : method === 'COMP' && !managerPin
+                  ? 'Falta el PIN de gerente'
+                  : null;
   const whenLabel = (iso: string) => {
     const d = new Date(iso);
-    const today = new Date();
-    const sameDay = d.toDateString() === today.toDateString();
+    // «Hoy» con el día de México, no el del equipo.
+    const sameDay = dayKey(d) === dayKey(new Date());
     const time = uiTime(d);
     if (sameDay) return `Hoy · ${time}`;
     return `${formatEventDate(d)} · ${time}`;
@@ -1481,7 +1503,11 @@ function VentaFlow() {
           )}
         </div>
 
-        <aside className={styles.charge} aria-label="Cobro">
+        <aside
+          className={styles.charge}
+          aria-label="Cobro"
+          data-compact={inSale && (method === 'CASH' || method === 'MIXED') ? 'true' : undefined}
+        >
           <div className={styles.orderHead}>
             <span className={styles.label}>
               {method === 'COMP' && inSale
@@ -1696,28 +1722,49 @@ function VentaFlow() {
             </p>
           ) : null}
 
-          <button
-            ref={chargeRef}
-            type="button"
-            className={styles.chargeBtn}
-            disabled={releaseAsk ? false : !canCharge}
-            onClick={() => {
-              if (releaseAsk) void releaseLast();
-              else void sell();
-            }}
-          >
-            {releaseAsk
-              ? 'Soltar apartado'
-              : loading
-                ? cardWaiting
-                  ? 'Esperando terminal…'
-                  : 'Cobrando…'
-                : method === 'COMP'
-                  ? 'Emitir cortesía'
-                  : 'Cobrar'}
-          </button>
+          {/* «Cobrar» va anclado abajo del panel (aunque el panel se desplace) y, si está apagado, el motivo va
+              justo encima: el botón no se mueve cuando el motivo aparece o desaparece. */}
+          <div className={styles.chargeFoot}>
+            <ReasonNote
+              id="cobrar-reason"
+              show={Boolean(chargeReason)}
+              reserve={false}
+              className={styles.chargeReason}
+            >
+              {chargeReason ?? ''}
+            </ReasonNote>
+            <button
+              ref={chargeRef}
+              type="button"
+              className={styles.chargeBtn}
+              disabled={releaseAsk ? false : !canCharge}
+              aria-describedby={chargeReason ? 'cobrar-reason' : undefined}
+              onClick={() => {
+                if (releaseAsk) void releaseLast();
+                else void sell();
+              }}
+            >
+              {releaseAsk
+                ? 'Soltar apartado'
+                : loading
+                  ? cardWaiting
+                    ? 'Esperando terminal…'
+                    : 'Cobrando…'
+                  : method === 'COMP'
+                    ? 'Emitir cortesía'
+                    : 'Cobrar'}
+            </button>
+          </div>
 
           <div className={styles.mobileBar} aria-hidden={false}>
+            <ReasonNote
+              id="cobrar-reason-m"
+              show={Boolean(chargeReason)}
+              reserve={false}
+              className={styles.mobileReason}
+            >
+              {chargeReason ?? ''}
+            </ReasonNote>
             <div
               className={
                 due > 0 ? styles.mobileTotal : `${styles.mobileTotal} ${styles.mobileTotalMuted}`
@@ -1730,6 +1777,7 @@ function VentaFlow() {
               type="button"
               className={styles.chargeBtn}
               disabled={releaseAsk ? false : !canCharge}
+              aria-describedby={chargeReason ? 'cobrar-reason-m' : undefined}
               onClick={() => {
                 if (releaseAsk) void releaseLast();
                 else void sell();
