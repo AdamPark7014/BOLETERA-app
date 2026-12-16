@@ -109,20 +109,24 @@ export default async function PointsOfSalePage() {
                       {p.boxOfficeHours}
                     </p>
                     {p.nextEvents.length ? (
-                      <p className={styles.next}>
+                      <div className={styles.next}>
                         <span className={styles.label}>
                           {p.upcomingCount === 1
                             ? 'Próximo evento'
                             : `${p.upcomingCount} eventos próximos`}
                         </span>
-                        {p.nextEvents.map((e, i) => (
-                          <span key={e.slug}>
-                            {i > 0 ? ' · ' : ''}
-                            <Link href={`/events/${e.slug}`}>{e.title}</Link>{' '}
-                            <span className={styles.when}>{longWhen(e.startsAt)}</span>
-                          </span>
-                        ))}
-                      </p>
+                        {/* Un renglón por evento: título y fecha ya no se enciman al partir la línea. */}
+                        <ul className={styles.events}>
+                          {p.nextEvents.slice(0, 2).map((e) => (
+                            <li key={e.slug}>
+                              <Link href={`/events/${e.slug}`}>
+                                <span className={styles.eventTitle}>{e.title}</span>
+                                <span className={styles.when}>{longWhen(e.startsAt)}</span>
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     ) : null}
                     <div className={styles.links}>
                       <a href={mapsHref(p)} target="_blank" rel="noreferrer">

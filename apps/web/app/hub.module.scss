@@ -310,6 +310,45 @@
   padding: 14px 16px 16px;
 }
 
+// En el teléfono la ficha con foto de 180 px se comía un tercio de la pantalla (capataz 15-12, `tarjeta-grande`):
+// pasa a renglón con miniatura cuadrada, como la cartelera, y caben cinco o seis por pantalla.
+@include bt.phone {
+  .venueGrid {
+    gap: 10px;
+  }
+
+  .venueGrid .venueTile {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding: 10px;
+    border-radius: var(--r-l);
+
+    strong {
+      @include bt.headline(20px);
+      line-height: 1;
+    }
+  }
+
+  .venueGrid .art {
+    flex: none;
+    width: 76px;
+    height: 76px;
+    border-radius: var(--r-m);
+  }
+
+  .venueGrid .body {
+    padding: 0;
+  }
+}
+
+// Monitores 2K y ultrawide: la columna crece con la pantalla en vez de quedarse en un tercio.
+@media (min-width: 2200px) {
+  .page {
+    max-width: 1640px;
+  }
+}
+
 .cityGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
