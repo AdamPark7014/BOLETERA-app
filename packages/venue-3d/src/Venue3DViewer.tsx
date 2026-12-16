@@ -14,7 +14,7 @@ import {
   Line,
 } from '@react-three/drei';
 import * as THREE from 'three';
-import { SeatViewCamera } from './SeatViewCamera';
+import { ShotCamera } from './ShotCamera';
 import { VenueArchitecture, venueBounds, type VenueBounds } from './VenueArchitecture';
 import { ConcertStage } from './ConcertStage';
 import { SportsCourt } from './SportsCourt';
@@ -686,7 +686,10 @@ function Scene({
   occupancyMode,
   stageKind,
   onPickGaZone,
+  turnToken = 0,
 }: {
+  /** Cambia → la vista desde el asiento voltea 180°. */
+  turnToken?: number;
   onPickGaZone?: (zone: GaZone3D) => void;
   stageKind?: string;
   gaZones?: GaZone3D[];
@@ -860,14 +863,24 @@ function Scene({
       </Environment>
 
       {mode === 'seat' && selectedSeat ? (
-        <SeatViewCamera target={selectedSeat} lookAt={seatLookAt} />
+        <ShotCamera
+          key={`seat-${selectedSeat.x}-${selectedSeat.y}-${selectedSeat.z}`}
+          target={selectedSeat}
+          lookAt={seatLookAt}
+          look="first"
+          turnToken={turnToken}
+          onUserInteract={onUserInteract}
+        />
       ) : cameraShot ? (
-        <SeatViewCamera
+        <ShotCamera
           key={cameraShot.key}
           target={cameraShot.eye}
           lookAt={cameraShot.lookAt}
           fov={cameraShot.fov}
           durationMs={900}
+          look={cameraShot.key.startsWith('asiento') ? 'first' : 'orbit'}
+          turnToken={turnToken}
+          onUserInteract={onUserInteract}
         />
       ) : (
         <>
@@ -913,6 +926,37 @@ export function Venue3DViewer({
     setAnimate(!prefersReducedMotion());
   }, [chrome, height]);
   const [view, setView] = useState<Venue3DView>('libre');
+  // Desde qué asiento se mira (no siempre el último elegido) y los anteriores, para poder regresar a ellos.
+  const [viewSeatId, setViewSeatId] = useState<string | null>(null);
+  const [seatTrail, setSeatTrail] = useState<string[]>([]);
+  const [turnToken, setTurnToken] = useState(0);
+  const viewSeatRef = useRef<string | null>(null);
+  const prevSelected = useRef<string[]>(selectedIds);
+  useEffect(() => {
+    const prev = prevSelected.current;
+    prevSelected.current = selectedIds;
+    const added = selectedIds.filter((id) => !prev.includes(id));
+    if (added.length === 0) return;
+    const next = added[added.length - 1]!;
+    const cur = viewSeatRef.current;
+    if (cur && cur !== next) setSeatTrail((t) => [...t.filter((x) => x !== cur), cur].slice(-8));
+    viewSeatRef.current = next;
+    setViewSeatId(next);
+  }, [selectedIds]);
+  const sitAt = (id: string) => {
+    const cur = viewSeatRef.current;
+    if (cur === id) return;
+    if (cur) setSeatTrail((t) => [...t.filter((x) => x !== cur && x !== id), cur].slice(-8));
+    viewSeatRef.current = id;
+    setViewSeatId(id);
+  };
+  const goBackSeat = () => {
+    const prev = seatTrail[seatTrail.length - 1];
+    if (!prev) return;
+    setSeatTrail((t) => t.slice(0, -1));
+    viewSeatRef.current = prev;
+    setViewSeatId(prev);
+  };
   const [levelFilter, setLevelFilter] = useState<string | 'ALL'>('ALL');
   const [showEgress, setShowEgress] = useState(false);
   const [heatModeInternal, setHeatModeInternal] = useState<Venue3DHeatMode>(() =>
@@ -1152,13 +1196,33 @@ export function Venue3DViewer({
 
   // Vista desde el asiento: si el llamador no da coordenadas, se usa el último
   // asiento elegido ya colocado en la escena (mismas unidades que la cámara).
+  // El asiento desde el que se mira: el que el comprador escogió para sentarse (o al que regresó); si ya no
+  // existe en el plano, el último elegido.
+  const viewSeat = useMemo(() => {
+    const byView = viewSeatId ? laidOutAll.find((s) => s.id === viewSeatId) : undefined;
+    if (byView) return byView;
+    const lastId = selectedIds[selectedIds.length - 1];
+    return lastId ? laidOutAll.find((s) => s.id === lastId) : undefined;
+  }, [viewSeatId, selectedIds, laidOutAll]);
   const seatTarget = useMemo(() => {
     if (selectedSeat) return selectedSeat;
-    if (mode !== 'seat' || selectedIds.length === 0) return undefined;
-    const lastId = selectedIds[selectedIds.length - 1];
-    const seat = laidOutAll.find((s) => s.id === lastId);
-    return seat ? { x: seat.px, y: seat.py - 1.2 + eyeHeight, z: seat.pz } : undefined;
-  }, [selectedSeat, mode, selectedIds, laidOutAll, eyeHeight]);
+    if (mode !== 'seat' || !viewSeat) return undefined;
+    return { x: viewSeat.px, y: viewSeat.py - 1.2 + eyeHeight, z: viewSeat.pz };
+  }, [selectedSeat, mode, viewSeat, eyeHeight]);
+  const trailSeats = useMemo(
+    () =>
+      seatTrail
+        .map((id) => laidOutAll.find((s) => s.id === id))
+        .filter((s): s is LaidOutSeat => Boolean(s)),
+    [seatTrail, laidOutAll]
+  );
+  const pickedSeats = useMemo(
+    () =>
+      selectedIds
+        .map((id) => laidOutAll.find((s) => s.id === id))
+        .filter((s): s is LaidOutSeat => Boolean(s)),
+    [selectedIds, laidOutAll]
+  );
   // Se mira al centro del escenario, a la altura de quien está en él (no al piso ni al cielo).
   const seatLookAt = useMemo(
     () =>
@@ -1168,12 +1232,13 @@ export function Venue3DViewer({
     [stagePose, stageZ, eyeHeight]
   );
   // «Sentarte»: el último asiento elegido; sin asiento elegido no hay a dónde sentarse.
-  const mySeat = useMemo(() => {
-    if (selectedIds.length === 0) return undefined;
-    const lastId = selectedIds[selectedIds.length - 1];
-    const seat = laidOutAll.find((s) => s.id === lastId);
-    return seat ? { x: seat.px, y: seat.py - 1.2 + eyeHeight, z: seat.pz } : undefined;
-  }, [selectedIds, laidOutAll, eyeHeight]);
+  const mySeat = useMemo(
+    () =>
+      viewSeat && (selectedIds.length > 0 || view === 'asiento')
+        ? { x: viewSeat.px, y: viewSeat.py - 1.2 + eyeHeight, z: viewSeat.pz }
+        : undefined,
+    [viewSeat, selectedIds.length, view, eyeHeight]
+  );
   const activeView: Venue3DView = view === 'asiento' && !mySeat ? 'libre' : view;
   const bounds = useMemo(
     () =>
@@ -1405,6 +1470,7 @@ export function Venue3DViewer({
             occupancyMode={heatMode === 'occupancy'}
             stageKind={stage?.kind}
             onPickGaZone={onPickGaZone}
+            turnToken={turnToken}
           />
         </Canvas>
 
@@ -1435,6 +1501,48 @@ export function Venue3DViewer({
           </div>
         )}
       </div>
+      {/* Sentado en un asiento: mirar alrededor, voltear, regresar al asiento anterior o sentarse en otro de
+          los elegidos. Antes la vista quedaba fija hacia el escenario y no había forma de volver. */}
+      {(mode === 'seat' ? Boolean(seatTarget) && !selectedSeat : activeView === 'asiento') && (
+        <div className={styles.seatNav} role="toolbar" aria-label="Vista desde el asiento">
+          <span className={styles.seatNavHint}>
+            {viewSeat?.label ? `Desde ${viewSeat.label}` : 'Desde tu asiento'} · arrastra para mirar
+            alrededor
+          </span>
+          <div className={styles.seatNavRow} data-scroll-x>
+            <button
+              type="button"
+              className={styles.levelBtn}
+              onClick={() => setTurnToken((n) => n + 1)}
+            >
+              Mirar atrás
+            </button>
+            {trailSeats.length > 0 &&
+              // Si el anterior ya está entre los elegidos (botones de abajo), no se repite.
+              !(
+                pickedSeats.length > 1 &&
+                pickedSeats.some((s) => s.id === trailSeats[trailSeats.length - 1]!.id)
+              ) && (
+              <button type="button" className={styles.levelBtn} onClick={goBackSeat}>
+                ← {trailSeats[trailSeats.length - 1]!.label || 'Asiento anterior'}
+              </button>
+            )}
+            {pickedSeats.length > 1 &&
+              pickedSeats.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={s.id === viewSeat?.id ? styles.levelActive : styles.levelBtn}
+                  aria-pressed={s.id === viewSeat?.id}
+                  onClick={() => sitAt(s.id)}
+                >
+                  {s.label || 'Asiento'}
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
+
       <div className={styles.overlayBottom}>
         <ul className={styles.legend} aria-label="Leyenda de asientos">
           <li>

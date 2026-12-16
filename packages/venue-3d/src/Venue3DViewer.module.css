@@ -290,6 +290,31 @@
 }
 
 /* Vista desde el asiento en panel chico: solo la escena. */
+/* Vista desde el asiento: barra propia debajo de la escena (nada encima de la escena), también sin chrome. */
+.seatNav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0 0;
+}
+
+.seatNavHint {
+  color: var(--text-secondary, #a39e94);
+  font: var(--caption, 420 12px/16px system-ui, sans-serif);
+}
+
+.seatNavRow {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.seatNavRow > button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .wrap[data-chrome='off'] .overlayTop,
 .wrap[data-chrome='off'] .overlayBottom,
 .wrap[data-chrome='off'] .tooltip {

@@ -19,9 +19,11 @@ Regla completa: `.cursor/rules/git-solo-main.mdc` y `C:\dev\scripts\ai-os\GIT-SO
 
 # Antes de nada: protocolo de relevo
 
-Este repo se trabaja con **Claude Code y Cursor sobre la misma rama**, en turnos
-alternos. El agente que entra tiene prohibido reescribir archivos desde su
-memoria: el disco y `git log` son la verdad.
+Desde el 16-12-2026 este repo se trabaja **solo con Claude Code**, con cualquiera de las dos cuentas de Claude de
+Adam («No uses Cursor, ocúpate tú… que solo funcione con Claude, pero con mis dos cuentas»). No se lanza
+`cursor-agent`, Codex ni otra IA para codificar. La cuenta que entra sigue donde quedó la otra leyendo
+`BITACORA.md` (lo más nuevo arriba), `.ai/RELEVO.md` y `git log`. El agente que entra tiene prohibido reescribir
+archivos desde su memoria: el disco y `git log` son la verdad.
 
 **Arranque obligatorio, antes de leer codigo y antes de escribir:**
 

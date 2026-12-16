@@ -277,6 +277,8 @@ export function InstancedSeats({
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
+    // Un arrastre para girar la vista no es un clic: sin esto, mirar alrededor elegía asientos sin querer.
+    if (e.delta > 6) return;
     const id = e.instanceId;
     if (id == null || id < 0 || id >= real.length) return;
     const seat = real[id]!;
