@@ -1,0 +1,336 @@
+// Soporte de taquilla: mismo lenguaje que la sala del admin (capas oscuras, borde fino, oro de marca).
+
+.error {
+  margin: var(--bl-space-0) var(--bl-space-0) var(--bl-space-3);
+  padding: var(--bl-space-3) var(--bl-space-4);
+  font-size: var(--bl-text-sm);
+  color: var(--danger);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--bl-radius-md);
+}
+
+.events {
+  display: flex;
+  gap: var(--bl-space-2);
+  margin-bottom: var(--bl-space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.event,
+.eventOn {
+  flex: none;
+  min-height: 44px;
+  padding: var(--bl-space-0) var(--bl-space-4);
+  font: inherit;
+  font-size: var(--bl-text-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+}
+
+.eventOn {
+  color: var(--text);
+  background: var(--elevated);
+  border-color: var(--gold);
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bl-space-2);
+  margin-bottom: var(--bl-space-4);
+  padding: var(--bl-space-3);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--bl-radius-md);
+
+  textarea {
+    width: 100%;
+    padding: var(--bl-space-2);
+    font: inherit;
+    font-size: var(--bl-text-md);
+    line-height: 1.45;
+    color: var(--text);
+    resize: none;
+    background: transparent;
+    border: 0;
+    outline: none;
+  }
+}
+
+.send {
+  align-self: flex-end;
+  min-height: 44px;
+  padding: var(--bl-space-0) var(--bl-space-4);
+  font: inherit;
+  font-size: var(--bl-text-sm);
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  background: var(--gold);
+  border: 0;
+  border-radius: var(--r-pill);
+
+  &:disabled {
+    color: var(--text-tertiary);
+    cursor: default;
+    background: var(--elevated);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bl-space-2);
+  margin: var(--bl-space-0);
+  padding: var(--bl-space-0);
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  gap: var(--bl-space-3);
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: var(--bl-space-3) var(--bl-space-4);
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--bl-radius-md);
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--line-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+}
+
+.rowMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--bl-space-1);
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font-size: var(--bl-text-md);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    font-size: var(--bl-text-xs);
+    color: var(--text-tertiary);
+  }
+}
+
+%dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot_ABIERTO {
+  @extend %dot;
+  background: var(--gold);
+}
+
+.dot_EN_ATENCION {
+  @extend %dot;
+  background: var(--ok);
+}
+
+.dot_RESUELTO {
+  @extend %dot;
+  background: var(--line-strong);
+}
+
+.dotUrgent {
+  @extend %dot;
+  background: var(--danger);
+}
+
+.badge {
+  flex: none;
+  padding: var(--bl-space-1) var(--bl-space-2);
+  font-size: var(--bl-text-2xs);
+  font-weight: 600;
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  border-radius: var(--r-pill);
+}
+
+.empty {
+  padding: var(--bl-space-4);
+  font-size: var(--bl-text-sm);
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bl-space-3);
+}
+
+.threadHead {
+  display: flex;
+  gap: var(--bl-space-3);
+  align-items: flex-start;
+}
+
+.back {
+  flex: none;
+  min-height: 44px;
+  padding: var(--bl-space-0) var(--bl-space-3);
+  font: inherit;
+  font-size: var(--bl-text-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+}
+
+.threadTitle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--bl-space-1);
+  min-width: 0;
+
+  h2 {
+    margin: var(--bl-space-0);
+    font-size: var(--bl-text-md);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+}
+
+%status {
+  align-self: flex-start;
+  font-size: var(--bl-text-xs);
+}
+
+.st_ABIERTO {
+  @extend %status;
+  color: var(--gold);
+}
+
+.st_EN_ATENCION {
+  @extend %status;
+  color: var(--ok);
+}
+
+.st_RESUELTO {
+  @extend %status;
+  color: var(--text-tertiary);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bl-space-2);
+  margin: var(--bl-space-0);
+  padding: var(--bl-space-0);
+  list-style: none;
+}
+
+.step,
+.stepDone {
+  padding: var(--bl-space-1) var(--bl-space-2);
+  font-size: var(--bl-text-xs);
+  color: var(--text-secondary);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+}
+
+.stepDone {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bl-space-2);
+}
+
+.system {
+  margin: var(--bl-space-0);
+  font-size: var(--bl-text-xs);
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+.mine,
+.theirs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bl-space-1);
+  max-width: 85%;
+  padding: var(--bl-space-2) var(--bl-space-3);
+  border-radius: var(--bl-radius-md);
+
+  p {
+    margin: var(--bl-space-0);
+    font-size: var(--bl-text-md);
+    line-height: 1.45;
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  time {
+    align-self: flex-end;
+    font-size: var(--bl-text-2xs);
+    color: var(--text-tertiary);
+  }
+}
+
+.mine {
+  align-self: flex-end;
+  background: var(--elevated);
+  border: 1px solid var(--line-strong);
+}
+
+.theirs {
+  align-self: flex-start;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.author {
+  font-size: var(--bl-text-xs);
+  font-weight: 600;
+  color: var(--gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    transition: none;
+  }
+}

@@ -27,6 +27,7 @@ const NAV_ITEMS = [
   { href: '/buscar', label: 'Buscar boleto', keys: 'F3', glyph: 'search', tone: 'blue' },
   { href: '/acceso', label: 'Puerta', keys: 'F6', glyph: 'door', tone: 'teal' },
   { href: '/corte', label: 'Corte de caja', keys: 'F12', glyph: 'register', tone: 'green' },
+  { href: '/soporte', label: 'Soporte', keys: '', glyph: 'sparkle', tone: 'amber' },
   { href: '/ajustes', label: 'Ajustes', keys: '', glyph: 'settings', tone: 'slate' },
 ] as const;
 

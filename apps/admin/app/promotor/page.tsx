@@ -20,18 +20,24 @@ import {
   type PortalEvent,
 } from '@/lib/promoter-api';
 import { useSession } from '@/lib/use-session';
+import { AccessView } from '@/components/salas/AccessView';
+import { RoomView } from '@/components/salas/RoomView';
 import styles from './promotor.module.scss';
 
 /**
  * Portal del promotor (regla de Adam, 12-12-2026): dentro del mismo admin, solo su evento y cinco módulos. Sin
  * cargo por servicio ni comisión: el API no se los manda.
  */
-const MODULES: { id: NumbersModule; label: string; short: string; hint: string }[] = [
+type PortalModule = NumbersModule | 'sala' | 'accesos';
+
+const MODULES: { id: PortalModule; label: string; short: string; hint: string }[] = [
   { id: 'resumen', label: 'Resumen', short: 'Resumen', hint: 'Todo de un vistazo' },
   { id: 'ventas', label: 'Ventas', short: 'Ventas', hint: 'Por zona, canal y día' },
   { id: 'zonas', label: 'Zonas', short: 'Zonas', hint: 'Qué queda por vender' },
   { id: 'aforo', label: 'Aforo y entradas', short: 'Aforo', hint: 'Lleno y quién ya entró' },
   { id: 'reportes', label: 'Reportes', short: 'Reportes', hint: 'Estado de cuenta y ventas' },
+  { id: 'sala', label: 'Sala', short: 'Sala', hint: 'Soporte con Black Ticket' },
+  { id: 'accesos', label: 'Accesos', short: 'Accesos', hint: 'Sucursales y contraseñas' },
 ];
 
 export default function PromotorPage() {
@@ -69,8 +75,17 @@ function Portal() {
   }, [pickerOpen]);
   const [downloading, setDownloading] = useState(false);
 
-  const moduleId = (MODULES.find((m) => m.id === params.get('m'))?.id ??
-    'resumen') as NumbersModule;
+  const moduleId = (MODULES.find((m) => m.id === params.get('m'))?.id ?? 'resumen') as PortalModule;
+  const hub = moduleId === 'sala' || moduleId === 'accesos';
+  const tabsRef = useRef<HTMLElement>(null);
+  // En el teléfono la barra de módulos se desliza: la pestaña activa siempre queda a la vista.
+  useEffect(() => {
+    const nav = tabsRef.current;
+    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !on) return;
+    const left = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+    nav.scrollLeft = Math.max(0, left);
+  }, [moduleId]);
   const eventId = params.get('e') ?? events?.[0]?.id ?? null;
 
   useEffect(() => {
@@ -259,11 +274,15 @@ function Portal() {
                 Todavía no tienes un evento asignado. Pide a Black Ticket que te dé acceso al tuyo.
               </p>
             </div>
-          ) : numbers ? (
+          ) : moduleId === 'sala' && token && eventId ? (
+            <RoomView key={eventId} token={token} eventId={eventId} compact />
+          ) : moduleId === 'accesos' && token ? (
+            <AccessView token={token} mode={{ kind: 'mine' }} />
+          ) : numbers && !hub ? (
             <>
               <EventNumbers
                 numbers={numbers}
-                module={moduleId}
+                module={moduleId as NumbersModule}
                 onDownload={download}
                 downloading={downloading}
               />
@@ -274,7 +293,7 @@ function Portal() {
                 <Statement token={token} eventId={eventId} />
               ) : null}
             </>
-          ) : !error ? (
+          ) : !error && !hub ? (
             <div className={styles.loading} aria-busy="true" aria-label="Cargando ventas">
               <div />
               <div />
@@ -282,7 +301,7 @@ function Portal() {
           ) : null}
         </main>
       </div>
-      <nav className={styles.tabs} aria-label="Módulos">
+      <nav ref={tabsRef} className={styles.tabs} aria-label="Módulos">
         {MODULES.map((m) => (
           <button
             key={m.id}
