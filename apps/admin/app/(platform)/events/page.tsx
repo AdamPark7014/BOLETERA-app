@@ -146,7 +146,8 @@ function EventsBody() {
       {!loading && shown.length > 0 ? (
         <ul className={own.grid}>
           {shown.map((event) => {
-            const sold = event._count?.tickets ?? 0;
+            // Mismo contador que el ritmo de venta del tablero (ofertas), no los boletos contados a mano.
+            const sold = event.soldQuantity ?? 0;
             const cap = event.totalCapacity;
             return (
               <li key={event.id}>

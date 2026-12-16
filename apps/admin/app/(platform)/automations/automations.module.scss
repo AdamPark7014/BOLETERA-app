@@ -50,6 +50,11 @@
   background: linear-gradient(90deg, var(--warn-wash), var(--card) 55%);
 }
 
+.strip[data-tone='danger'] {
+  border-left-color: var(--danger);
+  background: linear-gradient(90deg, var(--danger-wash), var(--card) 55%);
+}
+
 .stripMain {
   display: flex;
   flex-direction: column;
@@ -260,6 +265,21 @@
   font-weight: 600;
 }
 
+/* «N fallas» junto al estado: en escritorio ya existe la columna «Fallas 24 h», así que ahí no se repite. */
+.failChip {
+  display: none;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent);
+  border-radius: 999px;
+  background: var(--danger-wash);
+  color: color-mix(in srgb, var(--danger) 80%, #fff);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
 /* ---------- Estado (punto + palabra) ---------- */
 
 .state {
@@ -351,6 +371,41 @@
 
 .figure[data-tone='warn'] {
   color: var(--warn);
+}
+
+/* Cero: «—» atenuado, no una cifra con el mismo peso que las que sí dicen algo. */
+.figure[data-tone='muted'] {
+  color: var(--text-tertiary);
+  font-weight: 400;
+}
+
+.scopeNote {
+  max-width: 78ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.scopeLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--gold);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.scopeLink:hover {
+  color: var(--gold-soft);
+  text-decoration: underline;
+}
+
+.scopeLink:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .actions {
@@ -547,6 +602,11 @@
   .colHideTablet {
     display: none;
   }
+
+  .failChip {
+    display: inline-flex;
+    margin-left: 8px;
+  }
 }
 
 /*
@@ -601,6 +661,18 @@
 
   .cellMain {
     padding: 0;
+  }
+
+  /* Estado y, si hubo fallas hoy, su cuenta debajo: ninguna fila falla en rojo diciendo solo «Al día». */
+  .cellState {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  .failChip {
+    margin-left: 0;
   }
 
   .nameButton {

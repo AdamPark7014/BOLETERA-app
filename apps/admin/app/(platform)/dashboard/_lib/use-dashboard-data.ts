@@ -13,6 +13,7 @@ import type { DashboardRange } from '../range';
 import {
   alignComparison,
   derivedAverageTicket,
+  fillBuckets,
   seriesStats,
   sparklineValues,
   toChartData,
@@ -90,14 +91,28 @@ export function useDashboardData(range: DashboardRange, metric: DashboardMetric)
     ]
   );
 
+  // El eje se completa con los días (u horas) sin ventas, todo en hora de México; ver `fillBuckets`.
   const chartData = useMemo(
-    () => toChartData(points[metric], range.granularity),
-    [metric, points, range.granularity]
+    () => toChartData(points[metric], range.granularity, { from: range.from, to: range.to }),
+    [metric, points, range.from, range.granularity, range.to]
   );
 
   const comparisonData = useMemo(
-    () => alignComparison(chartData, comparisonSeries.data?.series[0]?.points ?? EMPTY_POINTS),
-    [chartData, comparisonSeries.data?.series]
+    () =>
+      alignComparison(
+        chartData,
+        fillBuckets(comparisonSeries.data?.series[0]?.points ?? EMPTY_POINTS, range.granularity, {
+          from: range.previousFrom,
+          to: range.previousTo,
+        })
+      ),
+    [
+      chartData,
+      comparisonSeries.data?.series,
+      range.granularity,
+      range.previousFrom,
+      range.previousTo,
+    ]
   );
 
   const stats = useMemo(() => seriesStats(chartData), [chartData]);

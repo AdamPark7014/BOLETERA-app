@@ -142,11 +142,22 @@ export class AdminService {
   // ==================== EVENT MANAGEMENT ====================
 
   async listEvents(orgId: string) {
-    return await this.prisma.event.findMany({
+    const events = await this.prisma.event.findMany({
       where: { organizationId: orgId },
       orderBy: { startsAt: 'desc' },
-      include: { venue: true, _count: { select: { orders: true } } },
+      include: {
+        venue: true,
+        offers: { select: { soldQuantity: true } },
+        _count: { select: { orders: true } },
+      },
     });
+    // `soldQuantity` = boletos vendidos: el contador de ventas de las ofertas (sube al completar la orden y baja al
+    // reembolsar). Es la misma cifra que el ritmo de venta del tablero; la lista leía `_count.tickets`, que aquí
+    // nunca se pedía, y pintaba «0 de N» en todos los eventos.
+    return events.map(({ offers, ...event }) => ({
+      ...event,
+      soldQuantity: offers.reduce((sum, offer) => sum + Math.max(0, offer.soldQuantity), 0),
+    }));
   }
 
   async listVenues(orgId: string) {

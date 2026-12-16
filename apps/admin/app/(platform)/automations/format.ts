@@ -1,4 +1,4 @@
-import type { JobStatus, JobView, RunStatus } from './api';
+import type { AutomationsOverview, JobStatus, JobView, RunStatus } from './api';
 
 /** Nombre humano de cada proceso. El API manda la clave técnica; aquí se traduce. */
 const JOB_TITLES: Record<string, string> = {
@@ -95,6 +95,11 @@ export function formatCount(value: number | null | undefined): string {
   return value === null || value === undefined ? '—' : NUMBER.format(value);
 }
 
+/** Un contador en cero no informa: se pinta «—» (atenuado por quien lo use) en vez de un «0» con el mismo peso que una cifra. */
+export function formatCountOrDash(value: number | null | undefined): string {
+  return !value ? '—' : NUMBER.format(value);
+}
+
 /** Hora local con segundos, para el historial de corridas. */
 export function clockTime(iso: string | null): string {
   if (!iso) return '—';
@@ -119,15 +124,101 @@ export function dayAndTime(iso: string | null): string {
   });
 }
 
-/** Una oración plana para el resumen superior. */
-export function stripHeadline(summary: { total: number; attention: number; never: number }): {
-  title: string;
-  tone: Tone;
+/** Avisos que no salieron: los del buzón que se rindieron y los que agotaron sus intentos en la cola. */
+export function failedNotices(notifications: AutomationsOverview['notifications']): number {
+  const queueFailed = notifications.queue?.available ? notifications.queue.failed : 0;
+  return notifications.outbox.failed + queueFailed;
+}
+
+/** Chequeos de conciliación con error y con aviso (se cuentan chequeos, no órdenes). */
+export function reconciliationCounts(rec: AutomationsOverview['reconciliation']): {
+  errors: number;
+  warns: number;
 } {
-  if (summary.attention === 0) return { title: 'Todo al día', tone: 'ok' };
-  const n = summary.attention;
+  if (!rec) return { errors: 0, warns: 0 };
+  if (rec.checks.length > 0) {
+    return {
+      errors: rec.checks.filter((check) => check.status === 'error').length,
+      warns: rec.checks.filter((check) => check.status === 'warn').length,
+    };
+  }
+  return { errors: rec.summary.error, warns: rec.summary.warn };
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${formatCount(n)} ${n === 1 ? one : many}`;
+}
+
+function namesOf(jobs: JobView[]): string {
+  const names = jobs.map((job) => jobTitle(job.name));
+  const shown = names.slice(0, 3).join(', ');
+  return names.length > 3 ? `${shown} y ${names.length - 3} más` : shown;
+}
+
+export type AutomationHealth = { title: string; detail: string; tone: 'ok' | 'warn' | 'danger' };
+
+/**
+ * Estado de toda la pantalla, del peor caso hacia abajo. Ya no sale «Todo al día» solo porque la última corrida de
+ * cada proceso fue buena: cuentan las fallas de las últimas 24 h, los avisos sin entregar y los errores de
+ * conciliación, que la misma pantalla muestra más abajo.
+ *   · rojo  = algo está roto ahora (proceso con error, avisos sin entregar, conciliación con error);
+ *   · ámbar = hubo fallas ya recuperadas, procesos atrasados o chequeos con aviso;
+ *   · verde = nada de lo anterior.
+ */
+export function automationHealth(data: AutomationsOverview): AutomationHealth {
+  const { jobs, summary } = data;
+  const failingNow = jobs.filter((job) => job.status === 'error');
+  const late = jobs.filter((job) => job.status === 'late');
+  const withFailures = jobs.filter((job) => job.failures24h > 0);
+  const failures = withFailures.reduce((sum, job) => sum + job.failures24h, 0);
+  const erroredWithoutCount = failingNow.filter((job) => job.failures24h === 0);
+  const unsent = failedNotices(data.notifications);
+  const rec = reconciliationCounts(data.reconciliation);
+
+  const parts: string[] = [];
+  if (withFailures.length > 0) {
+    parts.push(
+      `${plural(withFailures.length, 'proceso con', 'procesos con')} ${plural(failures, 'falla', 'fallas')} en 24 h`
+    );
+  }
+  if (erroredWithoutCount.length > 0) {
+    parts.push(plural(erroredWithoutCount.length, 'proceso con error', 'procesos con error'));
+  }
+  if (late.length > 0) parts.push(plural(late.length, 'proceso atrasado', 'procesos atrasados'));
+  if (unsent > 0) parts.push(plural(unsent, 'aviso sin entregar', 'avisos sin entregar'));
+  if (rec.errors > 0) {
+    parts.push(
+      plural(rec.errors, 'chequeo de conciliación con error', 'chequeos de conciliación con error')
+    );
+  }
+  if (rec.warns > 0) {
+    parts.push(
+      plural(rec.warns, 'chequeo de conciliación con aviso', 'chequeos de conciliación con aviso')
+    );
+  }
+
+  if (parts.length === 0) {
+    const running = `${summary.upToDate} de ${summary.total} procesos corren con normalidad`;
+    return {
+      tone: 'ok',
+      title: 'Todo al día',
+      detail:
+        summary.never > 0
+          ? `${running}; ${summary.never} esperan su primera corrida.`
+          : `${running}.`,
+    };
+  }
+
+  const details: string[] = [];
+  if (withFailures.length > 0) details.push(`Con fallas: ${namesOf(withFailures)}.`);
+  if (late.length > 0) details.push(`Atrasados: ${namesOf(late)}.`);
+  if (unsent > 0) details.push('Los avisos se reintentan en «Avisos a compradores».');
+  if (rec.errors + rec.warns > 0) details.push('El cuadre de cuentas está en «Conciliación».');
+
+  const danger = failingNow.length > 0 || unsent > 0 || rec.errors > 0;
   return {
-    title: `${n} ${n === 1 ? 'proceso requiere' : 'procesos requieren'} atención`,
-    tone: 'warn',
+    tone: danger ? 'danger' : 'warn',
+    title: parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ` · y ${parts.length - 3} más` : ''),
+    detail: details.join(' '),
   };
 }

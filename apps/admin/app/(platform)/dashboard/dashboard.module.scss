@@ -291,6 +291,40 @@
   text-align: right;
 }
 
+/* «Sin base previa» y variaciones en cero: atenuado, sin color de alerta ni de éxito. */
+.noBase {
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+/* Estado del ritmo: la etiqueta (solo si va atrasado) y debajo la desviación contra lo esperado. */
+.paceState {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.paceDev {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* «Ver los N eventos» (con el color de panelLink): en escritorio solo si el panel recorta filas; en teléfono, siempre que hay más de cuatro. */
+.paceMore {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+
+  &[data-desktop='show'] {
+    display: inline-flex;
+  }
+}
+
 .activity {
   margin: 0;
   padding: 0;
@@ -483,9 +517,13 @@
     cursor: pointer;
   }
 
-  /* Ritmo de venta: los cuatro eventos más próximos; el resto está en «Ver eventos». */
-  .paceItem:nth-of-type(n + 4) {
+  /* Ritmo de venta: los cuatro más urgentes (el encabezado oculto cuenta como el primero); el resto, en «Ver los N eventos». */
+  .paceItem:nth-of-type(n + 6) {
     display: none;
+  }
+
+  .paceMore {
+    display: inline-flex;
   }
 
   /* Apilado, los encabezados de columna no dicen nada. */

@@ -12,15 +12,17 @@ import styles from '../events/_ticket/frame.module.scss';
 import {
   alertHref,
   channelLabel,
+  describeDelta,
+  eventDayLabel,
   formatCount,
-  formatDeltaPercent,
   formatKpiValue,
   formatMxn,
   formatPercentPoints,
   formatRelative,
+  formatSignedPercent,
   orderStatusLabel,
-  riskLabel,
   severityLabel,
+  type DeltaView,
 } from './format';
 import {
   buildDashboardRange,
@@ -29,14 +31,18 @@ import {
   type DashboardRangeKey,
 } from './range';
 import {
-  KPI_ORDER,
   METRIC_META,
   METRIC_SEGMENTS,
   channelRows,
+  countAlerts,
   filterAlerts,
+  kpiCards,
   metricFormatter,
+  paceDeviation,
+  paceStatus,
   paceSummary,
   recentOrders,
+  seriesDeltaPercent,
   type AlertFilter,
   type DashboardMetric,
 } from './_lib/derive';
@@ -82,17 +88,16 @@ function alertActionHref(alert: MetricsAlert): string {
   );
 }
 
-function daysLabel(days: number): string {
-  if (days < 0) return 'Ya pasó';
-  if (days === 0) return 'Hoy';
-  if (days === 1) return 'Mañana';
-  return `En ${formatCount(days)} días`;
-}
-
-function riskChip(level: string): string {
-  if (level === 'critical') return styles.chipDanger;
-  if (level === 'at_risk' || level === 'watch') return styles.chipWarn;
-  return styles.chipOk;
+/** Variación contra el periodo previo: porcentaje con color, o «Sin base previa» atenuado. */
+function DeltaText({ delta, suffix }: { delta: DeltaView; suffix?: string }) {
+  if (delta.kind === 'none') return <span className={own.noBase}>{delta.text}</span>;
+  const tone = delta.kind === 'up' ? styles.up : delta.kind === 'down' ? styles.down : own.noBase;
+  return (
+    <>
+      <span className={tone}>{delta.text}</span>
+      {suffix ? <span>{suffix}</span> : null}
+    </>
+  );
 }
 
 export default function DashboardPage() {
@@ -252,10 +257,9 @@ function Indicadores({
       </>
     );
   }
-  const keys = KPI_ORDER.filter((key) => kpis[key]);
   // Todos los indicadores van como tarjetas iguales: el quinto suelto debajo, sin tarjeta, parecía un error.
-  const primary = keys;
-  const secondary: typeof keys = [];
+  const primary = kpiCards(kpis);
+  const secondary: typeof primary = [];
   return (
     <>
       <div
@@ -263,36 +267,35 @@ function Indicadores({
         role="group"
         aria-label="Indicadores del periodo"
       >
-        {primary.map((key) => {
+        {primary.map(({ key, label, help }) => {
           const kpi = kpis[key]!;
-          const delta = kpi.deltaPercent;
+          const delta = describeDelta(kpi.deltaPercent, kpi.previousValue);
           return (
             <Link
               key={key}
               href={/order/i.test(key) ? '/orders' : /ticket/i.test(key) ? '/events' : '/reports'}
               className={styles.kpi}
+              title={help}
             >
-              <p className={styles.kpiLabel}>{kpi.label}</p>
+              <p className={styles.kpiLabel}>{label}</p>
               <p className={styles.kpiValue}>{formatKpiValue(kpi)}</p>
-              {delta != null ? (
-                <p className={styles.kpiNote}>
-                  <span className={delta >= 0 ? styles.up : styles.down}>
-                    {formatDeltaPercent(delta)}
-                  </span>
-                  <span>{range.comparisonShortLabel.toLowerCase()}</span>
-                </p>
-              ) : null}
+              <p className={styles.kpiNote}>
+                <DeltaText
+                  delta={delta}
+                  suffix={delta.kind === 'none' ? undefined : range.comparisonLabel}
+                />
+              </p>
             </Link>
           );
         })}
       </div>
       {secondary.length > 0 || withProjection ? (
         <div className={styles.kpisSecondary}>
-          {secondary.map((key) => {
+          {secondary.map(({ key, label }) => {
             const kpi = kpis[key]!;
             return (
               <div key={key} className={styles.kpiSmall}>
-                <p className={styles.kpiLabel}>{kpi.label}</p>
+                <p className={styles.kpiLabel}>{label}</p>
                 <p className={styles.kpiSmallValue}>{formatKpiValue(kpi)}</p>
               </div>
             );
@@ -377,10 +380,10 @@ function Serie({
   const format = metricFormatter(metric);
   const { chartData, comparisonData, stats, comparisonStats } = data;
   const loading = data.chartQuery.isPending && chartData.length === 0;
-  const delta =
-    comparisonStats.total > 0
-      ? ((stats.total - comparisonStats.total) / comparisonStats.total) * 100
-      : null;
+  const delta = describeDelta(
+    seriesDeltaPercent(stats.total, comparisonStats.total),
+    comparisonStats.total
+  );
   const max = Math.max(1, ...chartData.map((d) => d.value), ...comparisonData.map((d) => d.value));
 
   return (
@@ -395,11 +398,10 @@ function Serie({
               <span>
                 Total <strong className={own.strong}>{format(stats.total)}</strong>
               </span>
-              {delta != null ? (
-                <span className={delta >= 0 ? styles.up : styles.down}>
-                  {formatDeltaPercent(delta)} {range.comparisonLabel}
-                </span>
-              ) : null}
+              <DeltaText
+                delta={delta}
+                suffix={delta.kind === 'none' ? undefined : range.comparisonLabel}
+              />
             </p>
           ) : null}
         </div>
@@ -521,7 +523,8 @@ function Alertas({ data }: { data: DashboardData }) {
   const [all, setAll] = useState(false);
   const payload = data.alerts.data;
   const alerts = useMemo(() => filterAlerts(payload?.alerts, filter, 8), [payload?.alerts, filter]);
-  const counts = payload?.countsBySeverity;
+  // Se cuenta sobre la misma lista que se muestra, no sobre un total aparte del API (daba «5 críticas» con 6 filas).
+  const counts = useMemo(() => (payload ? countAlerts(payload.alerts) : null), [payload]);
   if (payload && payload.alerts.length === 0) {
     return (
       <div className={styles.panelHead} style={{ marginBottom: 0 }}>
@@ -603,6 +606,13 @@ function Ritmo({ data }: { data: DashboardData }) {
       <div className={styles.panelHead}>
         <div>
           <h2 className={styles.panelTitle}>Ritmo de venta por evento</h2>
+          {payload && summary.total > 0 ? (
+            <p className={styles.quiet} style={{ marginTop: 4 }}>
+              {summary.rows.length < summary.total
+                ? `Los ${formatCount(summary.rows.length)} más urgentes de ${formatCount(summary.total)} eventos por venir`
+                : `${formatCount(summary.total)} ${summary.total === 1 ? 'evento por venir' : 'eventos por venir'}`}
+            </p>
+          ) : null}
         </div>
         <Link href="/events" className={styles.panelLink}>
           Ver eventos
@@ -612,7 +622,7 @@ function Ritmo({ data }: { data: DashboardData }) {
         <div className={styles.skeleton} style={{ height: 200 }} aria-label="Cargando ritmo" />
       ) : null}
       {payload && summary.rows.length === 0 ? (
-        <p className={styles.quiet}>No hay eventos activos en este periodo.</p>
+        <p className={styles.quiet}>No hay eventos próximos en este periodo.</p>
       ) : null}
       {summary.rows.length > 0 ? (
         <div className={own.paceTable} role="list">
@@ -623,12 +633,16 @@ function Ritmo({ data }: { data: DashboardData }) {
           </div>
           {summary.rows.map((row) => {
             const pct = Math.min(100, Math.max(0, row.occupancyPercent));
+            const status = paceStatus(row);
+            const deviation = paceDeviation(row);
             return (
               <div key={row.eventId} role="listitem" className={own.paceItem}>
                 <Link href={`/events/${row.eventId}`} className={own.paceRow}>
                   <span className={own.paceMain}>
                     <span className={styles.rowTitle}>{row.title}</span>
-                    <span className={styles.rowMeta}>{daysLabel(row.daysUntilEvent)}</span>
+                    <span className={styles.rowMeta}>
+                      {eventDayLabel(row.startsAt, row.status)}
+                    </span>
                   </span>
                   <span className={own.paceBar}>
                     <span className={styles.bar} style={{ flex: 1, height: 6 }}>
@@ -641,17 +655,31 @@ function Ritmo({ data }: { data: DashboardData }) {
                       {formatCount(row.ticketsSold)} / {formatCount(row.totalCapacity)}
                     </span>
                   </span>
-                  <span className={own.right}>
-                    {/* Solo se marca lo que va atrasado; «en ritmo» no aporta. */}
-                    {row.riskLevel !== 'on_track' ? (
-                      <span className={riskChip(row.riskLevel)}>{riskLabel(row.riskLevel)}</span>
+                  <span className={own.paceState}>
+                    {/* Solo se marca lo que va atrasado (el mismo criterio que el contador); la desviación va siempre. */}
+                    {status !== 'ok' ? (
+                      <span className={status === 'critical' ? styles.chipDanger : styles.chipWarn}>
+                        {status === 'critical' ? 'Crítico' : 'Atención'}
+                      </span>
                     ) : null}
+                    <span className={own.paceDev}>
+                      {formatSignedPercent(deviation / 100, 0)} vs ritmo
+                    </span>
                   </span>
                 </Link>
               </div>
             );
           })}
         </div>
+      ) : null}
+      {summary.total > 4 ? (
+        <Link
+          href="/events"
+          className={`${styles.panelLink} ${own.paceMore}`}
+          data-desktop={summary.total > summary.rows.length ? 'show' : 'hide'}
+        >
+          Ver los {formatCount(summary.total)} eventos
+        </Link>
       ) : null}
     </>
   );

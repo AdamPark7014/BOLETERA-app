@@ -8,6 +8,7 @@ import type {
   MetricsTimePoint,
 } from '@boletera/shared';
 import type { PlatformOverview } from '@/lib/platform-api';
+import { TIME_ZONE } from '@boletera/ui';
 import { channelLabel, formatBucket, formatCount, formatMxn } from '../format';
 
 /** Un punto de la serie, ya con etiqueta legible. */
@@ -45,12 +46,75 @@ export function metricFormatter(metric: DashboardMetric): (value: number) => str
 /** Convierte los puntos de la API en datos de chart con etiquetas legibles. */
 export function toChartData(
   points: readonly MetricsTimePoint[],
-  granularity: MetricsGranularity
+  granularity: MetricsGranularity,
+  window?: { from: string; to: string }
 ): ChartDatum[] {
-  return points.map((point) => ({
+  const filled = window ? fillBuckets(points, granularity, window) : points;
+  return filled.map((point) => ({
     label: point.label ?? formatBucket(point.bucket, granularity),
     value: point.value,
   }));
+}
+
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+
+/** Hora de pared de México de un instante: año, mes, día y hora (0–23). */
+function mexicoWallClock(iso: string): { y: number; m: number; d: number; h: number } | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return { y: part('year'), m: part('month'), d: part('day'), h: part('hour') };
+}
+
+/**
+ * La API solo devuelve los buckets donde hubo ventas, así que el eje saltaba de «13 dic» a «15 dic» y las barras
+ * vecinas parecían días contiguos. Se completan con cero todos los días (o horas) del periodo, en hora de México.
+ * Semanas y meses se dejan como llegan: su clave depende del API y no se puede reconstruir sin riesgo.
+ */
+export function fillBuckets(
+  points: readonly MetricsTimePoint[],
+  granularity: MetricsGranularity,
+  window: { from: string; to: string }
+): MetricsTimePoint[] {
+  // Sin una sola venta no hay eje que completar: la pantalla dice «Aún no hay …» en vez de pintar un eje en ceros.
+  if (points.length === 0 || (granularity !== 'day' && granularity !== 'hour')) return [...points];
+  const start = mexicoWallClock(window.from);
+  const end = mexicoWallClock(window.to);
+  if (!start || !end) return [...points];
+
+  const hourly = granularity === 'hour';
+  const keyOf = (ms: number) => {
+    const iso = new Date(ms).toISOString();
+    return hourly ? `${iso.slice(0, 13)}:00:00.000Z` : iso.slice(0, 10);
+  };
+  const known = new Map<string, number>();
+  for (const point of points) {
+    const key = hourly ? `${point.bucket.slice(0, 13)}:00:00.000Z` : point.bucket.slice(0, 10);
+    known.set(key, (known.get(key) ?? 0) + point.value);
+  }
+
+  const step = hourly ? HOUR_MS : DAY_MS;
+  const from = Date.UTC(start.y, start.m - 1, start.d, hourly ? start.h : 0);
+  const to = Date.UTC(end.y, end.m - 1, end.d, hourly ? end.h : 0);
+  const filled: MetricsTimePoint[] = [];
+  for (let at = from; at <= to; at += step) {
+    const bucket = keyOf(at);
+    filled.push({ bucket, value: known.get(bucket) ?? 0 });
+    known.delete(bucket);
+  }
+  // Lo que cayó fuera de la ventana (borde del periodo) no se pierde: va al final, en orden.
+  const rest = [...known.entries()].sort(([a], [b]) => a.localeCompare(b));
+  for (const [bucket, value] of rest) filled.push({ bucket, value });
+  return filled;
 }
 
 /**
@@ -69,6 +133,11 @@ export function alignComparison(
     label: datum.label,
     value: previous[index + offset]?.value ?? 0,
   }));
+}
+
+/** Variación del total de la gráfica contra el periodo previo, en puntos porcentuales (null sin base). */
+export function seriesDeltaPercent(total: number, previousTotal: number): number | null {
+  return previousTotal > 0 ? ((total - previousTotal) / previousTotal) * 100 : null;
 }
 
 export type SeriesStats = {
@@ -143,41 +212,71 @@ export function channelRows(breakdown: MetricsBreakdown | undefined): ChannelRow
 // Ritmo de venta
 // ---------------------------------------------------------------------------
 
+/**
+ * Umbrales del ritmo de venta, sobre la desviación contra lo esperado (puntos de aforo, entero): ≤ −30 % crítico,
+ * de −10 % a −30 % atención, lo demás en ritmo. Son los mismos del API (`paceRiskLevel`): la fila, el contador del
+ * panel y las alertas se deciden con esta cuenta y no pueden dar números distintos.
+ */
+export const PACE_CRITICAL_PERCENT = -30;
+export const PACE_ATTENTION_PERCENT = -10;
+
+export type PaceStatus = 'critical' | 'attention' | 'ok';
+
+/** Desviación mostrada, en porcentaje entero (−58 = 58 puntos por debajo de lo esperado). */
+export function paceDeviation(row: Pick<EventSalesPaceRow, 'paceDelta'>): number {
+  return Math.round(row.paceDelta * 100);
+}
+
+export function paceStatus(row: Pick<EventSalesPaceRow, 'paceDelta'>): PaceStatus {
+  const deviation = paceDeviation(row);
+  if (deviation <= PACE_CRITICAL_PERCENT) return 'critical';
+  if (deviation <= PACE_ATTENTION_PERCENT) return 'attention';
+  return 'ok';
+}
+
+/** Un evento empezado hace más de 6 h ya no tiene ritmo que corregir (misma regla que «Pasados» en Eventos). */
+export function isPastEvent(startsAt: string, now: number = Date.now()): boolean {
+  return new Date(startsAt).getTime() < now - 6 * HOUR_MS;
+}
+
 export type PaceSummary = {
+  /** Filas a pintar: primero lo crítico, luego atención, luego lo demás; recortadas a `limit`. */
   rows: EventSalesPaceRow[];
-  atRisk: number;
+  /** Conteos sobre TODOS los eventos por venir, no solo los pintados. */
+  critical: number;
+  attention: number;
   onTrack: number;
   total: number;
 };
 
-const RISK_WEIGHT: Record<EventSalesPaceRow['riskLevel'], number> = {
-  critical: 0,
-  at_risk: 1,
-  watch: 2,
-  on_track: 3,
-};
+const STATUS_WEIGHT: Record<PaceStatus, number> = { critical: 0, attention: 1, ok: 2 };
 
-/** Ordena por riesgo y, dentro del mismo nivel, por cercanía del evento. */
+/** Ordena por estado y, dentro del mismo estado, por cercanía del evento. */
 export function paceSummary(
   metrics: { events: EventSalesPaceRow[] } | undefined,
-  limit: number
+  limit: number,
+  now: number = Date.now()
 ): PaceSummary {
-  const events = metrics?.events ?? [];
+  const events = (metrics?.events ?? []).filter((event) => !isPastEvent(event.startsAt, now));
   const rows = [...events]
     .sort(
       (a, b) =>
-        RISK_WEIGHT[a.riskLevel] - RISK_WEIGHT[b.riskLevel] || a.daysUntilEvent - b.daysUntilEvent
+        STATUS_WEIGHT[paceStatus(a)] - STATUS_WEIGHT[paceStatus(b)] ||
+        Date.parse(a.startsAt) - Date.parse(b.startsAt)
     )
     .slice(0, limit);
 
-  let atRisk = 0;
+  let critical = 0;
+  let attention = 0;
   let onTrack = 0;
   for (const event of events) {
-    if (event.riskLevel === 'critical' || event.riskLevel === 'at_risk') atRisk += 1;
-    else if (event.riskLevel === 'on_track') onTrack += 1;
+    const status = paceStatus(event);
+    if (status === 'critical') critical += 1;
+    else if (status === 'attention') attention += 1;
+    else onTrack += 1;
   }
 
-  return { rows, atRisk, onTrack, total: events.length };
+  return { rows, critical, attention, onTrack, total: events.length };
 }
 
 // ---------------------------------------------------------------------------
@@ -208,6 +307,15 @@ export function filterAlerts(
     .slice(0, limit);
 }
 
+/** Conteo por severidad sobre la lista completa: el contador del panel y las filas no pueden diferir. */
+export function countAlerts(
+  alerts: readonly MetricsAlert[] | undefined
+): Record<MetricsAlertSeverity, number> {
+  const counts: Record<MetricsAlertSeverity, number> = { critical: 0, warning: 0, info: 0 };
+  for (const alert of alerts ?? []) counts[alert.severity] += 1;
+  return counts;
+}
+
 // ---------------------------------------------------------------------------
 // Actividad reciente
 // ---------------------------------------------------------------------------
@@ -223,6 +331,43 @@ export function recentOrders(overview: PlatformOverview | undefined, limit: numb
 // ---------------------------------------------------------------------------
 
 export type KpiKey = keyof ExecutiveSummaryMetrics['kpis'];
+
+/** Etiquetas del tablero que mandan sobre las del API (la cuenta de «Ticket promedio» era por boleto, no por orden). */
+const KPI_LABEL_OVERRIDES: Partial<Record<KpiKey, string>> = {
+  averageTicketPrice: 'Promedio por orden',
+};
+
+/** Tooltip de cada indicador: de dónde sale la cifra, sin tecnicismos. */
+export const KPI_HELP: Partial<Record<KpiKey, string>> = {
+  grossRevenue: 'Todo lo cobrado en órdenes completadas.',
+  netRevenue: 'Lo cobrado menos la comisión de la plataforma y los reembolsos.',
+  averageTicketPrice:
+    'Ingresos entre órdenes completadas del periodo: la misma cuenta de «en promedio» en Reportes, que usa 30 días.',
+};
+
+/**
+ * Indicadores a pintar. Si el neto sale idéntico al bruto (sin comisión ni reembolsos) se muestra una sola tarjeta
+ * de «Ingresos» en vez de dos cifras iguales con el mismo crecimiento.
+ */
+export function kpiCards(
+  kpis: ExecutiveSummaryMetrics['kpis']
+): { key: KpiKey; label: string; help?: string }[] {
+  const gross = kpis.grossRevenue;
+  const net = kpis.netRevenue;
+  const merged =
+    !!gross &&
+    !!net &&
+    Math.abs(gross.value - net.value) < 0.005 &&
+    Math.abs(gross.previousValue - net.previousValue) < 0.005;
+  return KPI_ORDER.filter((key) => kpis[key] && !(merged && key === 'netRevenue')).map((key) => ({
+    key,
+    label:
+      merged && key === 'grossRevenue'
+        ? 'Ingresos'
+        : (KPI_LABEL_OVERRIDES[key] ?? kpis[key]!.label),
+    help: merged && key === 'grossRevenue' ? undefined : KPI_HELP[key],
+  }));
+}
 
 /** Orden de lectura del tablero: dinero primero, eficiencia después. */
 export const KPI_ORDER: readonly KpiKey[] = [

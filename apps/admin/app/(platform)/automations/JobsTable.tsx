@@ -79,23 +79,34 @@ export function JobsTable({ jobs, now, selected, detailVisible, onSelect }: Prop
                     </span>
                   </button>
                 </td>
-                <td>
+                <td className={styles.cellState}>
                   <span className={styles.state} data-tone={meta.tone}>
                     {meta.label}
                   </span>
+                  {/* Un proceso puede estar «Al día» (su última corrida salió bien) y aun así haber fallado hoy:
+                      en teléfono y tablet no hay columna de fallas, así que la cuenta va junto al estado. */}
+                  {job.failures24h > 0 ? (
+                    <span className={styles.failChip}>
+                      {formatCount(job.failures24h)} {job.failures24h === 1 ? 'falla' : 'fallas'}
+                    </span>
+                  ) : null}
                 </td>
                 <td className={styles.colHidePhone}>{relativeTime(job.lastRunAt, now)}</td>
                 <td className={`${styles.colHidePhone} ${styles.colHideTablet}`}>
                   {intervalLabel(job.intervalSeconds)}
                 </td>
                 <td className={`${styles.num} ${styles.colHidePhone}`}>
-                  {detailVisible ? formatCount(job.lastProcessed) : '—'}
+                  {detailVisible && job.lastProcessed ? (
+                    formatCount(job.lastProcessed)
+                  ) : (
+                    <span className={styles.zero}>—</span>
+                  )}
                 </td>
                 <td className={`${styles.num} ${styles.colHidePhone} ${styles.colHideTablet}`}>
                   {job.failures24h > 0 ? (
                     <span className={styles.bad}>{formatCount(job.failures24h)}</span>
                   ) : (
-                    <span className={styles.zero}>0</span>
+                    <span className={styles.zero}>—</span>
                   )}
                 </td>
               </tr>

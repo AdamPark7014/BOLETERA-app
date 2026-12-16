@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { TicketButton } from '@boletera/ui';
 import { ApiError } from '@/lib/api';
 import { retryFailedNotifications, type AutomationsOverview, type RetryResult } from './api';
-import { formatCount } from './format';
+import { formatCount, formatCountOrDash } from './format';
 import styles from './automations.module.scss';
 
 type Props = {
@@ -189,8 +189,8 @@ function Row({
         <p className={styles.itemTitle}>{title}</p>
         <p className={styles.itemMeta}>{meta}</p>
       </div>
-      <p className={styles.figure} data-tone={tone}>
-        {formatCount(value)}
+      <p className={styles.figure} data-tone={value === 0 ? 'muted' : tone}>
+        {formatCountOrDash(value)}
       </p>
     </li>
   );

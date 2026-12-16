@@ -12,6 +12,8 @@ export type EventRow = {
   venueId?: string;
   venue?: { name: string; id?: string };
   _count?: { tickets: number; orders: number };
+  /** Boletos vendidos (contador de ventas de las ofertas): lo manda `GET /admin/events`. */
+  soldQuantity?: number;
   metadata?: Record<string, unknown>;
 };
 

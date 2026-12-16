@@ -22,7 +22,11 @@ import {
   aggregateTimeSeries,
   buildBreakdown,
   buildKpi,
+  calendarDaysUntil,
+  netOfSales,
+  paceRiskLevel,
   parseMetricsRange,
+  sumOrderCommission,
   sumOrderRevenue,
 } from './metrics.helpers';
 
@@ -34,6 +38,9 @@ type RangeParams = {
 };
 
 const COMPLETED: OrderStatus = 'COMPLETED';
+
+/** Un evento empezado hace más de esto ya no tiene «ritmo de venta»: coincide con «Pasados» de la lista de eventos. */
+const PACE_GRACE_MS = 6 * 60 * 60 * 1000;
 
 @Injectable()
 export class MetricsService {
@@ -65,6 +72,7 @@ export class MetricsService {
       select: {
         totalAmount: true,
         channel: true,
+        commissionAmount: true,
         completedAt: true,
         createdAt: true,
         items: { select: { quantity: true } },
@@ -72,9 +80,22 @@ export class MetricsService {
     });
   }
 
+  /** Reembolsos ya procesados en el periodo: lo mismo que resta Liquidaciones del neto. */
+  private async refundedAmount(orgId: string, from: Date, to: Date, eventId?: string) {
+    const total = await this.prisma.refund.aggregate({
+      _sum: { amount: true },
+      where: {
+        status: 'COMPLETED',
+        processedAt: { gte: from, lte: to },
+        order: { organizationId: orgId, ...(eventId ? { eventId } : {}) },
+      },
+    });
+    return Number(total._sum.amount ?? 0);
+  }
+
   async executive(params: RangeParams): Promise<ExecutiveSummaryMetrics> {
     const range = parseMetricsRange(params.from, params.to);
-    const [current, previous, commissionRate] = await Promise.all([
+    const [current, previous, commissionRate, refundsCur, refundsPrev] = await Promise.all([
       this.completedOrders(params.organizationId, range.from, range.to, params.eventId),
       this.completedOrders(
         params.organizationId,
@@ -83,14 +104,25 @@ export class MetricsService {
         params.eventId
       ),
       this.orgCommissionRate(params.organizationId),
+      this.refundedAmount(params.organizationId, range.from, range.to, params.eventId),
+      this.refundedAmount(
+        params.organizationId,
+        range.comparisonFrom,
+        range.comparisonTo,
+        params.eventId
+      ),
     ]);
 
     const cur = sumOrderRevenue(current);
     const prev = sumOrderRevenue(previous);
-    const netCur = cur.revenue * (1 - commissionRate);
-    const netPrev = prev.revenue * (1 - commissionRate);
-    const avgCur = cur.tickets > 0 ? cur.revenue / cur.tickets : 0;
-    const avgPrev = prev.tickets > 0 ? prev.revenue / prev.tickets : 0;
+    // Neto = bruto − comisión de la plataforma − reembolsos. Antes era bruto × (1 − tasa de la organización) y, con
+    // tasa 0, «netos» salía idéntico a «brutos» aunque cada orden guardara su comisión.
+    const netCur = netOfSales(cur.revenue, sumOrderCommission(current, commissionRate), refundsCur);
+    const netPrev = netOfSales(
+      prev.revenue,
+      sumOrderCommission(previous, commissionRate),
+      refundsPrev
+    );
 
     const [completedCur, completedPrev, failedCur, failedPrev] = await Promise.all([
       this.prisma.order.count({
@@ -129,6 +161,10 @@ export class MetricsService {
         },
       }),
     ]);
+    // Promedio por orden (ingreso ÷ órdenes completadas): la misma cuenta que «en promedio» de Reportes. Antes
+    // dividía entre boletos y con 78 boletos en 32 órdenes salía una cifra que no cuadraba con ninguna otra.
+    const avgCur = completedCur > 0 ? cur.revenue / completedCur : 0;
+    const avgPrev = completedPrev > 0 ? prev.revenue / completedPrev : 0;
     const conversionCur =
       completedCur + failedCur > 0 ? completedCur / (completedCur + failedCur) : 0;
     // Mismo cálculo que el periodo actual (antes: completedPrev/(completedPrev+1),
@@ -175,7 +211,7 @@ export class MetricsService {
         ),
         averageTicketPrice: buildKpi(
           'averageTicketPrice',
-          'Ticket promedio',
+          'Promedio por orden',
           avgCur,
           avgPrev,
           'mxn'
@@ -219,14 +255,17 @@ export class MetricsService {
   async salesPace(params: RangeParams): Promise<EventSalesPaceMetrics> {
     const range = parseMetricsRange(params.from, params.to);
     const now = new Date();
+    // Solo eventos por venir (o empezados hace menos de 6 h): el ritmo de uno que ya pasó no se puede corregir y
+    // aparecía como «Hoy» con alertas críticas.
+    const upcomingFrom = new Date(Math.max(range.from.getTime(), now.getTime() - PACE_GRACE_MS));
     const events = await this.prisma.event.findMany({
       where: {
         organizationId: params.organizationId,
-        status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE, EventStatus.COMPLETED] },
-        startsAt: { gte: range.from },
+        status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] },
+        startsAt: { gte: upcomingFrom },
       },
       include: {
-        offers: { select: { totalQuantity: true, remainingQuantity: true } },
+        offers: { select: { totalQuantity: true, soldQuantity: true } },
         orders: {
           where: { status: COMPLETED },
           select: { totalAmount: true, items: { select: { quantity: true } } },
@@ -238,13 +277,21 @@ export class MetricsService {
 
     const rows = events.map((event) => {
       const totalCapacity = event.offers.reduce((sum, o) => sum + o.totalQuantity, 0);
-      const remainingCapacity = event.offers.reduce((sum, o) => sum + o.remainingQuantity, 0);
-      const ticketsSold = Math.max(0, totalCapacity - remainingCapacity);
+      // «Vendidos» = el contador de ventas de cada oferta (sube al completar la orden y baja al reembolsar), el mismo
+      // que usan la lista de eventos y el portal del promotor. Antes era aforo − disponibles: contaba apartados,
+      // bloqueos y lo sembrado sin orden como vendido.
+      const ticketsSold = Math.min(
+        totalCapacity,
+        event.offers.reduce((sum, o) => sum + Math.max(0, o.soldQuantity), 0)
+      );
+      const remainingCapacity = Math.max(0, totalCapacity - ticketsSold);
       const grossRevenue = event.orders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
+      // Para la cuenta del ritmo se sigue usando el tiempo corrido; para mostrar, los días de calendario de México.
       const daysUntilEvent = Math.max(
         0,
         Math.ceil((event.startsAt.getTime() - now.getTime()) / (24 * 60 * 60 * 1000))
       );
+      const calendarDays = calendarDaysUntil(event.startsAt, now);
       const salesWindowDays = Math.max(
         1,
         Math.ceil((event.startsAt.getTime() - event.createdAt.getTime()) / (24 * 60 * 60 * 1000))
@@ -255,17 +302,16 @@ export class MetricsService {
       const paceDelta = actualPace - expectedPace;
       const occupancyPercent = totalCapacity > 0 ? (ticketsSold / totalCapacity) * 100 : 0;
 
-      let riskLevel: EventSalesPaceMetrics['events'][number]['riskLevel'] = 'on_track';
-      if (paceDelta < -0.25) riskLevel = 'critical';
-      else if (paceDelta < -0.15) riskLevel = 'at_risk';
-      else if (paceDelta < -0.05) riskLevel = 'watch';
+      const riskLevel: EventSalesPaceMetrics['events'][number]['riskLevel'] = paceRiskLevel(
+        Number(paceDelta.toFixed(4))
+      );
 
       return {
         eventId: event.id,
         title: event.title,
         status: event.status,
         startsAt: event.startsAt.toISOString(),
-        daysUntilEvent,
+        daysUntilEvent: calendarDays,
         totalCapacity,
         ticketsSold,
         occupancyPercent: Number(occupancyPercent.toFixed(2)),
@@ -308,7 +354,8 @@ export class MetricsService {
     let sold = 0;
 
     const byZone = offers.map((offer) => {
-      const soldQuantity = offer.totalQuantity - offer.remainingQuantity;
+      // Vendidos = contador de ventas de la oferta, no «aforo − disponibles» (esto último incluye apartados y bloqueos).
+      const soldQuantity = Math.max(0, offer.soldQuantity);
       totalCapacity += offer.totalQuantity;
       available += offer.remainingQuantity;
       held += offer.holdQuantity;
@@ -1036,13 +1083,14 @@ export class MetricsService {
 
     const alerts: MetricsAlert[] = [];
 
-    for (const event of pace.atRisk.slice(0, 5)) {
+    // Sin tope: el contador de «críticas» debe coincidir con las filas marcadas en el ritmo de venta.
+    for (const event of pace.atRisk) {
       alerts.push({
         id: `pace-${event.eventId}`,
         domain: 'events',
         severity: event.riskLevel === 'critical' ? 'critical' : 'warning',
         title: `Ritmo de venta bajo — ${event.title}`,
-        explanation: `El evento va ${Math.abs(event.paceDelta * 100).toFixed(0)}% por debajo del ritmo esperado.`,
+        explanation: `El evento va ${Math.abs(Math.round(event.paceDelta * 100))}% por debajo del ritmo esperado.`,
         suggestedAction: 'Revisa precios, campañas o abre un canal adicional.',
         entityType: 'event',
         entityId: event.eventId,

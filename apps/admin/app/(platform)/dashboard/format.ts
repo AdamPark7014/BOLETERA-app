@@ -1,5 +1,6 @@
 import {
-  formatDateLong as uiDateLong,
+  TIME_ZONE,
+  dayKey,
   formatDayMonth as uiDayMonth,
   formatTime as uiTime,
 } from '@boletera/ui';
@@ -13,11 +14,13 @@ const MXN = new Intl.NumberFormat('es-MX', {
 
 const COUNT = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
 
-const PERCENT = new Intl.NumberFormat('es-MX', {
-  style: 'percent',
-  maximumFractionDigits: 1,
-  signDisplay: 'exceptZero',
+const MONTH_LABEL = new Intl.DateTimeFormat('es-MX', {
+  timeZone: TIME_ZONE,
+  month: 'long',
+  year: 'numeric',
 });
+
+const DAY_MS = 86_400_000;
 
 const RELATIVE = new Intl.RelativeTimeFormat('es-MX', { numeric: 'auto' });
 
@@ -31,17 +34,54 @@ export function formatCount(value: number | undefined | null): string {
   return COUNT.format(value);
 }
 
+/** Un solo formato de porcentaje en todo el tablero: es-MX, sin espacio («40.2%»). */
 export function formatPercentPoints(value: number | undefined | null): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
-  return `${value.toLocaleString('es-MX', { maximumFractionDigits: 1 })} %`;
+  return `${value.toLocaleString('es-MX', { maximumFractionDigits: 1 })}%`;
 }
 
-/** `deltaPercent` de la API ya viene en puntos porcentuales (p. ej. 12.5). */
-export function formatDeltaPercent(deltaPercent: number | null | undefined): string {
-  if (deltaPercent == null || !Number.isFinite(deltaPercent)) return 'sin base';
-  // Un «+55,628 %» no se lee: cuando el periodo creció más de diez veces se dice en veces.
-  if (deltaPercent >= 900) return `${COUNT.format(Math.round(deltaPercent / 100) + 1)} veces más`;
-  return PERCENT.format(deltaPercent / 100);
+/** Porcentaje con signo y menos tipográfico («+357.1%», «−58%»); `ratio` 0.58 = 58 %. */
+export function formatSignedPercent(ratio: number, maximumFractionDigits = 1): string {
+  const text = new Intl.NumberFormat('es-MX', {
+    style: 'percent',
+    maximumFractionDigits,
+    signDisplay: 'exceptZero',
+  }).format(ratio);
+  return text.replace('-', '\u2212');
+}
+
+/**
+ * A partir de +1,000 % el periodo anterior era tan chico (unas pocas órdenes, unos pesos) que el porcentaje
+ * no informa: se dice «Sin base previa» en lugar de «631 veces más».
+ */
+const NO_BASE_PERCENT = 1000;
+
+export type DeltaView = {
+  /** `none` = no hay con qué comparar; se pinta atenuado y sin flecha de color. */
+  kind: 'up' | 'down' | 'flat' | 'none';
+  text: string;
+};
+
+/**
+ * Variación contra el periodo previo, con una sola regla para tarjetas y gráfica. `deltaPercent` viene de la API
+ * en puntos porcentuales (12.5 = +12.5 %); nulo cuando el periodo previo valía 0.
+ */
+export function describeDelta(
+  deltaPercent: number | null | undefined,
+  previousValue?: number | null
+): DeltaView {
+  if (
+    deltaPercent == null ||
+    !Number.isFinite(deltaPercent) ||
+    previousValue === 0 ||
+    deltaPercent >= NO_BASE_PERCENT
+  ) {
+    return { kind: 'none', text: 'Sin base previa' };
+  }
+  return {
+    kind: deltaPercent > 0 ? 'up' : deltaPercent < 0 ? 'down' : 'flat',
+    text: formatSignedPercent(deltaPercent / 100),
+  };
 }
 
 export function formatKpiScalar(unit: MetricsKpi['unit'], value: number): string {
@@ -70,30 +110,61 @@ export function formatRelative(iso: string | undefined | null): string {
   if (abs < 60) return RELATIVE.format(diffSec, 'second');
   if (abs < 3600) return RELATIVE.format(Math.round(diffSec / 60), 'minute');
   if (abs < 86_400) return RELATIVE.format(Math.round(diffSec / 3600), 'hour');
-  return RELATIVE.format(Math.round(diffSec / 86_400), 'day');
+  // De un día en adelante se cuentan días de calendario de México («ayer» es el día anterior, no «hace 24–36 h»).
+  return RELATIVE.format(-calendarDaysFromNow(date), 'day');
 }
 
-function formatDayShort(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return uiDayMonth(date);
+/** Días de calendario (zona de México) que pasaron desde `date` hasta ahora; negativo si es futuro. */
+function calendarDaysFromNow(date: Date, now: Date = new Date()): number {
+  return Math.round((dayNumber(now) - dayNumber(date)) / DAY_MS);
 }
 
-function formatHourShort(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return uiTime(date);
+function dayNumber(date: Date): number {
+  const [y, m, d] = dayKey(date).split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+/**
+ * Cuándo es un evento, en días de calendario de México y con la misma regla de «pasado» que la lista de
+ * Eventos (empezó hace más de 6 h o ya terminó). «Hoy» solo se dice del día de México, no de «dentro de <24 h».
+ */
+export function eventDayLabel(startsAt: string, status?: string, now: Date = new Date()): string {
+  const start = new Date(startsAt);
+  if (Number.isNaN(start.getTime())) return '';
+  const date = `${uiDayMonth(start)} ${uiTime(start)}`;
+  const past = status === 'COMPLETED' || start.getTime() < now.getTime() - 6 * 3_600_000;
+  if (past) return `Ya pasó · ${date}`;
+  const days = Math.round((dayNumber(start) - dayNumber(now)) / DAY_MS);
+  if (days <= 0) return `Hoy · ${date}`;
+  if (days === 1) return `Mañana · ${date}`;
+  return `En ${COUNT.format(days)} días · ${date}`;
+}
+
+/**
+ * Los buckets de la API son hora de pared de México («AAAA-MM-DD», «AAAA-MM», o «AAAA-MM-DDTHH:00:00.000Z» con
+ * esa hora local aunque lleve la Z). Se leen tal cual: pasarlos por `new Date()` los tomaba como UTC y, al pintar
+ * en México, cada día salía un día antes (el 16 aparecía como «15 dic»).
+ */
+function bucketParts(raw: string): { y: number; m: number; d: number; h: number | null } | null {
+  const match = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:T(\d{2}))?/.exec(raw);
+  if (!match) return null;
+  return {
+    y: Number(match[1]),
+    m: Number(match[2]),
+    d: match[3] ? Number(match[3]) : 1,
+    h: match[4] ? Number(match[4]) : null,
+  };
 }
 
 /** Etiqueta de un bucket de serie, acorde a la granularidad del rango. */
 export function formatBucket(iso: string, granularity: MetricsGranularity): string {
-  if (granularity === 'hour') return formatHourShort(iso);
-  if (granularity === 'month') {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return iso;
-    return uiDateLong(date);
-  }
-  return formatDayShort(iso);
+  const parts = bucketParts(iso);
+  if (!parts) return iso;
+  // Mediodía UTC = 06:00 en México: el mismo día en cualquier zona razonable.
+  const noon = new Date(Date.UTC(parts.y, parts.m - 1, parts.d, 12));
+  if (granularity === 'hour') return `${String(parts.h ?? 0).padStart(2, '0')}:00`;
+  if (granularity === 'month') return MONTH_LABEL.format(noon);
+  return uiDayMonth(noon);
 }
 
 export function severityLabel(severity: MetricsAlertSeverity): string {
@@ -106,21 +177,6 @@ export function severityLabel(severity: MetricsAlertSeverity): string {
       return 'Info';
     default:
       return severity;
-  }
-}
-
-export function riskLabel(level: string): string {
-  switch (level) {
-    case 'on_track':
-      return 'En ritmo';
-    case 'watch':
-      return 'Observar';
-    case 'at_risk':
-      return 'En riesgo';
-    case 'critical':
-      return 'Crítico';
-    default:
-      return level;
   }
 }
 

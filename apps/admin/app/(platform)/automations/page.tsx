@@ -17,7 +17,7 @@ import { JobPanel } from './JobPanel';
 import { JobsTable } from './JobsTable';
 import { NoticesSection } from './NoticesSection';
 import { ReconciliationSection } from './ReconciliationSection';
-import { jobTitle, relativeTime, sortJobs, stripHeadline } from './format';
+import { automationHealth, relativeTime, sortJobs } from './format';
 import styles from './automations.module.scss';
 
 /** Quién entra: el ADMIN de una organización y la plataforma. El resto ve «sin acceso». */
@@ -113,7 +113,7 @@ function Overview({ token }: { token: string }) {
   }
 
   const neverRan = data.summary.total === 0 || data.summary.never === data.summary.total;
-  const headline = stripHeadline(data.summary);
+  const health = automationHealth(data);
   const selectedJob = selected ? (jobs.find((job) => job.name === selected) ?? null) : null;
 
   return (
@@ -140,10 +140,10 @@ function Overview({ token }: { token: string }) {
         />
       ) : (
         <>
-          <div className={styles.strip} data-tone={headline.tone} role="status">
+          <div className={styles.strip} data-tone={health.tone} role="status">
             <div className={styles.stripMain}>
-              <h2 className={styles.stripTitle}>{headline.title}</h2>
-              <p className={styles.stripDetail}>{stripDetail(data, jobs)}</p>
+              <h2 className={styles.stripTitle}>{health.title}</h2>
+              {health.detail ? <p className={styles.stripDetail}>{health.detail}</p> : null}
             </div>
             <div className={styles.stripSide}>
               <span>Actualizado {relativeTime(data.generatedAt, now)}</span>
@@ -183,22 +183,6 @@ function Overview({ token }: { token: string }) {
       />
     </Shell>
   );
-}
-
-/** Una línea bajo el titular: qué falla, o cuántos procesos corren con normalidad. */
-function stripDetail(data: AutomationsOverview, sortedJobs: AutomationsOverview['jobs']): string {
-  const { summary } = data;
-  if (summary.attention > 0) {
-    const names = sortedJobs
-      .filter((job) => job.status === 'error' || job.status === 'late')
-      .map((job) => jobTitle(job.name));
-    const shown = names.slice(0, 3).join(', ');
-    return names.length > 3 ? `${shown} y ${names.length - 3} más.` : `${shown}.`;
-  }
-  const running = `${summary.upToDate} de ${summary.total} procesos corren con normalidad`;
-  return summary.never > 0
-    ? `${running}; ${summary.never} esperan su primera corrida.`
-    : `${running}.`;
 }
 
 function LoadingSkeleton() {

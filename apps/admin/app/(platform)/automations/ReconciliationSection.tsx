@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import type { ReconciliationView } from './api';
 import { checkTitle, formatCount, relativeTime } from './format';
 import styles from './automations.module.scss';
@@ -24,12 +25,9 @@ export function ReconciliationSection({ data, now }: Props) {
         <h2 id="reconciliation-title" className={styles.sectionTitle}>
           Conciliación
         </h2>
-        <p className={styles.sectionNote}>
-          {data.source === 'worker'
-            ? 'Último chequeo de la plataforma'
-            : 'Chequeo de tu organización'}{' '}
-          · {relativeTime(data.generatedAt, now)}
-        </p>
+        <Link href="/dinero/conciliacion" className={styles.scopeLink}>
+          Ver en Conciliación
+        </Link>
       </header>
 
       <ul className={styles.list}>
@@ -57,7 +55,8 @@ export function ReconciliationSection({ data, now }: Props) {
                       data-tone={check.status === 'error' ? 'danger' : 'warn'}
                     >
                       {check.status === 'error' ? 'Error' : 'Aviso'}
-                    </span>
+                    </span>{' '}
+                    · sin límite de fechas
                   </p>
                 </div>
                 <p
@@ -79,6 +78,15 @@ export function ReconciliationSection({ data, now }: Props) {
           </>
         )}
       </ul>
+
+      <p className={styles.scopeNote}>
+        {data.source === 'worker'
+          ? 'Chequeo de toda la plataforma, de cualquier fecha'
+          : 'Chequeo de tu organización, de cualquier fecha'}{' '}
+        · {relativeTime(data.generatedAt, now)}. La pantalla Conciliación revisa{' '}
+        {data.source === 'worker' ? 'una sola organización, ' : ''}solo el periodo que elijas (30
+        días al abrir) y deja fuera las cortesías de $0.00, por eso sus cifras pueden ser menores.
+      </p>
     </section>
   );
 }
