@@ -45,9 +45,9 @@ set -euo pipefail
 cd $DESTINO
 chmod 600 .env usuarios.txt
 sed -i "s/^BT_TAG=.*/BT_TAG=$TAG/" .env
-docker compose up -d postgres redis
-docker compose run --rm --no-deps -w /app/packages/database api pnpm exec prisma migrate deploy
-docker compose up -d --remove-orphans
+docker compose up -d postgres redis </dev/null
+docker compose run --rm -T --no-deps -w /app/packages/database api pnpm exec prisma migrate deploy </dev/null
+docker compose up -d --remove-orphans </dev/null
 /opt/traefik/bin/install-route.sh $DESTINO/traefik-blackticket.yml blackticket.yml
 # Deja solo la imagen en uso y la anterior.
 docker images blackticket-prueba --format '{{.Tag}}' | tail -n +3 | xargs -r -I{} docker rmi blackticket-prueba:{} || true

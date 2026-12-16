@@ -206,8 +206,14 @@ const servidor = http.createServer((req, res) => {
         }
       );
     }
+    // Absoluta: Traefik resuelve una Location relativa contra la dirección del portero.
+    // Solo hosts de nuestro dominio, para no volverla una redirección abierta.
+    const host = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
+    const sufijo = DOMINIO.replace(/^\./, '');
+    const hostValido = sufijo && (host === sufijo || host.endsWith(`.${sufijo}`)) && /^[a-z0-9.-]+$/.test(host);
+    const base = hostValido ? `https://${host}` : '';
     return responder(res, 302, '', {
-      Location: `/_acceso?r=${encodeURIComponent(destinoSeguro(uri))}`,
+      Location: `${base}/_acceso?r=${encodeURIComponent(destinoSeguro(uri))}`,
     });
   }
 

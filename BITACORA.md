@@ -3,6 +3,22 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 16-12-2026, 16:05 (México) · claude-code · entorno de prueba PUBLICADO en blackticketapp.com
+
+- Desplegado en el Hetzner la imagen `blackticket-prueba:9b1e99c` (main con el bloque de Palco4, fbd102b) con
+  `infra/prueba/desplegar.sh`: 8 contenedores `bt-prueba-*`, ruta `/opt/traefik/config/blackticket.yml`, certificados
+  de Let's Encrypt emitidos. Disco del servidor: 89 % → 93 % (5.3 GB libres).
+- Dos arreglos en el camino: el `docker compose run` de la migración se comía el resto del script remoto (stdin) →
+  `-T </dev/null`; y el portero mandaba una Location relativa que Traefik resolvía contra `bt-prueba-portero:8080` →
+  ahora absoluta, solo para hosts de blackticketapp.com (parche copiado al contenedor; entra en la siguiente imagen).
+- Datos: siembra fuera del repo `C:\dev\secrets\seeders\boletera\prueba-blackticketapp.ts` (organización Black
+  Ticket con `tenantTheme` boletos / boletos.blackticketapp.com, cuenta SUPER_ADMIN, Auditorio Metropolitano con plano
+  real y el evento «Daniel Boaventura · En Casa Tour (función de prueba)», 5,634 boletos a $1). Accesos en
+  `C:\dev\secrets\boletera\prueba\accesos.txt`.
+- Verificado con curl: sin sesión todo redirige a `/_acceso` (API: 401 JSON); http → https; raíz → boletos; con sesión
+  la cartelera, el evento ($1.00), admin y taquilla responden 200. Pagos en modo demo. Falta la compra de punta a punta
+  en navegador y la pasarela real (decisión de Adam).
+
 ## 16-12-2026, 15:30 (México) · claude-code · IA de «Crear evento» a nivel profesional (v2)
 
 - Pedido de Adam: «obvio debemos tener ia mucho más profesional».
