@@ -1,0 +1,1128 @@
+// Conciliación de pagos. Solo tokens del lienzo Black Ticket (--card, --line, --text…); el resto del lenguaje
+// (título, chips, skeleton) viene de events/_ticket/frame.module.scss.
+// El ancho que decide la forma de la tabla y del cuadre es el del contenedor, no el de la pantalla: con el menú
+// lateral abierto, una laptop de 1366 px deja a la tabla menos sitio que un teléfono horizontal.
+
+$danger-text: color-mix(in srgb, var(--danger) 80%, #fff);
+$tertiary: #9c9ca3;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  // El ancho máximo y el relleno los pone el lienzo del panel (1400 px); un tope propio desalineaba la página
+  // respecto de las pestañas de arriba.
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lede {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.muted {
+  color: var(--text-secondary);
+}
+
+.off {
+  color: $danger-text;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+// ---------- barra de periodo ----------
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.segment {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+
+.segBtn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segBtn:hover {
+  color: var(--text);
+}
+
+.segBtn[aria-checked='true'] {
+  background: #fff;
+  color: #000;
+  font-weight: 600;
+}
+
+.range {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-left: auto;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.refresh:hover:not(:disabled) {
+  border-color: var(--text-secondary);
+}
+
+.refresh:disabled {
+  color: var(--text-secondary);
+  cursor: progress;
+}
+
+.scopeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--text-secondary);
+  border-radius: 999px;
+  background: var(--elevated);
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.segBtn:focus-visible,
+.refresh:focus-visible,
+.scopeChip:focus-visible,
+.linkBtn:focus-visible,
+.tab:focus-visible,
+.chip:focus-visible,
+.rowOpen:focus-visible,
+.folioLink:focus-visible,
+.close:focus-visible,
+.ctaLink:focus-visible,
+.ghostCta:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.notice,
+.warn {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.notice {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: var(--ok-wash);
+  color: var(--text);
+}
+
+.warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: var(--warn-wash);
+  color: var(--text);
+}
+
+// ---------- cuadre por moneda ----------
+
+.cuadres {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: opacity 160ms ease;
+}
+
+.cuadres[data-refreshing='true'],
+.reviewBody[data-refreshing='true'] {
+  opacity: 0.55;
+}
+
+.cuadre {
+  container-type: inline-size;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.cuadreHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 20px 24px 0;
+}
+
+.cuadreTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.currency {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.cuadreGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 20px 0 4px;
+}
+
+.cuadreGrid:last-child {
+  padding-bottom: 24px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 24px;
+  border-left: 1px solid var(--line);
+}
+
+.cell:first-child {
+  border-left: 0;
+}
+
+.cellLabel {
+  margin: 0;
+  color: $tertiary;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cellValue {
+  margin: 0;
+  color: var(--text);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.cellValue.off {
+  color: $danger-text;
+}
+
+.cellNote {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cuadreFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  margin-top: 16px;
+  padding: 8px 24px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.linkBtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.linkBtn:hover {
+  text-decoration-color: var(--text);
+}
+
+// Moneda secundaria que cuadra: una línea.
+.cuadreCompact {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(150px, 0.8fr) minmax(0, 4fr) auto;
+  gap: 12px 24px;
+  align-items: center;
+  padding: 16px 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.compactGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.mini {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.miniValue {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .cuadreCompact {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .compactGrid {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 760px) {
+  .cuadreGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 20px;
+  }
+
+  .cell:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .cell {
+    padding: 0 20px;
+  }
+
+  .cuadreHead {
+    padding: 16px 20px 0;
+  }
+
+  .cuadreFoot {
+    padding: 8px 20px;
+  }
+
+  .cellValue {
+    font-size: 20px;
+  }
+}
+
+// ---------- qué revisar ----------
+
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.reviewTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-selected='true'] {
+  color: var(--text);
+}
+
+.tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: #fff;
+}
+
+.labelShort {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .tabs {
+    gap: 16px;
+  }
+
+  .labelFull {
+    display: none;
+  }
+
+  .labelShort {
+    display: inline;
+  }
+}
+
+// Teléfono angosto: tres pestañas iguales, con la cifra debajo del nombre, para que ninguna quede cortada.
+@media (max-width: 420px) {
+  .tabs {
+    gap: 0;
+    overflow-x: visible;
+  }
+
+  .tab {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: 6px 2px 8px;
+  }
+
+  .tabCount {
+    padding: 0 8px;
+  }
+}
+
+.tabCount {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--elevated);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.tabCount[data-alert='true'] {
+  background: var(--warn-wash);
+  color: var(--warn);
+}
+
+.reviewBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  transition: opacity 160ms ease;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--text-secondary);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--text-secondary);
+  background: var(--elevated);
+  font-weight: 600;
+}
+
+.chipN {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.emptyLine {
+  margin: 0;
+  padding: 28px 24px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.note {
+  margin: 0;
+  color: $tertiary;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.skeletonList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+// ---------- tabla ----------
+
+.tableWrap {
+  container-type: inline-size;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14px;
+}
+
+.colFolio {
+  /* Los folios reales miden hasta 24 caracteres (SEED-ORD-INVITATION-001): con 132 px se montaban sobre el motivo. */
+  width: 216px;
+}
+
+.colNum {
+  width: 128px;
+}
+
+.colDate {
+  width: 128px;
+}
+
+.table th {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  color: $tertiary;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 12px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  vertical-align: middle;
+}
+
+.table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.row {
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.row[data-selected='true'] {
+  background: var(--elevated);
+}
+
+.folio,
+.folioLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--text);
+  font-family: var(--font-mono), 'Roboto Mono', monospace;
+  font-size: 14px;
+  font-weight: 600;
+  /* Un folio largo se parte dentro de su columna; nunca invade la de al lado. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.folioLink {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.folioLink:hover {
+  text-decoration-color: var(--text);
+}
+
+.rowOpen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowTitle {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.rowMeta {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+@container (max-width: 779px) {
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .colFolio,
+  .colNum,
+  .colDate {
+    width: auto;
+  }
+
+  .table colgroup {
+    display: none;
+  }
+
+  // Los encabezados siguen para el lector de pantalla; a la vista, cada cifra lleva su etiqueta.
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      'folio folio fecha'
+      'motivo motivo motivo'
+      'a b c';
+    gap: 4px 16px;
+    padding: 12px 16px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .table td.num {
+    text-align: left;
+  }
+
+  .cFolio {
+    grid-area: folio;
+  }
+
+  .cFecha {
+    grid-area: fecha;
+    align-self: center;
+    color: var(--text-secondary);
+    text-align: right !important;
+  }
+
+  .cMotivo {
+    grid-area: motivo;
+  }
+
+  .cA {
+    grid-area: a;
+  }
+
+  .cB {
+    grid-area: b;
+  }
+
+  .cC {
+    grid-area: c;
+  }
+
+  .cA,
+  .cB,
+  .cC {
+    padding-top: 8px !important;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .cA::before,
+  .cB::before,
+  .cC::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: $tertiary;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .rowOpen {
+    min-height: 44px;
+  }
+
+  .folio,
+  .folioLink {
+    min-height: 44px;
+  }
+}
+
+@container (min-width: 780px) and (max-width: 940px) {
+  .table th,
+  .table td {
+    padding-inline: 12px;
+  }
+
+  .colFolio {
+    width: 176px;
+  }
+
+  .colNum {
+    width: 112px;
+  }
+
+  .colDate {
+    width: 112px;
+  }
+}
+
+// Con el dedo, todo objetivo mide 44 px y los filtros no quedan pegados.
+@media (pointer: coarse) {
+  .segBtn,
+  .refresh,
+  .scopeChip,
+  .chip,
+  .linkBtn,
+  .folio,
+  .folioLink,
+  .rowOpen {
+    min-height: 44px;
+  }
+
+  .chips {
+    gap: 12px;
+  }
+
+  .cuadreFoot {
+    gap: 8px 28px;
+  }
+}
+
+// ---------- panel lateral ----------
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100vw);
+  height: 100%;
+  box-sizing: border-box;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.5);
+  outline: none;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 24px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sheetHeadText {
+  min-width: 0;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: $tertiary;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sheetFolio {
+  margin: 0;
+  font-family: var(--font-mono), 'Roboto Mono', monospace;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sheetSub {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px 0 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.close:hover:not(:disabled) {
+  background: var(--elevated);
+}
+
+.sheetBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+  padding: 20px 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheetLead {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pairs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.pair:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.pairLabel {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.pairValue {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.pairValue.strong {
+  font-size: 16px;
+}
+
+.pairValue.off {
+  color: $danger-text;
+}
+
+.monoValue {
+  font-family: var(--font-mono), 'Roboto Mono', monospace;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.blockLabel {
+  margin: 0;
+  color: $tertiary;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sheetText {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.sheetError {
+  margin: 0;
+  color: $danger-text;
+  font-size: 14px;
+}
+
+.sheetFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 24px calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.footActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.confirmText {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.ctaLink,
+.ghostCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ctaLink {
+  background: var(--gold);
+  color: #000;
+}
+
+.ctaLink:hover {
+  background: var(--gold-soft);
+}
+
+.ghostCta {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.ghostCta:hover {
+  border-color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+  .overlay {
+    align-items: flex-end;
+  }
+
+  .sheet {
+    width: 100%;
+    height: auto;
+    max-height: 92dvh;
+    border-left: 0;
+    border-top: 1px solid var(--line-strong);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.5);
+  }
+
+  .sheetHead,
+  .sheetBody,
+  .sheetFoot {
+    padding-inline: 16px;
+  }
+
+  .footActions > * {
+    flex: 1 1 100%;
+  }
+
+  // En el teléfono el siguiente paso (y el campo de la referencia) va arriba: lo de abajo queda tras el scroll.
+  .sheetLead {
+    order: -2;
+  }
+
+  .step {
+    order: -1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    animation: entra 180ms ease-out;
+  }
+
+  @keyframes entra {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .sheet {
+      animation-name: sube;
+    }
+
+    @keyframes sube {
+      from {
+        opacity: 0;
+        transform: translateY(24px);
+      }
+    }
+  }
+}

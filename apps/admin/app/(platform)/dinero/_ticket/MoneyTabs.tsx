@@ -10,6 +10,7 @@ const TABS: { id: string; label: string; href: string; cap: Capability }[] = [
   { id: 'cargos', label: 'Conceptos de cobro', href: '/dinero/cargos', cap: 'finance.view' },
   { id: 'iva', label: 'IVA', href: '/dinero/iva', cap: 'finance.view' },
   { id: 'reembolsos', label: 'Reembolsos', href: '/dinero/reembolsos', cap: 'orders.refund' },
+  { id: 'conciliacion', label: 'Conciliación', href: '/dinero/conciliacion', cap: 'finance.view' },
 ];
 
 /**
@@ -19,7 +20,7 @@ const TABS: { id: string; label: string; href: string; cap: Capability }[] = [
 export function MoneyTabs({
   current,
 }: {
-  current: 'comisiones' | 'cargos' | 'iva' | 'reembolsos';
+  current: 'comisiones' | 'cargos' | 'iva' | 'reembolsos' | 'conciliacion';
 }) {
   const session = useSession();
   const tabs = TABS.filter((tab) => tab.id === current || hasCapability(session.role, tab.cap));
