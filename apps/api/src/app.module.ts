@@ -47,6 +47,7 @@ import { TrackingLinksModule } from './modules/tracking-links/tracking-links.mod
 import { SmartSearchModule } from './modules/smart-search/smart-search.module';
 import { AutomationModule } from './modules/automation/automation.module';
 import { ClientHubModule } from './modules/client-hub/client-hub.module';
+import { EventAiModule } from './modules/event-ai/event-ai.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -320,6 +321,8 @@ import { PromoterPortalModule } from './modules/promoter-portal/promoter-portal.
     SmartSearchModule,
     AutomationModule,
     ClientHubModule,
+    // «Crear evento con IA»: cartel o texto → borrador completo (Palco4 16-12).
+    EventAiModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

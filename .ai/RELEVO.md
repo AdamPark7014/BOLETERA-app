@@ -6,6 +6,25 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## Turno 16-12 15:05 (México) · claude-code · «Crear evento con IA» (primer hueco P0 frente a Palco4)
+
+- Pedido de Adam (por el hilo de Palco4): «comienza la implementación y date ideas de qué nos falta para hacer los
+  procesos más eficientes y rápidos y fáciles… y sí, borra el evento». El evento de prueba 2984 de Palco4 se borró.
+- **API:** módulo `apps/api/src/modules/event-ai` (`POST /events/ai/draft` y `POST /events/ai/create`, roles
+  PROMOTER/ADMIN/SUPER_ADMIN). Lee un cartel (JPG/PNG/WebP ≤ ~700 KB) o texto con Haiku por la puerta (salida JSON,
+  sin inventar datos) y, si la IA falla, con reglas propias (fechas en español, horas, `Zona $1,800`, recinto, +18).
+  Crear deja el evento en DRAFT con todas sus zonas, puertas, artistas (principal y abridores), categoría, género,
+  edad mínima y `metadata.aiDraft`; valida que el cupo no pase el aforo y usa la zona horaria del recinto.
+- **Admin:** `/events/new/ia` (pegar texto o subir cartel → revisar en una pantalla → «Crear borrador»), liga desde
+  «Crear evento» y miga «Con IA». El cartel se reduce en el navegador a 1280 px.
+- **Ideas:** `docs/IDEAS-PROCESOS-RAPIDOS.md` (20, por proceso).
+- Verificado: jest event-ai 15/15 y event-management (55 en total), tsc de API y admin, eslint del módulo, prettier.
+  Prueba real en la demo con una API aparte en :4010 y un admin en :3011: la IA leyó un cartel de prueba en ~7 s y
+  creó el borrador. Capataz de `/events/new/ia`: mi contenido sin tachones; quedan 101 del marco del admin en teléfono
+  (menú lateral, objetivos de 36 px, ⌘K) que lleva el hilo del capataz. Nada desplegado.
+- Pendiente: paridad móvil (la app de promotor aún no crea eventos; cuando lo haga, usar la cámara con este mismo
+  endpoint); siguientes P0: productos y extras, plantillas de precios y cupos con precio escalonado.
+
 ## Turno 16-12 01:55 (México) · claude-code · salas y accesos sin nombres de personas
 
 - Adam (07:46 UTC): «Luis en esta empresa no es nadie… ahorita no hay como un personal asignado, solo estamos

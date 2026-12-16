@@ -1,0 +1,227 @@
+/* «Crear evento con IA»: usa los tokens del lienzo Black Ticket (frame.module.scss). */
+
+.input,
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 960px;
+}
+
+.review {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 112px;
+  padding: 12px 14px;
+  /* Mismo filete que los campos de @boletera/ui ($bt-control-border): 3:1 sobre el pozo (WCAG 1.4.11). */
+  border: 1px solid #75716a;
+  border-radius: 8px;
+  background: var(--ink-sunken);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.textarea::placeholder {
+  color: var(--text-tertiary);
+}
+
+.textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1px dashed #75716a;
+  border-radius: 8px;
+}
+
+.drop[data-filled='true'] {
+  border-style: solid;
+}
+
+.thumb {
+  width: 56px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--ink-raised);
+}
+
+.fileName {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.manual {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.manual:hover {
+  color: var(--text);
+}
+
+.reviewHead,
+.zonesHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.h2,
+.h3 {
+  margin: 0;
+  font-family: var(--font-display), Archivo, sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+.h2 {
+  font-size: 20px;
+}
+
+.h3 {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--gold-wash);
+  color: var(--gold);
+}
+
+.badge[data-source='reglas'] {
+  background: var(--ink-raised);
+  color: var(--text-secondary);
+}
+
+.warnings {
+  margin: 0;
+  padding: 12px 16px 12px 32px;
+  border-radius: 8px;
+  background: var(--warn-wash);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field {
+  min-width: 0;
+}
+
+.zones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zone {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+@media (max-width: 719px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Teléfono: el nombre a todo lo ancho; precio, cupo y «Quitar» abajo. */
+  .zone {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name name name'
+      'price capacity remove';
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .zone > :nth-child(1) {
+    grid-area: name;
+  }
+
+  .zone > :nth-child(2) {
+    grid-area: price;
+  }
+
+  .zone > :nth-child(3) {
+    grid-area: capacity;
+  }
+
+  .zone > :nth-child(4) {
+    grid-area: remove;
+  }
+}
+
+.selectLabel {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.title {
+  text-wrap: balance;
+}
+
+/* En pantallas táctiles no se arrastra: el botón abre la galería o la cámara. */
+@media (pointer: coarse) {
+  .dragHint {
+    display: none;
+  }
+}

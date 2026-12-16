@@ -23,6 +23,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   resale: 'Reventa',
   analytics: 'Analítica',
   ai: 'IA',
+  ia: 'Con IA',
   reports: 'Reportes',
   egress: 'Egress',
   payouts: 'Liquidaciones',

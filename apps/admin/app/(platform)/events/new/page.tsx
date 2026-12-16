@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field, ParameterCard, TicketButton, formatTicketAmount } from '@boletera/ui';
@@ -378,6 +379,12 @@ function CreateBody() {
           Tras crear, podrás editar, duplicar y revisar la lista de publicación en la ficha del
           evento.
         </p>
+        {canCreate ? (
+          <p className={styles.quiet}>
+            ¿Tienes el cartel o el anuncio?{' '}
+            <Link href="/events/new/ia">Créalo con IA en un paso</Link>
+          </p>
+        ) : null}
       </header>
       {draftFound ? (
         <div className={styles.stack}>
