@@ -42,7 +42,7 @@ function threadBy(creator: RoomViewer, over: Partial<ThreadAudience> = {}): Thre
 }
 
 const ceo = viewer('DIRECCION');
-const luis = viewer('CUENTA');
+const encargado = viewer('CUENTA');
 const cliente = viewer('CLIENTE');
 const otroCliente = viewer('CLIENTE', { userId: 'u-cliente-2' });
 const sucursal = viewer('CAMPO');
@@ -113,7 +113,7 @@ describe('room-policy · canSeeThread (pedido de Adam)', () => {
   it('un ingeniero/sucursal escribe: soporte lo ve, el cliente no, las otras sucursales no', () => {
     const t = threadBy(sucursal);
     expect(canSeeThread(sucursal, t)).toBe(true);
-    expect(canSeeThread(luis, t)).toBe(true);
+    expect(canSeeThread(encargado, t)).toBe(true);
     expect(canSeeThread(ceo, t)).toBe(true);
     expect(canSeeThread(cliente, t)).toBe(false);
     expect(canSeeThread(otraSucursal, t)).toBe(false);
@@ -122,7 +122,7 @@ describe('room-policy · canSeeThread (pedido de Adam)', () => {
   it('el cliente escribe: los de campo no lo ven, administración sí', () => {
     const t = threadBy(cliente);
     expect(canSeeThread(sucursal, t)).toBe(false);
-    expect(canSeeThread(luis, t)).toBe(true);
+    expect(canSeeThread(encargado, t)).toBe(true);
     expect(canSeeThread(ceo, t)).toBe(true);
     expect(canSeeThread(otroCliente, t)).toBe(true);
   });
@@ -135,18 +135,18 @@ describe('room-policy · canSeeThread (pedido de Adam)', () => {
   it('un miembro desactivado no ve nada, ni lo suyo', () => {
     const t = threadBy(sucursal);
     expect(canSeeThread({ ...sucursal, active: false }, t)).toBe(false);
-    expect(canSeeThread({ ...luis, active: false }, t)).toBe(false);
+    expect(canSeeThread({ ...encargado, active: false }, t)).toBe(false);
   });
 
   it('un aviso de Black Ticket «con campo» lo ve campo y no el cliente', () => {
-    const t = threadBy(luis, { ...defaultAudience('CUENTA', 'CAMPO') });
+    const t = threadBy(encargado, { ...defaultAudience('CUENTA', 'CAMPO') });
     expect(canSeeThread(sucursal, t)).toBe(true);
     expect(canSeeThread(otraSucursal, t)).toBe(true);
     expect(canSeeThread(cliente, t)).toBe(false);
   });
 
   it('un hilo «solo equipo» no lo ve nadie de fuera', () => {
-    const t = threadBy(luis);
+    const t = threadBy(encargado);
     expect(canSeeThread(cliente, t)).toBe(false);
     expect(canSeeThread(sucursal, t)).toBe(false);
   });
@@ -170,7 +170,7 @@ describe('room-policy · canSeeThread (pedido de Adam)', () => {
       TODOS: { DIRECCION: true, CUENTA: true, CLIENTE: true, CAMPO: true },
     };
     for (const choice of SHARE_CHOICES) {
-      const t = threadBy(luis, defaultAudience('CUENTA', choice));
+      const t = threadBy(encargado, defaultAudience('CUENTA', choice));
       for (const c of CIRCLES) {
         expect([choice, c, canSeeThread(viewer(c, { userId: `x-${c}` }), t)]).toEqual([
           choice,
@@ -185,20 +185,20 @@ describe('room-policy · canSeeThread (pedido de Adam)', () => {
 describe('room-policy · canPost', () => {
   it('soporte responde en el hilo de la sucursal y la sucursal contesta', () => {
     const t = threadBy(sucursal);
-    expect(canPost(luis, t)).toBe(true);
+    expect(canPost(encargado, t)).toBe(true);
     expect(canPost(sucursal, t)).toBe(true);
     expect(canPost(cliente, t)).toBe(false);
   });
 
   it('campo no responde en un aviso de solo lectura', () => {
-    const t = threadBy(luis, defaultAudience('CUENTA', 'CAMPO', false));
+    const t = threadBy(encargado, defaultAudience('CUENTA', 'CAMPO', false));
     expect(canSeeThread(sucursal, t)).toBe(true);
     expect(canPost(sucursal, t)).toBe(false);
-    expect(canPost(luis, t)).toBe(true);
+    expect(canPost(encargado, t)).toBe(true);
   });
 
   it('campo sí responde en un aviso que permite respuestas', () => {
-    const t = threadBy(luis, defaultAudience('CUENTA', 'CAMPO', true));
+    const t = threadBy(encargado, defaultAudience('CUENTA', 'CAMPO', true));
     expect(canPost(sucursal, t)).toBe(true);
   });
 
@@ -223,7 +223,7 @@ describe('room-policy · canPost', () => {
     const t = threadBy(sucursal);
     expect(canPost({ ...sucursal, muted: true }, t)).toBe(false);
     expect(canPost({ ...sucursal, canReply: false }, t)).toBe(false);
-    expect(canPost({ ...luis, muted: true }, t)).toBe(false);
+    expect(canPost({ ...encargado, muted: true }, t)).toBe(false);
   });
 
   it('el CEO siempre escribe', () => {
@@ -237,7 +237,7 @@ describe('room-policy · canPost', () => {
 
   it('notas internas: solo Black Ticket', () => {
     const t = threadBy(cliente);
-    expect(canPostInternal(luis, t)).toBe(true);
+    expect(canPostInternal(encargado, t)).toBe(true);
     expect(canPostInternal(ceo, t)).toBe(true);
     expect(canPostInternal(cliente, t)).toBe(false);
   });
@@ -247,7 +247,7 @@ describe('room-policy · mensajes internos', () => {
   it('el cliente y campo no ven notas internas', () => {
     expect(canSeeMessage(cliente, { internal: true })).toBe(false);
     expect(canSeeMessage(sucursal, { internal: true })).toBe(false);
-    expect(canSeeMessage(luis, { internal: true })).toBe(true);
+    expect(canSeeMessage(encargado, { internal: true })).toBe(true);
     expect(canSeeMessage(ceo, { internal: true })).toBe(true);
     expect(canSeeMessage(cliente, { internal: false })).toBe(true);
   });
@@ -256,10 +256,10 @@ describe('room-policy · mensajes internos', () => {
 describe('room-policy · gestión', () => {
   it('solo Black Ticket cambia la audiencia', () => {
     expect(canChangeAudience(ceo)).toBe(true);
-    expect(canChangeAudience(luis)).toBe(true);
+    expect(canChangeAudience(encargado)).toBe(true);
     expect(canChangeAudience(cliente)).toBe(false);
     expect(canChangeAudience(sucursal)).toBe(false);
-    expect(canChangeAudience({ ...luis, active: false })).toBe(false);
+    expect(canChangeAudience({ ...encargado, active: false })).toBe(false);
   });
 
   it('abrir hilos', () => {
@@ -274,7 +274,7 @@ describe('room-policy · gestión', () => {
     const t = threadBy(cliente);
     expect(canSetStatus(cliente, t)).toBe(true);
     expect(canSetStatus(otroCliente, t)).toBe(false);
-    expect(canSetStatus(luis, t)).toBe(true);
+    expect(canSetStatus(encargado, t)).toBe(true);
   });
 
   it('permisos por omisión', () => {

@@ -166,7 +166,7 @@ function original(text: string, folded: string): string {
 
 const EMAIL = /[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}/;
 
-/** Una cuenta por renglón: «Centro - taquilla», «Ana López ana@x.mx staff», «Sucursal Norte». */
+/** Una cuenta por renglón: «Centro - taquilla», «Coordinador de staff coordinacion@x.mx staff», «Sucursal Norte». */
 function parseLines(text: string): PlannedAccount[] {
   const out: PlannedAccount[] = [];
   for (const raw of text.split(/\r?\n|;/)) {

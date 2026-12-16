@@ -9,12 +9,12 @@ encargado de cuenta crea de golpe con IA las sucursales, puntos de venta y staff
 
 Cada persona dentro de una sala pertenece a un **círculo**. El círculo decide qué hilos ve.
 
-| Círculo | Quiénes | Ve |
-| --- | --- | --- |
-| `DIRECCION` | CEO / SUPER_ADMIN de Black Ticket | Todo, siempre. No se le puede ocultar nada. |
-| `CUENTA` | Encargado de cuenta y soporte de Black Ticket (p. ej. Luis Aguilar), ADMIN, SUPPORT, FINANCE | Todos los hilos de las salas donde es miembro. |
-| `CLIENTE` | Promotor y administradores del cliente | Hilos abiertos a `CLIENTE`. |
-| `CAMPO` | Sucursales, puntos de venta, taquilla, puerta, staff del cliente o de BT | Hilos abiertos a `CAMPO`, o solo los suyos si el hilo es privado. |
+| Círculo     | Quiénes                                                                          | Ve                                                                |
+| ----------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `DIRECCION` | CEO / SUPER_ADMIN de Black Ticket                                                | Todo, siempre. No se le puede ocultar nada.                       |
+| `CUENTA`    | Encargado de cuenta y equipo de soporte de Black Ticket, ADMIN, SUPPORT, FINANCE | Todos los hilos de las salas donde es miembro.                    |
+| `CLIENTE`   | Promotor y administradores del cliente                                           | Hilos abiertos a `CLIENTE`.                                       |
+| `CAMPO`     | Sucursales, puntos de venta, taquilla, puerta, staff del cliente o de BT         | Hilos abiertos a `CAMPO`, o solo los suyos si el hilo es privado. |
 
 Regla base: **Black Ticket (DIRECCION y CUENTA) es el puente**. CLIENTE y CAMPO no se ven entre sí salvo que alguien
 de Black Ticket abra o comparta un hilo a ambos.

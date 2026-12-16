@@ -34,12 +34,12 @@ describe('bulk-plan · planByRules', () => {
 
   it('una lista por renglones, con staff de correo propio como persona', () => {
     const plan = planByRules(
-      '- Centro - taquilla\n- Ana López ana@sol.mx staff\n- Sucursal Norte\n- Andén 2: punto de venta',
+      '- Centro - taquilla\n- Coordinador de staff coordinacion@sol.mx staff\n- Sucursal Norte\n- Andén 2: punto de venta',
       'X'
     );
     expect(plan).toHaveLength(4);
     expect(plan[0]).toMatchObject({ type: 'TAQUILLA', kind: 'PUNTO' });
-    expect(plan[1]).toMatchObject({ type: 'STAFF', kind: 'PERSONA', email: 'ana@sol.mx' });
+    expect(plan[1]).toMatchObject({ type: 'STAFF', kind: 'PERSONA', email: 'coordinacion@sol.mx' });
     expect(plan[2]).toMatchObject({ type: 'SUCURSAL', branch: 'Sucursal Norte' });
     expect(plan[3]).toMatchObject({ type: 'PUNTO_DE_VENTA', role: 'TAQUILLA' });
   });

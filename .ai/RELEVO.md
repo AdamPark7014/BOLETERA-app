@@ -6,6 +6,22 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## Turno 16-12 01:55 (México) · claude-code · salas y accesos sin nombres de personas
+
+- Adam (07:46 UTC): «Luis en esta empresa no es nadie… ahorita no hay como un personal asignado, solo estamos
+  generando el software». «Luis Aguilar» venía de un prompt de otra plataforma.
+- Cambiado por roles: `docs/SALAS-Y-ACCESOS.md` (círculo CUENTA = «encargado de cuenta y equipo de soporte de Black
+  Ticket»), `client-hub/room-policy.spec.ts` (`luis` → `encargado`), ejemplo de `bulk-plan.ts` y su prueba («Ana López»
+  → «Coordinador de staff»). Prompts de IA, pantallas, bitácora y relevo ya no tenían nombres.
+- Fuera del repo: base `blackticket_demo` (cuenta `luis.salas@prueba.test` → `cuenta.salas@prueba.test`, «Encargado de
+  cuenta»; demo de promotor, supervisor y puerta con nombre de rol) y el seeder local
+  `C:\dev\secrets\seeders\boletera\seed.ts` (mismos tres). Se dejaron nombres inventados de compradores en pruebas de
+  otros módulos (no son personal).
+- Verificado: jest client-hub 60/60, tsc de API 0, eslint y prettier limpios. Capturas retomadas (24) en
+  `C:\dev\datos\proyectos-claude\black-ticket\salas-2026-12-16\` con `galeria.html`; las anteriores en
+  `salas-2026-12-16-antes-sin-nombres\`. Nada desplegado.
+- Notado, no tocado: el menú lateral del admin dice «TicketOS» en vez de Black Ticket.
+
 ## Turno 16-12 01:45 (México) · claude-code · salas por evento y accesos del cliente
 
 - Commits: cf0fdd6 (Prisma + API `client-hub` + `docs/SALAS-Y-ACCESOS.md`), 087d9bc (admin, promotor, taquilla),
