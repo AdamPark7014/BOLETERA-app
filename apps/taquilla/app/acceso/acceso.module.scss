@@ -408,6 +408,33 @@
   }
 }
 
+/* Totales de toda la función: tres cifras en renglón, sin tarjeta (las tarjetas son del turno). */
+.liveStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0 4px;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  dt {
+    font-size: 13px;
+    color: var(--text-secondary, #a8a29a);
+  }
+
+  dd {
+    @include display;
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 .counterNote {
   margin: -8px 0 0;
   font-size: 11px;

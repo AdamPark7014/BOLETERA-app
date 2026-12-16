@@ -716,7 +716,7 @@ export default function AccesoPage() {
             onClick={() => void doDownload()}
             aria-label="Descargar lista"
           >
-            {downloading != null ? 'Descargando…' : 'Lista sin descargar'}
+            {downloading != null ? 'Descargando lista…' : 'Descargar lista'}
           </button>
         ) : null
       }
@@ -770,7 +770,7 @@ export default function AccesoPage() {
                 aria-label="Código"
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
-                placeholder="Código del boleto"
+                placeholder="Escanea o escribe"
                 autoComplete="off"
                 spellCheck={false}
               />
@@ -904,9 +904,11 @@ export default function AccesoPage() {
                 <p className={styles.idleTitle}>
                   {eventId ? 'Listo para escanear' : 'Elige la función de esta puerta'}
                 </p>
-                {eventId ? null : (
-                  <p className={styles.idleText}>Ábrela en «Ajustes de la puerta».</p>
-                )}
+                <p className={styles.idleText}>
+                  {eventId
+                    ? 'Usa el lector o escribe el código y oprime Validar.'
+                    : 'Ábrela en «Ajustes de la puerta».'}
+                </p>
               </>
             )}
           </div>
@@ -945,10 +947,23 @@ export default function AccesoPage() {
                   }}
                 />
               </div>
+              {/* Totales de la función en cifras (antes iban en una frase que repetía las tarjetas de abajo). */}
+              <dl className={styles.liveStats}>
+                <div>
+                  <dt>Entraron</dt>
+                  <dd>{live.admitted.toLocaleString('es-MX')}</dd>
+                </div>
+                <div>
+                  <dt>Salieron</dt>
+                  <dd>{(live.exited ?? 0).toLocaleString('es-MX')}</dd>
+                </div>
+                <div>
+                  <dt>Faltan</dt>
+                  <dd>{live.remaining.toLocaleString('es-MX')}</dd>
+                </div>
+              </dl>
               <p className={styles.quiet}>
-                Entraron {live.admitted.toLocaleString('es-MX')} · salieron{' '}
-                {(live.exited ?? 0).toLocaleString('es-MX')} · faltan{' '}
-                {live.remaining.toLocaleString('es-MX')} · {live.lastTenMinutes} en 10 min
+                {live.lastTenMinutes.toLocaleString('es-MX')} en los últimos 10 min
               </p>
               {live.byGate.length > 0 ? (
                 <ul className={styles.gates}>
@@ -965,6 +980,67 @@ export default function AccesoPage() {
               ) : null}
             </section>
           ) : null}
+
+          <h2 className={styles.label}>Esta puerta, tu turno</h2>
+          <div className={styles.counters}>
+            <div className={styles.counter}>
+              <span>Dejaste pasar</span>
+              <strong>{String(okCount)}</strong>
+            </div>
+            <div className={styles.counter}>
+              <span>Por minuto</span>
+              <strong>{String(perMinute)}</strong>
+            </div>
+            <div className={styles.counter}>
+              <span>Rechazos</span>
+              <strong>{String(rejectCount)}</strong>
+            </div>
+          </div>
+
+          {/* El «En línea» ya está arriba; aquí solo lo que falta subir y cómo subirlo. */}
+          <div className={pending > 0 || !online ? styles.netWarn : styles.netOk}>
+            <span className={styles.dot} aria-hidden="true" />
+            <span>
+              {pending > 0
+                ? `${String(pending)} ${pending === 1 ? 'escaneo' : 'escaneos'} por subir${online ? '' : ' · sin red'}`
+                : online
+                  ? 'Todo subido'
+                  : 'Sin red · nada pendiente'}
+            </span>
+            {pending > 0 ? (
+              <button type="button" className={styles.linkBtn} onClick={() => void runSync()}>
+                Subir ahora
+              </button>
+            ) : null}
+          </div>
+
+          <section aria-label="Últimos escaneos">
+            <h2 className={styles.label}>Últimos escaneos</h2>
+            {history.length === 0 ? (
+              <p className={styles.quiet}>Aún no hay escaneos en esta sesión.</p>
+            ) : (
+              <ul className={styles.recent}>
+                {history.slice(0, 6).map((item) => {
+                  const t = toneOf(item);
+                  return (
+                    <li key={item.at}>
+                      <span
+                        className={
+                          t === 'ok' ? styles.dotOk : t === 'bad' ? styles.dotBad : styles.dotWarn
+                        }
+                        aria-hidden="true"
+                      />
+                      <span className={styles.recentMain}>
+                        {t === 'ok' ? item.code || 'Adelante' : item.title.toLowerCase()}
+                      </span>
+                      <span className={styles.recentMeta}>{seatShort(item) || '—'}</span>
+                      <span className={styles.recentMeta}>{clock(item.at)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
 
           <details className={styles.settings}>
             <summary>Buscar sin teléfono</summary>
@@ -1044,60 +1120,6 @@ export default function AccesoPage() {
               ) : null}
             </div>
           </details>
-
-          <div className={styles.counters}>
-            <div className={styles.counter}>
-              <span>Entradas</span>
-              <strong>{String(okCount)}</strong>
-            </div>
-            <div className={styles.counter}>
-              <span>Por minuto</span>
-              <strong>{String(perMinute)}</strong>
-            </div>
-            <div className={styles.counter}>
-              <span>Rechazos</span>
-              <strong>{String(rejectCount)}</strong>
-            </div>
-          </div>
-
-          <div className={pending > 0 ? styles.netWarn : styles.netOk}>
-            <span className={styles.dot} aria-hidden="true" />
-            <span>
-              {online ? 'En línea' : 'Sin red'}
-              {pending > 0 ? ` · ${String(pending)} por subir` : ' · todo subido'}
-            </span>
-            <button type="button" className={styles.linkBtn} onClick={() => void runSync()}>
-              Subir ahora
-            </button>
-          </div>
-
-          <section aria-label="Últimos escaneos">
-            <h2 className={styles.label}>Últimos escaneos</h2>
-            {history.length === 0 ? (
-              <p className={styles.quiet}>Aún no hay escaneos en esta sesión.</p>
-            ) : (
-              <ul className={styles.recent}>
-                {history.slice(0, 6).map((item) => {
-                  const t = toneOf(item);
-                  return (
-                    <li key={item.at}>
-                      <span
-                        className={
-                          t === 'ok' ? styles.dotOk : t === 'bad' ? styles.dotBad : styles.dotWarn
-                        }
-                        aria-hidden="true"
-                      />
-                      <span className={styles.recentMain}>
-                        {t === 'ok' ? item.code || 'Adelante' : item.title.toLowerCase()}
-                      </span>
-                      <span className={styles.recentMeta}>{seatShort(item) || '—'}</span>
-                      <span className={styles.recentMeta}>{clock(item.at)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
 
           <details className={styles.settings} open={!eventId}>
             <summary>Ajustes de la puerta</summary>

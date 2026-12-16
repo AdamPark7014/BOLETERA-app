@@ -50,7 +50,9 @@
         "/artistas",
         "/reports",
         "/staff",
-        "/settings"
+        "/settings",
+        "/scanner",
+        "/automations"
       ],
       "esperar": "body"
     },
@@ -67,7 +69,7 @@
       "tipo": "quiosco",
       "url": "http://localhost:3002",
       "sesion": "C:/Users/adpoz/AppData/Local/capataz/sesiones/black-ticket-taquilla.json",
-      "rutas": ["/", "/venta", "/eventos", "/corte", "/willcall"],
+      "rutas": ["/", "/venta", "/eventos", "/corte", "/willcall", "/acceso", "/buscar", "/ajustes"],
       "esperar": "body"
     },
     {
