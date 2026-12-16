@@ -2521,3 +2521,189 @@ model PromoterPayoutLine {
   @@index([payoutId])
   @@index([orderId])
 }
+
+// ─── Salas por evento y accesos del cliente (16-12-2026, docs/SALAS-Y-ACCESOS.md) ───
+// Bloque propio: sin relaciones inversas en User, Organization ni Event (solo ids con índice) para no chocar con
+// otros cambios del mismo archivo. La regla de quién ve y quién escribe vive en client-hub/room-policy.ts.
+
+/// Círculo de una persona dentro de una sala. DIRECCION ve todo; CUENTA es el equipo de Black Ticket.
+enum RoomCircle {
+  DIRECCION
+  CUENTA
+  CLIENTE
+  CAMPO
+}
+
+enum RoomThreadTopic {
+  AVANCE
+  INCIDENCIA
+  PREGUNTA
+  PAGOS
+  ACCESO
+  AVISO
+}
+
+enum RoomThreadPriority {
+  BAJA
+  NORMAL
+  ALTA
+  URGENTE
+}
+
+enum RoomThreadStatus {
+  ABIERTO
+  EN_ATENCION
+  RESUELTO
+}
+
+enum RoomMessageKind {
+  USER
+  SYSTEM
+  AI
+}
+
+/// PUNTO: cuenta del negocio (sucursal, taquilla, puerta) con copia cifrada en la bóveda. PERSONA: nadie ve su
+/// contraseña; se restablece.
+enum ClientAccountKind {
+  PUNTO
+  PERSONA
+}
+
+enum ClientAccountType {
+  SUCURSAL
+  PUNTO_DE_VENTA
+  TAQUILLA
+  PUERTA
+  STAFF
+  ADMIN_CLIENTE
+}
+
+/// Una sala por evento; se crea al primer uso.
+model EventRoom {
+  id             String   @id @default(cuid())
+  eventId        String   @unique
+  /// Organización dueña del evento (copiada para filtrar sin unir con Event).
+  organizationId String
+  createdById    String?
+  lastActivityAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  members RoomMember[]
+  threads RoomThread[]
+
+  @@index([organizationId])
+}
+
+model RoomMember {
+  id              String       @id @default(cuid())
+  roomId          String
+  room            EventRoom    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId          String
+  circle          RoomCircle
+  canStartThreads Boolean      @default(true)
+  canReply        Boolean      @default(true)
+  /// Círculos a cuyos hilos puede responder (además de los propios).
+  canReplyTo      RoomCircle[]
+  muted           Boolean      @default(false)
+  active          Boolean      @default(true)
+  addedById       String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([roomId, userId])
+  @@index([userId, active])
+}
+
+model RoomThread {
+  id               String             @id @default(cuid())
+  roomId           String
+  room             EventRoom          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdById      String
+  creatorCircle    RoomCircle
+  title            String             @db.VarChar(160)
+  topic            RoomThreadTopic    @default(PREGUNTA)
+  priority         RoomThreadPriority @default(NORMAL)
+  status           RoomThreadStatus   @default(ABIERTO)
+  /// Audiencia: círculos que lo ven (DIRECCION siempre, implícito).
+  circles          RoomCircle[]
+  /// De CLIENTE/CAMPO solo lo ve quien lo abrió.
+  private          Boolean            @default(false)
+  allowReplies     Boolean            @default(true)
+  assigneeId       String?
+  aiSummary        String?
+  summaryAt        DateTime?
+  protocolKey      String?            @db.VarChar(60)
+  /// [{ key, label, done, doneById, doneAt }]
+  protocolSteps    Json?
+  lastMessageAt    DateTime           @default(now())
+  /// Círculo del autor del último mensaje de persona (para saber a quién le toca).
+  lastAuthorCircle RoomCircle?
+  resolvedAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  messages RoomMessage[]
+
+  @@index([roomId, lastMessageAt])
+  @@index([assigneeId, status])
+  @@index([createdById])
+}
+
+model RoomMessage {
+  id           String          @id @default(cuid())
+  threadId     String
+  thread       RoomThread      @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId     String?
+  authorCircle RoomCircle?
+  kind         RoomMessageKind @default(USER)
+  body         String
+  /// Nota interna: solo DIRECCION y CUENTA.
+  internal     Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+
+  @@index([threadId, createdAt])
+}
+
+/// Cuenta de acceso que Black Ticket da de alta para un cliente (sucursal, taquilla, puerta, staff).
+model ClientAccount {
+  id             String            @id @default(cuid())
+  /// Organización del cliente; la cuenta (User) queda en ella.
+  organizationId String
+  userId         String            @unique
+  kind           ClientAccountKind
+  type           ClientAccountType
+  label          String            @db.VarChar(120)
+  branch         String?           @db.VarChar(120)
+  username       String            @db.VarChar(120)
+  /// Correo para recuperar (opcional, cuentas de punto).
+  recoveryEmail  String?           @db.VarChar(255)
+  /// Encargado de la cuenta en Black Ticket.
+  managerUserId  String?
+  /// Promotor dueño (cuando el cliente vive dentro de la organización de la boletera).
+  clientUserId   String?
+  createdById    String?
+  disabledAt     DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  vault VaultSecret?
+
+  @@index([organizationId])
+  @@index([managerUserId])
+  @@index([clientUserId])
+}
+
+/// Copia cifrada (AES-256-GCM) de la contraseña de una cuenta de punto. La llave (VAULT_KEY) vive en el entorno.
+model VaultSecret {
+  id          String        @id @default(cuid())
+  accountId   String        @unique
+  account     ClientAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  ciphertext  String
+  iv          String        @db.VarChar(32)
+  tag         String        @db.VarChar(32)
+  keyVersion  Int           @default(1)
+  rotatedAt   DateTime      @default(now())
+  rotatedById String?
+  createdAt   DateTime      @default(now())
+}
