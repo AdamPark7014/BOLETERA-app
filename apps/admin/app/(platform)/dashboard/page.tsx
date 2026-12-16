@@ -258,7 +258,11 @@ function Indicadores({
   const secondary: typeof keys = [];
   return (
     <>
-      <div className={styles.kpis} role="group" aria-label="Indicadores del periodo">
+      <div
+        className={primary.length === 5 ? `${styles.kpis} ${styles.kpisFive}` : styles.kpis}
+        role="group"
+        aria-label="Indicadores del periodo"
+      >
         {primary.map((key) => {
           const kpi = kpis[key]!;
           const delta = kpi.deltaPercent;

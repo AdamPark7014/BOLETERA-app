@@ -16,6 +16,7 @@ import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { SheetSelect } from '../events/_ticket/controls';
 import frame from '../events/_ticket/frame.module.scss';
 import { asRecord, readString } from '../events/_ticket/read';
+import styles from './staff.module.scss';
 
 /** Nombres de `UserRole`. No añade roles. */
 const ROLE_NAME: Record<UserRoleValue, string> = {
@@ -94,6 +95,25 @@ function isCatalogRole(role: string): role is UserRoleValue {
 
 function roleName(role: string): string {
   return isCatalogRole(role) ? ROLE_NAME[role] : role;
+}
+
+/**
+ * Un correo se lee de una pieza. Usuario y «@dominio» van en renglones propios que no se parten ni se cortan: si el
+ * correo no cabe en una línea, el salto cae en el @, nunca en medio de un nombre. El correo completo queda en el
+ * texto y en `title`.
+ */
+function EmailText({ email }: { email: string }) {
+  const at = email.lastIndexOf('@');
+  const parts = at > 0 ? [email.slice(0, at), email.slice(at)] : [email];
+  return (
+    <p className={styles.mail} title={email}>
+      {parts.map((part) => (
+        <span key={part} className={styles.mailPart}>
+          {part}
+        </span>
+      ))}
+    </p>
+  );
 }
 
 function readPeople(payload: unknown): Person[] {
@@ -258,7 +278,7 @@ function EquipoBody() {
                             <p className={frame.rowTitle}>
                               {person.firstName} {person.lastName}
                             </p>
-                            <p className={frame.rowMeta}>{person.email}</p>
+                            <EmailText email={person.email} />
                           </td>
                           <td style={{ minWidth: 220 }}>
                             {canModify(session.role, actorId, person) ? (

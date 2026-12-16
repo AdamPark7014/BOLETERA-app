@@ -294,3 +294,25 @@
 .emptyPad {
   padding: var(--bl-space-2) var(--bl-space-0);
 }
+
+/*
+ * Correo en la lista de personas: usuario y @dominio son dos piezas que no se parten ni se cortan. Donde cabe todo,
+ * se leen en una línea; donde no, el dominio baja completo a su propio renglón (el salto cae en el @).
+ */
+.mail {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: baseline;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.mailPart {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}

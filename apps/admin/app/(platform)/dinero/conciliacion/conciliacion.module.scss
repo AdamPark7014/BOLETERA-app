@@ -583,7 +583,7 @@ $tertiary: #9c9ca3;
 
 .colFolio {
   /* Los folios reales miden hasta 24 caracteres (SEED-ORD-INVITATION-001): con 132 px se montaban sobre el motivo. */
-  width: 216px;
+  width: 248px;
 }
 
 .colNum {
@@ -595,7 +595,7 @@ $tertiary: #9c9ca3;
 }
 
 .table th {
-  padding: 14px 20px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--line);
   color: $tertiary;
   font-size: 12px;
@@ -607,7 +607,8 @@ $tertiary: #9c9ca3;
 }
 
 .table td {
-  padding: 12px 20px;
+  /* Fila de 47 px: el botón del motivo y el folio miden 40 px; 3 px de aire arriba y abajo (canon de tabla de trabajo: 32–48). */
+  padding: 3px 20px;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
   vertical-align: middle;
 }
@@ -667,7 +668,7 @@ $tertiary: #9c9ca3;
   gap: 2px;
   width: 100%;
   min-height: 40px;
-  padding: 4px 0;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -713,6 +714,7 @@ $tertiary: #9c9ca3;
     white-space: nowrap;
   }
 
+  // Cada tarjeta tiene dos objetivos (folio y motivo): 12 px entre ellos y entre tarjetas, nunca pegados.
   .row {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -720,7 +722,7 @@ $tertiary: #9c9ca3;
       'folio folio fecha'
       'motivo motivo motivo'
       'a b c';
-    gap: 4px 16px;
+    gap: 12px 16px;
     padding: 12px 16px 16px;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
   }
@@ -770,7 +772,6 @@ $tertiary: #9c9ca3;
   .cA,
   .cB,
   .cC {
-    padding-top: 8px !important;
     overflow-wrap: anywhere;
     white-space: normal;
   }
