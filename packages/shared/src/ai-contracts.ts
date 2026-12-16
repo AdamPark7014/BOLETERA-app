@@ -1,5 +1,5 @@
 /**
- * Shared AI / intelligence engine contracts for TicketOS.
+ * Shared AI / intelligence engine contracts for Black Ticket.
  * Deterministic, explainable predictions — no LLM payloads.
  * Currency: MXN. Business timezone: America/Mexico_City.
  */

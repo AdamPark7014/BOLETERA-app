@@ -169,7 +169,7 @@ function ShellSidebarComponent({
           </div>
           {!prefs.compact ? (
             <div>
-              <p className={styles.logoText}>TicketOS</p>
+              <p className={styles.logoText}>Black Ticket</p>
               <p className={styles.logoSub}>Administración</p>
             </div>
           ) : null}

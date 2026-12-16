@@ -20,7 +20,7 @@
 - Verificado: jest client-hub 60/60, tsc de API 0, eslint y prettier limpios. Capturas retomadas (24) en
   `C:\dev\datos\proyectos-claude\black-ticket\salas-2026-12-16\` con `galeria.html`; las anteriores en
   `salas-2026-12-16-antes-sin-nombres\`. Nada desplegado.
-- Notado, no tocado: el menú lateral del admin dice «TicketOS» en vez de Black Ticket.
+- Después (pedido del hilo): «TicketOS» → «Black Ticket» en el menú lateral y la miga de pan del admin (y dos comentarios); capturas retomadas.
 
 ## Turno 16-12 01:45 (México) · claude-code · salas por evento y accesos del cliente
 

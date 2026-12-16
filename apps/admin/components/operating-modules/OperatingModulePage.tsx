@@ -104,7 +104,7 @@ export function OperatingModulePage({ config }: { config: OperatingModuleConfig 
         eyebrow={config.eyebrow}
         title={config.title}
         description={config.description}
-        breadcrumbs={[{ label: 'TicketOS', href: '/dashboard' }, { label: config.title }]}
+        breadcrumbs={[{ label: 'Black Ticket', href: '/dashboard' }, { label: config.title }]}
         actions={
           <Button
             disabled={!permitted}
