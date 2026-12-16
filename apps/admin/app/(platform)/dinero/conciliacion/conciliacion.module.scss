@@ -133,7 +133,7 @@ $tertiary: #9c9ca3;
 .linkBtn:focus-visible,
 .tab:focus-visible,
 .chip:focus-visible,
-.rowOpen:focus-visible,
+.openBtn:focus-visible,
 .folioLink:focus-visible,
 .close:focus-visible,
 .ctaLink:focus-visible,
@@ -375,6 +375,13 @@ $tertiary: #9c9ca3;
 
 /* Teléfono: una cifra de 8 dígitos con centavos cabe entera en su mitad de tarjeta, sin partirse. */
 @container (max-width: 440px) {
+  // Los avisos del pie (órdenes sin pago, por reembolsar) van uno bajo otro a todo lo ancho: dos botones de anchos
+  // distintos apilados se leían desparejos.
+  .cuadreFoot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .cell {
     padding: 0 16px;
   }
@@ -442,26 +449,9 @@ $tertiary: #9c9ca3;
   background: #fff;
 }
 
-.labelShort {
-  display: none;
-}
-
+// Teléfono: tres pestañas iguales con su nombre completo (el mismo que en escritorio), que baja a dos renglones, y la
+// cifra debajo. Así ninguna queda cortada ni escondida a la derecha.
 @media (max-width: 640px) {
-  .tabs {
-    gap: 16px;
-  }
-
-  .labelFull {
-    display: none;
-  }
-
-  .labelShort {
-    display: inline;
-  }
-}
-
-// Teléfono angosto: tres pestañas iguales, con la cifra debajo del nombre, para que ninguna quede cortada.
-@media (max-width: 420px) {
   .tabs {
     gap: 0;
     overflow-x: visible;
@@ -470,10 +460,15 @@ $tertiary: #9c9ca3;
   .tab {
     flex: 1 1 0;
     flex-direction: column;
-    justify-content: center;
+    // El nombre arriba y la cifra abajo: las tres cifras quedan a la misma altura aunque un nombre baje a dos renglones.
+    justify-content: space-between;
     gap: 4px;
-    min-height: 56px;
-    padding: 8px 4px 8px;
+    min-width: 0;
+    min-height: 72px;
+    padding: 12px 4px 8px;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
   }
 
   .tabCount {
@@ -542,13 +537,65 @@ $tertiary: #9c9ca3;
   font-weight: 400;
 }
 
-.emptyLine {
+.allOk {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin: 0;
-  padding: 28px 24px;
-  border: 1px dashed var(--line-strong);
+  padding: 24px;
+  border: 1px solid var(--line);
   border-radius: 16px;
+  background: var(--card);
+}
+
+.allOkIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--ok-wash);
+  color: var(--ok);
+}
+
+.allOkText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.allOkTitle {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.allOkBody {
+  margin: 0;
   color: var(--text-secondary);
   font-size: 14px;
+  line-height: 1.45;
+}
+
+// Qué incluye la pestaña (periodo, alcance): va arriba, antes de la lista, donde se lee antes de contar filas.
+.intro {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .note {
@@ -574,6 +621,34 @@ $tertiary: #9c9ca3;
   overflow: hidden;
 }
 
+.group + .group {
+  border-top: 1px solid var(--line);
+}
+
+// Encabezado del grupo: el motivo dicho una vez, con cuántas son y cuánto suman.
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.groupSep {
+  color: var(--text-secondary);
+}
+
+.groupTotal {
+  font-variant-numeric: tabular-nums;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -582,8 +657,12 @@ $tertiary: #9c9ca3;
 }
 
 .colFolio {
-  /* Los folios reales miden hasta 24 caracteres (SEED-ORD-INVITATION-001): con 132 px se montaban sobre el motivo. */
+  /* Los folios reales miden hasta 24 caracteres (SEED-ORD-INVITATION-001): con 132 px se montaban sobre el detalle. */
   width: 248px;
+}
+
+.colOpen {
+  width: 56px;
 }
 
 .colNum {
@@ -604,6 +683,10 @@ $tertiary: #9c9ca3;
   text-align: left;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.table th.num {
+  text-align: right;
 }
 
 .table td {
@@ -661,31 +744,34 @@ $tertiary: #9c9ca3;
   text-decoration-color: var(--text);
 }
 
-.rowOpen {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  width: 100%;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.rowTitle {
-  font-size: 14px;
-  line-height: 1.35;
-}
-
-.rowMeta {
+.cDetail {
   color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cOpen {
+  text-align: right;
+}
+
+.openBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.openBtn:hover {
+  background: var(--elevated);
+  color: var(--text);
 }
 
 @container (max-width: 779px) {
@@ -714,17 +800,26 @@ $tertiary: #9c9ca3;
     white-space: nowrap;
   }
 
-  // Cada tarjeta tiene dos objetivos (folio y motivo): 12 px entre ellos y entre tarjetas, nunca pegados.
+  .colOpen {
+    width: auto;
+  }
+
+  // Tarjeta corta. Primer renglón: folio, fecha y el botón de abrir (44 px). Segundo: el detalle, si lo hay. Tercero: solo
+  // las cifras que traen dato, repartidas a lo ancho. Folio y botón quedan a 16 px uno del otro, nunca pegados.
   .row {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-areas:
-      'folio folio fecha'
-      'motivo motivo motivo'
-      'a b c';
-    gap: 12px 16px;
-    padding: 12px 16px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    padding: 8px 8px 12px 16px;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .row::after {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
+    height: 0;
   }
 
   .table tbody tr:first-child {
@@ -743,37 +838,55 @@ $tertiary: #9c9ca3;
   }
 
   .cFolio {
-    grid-area: folio;
+    order: 1;
+    flex: 1 1 0;
   }
 
   .cFecha {
-    grid-area: fecha;
-    align-self: center;
+    order: 1;
+    flex: none;
     color: var(--text-secondary);
     text-align: right !important;
   }
 
-  .cMotivo {
-    grid-area: motivo;
+  .cOpen {
+    order: 1;
+    flex: none;
   }
 
-  .cA {
-    grid-area: a;
-  }
-
-  .cB {
-    grid-area: b;
-  }
-
-  .cC {
-    grid-area: c;
+  .cDetail {
+    order: 3;
+    flex: 0 0 100%;
+    margin-bottom: 4px;
   }
 
   .cA,
   .cB,
   .cC {
+    order: 4;
+    flex: 1 1 0;
     overflow-wrap: anywhere;
     white-space: normal;
+  }
+
+  // Con una sola cifra, la etiqueta va junto al valor en el mismo renglón: la tarjeta no crece por una sola línea.
+  .row[data-figs='1'] .cA,
+  .row[data-figs='1'] .cB,
+  .row[data-figs='1'] .cC {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .row[data-figs='1'] .cA::before,
+  .row[data-figs='1'] .cB::before,
+  .row[data-figs='1'] .cC::before {
+    margin-bottom: 0;
+  }
+
+  // El punto medio solo separa cuando título y suma caben en un renglón; en tarjeta, la suma baja sin él.
+  .groupSep {
+    display: none;
   }
 
   .cA::before,
@@ -789,8 +902,9 @@ $tertiary: #9c9ca3;
     text-transform: uppercase;
   }
 
-  .rowOpen {
-    min-height: 44px;
+  .openBtn {
+    width: 44px;
+    height: 44px;
   }
 
   .folio,
@@ -826,9 +940,13 @@ $tertiary: #9c9ca3;
   .chip,
   .linkBtn,
   .folio,
-  .folioLink,
-  .rowOpen {
+  .folioLink {
     min-height: 44px;
+  }
+
+  .openBtn {
+    width: 44px;
+    height: 44px;
   }
 
   .chips {

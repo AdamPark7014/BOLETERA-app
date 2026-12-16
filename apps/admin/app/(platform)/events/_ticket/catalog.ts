@@ -22,6 +22,13 @@ export type IndexItem = {
    * información que te debe demostrar, no relleno».
    */
   hidden?: boolean;
+  /**
+   * Pantalla oculta que se llega desde otra del menú: mientras está abierta, el menú marca a esa pantalla
+   * visible en lugar de dejar la sección encendida sin ningún hijo activo.
+   */
+  parent?: string;
+  /** No va como pestaña del teléfono: ya es un botón de la pantalla (p. ej. «Crear evento» en Eventos). */
+  notTab?: boolean;
 };
 
 export type IndexGroup = {
@@ -46,7 +53,14 @@ export const SECTIONS: IndexSection[] = [
       { id: 'tablero', label: 'Tablero', href: '/dashboard', caps: ['dashboard.view'] },
       { id: 'lo-tuyo', label: 'Lo tuyo', href: '/lo-tuyo', caps: ['dashboard.view'] },
       { id: 'analitica', label: 'Analítica', href: '/analytics', caps: ['analytics.view'] },
-      { id: 'ia', label: 'Asistente e IA', href: '/ai', caps: ['analytics.view'], hidden: true },
+      {
+        id: 'ia',
+        label: 'Asistente e IA',
+        href: '/ai',
+        caps: ['analytics.view'],
+        hidden: true,
+        parent: 'tablero',
+      },
       { id: 'calendario', label: 'Calendario', href: '/calendar', caps: ['events.view'] },
     ],
   },
@@ -56,13 +70,20 @@ export const SECTIONS: IndexSection[] = [
     icon: 'events',
     items: [
       { id: 'lista', label: 'Todos los eventos', href: '/events', caps: ['events.view'] },
-      { id: 'nuevo', label: 'Crear evento', href: '/events/new', caps: ['events.manage'] },
+      {
+        id: 'nuevo',
+        label: 'Crear evento',
+        href: '/events/new',
+        caps: ['events.manage'],
+        notTab: true,
+      },
       {
         id: 'series',
         label: 'Series y residencias',
         href: '/events/series',
         caps: ['events.view'],
         hidden: true,
+        parent: 'lista',
       },
       { id: 'artistas', label: 'Artistas', href: '/artistas', caps: ['artists.view'] },
       {
@@ -71,6 +92,7 @@ export const SECTIONS: IndexSection[] = [
         href: '/inventory',
         caps: ['inventory.monitor'],
         hidden: true,
+        parent: 'lista',
       },
       {
         id: 'reservaciones',
@@ -78,8 +100,16 @@ export const SECTIONS: IndexSection[] = [
         href: '/reservations',
         caps: ['inventory.operate'],
         hidden: true,
+        parent: 'lista',
       },
-      { id: 'precios', label: 'Precios', href: '/pricing', caps: ['events.view'], hidden: true },
+      {
+        id: 'precios',
+        label: 'Precios',
+        href: '/pricing',
+        caps: ['events.view'],
+        hidden: true,
+        parent: 'lista',
+      },
     ],
   },
   {
@@ -108,16 +138,18 @@ export const SECTIONS: IndexSection[] = [
   },
   {
     id: 'ordenes',
-    label: 'Clientes',
+    // Órdenes es la pantalla más usada: va primera y da nombre al módulo («Ventas»), no «Clientes».
+    label: 'Ventas y clientes',
     icon: 'orders',
     items: [
-      { id: 'ordenes', label: 'Órdenes', href: '/orders', caps: ['orders.view'], hidden: true },
+      { id: 'ordenes', label: 'Órdenes', href: '/orders', caps: ['orders.view'] },
       {
         id: 'por-reembolsar',
         label: 'Por reembolsar',
         href: '/orders/refunds',
         caps: ['orders.refund'],
         hidden: true,
+        parent: 'ordenes',
       },
       { id: 'crm', label: 'Clientes', href: '/crm', caps: ['marketing.manage'] },
       { id: 'salas', label: 'Salas y accesos', href: '/clientes', caps: ['org.manage'] },
@@ -128,6 +160,7 @@ export const SECTIONS: IndexSection[] = [
         href: '/resale/payouts',
         caps: ['finance.view'],
         hidden: true,
+        parent: 'reventa',
       },
       { id: 'membresias', label: 'Membresías', href: '/memberships', caps: ['marketing.manage'] },
       { id: 'abonos', label: 'Abonos', href: '/season', caps: ['marketing.manage'] },
@@ -239,6 +272,12 @@ export const SECTIONS: IndexSection[] = [
       // de plataforma para clientes: organización activa, marca, llaves de API, plan y módulos y la bitácora
       // suelta. Las páginas siguen existiendo por si se necesitan; los promotores se dan de alta en cada evento.
       { id: 'equipo', label: 'Equipo', href: '/staff', caps: ['org.manage'] },
+      {
+        id: 'organizacion',
+        label: 'Organización',
+        href: '/settings/organization',
+        caps: ['org.manage'],
+      },
       {
         id: 'integraciones',
         label: 'Integraciones',
@@ -388,6 +427,17 @@ export function activeIndexId(pathname: string, section: string | null): string 
     return 'mapa';
   }
   return null;
+}
+
+/**
+ * Entrada del menú que se pinta como activa: la de la ruta, o, si esa pantalla está oculta del menú, la pantalla
+ * visible de la que cuelga (`parent`). Sin padre queda la oculta: la sección se enciende y ningún hijo.
+ */
+export function visibleActiveId(pathname: string, section: string | null): string | null {
+  const id = activeIndexId(pathname, section);
+  if (!id || eventIdFromPath(pathname)) return id;
+  const item = SECTIONS.flatMap((group) => group.items).find((entry) => entry.id === id);
+  return item?.hidden && item.parent ? item.parent : id;
 }
 
 /** Sección de la organización que contiene la ruta actual. */

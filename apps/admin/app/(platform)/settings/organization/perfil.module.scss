@@ -1,0 +1,100 @@
+// Organización: formulario angosto (se lee de arriba abajo, no en un ancho de 1,000 px), campos en dos columnas donde
+// son cortos, secciones con aire propio y avisos en ámbar cuando algo falta o está pendiente.
+
+.page {
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Cada sección: 32 px de aire arriba y 12 px entre su título y su tarjeta.
+.block {
+  margin-top: 32px;
+}
+
+.blockTitle {
+  margin: 0 0 12px;
+}
+
+.pill {
+  display: inline-flex;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.pillOk {
+  background: var(--ok-wash);
+}
+
+.pillWarn {
+  background: var(--warn-wash);
+}
+
+.pillDanger {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+}
+
+// Aviso ámbar: falta algo que frena el dinero (la cuenta donde se depositan las liquidaciones).
+.callout {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 16px;
+  background: var(--warn-wash);
+}
+
+.calloutIcon {
+  flex: none;
+  color: var(--warn);
+}
+
+.calloutText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.calloutTitle {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.calloutBody {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+  .callout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .calloutIcon {
+    align-self: flex-start;
+  }
+}

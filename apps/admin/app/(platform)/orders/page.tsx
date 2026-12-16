@@ -255,8 +255,9 @@ function OrdersList({
         <button type="button" className={styles.kpi} onClick={() => setStatus('PENDING_REFUND')}>
           <span className={styles.kpiLabel}>Requieren acción</span>
           <span
-            className={styles.kpiValue}
-            style={attention.length > 0 ? { color: 'var(--danger)' } : undefined}
+            className={
+              attention.length > 0 ? `${styles.kpiValue} ${styles.kpiDanger}` : styles.kpiValue
+            }
           >
             {formatCount(attention.length)}
           </span>

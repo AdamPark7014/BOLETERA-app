@@ -118,6 +118,8 @@ export type Report = {
   truncated: boolean;
   note: string | null;
   generatedAt: string | null;
+  /** Órdenes de cortesía ($0.00) que el API marca «sin pago»: no hay nada que cobrar, así que no son diferencias. */
+  courtesyOrders: number;
 };
 
 export function reportKey(days: number, eventId: string | null): string {
@@ -149,6 +151,7 @@ export function readReport(raw: unknown, key: string): Report | null {
     });
   }
   const mismatches: Mismatch[] = [];
+  const courtesyByCurrency = new Map<string, number>();
   for (const item of Array.isArray(body.mismatches) ? body.mismatches : []) {
     const row = asRecord(item);
     const orderId = readString(row.orderId);
@@ -163,13 +166,19 @@ export function readReport(raw: unknown, key: string): Report | null {
         : settledCurrency && settledCurrency !== expectedCurrency
           ? 'moneda'
           : 'monto';
+    const expectedAmount = readNumber(row.expected) ?? 0;
+    // Una orden de cortesía ($0.00) no tiene cobro que esperar: «sin pago registrado» no es una diferencia.
+    if (kind === 'sin_pago' && Math.round(expectedAmount * 100) === 0) {
+      courtesyByCurrency.set(expectedCurrency, (courtesyByCurrency.get(expectedCurrency) ?? 0) + 1);
+      continue;
+    }
     mismatches.push({
       orderId,
       publicId: readString(row.publicId) ?? orderId,
       status: readString(row.status) ?? '',
       kind,
       reason: readString(row.reason) ?? '',
-      expected: readNumber(row.expected) ?? 0,
+      expected: expectedAmount,
       settled,
       difference: readNumber(row.difference),
       expectedCurrency,
@@ -177,14 +186,23 @@ export function readReport(raw: unknown, key: string): Report | null {
       createdAt: readString(row.createdAt),
     });
   }
+  // Los conteos del API incluyen esas cortesías: se descuentan para que el cuadre y la tabla digan lo mismo.
+  const cleanBuckets = buckets.map((bucket) => ({
+    ...bucket,
+    ordersWithoutPayment: Math.max(
+      bucket.ordersWithoutPayment - (courtesyByCurrency.get(bucket.currency) ?? 0),
+      0
+    ),
+  }));
   return {
     key,
-    buckets,
+    buckets: cleanBuckets,
     mismatches,
     mismatchesTruncated: body.mismatchesTruncated === true,
     truncated: body.truncated === true,
     note: readString(body.note),
     generatedAt: readString(body.generatedAt),
+    courtesyOrders: [...courtesyByCurrency.values()].reduce((sum, n) => sum + n, 0),
   };
 }
 
@@ -207,9 +225,26 @@ export function totalMismatches(report: Report): number {
 export type TabId = 'diferencias' | 'incidencias' | 'reembolsos';
 export type FilterId = string;
 
+/**
+ * Las filas con el mismo motivo se agrupan bajo un encabezado («16 órdenes cobradas sin pago registrado ·
+ * $36,380.00»): el motivo se dice una vez y cada fila queda en folio, cifras y fecha.
+ */
+export type RowGroup = {
+  /** Motivo (más la moneda en la que se suma): una fila entra al grupo que tenga su misma clave. */
+  key: string;
+  /** Encabezado en singular y plural, sin el número: «orden cobrada sin pago registrado». */
+  one: string;
+  many: string;
+  /** Cifra que se suma en el encabezado; `null` si sumar no dice nada (monedas distintas, sin importe). */
+  total: 'expected' | 'difference' | 'refund' | null;
+  /** Lo que aclara la suma: «de diferencia». */
+  totalNote?: string;
+};
+
 export type ReviewRow = {
   key: string;
   kind: 'mismatch' | 'incident' | 'refund';
+  group: RowGroup;
   /** Valor contra el que filtran los chips de la tabla. */
   filter: FilterId;
   folio: string;
@@ -243,10 +278,80 @@ export type ReviewRow = {
   };
 };
 
+export type RowCluster = {
+  group: RowGroup;
+  rows: ReviewRow[];
+  /** «16 órdenes cobradas sin pago registrado». */
+  headline: string;
+  /** Suma con su moneda («$36,380.00», «−$40.00 de diferencia»); `null` si no hay cifra que sumar. */
+  total: string | null;
+};
+
+function clusterTotal(group: RowGroup, rows: ReviewRow[]): string | null {
+  if (!group.total) return null;
+  let cents = 0;
+  let seen = 0;
+  for (const row of rows) {
+    const value =
+      group.total === 'expected'
+        ? row.expected
+        : group.total === 'difference'
+          ? row.difference
+          : (row.refund?.amount ?? null);
+    if (value == null || !Number.isFinite(value)) continue;
+    cents += Math.round(value * 100);
+    seen += 1;
+  }
+  if (seen === 0) return null;
+  const currency = rows[0]?.currency ?? 'MXN';
+  const amount = cents / 100;
+  const text =
+    group.total === 'difference' ? signedMoney(amount, currency) : money(amount, currency);
+  return group.totalNote ? `${text} ${group.totalNote}` : text;
+}
+
+/** Junta las filas por motivo, en el orden en que aparece cada uno. */
+export function clusterRows(rows: ReviewRow[]): RowCluster[] {
+  const byKey = new Map<string, ReviewRow[]>();
+  for (const row of rows) {
+    const list = byKey.get(row.group.key);
+    if (list) list.push(row);
+    else byKey.set(row.group.key, [row]);
+  }
+  return [...byKey.values()].map((list) => {
+    const group = list[0]!.group;
+    return {
+      group,
+      rows: list,
+      headline: plural(list.length, group.one, group.many),
+      total: clusterTotal(group, list),
+    };
+  });
+}
+
 const MISMATCH_TITLE: Record<MismatchKind, string> = {
   sin_pago: 'Orden cobrada sin pago registrado',
   moneda: 'Moneda del cobro distinta a la de la orden',
   monto: 'Monto cobrado distinto al de la orden',
+};
+
+const MISMATCH_GROUP: Record<MismatchKind, Omit<RowGroup, 'key'>> = {
+  sin_pago: {
+    one: 'orden cobrada sin pago registrado',
+    many: 'órdenes cobradas sin pago registrado',
+    total: 'expected',
+  },
+  moneda: {
+    one: 'orden con moneda de cobro distinta',
+    many: 'órdenes con moneda de cobro distinta',
+    total: null,
+  },
+  monto: {
+    one: 'orden con monto cobrado distinto',
+    many: 'órdenes con monto cobrado distinto',
+    total: 'difference',
+    totalNote: 'de diferencia',
+  },
 };
 
 export function mismatchRow(item: Mismatch): ReviewRow {
@@ -279,6 +384,7 @@ export function mismatchRow(item: Mismatch): ReviewRow {
   return {
     key: `m-${item.orderId}`,
     kind: 'mismatch',
+    group: { key: `m-${kind}-${item.expectedCurrency}`, ...MISMATCH_GROUP[kind] },
     filter: kind === 'sin_pago' ? 'sin_pago' : 'distinto',
     folio: item.publicId,
     orderId: item.orderId,
@@ -353,8 +459,10 @@ export function incidentRow(item: Incident): ReviewRow {
   let title: string;
   let detail: string | null;
   let nextStep: string;
+  let group: Omit<RowGroup, 'key'>;
   if (item.action === 'payment.settlement_mismatch') {
     const byCurrency = /^moneda/i.test(rawReason);
+    group = byCurrency ? MISMATCH_GROUP.moneda : MISMATCH_GROUP.monto;
     title = byCurrency
       ? 'Moneda del cobro distinta a la de la orden'
       : 'Monto cobrado distinto al de la orden';
@@ -374,6 +482,11 @@ export function incidentRow(item: Incident): ReviewRow {
       : 'Abre la orden y devuelve el cobro; luego márcalo como hecho en «Reembolsos por completar».';
   } else if (item.action === 'payment.late_settlement') {
     title = 'Pago tardío: la reserva ya había vencido';
+    group = {
+      one: 'pago tardío con la reserva vencida',
+      many: 'pagos tardíos con la reserva vencida',
+      total: 'expected',
+    };
     const expectedHolds = readNumber(meta.expectedHolds);
     const activeHolds = readNumber(meta.activeHolds);
     const lost =
@@ -388,6 +501,11 @@ export function incidentRow(item: Incident): ReviewRow {
       'Abre la orden y devuelve el cobro; luego márcalo como hecho en «Reembolsos por completar».';
   } else if (item.action === 'order.insufficient_inventory') {
     title = 'Pagó, pero ya no había boletos';
+    group = {
+      one: 'orden pagada sin boletos disponibles',
+      many: 'órdenes pagadas sin boletos disponibles',
+      total: 'expected',
+    };
     const asked = readNumber(meta.requestedQuantity);
     const issued = readNumber(meta.issuedQuantity);
     detail =
@@ -397,6 +515,7 @@ export function incidentRow(item: Incident): ReviewRow {
       'Abre la orden y devuelve el cobro; luego márcalo como hecho en «Reembolsos por completar».';
   } else {
     title = item.action;
+    group = { one: 'incidencia', many: 'incidencias', total: null };
     detail = message;
     nextStep = 'Abre la orden y revisa qué pasó.';
   }
@@ -404,6 +523,7 @@ export function incidentRow(item: Incident): ReviewRow {
   return {
     key: `i-${item.id}`,
     kind: 'incident',
+    group: { key: `i-${item.action}-${title}-${currency}`, ...group },
     filter: item.action,
     folio,
     orderId: isOrder ? item.entityId : null,
@@ -438,14 +558,21 @@ export function readPendingRefunds(raw: unknown): { rows: ReviewRow[]; hasMore: 
     const hours = readNumber(row.pendingForHours);
     const reason = readString(row.reason) ?? '';
     const eventTitle = readString(asRecord(order.event).title);
+    const reasonText = refundReasonLabel(reason) || 'Reembolso pendiente';
     rows.push({
       key: `r-${id}`,
       kind: 'refund',
+      group: {
+        key: `r-${reason}-${currency}`,
+        one: `reembolso: ${reasonText.toLowerCase()}`,
+        many: `reembolsos: ${reasonText.toLowerCase()}`,
+        total: 'refund',
+      },
       filter: hours != null && hours >= URGENT_HOURS ? 'urgente' : 'reciente',
       folio: readString(order.publicId) ?? id,
       orderId: readString(order.id),
       orderStatus: readString(order.status),
-      title: refundReasonLabel(reason) || 'Reembolso pendiente',
+      title: reasonText,
       detail: eventTitle,
       nextStep:
         'Devuelve el dinero en el portal de Banorte y marca aquí el reembolso como hecho, con su referencia.',

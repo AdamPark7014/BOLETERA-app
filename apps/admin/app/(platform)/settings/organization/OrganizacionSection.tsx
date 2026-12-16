@@ -1,6 +1,7 @@
 'use client';
 
 import { NoAccess } from '@/app/(platform)/events/_ticket/NoAccess';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Field, TicketButton } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
@@ -8,6 +9,7 @@ import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
 import styles from '../../events/_ticket/frame.module.scss';
 import { asRecord, readString, yesNo } from '../../events/_ticket/read';
+import perfil from './perfil.module.scss';
 
 const ORG_TYPE: Record<string, string> = {
   PROMOTER: 'Promotor',
@@ -154,31 +156,86 @@ function currencyName(value: string | null): string {
   return value;
 }
 
+type Tone = 'ok' | 'warn' | 'danger';
+
+type InfoItem = { label: string; value: string; mono?: boolean; tone?: Tone };
+
+const TONE_CLASS: Record<Tone, string> = {
+  ok: `${styles.chipOk} ${perfil.pill} ${perfil.pillOk}`,
+  warn: `${styles.chipWarn} ${perfil.pill} ${perfil.pillWarn}`,
+  danger: `${styles.chipDanger} ${perfil.pill} ${perfil.pillDanger}`,
+};
+
+/** Estado de una revisión: «Pendiente» en ámbar, «Verificado» en verde, «Rechazado» en rojo. */
+function checkTone(value: string | null): Tone | undefined {
+  if (value === 'VERIFIED') return 'ok';
+  if (value === 'REJECTED') return 'danger';
+  if (value) return 'warn';
+  return undefined;
+}
+
 /** Lista de datos de solo lectura: etiqueta a la izquierda, valor a la derecha. */
-function InfoList({
-  title,
-  items,
-}: {
-  title?: string;
-  items: { label: string; value: string; mono?: boolean }[];
-}) {
+function InfoList({ title, items }: { title?: string; items: InfoItem[] }) {
   return (
-    <div>
-      {title ? <h2 className={styles.panelTitle}>{title}</h2> : null}
+    <div className={title ? perfil.block : undefined}>
+      {title ? <h2 className={`${styles.panelTitle} ${perfil.blockTitle}`}>{title}</h2> : null}
       <ul className={styles.rows}>
         {items.map((item) => (
           <li key={item.label} className={styles.row}>
             <p className={styles.rowTitle}>{item.label}</p>
             <span />
-            <p
-              className={styles.tertiary}
-              style={item.mono ? { fontVariantNumeric: 'tabular-nums' } : undefined}
-            >
-              {item.value}
-            </p>
+            {item.tone ? (
+              <span className={TONE_CLASS[item.tone]}>{item.value}</span>
+            ) : (
+              <p
+                className={styles.tertiary}
+                style={item.mono ? { fontVariantNumeric: 'tabular-nums' } : undefined}
+              >
+                {item.value}
+              </p>
+            )}
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Sin cuenta de depósito no hay a dónde mandar las liquidaciones: se avisa en ámbar, con la salida a mano. */
+function DepositCallout({ canConfigure }: { canConfigure: boolean }) {
+  return (
+    <div className={`${perfil.block}`}>
+      <h2 className={`${styles.panelTitle} ${perfil.blockTitle}`}>Cuenta de depósito</h2>
+      <div className={perfil.callout} role="note">
+        <svg
+          className={perfil.calloutIcon}
+          aria-hidden="true"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 3l9.5 17h-19z" />
+          <path d="M12 10v5M12 17.8v.2" />
+        </svg>
+        <div className={perfil.calloutText}>
+          <p className={perfil.calloutTitle}>Falta la cuenta para liquidaciones</p>
+          <p className={perfil.calloutBody}>
+            {canConfigure
+              ? 'Sin ella no se pueden depositar las liquidaciones de tus eventos.'
+              : 'Sin ella no se pueden depositar las liquidaciones. Pídele a quien administra los pagos que la configure.'}
+          </p>
+        </div>
+        {canConfigure ? (
+          <Link href="/settings/payments" className={styles.ghostButton}>
+            Configurar cuenta
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -308,7 +365,7 @@ export function OrganizacionBody() {
   }
 
   const ubicacion = [org.address, org.city, org.state, org.postalCode].filter(Boolean).join(', ');
-  const datos: { label: string; value: string; mono?: boolean }[] = [
+  const datos: InfoItem[] = [
     { label: 'Dirección del sitio', value: text(org.slug), mono: true },
     { label: 'Tipo', value: word(ORG_TYPE, org.type) },
     { label: 'País', value: countryName(org.country) },
@@ -317,42 +374,46 @@ export function OrganizacionBody() {
     { label: 'Domicilio', value: ubicacion || '—' },
     { label: 'RFC', value: text(org.taxId) },
   ];
-  const deposito: { label: string; value: string; mono?: boolean }[] = [
+  const sinCuenta = !org.bankAccountName && !org.bankCode && !org.bankAccountNumber;
+  const deposito: InfoItem[] = [
     { label: 'Titular', value: text(org.bankAccountName) },
     { label: 'Banco', value: text(org.bankCode) },
     { label: 'Cuenta', value: maskAccount(org.bankAccountNumber), mono: true },
   ];
-  const verificacion: { label: string; value: string }[] = [
-    { label: 'Organización verificada', value: yesNo(org.verified) },
-    { label: 'Identidad', value: word(CHECK, org.kycStatus) },
-    { label: 'Prevención de lavado', value: word(CHECK, org.amlStatus) },
+  const verificacion: InfoItem[] = [
+    {
+      label: 'Organización verificada',
+      value: yesNo(org.verified),
+      tone: org.verified ? 'ok' : 'warn',
+    },
+    { label: 'Identidad', value: word(CHECK, org.kycStatus), tone: checkTone(org.kycStatus) },
+    {
+      label: 'Prevención de lavado',
+      value: word(CHECK, org.amlStatus),
+      tone: checkTone(org.amlStatus),
+    },
   ];
 
   return (
-    <section>
+    <section className={perfil.page}>
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>Organización</h1>
       </header>
-      <div className={styles.stack}>
+      <div>
         {canSave ? (
-          <div className={styles.stack}>
+          <div className={perfil.form}>
             <Field
+              className={perfil.full}
               label="Nombre"
               autoComplete="organization"
               value={draft.name}
               onChange={(event) => setField('name', event.target.value)}
             />
             <Field
+              className={perfil.full}
               label="Descripción"
               value={draft.description}
               onChange={(event) => setField('description', event.target.value)}
-            />
-            <Field
-              label="Sitio web"
-              type="url"
-              autoComplete="url"
-              value={draft.website}
-              onChange={(event) => setField('website', event.target.value)}
             />
             <Field
               label="Correo de contacto"
@@ -368,6 +429,14 @@ export function OrganizacionBody() {
               value={draft.phone}
               onChange={(event) => setField('phone', event.target.value)}
             />
+            <Field
+              className={perfil.full}
+              label="Sitio web"
+              type="url"
+              autoComplete="url"
+              value={draft.website}
+              onChange={(event) => setField('website', event.target.value)}
+            />
           </div>
         ) : (
           <InfoList
@@ -381,7 +450,11 @@ export function OrganizacionBody() {
           />
         )}
         <InfoList title="Datos de la cuenta" items={datos} />
-        <InfoList title="Cuenta de depósito" items={deposito} />
+        {sinCuenta ? (
+          <DepositCallout canConfigure={hasCapability(role, 'settings.payments')} />
+        ) : (
+          <InfoList title="Cuenta de depósito" items={deposito} />
+        )}
         <InfoList title="Verificación" items={verificacion} />
       </div>
       {actionError ? (
@@ -392,7 +465,7 @@ export function OrganizacionBody() {
       {canSave ? (
         <div className={styles.saveBar}>
           <p className={styles.quiet} aria-live="polite">
-            {dirty ? 'Sin guardar' : (notice ?? '')}
+            {dirty ? 'Sin guardar' : (notice ?? 'Cambia un dato para guardar')}
           </p>
           <TicketButton disabled={!dirty || saving} onClick={() => void save()}>
             Guardar cambios

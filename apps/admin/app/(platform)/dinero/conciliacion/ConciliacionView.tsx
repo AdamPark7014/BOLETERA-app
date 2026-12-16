@@ -16,7 +16,6 @@ import {
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { NoAccess } from '../../events/_ticket/NoAccess';
 import frame from '../../events/_ticket/frame.module.scss';
-import { MoneyTabs } from '../_ticket/MoneyTabs';
 import { CuadreCard, type CuadreFocus } from './CuadreCard';
 import { DetailPanel } from './DetailPanel';
 import { ReviewSection, type Pane } from './ReviewSection';
@@ -41,14 +40,10 @@ import {
 } from './data';
 import styles from './conciliacion.module.scss';
 
-/** MoneyTabs aún no lista «Conciliación» en su tipo; el cast se quita cuando la pestaña exista ahí. */
-const CURRENT_TAB = 'conciliacion' as const;
-
 export function ConciliacionView() {
   return (
     <Suspense fallback={null}>
       <AdminFrame>
-        <MoneyTabs current={CURRENT_TAB} />
         <Body />
       </AdminFrame>
     </Suspense>
@@ -222,15 +217,12 @@ function Body() {
       refreshing: incidents.loading && incidentPhase === 'ready',
       error: incidents.error,
       reload: incidents.reload,
-      note:
-        [
-          incidents.data?.hasMore
-            ? `Se muestran las ${incidentRows.length} más recientes; acota el periodo para ver el resto.`
-            : null,
-          eventId ? 'Las incidencias no se filtran por evento: son de toda la organización.' : null,
-        ]
-          .filter(Boolean)
-          .join(' ') || null,
+      intro: eventId
+        ? 'Las incidencias no se filtran por evento: son de toda la organización.'
+        : null,
+      note: incidents.data?.hasMore
+        ? `Se muestran las ${incidentRows.length} más recientes; acota el periodo para ver el resto.`
+        : null,
       emptyText: 'Sin incidencias en este periodo.',
     },
     ...(canRefund
@@ -238,7 +230,6 @@ function Body() {
           {
             id: 'reembolsos' as const,
             label: 'Reembolsos por completar',
-            shortLabel: 'Reembolsos',
             phase: refundPhase,
             rows: refundRows,
             count: refundTotal,
@@ -246,9 +237,10 @@ function Body() {
             refreshing: refunds.loading && refundPhase === 'ready',
             error: refunds.error,
             reload: refunds.reload,
+            intro: 'Son todos los pendientes, sin importar el periodo.',
             note: refunds.data?.hasMore
               ? `Se muestran los ${refundRows.length} más antiguos; completa algunos para ver el resto.`
-              : 'Son todos los pendientes, sin importar el periodo.',
+              : null,
             emptyText: 'No hay reembolsos por completar.',
           },
         ]

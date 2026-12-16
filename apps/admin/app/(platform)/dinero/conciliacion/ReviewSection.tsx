@@ -10,9 +10,8 @@ import styles from './conciliacion.module.scss';
 
 export type Pane = {
   id: TabId;
+  /** Un solo nombre en escritorio y en teléfono. */
   label: string;
-  /** Nombre corto para el teléfono, donde tres pestañas no caben con el nombre largo. */
-  shortLabel?: string;
   phase: 'loading' | 'error' | 'ready';
   /** Filas que se pueden pintar (ya sin filtrar). */
   rows: ReviewRow[];
@@ -24,7 +23,9 @@ export type Pane = {
   refreshing: boolean;
   error: unknown;
   reload: () => void;
-  /** Aviso sobre lo que la tabla no incluye. */
+  /** Qué incluye la pestaña (periodo, alcance). Va arriba, antes de la lista. */
+  intro?: string | null;
+  /** Aviso sobre lo que la tabla no incluye (p. ej. «se muestran las primeras N»). Va al final de la lista. */
   note: string | null;
   emptyText: string;
 };
@@ -109,14 +110,7 @@ export function ReviewSection({
               className={styles.tab}
               onClick={() => onTab(item.id)}
             >
-              {item.shortLabel ? (
-                <>
-                  <span className={styles.labelFull}>{item.label}</span>
-                  <span className={styles.labelShort}>{item.shortLabel}</span>
-                </>
-              ) : (
-                item.label
-              )}
+              {item.label}
               {item.count != null ? (
                 <span className={styles.tabCount} data-alert={item.count > 0 || undefined}>
                   {item.count.toLocaleString('es-MX')}
@@ -150,6 +144,7 @@ export function ReviewSection({
           />
         ) : (
           <>
+            {pane.intro ? <p className={styles.intro}>{pane.intro}</p> : null}
             {showChips ? (
               <div className={styles.chips} role="group" aria-label="Filtrar">
                 <button
@@ -186,7 +181,23 @@ export function ReviewSection({
             ) : null}
 
             {pane.rows.length === 0 ? (
-              <p className={styles.emptyLine}>{pane.emptyText}</p>
+              <div className={styles.allOk} role="status">
+                <span className={styles.allOkIcon} aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M5 12.5l4.5 4.5L19 7.5"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+                <div className={styles.allOkText}>
+                  <p className={styles.allOkTitle}>Todo cuadra</p>
+                  <p className={styles.allOkBody}>{pane.emptyText}</p>
+                </div>
+              </div>
             ) : visible.length === 0 ? (
               <TicketState
                 kind="empty"

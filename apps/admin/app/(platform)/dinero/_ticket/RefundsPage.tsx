@@ -7,7 +7,6 @@ import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
-import { MoneyTabs } from './MoneyTabs';
 import { Param, Stepper } from '../../events/_ticket/controls';
 import styles from '../../events/_ticket/frame.module.scss';
 import { formatCount } from '../../events/_ticket/read';
@@ -29,7 +28,6 @@ export function RefundsPage() {
   return (
     <Suspense fallback={null}>
       <AdminFrame>
-        <MoneyTabs current="reembolsos" />
         <RefundsBody />
       </AdminFrame>
     </Suspense>
@@ -136,7 +134,7 @@ function RefundsBody() {
           <p className={styles.quiet}>No hay devoluciones registradas.</p>
         ) : (
           <div className={styles.tableWrap} data-scroll-x style={{ border: 0, maxHeight: 'none' }}>
-            <table className={styles.table}>
+            <table className={`${styles.table} ${styles.denseTable}`}>
               <thead>
                 <tr>
                   <th scope="col">Orden</th>
@@ -431,7 +429,7 @@ function RefundCards({
         </span>
       </td>
       <td className={styles.num}>
-        <strong style={{ color: 'var(--money-out)' }}>{formatTicketAmount(-refund.amount)}</strong>
+        <strong className={styles.out}>{formatTicketAmount(-refund.amount)}</strong>
       </td>
       <td className={styles.num}>
         {pending && canRefund ? (

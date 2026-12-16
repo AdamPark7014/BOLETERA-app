@@ -51,9 +51,11 @@
   gap: 4px;
   min-height: 0;
   margin: 0 -8px;
-  padding: 0 8px 8px;
+  padding: 0 8px 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* La entrada activa que se acerca con scrollIntoView queda a 16 px del borde, no pegada a la línea del usuario. */
+  scroll-padding-block: 16px;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong, #34343a) transparent;
 }
@@ -135,9 +137,10 @@
 }
 
 .navCurrent {
-  background: var(--elevated);
+  /* Módulo abierto: negritas y texto blanco, sin fondo. El fondo es de la pantalla activa (.subCurrent). */
+  background: transparent;
   color: var(--text);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .dot {
@@ -152,10 +155,6 @@
   display: inline-flex;
   flex: none;
   color: #6a6a70;
-}
-
-.navCurrent .navIcon {
-  color: var(--gold);
 }
 
 /* Cada módulo con su color, para ubicarlo de un vistazo (regla de Adam: nada de íconos en gris, 04-12-2026). */
@@ -181,10 +180,6 @@
   color: #b39be3;
 }
 
-.navCurrent .dot {
-  background: var(--gold);
-}
-
 .subList {
   margin: 4px 0 8px 15px;
   padding-left: 12px;
@@ -193,8 +188,10 @@
 
 .subLink,
 .subCurrent {
+  position: relative;
   display: flex;
   align-items: center;
+  gap: 12px;
   min-height: 34px;
   padding: 0 12px;
   border-radius: 8px;
@@ -208,10 +205,20 @@
   background: var(--card);
 }
 
+/* Pantalla activa: fondo lleno y una barra dorada de 2 px a la izquierda. Es lo único con fondo en el menú. */
 .subCurrent {
-  color: var(--gold-soft);
+  color: var(--text);
   font-weight: 600;
-  background: var(--gold-wash);
+  background: var(--elevated);
+}
+
+.subCurrent::before {
+  content: '';
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--gold);
 }
 
 /* Pantalla táctil (tablet o teléfono): renglones de 44 px y 8 px entre ellos para no tocar el de al lado
@@ -548,8 +555,27 @@
 }
 
 .out {
-  color: var(--money-out);
+  /* El rojo del sistema da 4.45:1 sobre la tarjeta en letra de 14 px; aclarado pasa de 4.5:1 (igual que chipDanger). */
+  color: color-mix(in srgb, var(--money-out) 80%, #fff);
   font-variant-numeric: tabular-nums;
+}
+
+/* Cifra que pide atención dentro de una tarjeta de resumen («Requieren acción: 1»): rojo aclarado, AA sobre la tarjeta. */
+.kpiDanger {
+  color: color-mix(in srgb, var(--danger) 80%, #fff);
+}
+
+/* «Detalle» plegable dentro de una celda: al tacto mide 44 px; con ratón se queda compacto. */
+.table summary {
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .table summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 /* Listas: tabla densa dentro de una tarjeta, con encabezado fijo si lo hay. */
@@ -682,6 +708,13 @@ button.row:hover {
 
 .saveBar[data-dirty='false'] {
   position: static;
+}
+
+/* Guardar sin cambios: se lee que está apagado (contorno y texto claro), no un gris sobre gris. */
+.saveBar button:disabled {
+  border: 1px solid var(--line-strong);
+  background: var(--elevated);
+  color: var(--text-secondary);
 }
 
 @media (max-height: 520px) {
@@ -1474,7 +1507,8 @@ button.row:hover {
 }
 
 .saveBar {
-  border-top-color: rgba(255, 255, 255, 0.06);
+  /* La barra de guardar se separa del contenido que pasa debajo con un filete que sí se ve. */
+  border-top-color: var(--line-strong);
 }
 
 .navLink,
@@ -1546,11 +1580,6 @@ button.row:hover {
 .panelLink:hover,
 .panelLinkButton:hover {
   color: var(--text);
-}
-
-.subCurrent {
-  color: var(--text);
-  background: var(--elevated);
 }
 
 .topbar {
@@ -1639,12 +1668,9 @@ button.tabOn {
   color: var(--text);
 }
 
-.navCurrent .navIcon {
-  color: var(--text);
-}
-
-.navCurrent .dot {
-  background: var(--text);
+/* El ícono del módulo conserva su color; el punto del hijo activo va en dorado, como su barra. */
+.subCurrent .dot {
+  background: var(--gold);
 }
 
 .logout:hover,
@@ -1713,11 +1739,6 @@ button.tabOn {
 /* Pasada 5: lo que aún quedaba en dorado fuera de la acción principal. */
 .avatar {
   border: 1px solid var(--line-strong);
-}
-
-.subCurrent {
-  background: var(--elevated);
-  color: var(--text);
 }
 
 .panelLink,
@@ -2130,30 +2151,32 @@ button.tabOn {
   }
 }
 
-/* Pestañas propias de una pantalla que ya repiten las del módulo: en teléfono las pone el marco (.subTabs). */
-.tabsDesktop {
-  @media (max-width: 900px) {
-    display: none;
-  }
-}
-
 .subTabs {
   display: none;
 }
 
 @media (max-width: 900px) {
+  /* Una sola fila que se desliza de lado (no 2 o 3 renglones con una palabra huérfana). La pantalla activa se
+     centra al abrir y el borde cortado del siguiente chip avisa que hay más. */
   .subTabs {
     display: flex;
     gap: 8px;
-    /* Las secciones hermanas se acomodan en renglones: nada se desliza de lado ni queda escondido a la derecha. */
-    flex-wrap: wrap;
-    padding: 12px 16px 0;
+    flex-wrap: nowrap;
+    padding: 12px 16px 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong, #34343a) transparent;
+    -webkit-overflow-scrolling: touch;
   }
 
   .subTab,
   .subTabOn {
     display: inline-flex;
     flex: none;
+    scroll-snap-align: start;
     align-items: center;
     min-height: 44px;
     padding: 0 16px;
@@ -2419,7 +2442,6 @@ button.kpi:focus-visible {
 }
 
 /* La pantalla actual también responde al pasar el mouse. */
-.navCurrent:hover,
 .subCurrent:hover {
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
@@ -2444,6 +2466,43 @@ button.kpi:focus-visible {
 
 .fold > summary:hover {
   background: var(--card);
+}
+
+/* Flecha a la derecha: dice que el bloque se abre, y gira cuando está abierto. */
+.fold > summary {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::after {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: var(--text-secondary);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform 160ms ease;
+}
+
+.fold[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.fold > summary:hover::after {
+  background-color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold > summary::after {
+    transition: none;
+  }
 }
 
 .fold > summary:focus-visible {
@@ -2696,5 +2755,19 @@ button.kpi:focus-visible {
     > :first-child {
       grid-column: 1 / -1;
     }
+  }
+}
+
+/* Tabla de renglones de dos líneas (folio y evento): menos relleno en celdas y en el encabezado para que la fila y el
+   encabezado queden en el rango de 32–48 px del escritorio. Va al final para ganarle a `.table td` y `.table th`. */
+@media (min-width: 641px) {
+  .table.denseTable td {
+    padding-top: 4px;
+    padding-bottom: 3px;
+  }
+
+  .table.denseTable th {
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 }

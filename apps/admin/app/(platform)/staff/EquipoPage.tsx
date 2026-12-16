@@ -282,7 +282,7 @@ function EquipoBody() {
                             </p>
                             <EmailText email={person.email} />
                           </td>
-                          <td style={{ minWidth: 220 }}>
+                          <td className={styles.roleCell}>
                             {canModify(session.role, actorId, person) ? (
                               <SheetSelect
                                 label={`Rol de ${person.firstName} ${person.lastName}`}
@@ -296,18 +296,39 @@ function EquipoBody() {
                                 }}
                               />
                             ) : (
-                              <>
-                                <p className={frame.rowTitle}>{roleName(person.role)}</p>
-                              </>
+                              <span
+                                className={styles.roleFixed}
+                                title={
+                                  actorId === person.id
+                                    ? 'Tu propio rol no se cambia desde aquí'
+                                    : 'Tu rol no alcanza para cambiar este rol'
+                                }
+                              >
+                                {roleName(person.role)}
+                                <svg
+                                  aria-hidden="true"
+                                  width="14"
+                                  height="14"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <rect x="5" y="11" width="14" height="9" rx="2" />
+                                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                                </svg>
+                              </span>
                             )}
                           </td>
                           <td>
                             {dirty ? (
                               <span className={frame.chipGold}>Sin guardar</span>
                             ) : caps.length === 0 ? (
-                              <span className={frame.chip}>No entra al panel</span>
+                              <span className={styles.access}>No entra al panel</span>
                             ) : (
-                              <span className={frame.chipOk}>
+                              <span className={styles.access}>
                                 {caps.length} {caps.length === 1 ? 'permiso' : 'permisos'}
                               </span>
                             )}
@@ -374,7 +395,7 @@ function EquipoBody() {
           <p className={frame.quiet} aria-live="polite">
             {changed.length > 0
               ? `${changed.length} ${changed.length === 1 ? 'cambio' : 'cambios'} sin guardar`
-              : (notice ?? '')}
+              : (notice ?? 'Cambia un rol para guardar')}
           </p>
           <TicketButton disabled={changed.length === 0 || saving} onClick={() => void save()}>
             {saving ? 'Guardando' : 'Guardar cambios'}

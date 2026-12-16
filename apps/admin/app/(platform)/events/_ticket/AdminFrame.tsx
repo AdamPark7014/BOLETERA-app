@@ -25,6 +25,7 @@ import {
   SECTIONS,
   eventItems,
   sectionsForRole,
+  visibleActiveId,
   type IndexItem,
 } from './catalog';
 import { NoAccess } from './NoAccess';
@@ -73,8 +74,12 @@ export function AdminFrame({ children }: { children: ReactNode }) {
   const section = eventId
     ? (sectionParam ?? 'evento')
     : (activeIndexId(pathname, sectionParam) ?? 'lista');
+  // `active` decide el permiso de la pantalla; `marked` es lo que el menú pinta (una pantalla oculta marca a su padre).
   const active = activeIndexId(pathname, sectionParam);
+  const marked = visibleActiveId(pathname, sectionParam);
   const activeSection = activeSectionId(pathname);
+  const navScrollRef = useRef<HTMLDivElement>(null);
+  const subTabsRef = useRef<HTMLElement>(null);
   const sections = useMemo(() => sectionsForRole(role), [role]);
   const ev = useMemo(() => {
     if (!eventId || eventId === missingEventId) return null;
@@ -164,20 +169,33 @@ export function AdminFrame({ children }: { children: ReactNode }) {
     setMenuOpen(false);
   }, [pathname, sectionParam]);
 
+  // El menú es más alto que la pantalla en módulos largos (Contabilidad): la entrada activa siempre a la vista.
+  useEffect(() => {
+    const box = navScrollRef.current;
+    if (!box) return;
+    const current =
+      box.querySelector<HTMLElement>('[aria-current="page"]') ??
+      box.querySelector<HTMLElement>('[aria-current="true"]');
+    current?.scrollIntoView({ block: 'nearest' });
+  }, [pathname, sectionParam, role]);
+
+  // Teléfono: la fila de pantallas del módulo se desplaza de lado; la activa se centra sin mover la página.
+  useEffect(() => {
+    const row = subTabsRef.current;
+    const on = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!row || !on) return;
+    row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
+  }, [pathname, sectionParam, role]);
+
   async function salir() {
     await logoutSession();
     router.replace('/login');
   }
 
+  // Hijo de un módulo o sección del evento: el activo lleva fondo y la barra dorada; el padre solo va en negritas.
   function itemLink(item: IndexItem, sub = false) {
-    const current = item.id === active;
-    const className = sub
-      ? current
-        ? styles.subCurrent
-        : styles.subLink
-      : current
-        ? styles.navCurrent
-        : styles.navLink;
+    const current = item.id === marked;
+    const className = current ? styles.subCurrent : styles.subLink;
     return (
       <li key={item.id}>
         <Link href={item.href} className={className} aria-current={current ? 'page' : undefined}>
@@ -188,7 +206,12 @@ export function AdminFrame({ children }: { children: ReactNode }) {
     );
   }
 
-  const subTabs = eventId ? [] : (sections.find((g) => g.id === activeSection)?.items ?? []);
+  const subTabs = eventId
+    ? []
+    : (sections.find((g) => g.id === activeSection)?.items.filter((item) => !item.notTab) ?? []);
+  const moreOn =
+    menuOpen ||
+    (Boolean(activeSection) && !sections.slice(0, 4).some((g) => g.id === activeSection));
   const email = session.user?.email ?? null;
   const displayName = session.user?.name || email;
   const firstHref = sections[0]?.items[0]?.href ?? null;
@@ -224,7 +247,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
               </button>
             </div>
 
-            <div className={styles.indexScroll} data-scroll-y>
+            <div ref={navScrollRef} className={styles.indexScroll} data-scroll-y>
               {sections.length > 0 ? (
                 <>
                   <p className={styles.groupLabel}>ORGANIZACIÓN</p>
@@ -341,7 +364,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
                   type="search"
                   className={styles.searchInput}
                   aria-label="Buscar en esta pantalla y en el menú"
-                  placeholder="Busca un evento, una pantalla o un dato"
+                  placeholder="Busca un evento o una pantalla"
                   value={query}
                   autoComplete="off"
                   onFocus={() => setSearchOpen(true)}
@@ -389,13 +412,18 @@ export function AdminFrame({ children }: { children: ReactNode }) {
             </header>
             {/* Teléfono: las pantallas del módulo actual quedan a un toque, sin abrir «Más». */}
             {subTabs.length > 1 ? (
-              <nav className={styles.subTabs} aria-label="Pantallas de este módulo">
+              <nav
+                ref={subTabsRef}
+                className={styles.subTabs}
+                aria-label="Pantallas de este módulo"
+                data-scroll-x
+              >
                 {subTabs.map((item) => (
                   <Link
                     key={item.id}
                     href={item.href}
-                    className={item.id === active ? styles.subTabOn : styles.subTab}
-                    aria-current={item.id === active ? 'page' : undefined}
+                    className={item.id === marked ? styles.subTabOn : styles.subTab}
+                    aria-current={item.id === marked ? 'page' : undefined}
                   >
                     {item.label}
                   </Link>
@@ -437,7 +465,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
               })}
               <button
                 type="button"
-                className={menuOpen ? styles.tabItemOn : styles.tabItem}
+                className={moreOn ? styles.tabItemOn : styles.tabItem}
                 aria-expanded={menuOpen}
                 aria-controls="menu-principal"
                 onClick={() => setMenuOpen((open) => !open)}
