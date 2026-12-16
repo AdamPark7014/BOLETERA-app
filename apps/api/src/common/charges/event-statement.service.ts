@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../modules/prisma/prisma.service';
 import { CONCEPT_LABELS } from './charge-defaults';
 import { round2 } from './compute-charges';
-import type { FrozenChargeLine } from './freeze-lines';
+import { promoterCommission, type FrozenChargeLine } from './freeze-lines';
 
 /** Retención para contracargos: 5 % del neto, 90 días después del evento (DICE retiene hasta 5 % por 6 meses). */
 export const RESERVE_RATE = 0.05;
@@ -126,7 +126,6 @@ export class EventStatementService {
       ticketsSold += tickets;
       gross += Number(o.subtotal);
       discounts += Number(o.discountAmount);
-      commission += Number(o.commissionAmount);
       refunds += o.refunds.reduce((acc, r) => acc + Number(r.amount), 0);
       if (o.payment?.status === 'DISPUTE') chargebacks += 1;
       for (const i of o.items) {
@@ -141,6 +140,9 @@ export class EventStatementService {
       const lines = Array.isArray(o.chargeLines)
         ? (o.chargeLines as unknown as FrozenChargeLine[])
         : null;
+      // Con líneas congeladas la comisión es la de esas líneas (los cargos absorbidos van en su propio renglón);
+      // las órdenes de antes del motor guardaron la comisión vieja en commissionAmount.
+      commission += lines ? promoterCommission(lines) : Number(o.commissionAmount);
       if (lines) {
         for (const l of lines) {
           if (l.concept === 'TICKET') continue;

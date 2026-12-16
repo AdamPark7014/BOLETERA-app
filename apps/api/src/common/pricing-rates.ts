@@ -52,6 +52,12 @@ export type OrgPricingRates = {
   taxRate: number;
   serviceFeeSaved: boolean;
   taxSaved: boolean;
+  /**
+   * `Organization.commissionRate`: comisión sobre el boleto que se descuenta al promotor. 0 por omisión desde el
+   * 16-12-2026 (decisión de Adam: el ingreso sale del cargo al comprador). Si una organización la tiene, entra como
+   * regla PROMOTER_COMMISSION de versión 0.
+   */
+  promoterCommissionRate?: number;
   /** Reglas de cobro y datos del evento para la calculadora única. Sin esto se usan los defaults de plataforma. */
   env?: ChargeEnv;
 };
@@ -140,6 +146,7 @@ export function mergeRateSettings(settings: unknown, patch: RatePatch): Record<s
 type RatesInput = Pick<OrgPricingRates, 'serviceFeeRate' | 'taxRate'> & {
   serviceFeeSaved?: boolean;
   taxSaved?: boolean;
+  promoterCommissionRate?: number;
   env?: ChargeEnv;
 };
 
@@ -153,6 +160,7 @@ export function legacyChargeRules(
   organizationId?: string | null
 ): ChargeRuleLike[] {
   if (!rates) return [];
+  const commission = legacyCommissionRule(rates.promoterCommissionRate, organizationId);
   const platformFee = PLATFORM_DEFAULT_RULES.find((r) => r.id === 'default-service-fee')!;
   const saved = rates.serviceFeeSaved ?? true;
   const taxSaved = rates.taxSaved ?? true;
@@ -161,8 +169,9 @@ export function legacyChargeRules(
     !taxSaved &&
     rates.serviceFeeRate === platformFee.percent &&
     rates.taxRate === platformFee.vatRate;
-  if (sameAsDefault) return [];
+  if (sameAsDefault) return commission;
   return [
+    ...commission,
     {
       ...platformFee,
       id: 'legacy-service-fee',
@@ -170,6 +179,24 @@ export function legacyChargeRules(
       organizationId: organizationId ?? null,
       percent: rates.serviceFeeRate,
       vatRate: rates.taxRate,
+      version: 0,
+    },
+  ];
+}
+
+function legacyCommissionRule(
+  rate: number | undefined,
+  organizationId?: string | null
+): ChargeRuleLike[] {
+  if (!rate || !Number.isFinite(rate) || rate <= 0) return [];
+  const platform = PLATFORM_DEFAULT_RULES.find((r) => r.concept === 'PROMOTER_COMMISSION')!;
+  return [
+    {
+      ...platform,
+      id: 'legacy-promoter-commission',
+      scope: organizationId ? 'ORGANIZATION' : 'PLATFORM',
+      organizationId: organizationId ?? null,
+      percent: rate,
       version: 0,
     },
   ];

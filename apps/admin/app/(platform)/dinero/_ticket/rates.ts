@@ -51,7 +51,7 @@ export function readOrgMoney(raw: unknown): OrgMoney | null {
   const row = asRecord(raw);
   if (typeof row.id !== 'string') return null;
   return {
-    commissionRate: readNumber(row.commissionRate) ?? 0.15,
+    commissionRate: readNumber(row.commissionRate) ?? 0,
     resaleCommission: readNumber(row.resaleCommission) ?? 0.08,
     allowResale: typeof row.allowResale === 'boolean' ? row.allowResale : true,
     feesInclusive: row.feesInclusive === true,

@@ -54,7 +54,9 @@ model Organization {
   amlStatus  AMLStatus @default(PENDING) // PENDING, VERIFIED, REJECTED
 
   // Commission & Settings
-  commissionRate   Float   @default(0.15) // 15% default commission (rate, not money)
+  /// Comisión sobre el boleto que se descuenta al promotor. 0 por omisión desde el 16-12-2026 (decisión de Adam:
+  /// el ingreso sale del cargo al comprador). Si se pone, entra al motor como regla PROMOTER_COMMISSION.
+  commissionRate   Float   @default(0)
   feesInclusive    Boolean @default(false) // Fees included in ticket price
   allowResale      Boolean @default(true)
   resaleCommission Float   @default(0.08)

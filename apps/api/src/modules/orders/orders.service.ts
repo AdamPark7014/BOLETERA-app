@@ -40,7 +40,7 @@ import { isWebLikeChannel } from '../../common/sales-channel';
 import { isKnownAffiliateRef, normalizeAffiliateRef } from '../../common/affiliate-ref';
 import { isDeferredMethod, paymentDeadline } from '../../common/payment-window';
 import { resolveInstallments } from '../../common/msi';
-import { freezeChargeLines } from '../../common/charges/freeze-lines';
+import { freezeChargeLines, promoterCharges } from '../../common/charges/freeze-lines';
 import type { ChargeLine } from '../../common/charges/charge-types';
 
 import {
@@ -87,7 +87,6 @@ const BOX_OFFICE_ROLES: UserRole[] = [
 const COMP_ROLES: UserRole[] = [...BOX_OFFICE_ROLES];
 
 /** Comisión de respaldo si la organización no la tiene configurada. */
-const DEFAULT_COMMISSION_RATE = 0.15;
 
 /** Vigencia del enlace de consulta que recibe el comprador invitado. */
 const ACCESS_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -559,7 +558,9 @@ export class OrdersService {
       });
 
     const providerGateway = providerId === 'banorte' ? PaymentGateway.BANORTE : PaymentGateway.CASH;
-    const commissionRate = event.organization?.commissionRate ?? DEFAULT_COMMISSION_RATE;
+    // Lo que Black Ticket le descuenta al promotor sale de las mismas líneas que cobró: la comisión sobre el boleto
+    // (0 % por omisión desde el 16-12-2026, decisión de Adam) y el cargo por servicio cuando el promotor lo absorbe.
+    const commissionAmount = isComp ? 0 : promoterCharges(chargeLines);
     // Un solo reloj para orden, intent y hold: si el intent dura más que la
     // reserva, prometemos un plazo que el inventario no respeta (ver
     // common/payment-window.ts).
@@ -591,7 +592,7 @@ export class OrdersService {
               totalAmount,
               discountAmount,
               promotionId,
-              commissionAmount: isComp ? 0 : subtotal * commissionRate,
+              commissionAmount,
               currency: event.currency,
               channel,
               cashierId,

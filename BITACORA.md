@@ -41,6 +41,21 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - Paridad: Web hecho · API sin cambio en este bloque · Android/iOS no aplica (las apps usan plano 2D nativo; la puerta
   nativa la lleva otra sesión).
 
+## 16-12-2026, 01:25 (México) · claude-code · comisión al promotor en 0 %
+
+- Decisión de Adam (16-12, tarjeta del proyecto): «Bajarla a 0%» a la pregunta «¿Le seguimos cobrando al promotor 15%
+  de comisión además del cargo?». El ingreso de Black Ticket sale solo del cargo al comprador.
+- Qué cambió: la orden ya no guarda `subtotal × commissionRate`; su `commissionAmount` sale de las mismas líneas que
+  se cobraron (regla PROMOTER_COMMISSION, 0 % por omisión, más el cargo absorbido si el promotor lo absorbe: le
+  cuesta lo mismo que habría pagado el comprador). `Organization.commissionRate` por omisión 0 (migración
+  `20261216140000_promoter_commission_zero`, solo el valor por omisión); si una organización lo tiene, entra al motor
+  como regla de versión 0. El estado de cuenta toma la comisión de las líneas congeladas; las órdenes viejas, de lo
+  guardado. Reportes ya no suponen 15 % cuando la tasa es 0.
+- Demo local `blackticket_demo`: migración aplicada, las 3 organizaciones en 0 y mis dos órdenes de prueba en 0. Estado
+  de cuenta de Jazz: venta $380, comisión $0, reserva $19, neto $361. Las órdenes sembradas antes conservan su 15 %
+  histórico. `seed-ci.ts` (de otra sesión, sin commitear) todavía siembra 15 %.
+- Pruebas: 187 de 187 en las suites afectadas (4 nuevas en `promoter-commission.spec.ts`).
+
 ## 16-12-2026, 01:15 (México) · claude-code · motor de conceptos de cobro: un solo cálculo de punta a punta
 
 - Pedido de Adam (16-12): «los conceptos y adecuaciones tienes que generarlos tú con un deep research y una comparativa

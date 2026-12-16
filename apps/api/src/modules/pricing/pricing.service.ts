@@ -15,6 +15,7 @@ import {
   mergeRateSettings,
   priceBreakdown,
   ratesFromSettings,
+  type OrgPricingRates,
   type RatePatch,
 } from '../../common/pricing-rates';
 import { CampaignExecutionService } from '../campaign-execution/campaign-execution.service';
@@ -136,7 +137,7 @@ export class PricingService {
     const [event, offer] = await Promise.all([
       this.prisma.event.findUnique({
         where: { id: ctx.eventId },
-        include: { organization: { select: { settings: true } } },
+        include: { organization: { select: { settings: true, commissionRate: true } } },
       }),
       this.prisma.offer.findUnique({ where: { id: ctx.offerId } }),
     ]);
@@ -229,7 +230,10 @@ export class PricingService {
     // es gravado, sobre el boleto. El canal decide (taquilla sin cargo al comprador).
     const unitAdjusted = basePrice * dynamicMultiplier;
     const adjustedPrice = new Decimal(unitAdjusted);
-    let rates = ratesFromSettings(event.organization.settings);
+    let rates: OrgPricingRates = {
+      ...ratesFromSettings(event.organization.settings),
+      promoterCommissionRate: Number(event.organization.commissionRate ?? 0),
+    };
     if (this.chargeRules) rates = await this.chargeRules.enrich(rates, event);
     const charges = chargesFor(unitAdjusted, rates, {
       offerId: offer.id,

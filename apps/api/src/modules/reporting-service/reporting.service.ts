@@ -193,7 +193,7 @@ export class ReportingService {
       where: { id: organizationId },
     });
 
-    const commissionRate = organization?.commissionRate || 0.15;
+    const commissionRate = organization?.commissionRate ?? 0;
     const commissionAmount = grossRevenue * commissionRate;
     const netRevenue = grossRevenue - commissionAmount;
 

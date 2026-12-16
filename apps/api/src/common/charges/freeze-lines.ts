@@ -54,3 +54,28 @@ export function freezeChargeLines(
   }
   return out;
 }
+
+/**
+ * Lo que se le descuenta al promotor por una orden: la comisión sobre el boleto (PROMOTER_COMMISSION) y los cargos
+ * que absorbió, cada uno con su IVA. Sirve igual para líneas vivas y congeladas.
+ */
+export function promoterCharges(
+  lines: ReadonlyArray<{ concept: string; amount: number; vat: number; absorbed?: boolean }>
+): number {
+  return round2(
+    lines
+      .filter((l) => l.concept === 'PROMOTER_COMMISSION' || l.absorbed)
+      .reduce((acc, l) => acc + l.amount + l.vat, 0)
+  );
+}
+
+/** Solo la comisión sobre el boleto (sin los cargos absorbidos), para el estado de cuenta. */
+export function promoterCommission(
+  lines: ReadonlyArray<{ concept: string; amount: number; vat: number }>
+): number {
+  return round2(
+    lines
+      .filter((l) => l.concept === 'PROMOTER_COMMISSION')
+      .reduce((acc, l) => acc + l.amount + l.vat, 0)
+  );
+}
