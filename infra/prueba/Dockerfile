@@ -7,7 +7,7 @@
 #   docker build -f infra/prueba/Dockerfile -t blackticket-prueba:<commit> .
 # y se manda al servidor con `docker save | ssh docker load` (ver desplegar.sh).
 
-FROM node:22-alpine
+FROM node:22-alpine AS construir
 
 RUN apk add --no-cache openssl && npm install -g pnpm@10.30.3
 
@@ -42,9 +42,26 @@ RUN NEXT_PUBLIC_API_URL=https://${TAQUILLA_HOST}/api/v1 \
     NEXT_PUBLIC_WEB_URL=https://${WEB_HOST} \
     pnpm --filter @boletera/taquilla run build
 
+# Fuera lo que solo sirve para construir: cachés de Next y de turbo, fuentes de las apps
+# nativas y binarios de plataformas que el servidor no usa.
+RUN rm -rf apps/*/.next/cache /root/.cache node_modules/.cache \
+      node_modules/.pnpm/@turbo+* node_modules/.pnpm/jsc-android@* \
+      node_modules/.pnpm/react-native@*/node_modules/react-native/android \
+      node_modules/.pnpm/react-native@*/node_modules/react-native/ReactAndroid \
+      node_modules/.pnpm/react-native@*/node_modules/react-native/sdks
+
+# Imagen final: una sola capa con el resultado, sin las capas intermedias del build
+# (la imagen de una etapa pesaba 3.2 GB por apilar COPY + install + builds).
+FROM node:22-alpine
+RUN apk add --no-cache openssl && npm install -g pnpm@10.30.3
+WORKDIR /app
+COPY --from=construir /app /app
+
 # El portero no depende del monorepo; viaja en la misma imagen para no crear otra.
 COPY infra/prueba/portero /portero
 
-ENV PORT=3000
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000
 # Sin CMD útil a propósito: cada servicio del compose dice qué arranca.
 CMD ["node", "-e", "console.error('Indica el comando en el compose'); process.exit(1)"]

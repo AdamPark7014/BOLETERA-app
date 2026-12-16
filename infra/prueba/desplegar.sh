@@ -18,10 +18,10 @@ DESTINO=/opt/blackticket-prueba
 cd "$RAIZ"
 [[ "$(git branch --show-current)" == main ]] || { echo "solo desde main"; exit 1; }
 TAG="$(git rev-parse --short HEAD)"
-[[ -z "$(git status --porcelain -- apps packages)" ]] || echo "AVISO: hay cambios sin commit en apps/ o packages/; la imagen los incluye pero el tag dice $TAG"
 
 if [[ "${1:-}" != "--sin-build" ]]; then
-  docker build -f infra/prueba/Dockerfile -t "blackticket-prueba:$TAG" .
+  # Desde el commit (git archive), no desde la carpeta: otros hilos dejan cambios sin commit.
+  git archive --format=tar HEAD | docker build -f infra/prueba/Dockerfile -t "blackticket-prueba:$TAG" -
 fi
 
 echo "== disco del servidor"
