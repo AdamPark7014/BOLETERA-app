@@ -3,7 +3,15 @@
 import { friendlyError } from '@/lib/errors';
 import { formatEventDate } from '@boletera/ui';
 import { formatTime as uiTime } from '@boletera/ui';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { apiJson, getTaquillaToken } from '@/lib/auth';
 import { PosSeatMap, type PosMapData } from '@/components/PosSeatMap';

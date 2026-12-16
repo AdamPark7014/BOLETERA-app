@@ -115,9 +115,7 @@ export function EventPicker({
                   </span>
                   <span className={styles.eventText}>
                     <strong>{row.title}</strong>
-                    <small className={styles.when}>
-                      {whenLabel(row.startsAt)}
-                    </small>
+                    <small className={styles.when}>{whenLabel(row.startsAt)}</small>
                     <small className={styles.where}>
                       {row.venue?.name ?? 'Recinto por confirmar'}
                     </small>

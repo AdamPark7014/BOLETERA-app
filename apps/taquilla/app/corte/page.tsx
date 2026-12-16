@@ -373,7 +373,13 @@ export default function CortePage() {
               <IconTile
                 name={!hasCount || shownVariance === 0 ? 'check' : 'chart'}
                 tone={
-                  !hasCount ? 'slate' : shownVariance === 0 ? 'green' : shownVariance > 0 ? 'amber' : 'red'
+                  !hasCount
+                    ? 'slate'
+                    : shownVariance === 0
+                      ? 'green'
+                      : shownVariance > 0
+                        ? 'amber'
+                        : 'red'
                 }
                 size="sm"
               />

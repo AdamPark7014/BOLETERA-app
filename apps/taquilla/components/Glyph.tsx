@@ -60,7 +60,8 @@ const PATHS: Record<GlyphName, string> = {
   seat: 'M6 10V5a2 2 0 012-2h8a2 2 0 012 2v5M4 10h16v5H4zM6 15v5M18 15v5',
   chart: 'M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3',
   arrowOut: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5',
-  sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
+  sparkle:
+    'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
 };
 
 export function Glyph({
