@@ -6,6 +6,20 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## Turno 16-12 08:10 (México) · claude-code · automatizaciones, conciliación Banorte, taquilla con color
+
+- Commits: 15b98c0/8f56550 (taquilla color), f8cc5f8 (conciliación), 78a2e2f (automatizaciones + arreglos de dinero),
+  4306ee2 (Dinero en teléfono). Migración `20261216120000_automation_runs` aplicada solo a `blackticket_demo`.
+- Demo: `pwsh -File C:\dev\temporal\boletera-demo\sin-docker\prender-oculto.ps1 -Solo api|apps|worker|todo`
+  (sin ventana; logs en esa carpeta). La API de :4000 corre el `dist` nuevo (rebuild 16-12).
+- MENORES abiertos de la revisión fría (no arreglados): `completeOrder` lee sin bloqueo y actualiza sin condición de
+  estado (admisión general podría tomar un HELD ajeno si `expire-holds` falló >24 h); conciliación toma 500 candidatos
+  por `createdAt asc` (preventa >500 SPEI/OXXO en 48 h se atrasa); el `catch` de conciliación pisa metadata del intent;
+  buzón de avisos fuera de la transacción del cobro; `payment.pending` reenviado desde el buzón sin enlace de acceso;
+  `offerNext` de lista de espera sin condición (dos barridos pueden avisar dos veces); recordatorios con `take: 5000`;
+  `expire-pending-orders` no filtra por canal.
+- Siguiente: capataz completo admin y taquilla; color con sentido en admin/puerta; log de webhooks Banorte entrantes.
+
 ## Turno 16-12 01:15 (México) · claude-code · motor de conceptos de cobro
 
 - Código: `common/charges/*` (tipos, valores por omisión, `computeCharges`, herencia, reembolsos, reventa, congelado de

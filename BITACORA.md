@@ -3,6 +3,38 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 16-12-2026, 08:10 (México) · claude-code · taquilla con color, automatizaciones y conciliación Banorte
+
+- Pedido de Adam (07:21–07:22): «darle un poquito más de color. La taquilla se ve muy vacía… muy gris… no tiene ni
+  iconos de colores ni nada» y «que al mismo tiempo sea muy formal todo. Como Apple literal».
+- **Taquilla con color con sentido** (15b98c0, 8f56550): `components/Glyph.tsx` (23 íconos de trazo + `IconTile` con
+  8 tonos `--tone-*` en `globals.scss`). Cobro en rejilla 2×2 con tono por método (efectivo verde, tarjeta azul, mixto
+  violeta, cortesía dorado), pasos Función → Sección → Cobro en la orden vacía, menú con mosaicos de color, Entregar con
+  guía de tres pasos, Corte con barras y mosaicos por método. Capturas antes/después en
+  `C:\dev\datos\proyectos-claude\black-ticket\taquilla-color\`.
+- **Automatizaciones** (78a2e2f): el worker registra cada corrida (tablas `AutomationJob`, `AutomationRun`,
+  `NotificationOutbox`; migración aditiva `20261216120000_automation_runs`, aplicada solo a `blackticket_demo`).
+  Procesos: apartados, SPEI/OXXO, buzón de avisos, lista de espera, órdenes sin pago a las 24 h, recordatorio 24 h
+  antes, chequeos de conciliación, liquidaciones y purga. Pantalla `/automations` con estado, reintento y avisos.
+  Decisión: los hallazgos de conciliación son **aviso**, no «Con error» (el job solo falla si no pudo correr).
+- **Revisión fría de dinero** (78a2e2f): un pago que llega sobre una orden ya cancelada por el barrido queda
+  PENDING_REFUND y auditado (`payment.late_settlement`), antes era un 409 sin rastro; los rechazos de Banorte
+  (IPN y conciliación) solo pasan a FAILED una orden PENDING; un turno de lista de espera ya canjeado no avisa al
+  siguiente. Quedan MENORES anotados en `.ai/RELEVO.md` (tope de 500 candidatos, buzón no transaccional, enlace de
+  `payment.pending` reenviado, recordatorios >5000 órdenes, `completeOrder` sin compare-and-set en admisión general).
+- **Conciliación Banorte en el admin** (f8cc5f8, 4306ee2): Dinero → Conciliación, cuadre por moneda (esperado,
+  liquidado, reembolsado, diferencia), diferencias, incidencias y reembolsos por completar. Folios largos ya no se
+  montan; en teléfono una sola fila de pestañas y cifras enteras.
+- **Demo local sin caídas:** las apps morían cada ~15 min (código 3221225786, CTRL_CLOSE al cerrar pestañas de Windows
+  Terminal). Lanzador nuevo `C:\dev\temporal\boletera-demo\sin-docker\prender-oculto.ps1 [-Solo api|apps|worker|todo]`
+  sin ventana; ahora también prende el worker.
+- Verificado: API tsc 0 y jest 90 suites / 831 pruebas; worker 132/132; admin y taquilla tsc limpios; capturas reales
+  a 390 y 1440 en `C:\dev\datos\proyectos-claude\black-ticket\revision-2026-12-16\admin-real\`.
+- Sin despliegue. Pendiente: capataz completo de admin y taquilla, color con sentido en admin y puerta, registro de
+  webhooks Banorte entrantes, supervisor.
+- Web hecho · API hecho · Android no aplica (taquilla y admin son web) · iOS no aplica (mismo motivo; la app iOS la
+  lleva otra sesión).
+
 ## 16-12-2026, 01:20 (México) · claude-code · punch a la plataforma: 3D, tienda, puerta, criterio visual
 
 - Pedido de Adam (16-12, 00:19 y 00:42): «métele muchísimo punch» a la automatización, los procesos y lo visual;
