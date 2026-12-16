@@ -50,6 +50,17 @@ import {
 } from '@/lib/pos';
 import { buildEscPosReceipt, printEscPos, printViaSerial } from '@/lib/thermal';
 import styles from './corte.module.scss';
+import { IconTile, type GlyphName, type Tone } from '@/components/Glyph';
+import type { CSSProperties } from 'react';
+
+/** Cada forma de pago con su icono y color, igual que en la venta. */
+const METHOD_LOOK: Record<string, { glyph: GlyphName; tone: Tone }> = {
+  CASH: { glyph: 'cash', tone: 'green' },
+  CARD: { glyph: 'card', tone: 'blue' },
+  MIXED: { glyph: 'mixed', tone: 'violet' },
+  COMP: { glyph: 'gift', tone: 'gold' },
+  OTHER: { glyph: 'ticket', tone: 'slate' },
+};
 
 /** `billLabel` ya rotula la moneda de 50 centavos como «50¢». */
 const denomLabel = billLabel;
@@ -333,10 +344,12 @@ export default function CortePage() {
         <>
           <section className={styles.hero} role="group" aria-label="Esperado, contado y diferencia">
             <div className={styles.heroCell}>
+              <IconTile name="register" tone="gold" size="sm" />
               <span>Esperado en caja</span>
               <strong>{formatTicketAmount(shownExpected)}</strong>
             </div>
             <div className={styles.heroCell}>
+              <IconTile name="cash" tone="green" size="sm" />
               <span>Contado</span>
               {hasCount ? (
                 <strong>{formatTicketAmount(shownCounted)}</strong>
@@ -357,6 +370,13 @@ export default function CortePage() {
                       : styles.heroBad
               }
             >
+              <IconTile
+                name={!hasCount || shownVariance === 0 ? 'check' : 'chart'}
+                tone={
+                  !hasCount ? 'slate' : shownVariance === 0 ? 'green' : shownVariance > 0 ? 'amber' : 'red'
+                }
+                size="sm"
+              />
               <span>Diferencia</span>
               {hasCount ? (
                 <strong>
@@ -486,8 +506,10 @@ export default function CortePage() {
                 {Object.entries(report.byMethod).map(([m, a]) => {
                   const amount = Number(a);
                   const pct = totalMethods ? Math.round((amount / totalMethods) * 100) : 0;
+                  const look = METHOD_LOOK[m] ?? METHOD_LOOK.OTHER;
                   return (
-                    <li key={m}>
+                    <li key={m} style={{ '--tone': `var(--tone-${look.tone})` } as CSSProperties}>
+                      <IconTile name={look.glyph} tone={look.tone} size="sm" />
                       <div className={styles.methodInfo}>
                         <strong>
                           {m === 'CASH'

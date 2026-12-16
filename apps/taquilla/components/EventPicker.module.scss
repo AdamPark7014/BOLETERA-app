@@ -86,16 +86,24 @@
   padding: 12px;
   border-radius: 16px;
   border: 1px solid var(--line, #26262a);
-  background: var(--card, #1a1a1a);
+  background: var(--card, #1a1a1a) var(--surface-lit);
   color: var(--text, #fff);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 120ms ease;
   @include focus;
 
   &:hover {
-    border-color: var(--line-strong, #34343a);
-    background: var(--elevated, #242424);
+    border-color: color-mix(in srgb, var(--tone-gold) 40%, transparent);
+    background-color: var(--elevated, #242424);
+  }
+
+  &:active {
+    transform: scale(0.99);
   }
 
   kbd {
@@ -113,7 +121,8 @@
 }
 
 .eventOn {
-  border: 2px solid #fff;
+  border: 1.5px solid var(--tone-gold);
+  background: color-mix(in srgb, var(--tone-gold) 10%, var(--card, #1a1a1a));
 }
 
 .thumb {
@@ -121,8 +130,9 @@
   width: 56px;
   height: 56px;
   flex: none;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
+  align-self: flex-start;
 
   img {
     position: absolute;
@@ -154,6 +164,33 @@
     font-size: 18px;
     font-variant-numeric: tabular-nums;
     white-space: normal;
+  }
+
+  /* Fecha en dorado (lo que el cajero confirma con el cliente), recinto con su pin, precio como etiqueta. */
+  .when,
+  .where {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+
+    svg {
+      margin-top: 2px;
+    }
+  }
+
+  .when {
+    color: var(--tone-gold);
+  }
+
+  .price {
+    align-self: flex-start;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text, #fff);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--line-strong, #34343a);
   }
 }
 

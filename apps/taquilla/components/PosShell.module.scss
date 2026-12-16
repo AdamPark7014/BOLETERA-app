@@ -345,11 +345,11 @@ button.topBtn {
 .menuItemOn {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 10px;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 12px 0 8px;
+  border-radius: 12px;
   color: var(--text, #fff);
   font-size: 16px;
   text-decoration: none;
@@ -370,6 +370,11 @@ button.topBtn {
 .menuItemOn {
   background: var(--elevated, #242424);
   font-weight: 600;
+}
+
+.menuLabel {
+  flex: 1;
+  min-width: 0;
 }
 
 @media (max-width: 1023px) {

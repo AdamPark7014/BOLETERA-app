@@ -18,14 +18,16 @@ import { useHotkeys, type Hotkey } from '@/lib/hotkeys';
 import { HotkeyBar } from './HotkeyBar';
 import { NetStatus, useOpsStatus } from './NetStatus';
 import styles from './PosShell.module.scss';
+import { IconTile } from './Glyph';
 
+// Cada pantalla con su icono y su color (16-12: el menú era una lista gris de textos).
 const NAV_ITEMS = [
-  { href: '/venta', label: 'Venta', keys: 'F1' },
-  { href: '/willcall', label: 'Entregar boletos', keys: 'F4' },
-  { href: '/buscar', label: 'Buscar boleto', keys: 'F3' },
-  { href: '/acceso', label: 'Puerta', keys: 'F6' },
-  { href: '/corte', label: 'Corte de caja', keys: 'F12' },
-  { href: '/ajustes', label: 'Ajustes', keys: '' },
+  { href: '/venta', label: 'Venta', keys: 'F1', glyph: 'ticket', tone: 'gold' },
+  { href: '/willcall', label: 'Entregar boletos', keys: 'F4', glyph: 'handoff', tone: 'violet' },
+  { href: '/buscar', label: 'Buscar boleto', keys: 'F3', glyph: 'search', tone: 'blue' },
+  { href: '/acceso', label: 'Puerta', keys: 'F6', glyph: 'door', tone: 'teal' },
+  { href: '/corte', label: 'Corte de caja', keys: 'F12', glyph: 'register', tone: 'green' },
+  { href: '/ajustes', label: 'Ajustes', keys: '', glyph: 'settings', tone: 'slate' },
 ] as const;
 
 type PaletteItem = {
@@ -397,7 +399,8 @@ export function PosShell({
                         className={pathname === item.href ? styles.menuItemOn : styles.menuItem}
                         aria-current={pathname === item.href ? 'page' : undefined}
                       >
-                        <span>{item.label}</span>
+                        <IconTile name={item.glyph} tone={item.tone} size="sm" />
+                        <span className={styles.menuLabel}>{item.label}</span>
                         <kbd>{item.keys}</kbd>
                       </Link>
                     ))}

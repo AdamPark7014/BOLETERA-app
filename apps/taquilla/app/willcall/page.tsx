@@ -16,6 +16,7 @@ import {
   willcallLookup,
 } from '@/lib/pos';
 import styles from './willcall.module.scss';
+import { Glyph, IconTile } from '@/components/Glyph';
 
 type Row = {
   orderId: string;
@@ -234,18 +235,36 @@ export default function WillcallPage() {
               </button>
             </>
           ) : (
-            <span aria-hidden="true" />
+            /* Sin compra elegida: cómo se entrega, en vez de un panel vacío con el botón apagado. */
+            <div className={styles.guide}>
+              <IconTile name="handoff" tone="violet" size="lg" />
+              <p className={styles.guideTitle}>Entrega en tres pasos</p>
+              <ol className={styles.guideSteps}>
+                <li>
+                  <Glyph name="search" size={20} />
+                  Busca por nombre, correo o folio
+                </li>
+                <li>
+                  <Glyph name="user" size={20} />
+                  Revisa la identificación del titular
+                </li>
+                <li>
+                  <Glyph name="printer" size={20} />
+                  Entrega e imprime los boletos
+                </li>
+              </ol>
+            </div>
           )}
-          <TicketButton
-            id="entregar"
-            fullWidth
-            disabled={
-              !selected || Boolean(selected.pickedUpAt) || !verified[selected?.orderId ?? '']
-            }
-            onClick={() => selected && void fulfill(selected.orderId)}
-          >
-            Entregar
-          </TicketButton>
+          {selected ? (
+            <TicketButton
+              id="entregar"
+              fullWidth
+              disabled={Boolean(selected.pickedUpAt) || !verified[selected.orderId]}
+              onClick={() => void fulfill(selected.orderId)}
+            >
+              Entregar
+            </TicketButton>
+          ) : null}
         </aside>
       </div>
     </PosShell>

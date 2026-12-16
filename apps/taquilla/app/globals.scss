@@ -55,6 +55,19 @@
   --bl-radius-sm: 10px;
   --bl-radius-md: 14px;
   --bl-radius-lg: 20px;
+
+  /* Colores con significado (16-12-2026, Adam: «más color… muy formal, como Apple»). Tonos apagados que pasan
+     4.5:1 sobre #1a1a1a; cada uno dice algo: dinero en efectivo, terminal, cortesía/marca, puerta, aviso, error. */
+  --tone-gold: #c9ae8c;
+  --tone-green: #4cc38a;
+  --tone-blue: #6e9bf5;
+  --tone-violet: #a48bf0;
+  --tone-amber: #f0b45a;
+  --tone-red: #ef6b70;
+  --tone-teal: #4fc1c9;
+  --tone-slate: #a3a9b5;
+  /* Profundidad sutil de las tarjetas: luz de arriba en vez de sombras. */
+  --surface-lit: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 60%);
 }
 
 :root {

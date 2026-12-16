@@ -634,7 +634,7 @@
 
 .methods {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   flex: none;
 }
@@ -654,29 +654,124 @@
   @include focus;
   @include kbd;
 
-  // La letra del atajo va debajo del nombre: encima se montaba sobre «Efectivo» y «Terminal».
+  // Icono de color a la izquierda, nombre y atajo a la derecha (16-12: antes cuatro botones grises iguales).
+  --tone: var(--tone-gold);
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  justify-content: flex-start;
+  gap: 8px;
   min-width: 0;
-  padding: 0 4px;
+  height: 60px;
+  padding: 0 10px 0 10px;
   line-height: 1.1;
+  background: var(--card, #1a1a1a) var(--surface-lit);
+  border-color: var(--line, #26262a);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 120ms ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--tone) 45%, transparent);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
 
   kbd {
-    padding: 0 4px;
-    font-size: 11px;
+    margin-left: auto;
+    padding: 2px 6px;
+    font-size: 12px;
     line-height: 1;
-    border: 0;
-    opacity: 0.7;
+    border: 1px solid var(--line-strong, #34343a);
+    border-radius: 6px;
+    opacity: 0.8;
   }
 }
 
+.methodLabel {
+  min-width: 0;
+  white-space: nowrap;
+}
+
 .methodOn {
-  border: 2px solid var(--gold, #a68a6b);
-  background: var(--elevated, #242424);
+  border: 1.5px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, var(--card, #1a1a1a));
   font-weight: 700;
+}
+
+/* Pasos de la venta cuando no hay orden: el actual en dorado, los que siguen apagados. */
+.steps {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.step,
+.stepOn,
+.stepDone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+}
+
+.stepOn {
+  border-color: color-mix(in srgb, var(--tone-gold) 35%, transparent);
+  background: color-mix(in srgb, var(--tone-gold) 9%, transparent);
+}
+
+.stepNum {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, #34343a);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary, #bab4ab);
+
+  .stepOn & {
+    border-color: var(--tone-gold);
+    background: var(--tone-gold);
+    color: #000;
+  }
+
+  .stepDone & {
+    border-color: color-mix(in srgb, var(--tone-green) 50%, transparent);
+    color: var(--tone-green);
+  }
+}
+
+.stepText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-secondary, #bab4ab);
+
+    .stepOn & {
+      color: var(--text, #fff);
+    }
+  }
+
+  small {
+    font-size: 15px;
+    color: var(--text-secondary, #bab4ab);
+  }
 }
 
 .cashRow {

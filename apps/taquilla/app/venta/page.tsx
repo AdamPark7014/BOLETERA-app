@@ -3,11 +3,12 @@
 import { friendlyError } from '@/lib/errors';
 import { formatEventDate } from '@boletera/ui';
 import { formatTime as uiTime } from '@boletera/ui';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { apiJson, getTaquillaToken } from '@/lib/auth';
 import { PosSeatMap, type PosMapData } from '@/components/PosSeatMap';
 import { PosShell } from '@/components/PosShell';
+import { IconTile } from '@/components/Glyph';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { enqueueSale } from '@/lib/offline-queue';
 import { anyDigitPressed, digitPressed, fKeyPressed, type Hotkey } from '@/lib/hotkeys';
@@ -1504,9 +1505,30 @@ function VentaFlow() {
               ) : null}
             </div>
           ) : (
-            <p className={styles.lineIdle}>
-              {stage === 'ZONE' ? 'Elige la sección.' : 'Elige la función para empezar.'}
-            </p>
+            /* Sin venta en curso: los tres pasos de la venta, con el actual encendido (antes, una frase gris). */
+            <ol className={styles.steps} aria-label="Pasos de la venta">
+              {[
+                { key: 'EVENT', n: 1, title: 'Función', hint: 'Tócala o usa su número' },
+                { key: 'ZONE', n: 2, title: 'Sección o asientos', hint: 'En el plano o la lista' },
+                { key: 'PAY', n: 3, title: 'Cobro', hint: 'Efectivo, terminal o mixto' },
+              ].map((s) => {
+                const current = s.key === (stage === 'ZONE' ? 'ZONE' : 'EVENT');
+                const done = s.key === 'EVENT' && stage === 'ZONE';
+                return (
+                  <li
+                    key={s.key}
+                    className={current ? styles.stepOn : done ? styles.stepDone : styles.step}
+                    aria-current={current ? 'step' : undefined}
+                  >
+                    <span className={styles.stepNum}>{done ? '✓' : s.n}</span>
+                    <span className={styles.stepText}>
+                      <strong>{s.title}</strong>
+                      <small>{s.hint}</small>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
           )}
 
           <div className={due > 0 ? styles.total : `${styles.total} ${styles.totalMuted}`}>
@@ -1515,24 +1537,28 @@ function VentaFlow() {
           </div>
 
           <div className={styles.methods} role="group" aria-label="Forma de pago">
-            {[
-              { id: 'CASH' as const, label: 'Efectivo', hot: 'E' },
-              { id: 'CARD' as const, label: 'Terminal', hot: 'T' },
-              { id: 'MIXED' as const, label: 'Mixto', hot: 'X' },
-              { id: 'COMP' as const, label: 'Cortesía', hot: 'C' },
-            ].map((m) => (
+            {(
+              [
+                { id: 'CASH', label: 'Efectivo', hot: 'E', glyph: 'cash', tone: 'green' },
+                { id: 'CARD', label: 'Terminal', hot: 'T', glyph: 'card', tone: 'blue' },
+                { id: 'MIXED', label: 'Mixto', hot: 'X', glyph: 'mixed', tone: 'violet' },
+                { id: 'COMP', label: 'Cortesía', hot: 'C', glyph: 'gift', tone: 'gold' },
+              ] as const
+            ).map((m) => (
               <button
                 key={m.id}
                 type="button"
                 aria-pressed={method === m.id && inSale}
                 className={method === m.id && inSale ? styles.methodOn : styles.method}
+                style={{ '--tone': `var(--tone-${m.tone})` } as CSSProperties}
                 onClick={() => {
                   setMethod(m.id);
                   if (m.id === 'COMP' && !managerPin) setPendingAuth('COMP');
                   if (m.id !== 'MIXED' && m.id !== 'CASH') setCashPart('');
                 }}
               >
-                {m.label}
+                <IconTile name={m.glyph} tone={m.tone} size="sm" />
+                <span className={styles.methodLabel}>{m.label}</span>
                 <kbd>{m.hot}</kbd>
               </button>
             ))}

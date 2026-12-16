@@ -121,19 +121,20 @@
   padding: var(--bl-space-0);
   margin: var(--bl-space-0) var(--bl-space-0) var(--bl-space-3);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--bl-space-2);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
 
+  /* Cada billete en su celda: antes el subtotal de uno quedaba pegado al nombre del siguiente. */
   li {
     display: grid;
     grid-template-columns: 56px minmax(0, 1fr) minmax(72px, auto);
     min-width: 0;
     gap: var(--bl-space-2);
     align-items: center;
-    padding: 8px 0;
-    border-radius: 0;
-    background: transparent;
-    border: 0;
+    padding: 6px 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--line, #26262a);
   }
 
   span {
@@ -271,7 +272,7 @@
 
   li {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: auto 1fr auto auto;
     gap: var(--bl-space-3);
     align-items: center;
   }
@@ -296,7 +297,8 @@
   span {
     display: block;
     height: 100%;
-    background: var(--accent);
+    border-radius: inherit;
+    background: var(--tone, var(--accent));
   }
 }
 
@@ -478,9 +480,9 @@
   font-weight: 600;
 }
 
-/* Barra del desglose en blanco tenue: el dorado queda para «Cerrar corte». */
+/* Barra del desglose en el color de su forma de pago (16-12); el dorado sigue reservado para «Cerrar corte». */
 .bar span {
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--tone, rgba(255, 255, 255, 0.7));
 }
 
 /* La fecha del corte en una sola línea en escritorio. */
