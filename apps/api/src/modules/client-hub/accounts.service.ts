@@ -12,7 +12,7 @@ import { AuditService } from '../../common/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { invalidateUserAuthCache } from '../auth/jwt.strategy';
 import { PrismaService } from '../prisma/prisma.service';
-import { MAX_BULK, normalizePlan, slug, TYPE_LABEL } from './bulk-plan';
+import { MAX_BULK, normalizePlan, slug } from './bulk-plan';
 import { HubActor, isDirection, TEAM_ROLES } from './hub-actor';
 import { HubAi } from './hub-ai';
 import { RoomsService } from './rooms.service';
@@ -410,7 +410,8 @@ export class AccountsService {
             data: {
               email: p.email,
               firstName: p.label.slice(0, 80),
-              lastName: TYPE_LABEL[p.type],
+              // La etiqueta ya dice el tipo («Sucursal 03 · Puerta 02»): repetirlo daba «Puerta 02 Puerta».
+              lastName: '',
               role: p.role,
               organizationId: orgId,
               password: p.hash,
