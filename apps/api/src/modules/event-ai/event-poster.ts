@@ -230,6 +230,11 @@ function svgDoc(W: number, H: number, accent: string, body: string): string {
 </svg>`;
 }
 
+/** Sombra de la portada: oscurece la izquierda, donde la ficha pone el título y el botón. */
+export function bannerShadeSvg(width: number, height: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs><linearGradient id="s" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.85"/><stop offset="0.55" stop-color="#000" stop-opacity="0.35"/><stop offset="1" stop-color="#000" stop-opacity="0.1"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#s)"/></svg>`;
+}
+
 /** Render 3D del recinto que sirve de fondo, por nombre del recinto (o por categoría si no hay). */
 export function backdropFor(venueName: string, category?: string): string | null {
   const v = venueName.toLowerCase();
@@ -306,7 +311,7 @@ export async function renderEventArt(
         .resize({ height: height - 120, width: width - 240, fit: 'inside' })
         .toBuffer();
       img = await sharp(bg)
-        .composite([{ input: fg, gravity: 'centre' }])
+        .composite([{ input: fg, gravity: 'east' }])
         .jpeg({ quality: 86 })
         .toBuffer();
     } else {
@@ -316,7 +321,10 @@ export async function renderEventArt(
             position: format === 'poster' ? 'centre' : 'right',
           })
         : sharp({ create: { width, height, channels: 3, background: '#07070a' } });
-      const layer = Buffer.from(posterSvg(info, format, !backdrop));
+      // La portada va detrás del título que ya escribe la ficha: sin texto propio, o se lee doble.
+      const layer = Buffer.from(
+        format === 'banner' ? bannerShadeSvg(width, height) : posterSvg(info, format, !backdrop)
+      );
       img = await base
         .composite([{ input: layer, top: 0, left: 0 }])
         .jpeg({ quality: 86 })

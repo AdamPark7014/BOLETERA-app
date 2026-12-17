@@ -3,6 +3,26 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 16-12-2026, 23:20 (México) · claude-code · 3D en la ficha, arte automático con IA y aviso de conexión
+
+- Adam: «sigo sin ver el 3d» y «te falta el arte de daniel bonavenutra que se debe automatizar con ia»; luego vio el
+  aviso rojo «Perdimos contacto con el servidor» en la ficha.
+- Ficha (`apps/web/app/events/[slug]/EventStage.tsx`): cambio «Plano / Vista 3D» junto a «Mapa del recinto»; «Vista 3D»
+  abre la compra con el recinto ya en 3D (`initialView3d` en `EventPurchaseClient`). Verificado con captura del sitio
+  publicado (Chrome sin cabeza con la cookie del portero): el 3D del Metropolitano carga con sus 5,634 asientos.
+- Aviso rojo: no era caída. El API limita 120 peticiones/min por IP y la ficha abierta (sondeo cada 12 s, páginas de
+  asientos, varias pestañas desde la misma casa u oficina) lo agotaba → 429 → aviso. En la prueba: `THROTTLE_LIMIT=600`
+  y `THROTTLE_BURST_LIMIT=40` (compose), y `useInventoryFeed` solo avisa tras dos sondeos fallidos seguidos.
+- Arte automático (`apps/api/src/modules/event-ai/event-poster.ts` + `event-poster.controller.ts`): al crear con IA se
+  genera póster 3:4 (tipografía sobre el render 3D del recinto, o el cartel que suba el promotor) y portada 12:5 sin
+  texto (la ficha pone el título), para cada id de una gira. `GET /media/posters/:file` público, `POST
+  events/ai/:id/poster` para rehacer. sharp 0.34.5 en el API; fuentes Inter/DejaVu en la imagen de prueba; volumen
+  `posters`; rewrite `/media/posters/*` en la web. Pruebas: `event-poster.spec.ts` 6/6; tsc API y web limpios.
+- Arte de Daniel Boaventura generado en el sitio con el botón de rehacer. Commits 033b050 y el siguiente. Disco del
+  servidor 91 %.
+- Pendiente: que el admin mande el cartel en «Crear evento con IA» (hoy la API ya lo acepta en `poster`); pasarela
+  de cobro real (Banorte vacío) sigue esperando a Adam; capataz completo del entorno.
+
 ## 16-12-2026, 16:05 (México) · claude-code · entorno de prueba PUBLICADO en blackticketapp.com
 
 - Desplegado en el Hetzner la imagen `blackticket-prueba:9b1e99c` (main con el bloque de Palco4, fbd102b) con
