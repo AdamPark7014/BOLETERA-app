@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 17-12-2026, 12:40 (México) · claude-code · quitar boletos y foto real de Daniel Boaventura
+
+- Adam: «no puedes eliminar boletos les falta ese tipo de interacciones» y «no sacaste el arte de internet ese no es
+  daniel bonaventura».
+- Compra (`EventPurchaseClient.tsx`, `event.module.scss`): cada asiento elegido (o propuesto) sale como chip con ✕ y hay
+  «Quitar todos». Carrito (`app/cart/page.tsx`, `lib/cart-store.ts`): ✕ por asiento que libera solo ese apartado
+  (`removeSeat`). Verificado en el sitio publicado con Chrome sin cabeza: 3 asientos → 2 → 0.
+- Arte: el único cartel oficial 2026 es del Sinfónico del Auditorio Nacional (otra fecha y recinto), así que no sirve.
+  Se usa una foto de prensa de Daniel cantando (Criterio Hidalgo, gira 2026) de fondo con el texto del evento: opción
+  `photo` en `POST events/ai/:id/poster` (commit 268698f). Foto en la carpeta temporal de la sesión; para rehacer, se
+  vuelve a mandar. Captura del sitio publicado revisada.
+- Pendiente: el cartel oficial que mande el promotor reemplaza la foto (campo `poster`).
+
 ## 16-12-2026, 23:20 (México) · claude-code · 3D en la ficha, arte automático con IA y aviso de conexión
 
 - Adam: «sigo sin ver el 3d» y «te falta el arte de daniel bonavenutra que se debe automatizar con ia»; luego vio el
