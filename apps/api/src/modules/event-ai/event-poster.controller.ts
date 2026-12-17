@@ -50,10 +50,14 @@ export class EventPosterController {
   async regenerate(
     @CurrentUser('organizationId') orgId: string,
     @Param('id') id: string,
-    @Body() body: { poster?: { data: string; mediaType: string } }
+    @Body()
+    body: {
+      poster?: { data: string; mediaType: string };
+      photo?: { data: string; mediaType: string };
+    }
   ) {
     if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
-    const notes = await this.service.generateArt(orgId, [id], body?.poster, true);
+    const notes = await this.service.generateArt(orgId, [id], body?.poster, true, body?.photo);
     if (notes.some((n) => n.startsWith('No se encontró')))
       throw new NotFoundException('Evento no encontrado');
     return { ok: notes.length === 0, notes };

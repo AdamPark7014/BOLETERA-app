@@ -277,7 +277,9 @@ export async function renderEventArt(
   eventId: string,
   info: PosterInfo,
   cartel?: Buffer | null,
-  now = Date.now()
+  now = Date.now(),
+  /** Foto real del artista: va de fondo con la tipografía del evento encima (en vez del recinto). */
+  photo?: Buffer | null
 ): Promise<{ image: string; bannerImage: string }> {
   // sharp se carga aquí: si falta el binario, crear el evento sigue funcionando sin arte.
   const sharp = (await import('sharp')).default;
@@ -315,15 +317,19 @@ export async function renderEventArt(
         .jpeg({ quality: 86 })
         .toBuffer();
     } else {
-      const base = backdrop
-        ? sharp(backdrop).resize(width, height, {
-            fit: 'cover',
-            position: format === 'poster' ? 'centre' : 'right',
-          })
-        : sharp({ create: { width, height, channels: 3, background: '#07070a' } });
+      const base = photo
+        ? sharp(photo).rotate().resize(width, height, { fit: 'cover', position: 'attention' })
+        : backdrop
+          ? sharp(backdrop).resize(width, height, {
+              fit: 'cover',
+              position: format === 'poster' ? 'centre' : 'right',
+            })
+          : sharp({ create: { width, height, channels: 3, background: '#07070a' } });
       // La portada va detrás del título que ya escribe la ficha: sin texto propio, o se lee doble.
       const layer = Buffer.from(
-        format === 'banner' ? bannerShadeSvg(width, height) : posterSvg(info, format, !backdrop)
+        format === 'banner'
+          ? bannerShadeSvg(width, height)
+          : posterSvg(info, format, !backdrop && !photo)
       );
       img = await base
         .composite([{ input: layer, top: 0, left: 0 }])

@@ -571,7 +571,8 @@ export class EventAiService {
     orgId: string,
     eventIds: string[],
     poster?: { data: string; mediaType: string },
-    force = false
+    force = false,
+    photo?: { data: string; mediaType: string }
   ): Promise<string[]> {
     const notes: string[] = [];
     let cartel: Buffer | null = null;
@@ -582,6 +583,11 @@ export class EventAiService {
         cartel = Buffer.from(poster.data.replace(/^data:[^,]*,/, ''), 'base64');
         if (cartel.length > 6_000_000) cartel = null;
       }
+    }
+    let photoBuf: Buffer | null = null;
+    if (photo?.data && IMAGE_TYPES.has(photo.mediaType)) {
+      photoBuf = Buffer.from(photo.data.replace(/^data:[^,]*,/, ''), 'base64');
+      if (photoBuf.length > 6_000_000) photoBuf = null;
     }
     for (const id of eventIds) {
       const event = await this.prisma.event.findFirst({
@@ -626,7 +632,9 @@ export class EventAiService {
             category: event.category,
             brand: 'Black Ticket',
           },
-          cartel
+          cartel,
+          Date.now(),
+          photoBuf
         );
         await this.prisma.event.update({
           where: { id: event.id },
@@ -636,7 +644,10 @@ export class EventAiService {
             metadata: {
               ...meta,
               posterAspect: '3/4',
-              aiArt: { from: cartel ? 'cartel' : 'tipografia', at: new Date().toISOString() },
+              aiArt: {
+                from: cartel ? 'cartel' : photoBuf ? 'foto' : 'tipografia',
+                at: new Date().toISOString(),
+              },
             } as Prisma.InputJsonValue,
           },
         });
