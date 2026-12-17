@@ -95,6 +95,7 @@ export function EventPurchaseClient({
   focusZone = null,
   image = null,
   allowResale,
+  initialView3d = false,
 }: {
   eventId: string;
   eventTitle?: string;
@@ -112,6 +113,8 @@ export function EventPurchaseClient({
   /** Miniatura del evento para la lista de opciones. */
   image?: string | null;
   allowResale?: boolean;
+  /** La ficha manda aquí al tocar «Vista 3D»: el recinto abre ya en 3D. */
+  initialView3d?: boolean;
 }) {
   const router = useRouter();
   const addToCart = useCartStore((s) => s.addItem);
@@ -158,7 +161,7 @@ export function EventPurchaseClient({
     labels: string[];
     together: boolean;
   } | null>(null);
-  const [view3d, setView3d] = useState(false);
+  const [view3d, setView3d] = useState(initialView3d);
   const [Venue3DViewer, setVenue3DViewer] = useState<ComponentType<Venue3DViewerProps> | null>(
     null
   );

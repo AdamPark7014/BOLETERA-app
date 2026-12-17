@@ -268,13 +268,21 @@ export function useInventoryFeed(eventId: string): InventoryFeed {
     deltaSeenRef.current = new Set();
     void boot();
 
+    let pollFailures = 0;
     pollTimer = window.setInterval(() => {
       if (cancelled) return;
-      void loadAggregates().catch(() => {
-        if (!cancelled) {
-          setError('Perdimos contacto con el servidor. Los conteos pueden estar desfasados.');
-        }
-      });
+      // Un 429 o un tropiezo suelto no es «perder contacto»: el aviso sale solo tras dos sondeos
+      // seguidos fallidos (24 s); el siguiente sondeo bueno lo quita.
+      void loadAggregates()
+        .then(() => {
+          pollFailures = 0;
+        })
+        .catch(() => {
+          pollFailures += 1;
+          if (!cancelled && pollFailures >= 2) {
+            setError('Perdimos contacto con el servidor. Los conteos pueden estar desfasados.');
+          }
+        });
       // El poll mantiene vivos los agregados, pero si el stream lleva mucho
       // caído el detalle por butaca ya no vale: ahí sí toca repaginar (una vez
       // por minuto como mucho).

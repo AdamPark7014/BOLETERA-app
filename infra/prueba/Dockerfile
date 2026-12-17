@@ -24,7 +24,8 @@ ARG ADMIN_HOST=admin.blackticketapp.com
 ARG TAQUILLA_HOST=taquilla.blackticketapp.com
 
 ENV NEXT_TELEMETRY_DISABLED=1 \
-    NEXT_PUBLIC_ENVIRONMENT=prueba
+    NEXT_PUBLIC_ENVIRONMENT=prueba \
+    API_INTERNAL_URL=http://bt-prueba-api:4000/api/v1
 
 RUN pnpm -r --filter "./packages/**" --if-present run build && \
     pnpm --filter @boletera/api run build
@@ -53,7 +54,8 @@ RUN rm -rf apps/*/.next/cache /root/.cache node_modules/.cache \
 # Imagen final: una sola capa con el resultado, sin las capas intermedias del build
 # (la imagen de una etapa pesaba 3.2 GB por apilar COPY + install + builds).
 FROM node:22-alpine
-RUN apk add --no-cache openssl && npm install -g pnpm@10.30.3
+# Fuentes para el arte de los eventos (sharp dibuja el SVG del póster con fontconfig).
+RUN apk add --no-cache openssl fontconfig font-inter font-dejavu && npm install -g pnpm@10.30.3
 WORKDIR /app
 COPY --from=construir /app /app
 

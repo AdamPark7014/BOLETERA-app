@@ -73,6 +73,12 @@ services:
       REDIS_URL: redis://bt-prueba-redis:6379
       TRUST_PROXY: '1'
       BANORTE_ALLOW_UNSIGNED_WEBHOOK: 'false'
+      POSTERS_DIR: /data/posters
+      # Los empresarios entran desde la misma oficina (una IP): 120/min se agotaba con la ficha abierta.
+      THROTTLE_LIMIT: '600'
+      THROTTLE_BURST_LIMIT: '40'
+    volumes:
+      - posters:/data/posters
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -153,6 +159,7 @@ services:
 volumes:
   pg:
   redis:
+  posters:
 
 networks:
   interna:

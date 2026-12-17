@@ -5,6 +5,7 @@ import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventManagementService } from '../event-management/event-management.service';
 import { EventAiClaude, type ClaudeEventFacts } from './event-ai.claude';
+import { renderEventArt } from './event-poster';
 import {
   allowedNumbers,
   clock,
@@ -390,7 +391,11 @@ export function copyFactsOf(d: EventDraft, venues: VenueOption[]): CopyFacts {
   };
 }
 
-export type CreateFromDraftInput = Partial<EventDraft> & { venueId?: string };
+export type CreateFromDraftInput = Partial<EventDraft> & {
+  venueId?: string;
+  /** Cartel oficial que subió el promotor: se vuelve el arte del evento. */
+  poster?: { data: string; mediaType: string };
+};
 
 @Injectable()
 export class EventAiService {
@@ -552,7 +557,95 @@ export class EventAiService {
         }
       }
     }
+    // Arte automático: el cartel si lo subieron; si no, póster con la tipografía sobre el recinto en 3D.
+    notes.push(...(await this.generateArt(orgId, ids, input?.poster)));
     return { ...main, ids, notes: [...new Set(notes)] };
+  }
+
+  /**
+   * Póster (3:4) y portada (12:5) de cada evento. Nunca tumba el alta: si algo falla, queda una nota y
+   * el evento sigue con el arte de reserva de la web. `force` rehace también los que ya tienen imagen
+   * propia (botón «Rehacer arte»); sin él solo se llena lo vacío o lo que generó esta misma función.
+   */
+  async generateArt(
+    orgId: string,
+    eventIds: string[],
+    poster?: { data: string; mediaType: string },
+    force = false
+  ): Promise<string[]> {
+    const notes: string[] = [];
+    let cartel: Buffer | null = null;
+    if (poster?.data) {
+      if (!IMAGE_TYPES.has(poster.mediaType)) {
+        notes.push('El cartel no es JPG, PNG ni WebP: se generó el arte sin él.');
+      } else {
+        cartel = Buffer.from(poster.data.replace(/^data:[^,]*,/, ''), 'base64');
+        if (cartel.length > 6_000_000) cartel = null;
+      }
+    }
+    for (const id of eventIds) {
+      const event = await this.prisma.event.findFirst({
+        where: { id, organizationId: orgId },
+        select: {
+          id: true,
+          title: true,
+          startsAt: true,
+          timezone: true,
+          category: true,
+          image: true,
+          metadata: true,
+          venue: { select: { name: true, city: true, timezone: true } },
+          organization: { select: { name: true } },
+          artists: {
+            orderBy: { sortOrder: 'asc' },
+            select: { role: true, artist: { select: { name: true } } },
+          },
+        },
+      });
+      if (!event) {
+        notes.push('No se encontró el evento para hacer su arte.');
+        continue;
+      }
+      const meta = (event.metadata ?? {}) as Record<string, unknown>;
+      const ownImage = Boolean(event.image) && !meta.aiArt;
+      if (ownImage && !force) continue;
+      const aiDraft = (meta.aiDraft ?? {}) as { color?: string };
+      const head = event.artists.find((a) => a.role === 'HEADLINER')?.artist.name;
+      try {
+        const art = await renderEventArt(
+          event.id,
+          {
+            title: event.title,
+            headliner: head,
+            support: event.artists.filter((a) => a.role !== 'HEADLINER').map((a) => a.artist.name),
+            startsAt: event.startsAt,
+            timeZone: event.venue?.timezone || event.timezone || MEXICO,
+            venueName: event.venue?.name ?? '',
+            city: event.venue?.city ?? '',
+            color: aiDraft.color,
+            category: event.category,
+            brand: 'Black Ticket',
+          },
+          cartel
+        );
+        await this.prisma.event.update({
+          where: { id: event.id },
+          data: {
+            image: art.image,
+            bannerImage: art.bannerImage,
+            metadata: {
+              ...meta,
+              posterAspect: '3/4',
+              aiArt: { from: cartel ? 'cartel' : 'tipografia', at: new Date().toISOString() },
+            } as Prisma.InputJsonValue,
+          },
+        });
+      } catch (error) {
+        this.logger.warn(`Arte del evento ${event.id}: ${(error as Error).message}`);
+        notes.push('No se pudo generar el arte del evento; puedes subirlo después.');
+      }
+    }
+    return [...new Set(notes)];
   }
 
   /**

@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
   sassOptions: {
     includePaths: ['../../packages/ui/src/styles'],
   },
+  // El arte que genera la API («Crear evento con IA») se sirve desde la misma web: así next/image lo
+  // optimiza como imagen local y no hay que abrir otro dominio.
+  async rewrites() {
+    const api = (process.env.API_INTERNAL_URL || 'http://localhost:4000/api/v1').replace(/\/$/, '');
+    return [{ source: '/media/posters/:file', destination: `${api}/media/posters/:file` }];
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [

@@ -115,6 +115,13 @@ export function EventStage({
   const orderedOffers = sortOffersForDisplay(offers);
   const tones = offerTones(orderedOffers);
   const [stage, setStage] = useState<'ficha' | 'zona'>('ficha');
+  // «Vista 3D» desde la ficha abre la compra con el recinto ya en 3D (antes el 3D solo se veía tras
+  // «Comprar boletos» y nadie lo encontraba).
+  const [open3d, setOpen3d] = useState(false);
+  const goBuy = (in3d = false) => {
+    setOpen3d(in3d);
+    setStage('zona');
+  };
   const place = venuePlace(venueName, venueCity, ', ');
   const announced = minPriceAllIn && minPriceAllIn > 0 ? minPriceAllIn : minPrice;
   const hasOffer = offers.length > 0;
@@ -182,6 +189,7 @@ export function EventStage({
           focusZone={focusZone}
           image={poster}
           allowResale={allowResale}
+          initialView3d={open3d}
         />
       </div>
     );
@@ -314,7 +322,17 @@ export function EventStage({
             <section className={styles.panel} aria-label="Mapa del recinto">
               {mapData ? (
                 <div className={ficha.mapPreview}>
-                  <p className={ficha.mapPreviewLabel}>Mapa del recinto</p>
+                  <div className={ficha.mapPreviewHead}>
+                    <p className={ficha.mapPreviewLabel}>Mapa del recinto</p>
+                    <div className={styles.viewSwitch} role="group" aria-label="Vista del recinto">
+                      <button type="button" aria-pressed="true">
+                        Plano
+                      </button>
+                      <button type="button" aria-pressed="false" onClick={() => goBuy(true)}>
+                        Vista 3D
+                      </button>
+                    </div>
+                  </div>
                   <div className={ficha.mapPreviewFrame}>
                     <SeatMapViewer
                       eventId={eventId}

@@ -79,6 +79,19 @@
   margin-bottom: 4px;
 }
 
+// Título del mapa y el cambio Plano / Vista 3D en una línea; en el teléfono bajan si no caben.
+.mapPreviewHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+
+  > div {
+    margin: 0;
+  }
+}
+
 .mapPreviewLabel {
   margin: 0;
   font-size: 14px;
