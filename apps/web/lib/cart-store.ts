@@ -34,6 +34,8 @@ type CartState = {
   items: CartItem[];
   addItem: (item: CartItem) => void;
   removeAt: (index: number) => void;
+  /** Quita un asiento (su apartado) de un evento; si era el último, quita el evento. */
+  removeSeat: (eventId: string, holdId: string) => void;
   clear: () => void;
 };
 
@@ -69,6 +71,33 @@ export const useCartStore = create<CartState>()(
           items: [...s.items.filter((i) => i.eventId !== item.eventId), normalizeCartItem(item)],
         })),
       removeAt: (index) => set((s) => ({ items: s.items.filter((_, i) => i !== index) })),
+      removeSeat: (eventId, holdId) =>
+        set((s) => ({
+          items: s.items.flatMap((raw) => {
+            if (raw.eventId !== eventId) return [raw];
+            const item = normalizeCartItem(raw);
+            const lines = item.lines.flatMap((line) => {
+              const at = line.holdIds.indexOf(holdId);
+              if (at < 0) return [line];
+              const count = line.quantity || line.holdIds.length;
+              if (count <= 1) return [];
+              return [
+                {
+                  ...line,
+                  holdIds: line.holdIds.filter((_, i) => i !== at),
+                  seatLabels: line.seatLabels?.filter((_, i) => i !== at),
+                  quantity: count - 1,
+                  // Todos los asientos de una línea son de la misma zona: mismo precio cada uno.
+                  lineTotal:
+                    line.lineTotal != null ? (line.lineTotal / count) * (count - 1) : undefined,
+                },
+              ];
+            });
+            return lines.length
+              ? [normalizeCartItem({ ...item, lines, holdIds: undefined, seatLabels: undefined })]
+              : [];
+          }),
+        })),
       clear: () => set({ items: [] }),
     }),
     { name: 'boletera-cart' }

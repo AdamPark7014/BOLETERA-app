@@ -723,12 +723,24 @@ export function EventPurchaseClient({
   const cheapest = orderedOffers
     .filter((o) => o.isAvailable !== false && o.remainingQuantity !== 0)
     .reduce<Offer | null>((min, o) => (!min || offerPrice(o) < offerPrice(min) ? o : min), null);
+  // Asientos que van en la compra (elegidos en el mapa o propuestos): cada uno con su ✕ para quitarlo.
+  const chipSeatIds = proposal ? proposal.seatIds : buyMode === 'map' ? selected : [];
+  const seatChips = chipSeatIds
+    .map((id) => {
+      const seat = seats2d.find((x) => x.id === id);
+      return seat
+        ? { id, text: seat.sectionName ? `${seat.sectionName} ${seat.label}` : seat.label }
+        : null;
+    })
+    .filter((x): x is { id: string; text: string } => Boolean(x));
+  const clearSeats = () => {
+    editProposal();
+    setSelected([]);
+  };
   const summary =
     buyMode === 'map'
       ? selected.length
-        ? `${selected.length} ${selected.length === 1 ? 'boleto' : 'boletos'} · ${selectedInfo
-            .map((info) => (info.sectionName ? `${info.sectionName} ${info.label}` : info.label))
-            .join(', ')}`
+        ? `${selected.length} ${selected.length === 1 ? 'boleto' : 'boletos'}`
         : null
       : focusedOffer
         ? `${qty} ${qty === 1 ? 'boleto' : 'boletos'} · ${focusedOffer.name || focusedOffer.zone}`
@@ -1246,6 +1258,46 @@ export function EventPurchaseClient({
 
           <div className={styles.summary}>
             {summary ? <p className={styles.summaryLine}>{summary}</p> : null}
+            {seatChips.length ? (
+              <div className={styles.seatChipsWrap}>
+                <ul className={styles.seatChips} aria-label="Asientos elegidos">
+                  {seatChips.map((chip) => (
+                    <li key={chip.id}>
+                      <span>{chip.text}</span>
+                      <button
+                        type="button"
+                        aria-label={`Quitar ${chip.text}`}
+                        title="Quitar"
+                        disabled={loading}
+                        onClick={() => pickSeat(chip.id)}
+                      >
+                        <svg
+                          aria-hidden="true"
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.4"
+                        >
+                          <path d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {seatChips.length > 1 ? (
+                  <button
+                    type="button"
+                    className={styles.clearSeats}
+                    disabled={loading}
+                    onClick={clearSeats}
+                  >
+                    Quitar todos
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {allIn != null && allIn > 0 ? (
               <div className={styles.summaryTotal}>
                 <span>Total</span>

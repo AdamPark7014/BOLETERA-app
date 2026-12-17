@@ -32,6 +32,15 @@ function seatSummary(item: CartItem) {
   return labels.length > 6 ? `${shown}…` : shown;
 }
 
+/** Cada asiento con su apartado, para poder quitar uno solo (holdIds y seatLabels van en el mismo orden). */
+function seatHolds(item: CartItem) {
+  return (item.lines ?? []).flatMap((l) =>
+    (l.seatLabels ?? []).flatMap((label, i) =>
+      l.holdIds[i] ? [{ label, holdId: l.holdIds[i] }] : []
+    )
+  );
+}
+
 function lineBreakdown(item: CartItem) {
   if (!item.lines?.length) return null;
   if (item.lines.length === 1 && !item.lines[0].offerName) return null;
@@ -81,6 +90,7 @@ function posterFor(item: CartItem) {
 export default function CartPage() {
   const rawItems = useCartStore((s) => s.items);
   const removeAt = useCartStore((s) => s.removeAt);
+  const removeSeat = useCartStore((s) => s.removeSeat);
   const clear = useCartStore((s) => s.clear);
   const router = useRouter();
   const [tick, setTick] = useState(0);
@@ -251,7 +261,40 @@ export default function CartPage() {
                           {seats && (
                             <div>
                               <dt>Asientos</dt>
-                              <dd className={styles.mono}>{seats}</dd>
+                              <dd>
+                                {seatHolds(item).length > 1 ? (
+                                  <ul className={styles.seatChips} aria-label="Asientos apartados">
+                                    {seatHolds(item).map((seat) => (
+                                      <li key={seat.holdId}>
+                                        <span className={styles.mono}>{seat.label}</span>
+                                        <button
+                                          type="button"
+                                          aria-label={`Quitar ${seat.label}`}
+                                          title="Quitar"
+                                          onClick={() => {
+                                            releaseHolds([seat.holdId]);
+                                            removeSeat(item.eventId, seat.holdId);
+                                          }}
+                                        >
+                                          <svg
+                                            aria-hidden="true"
+                                            width="14"
+                                            height="14"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2.4"
+                                          >
+                                            <path d="M6 6l12 12M18 6L6 18" />
+                                          </svg>
+                                        </button>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <span className={styles.mono}>{seats}</span>
+                                )}
+                              </dd>
                             </div>
                           )}
                           {pricing ? (

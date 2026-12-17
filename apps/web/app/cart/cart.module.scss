@@ -381,3 +381,41 @@
   justify-content: space-between;
   gap: 8px 16px;
 }
+
+// Un asiento por chip con su ✕ para quitar solo ese (Adam, 17-12: «no puedes eliminar boletos»).
+.seatChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 36px;
+    padding: 0 2px 0 12px;
+    border: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+    border-radius: 999px;
+  }
+
+  button {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+    }
+  }
+}
