@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 17-12-2026, 19:00 (México) · claude-code · compra, vista desde el asiento, lector de planos y Banorte
+
+- Adam: «mejora la experiencia del usuario al comprar boletos. Muchísimo», la vista de los lugares «se ve como la de
+  super lejos», que la IA «haga la interpretación adecuada… del mapa» y «qué te falta y dónde pongo las credenciales».
+- Plano (`SeatMapViewer.tsx`): el acercamiento se topa por tamaño de butaca (30 px), no por escala fija; con ratón se
+  elige desde 13 px; el segundo toque en una zona ya encuadrada acerca hasta poder elegir.
+- 3D (`Venue3DViewer.tsx`, `ShotCamera.tsx`): «Libre» se encuadra con las medidas del recinto y la vista desde el
+  asiento calcula su ángulo para que el escenario llene el cuadro; en cuadro angosto se abre para no cortarlo.
+- Compra: pasos 1-2-3, lugares libres por zona, resumen con ayuda y garantías, barra del teléfono compacta.
+- Lector de planos (`venue-ai.ts`): reduce la imagen a 1,568 px, las indicaciones del admin mandan (1,500 caracteres) y
+  cuenta las etiquetas. Un solo plano probado, y es una captura de nuestro propio mapa: 12 de 12 zonas en 28 s.
+  Pendiente: evaluar con planos reales de otros recintos.
+- Banorte: `docs/BANORTE-PRUEBAS.md`. Credenciales vacías; el código se escribió sin el manual del banco. Pagos en demo.
+- La primera versión (61c1f5b) salió a prueba con la barra de pasos mal alineada; corregido en el commit siguiente.
+  Ojo: `node_modules/typescript/bin/tsc` no existe en la raíz; usar el de `.pnpm` y mirar el código de salida.
+- Capataz (parcial, 4 anchos, solo la ficha): 6.7/10 antes de corregir los botones Plano/3D. El bloqueo
+  «compra-sin-boletos» sale porque «Comprar boletos» es botón y no enlace. Falta la matriz completa antes de producción.
+- Paridad móvil: Android e iOS pendientes (no se tocó la app).
+
 ## 17-12-2026, 12:40 (México) · claude-code · quitar boletos y foto real de Daniel Boaventura
 
 - Adam: «no puedes eliminar boletos les falta ese tipo de interacciones» y «no sacaste el arte de internet ese no es
@@ -29,7 +48,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - Arte automático (`apps/api/src/modules/event-ai/event-poster.ts` + `event-poster.controller.ts`): al crear con IA se
   genera póster 3:4 (tipografía sobre el render 3D del recinto, o el cartel que suba el promotor) y portada 12:5 sin
   texto (la ficha pone el título), para cada id de una gira. `GET /media/posters/:file` público, `POST
-  events/ai/:id/poster` para rehacer. sharp 0.34.5 en el API; fuentes Inter/DejaVu en la imagen de prueba; volumen
+events/ai/:id/poster` para rehacer. sharp 0.34.5 en el API; fuentes Inter/DejaVu en la imagen de prueba; volumen
   `posters`; rewrite `/media/posters/*` en la web. Pruebas: `event-poster.spec.ts` 6/6; tsc API y web limpios.
 - Arte de Daniel Boaventura generado en el sitio con el botón de rehacer. Commits 033b050 y el siguiente. Disco del
   servidor 91 %.

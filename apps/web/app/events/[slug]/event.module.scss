@@ -1455,7 +1455,7 @@ button.textLink {
 
 .seatView {
   flex: none;
-  height: 280px;
+  height: auto;
   min-height: 0;
   border-radius: 16px;
 }
@@ -1497,7 +1497,7 @@ button.textLink {
 .option {
   border: 0;
   background: transparent;
-  padding: 16px;
+  padding: 10px 16px;
   border-radius: 12px;
   transition: background 0.15s ease;
 
@@ -1642,7 +1642,7 @@ button.textLink {
 /* Plano | Vista 3D: siempre a la vista sobre el recinto, en dorado cuando está activo. */
 .viewSwitch {
   display: inline-flex;
-  gap: 4px;
+  gap: 8px;
   padding: 4px;
   margin: 0 0 12px;
   border-radius: 999px;
@@ -1650,7 +1650,7 @@ button.textLink {
   background: rgba(0, 0, 0, 0.55);
 
   button {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 18px;
     border: 0;
     border-radius: 999px;
@@ -1667,11 +1667,20 @@ button.textLink {
 
     &:hover {
       color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    &:active {
+      transform: scale(0.97);
     }
 
     &[aria-pressed='true'] {
       background: var(--gold);
       color: #0b0907;
+
+      &:hover {
+        filter: brightness(1.08);
+      }
     }
 
     &:focus-visible {
@@ -1815,11 +1824,12 @@ button.textLink {
 // Pasos de la compra (Adam, 17-12: «mejora la experiencia del usuario al comprar boletos»): el comprador sabe
 // dónde está y cuánto le falta.
 .steps {
+  @include bt.container;
   display: flex;
   flex-wrap: wrap;
   gap: 8px 20px;
-  margin: 0 0 16px;
-  padding: 0;
+  margin-block: 0;
+  padding-block: 20px 0;
   list-style: none;
   font-size: 14px;
   color: var(--text-secondary);
@@ -1842,13 +1852,13 @@ button.textLink {
   }
 
   li[aria-current='step'] {
-    color: var(--text-primary);
+    color: var(--text);
     font-weight: 600;
 
     b {
-      background: var(--text-primary);
-      border-color: var(--text-primary);
-      color: var(--text-inverse);
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--card);
     }
   }
 
@@ -1882,10 +1892,73 @@ button.textLink {
   li::before {
     content: '✓';
     margin-right: 8px;
-    color: var(--text-primary);
+    color: var(--text);
   }
 
   @media (max-width: 1100px) {
     display: none;
+  }
+}
+
+// Teléfono: la barra de abajo tapaba un tercio de la pantalla. Total y botón van en un renglón y los asientos en
+// una tira que se desliza.
+@include bt.phone {
+  .summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 16px;
+    padding-block: 10px calc(10px + env(safe-area-inset-bottom));
+
+    > * {
+      grid-column: 1 / -1;
+    }
+
+    > .summaryTotal {
+      grid-column: 1;
+      flex-direction: column;
+      gap: 2px;
+
+      span {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+    }
+
+    > .summaryTotal ~ .payButton {
+      grid-column: 2;
+      grid-row: 3;
+    }
+
+    > .summaryTotal {
+      grid-row: 3;
+    }
+
+    > .codeToggle {
+      justify-self: start;
+    }
+
+    .seatChipsWrap {
+      flex-direction: row;
+      align-items: center;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .seatChips {
+      flex-wrap: nowrap;
+
+      li {
+        white-space: nowrap;
+      }
+    }
+
+    .clearSeats {
+      flex: none;
+    }
+
+    .summaryLine:has(+ .seatChipsWrap) {
+      display: none;
+    }
   }
 }

@@ -43,7 +43,18 @@ export function ShotCamera({
   turnToken?: number;
   onUserInteract?: () => void;
 }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  // El encuadre del asiento se calcula para un cuadro de 1.6:1. En el teléfono (cuadro angosto) ese mismo ángulo
+  // cortaba el escenario a los lados: se abre lo necesario para que quepa igual de ancho.
+  const aspect = size.width / Math.max(1, size.height);
+  const fitFov =
+    look === 'first' && fov && aspect < 1.6
+      ? Math.min(
+          78,
+          (Math.atan((Math.tan((fov * Math.PI) / 360) * 1.6) / Math.max(0.4, aspect)) * 360) /
+            Math.PI
+        )
+      : fov;
   const [orbitTarget, setOrbitTarget] = useState<[number, number, number] | null>(null);
   const [baseDistance, setBaseDistance] = useState(10);
   // drei no exporta un tipo estable del control; solo se usa object/target/update.
@@ -95,7 +106,13 @@ export function ShotCamera({
 
   return (
     <>
-      <SeatViewCamera target={target} lookAt={lookAt} fov={fov} durationMs={durationMs} onArrive={onArrive} />
+      <SeatViewCamera
+        target={target}
+        lookAt={lookAt}
+        fov={fitFov}
+        durationMs={durationMs}
+        onArrive={onArrive}
+      />
       {orbitTarget ? (
         look === 'first' ? (
           <OrbitControls

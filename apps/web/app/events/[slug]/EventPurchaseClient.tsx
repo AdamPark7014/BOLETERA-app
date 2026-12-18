@@ -761,7 +761,8 @@ export function EventPurchaseClient({
   const apart = () =>
     proposal ? acceptProposal() : buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa();
   const payDisabled = loading || pricingLoading || !canApart || allIn == null || allIn <= 0;
-  const showSeatView = buyMode === 'map' && selected.length > 0;
+  // En 3D la vista desde el asiento ya está arriba, en «Sentarme»: no se repite debajo.
+  const showSeatView = buyMode === 'map' && selected.length > 0 && !view3d;
   /** Tocar una butaca (en el plano o en 3D) pasa a «Elegir en el mapa». */
   /**
    * Cambiar los lugares propuestos sin perderlos: se sueltan los apartados y pasan como selección del
@@ -1020,7 +1021,7 @@ export function EventPurchaseClient({
             )}
           </div>
 
-          {buyMode === 'map' && hasSeatMap && offers.length > 1 ? (
+          {buyMode === 'map' && hasSeatMap && offers.length > 1 && !selected.length ? (
             <ul className={styles.zoneLegend} aria-label="Zonas">
               {orderedOffers.map((offer) => (
                 <li key={offer.id}>
@@ -1042,7 +1043,7 @@ export function EventPurchaseClient({
                   <Venue3DViewer
                     mode="seat"
                     chrome={false}
-                    height={280}
+                    height={360}
                     currency={currency}
                     seats={seatsFor3d}
                     selectedIds={proposal.seatIds}
@@ -1108,7 +1109,7 @@ export function EventPurchaseClient({
                   <Venue3DViewer
                     mode="seat"
                     chrome={false}
-                    height={280}
+                    height={360}
                     currency={currency}
                     seats={seatsFor3d}
                     selectedIds={selected}

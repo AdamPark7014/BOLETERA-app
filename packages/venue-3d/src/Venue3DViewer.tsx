@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, useRef, type CSSProperties } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import {
   OrbitControls,
   PerspectiveCamera,
@@ -551,12 +551,31 @@ function SelectedMarkers({
 
 const MIN_CAM_Y = 3.4;
 
+/**
+ * Encuadre inicial de la vista «Libre»: el recinto llena el cuadro. Antes la cámara y el punto de mira eran fijos y el
+ * auditorio quedaba chico, abajo, con medio cuadro en negro.
+ */
+function overviewFrame(b: VenueBounds, aspect: number) {
+  // En un cuadro angosto (teléfono) se aleja lo justo para que no se corten las alas del recinto.
+  const narrow = Math.min(2.2, Math.max(1, 1.5 / Math.max(0.4, aspect)));
+  const reach = Math.max(b.rx * 1.02, b.rz * 1.15, 4) * narrow;
+  const target: [number, number, number] = [b.cx, b.top * 0.25, b.cz];
+  const eye: [number, number, number] = [
+    b.cx,
+    target[1] + Math.max(MIN_CAM_Y, reach * 1.05),
+    b.cz + reach * 1.25,
+  ];
+  return { target, eye, distance: Math.hypot(eye[1] - target[1], eye[2] - target[2]) };
+}
+
 function ConstrainedOrbit({
-  stageZ,
+  target,
+  distance,
   autoOrbit,
   onUserInteract,
 }: {
-  stageZ: number;
+  target: [number, number, number];
+  distance: number;
   autoOrbit: boolean;
   onUserInteract: () => void;
 }) {
@@ -581,9 +600,9 @@ function ConstrainedOrbit({
       // Stay above the horizon so we never look under the floor.
       minPolarAngle={0.55}
       maxPolarAngle={Math.PI / 2.35}
-      minDistance={8}
-      maxDistance={22}
-      target={[0, 1.6, stageZ * 0.28]}
+      minDistance={Math.max(3, distance * 0.35)}
+      maxDistance={distance * 1.35}
+      target={target}
       enableDamping
       dampingFactor={0.07}
       autoRotate={autoOrbit}
@@ -778,6 +797,20 @@ function Scene({
 }) {
   // Ambiente de concierto (teléfonos encendidos) solo con escenario y sin capas de datos encima.
   const concertMood = stageKind !== 'field' && !heatBySeat && !occupancyMode;
+  const viewport = useThree((st) => st.size);
+  const canvasAspect = Math.round((viewport.width / Math.max(1, viewport.height)) * 10) / 10 || 1.6;
+  const overview = useMemo(
+    () =>
+      overviewFrame(
+        venueBounds(
+          venueSeats,
+          stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }
+        ),
+        canvasAspect
+      ),
+    [venueSeats, stagePose, stageZ, canvasAspect]
+  );
+
   return (
     <>
       <color attach="background" args={['#0a0a0d']} />
@@ -908,8 +941,13 @@ function Scene({
         />
       ) : (
         <>
-          <PerspectiveCamera makeDefault position={[0, 10.2, 12.4]} fov={40} />
-          <ConstrainedOrbit stageZ={stageZ} autoOrbit={autoOrbit} onUserInteract={onUserInteract} />
+          <PerspectiveCamera makeDefault position={overview.eye} fov={40} />
+          <ConstrainedOrbit
+            target={overview.target}
+            distance={overview.distance}
+            autoOrbit={autoOrbit}
+            onUserInteract={onUserInteract}
+          />
         </>
       )}
     </>

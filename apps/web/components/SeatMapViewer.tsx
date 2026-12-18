@@ -866,7 +866,12 @@ export function SeatMapViewer({
       // Demasiado alejado para un objetivo táctil honesto (24×24 px): el toque
       // NAVEGA en vez de seleccionar. Para elegir sin acercarse está la lista.
       const hit = sectionShapes.find((s) => pointInPolygon(world.x, world.y, s.points));
-      if (hit) {
+      if (hit && sectionFilter === hit.id) {
+        // La zona ya está encuadrada y sus butacas aún son chicas para tocarlas: el segundo toque acerca
+        // justo ahí. Antes volvía a encuadrar la zona y nunca se llegaba a poder elegir.
+        gestures.centerOn(world.x, world.y, (selectSeatPx + 4) / (seatPitch * 0.86), true);
+        setStatusMessage(`Zona ${hit.name}. Toca una butaca para elegirla.`);
+      } else if (hit) {
         selectSection(hit.id);
         setStatusMessage(`Zona ${hit.name}. Acércate para elegir butaca, o usa la lista de abajo.`);
       } else {
@@ -884,6 +889,7 @@ export function SeatMapViewer({
       gestures,
       onPickGaZone,
       selectSeatPx,
+      sectionFilter,
     ]
   );
 
