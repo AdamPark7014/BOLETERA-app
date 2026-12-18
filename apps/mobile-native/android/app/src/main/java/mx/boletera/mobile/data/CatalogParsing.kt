@@ -37,7 +37,39 @@ internal fun parseCatalogEvent(o: JSONObject): CatalogEvent {
         venueLat = venue?.optDoubleOrNull("latitude"),
         venueLng = venue?.optDoubleOrNull("longitude"),
         fechas = parseFechas(o.optJSONArray("dates")),
+        seriesId = o.optJSONObject("series")?.optStringOrNull("id"),
+        seriesDateCount = o.optJSONObject("series")?.optIntOrNull("dateCount"),
     )
+}
+
+/**
+ * Un evento con varias fechas sale una sola vez, en el lugar de su primera fecha y con cuántas
+ * tiene. Si la primera se agotó, se enseña la siguiente con boletos. Igual que `onePerEvent` de la web.
+ */
+internal fun unoPorEvento(eventos: List<CatalogEvent>): List<CatalogEvent> {
+    fun agotado(e: CatalogEvent) = e.offers.isNotEmpty() && e.offers.all { it.agotada }
+    val lugar = HashMap<String, Int>()
+    val cuantas = HashMap<String, Int>()
+    val salida = ArrayList<CatalogEvent>()
+    for (e in eventos) {
+        val id = e.seriesId
+        if (id == null) {
+            salida.add(e)
+            continue
+        }
+        cuantas[id] = (cuantas[id] ?: 0) + 1
+        val en = lugar[id]
+        if (en == null) {
+            lugar[id] = salida.size
+            salida.add(e)
+        } else if (agotado(salida[en]) && !agotado(e)) {
+            salida[en] = e
+        }
+    }
+    return salida.map { e ->
+        val id = e.seriesId ?: return@map e
+        e.copy(fechasTotal = maxOf(e.seriesDateCount ?: 0, cuantas[id] ?: 1))
+    }
 }
 
 internal fun parseFechas(arr: org.json.JSONArray?): List<FechaEvento> =

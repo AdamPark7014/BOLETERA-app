@@ -41,6 +41,8 @@ data class EventoCard(
     val agotado: Boolean = false,
     /** Cuándo abre la venta, si el API lo manda: con eso se pone la etiqueta del cartel. */
     val ventaAbre: String? = null,
+    /** Evento con varias fechas: la tarjeta dice «4 fechas» en vez de un solo recinto. */
+    val fechas: Int = 1,
 )
 
 fun CatalogEvent.aCard(): EventoCard = EventoCard(
@@ -55,6 +57,7 @@ fun CatalogEvent.aCard(): EventoCard = EventoCard(
     precioDesde = minPriceAllIn.takeIf { it > 0 },
     agotado = offers.isNotEmpty() && offers.all { it.agotada },
     ventaAbre = salesStartAt,
+    fechas = fechasTotal,
 )
 
 /* ── Categorías ── */

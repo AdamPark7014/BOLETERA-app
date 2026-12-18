@@ -498,7 +498,7 @@ private fun PaginaHero(evento: EventoCard, ahora: Long, compacto: Boolean, onCli
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(diaLargo(evento.inicio).takeIf { it.isNotEmpty() }, recintoCorto(evento.recinto)).joinToString(" · "),
+                listOfNotNull(diaLargo(evento.inicio).takeIf { it.isNotEmpty() }, lugarDeTarjeta(evento)).joinToString(" · "),
                 color = Color(0xFFE6DFD2),
                 style = Tipo.Secundario.tnum(),
                 maxLines = if (grande) 3 else 2,

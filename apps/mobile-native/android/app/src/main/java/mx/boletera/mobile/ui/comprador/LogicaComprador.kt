@@ -39,9 +39,14 @@ fun precio(valor: Double): String {
 fun recintoCorto(recinto: String?): String? =
     recinto?.trim()?.takeIf { it.isNotEmpty() }?.replace("Ciudad de México", "CDMX", ignoreCase = true)
 
-/** «Arena CDMX · desde $983», «Arena CDMX · Agotado» o solo lo que haya. */
+/** Dónde, en una línea: «4 fechas» si el evento tiene varias; si no, el recinto o la ciudad. */
+fun lugarDeTarjeta(e: EventoCard): String? =
+    if (e.fechas > 1) "${e.fechas} fechas"
+    else recintoCorto(e.recinto) ?: e.ciudad?.takeIf { it.isNotBlank() }
+
+/** «Arena CDMX · desde $983», «4 fechas · desde $983», «Arena CDMX · Agotado» o solo lo que haya. */
 fun lugarYPrecio(e: EventoCard): String = listOfNotNull(
-    recintoCorto(e.recinto) ?: e.ciudad?.takeIf { it.isNotBlank() },
+    lugarDeTarjeta(e),
     if (e.agotado) "Agotado" else e.precioDesde?.let { "desde ${precio(it)}" },
 ).joinToString(" · ")
 

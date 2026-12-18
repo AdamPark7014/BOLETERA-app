@@ -44,6 +44,12 @@ data class CatalogEvent(
     val venueLng: Double? = null,
     /** Todas las fechas próximas del mismo evento, incluida esta; vacío si es una sola. */
     val fechas: List<FechaEvento> = emptyList(),
+    /** Evento con varias fechas (serie del API); null si es una sola función. */
+    val seriesId: String? = null,
+    /** Cuántas fechas tiene el evento, según el API (`series.dateCount`). */
+    val seriesDateCount: Int? = null,
+    /** Fechas que representa esta tarjeta en la cartelera; lo pone [unoPorEvento]. */
+    val fechasTotal: Int = 1,
 )
 
 /** Una fecha del evento: abre su propia ficha, con su recinto y sus precios. */
@@ -193,7 +199,8 @@ class BuyerApi(
         }
         val raw = api.get(q, auth = false)
         val arr = JSONArray(raw)
-        return (0 until arr.length()).map { parseCatalogEvent(arr.getJSONObject(it)) }
+        // Un evento con varias fechas sale una sola vez, como en la web («4 fechas»).
+        return unoPorEvento((0 until arr.length()).map { parseCatalogEvent(arr.getJSONObject(it)) })
     }
 
     suspend fun eventBySlug(slug: String): CatalogEvent {

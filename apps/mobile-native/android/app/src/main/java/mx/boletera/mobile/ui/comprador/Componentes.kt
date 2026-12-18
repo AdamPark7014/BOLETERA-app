@@ -274,7 +274,7 @@ fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp? = null) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            recintoCorto(e.recinto) ?: e.ciudad.orEmpty(),
+            lugarDeTarjeta(e).orEmpty(),
             modifier = Modifier.padding(top = Esp.Mini),
             color = Marca.TintaSuave,
             style = Tipo.Secundario,
@@ -313,7 +313,7 @@ fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
             if (cuando.isNotEmpty()) {
                 Text(cuando, color = Marca.TintaSuave, style = Tipo.Secundario.tnum(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            val recinto = recintoCorto(e.recinto) ?: e.ciudad?.takeIf { it.isNotBlank() }
+            val recinto = lugarDeTarjeta(e)
             // «desde $983» lleva espacio duro: si no cabe en el renglón baja entero, nunca se parte ni se pierde.
             val precioTxt = if (e.agotado) "Agotado" else e.precioDesde?.let { "desde ${precio(it)}" }
             Text(
