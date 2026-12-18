@@ -119,10 +119,11 @@ describe('CentumPay', () => {
     await new CentumPayProvider().createIntent({
       ...ctx,
       account,
-      metadata: { publicId: 'pub-1', eventName: 'Año · Función de prueba' },
+      metadata: { publicId: 'pub-1', eventName: 'Año · Función de prueba', quantity: '2' },
     });
     const body = JSON.stringify(calls[0].body);
     assert.ok(body.includes('Ano - Funcion de prueba'));
+    assert.ok(body.includes('"cant":2,"price":150,"item_price":75'));
     assert.ok(!/[^\x20-\x7e]/.test(body));
   });
 

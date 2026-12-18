@@ -43,6 +43,8 @@ export type CentumPayChargeInput = {
   amount: number;
   description: string;
   item: string;
+  /** Boletos de la compra. */
+  quantity?: number;
 };
 
 export type CentumPayEnvelope = {
@@ -132,6 +134,7 @@ function pesos(amount: number): number {
 
 export function getTokenData(creds: CentumPayCredentials, input: CentumPayChargeInput) {
   const total = pesos(input.amount);
+  const cant = Math.max(1, Math.trunc(input.quantity ?? 1) || 1);
   return {
     web_site: creds.website,
     order_details: {
@@ -142,7 +145,8 @@ export function getTokenData(creds: CentumPayCredentials, input: CentumPayCharge
     tx_info: {
       cart: {
         description: input.description,
-        concept: [{ item: input.item, cant: 1, price: total }],
+        // `price` es el importe de la línea y `item_price` el de cada boleto («c/u»).
+        concept: [{ item: input.item, cant, price: total, item_price: pesos(total / cant) }],
         discount: 0,
         subtotal: total,
         total,

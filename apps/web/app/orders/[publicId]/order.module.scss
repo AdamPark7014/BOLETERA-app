@@ -727,3 +727,68 @@
   @include bt.pill-primary;
   min-height: 48px;
 }
+
+// —— Pago con tarjeta incrustado ——
+.embed {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.embedHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+
+  h1 {
+    @include bt.headline(40px);
+    color: var(--text);
+    margin: 0 0 8px;
+  }
+}
+
+.embedTotal {
+  margin: 0;
+  color: var(--text);
+  font: var(--title);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.embedFrame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--ink-raised);
+
+  iframe {
+    display: block;
+    width: 100%;
+    height: 1080px;
+    border: 0;
+  }
+
+  @media (max-width: 720px) {
+    margin-inline: -8px;
+
+    iframe {
+      height: 1320px;
+    }
+  }
+}
+
+.embedWait {
+  position: absolute;
+  inset: 0 0 auto;
+  margin: 0;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.embedLink {
+  color: var(--text);
+  text-decoration: underline;
+}

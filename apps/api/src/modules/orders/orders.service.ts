@@ -749,7 +749,11 @@ export class OrdersService {
           channel: channelType,
           buyerEmail: dto.buyerEmail,
           buyerName,
-          metadata: { publicId: order.publicId, eventName: event.title },
+          metadata: {
+            publicId: order.publicId,
+            eventName: event.title,
+            quantity: String(holds.length),
+          },
           idempotencyKey,
           account: centumAccount,
         });

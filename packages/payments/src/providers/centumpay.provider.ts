@@ -205,6 +205,7 @@ export class CentumPayProvider implements PaymentProvider {
         amount: money.amountMinor / 100,
         description: plainText(`${eventName} - orden ${publicId}`).slice(0, 120),
         item: plainText(eventName).slice(0, 80),
+        quantity: Number(ctx.metadata?.quantity) || 1,
       })
     );
     const saleToken = parseSaleToken(payload);

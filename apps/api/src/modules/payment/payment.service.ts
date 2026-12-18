@@ -170,6 +170,7 @@ function isStrictSettlementMode(): boolean {
 @Injectable()
 export class PaymentService {
   private logger = new Logger(PaymentService.name);
+  private readonly centumChecks = new Map<string, number>();
   private banorte = getProvider('banorte') as BanorteProvider;
 
   constructor(
@@ -203,43 +204,90 @@ export class PaymentService {
     let completed = 0;
     let failed = 0;
     for (const intent of intents) {
-      const meta = (intent.metadata as Record<string, unknown> | null) ?? {};
-      const accountId = typeof meta.gatewayAccountId === 'string' ? meta.gatewayAccountId : '';
-      if (!intent.externalId || !intent.orderId || !accountId) continue;
-      try {
-        const found = await this.gateways.accountForWebhook(accountId);
-        if (!found) continue;
-        const order = await this.prisma.order.findUnique({ where: { id: intent.orderId } });
-        if (!order) continue;
-        const result = await this.gateways.provider.capture(
-          intent.externalId,
-          undefined,
-          found.account
-        );
-        if (result.success) {
-          await this.completeOrder(order.id, intent.externalId, {
-            source: 'centumpay_reconcile',
-            gateway: PaymentGateway.CENTUMPAY,
-          });
-          completed++;
-        } else if (result.errorCode === 'DECLINED') {
-          await this.prisma.order.updateMany({
-            where: { id: order.id, status: OrderStatus.PENDING },
-            data: { status: OrderStatus.FAILED },
-          });
-          await this.prisma.paymentIntent.update({
-            where: { id: intent.id },
-            data: { status: PaymentStatus.FAILED },
-          });
-          failed++;
-        }
-      } catch (error) {
-        this.logger.warn(
-          `Conciliación CentumPay ${intent.id}: ${error instanceof Error ? error.message : error}`
-        );
-      }
+      const outcome = await this.settleCentumPayIntent(intent);
+      if (outcome === 'completed') completed++;
+      else if (outcome === 'failed') failed++;
     }
     return { checked: intents.length, completed, failed };
+  }
+
+  /** Consulta una venta en CentumPay y completa o falla su orden. */
+  private async settleCentumPayIntent(intent: {
+    id: string;
+    externalId: string | null;
+    orderId: string | null;
+    metadata: Prisma.JsonValue | null;
+  }): Promise<'completed' | 'failed' | 'pending'> {
+    const meta = (intent.metadata as Record<string, unknown> | null) ?? {};
+    const accountId = typeof meta.gatewayAccountId === 'string' ? meta.gatewayAccountId : '';
+    if (!this.gateways || !intent.externalId || !intent.orderId || !accountId) return 'pending';
+    try {
+      const found = await this.gateways.accountForWebhook(accountId);
+      if (!found) return 'pending';
+      const order = await this.prisma.order.findUnique({ where: { id: intent.orderId } });
+      if (!order) return 'pending';
+      const result = await this.gateways.provider.capture(
+        intent.externalId,
+        undefined,
+        found.account
+      );
+      if (result.success) {
+        await this.completeOrder(order.id, intent.externalId, {
+          source: 'centumpay_reconcile',
+          gateway: PaymentGateway.CENTUMPAY,
+        });
+        return 'completed';
+      }
+      if (result.errorCode === 'DECLINED') {
+        await this.prisma.order.updateMany({
+          where: { id: order.id, status: OrderStatus.PENDING },
+          data: { status: OrderStatus.FAILED },
+        });
+        await this.prisma.paymentIntent.update({
+          where: { id: intent.id },
+          data: { status: PaymentStatus.FAILED },
+        });
+        return 'failed';
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Conciliación CentumPay ${intent.id}: ${error instanceof Error ? error.message : error}`
+      );
+    }
+    return 'pending';
+  }
+
+  /**
+   * El comprador está viendo el pago incrustado: pregunta por SU orden para
+   * pasarlo a sus boletos en cuanto se aprueba, sin esperar al worker. Cada
+   * orden consulta a CentumPay como mucho una vez cada 4 segundos.
+   */
+  async checkCentumPayOrder(publicId: string): Promise<{ status: OrderStatus }> {
+    const order = await this.prisma.order.findUnique({
+      where: { publicId },
+      select: { id: true, status: true },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.status !== OrderStatus.PENDING) return { status: order.status };
+    const now = Date.now();
+    if (now - (this.centumChecks.get(order.id) ?? 0) < 3800) return { status: order.status };
+    if (this.centumChecks.size > 5000) this.centumChecks.clear();
+    this.centumChecks.set(order.id, now);
+    const intent = await this.prisma.paymentIntent.findFirst({
+      where: {
+        orderId: order.id,
+        provider: PaymentGateway.CENTUMPAY,
+        status: PaymentStatus.PENDING,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!intent) return { status: order.status };
+    await this.settleCentumPayIntent(intent);
+    const fresh = await this.prisma.order.findUnique({
+      where: { id: order.id },
+      select: { status: true },
+    });
+    return { status: fresh?.status ?? order.status };
   }
 
   /**

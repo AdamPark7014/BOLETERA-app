@@ -107,6 +107,13 @@ export class PaymentController {
     return this.gateways.remove(organizationId);
   }
 
+  /** Pago incrustado: ¿ya entró esta orden? Responde solo el estado, sin datos del comprador. */
+  @Post('centumpay/orders/:publicId/check')
+  @ApiOperation({ summary: 'Consultar en CentumPay el pago de una orden' })
+  async checkCentumPayOrder(@Param('publicId') publicId: string) {
+    return await this.paymentService.checkCentumPayOrder(publicId);
+  }
+
   /** Aviso de pago de CentumPay: se valida con la firma `auth` de las llaves de esa cuenta. */
   @Post('webhooks/centumpay/:accountId')
   @ApiOperation({ summary: 'CentumPay webhook (venta)' })

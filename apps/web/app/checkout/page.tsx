@@ -525,6 +525,11 @@ function CheckoutForm() {
       clearAffiliateRef();
 
       const action = order.paymentAction;
+      // CentumPay se paga dentro de nuestra página; la dirección la lee de la orden.
+      if (action?.gateway === 'CENTUMPAY' && action.redirectUrl) {
+        router.push(orderPath(order.publicId, order.accessToken, '/pago', { method }));
+        return;
+      }
       if (action?.redirectUrl) {
         window.location.href = action.redirectUrl;
         return;

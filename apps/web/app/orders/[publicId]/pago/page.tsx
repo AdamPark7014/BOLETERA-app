@@ -15,6 +15,7 @@ import {
 } from '@/lib/order-access';
 import { authHeaders } from '@/lib/auth';
 import { DeferredPaymentPanel } from '../DeferredPaymentPanel';
+import { EmbeddedPaymentPanel, embeddablePaymentUrl } from '../EmbeddedPaymentPanel';
 import { OrderAccessGate } from '../OrderAccessGate';
 import styles from '../order.module.scss';
 
@@ -28,9 +29,16 @@ type OrderMeta = {
   paymentMethod?: string | null;
   /** Fecha límite real; para OXXO/SPEI son horas, no los 15 min del hold. */
   expiresAt?: string | null;
+  event?: { title?: string; slug?: string } | null;
   pendingPayment?: {
     reference?: string | null;
-    metadata?: { clabe?: string; concept?: string; reference?: string; demo?: boolean } | null;
+    metadata?: {
+      clabe?: string;
+      concept?: string;
+      reference?: string;
+      demo?: boolean;
+      redirectUrl?: string;
+    } | null;
   } | null;
 };
 
@@ -183,6 +191,25 @@ function PagoContent() {
   const concept = meta?.concept || meta?.reference || conceptParam || ref;
   const reference = meta?.reference || orderMeta?.pendingPayment?.reference || ref || publicId;
   const isDemoFlow = demo || gatewayDemo || meta?.demo === true;
+  const embedUrl = isDeferred ? null : embeddablePaymentUrl(meta?.redirectUrl);
+
+  /** Pregunta por el pago incrustado; al aprobarse pasa a los boletos. */
+  const checkEmbedded = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `${API}/payments/centumpay/orders/${encodeURIComponent(publicId)}/check`,
+        { method: 'POST', cache: 'no-store' }
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as { status?: string };
+      if (data.status === 'COMPLETED') router.replace(orderPath(publicId, token));
+      else if (data.status && data.status !== 'PENDING') {
+        setOrderMeta((prev) => ({ ...prev, status: data.status }));
+      }
+    } catch {
+      /* seguimos preguntando */
+    }
+  }, [publicId, router, token]);
 
   if (denied) {
     return <OrderAccessGate publicId={publicId} reason={denied} />;
@@ -208,6 +235,55 @@ function PagoContent() {
               </Link>
             </div>
           </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (embedUrl && !result) {
+    const open = !orderMeta?.status || orderMeta.status === 'PENDING';
+    return (
+      <div className={styles.shell}>
+        <SiteHeader />
+        <main id="contenido" tabIndex={-1} className={styles.page}>
+          <div className={styles.steps} aria-label="Progreso">
+            <span className={styles.stepDone}>Asientos</span>
+            <span className={styles.stepActive} aria-current="step">
+              Pago
+            </span>
+            <span className={styles.stepTodo}>Boletos</span>
+          </div>
+          {open ? (
+            <EmbeddedPaymentPanel
+              url={embedUrl}
+              eventTitle={orderMeta?.event?.title}
+              amount={orderMeta?.totalAmount}
+              onCheck={checkEmbedded}
+            />
+          ) : (
+            <div className={styles.empty}>
+              <h1>
+                {orderMeta?.status === 'COMPLETED' ? 'Pago aprobado' : 'El pago no se completó'}
+              </h1>
+              <p>
+                {orderMeta?.status === 'COMPLETED'
+                  ? 'Tus boletos ya están listos.'
+                  : 'Tus lugares se liberaron. Puedes elegirlos de nuevo.'}
+              </p>
+              <div className={styles.actions}>
+                <Link
+                  href={
+                    orderMeta?.status === 'COMPLETED' || !orderMeta?.event?.slug
+                      ? orderPath(publicId, token)
+                      : `/events/${orderMeta.event.slug}`
+                  }
+                  className={styles.link}
+                >
+                  {orderMeta?.status === 'COMPLETED' ? 'Ver mis boletos' : 'Elegir lugares'}
+                </Link>
+              </div>
+            </div>
+          )}
         </main>
       </div>
     );
