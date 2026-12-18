@@ -41,6 +41,21 @@ import XCTest
 /// Todo es TOLERANTE: si algo no aparece se anota y el recorrido sigue. Solo falla si la app no arranca o si no se puede
 /// entrar con la cuenta.
 @MainActor
+extension XCUIElement {
+    /// `isHittable` sin su trampa: cuando el elemento EXISTE pero su marco queda fuera de la pantalla (una tarjeta del carrusel de
+    /// Inicio que está más allá del borde, ahora que todas se dibujan), XCTest no responde «no» sino que REGISTRA un fallo
+    /// («Failed to determine hittability… Activation point invalid») y, con `continueAfterFailure = false`, aborta la prueba entera:
+    /// en la corrida r5 de iPhone horizontal el comprador se quedó en 5 capturas. Aquí un elemento sin marco dentro de la ventana
+    /// simplemente no es tocable.
+    var tocable: Bool {
+        guard exists else { return false }
+        let marco = frame
+        guard !marco.isNull, !marco.isInfinite, !marco.isEmpty else { return false }
+        guard XCUIApplication().windows.firstMatch.frame.intersects(marco) else { return false }
+        return isHittable
+    }
+}
+
 final class CapturasUITests: XCTestCase {
 
     // MARK: - Estado
@@ -514,7 +529,7 @@ final class CapturasUITests: XCTestCase {
             fila = candidato
             break
         }
-        guard let renglon = fila, renglon.isHittable, tocar(renglon) else {
+        guard let renglon = fila, renglon.tocable, tocar(renglon) else {
             omitir("ventas-por-tipo-abierto: ningún tipo trae detalle por zona para desplegar")
             return
         }
@@ -577,7 +592,7 @@ final class CapturasUITests: XCTestCase {
                 // En iPad la venta cabe entera y la captura de la zona ya la mostraba. Se sube la cantidad (solo la venta en
                 // pantalla; nada se cobra) para que el contador y el total se vean distintos.
                 let mas = botonPorEtiqueta("Agregar uno")
-                if mas.exists && mas.isHittable, tocar(mas) {
+                if mas.exists && mas.tocable, tocar(mas) {
                     pausa(1)
                     capturarSiCambio("vender-cantidad-cobro", motivo: "subir la cantidad no cambió la pantalla", nota: "cantidad subida a 2")
                 } else {
@@ -837,7 +852,7 @@ final class CapturasUITests: XCTestCase {
         // y, si aun así sigue, no se guarda nada y se anota.
         func hayHojaAbierta() -> Bool {
             let cerrar = app.buttons.matching(NSPredicate(format: "label == %@", "Cerrar"))
-            return cerrar.allElementsBoundByIndex.contains { (boton: XCUIElement) -> Bool in boton.exists && boton.isHittable }
+            return cerrar.allElementsBoundByIndex.contains { (boton: XCUIElement) -> Bool in boton.exists && boton.tocable }
         }
         if hayHojaAbierta() {
             cerrarHoja()
@@ -927,8 +942,8 @@ final class CapturasUITests: XCTestCase {
             let marco = mapa.frame
             let pantalla = app.frame
             let cabeEntero = marco.minY >= pantalla.minY + 70 && marco.maxY <= pantalla.maxY - 40
-            if cabeEntero && mapa.isHittable { return true }
-            if marco.height > pantalla.height - 120 && mapa.isHittable { return true }
+            if cabeEntero && mapa.tocable { return true }
+            if marco.height > pantalla.height - 120 && mapa.tocable { return true }
             if marco.minY < pantalla.minY + 70 {
                 deslizarAbajo(0.18)
             } else {
@@ -936,7 +951,7 @@ final class CapturasUITests: XCTestCase {
             }
             pausa(0.7)
         }
-        return mapa.isHittable
+        return mapa.tocable
     }
 
     private func flujoDelMapa() {
@@ -962,7 +977,7 @@ final class CapturasUITests: XCTestCase {
         }
         // Cámara en «Ver todo» (si el botón existe es porque la cámara no está ya en el encuadre).
         let verTodo = botonPorEtiqueta("Ver todo el recinto")
-        if verTodo.exists && verTodo.isHittable {
+        if verTodo.exists && verTodo.tocable {
             verTodo.tap()
             pausa(1.2)
         }
@@ -997,11 +1012,11 @@ final class CapturasUITests: XCTestCase {
         tocarEnElMapa { puntoDelPlano(mapa, x: zonaDelMapa("platea").x, y: zonaDelMapa("platea").y) }
         pausa(1)
         let elegirAsientos = botonPorEtiqueta("Elegir asientos")
-        if elegirAsientos.waitForExistence(timeout: 5), elegirAsientos.isHittable {
+        if elegirAsientos.waitForExistence(timeout: 5), elegirAsientos.tocable {
             elegirAsientos.tap()
         } else {
             let acercar = botonPorEtiqueta("Acercar el mapa")
-            for _ in 0..<2 where acercar.exists && acercar.isHittable {
+            for _ in 0..<2 where acercar.exists && acercar.tocable {
                 acercar.tap()
                 pausa(0.7)
             }
@@ -1091,7 +1106,7 @@ final class CapturasUITests: XCTestCase {
             omitir("evento-asistente-hoja: la ficha no trae «Preguntar sobre este evento» (el asistente depende de la llave de IA del API; el CI no la tiene)")
             return
         }
-        guard boton.isHittable, tocar(boton) else {
+        guard boton.tocable, tocar(boton) else {
             omitir("evento-asistente-hoja: el botón «Preguntar sobre este evento» existe pero no se pudo tocar")
             volcar("asistente-no-toca")
             return
@@ -1113,7 +1128,7 @@ final class CapturasUITests: XCTestCase {
         tocar(campo)
         pausa(1)
         let borrar = app.buttons["Borrar texto"]
-        if borrar.exists && borrar.isHittable {
+        if borrar.exists && borrar.tocable {
             borrar.tap()
             pausa(0.5)
         }
@@ -1316,7 +1331,7 @@ final class CapturasUITests: XCTestCase {
             omitir("\(captura): no se encontró el chip «\(chip)»")
             return
         }
-        guard boton.isHittable else {
+        guard boton.tocable else {
             omitir("\(captura): el chip «\(chip)» existe pero no se puede tocar")
             return
         }
@@ -1325,7 +1340,7 @@ final class CapturasUITests: XCTestCase {
         var visible = false
         for titulo in titulos {
             let texto = app.staticTexts.matching(NSPredicate(format: "label == %@", titulo)).firstMatch
-            if texto.exists && texto.isHittable { visible = true }
+            if texto.exists && texto.tocable { visible = true }
         }
         if boton.isSelected || visible {
             capturar(captura)
@@ -1364,7 +1379,7 @@ final class CapturasUITests: XCTestCase {
         }
         guard cobrar.waitForExistence(timeout: 5) else { return false }
         _ = desplazarHasta(cobrar, maximo: 6)
-        guard cobrar.isHittable, cobrar.isEnabled else {
+        guard cobrar.tocable, cobrar.isEnabled else {
             omitir("hoja de cobro (\(metodo ?? "sin método")): el botón «Cobrar» no se puede pulsar (\(cobrar.label))")
             return false
         }
@@ -1376,14 +1391,14 @@ final class CapturasUITests: XCTestCase {
     /// confirmar, se sale (nada se cobró: el botón de confirmar no se toca nunca fuera de la venta única).
     private func cancelarHojaDeCobro() {
         let volverALaVenta = botonPorEtiqueta("Volver a la venta")
-        if volverALaVenta.waitForExistence(timeout: 3) && volverALaVenta.isHittable {
+        if volverALaVenta.waitForExistence(timeout: 3) && volverALaVenta.tocable {
             volverALaVenta.tap()
         } else {
             cerrarHoja()
         }
         pausa(1)
         let salir = botonPorEtiqueta("Salir de todos modos")
-        if salir.exists && salir.isHittable {
+        if salir.exists && salir.tocable {
             salir.tap()
             pausa(1)
         }
@@ -1417,7 +1432,7 @@ final class CapturasUITests: XCTestCase {
             cancelarHojaDeCobro()
             return
         }
-        guard confirmar.isHittable else {
+        guard confirmar.tocable else {
             omitir("cobro-exito: el botón «\(confirmar.label)» existe pero no se puede tocar")
             cancelarHojaDeCobro()
             return
@@ -1451,7 +1466,7 @@ final class CapturasUITests: XCTestCase {
         }
         // Empieza filtrada por la función de la venta: «Ver todas» muestra todas las órdenes encontradas.
         let verTodas = botonPorEtiqueta("Ver todas")
-        if verTodas.exists && verTodas.isHittable {
+        if verTodas.exists && verTodas.tocable {
             verTodas.tap()
             pausa(1.2)
         }
@@ -1484,7 +1499,7 @@ final class CapturasUITests: XCTestCase {
         let candidato = botonPorEtiqueta(boton)
         guard candidato.waitForExistence(timeout: 6) else { return false }
         _ = desplazarHasta(candidato, maximo: 6)
-        guard candidato.isHittable else { return false }
+        guard candidato.tocable else { return false }
         candidato.tap()
         return encabezado.waitForExistence(timeout: 8)
     }
@@ -1492,7 +1507,7 @@ final class CapturasUITests: XCTestCase {
     /// Cancela una hoja con su botón (por nombre) y comprueba que se fue; si no, la arrastra hacia abajo.
     private func cancelarHoja(_ nombre: String) {
         let boton = botonPorEtiqueta(nombre)
-        if boton.waitForExistence(timeout: 3) && boton.isHittable {
+        if boton.waitForExistence(timeout: 3) && boton.tocable {
             boton.tap()
             pausa(1)
         } else {
@@ -1518,7 +1533,7 @@ final class CapturasUITests: XCTestCase {
         pausa(0.8)
         capturar("escanear-cambiar-funcion-hoja")
         let confirmar = porId("puerta.cambiarFuncion.confirmar")
-        if confirmar.exists && confirmar.isHittable {
+        if confirmar.exists && confirmar.tocable {
             confirmar.tap()
         } else {
             _ = tocarTexto("Sí, cambiar de función", exacto: true, espera: 3)
@@ -1540,7 +1555,7 @@ final class CapturasUITests: XCTestCase {
 
     private func descartarCambioDeFuncion() {
         let seguir = porId("puerta.cambiarFuncion.seguir")
-        if seguir.waitForExistence(timeout: 1.5) && seguir.isHittable {
+        if seguir.waitForExistence(timeout: 1.5) && seguir.tocable {
             seguir.tap()
             pausa(1)
         }
@@ -1567,7 +1582,7 @@ final class CapturasUITests: XCTestCase {
             let fila = app.buttons.matching(NSPredicate(format: "label CONTAINS[cd] %@", caso.texto)).firstMatch
             // La lista es perezosa: con el teléfono acostado la fila aún no existe hasta desplazarse. Se baja (y, si hace
             // falta, se sube) hasta que exista y se pueda tocar, también con el gesto del centro.
-            if !(fila.exists && fila.isHittable) {
+            if !(fila.exists && fila.tocable) {
                 traerFilaDeResultados(fila)
             }
             guard fila.exists else {
@@ -1585,7 +1600,7 @@ final class CapturasUITests: XCTestCase {
                 // ver el botón activo y sin el aviso de qué falta; después se cancela la hoja.
                 if caso.captura == "buscar-detalle-hoja" {
                     let casilla = porId("puerta.admision.identificacion")
-                    if casilla.waitForExistence(timeout: 3) && casilla.isHittable {
+                    if casilla.waitForExistence(timeout: 3) && casilla.tocable {
                         casilla.tap()
                         pausa(0.8)
                         capturar("buscar-detalle-identificacion-marcada")
@@ -1595,7 +1610,7 @@ final class CapturasUITests: XCTestCase {
                     }
                 }
                 let cancelar = porId("puerta.admision.cancelar")
-                if cancelar.exists && cancelar.isHittable {
+                if cancelar.exists && cancelar.tocable {
                     cancelar.tap()
                 } else {
                     cerrarHoja()
@@ -1613,7 +1628,7 @@ final class CapturasUITests: XCTestCase {
     /// gesto del borde y con el del centro, y si no aparece, de regreso hacia arriba.
     private func traerFilaDeResultados(_ fila: XCUIElement) {
         for intento in 0..<8 {
-            if fila.exists && fila.isHittable { return }
+            if fila.exists && fila.tocable { return }
             if intento % 2 == 0 {
                 deslizarArriba(0.4)
             } else {
@@ -1622,7 +1637,7 @@ final class CapturasUITests: XCTestCase {
             pausa(0.7)
         }
         for intento in 0..<8 {
-            if fila.exists && fila.isHittable { return }
+            if fila.exists && fila.tocable { return }
             if intento % 2 == 0 {
                 deslizarAbajo(0.4)
             } else {
@@ -1650,7 +1665,7 @@ final class CapturasUITests: XCTestCase {
             return
         }
         // Si el campo existe pero no se puede tocar, tocarlo por coordenadas pulsaría lo que haya encima: se anota.
-        guard campo.isHittable else {
+        guard campo.tocable else {
             omitir("\(captura): el campo de demostración existe pero no se puede tocar (frame \(campo.frame.debugDescription))")
             volcar("campo-demo-no-tocable")
             return
@@ -1759,7 +1774,7 @@ final class CapturasUITests: XCTestCase {
         // Con el teléfono (o el iPad) acostado el teclado del correo tapa la contraseña: se pulsa la tecla «siguiente»,
         // que pasa el foco a la contraseña sin tocar nada de la pantalla (la app la deja a la vista sobre el teclado).
         // Si esa tecla no aparece, se cierra el teclado.
-        if horizontal || !campoClave.isHittable {
+        if horizontal || !campoClave.tocable {
             if !pulsarSiguiente() { cerrarTeclado() }
             pausa(0.8)
         }
@@ -1887,7 +1902,7 @@ final class CapturasUITests: XCTestCase {
         let titulo = app.staticTexts.matching(NSPredicate(format: "label == %@", "Desglose")).firstMatch
         guard titulo.exists else { return false }
         let entendido = botonPorEtiqueta("Entendido")
-        if entendido.exists && entendido.isHittable {
+        if entendido.exists && entendido.tocable {
             entendido.tap()
         } else {
             let inicio = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
@@ -2018,7 +2033,7 @@ final class CapturasUITests: XCTestCase {
         for _ in 0..<4 where actuales() != digitos {
             _ = desplazarHasta(campo, maximo: 5)
             if !tieneFoco(campo) {
-                if campo.isHittable {
+                if campo.tocable {
                     campo.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
                 } else {
                     tocar(campo)
@@ -2079,7 +2094,7 @@ final class CapturasUITests: XCTestCase {
             }
             encontrada = true
             // Una hoja abierta (orden, ficha, cobro…) tapa la barra: se cierra antes de tocar.
-            if !boton.isHittable && intento >= 1 { cerrarHojasAbiertas() }
+            if !boton.tocable && intento >= 1 { cerrarHojasAbiertas() }
             tocar(boton)
             pausa(1.2)
             // La pestaña queda «Selected»; si el primer toque se perdió (lista en movimiento, teclado) se repite.
@@ -2100,7 +2115,7 @@ final class CapturasUITests: XCTestCase {
     private func salirDeLaBusqueda() {
         for nombre in ["Borrar texto", "Cancelar", "Cancel"] {
             let boton = app.buttons[nombre]
-            if boton.exists && boton.isHittable {
+            if boton.exists && boton.tocable {
                 boton.tap()
                 pausa(0.8)
             }
@@ -2310,7 +2325,7 @@ final class CapturasUITests: XCTestCase {
         // (en iPhone acostado el toque al primero «Cerrar» no cerraba la hoja de la orden y el Perfil salía con ella encima).
         for nombre in ["Cancelar", "Cerrar", "Listo", "Hecho", "Entendido"] {
             let botones = app.buttons.matching(NSPredicate(format: "label == %@", nombre))
-            for boton in botones.allElementsBoundByIndex where boton.exists && boton.isHittable {
+            for boton in botones.allElementsBoundByIndex where boton.exists && boton.tocable {
                 if tocar(boton) {
                     pausa(1)
                     return
@@ -2338,12 +2353,12 @@ final class CapturasUITests: XCTestCase {
     /// Se usa antes de cambiar de pestaña: una hoja abierta tapaba la pestaña siguiente y las capturas salían de otra pantalla.
     private func cerrarHojasAbiertas(maximo: Int = 3) {
         for _ in 0..<maximo {
-            if let barra = pestana("Perfil"), barra.exists, barra.isHittable { return }
+            if let barra = pestana("Perfil"), barra.exists, barra.tocable { return }
             if app.keyboards.count > 0 { cerrarTeclado() }
             let antes = XCUIScreen.main.screenshot().pngRepresentation
             cerrarHoja()
             pausa(0.8)
-            if let barra = pestana("Perfil"), barra.exists, barra.isHittable { return }
+            if let barra = pestana("Perfil"), barra.exists, barra.tocable { return }
             let despues = XCUIScreen.main.screenshot().pngRepresentation
             if antes == despues { break }
         }
@@ -2452,7 +2467,7 @@ final class CapturasUITests: XCTestCase {
     private func traerAVista(_ elemento: XCUIElement, maximo: Int = 8) -> Bool {
         let alto = app.windows.firstMatch.frame.height
         for _ in 0..<maximo {
-            if elemento.exists && elemento.isHittable { return true }
+            if elemento.exists && elemento.tocable { return true }
             if elemento.frame.midY < alto * 0.25 {
                 deslizarAbajo(0.40)
             } else {
@@ -2460,25 +2475,25 @@ final class CapturasUITests: XCTestCase {
             }
             pausa(0.6)
         }
-        return elemento.exists && elemento.isHittable
+        return elemento.exists && elemento.tocable
     }
 
     /// Desliza hasta que el elemento exista y se pueda tocar (primero hacia abajo en la pantalla; si se pasó, hacia
     /// arriba). Devuelve si quedó tocable.
     @discardableResult
     private func desplazarHasta(_ elemento: XCUIElement, maximo: Int = 8) -> Bool {
-        if elemento.exists && elemento.isHittable { return true }
+        if elemento.exists && elemento.tocable { return true }
         for _ in 0..<maximo {
             deslizarArriba(0.40)
             pausa(0.6)
-            if elemento.exists && elemento.isHittable { return true }
+            if elemento.exists && elemento.tocable { return true }
         }
         for _ in 0..<maximo {
             deslizarAbajo(0.40)
             pausa(0.6)
-            if elemento.exists && elemento.isHittable { return true }
+            if elemento.exists && elemento.tocable { return true }
         }
-        return elemento.exists && elemento.isHittable
+        return elemento.exists && elemento.tocable
     }
 
     /// Desliza hasta que la pantalla ya no cambia (o hasta `maximo` gestos). Devuelve cuántos gestos movieron algo.
@@ -2537,7 +2552,7 @@ final class CapturasUITests: XCTestCase {
             omitir("TOQUE NEGADO a «\(elemento.label)» (regla: etiqueta exacta prohibida)")
             return false
         }
-        if elemento.isHittable {
+        if elemento.tocable {
             elemento.tap()
         } else {
             // Una fila que existe en la lista pero quedó fuera de la pantalla (arriba o abajo) no se toca «a ciegas»:
