@@ -805,11 +805,11 @@
   flex-direction: column;
   gap: 10px;
   position: sticky;
-  top: 16px;
+  top: calc(16px + var(--apartado-barra, 0px));
   align-self: start;
   // La columna cabe entera en la pantalla: se desliza solo la lista de zonas y el resumen tiene su propio lugar
   // debajo. Antes el resumen flotaba dentro de la lista y tapaba zonas (Adam, 17-12: «esto está encimado»).
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - 32px - var(--apartado-barra, 0px));
 
   // Ventana muy baja: no caben lista y resumen a la vez; todo corre con la página, uno debajo del otro.
   @media (max-height: 640px) {

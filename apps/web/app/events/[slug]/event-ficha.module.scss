@@ -124,7 +124,7 @@
 
 .fichaSticky {
   position: sticky;
-  top: 24px;
+  top: calc(24px + var(--apartado-barra, 0px));
   display: flex;
   flex-direction: column;
   gap: 16px;

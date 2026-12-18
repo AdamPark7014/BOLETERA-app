@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { HoldCountdown } from './HoldCountdown';
 import styles from './HoldStickyBar.module.scss';
 
@@ -19,10 +20,34 @@ export function HoldStickyBar({
   warnSeconds?: number;
   className?: string;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Las columnas fijas (compra, pago) se acomodan debajo del reloj: su `top` suma
+  // `--apartado-barra`. Solo cuenta mientras el reloj está fijo arriba.
+  useEffect(() => {
+    const node = ref.current;
+    const root = document.documentElement;
+    if (!node) return;
+    const measure = () => {
+      const fixed = getComputedStyle(node).position === 'sticky';
+      root.style.setProperty('--apartado-barra', fixed ? `${node.offsetHeight}px` : '0px');
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      root.style.removeProperty('--apartado-barra');
+    };
+  }, [expiresAt]);
+
   if (!expiresAt) return null;
 
   return (
     <div
+      ref={ref}
       className={`${styles.bar} ${className ?? ''}`.trim()}
       role="region"
       aria-label="Tiempo de apartado"

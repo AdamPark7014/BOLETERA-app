@@ -131,7 +131,7 @@
 
 .sideCol {
   position: sticky;
-  top: 16px;
+  top: calc(16px + var(--apartado-barra, 0px));
 
   @media (max-width: 960px) {
     position: static;
