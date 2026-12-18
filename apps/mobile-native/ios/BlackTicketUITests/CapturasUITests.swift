@@ -47,7 +47,7 @@ extension XCUIElement {
     /// («Failed to determine hittability… Activation point invalid») y, con `continueAfterFailure = false`, aborta la prueba entera:
     /// en la corrida r5 de iPhone horizontal el comprador se quedó en 5 capturas. Aquí un elemento sin marco dentro de la ventana
     /// simplemente no es tocable.
-    var tocable: Bool {
+    nonisolated var tocable: Bool {
         guard exists else { return false }
         let marco = frame
         guard !marco.isNull, !marco.isInfinite, !marco.isEmpty else { return false }
