@@ -4,26 +4,29 @@ import XCTest
 extension XCUIElement {
     /// `isHittable` sin su trampa: cuando el elemento EXISTE pero queda recortado fuera de lo visible (una tarjeta del carrusel de
     /// Inicio más allá del borde de su columna, ahora que todas se dibujan), XCTest no responde «no» sino que REGISTRA un fallo
-    /// («Failed to determine hittability… Activation point invalid») y, con `continueAfterFailure = false`, aborta la prueba entera:
-    /// en la corrida r5 de iPhone horizontal el comprador se quedó en 5 capturas. Declarar el fallo como esperado (`XCTExpectFailure`) no
-    /// bastó: la prueba se detenía igual, así que mientras se pregunta se permite seguir tras el fallo (y se restituye al terminar).
+    /// («Failed to determine hittability… Activation point invalid») y detiene la prueba entera aunque se declare esperado
+    /// (`XCTExpectFailure`) y aunque `continueAfterFailure` sea true: en la corrida r5 de iPhone horizontal el comprador se quedó en 5
+    /// capturas. La tarjeta tiene su marco DENTRO de la ventana pero recortado por el scroll horizontal del carrusel, así que antes de
+    /// preguntar se comprueba que su centro quede, en horizontal, dentro de cada ScrollView que la contiene (solo los más angostos que
+    /// la ventana: el carrusel, no la página). Un elemento recortado simplemente no es tocable.
     var tocable: Bool {
         guard exists else { return false }
         let marco = frame
         guard !marco.isNull, !marco.isInfinite, !marco.isEmpty else { return false }
-        guard XCUIApplication().windows.firstMatch.frame.intersects(marco) else { return false }
-        let prueba = CapturasUITests.enCurso
-        let seguiaAlFallar = prueba?.continueAfterFailure ?? false
-        prueba?.continueAfterFailure = true
-        defer { prueba?.continueAfterFailure = seguiaAlFallar }
-        var resultado = false
-        let opciones = XCTExpectedFailure.Options()
-        opciones.isStrict = false
-        opciones.issueMatcher = { (_: XCTIssue) -> Bool in true }
-        XCTExpectFailure("hittability de un elemento recortado fuera de lo visible", options: opciones) {
-            resultado = self.isHittable
+        let app = XCUIApplication()
+        let ventana = app.windows.firstMatch.frame
+        guard ventana.intersects(marco) else { return false }
+        let nombre = label
+        if !nombre.isEmpty {
+            let duenos = app.scrollViews.containing(NSPredicate(format: "label == %@", nombre)).allElementsBoundByIndex
+            for dueno in duenos where dueno.exists {
+                let marcoDueno = dueno.frame
+                if marcoDueno.width < ventana.width - 1 && (marco.midX < marcoDueno.minX || marco.midX > marcoDueno.maxX) {
+                    return false
+                }
+            }
         }
-        return resultado
+        return isHittable
     }
 }
 
@@ -112,13 +115,9 @@ final class CapturasUITests: XCTestCase {
 
     // MARK: - Ciclo de vida
 
-    /// La prueba en marcha: `XCUIElement.tocable` le permite seguir tras el fallo de hittability de un elemento recortado.
-    static weak var enCurso: CapturasUITests?
-
     override func setUpWithError() throws {
         try super.setUpWithError()
         continueAfterFailure = false
-        Self.enCurso = self
         monitorDeAlertas = addUIInterruptionMonitor(withDescription: "Permisos del sistema") { [weak self] alerta in
             self?.pulsarPermitir(en: alerta) ?? false
         }
