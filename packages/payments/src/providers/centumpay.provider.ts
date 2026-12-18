@@ -104,12 +104,35 @@ export class CentumPayProvider implements PaymentProvider {
     const totp = totpCode(creds.apiTotp, this.contract.totp);
     const body = JSON.stringify(centumPayMessage(creds, totp, method, data));
     const url = account.testMode ? this.contract.apiUrl.test : this.contract.apiUrl.live;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body,
-      signal: AbortSignal.timeout(15_000),
-    });
+    // CentumPay a veces responde 503 de paso: se reintenta con pausa. En
+    // get_token solo ante 5xx (no se sabe si un corte de red alcanzó a crear la venta).
+    const pausas = [500, 1_500, 3_000];
+    let res: Response | null = null;
+    for (let intento = 0; ; intento++) {
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          // El TOTP cambia cada 30 s: cada intento firma de nuevo.
+          body:
+            intento === 0
+              ? body
+              : JSON.stringify(
+                  centumPayMessage(creds, totpCode(creds.apiTotp, this.contract.totp), method, data)
+                ),
+          signal: AbortSignal.timeout(15_000),
+        });
+      } catch (error) {
+        if (method === 'get_token' || intento >= pausas.length) throw error;
+        await new Promise((r) => setTimeout(r, pausas[intento]));
+        continue;
+      }
+      if (res.status >= 502 && res.status <= 504 && intento < pausas.length) {
+        await new Promise((r) => setTimeout(r, pausas[intento]));
+        continue;
+      }
+      break;
+    }
     const raw = await res.text();
     let json: unknown = null;
     try {
