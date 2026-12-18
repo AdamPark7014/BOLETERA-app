@@ -95,7 +95,15 @@
 
   @include bt.phone {
     padding-top: 16px;
-    padding-bottom: 170px;
+    padding-bottom: 32px;
+  }
+}
+
+// En el teléfono el botón de pagar es una barra fija: el aire va al final de toda la página, para que tampoco tape
+// los enlaces del pie del sitio.
+:global(.app-shell):has(.payDock) {
+  @include bt.phone {
+    padding-bottom: calc(140px + env(safe-area-inset-bottom));
   }
 }
 

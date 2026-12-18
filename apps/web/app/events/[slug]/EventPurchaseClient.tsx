@@ -174,6 +174,7 @@ export function EventPurchaseClient({
   /** Código de preventa: el campo se abre a pedido o cuando la fase lo exige. */
   const [accessCode, setAccessCode] = useState('');
   const [codeOpen, setCodeOpen] = useState(false);
+  const summaryObserver = useRef<ResizeObserver | null>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
   /** Butacas que perdimos en un 409: el mapa las señala. */
   const [conflictSeatIds, setConflictSeatIds] = useState<string[]>([]);
@@ -391,6 +392,21 @@ export function EventPurchaseClient({
       });
     return () => controller.abort();
   }, [eventId, selectionKey, buyMode, focusedOffer, qty, selectedInfo]);
+
+  // En teléfono y tableta el resumen es una barra fija: la página reserva su altura real para que no tape nada.
+  const summaryRef = useCallback((node: HTMLDivElement | null) => {
+    summaryObserver.current?.disconnect();
+    summaryObserver.current = null;
+    const root = document.documentElement;
+    if (!node) {
+      root.style.removeProperty('--compra-barra');
+      return;
+    }
+    const measure = () => root.style.setProperty('--compra-barra', `${node.offsetHeight}px`);
+    measure();
+    summaryObserver.current = new ResizeObserver(measure);
+    summaryObserver.current.observe(node);
+  }, []);
 
   function toggleSeat(seatId: string) {
     setSelected((prev) => {
@@ -1277,7 +1293,7 @@ export function EventPurchaseClient({
             })}
           </ul>
 
-          <div className={styles.summary}>
+          <div className={styles.summary} ref={summaryRef}>
             {summary ? (
               <p className={styles.summaryLine}>{summary}</p>
             ) : (

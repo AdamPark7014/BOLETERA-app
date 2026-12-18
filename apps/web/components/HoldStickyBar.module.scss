@@ -6,6 +6,11 @@
   background: var(--bg, #000);
   border-bottom: 1px solid var(--line, #2a2a2a);
 
+  // Teléfono acostado: fijo arriba y con la barra de compra abajo no quedaba lugar para el mapa.
+  @media (max-height: 500px) {
+    position: static;
+  }
+
   :global(.wrap),
   > * {
     min-height: 44px;

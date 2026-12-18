@@ -807,19 +807,33 @@
   position: sticky;
   top: 16px;
   align-self: start;
+  // La columna cabe entera en la pantalla: se desliza solo la lista de zonas y el resumen tiene su propio lugar
+  // debajo. Antes el resumen flotaba dentro de la lista y tapaba zonas (Adam, 17-12: «esto está encimado»).
   max-height: calc(100vh - 32px);
-  overflow: auto;
+
+  // Ventana muy baja: no caben lista y resumen a la vez; todo corre con la página, uno debajo del otro.
+  @media (max-height: 640px) {
+    position: static;
+    max-height: none;
+  }
 
   @media (max-width: 1100px) {
     position: static;
     max-height: none;
-    overflow: visible;
     border-left: 0;
-    padding: 24px bt.$bt-gutter 140px;
+    padding: 24px bt.$bt-gutter;
   }
 
   @include bt.phone {
-    padding: 24px bt.$bt-gutter-sm 150px;
+    padding: 24px bt.$bt-gutter-sm;
+  }
+}
+
+// La barra fija de abajo reserva su altura real (`--compra-barra` la mide EventPurchaseClient): ni la última zona ni
+// el pie del sitio quedan debajo, aunque la barra crezca con los asientos elegidos.
+:global(.app-shell):has(.summary) {
+  @media (max-width: 1100px) {
+    padding-bottom: var(--compra-barra, 140px);
   }
 }
 
@@ -900,8 +914,7 @@
 }
 
 .summary {
-  position: sticky;
-  bottom: 16px;
+  flex: none;
   margin-top: 12px;
   background: var(--card);
   border: 1px solid var(--line);
@@ -1455,6 +1468,9 @@ button.textLink {
 
 .seatView {
   flex: none;
+  // Al lado de la lista de lugares no se estira: quedaba un hueco negro debajo de la vista.
+  align-self: start;
+  width: 100%;
   height: auto;
   min-height: 0;
   border-radius: 16px;
@@ -1492,6 +1508,19 @@ button.textLink {
 
 .options {
   gap: 4px;
+
+  @media (min-width: 1101px) and (min-height: 641px) {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    // El renglón que sigue se desvanece en vez de cortarse a media letra; el aire deja ver completa la última zona.
+    padding-block: 14px 28px;
+    margin-top: -14px;
+    mask-image: linear-gradient(180deg, transparent, #000 14px calc(100% - 28px), transparent);
+  }
 }
 
 .option {
@@ -1517,10 +1546,27 @@ button.textLink {
 }
 
 .summary {
-  margin-top: 24px;
+  margin-top: 0;
   border: 0;
   padding: 24px;
   gap: 16px;
+
+  @media (min-width: 1101px) {
+    .seatChipsWrap {
+      max-height: 148px;
+      overflow-y: auto;
+    }
+  }
+
+  // Laptop baja (1366×768): el resumen se compacta para que la lista conserve varias zonas a la vista.
+  @media (min-width: 1101px) and (max-height: 820px) {
+    padding: 16px 20px;
+    gap: 10px;
+
+    .trust {
+      display: none;
+    }
+  }
 
   @media (max-width: 1100px) {
     padding: 16px bt.$bt-gutter calc(16px + env(safe-area-inset-bottom));
@@ -1901,8 +1947,8 @@ button.textLink {
 }
 
 // Teléfono: la barra de abajo tapaba un tercio de la pantalla. Total y botón van en un renglón y los asientos en
-// una tira que se desliza.
-@include bt.phone {
+// una tira que se desliza. También en tableta y teléfono acostado, donde con ocho asientos tapaba la pantalla entera.
+@media (max-width: 1100px) {
   .summary {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -1959,6 +2005,22 @@ button.textLink {
 
     .summaryLine:has(+ .seatChipsWrap) {
       display: none;
+    }
+  }
+}
+
+// Teléfono acostado: un renglón de asientos y otro con total, código y botón.
+@media (max-width: 1100px) and (max-height: 500px) {
+  .summary {
+    grid-template-columns: auto auto minmax(0, 1fr);
+
+    > .summaryTotal ~ .codeToggle {
+      grid-column: 2;
+      grid-row: 3;
+    }
+
+    > .summaryTotal ~ .payButton {
+      grid-column: 3;
     }
   }
 }

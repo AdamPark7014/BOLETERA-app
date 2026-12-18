@@ -3,6 +3,22 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 17-12-2026, 21:20 (México) · claude-code · compra sin encimados
+
+- Adam, con captura: «Esto está encimado, es lo que te digo, cuida esas cosas por favor». El resumen («Elige una zona»,
+  preventa, garantías) flotaba dentro de la lista de zonas y las tapaba.
+- `event.module.scss`: se desliza solo la lista; el resumen tiene su lugar debajo. En ventana baja (≤ 640 px de alto)
+  todo corre con la página. En teléfono y tableta la página reserva la altura real de la barra (`--compra-barra`,
+  medida en `EventPurchaseClient.tsx`). La barra compacta ahora cubre tableta y teléfono acostado: con siete u ocho asientos
+  llenaba la pantalla entera a 844×390.
+- Pago (`checkout.module.scss`): en teléfono la barra de pagar tapaba los enlaces del pie del sitio.
+- Revisión automática de texto tapado en 14 tamaños (360 a 3440 px), ficha, zonas y zona elegida: limpio. El recorrido
+  hasta el pago y de regreso quedó limpio en 9 tamaños; en 1101, 1280, 1536 y 3440 no se completó: en 1280 saltó la
+  verificación «eres una persona» por tantas pruebas seguidas, en los otros tres no se confirmó la causa.
+- Notado, no tocado: `body { overflow-x: hidden }` en `globals.css` anula todo `position: sticky` del sitio (columna de
+  compra, columna de pago y reloj de apartado no se quedan fijos). Si se arregla, revisar que el reloj no tape columnas.
+- Paridad móvil: no aplica (era el acomodo de la página web). Capataz completo sigue pendiente antes de producción.
+
 ## 17-12-2026, 19:00 (México) · claude-code · compra, vista desde el asiento, lector de planos y Banorte
 
 - Adam: «mejora la experiencia del usuario al comprar boletos. Muchísimo», la vista de los lugares «se ve como la de
