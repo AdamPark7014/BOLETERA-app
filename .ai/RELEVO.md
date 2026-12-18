@@ -20,6 +20,16 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## 18-12-2026 16:45 · claude-code · cupos aplicados en prod; SheetSelect flotante
+
+- Producción: cupos homologados (respaldo `blackticket-20261218-antes-cupos.dump`); imagen sigue en `ea994d4`.
+- Main sin desplegar: `5bbbf0d` (Solo suites / cupo abierto en el panel), `0f57e48` (SheetSelect flotante, opciones
+  de alto automático, buscador con foco, Esc/clic fuera), `20b31df` (fechas de gráficas en el teléfono).
+- Prueba local: `next dev` del admin en 3001 con `NEXT_DIST_DIR=.next-selector` y la sesión del capataz; scripts de
+  Playwright en la carpeta de capturas no versionada.
+- Siguiente: con el sí de Adam, `bash infra/servidor/desplegar.sh` con respaldo antes y revisar Crear evento y la
+  lista de eventos pasados en producción.
+
 ## 18-12-2026 16:20 · claude-code · ea994d4 en producción; cupos v2 con bloqueadas
 
 - Producción: blackticket:ea994d4 (portadas sin 429). Respaldo `respaldos/blackticket-20261218-antes-fotos.dump`.

@@ -3,6 +3,26 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 18-12-2026, 16:45 (México) · claude-code · cupos aplicados y selector de recintos que se encimaba
+
+- **Qué decidió Adam:** en la tarjeta «¿Aplico en producción la corrección de cupos a 231 eventos del historial?»
+  eligió «Sí, y abiertos solo vendido». Luego: «Cuida estas cosas, por ejemplo, esto se traspapela horrible» (captura
+  del selector de Recinto en Crear evento).
+- **Cupos en producción (22:11 UTC):** respaldo `/opt/blackticket/respaldos/blackticket-20261218-antes-cupos.dump`
+  (18.9 MB) y `homologar-historial.ts --aplicar`. 231 eventos cambian de cupo, 523 tocados (marcas y zonas), 65 «Solo
+  suites», 45 de cupo abierto (solo se muestra lo vendido). Cupo 1,967,708 → 1,561,857; vendidos 300,274 iguales;
+  agotados (≥95 %) 40. Segunda pasada: 0 cambios. Deshacer: restaurar ese dump o `metadata.historial.antes`.
+- **Selector (`0f57e48`, `20b31df`):** la lista de opciones flota sobre el formulario, cada opción mide lo que su
+  texto (antes 83 de 83 recintos se salían de su renglón), se cierra al tocar fuera o con Esc y el buscador recibe el
+  foco y filtra («teatro» → 5). Aplica a los 38 selectores del admin. El cupo vacío dice «0» y no «—». En el teléfono
+  las fechas de las gráficas del tablero y de Clientes ya no se cortan. Barrido de 10 pantallas con nombres largos a
+  1440/1366/768/390: sin encimados. Capturas antes/después en
+  `C:\dev\datos\proyectos-claude\black-ticket\selector-recintos-2026-12-18\`.
+- **Capataz:** Crear evento 0 hallazgos en los 11 anchos. Tablero y Clientes 8.1 (sin bloqueos; quedan tarjetas largas
+  en el teléfono, correos que se parten, pesos de letra): eran de antes. Informe
+  `C:\dev\datos\capataz\black-ticket-admin\2026-12-18_1634\INFORME.md`.
+- **Pendiente:** subir a producción el admin (5bbbf0d + selector): espera el sí de Adam.
+
 ## 18-12-2026, 16:20 (México) · claude-code · fotos en producción y vendidos del historial
 
 - **Qué pidió Adam:** «Ya» (subir el arreglo de fotos) y «Pero enseña una venta muy baja en relación a los lugares en
