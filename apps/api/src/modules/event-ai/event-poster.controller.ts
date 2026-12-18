@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { createReadStream, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,6 +30,9 @@ export class EventPosterController {
   constructor(private readonly service: EventAiService) {}
 
   @Get('media/posters/:file')
+  // Sin límite de peticiones: la lista de eventos del panel pide decenas de portadas a la vez y el límite por
+  // ráfaga devolvía 429, así que muchas salían rotas (18-12-2026). Leer un archivo ya validado es barato.
+  @SkipThrottle({ burst: true, default: true })
   @ApiOperation({ summary: 'Imagen del póster o la portada de un evento' })
   file(@Param('file') file: string, @Res() res: Response) {
     if (!FILE_RE.test(file)) throw new NotFoundException();
