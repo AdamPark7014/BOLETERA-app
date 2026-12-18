@@ -68,20 +68,32 @@ struct AdminHoyView: View {
         return "Hoy"
     }
 
-    /// «Domingo 13 de diciembre · Nombre de la organización».
-    private var subtituloCabecera: String {
+    /// «Domingo 13 de diciembre» y el nombre de la organización: dos piezas que van juntas con «·» si caben y, si no
+    /// (letra grande), una debajo de la otra, sin el punto colgado al inicio del segundo renglón (ADM-R3-03).
+    private var piezasDelSubtitulo: [String] {
         let dia = AdminComparacion.conMayuscula(Formato.fechaLargaMx(Date()))
         if let organizacion = sesion.usuario?.organizationName, !organizacion.isEmpty {
-            return "\(dia) · \(organizacion)"
+            return [dia, organizacion]
         }
-        return dia
+        return [dia]
+    }
+
+    private var encabezadoDeTexto: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(tituloCabecera.uppercased())
+                .font(Tipografia.titulo(26))
+                .foregroundStyle(piel.tinta)
+                .accessibilityAddTraits(.isHeader)
+            AdminLineaDeDatos(piezas: piezasDelSubtitulo, fuente: Tipo.secundario)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var cabecera: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
                 AdminLogoMarca()
-                EncabezadoPantalla(titulo: tituloCabecera, subtitulo: subtituloCabecera, tamano: 26)
+                encabezadoDeTexto
                 botonBuscar
             }
             estadoEnVivo
@@ -304,12 +316,13 @@ struct AdminTarjetaVendido: View {
             hayVentasEnLaGrafica: hayVentasEnLaGrafica)
     }
 
-    private var lineaBoletos: String {
-        if sinVentas {
-            return periodo == .hoy ? AdminHoyTexto.lineaSinVentas : "Todavía no hay ventas en este periodo."
-        }
-        let boletos = AdminFormato.boletos(resumen.boletos.enteroValor)
-        return "\(boletos) · \(PromotorTexto.ordenes(resumen.ordenes.enteroValor))"
+    private var lineaSinVentas: String {
+        periodo == .hoy ? AdminHoyTexto.lineaSinVentas : "Todavía no hay ventas en este periodo."
+    }
+
+    /// «12 boletos · 5 órdenes» como dos piezas: si no caben juntas, una debajo de la otra, sin «·» colgado.
+    private var piezasDeVentas: [String] {
+        [AdminFormato.boletos(resumen.boletos.enteroValor), PromotorTexto.ordenes(resumen.ordenes.enteroValor)]
     }
 
     private var textoTitulo: some View {
@@ -352,11 +365,16 @@ struct AdminTarjetaVendido: View {
                     .foregroundStyle(piel.sobreDestacado)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text(lineaBoletos)
-                    .font(Tipografia.texto(15, .medium))
-                    .foregroundStyle(piel.sobreDestacado)
-                    .multilineTextAlignment(.leading)
-                    .tnum()
+                if sinVentas {
+                    Text(lineaSinVentas)
+                        .font(Tipografia.texto(15, .medium))
+                        .foregroundStyle(piel.sobreDestacado)
+                        .multilineTextAlignment(.leading)
+                        .tnum()
+                } else {
+                    AdminLineaDeDatos(
+                        piezas: piezasDeVentas, fuente: Tipografia.texto(15, .medium), color: piel.sobreDestacado)
+                }
                 comparaciones
                 grafica
             }
@@ -475,6 +493,16 @@ struct AdminGraficaBarras: View {
     }
 }
 
+/// Los datos de una tarjeta de indicador (para armar la rejilla sin repetir cinco veces el mismo bloque).
+private struct AdminDatosTile: Identifiable {
+    let id: String
+    let icono: String
+    let color: Color
+    let titulo: String
+    let valor: String
+    let kpi: AdminKpi
+}
+
 /// Órdenes, boletos, pagos aprobados, ticket promedio e ingresos netos. Cada cifra lleva a las órdenes del periodo.
 struct AdminRejillaKpis: View {
     @Environment(\.dynamicTypeSize) private var tamanoLetra
@@ -483,38 +511,65 @@ struct AdminRejillaKpis: View {
     let alTocar: () -> Void
 
     /// Dos indicadores por renglón; con letra grande, uno por renglón y a lo ancho (la cifra y su variación no se cortan).
+    private var cuantasColumnas: Int { Adaptable.esLetraGrande(tamanoLetra) ? 1 : 2 }
+
     private var columnas: [GridItem] {
-        let cuantas = Adaptable.esLetraGrande(tamanoLetra) ? 1 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: 12), count: cuantas)
+        Array(repeating: GridItem(.flexible(), spacing: 12), count: cuantasColumnas)
+    }
+
+    private var tiles: [AdminDatosTile] {
+        var lista: [AdminDatosTile] = [
+            AdminDatosTile(
+                id: "ordenes", icono: "doc.text.fill", color: ColorModulo.azul, titulo: "Órdenes",
+                valor: resumen.ordenes.valorTexto(), kpi: resumen.ordenes),
+            AdminDatosTile(
+                id: "boletos", icono: "ticket.fill", color: ColorModulo.morado, titulo: "Boletos",
+                valor: resumen.boletos.valorTexto(), kpi: resumen.boletos),
+        ]
+        if let pagos = resumen.pagosAprobados {
+            lista.append(AdminDatosTile(
+                id: "pagos", icono: "checkmark.seal.fill", color: ColorModulo.verde, titulo: "Pagos aprobados",
+                valor: pagos.valorTexto(), kpi: pagos))
+        }
+        if let promedio = resumen.ticketPromedio {
+            lista.append(AdminDatosTile(
+                id: "promedio", icono: "tag.fill", color: ColorModulo.ambar, titulo: "Ticket promedio",
+                valor: promedio.valorTexto(centavos: true), kpi: promedio))
+        }
+        if let netos = resumen.ingresosNetos {
+            lista.append(AdminDatosTile(
+                id: "netos", icono: "banknote.fill", color: ColorModulo.turquesa, titulo: "Ingresos netos",
+                valor: netos.valorTexto(), kpi: netos))
+        }
+        return lista
+    }
+
+    private func tarjeta(_ dato: AdminDatosTile) -> some View {
+        // «Sin dato de ayer a esta hora» sale UNA vez debajo de la rejilla, no dentro de cada tarjeta (ADM-R3-05).
+        AdminKpiTile(
+            icono: dato.icono, color: dato.color, titulo: dato.titulo,
+            valor: dato.valor, kpi: dato.kpi, comparacion: periodo.comparacion,
+            sinReferencia: periodo.sinReferencia, mostrarSinReferencia: false, accion: alTocar)
     }
 
     var body: some View {
-        LazyVGrid(columns: columnas, spacing: 12) {
-            AdminKpiTile(
-                icono: "doc.text.fill", color: ColorModulo.azul, titulo: "Órdenes",
-                valor: resumen.ordenes.valorTexto(), kpi: resumen.ordenes, comparacion: periodo.comparacion,
-                sinReferencia: periodo.sinReferencia, accion: alTocar)
-            AdminKpiTile(
-                icono: "ticket.fill", color: ColorModulo.morado, titulo: "Boletos",
-                valor: resumen.boletos.valorTexto(), kpi: resumen.boletos, comparacion: periodo.comparacion,
-                sinReferencia: periodo.sinReferencia, accion: alTocar)
-            if let pagos = resumen.pagosAprobados {
-                AdminKpiTile(
-                    icono: "checkmark.seal.fill", color: ColorModulo.verde, titulo: "Pagos aprobados",
-                    valor: pagos.valorTexto(), kpi: pagos, comparacion: periodo.comparacion,
-                    sinReferencia: periodo.sinReferencia, accion: alTocar)
+        let lista: [AdminDatosTile] = tiles
+        // Con cinco tarjetas y dos columnas la última quedaba sola en su fila, con un hueco al lado: va a todo lo ancho.
+        let ultimaSola: Bool = cuantasColumnas == 2 && lista.count % 2 == 1
+        let enRejilla: [AdminDatosTile] = ultimaSola ? Array(lista.dropLast()) : lista
+        let sinReferencia: Bool = AdminSenalUnica.hayIndicadoresSinReferencia(
+            lista.map { (d: AdminDatosTile) -> AdminTendencia in d.kpi.tendencia })
+        VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: columnas, spacing: 12) {
+                ForEach(enRejilla) { (dato: AdminDatosTile) in
+                    tarjeta(dato)
+                }
             }
-            if let promedio = resumen.ticketPromedio {
-                AdminKpiTile(
-                    icono: "tag.fill", color: ColorModulo.ambar, titulo: "Ticket promedio",
-                    valor: promedio.valorTexto(centavos: true), kpi: promedio, comparacion: periodo.comparacion,
-                    sinReferencia: periodo.sinReferencia, accion: alTocar)
+            if ultimaSola, let ultima = lista.last {
+                tarjeta(ultima)
             }
-            if let netos = resumen.ingresosNetos {
-                AdminKpiTile(
-                    icono: "banknote.fill", color: ColorModulo.turquesa, titulo: "Ingresos netos",
-                    valor: netos.valorTexto(), kpi: netos, comparacion: periodo.comparacion,
-                    sinReferencia: periodo.sinReferencia, accion: alTocar)
+            if sinReferencia {
+                AdminNotaSinReferencia(texto: periodo.sinReferencia)
             }
         }
     }
@@ -734,8 +789,9 @@ struct AdminFilaRitmo: View {
     private var color: Color { tono.color(piel) }
     private var colorTexto: Color { AdminColores.textoSobreTinte(color, piel: piel) }
 
-    /// «sáb 14 dic · 20:00 · hoy»: el día se cuenta por calendario de México; el renglón solo se parte entre trozos.
-    private var subtitulo: String { AdminTextoSinCortes.fechaYCuando(evento.inicia) }
+    /// «sáb 14 dic · 20:00 · hoy»: el día se cuenta por calendario de México; el renglón solo se parte entre piezas y
+    /// el «·» no queda colgado (ADM-R3-03).
+    private var piezasDelSubtitulo: [String] { AdminLineaDeDatosLogica.piezasDeFechaYCuando(evento.inicia) }
 
     private var ocupacion: String { Formato.pctTexto(evento.porcentajeVendido) }
 
@@ -751,11 +807,7 @@ struct AdminFilaRitmo: View {
     }
 
     private var textoSubtitulo: some View {
-        Text(subtitulo)
-            .font(Tipografia.texto(13))
-            .foregroundStyle(piel.tintaSuave)
-            .multilineTextAlignment(.leading)
-            .tnum()
+        AdminLineaDeDatos(piezas: piezasDelSubtitulo, fuente: Tipografia.texto(13))
     }
 
     private var textoOcupacion: some View {
@@ -771,14 +823,14 @@ struct AdminFilaRitmo: View {
             HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
                 VStack(alignment: .leading, spacing: Esp.mini / 2) {
                     textoTitulo.lineLimit(2)
-                    textoSubtitulo.lineLimit(2)
+                    textoSubtitulo
                 }
                 Spacer(minLength: Esp.s)
                 textoOcupacion
             }
             VStack(alignment: .leading, spacing: Esp.mini / 2) {
                 textoTitulo.lineLimit(4)
-                textoSubtitulo.lineLimit(3)
+                textoSubtitulo
                 textoOcupacion
             }
         }

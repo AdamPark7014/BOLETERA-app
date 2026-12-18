@@ -38,6 +38,26 @@ struct AdminEventosView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // Con dos paneles el de la derecha no se queda en «Elige un evento»: se elige el primero (ADM-R3-11).
+        .onChange(of: claveDeSeleccion, initial: true) { _, _ in
+            elegirPrimeroSiHaceFalta()
+        }
+    }
+
+    private var idsVisibles: [String] {
+        modelo.visibles.map { (e: AdminEvento) -> String in e.id }
+    }
+
+    /// Cambia cuando se arma la lista, se busca algo, se cambia de «Próximos» a «Anteriores» o se pasa a dos paneles.
+    private var claveDeSeleccion: String {
+        (dosPaneles ? "2|" : "1|") + (modelo.eventoElegido ?? "") + "|" + idsVisibles.joined(separator: ",")
+    }
+
+    private func elegirPrimeroSiHaceFalta() {
+        if let id = AdminSeleccionInicial.idPorElegir(
+            elegido: modelo.eventoElegido, visibles: idsVisibles, dosPaneles: dosPaneles) {
+            modelo.eventoElegido = id
+        }
     }
 
     // MARK: Lista
@@ -228,8 +248,9 @@ struct AdminEventoFila: View {
     var resaltado = false
     let accion: () -> Void
 
-    private var lugar: String {
-        AdminTextoSinCortes.lugar(recinto: evento.recinto, ciudad: evento.ciudad)
+    /// La sede y la ciudad como dos piezas: juntas con «·» si caben; si no, una debajo de la otra.
+    private var piezasDeLugar: [String] {
+        AdminLineaDeDatosLogica.limpiar([evento.recinto ?? "", evento.ciudad ?? ""])
     }
 
     /// Con letra grande o tarjeta angosta, el título y la sede mandan y la etiqueta baja debajo de ellos.
@@ -238,10 +259,10 @@ struct AdminEventoFila: View {
             escalaDeLetra: Adaptable.escalaDeLetra(tamanoLetra), anchoTarjeta: anchoTarjeta)
     }
 
-    /// Agotado, Adelantado, Borrador… El semáforo del ritmo no va aquí: la tarjeta ya lo dice abajo, con su explicación.
+    /// El estado del evento en UNA sola señal: el chip (Agotado, Adelantado, Atrasado, Borrador…). La tarjeta ya no lo
+    /// repite con ícono, palabra y frase; la frase explicativa se queda en el detalle (ADM-R3-05).
     private var etiqueta: AdminEtiquetaEvento? {
-        guard let calculada = AdminEtiquetaDeEvento.para(evento: evento, ficha: ficha) else { return nil }
-        return calculada.esDeRiesgo ? nil : calculada
+        AdminEtiquetaDeEvento.para(evento: evento, ficha: ficha)
     }
 
     var body: some View {
@@ -249,7 +270,7 @@ struct AdminEventoFila: View {
             VStack(alignment: .leading, spacing: 12) {
                 encabezado
                 if let ficha, ficha.tieneVentas {
-                    AdminEventoAvanceResumen(ficha: ficha)
+                    AdminEventoAvanceResumen(ficha: ficha, conEstado: false)
                 }
             }
             // Con dos columnas las tarjetas de una fila miden lo mismo (ADM-09).
@@ -279,18 +300,13 @@ struct AdminEventoFila: View {
                 .foregroundStyle(piel.tinta)
                 .multilineTextAlignment(.leading)
                 .lineLimit(3)
-            if !lugar.isEmpty {
-                Text(lugar)
-                    .font(Tipografia.texto(14))
-                    .foregroundStyle(piel.tintaSuave)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(2)
+            if !piezasDeLugar.isEmpty {
+                AdminLineaDeDatos(piezas: piezasDeLugar, fuente: Tipografia.texto(14))
             }
-            Text(AdminTextoSinCortes.fechaYCuando(evento.inicia))
-                .font(Tipografia.texto(13))
-                .foregroundStyle(piel.tintaSuave)
-                .multilineTextAlignment(.leading)
-                .lineLimit(2)
+            // «sáb 14 dic · 20:00 · en 3 días»: si no cabe, «en 3 días» baja entero; el «·» no queda colgado (ADM-R3-03).
+            AdminLineaDeDatos(
+                piezas: AdminLineaDeDatosLogica.piezasDeFechaYCuando(evento.inicia),
+                fuente: Tipografia.texto(13))
             if apilada, let etiqueta {
                 etiquetaVista(etiqueta)
                     .padding(.top, Esp.mini)
@@ -341,6 +357,8 @@ struct AdminCuadroFecha: View {
 struct AdminEventoAvanceResumen: View {
     @Environment(\.piel) private var piel
     let ficha: AdminEventoFicha
+    /// `false` en la tarjeta de la lista: ahí el estado lo dice el chip y la frase explicativa solo va en el detalle.
+    var conEstado = true
 
     private var riesgo: AdminNivelRiesgo? { ficha.riesgo }
     /// Solo se dice el estado cuando difiere de lo esperado («Atrasado»…); «Va bien» era relleno repetido (ADM-08).
@@ -377,7 +395,7 @@ struct AdminEventoAvanceResumen: View {
                 .font(Tipografia.texto(13, .semibold))
                 .foregroundStyle(piel.tinta)
                 .tnum()
-            if let estado {
+            if conEstado, let estado {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: estado.icono)
                         .font(.system(size: 12, weight: .semibold))
@@ -400,45 +418,6 @@ struct AdminEventoAvanceResumen: View {
 
 // MARK: Ficha del evento (hoja o panel)
 
-/// Lo que mide cada sección del detalle: dónde empieza (respecto al borde de arriba de lo que se ve) y cuánto mide.
-private struct AdminMedidaSeccion: Equatable {
-    var minY: CGFloat
-    var alto: CGFloat
-}
-
-private struct AdminMedidasSeccionClave: PreferenceKey {
-    static let defaultValue: [String: AdminMedidaSeccion] = [:]
-
-    static func reduce(value: inout [String: AdminMedidaSeccion], nextValue: () -> [String: AdminMedidaSeccion]) {
-        value.merge(nextValue()) { (_: AdminMedidaSeccion, nueva: AdminMedidaSeccion) -> AdminMedidaSeccion in nueva }
-    }
-}
-
-private struct AdminAltoVistaClave: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
-private let adminEspacioDetalle = "adminDetalleEvento"
-
-private extension View {
-    /// Avisa dónde está y cuánto mide esta sección dentro del desplazamiento del detalle.
-    func medirSeccion(_ id: String) -> some View {
-        background(
-            GeometryReader { (geo: GeometryProxy) in
-                Color.clear.preference(
-                    key: AdminMedidasSeccionClave.self,
-                    value: [id: AdminMedidaSeccion(
-                        minY: geo.frame(in: .named(adminEspacioDetalle)).minY,
-                        alto: geo.size.height)])
-            }
-        )
-    }
-}
-
 struct AdminEventoDetalleView: View {
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
@@ -450,13 +429,17 @@ struct AdminEventoDetalleView: View {
     var incrustado = false
     @State private var resumen = AdminEventoDetalleModelo()
     @State private var gruposAbiertos: Set<String> = []
-    /// El chip que está prendido: la sección que se está viendo.
-    @State private var activa = 0
-    @State private var alturaVista: CGFloat = 0
-    @State private var alturaUltima: CGFloat = 0
+    /// La pestaña elegida. Cada una enseña solo lo suyo (ADM-R3-04): ya no son anclas de una sola página.
+    @State private var elegida: AdminSeccionEvento = .resumen
 
-    private var lugar: String {
-        AdminTextoSinCortes.lugar(recinto: ficha.recinto, ciudad: ficha.ciudad)
+    /// La sede y la ciudad como dos piezas: se juntan con «·» si caben y, si no, una debajo de la otra.
+    private var piezasDeLugar: [String] {
+        AdminLineaDeDatosLogica.limpiar([ficha.recinto ?? "", ficha.ciudad ?? ""])
+    }
+
+    /// «dom 3 ene · 2:00 p. m. · en 20 días» como piezas: la fecha, la hora y cuándo es.
+    private var piezasDeFecha: [String] {
+        AdminLineaDeDatosLogica.piezasDeFechaYHora(ficha.inicia) + [AdminFormato.cuando(ficha.inicia)]
     }
 
     private var filtroEvento: AdminEventoFiltro {
@@ -479,46 +462,32 @@ struct AdminEventoDetalleView: View {
         return totales.ordenes == 0
     }
 
-    private var saltos: [AdminSeccionEvento] {
+    /// Las pestañas que hay: sin zonas no hay «Zonas»; sin órdenes no hay «Días»; el «Dinero» es solo del equipo.
+    private var pestanas: [AdminSeccionEvento] {
         AdminSeccionesEvento.visibles(
             hayZonas: !zonas.isEmpty, hayDias: !diasConVenta.isEmpty, sinOrdenes: sinOrdenes, conDinero: interno != nil)
     }
 
-    /// Espacio al final para que hasta la última sección pueda subir al borde de arriba.
-    private var huecoFinal: CGFloat {
-        AdminSeccionesEvento.huecoFinal(alturaVista: alturaVista, alturaUltima: alturaUltima, relleno: Esp.l)
+    /// La pestaña que se ve: la elegida si todavía existe; si no, la primera.
+    private var pestanaActiva: AdminSeccionEvento {
+        AdminPestanasEvento.activa(elegida: elegida, visibles: pestanas)
     }
 
     var body: some View {
-        ScrollViewReader { (lector: ScrollViewProxy) in
-            VStack(spacing: 0) {
-                filaFija(lector)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        cabecera
-                        seccionResumen
-                        seccionZonas
-                        seccionDias
-                        seccionDinero
-                        Color.clear.frame(height: huecoFinal)
-                    }
-                    .padding(.horizontal, Esp.margen)
-                    .padding(.top, Esp.s)
-                    .padding(.bottom, Esp.l)
+        VStack(spacing: 0) {
+            filaFija
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    cabecera
+                    contenidoDeLaPestana
                 }
-                .coordinateSpace(.named(adminEspacioDetalle))
-                .background(
-                    GeometryReader { (geo: GeometryProxy) in
-                        Color.clear.preference(key: AdminAltoVistaClave.self, value: geo.size.height)
-                    }
-                )
-                .onPreferenceChange(AdminAltoVistaClave.self) { (alto: CGFloat) in
-                    if abs(alto - alturaVista) > 0.5 { alturaVista = alto }
-                }
-                .onPreferenceChange(AdminMedidasSeccionClave.self) { (medidas: [String: AdminMedidaSeccion]) in
-                    recalcular(medidas)
-                }
+                .padding(.horizontal, Esp.margen)
+                // 12 pt entre la fila de pestañas y el título de lo que sigue (ADM-R3-04).
+                .padding(.top, 12)
+                .padding(.bottom, Esp.l)
             }
+            // Cada pestaña arranca arriba: no hereda el desplazamiento de la anterior.
+            .id(pestanaActiva.rawValue)
         }
         // En la hoja: alta, con filo en la piel oscura; incrustada en el panel de iPad, solo el fondo.
         .adminHoja(esHoja: !incrustado)
@@ -526,24 +495,16 @@ struct AdminEventoDetalleView: View {
         .task { await resumen.cargar(api: api, id: ficha.id) }
     }
 
-    // MARK: Fila fija: chips de sección y cerrar
+    // MARK: Fila fija: pestañas y cerrar
 
-    /// Una sola fila que no se desplaza: los saltos (con el de la sección que se ve prendido) y, en la hoja, cerrar. Un
-    /// segmentado de iguales: las cuatro secciones siempre a la vista, ninguna recortada ni escondida (ADM-14).
-    @ViewBuilder
-    private func filaFija(_ lector: ScrollViewProxy) -> some View {
-        if !incrustado || saltos.count > 1 {
-            HStack(alignment: .top, spacing: Esp.s) {
-                if saltos.count > 1 {
-                    AdminSegmentado(
-                        opciones: saltos.map { (s: AdminSeccionEvento) -> AdminOpcionSegmento in
-                            AdminOpcionSegmento(id: s.rawValue, titulo: s.titulo)
-                        },
-                        activo: activa
-                    ) { (indice: Int) in
-                        if saltos.indices.contains(indice) {
-                            saltar(a: saltos[indice], con: lector)
-                        }
+    /// Una sola fila que no se desplaza: las pestañas (la activa prendida) y, en la hoja, cerrar. Con letra grande las
+    /// píldoras toman el ancho de su texto completo y la fila se desplaza de lado: nada se parte ni se corta (ADM-R3-01).
+    @ViewBuilder private var filaFija: some View {
+        if !incrustado || pestanas.count > 1 {
+            HStack(alignment: .center, spacing: Esp.s) {
+                if pestanas.count > 1 {
+                    AdminPestanasEventoBarra(pestanas: pestanas, activa: pestanaActiva) { (pestana: AdminSeccionEvento) in
+                        elegida = pestana
                     }
                     .padding(.leading, Esp.margen)
                     .padding(.trailing, incrustado ? Esp.margen : 0)
@@ -560,36 +521,30 @@ struct AdminEventoDetalleView: View {
         }
     }
 
-    private func saltar(a salto: AdminSeccionEvento, con lector: ScrollViewProxy) {
-        if let indice = saltos.firstIndex(of: salto) { activa = indice }
-        withAnimation { lector.scrollTo(salto.rawValue, anchor: .top) }
-    }
+    // MARK: Lo que enseña cada pestaña
 
-    /// Qué chip se prende y cuánto mide la última sección, a partir de lo que reportan las secciones al desplazarse.
-    private func recalcular(_ medidas: [String: AdminMedidaSeccion]) {
-        let lista = saltos
-        var indices: [Int] = []
-        var visibles: [AdminSeccionVisible] = []
-        for (i, seccion) in lista.enumerated() {
-            indices.append(i)
-            if let medida = medidas[seccion.rawValue] {
-                visibles.append(AdminSeccionVisible(indice: i, desfase: Int(medida.minY.rounded())))
-            }
-        }
-        let nueva = AdminSeccionesEvento.activa(
-            indices: indices, visibles: visibles, umbral: Int(AdminSeccionesEvento.umbral))
-        if nueva != activa { activa = nueva }
-        if let ultima = lista.last, let medida = medidas[ultima.rawValue], abs(medida.alto - alturaUltima) > 0.5 {
-            alturaUltima = medida.alto
+    @ViewBuilder private var contenidoDeLaPestana: some View {
+        switch pestanaActiva {
+        case .resumen:
+            seccionResumen
+            estadoDeCarga
+        case .zonas:
+            zonasListas
+        case .dias:
+            seccionDias
+        case .dinero:
+            seccionDinero
         }
     }
 
     // MARK: Cabecera
 
-    /// Borrador, Agotado, Terminado…; el semáforo ya va en la tarjeta de ventas.
+    /// Borrador, Agotado, Terminado…; el semáforo ya va en la tarjeta de ventas. Y si esa tarjeta ya dice la misma
+    /// palabra con su frase («Adelantado»), el chip se calla: una sola señal de estado (ADM-R3-05).
     private var etiquetaCabecera: AdminEtiquetaEvento? {
         guard let calculada = AdminEtiquetaDeEvento.para(ficha: ficha) else { return nil }
-        return calculada.esDeRiesgo ? nil : calculada
+        let propia: AdminEtiquetaEvento? = calculada.esDeRiesgo ? nil : calculada
+        return AdminSenalUnica.etiqueta(propia, estadoDeRitmo: ficha.estadoDeRitmo)
     }
 
     private var cabecera: some View {
@@ -600,21 +555,19 @@ struct AdminEventoDetalleView: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 8) {
-                if let etiqueta = etiquetaCabecera {
-                    AdminEtiquetita(texto: etiqueta.texto, color: etiqueta.tono.color(piel))
-                }
-                Text(AdminFormato.cuando(ficha.inicia))
-                    .font(Tipografia.texto(13, .semibold))
-                    .foregroundStyle(piel.tintaSuave)
+            if let etiqueta = etiquetaCabecera {
+                AdminEtiquetita(texto: etiqueta.texto, color: etiqueta.tono.color(piel))
             }
-            Text(Formato.fechaHora(ficha.inicia))
-                .font(Tipografia.texto(15))
-                .foregroundStyle(piel.tintaSuave)
-            if !lugar.isEmpty {
-                Label(lugar, systemImage: "mappin.and.ellipse")
-                    .font(Tipografia.texto(15))
-                    .foregroundStyle(piel.tintaSuave)
+            // La fecha, la hora y «en 3 días»: si no caben juntas, «en 3 días» baja entero, sin «·» colgado (ADM-R3-03).
+            AdminLineaDeDatos(piezas: piezasDeFecha, fuente: Tipografia.texto(15))
+            if !piezasDeLugar.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "mappin.and.ellipse")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(piel.tintaSuave)
+                        .accessibilityHidden(true)
+                    AdminLineaDeDatos(piezas: piezasDeLugar, fuente: Tipografia.texto(15))
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -643,8 +596,6 @@ struct AdminEventoDetalleView: View {
             }
             datosGenerales
         }
-        .medirSeccion(AdminSeccionEvento.resumen.rawValue)
-        .id(AdminSeccionEvento.resumen.rawValue)
     }
 
     @ViewBuilder private var botonVerOrdenes: some View {
@@ -663,35 +614,29 @@ struct AdminEventoDetalleView: View {
         alVerOrdenes(consulta)
     }
 
-    // MARK: Zonas
+    // MARK: Estado de la carga
 
-    @ViewBuilder private var seccionZonas: some View {
+    /// Mientras el detalle no llega, o si falla: el estado (con «Reintentar») va al pie del Resumen, porque sin zonas ni
+    /// dinero todavía no hay otras pestañas que lo muestren.
+    @ViewBuilder private var estadoDeCarga: some View {
         switch resumen.pantalla.estado {
         case .fallo(let mensaje, let sinSenal):
             if resumen.pantalla.sesionVencida {
                 AdminSesionVencidaView()
             } else if !resumen.pantalla.sinPermiso {
-                VStack(alignment: .leading, spacing: 8) {
-                    AdminSeccionTitulo(titulo: "Zonas")
-                    EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
-                        Task { await resumen.cargar(api: api, id: ficha.id) }
-                    }
-                    .tarjeta(piel)
+                EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
+                    Task { await resumen.cargar(api: api, id: ficha.id) }
                 }
+                .tarjeta(piel)
             }
         case .inicial, .cargando:
-            VStack(alignment: .leading, spacing: 8) {
-                AdminSeccionTitulo(titulo: "Zonas")
-                EstadoCargandoView(texto: "Cargando zonas…")
-            }
+            EstadoCargandoView(texto: "Cargando zonas y dinero…")
         case .listo:
-            if !zonas.isEmpty {
-                zonasListas
-                    .medirSeccion(AdminSeccionEvento.zonas.rawValue)
-                    .id(AdminSeccionEvento.zonas.rawValue)
-            }
+            EmptyView()
         }
     }
+
+    // MARK: Zonas
 
     private var zonasListas: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -798,8 +743,14 @@ struct AdminEventoDetalleView: View {
     @ViewBuilder private var seccionDias: some View {
         if !diasConVenta.isEmpty && !sinOrdenes {
             let recientes = Array(diasConVenta.suffix(10).reversed())
+            let puntos: [AdminPuntoGrafica] = AdminVentasPorDia.puntos(diasConVenta)
             VStack(alignment: .leading, spacing: 8) {
                 AdminSeccionTitulo(titulo: "Ventas por día")
+                // Con dos días o más se ve la línea de venta antes de leer renglón por renglón (ADM-R3-10).
+                if AdminVentasPorDia.hayGrafica(puntos) {
+                    AdminGraficaBarras(puntos: puntos, color: ColorModulo.morado)
+                        .tarjeta(piel, relleno: 14)
+                }
                 VStack(spacing: 6) {
                     ForEach(recientes, id: \.id) { (dia: PromotorDia) in
                         AdminFilaDato(titulo: PromotorFechas.etiquetaDia(dia.dia), valor: valorDelDia(dia))
@@ -807,8 +758,6 @@ struct AdminEventoDetalleView: View {
                 }
                 .tarjeta(piel, relleno: 14)
             }
-            .medirSeccion(AdminSeccionEvento.dias.rawValue)
-            .id(AdminSeccionEvento.dias.rawValue)
         }
     }
 
@@ -824,37 +773,63 @@ struct AdminEventoDetalleView: View {
 
     @ViewBuilder private var seccionDinero: some View {
         if let interno {
-            VStack(alignment: .leading, spacing: 8) {
-                AdminSeccionTitulo(titulo: "Dinero del evento")
-                VStack(spacing: 6) {
-                    if sinOrdenes || interno.sinCobros {
-                        // Ocho renglones en $0 no ayudan a decidir nada: una sola frase, sin adivinar el motivo.
-                        Text(sinOrdenes ? AdminDineroTexto.sinOrdenes : AdminDineroTexto.sinCobros)
-                            .font(Tipografia.texto(14))
-                            .foregroundStyle(piel.tintaSuave)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else {
-                        // Una línea por concepto distinto: sin la misma cifra con dos nombres ni renglones en $0 (ADM-11).
-                        ForEach(AdminDineroLogica.filas(interno)) { (fila: AdminFilaDinero) in
-                            AdminFilaDato(titulo: fila.titulo, valor: Formato.pesos(fila.monto), destacado: fila.destacado)
-                        }
-                        if let calculo = AdminDineroLogica.calculo(interno) {
-                            Text(calculo)
-                                .font(Tipografia.texto(13))
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    AdminSeccionTitulo(titulo: "Dinero del evento")
+                    VStack(spacing: 6) {
+                        if sinOrdenes || interno.sinCobros {
+                            // Ocho renglones en $0 no ayudan a decidir nada: una sola frase, sin adivinar el motivo.
+                            Text(sinOrdenes ? AdminDineroTexto.sinOrdenes : AdminDineroTexto.sinCobros)
+                                .font(Tipografia.texto(14))
                                 .foregroundStyle(piel.tintaSuave)
-                                .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, Esp.mini)
+                        } else {
+                            // Una línea por concepto distinto: sin la misma cifra con dos nombres ni renglones en $0 (ADM-11).
+                            ForEach(AdminDineroLogica.filas(interno)) { (fila: AdminFilaDinero) in
+                                AdminFilaDato(titulo: fila.titulo, valor: Formato.pesos(fila.monto), destacado: fila.destacado)
+                            }
+                            if let calculo = AdminDineroLogica.calculo(interno) {
+                                Text(calculo)
+                                    .font(Tipografia.texto(13))
+                                    .foregroundStyle(piel.tintaSuave)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.top, Esp.mini)
+                            }
                         }
                     }
+                    .tarjeta(piel, relleno: 14)
                 }
-                .tarjeta(piel, relleno: 14)
+                if !sinOrdenes && !interno.sinCobros {
+                    ingresosPorZona
+                }
                 Text("Esto solo lo ve el equipo de la boletera; el promotor no lo recibe.")
                     .font(Tipografia.texto(12))
                     .foregroundStyle(piel.tintaSuave)
             }
-            .medirSeccion(AdminSeccionEvento.dinero.rawValue)
-            .id(AdminSeccionEvento.dinero.rawValue)
+        }
+    }
+
+    /// Lo que dejó cada zona y qué parte del total es: sale de los mismos datos de la pestaña Zonas, pero dicho como
+    /// dinero (la pestaña Zonas habla de boletos). Sin inventar nada que el servidor no mande.
+    @ViewBuilder private var ingresosPorZona: some View {
+        let filas: [AdminFilaDineroZona] = AdminDineroPorZona.filas(zonas)
+        if !filas.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                AdminSeccionTitulo(titulo: "Ingresos por zona")
+                VStack(spacing: 10) {
+                    ForEach(filas) { (fila: AdminFilaDineroZona) in
+                        VStack(alignment: .leading, spacing: Esp.mini) {
+                            AdminFilaDato(titulo: fila.nombre, valor: Formato.pesos(fila.ingreso))
+                            AdminBarraAvance(avance: fila.fraccion, color: ColorModulo.morado)
+                        }
+                    }
+                }
+                .tarjeta(piel, relleno: 14)
+                Text("La barra es la parte de los ingresos del evento que dejó cada zona.")
+                    .font(Tipografia.texto(12))
+                    .foregroundStyle(piel.tintaSuave)
+            }
         }
     }
 
@@ -941,11 +916,17 @@ struct AdminFilaZona: View {
     private var contenido: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(zona.nombre)
-                    .font(Tipografia.texto(16, .semibold))
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: Esp.mini) {
+                    Text(zona.nombre)
+                        .font(Tipografia.texto(16, .semibold))
+                        .foregroundStyle(piel.tinta)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    // La zona que llegó al 100 % lo dice con el mismo chip que el evento agotado (ADM-R3-10).
+                    if AdminZonaAgotada.esAgotada(zona) {
+                        AdminEtiquetita(texto: AdminZonaAgotada.etiqueta, color: AdminTono.exito.color(piel))
+                    }
+                }
                 Spacer(minLength: 8)
                 Text(Formato.pctTexto(zona.porcentajeVendido))
                     .font(Tipografia.cifra(18))
@@ -964,48 +945,24 @@ struct AdminFilaZona: View {
     }
 }
 
-/// Cifras de venta de un evento con el ritmo contra lo esperado por la fecha.
+/// Cifras de venta de un evento con el ritmo contra lo esperado por la fecha. Cada cifra sale una sola vez: los boletos
+/// vendidos ya van en la tarjeta de ritmo («58 de 178 boletos») y la frase del ritmo ya trae su explicación, así que
+/// aquí solo se agrega lo que la tarjeta no dice: los ingresos (ADM-R3-05).
 struct AdminEventoVentasDetalle: View {
     @Environment(\.piel) private var piel
     let ficha: AdminEventoFicha
     /// Sin órdenes no hay «Ingresos» que enseñar: lo dice una sola vez la sección de dinero.
     var mostrarIngresos = true
 
-    private var color: Color { (ficha.riesgo ?? .alCorriente).tono.color(piel) }
-    private var colorTexto: Color { AdminColores.textoSobreTinte(color, piel: piel) }
-
-    private var columnas: [GridItem] {
-        [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
-    }
-
-    private var vendidosDeAforo: String {
-        let vendidos = Formato.entero(ficha.vendidos ?? 0)
-        if let capacidad = ficha.capacidad, capacidad > 0 {
-            return "\(vendidos) de \(Formato.entero(capacidad))"
-        }
-        return vendidos
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             AdminEventoAvanceResumen(ficha: ficha)
                 .tarjeta(piel, relleno: 14)
-            LazyVGrid(columns: columnas, spacing: 12) {
+            if mostrarIngresos {
                 AdminMiniDato(
-                    titulo: "Boletos vendidos",
-                    valor: vendidosDeAforo,
+                    titulo: "Ingresos",
+                    valor: Formato.pesos(ficha.ingresos ?? 0),
                     color: piel.tinta)
-                if mostrarIngresos {
-                    AdminMiniDato(
-                        titulo: "Ingresos",
-                        valor: Formato.pesos(ficha.ingresos ?? 0),
-                        color: piel.tinta)
-                }
-            }
-            if let real = ficha.porcentajeVendido, let esperado = ficha.porcentajeEsperado, ficha.estadoDeRitmo != nil {
-                Text(AdminHoyTexto.textoDeAlerta(real: real, esperado: esperado, otras: 0))
-                    .font(Tipografia.texto(14))
-                    .foregroundStyle(piel.tintaSuave)
             }
         }
     }

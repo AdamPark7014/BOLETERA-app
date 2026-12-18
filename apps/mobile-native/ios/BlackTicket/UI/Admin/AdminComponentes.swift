@@ -349,6 +349,20 @@ private struct AdminHoja: ViewModifier {
             // Siempre alta: a media altura la hoja cortaba el contenido y en iPad quedaba en el 30 % de la pantalla.
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+            // En iPad la hoja toma el tamaño de página (alta) en lugar de una tarjeta corta que cortaba el contenido
+            // (ADM-R3-08 y ADM-R3-11).
+            .conTamanoDePagina()
+    }
+}
+
+private extension View {
+    /// `presentationSizing(.page)` existe desde iOS 18; en iOS 17 la hoja queda como siempre.
+    @ViewBuilder func conTamanoDePagina() -> some View {
+        if #available(iOS 18.0, *) {
+            self.presentationSizing(.page)
+        } else {
+            self
+        }
     }
 }
 
@@ -376,7 +390,8 @@ struct AdminBarraAvance: View {
                 Capsule()
                     .fill(color)
                     .frame(width: anchoRelleno(total: geo.size.width))
-                if let esperado {
+                // La raya de «lo que debería ir» solo se dibuja si dice algo: en 0 % era una raya negra sin información.
+                if let esperado, esperado > 0.01 {
                     Rectangle()
                         .fill(piel.tinta)
                         .frame(width: 2, height: alto + 6)
@@ -459,6 +474,8 @@ struct AdminKpiTile: View {
     let kpi: AdminKpi
     let comparacion: String
     var sinReferencia = "Sin periodo anterior con qué comparar"
+    /// `false` cuando la pantalla dice una sola vez que no hay con qué comparar (debajo de la rejilla).
+    var mostrarSinReferencia = true
     /// Si trae acción, la cifra se toca y lleva a su lista.
     var accion: (() -> Void)? = nil
 
@@ -480,6 +497,8 @@ struct AdminKpiTile: View {
                     .font(Tipografia.texto(13, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                     .lineLimit(2)
+                    // «Pagos aprobados» y «Ticket promedio» pasan a dos renglones en lugar de cortarse con «…» (ADM-R3-06).
+                    .fixedSize(horizontal: false, vertical: true)
                 if accion != nil {
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
@@ -493,7 +512,9 @@ struct AdminKpiTile: View {
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            AdminVariacionView(kpi: kpi, comparacion: comparacion, sinReferencia: sinReferencia)
+            if mostrarSinReferencia || kpi.tendencia != .sinReferencia {
+                AdminVariacionView(kpi: kpi, comparacion: comparacion, sinReferencia: sinReferencia)
+            }
         }
         .frame(minHeight: 108, alignment: .topLeading)
         .tarjeta(piel, relleno: 14)

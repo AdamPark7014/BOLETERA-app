@@ -297,33 +297,50 @@ struct AdminOrdenesView: View {
     }
 }
 
-/// «Mostrando los últimos 90 días» con el botón que amplía el periodo. Sin nombres de parámetros ni de índices (ADM-01).
+/// «Mostrando los últimos 90 días · Buscar en todo el historial»: una línea fina con el enlace que amplía el periodo.
+/// Antes era un bloque tintado con botón con borde y una frase que contradecía al título (ADM-R3-09). Si no cabe en un
+/// renglón (letra grande, teléfono acostado), el enlace baja sin «·». Sin nombres de parámetros ni de índices (ADM-01).
 struct AdminFranjaPeriodo: View {
     @Environment(\.piel) private var piel
     let ampliar: () -> Void
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: "calendar")
-                    .foregroundStyle(piel.acento)
-                    .accessibilityHidden(true)
-                Text(AdminPeriodoOrdenes.texto)
-                    .font(Tipografia.texto(14, .semibold))
-                    .foregroundStyle(piel.tinta)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            BotonBT(
-                titulo: AdminPeriodoOrdenes.botonAmpliar, estilo: .secundario, icono: "clock.arrow.circlepath",
-                alto: Alto.toque, tamano: 14, accion: ampliar)
-            Text(AdminPeriodoOrdenes.ayuda)
-                .font(Tipografia.texto(12))
-                .foregroundStyle(piel.tintaSuave)
+    private var textoPeriodo: some View {
+        Text(AdminPeriodoOrdenes.texto)
+            .font(Tipografia.texto(13))
+            .foregroundStyle(piel.tintaSuave)
+            .multilineTextAlignment(.leading)
+    }
+
+    private var enlace: some View {
+        Button(action: ampliar) {
+            Text(AdminPeriodoOrdenes.botonAmpliar)
+                .font(Tipografia.texto(13, .semibold))
+                .foregroundStyle(piel.tinta)
+                .underline()
                 .multilineTextAlignment(.leading)
+                .frame(minHeight: Alto.toque, alignment: .leading)
+                .contentShape(Rectangle())
         }
-        .padding(12)
-        .background(piel.acento.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .buttonStyle(EstiloPresionado())
+        .accessibilityHint("Busca en todas las órdenes, no solo en las de los últimos 90 días")
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Esp.s) {
+                textoPeriodo
+                Text("·")
+                    .font(Tipografia.texto(13, .bold))
+                    .foregroundStyle(piel.tintaSuave)
+                    .accessibilityHidden(true)
+                enlace
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                textoPeriodo
+                enlace
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
 }
@@ -602,6 +619,7 @@ struct AdminOrdenDetalleView: View {
     @Environment(\.piel) private var piel
     @Environment(\.openURL) private var abrirURL
     @Environment(SessionStore.self) private var sesion
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let fila: AdminOrdenFila
     /// Se llama cuando la orden cambió (un reembolso pedido): la lista de atrás se vuelve a pedir.
     var alCambiar: () -> Void = {}
@@ -622,16 +640,12 @@ struct AdminOrdenDetalleView: View {
                     reintentar: { Task { await modelo.cargar(api: api, id: fila.id) } }
                 ) { (detalle: AdminOrdenDetalle) in
                     VStack(alignment: .leading, spacing: 16) {
-                        AdminOrdenAcciones(
-                            detalle: detalle,
-                            rol: rol,
-                            accionEnCurso: modelo.accionEnCurso,
-                            folioCopiado: folioCopiado,
-                            copiarFolio: { copiar(detalle.folio) },
-                            escribir: { escribir(detalle) },
-                            llamar: { llamar(detalle) },
-                            reenviar: { Task { await modelo.reenviar(api: api, orden: detalle) } })
+                        // Los datos primero (importe, estado, comprador, boletos). Las acciones van en una barra fija
+                        // abajo; con letra grande esa barra comería media pantalla y pasan al final de la hoja (ADM-R3-08).
                         AdminOrdenSecciones(detalle: detalle, fila: fila)
+                        if accionesAlFinal {
+                            acciones(detalle)
+                        }
                         if AdminPermisos.puedeReembolsar(rol: rol, estado: detalle.estado) {
                             AdminOrdenReembolsoAccion(
                                 cargando: modelo.accionEnCurso == .reembolsar,
@@ -647,6 +661,19 @@ struct AdminOrdenDetalleView: View {
             .padding(.horizontal, Esp.margen)
             .padding(.top, 16)
             .padding(.bottom, 32)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !accionesAlFinal, let detalle = modelo.pantalla.valor {
+                VStack(spacing: 0) {
+                    Divider().overlay(piel.borde)
+                    acciones(detalle)
+                        .frame(maxWidth: Adaptable.anchoPanel)
+                        .padding(.horizontal, Esp.margen)
+                        .padding(.vertical, Esp.s)
+                }
+                .frame(maxWidth: .infinity)
+                .background(piel.fondo)
+            }
         }
         .adminHoja()
         .refreshable { await modelo.cargar(api: api, id: fila.id) }
@@ -665,6 +692,21 @@ struct AdminOrdenDetalleView: View {
             }
         )
         .hojaMensaje($modelo.mensaje)
+    }
+
+    /// Con letra grande las acciones van al final de la hoja; con la normal, en la barra fija de abajo.
+    private var accionesAlFinal: Bool { Adaptable.esLetraGrande(tamanoLetra) }
+
+    private func acciones(_ detalle: AdminOrdenDetalle) -> AdminOrdenAcciones {
+        AdminOrdenAcciones(
+            detalle: detalle,
+            rol: rol,
+            accionEnCurso: modelo.accionEnCurso,
+            folioCopiado: folioCopiado,
+            copiarFolio: { copiar(detalle.folio) },
+            escribir: { escribir(detalle) },
+            llamar: { llamar(detalle) },
+            reenviar: { Task { await modelo.reenviar(api: api, orden: detalle) } })
     }
 
     private var importeDelReembolso: String {
