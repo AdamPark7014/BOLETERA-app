@@ -165,10 +165,13 @@ export class PaymentGatewayService {
       },
     });
 
-    // CentumPay recibe la dirección de avisos por API: se registra sola al guardar.
+    // Comprobación de llaves sin cobro. NO se registra la dirección de avisos:
+    // CentumPay guarda una sola por comercio y la tiene ExperienceBT, que comparte
+    // la cuenta. Black Ticket confirma sus ventas consultando `token_status`
+    // (conciliación periódica del worker).
     let error: string | null = null;
     try {
-      await this.centumpay.registerWebhook(this.toAccount(row));
+      await this.centumpay.verifyKeys(this.toAccount(row));
     } catch (e) {
       error = (e instanceof Error ? e.message : String(e)).slice(0, 300);
       this.logger.warn(`CentumPay set_sale_webhook (${row.id}): ${error}`);
@@ -187,11 +190,18 @@ export class PaymentGatewayService {
 
   /** Cuenta con la que cobra la venta en línea de esta organización, o `null` (Banorte). */
   async accountForSale(organizationId: string): Promise<GatewayAccount | null> {
-    const row = await this.prisma.paymentGatewayAccount.findUnique({ where: { organizationId } });
+    // Decisión de Adam (18-12-2026): una sola cuenta CentumPay para todo. Si la
+    // organización no tiene una propia, cobra con la primera que se guardó.
+    const row =
+      (await this.prisma.paymentGatewayAccount.findUnique({ where: { organizationId } })) ??
+      (await this.prisma.paymentGatewayAccount.findFirst({
+        where: { active: true, provider: PROVIDER },
+        orderBy: { createdAt: 'asc' },
+      }));
     return this.status(row).ready && row ? this.toAccount(row) : null;
   }
 
-  /** Cuenta dueña de un aviso de pago (`/payments/webhooks/centumpay/:id`). */
+  /** Cuenta por id (aviso de pago o conciliación). */
   async accountForWebhook(
     id: string
   ): Promise<{ account: GatewayAccount; organizationId: string } | null> {

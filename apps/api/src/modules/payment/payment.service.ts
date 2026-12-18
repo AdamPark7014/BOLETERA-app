@@ -181,6 +181,67 @@ export class PaymentService {
   ) {}
 
   /**
+   * Conciliación de CentumPay: consulta `token_status` de las ventas pendientes
+   * recientes y completa o falla la orden. Es el camino principal en Black
+   * Ticket (los avisos de pago del comercio van a ExperienceBT).
+   */
+  async reconcileCentumPay(limit = 50) {
+    if (!this.gateways) return { checked: 0, completed: 0, failed: 0 };
+    const since = new Date(Date.now() - 6 * 60 * 60 * 1000);
+    const intents = await this.prisma.paymentIntent.findMany({
+      where: {
+        provider: PaymentGateway.CENTUMPAY,
+        status: PaymentStatus.PENDING,
+        createdAt: { gte: since },
+        orderId: { not: null },
+        NOT: { externalId: { startsWith: 'pending_' } },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+    });
+    let completed = 0;
+    let failed = 0;
+    for (const intent of intents) {
+      const meta = (intent.metadata as Record<string, unknown> | null) ?? {};
+      const accountId = typeof meta.gatewayAccountId === 'string' ? meta.gatewayAccountId : '';
+      if (!intent.externalId || !intent.orderId || !accountId) continue;
+      try {
+        const found = await this.gateways.accountForWebhook(accountId);
+        if (!found) continue;
+        const order = await this.prisma.order.findUnique({ where: { id: intent.orderId } });
+        if (!order) continue;
+        const result = await this.gateways.provider.capture(
+          intent.externalId,
+          undefined,
+          found.account
+        );
+        if (result.success) {
+          await this.completeOrder(order.id, intent.externalId, {
+            source: 'centumpay_reconcile',
+            gateway: PaymentGateway.CENTUMPAY,
+          });
+          completed++;
+        } else if (result.errorCode === 'DECLINED') {
+          await this.prisma.order.updateMany({
+            where: { id: order.id, status: OrderStatus.PENDING },
+            data: { status: OrderStatus.FAILED },
+          });
+          await this.prisma.paymentIntent.update({
+            where: { id: intent.id },
+            data: { status: PaymentStatus.FAILED },
+          });
+          failed++;
+        }
+      } catch (error) {
+        this.logger.warn(
+          `Conciliación CentumPay ${intent.id}: ${error instanceof Error ? error.message : error}`
+        );
+      }
+    }
+    return { checked: intents.length, completed, failed };
+  }
+
+  /**
    * Aviso de venta de CentumPay. El proveedor valida `auth` con las llaves de
    * ESA cuenta y consulta `token_status`; la orden se ubica por el token de la
    * venta (firmado) y solo si es de la organización dueña de la cuenta.
@@ -205,12 +266,16 @@ export class PaymentService {
     const intent = await this.prisma.paymentIntent.findFirst({
       where: { provider: PaymentGateway.CENTUMPAY, externalId: result.intentId },
       orderBy: { createdAt: 'desc' },
-      select: { orderId: true },
+      select: { orderId: true, metadata: true },
     });
-    const order = intent?.orderId
-      ? await this.prisma.order.findUnique({ where: { id: intent.orderId } })
-      : null;
-    if (!order || order.organizationId !== found.organizationId) {
+    // La venta debe haberse creado con ESTA cuenta (la cuenta puede ser la
+    // predeterminada que usan varias organizaciones).
+    const meta = (intent?.metadata as Record<string, unknown> | null) ?? {};
+    const order =
+      intent?.orderId && meta.gatewayAccountId === accountId
+        ? await this.prisma.order.findUnique({ where: { id: intent.orderId } })
+        : null;
+    if (!order) {
       this.logger.warn(`CentumPay webhook: ninguna orden de esta cuenta con el token recibido`);
       return { received: true };
     }

@@ -469,7 +469,13 @@ export class PaymentController {
     if (!internalSecret || !timingSafeEqualString(expected, internalSecret)) {
       throw new UnauthorizedException('X-Internal-Secret required for reconcile');
     }
-    return this.reconciliation.reconcilePendingSpei();
+    // CentumPay se concilia en la misma vuelta del worker (consulta token_status).
+    const centumpay = await this.paymentService.reconcileCentumPay().catch((e: unknown) => {
+      this.logger.warn(`Conciliación CentumPay: ${e instanceof Error ? e.message : e}`);
+      return null;
+    });
+    const spei = await this.reconciliation.reconcilePendingSpei();
+    return { ...spei, centumpay };
   }
 
   /**

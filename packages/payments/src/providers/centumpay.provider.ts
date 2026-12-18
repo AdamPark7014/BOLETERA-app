@@ -238,6 +238,16 @@ export class CentumPayProvider implements PaymentProvider {
     return { webhookUrl };
   }
 
+  /**
+   * Comprueba las llaves contra CentumPay sin cobrar ni cambiar la dirección de
+   * avisos (`test_sale_webhook`). Sirve a sistemas que comparten el comercio
+   * con otro que ya recibe los avisos.
+   */
+  async verifyKeys(account: GatewayAccount): Promise<void> {
+    const creds = this.credentials(account);
+    await this.call(account, creds, 'test_sale_webhook', { web_site: creds.website });
+  }
+
   async handleWebhook(
     payload: unknown,
     _signature?: string,
