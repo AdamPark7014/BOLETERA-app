@@ -353,7 +353,11 @@ async function crearEventoConMapa(organizationId: string) {
       seats: asientos.map((a) => ({ id: a.id, row: a.fila, label: a.etiqueta, x: a.x, y: a.y })),
     };
   });
-  const snapshot = { version: 2, venue: { stage: escenario, levels: niveles }, sections: secciones };
+  const snapshot = {
+    version: 2,
+    venue: { stage: escenario, levels: niveles },
+    sections: secciones,
+  };
 
   const total = ZONAS_DE_MAPA.reduce(
     (n, z) => n + (z.pista ? z.pista.aforo : asientosDeZona(z).length),
@@ -956,8 +960,22 @@ async function main() {
     hora: number;
     tipo?: { nombre: string; nota: string };
   }> = [
-    { zona: 'general', precio: 500, nombre: 'Valentina Pruebas', alias: 'valentina.pruebas', n: 2, hora: 12 },
-    { zona: 'vip', precio: 900, nombre: 'Mauricio Pruebas', alias: 'mauricio.pruebas', n: 1, hora: 13 },
+    {
+      zona: 'general',
+      precio: 500,
+      nombre: 'Valentina Pruebas',
+      alias: 'valentina.pruebas',
+      n: 2,
+      hora: 12,
+    },
+    {
+      zona: 'vip',
+      precio: 900,
+      nombre: 'Mauricio Pruebas',
+      alias: 'mauricio.pruebas',
+      n: 1,
+      hora: 13,
+    },
     {
       zona: 'general',
       precio: 500,
@@ -967,7 +985,14 @@ async function main() {
       hora: 14,
       tipo: { nombre: 'Adulto mayor', nota: 'Pedir credencial INAPAM vigente' },
     },
-    { zona: 'general', precio: 500, nombre: 'Tomás Pruebas', alias: 'tomas.pruebas', n: 1, hora: 15 },
+    {
+      zona: 'general',
+      precio: 500,
+      nombre: 'Tomás Pruebas',
+      alias: 'tomas.pruebas',
+      n: 1,
+      hora: 15,
+    },
   ];
   const ordenesPuerta: Record<string, { ordenId: string; boletos: string[] }> = {};
   for (const g of gentePuerta) {
@@ -1012,7 +1037,9 @@ async function main() {
 
   // «Puerta por día» del promotor: lecturas válidas de hoy (cuatro entradas y una salida de la función de hoy). Solo si
   // todavía no hay lecturas de ese evento. Datos falsos: la cuenta `scanner` de prueba firma las lecturas.
-  const lecturasDeHoy = await prisma.ticketScan.count({ where: { ticket: { eventId: hoy.evento.id } } });
+  const lecturasDeHoy = await prisma.ticketScan.count({
+    where: { ticket: { eventId: hoy.evento.id } },
+  });
   if (lecturasDeHoy === 0) {
     const yaEntraron = [...boletosDeHoy.slice(0, 3), ...ordenesPuerta['mauricio.pruebas'].boletos];
     await prisma.ticketScan.createMany({
@@ -1047,7 +1074,8 @@ async function main() {
       venueId: arena.id,
       name: 'Abono Temporada Arena Ciudad',
       slug: 'abono-arena-ciudad-ci',
-      description: 'Tres funciones de la temporada en Arena Ciudad, con tu lugar fijo y entrada preferente.',
+      description:
+        'Tres funciones de la temporada en Arena Ciudad, con tu lugar fijo y entrada preferente.',
       seasonLabel: '2026-2027',
       startsAt: dias(3),
       endsAt: dias(120),
@@ -1080,7 +1108,10 @@ async function main() {
     },
   });
   await prisma.seasonPassEvent.createMany({
-    data: [hoy, concierto, indie].map((e) => ({ seasonPassId: abonoEnVenta.id, eventId: e.evento.id })),
+    data: [hoy, concierto, indie].map((e) => ({
+      seasonPassId: abonoEnVenta.id,
+      eventId: e.evento.id,
+    })),
     skipDuplicates: true,
   });
   const abonoYaPagado = await prisma.seasonPassPurchase.findFirst({
