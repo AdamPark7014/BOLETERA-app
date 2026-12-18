@@ -37,6 +37,7 @@ docker save "blackticket:$TAG" | gzip -1 | "${SSH[@]}" "gunzip | docker load"
 "${SSH[@]}" "mkdir -p $DESTINO && chmod 700 $DESTINO"
 "${SCP[@]}" infra/servidor/docker-compose.yml "root@5.78.215.109:$DESTINO/docker-compose.yml"
 "${SCP[@]}" infra/servidor/traefik-blackticket.yml "root@5.78.215.109:$DESTINO/traefik-blackticket.yml"
+"${SSH[@]}" "[ -f $DESTINO/.env ] && cp -p $DESTINO/.env $DESTINO/.env.anterior || true"
 "${SCP[@]}" "$SECRETOS/.env" "root@5.78.215.109:$DESTINO/.env"
 "${SCP[@]}" "$SECRETOS/usuarios.txt" "root@5.78.215.109:$DESTINO/usuarios.txt"
 
@@ -44,13 +45,17 @@ docker save "blackticket:$TAG" | gzip -1 | "${SSH[@]}" "gunzip | docker load"
 set -euo pipefail
 cd $DESTINO
 chmod 600 .env usuarios.txt
+[ ! -f .env.anterior ] || chmod 600 .env.anterior
 # Alias temporal de bt-prueba-api (imágenes anteriores a 13054a3); ya no hace falta.
 rm -f docker-compose.override.yml
 sed -i "s/^BT_TAG=.*/BT_TAG=$TAG/" .env
 # Cuenta única de CentumPay: secreto del servidor, no vive en el .env local.
+# CENTUMPAY_LIVE es de cada sistema: se conserva el que ya tenía el .env del servidor.
 if [ -f /opt/secrets/centumpay.env ]; then
+  LIVE_PREVIO=\$(grep '^CENTUMPAY_LIVE=' $DESTINO/.env.anterior 2>/dev/null || true)
   sed -i "/^CENTUMPAY_/d" .env
-  cat /opt/secrets/centumpay.env >> .env
+  grep -v '^CENTUMPAY_LIVE=' /opt/secrets/centumpay.env >> .env || true
+  [ -z "\$LIVE_PREVIO" ] || echo "\$LIVE_PREVIO" >> .env
 fi
 docker compose up -d postgres redis </dev/null
 docker compose run --rm -T --no-deps -w /app/packages/database api pnpm exec prisma migrate deploy </dev/null
