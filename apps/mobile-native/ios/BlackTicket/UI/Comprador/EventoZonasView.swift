@@ -45,7 +45,7 @@ struct EventoZonasView: View {
                     .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
-                    if let altoMapa { MapaDeFicha(modelo: modelo, alto: altoMapa) }
+                    if let altoMapa { MapaDeFicha(modelo: modelo, alto: altoMapa, pedirEspera: pedirEspera) }
                 }
                 zonas
                 if CompraZonas.hayDescuentos(evento) {

@@ -36,6 +36,10 @@ struct MapaSeccion: View {
     let alNecesitarAsientos: () -> Void
     let alReintentarAsientos: () -> Void
     var alAbrirHoja: () -> Void = {}
+    /// Se tocó una zona agotada: la ficha suelta la zona elegida para que lista y barra de compra no digan otra cosa (MAPA-R4-02).
+    var alTocarAgotada: (ZonaMapa) -> Void = { _ in }
+    /// «Avisarme si se libera» de la tarjeta de una zona agotada (la lista de espera de la ficha); `nil` si no se ofrece.
+    var alAvisarme: ((Oferta) -> Void)? = nil
 
     var body: some View {
         if ui.fase == .cargando {
@@ -53,7 +57,7 @@ struct MapaSeccion: View {
                     maxAsientos: maxAsientos, alto: alto,
                     alElegirZona: alElegirZona, alElegirAsientos: alElegirAsientos,
                     alNecesitarAsientos: alNecesitarAsientos, alReintentarAsientos: alReintentarAsientos,
-                    alAbrirHoja: alAbrirHoja
+                    alAbrirHoja: alAbrirHoja, alTocarAgotada: alTocarAgotada, alAvisarme: alAvisarme
                 )
                 .id(ObjectIdentifier(pintura))
                 LeyendaMapa(tramos: zonas.tramos, hayAgotadas: zonas.hayAgotadas, conAsientos: mapa.tieneAsientos)
@@ -87,6 +91,8 @@ private struct MapaLienzo: View {
     let alNecesitarAsientos: () -> Void
     let alReintentarAsientos: () -> Void
     let alAbrirHoja: () -> Void
+    let alTocarAgotada: (ZonaMapa) -> Void
+    let alAvisarme: ((Oferta) -> Void)?
 
     @State private var control: ControlMapa
     @State private var pastilla: EstadoPastilla?
@@ -99,7 +105,9 @@ private struct MapaLienzo: View {
         alElegirAsientos: @escaping ([AsientoElegido], ZonaMapa) -> Void,
         alNecesitarAsientos: @escaping () -> Void,
         alReintentarAsientos: @escaping () -> Void,
-        alAbrirHoja: @escaping () -> Void
+        alAbrirHoja: @escaping () -> Void,
+        alTocarAgotada: @escaping (ZonaMapa) -> Void,
+        alAvisarme: ((Oferta) -> Void)?
     ) {
         self.ui = ui
         self.mapa = mapa
@@ -115,6 +123,8 @@ private struct MapaLienzo: View {
         self.alNecesitarAsientos = alNecesitarAsientos
         self.alReintentarAsientos = alReintentarAsientos
         self.alAbrirHoja = alAbrirHoja
+        self.alTocarAgotada = alTocarAgotada
+        self.alAvisarme = alAvisarme
         _control = State(initialValue: ControlMapa(mapa: mapa))
     }
 
@@ -244,7 +254,8 @@ private struct MapaLienzo: View {
                     alVerAsientos: {
                         alNecesitarAsientos()
                         control.volarAAsientos(zonas.zonas[p.zona])
-                    }
+                    },
+                    alAvisarme: avisarmeDe(zonas.zonas[p.zona])
                 )
                 .id("\(p.zona)|\(p.asiento)")
                 .transition(.opacity)
@@ -261,6 +272,12 @@ private struct MapaLienzo: View {
         .frame(minHeight: (alto == nil && !pantallaBaja) ? CompradorMedidas.altoHojaReservada : 0, alignment: .top)
         .id(MapaDeFicha.idDeLaHoja)
         .animation(sinMovimiento ? nil : Animation.easeOut(duration: 0.2), value: pastilla)
+    }
+
+    /// «Avisarme si se libera» de una zona agotada, si la ficha lo ofrece.
+    private func avisarmeDe(_ z: ZonaMapa) -> (() -> Void)? {
+        guard let oferta = z.oferta, z.agotada, let alAvisarme else { return nil }
+        return { alAvisarme(oferta) }
     }
 
     private func tramoColor(_ z: ZonaMapa) -> Color {
@@ -287,7 +304,17 @@ private struct MapaLienzo: View {
     private func activarZona(_ i: Int) {
         guard i >= 0, i < zonas.zonas.count else { return }
         mostrarHoja(EstadoPastilla(zona: i))
-        if zonas.zonas[i].elegible { alElegirZona(zonas.zonas[i]) }
+        elegirOSoltar(zonas.zonas[i])
+    }
+
+    /// Una zona con lugares se elige; una agotada suelta la zona elegida (MAPA-R4-02): la tarjeta dice «Agotada», la lista no
+    /// queda marcada en otra zona y la barra de compra pide elegir zona, en vez de dejar «Comprar» activo para otra.
+    private func elegirOSoltar(_ z: ZonaMapa) {
+        if z.elegible {
+            alElegirZona(z)
+        } else if z.oferta != nil && z.agotada {
+            alTocarAgotada(z)
+        }
     }
 
     private func tocarAsiento(_ idx: Int, _ i: Int) {
@@ -295,6 +322,7 @@ private struct MapaLienzo: View {
         guard let a = zona.seccion.asientos, i < a.cantidad else { return }
         guard let oferta = zona.oferta, zona.elegible else {
             mostrarHoja(EstadoPastilla(zona: idx))
+            elegirOSoltar(zona)
             return
         }
         let id = a.ids[i]
@@ -350,7 +378,7 @@ private struct MapaLienzo: View {
             return
         }
         mostrarHoja(EstadoPastilla(zona: i))
-        if zs[i].elegible { alElegirZona(zs[i]) }
+        elegirOSoltar(zs[i])
     }
 }
 
@@ -436,6 +464,8 @@ private struct HojaDeZona: View {
     let colorTramo: Color
     let alCerrar: () -> Void
     let alVerAsientos: () -> Void
+    /// «Avisarme si se libera» (zona agotada con lista de espera); `nil` si la ficha no lo ofrece.
+    let alAvisarme: (() -> Void)?
 
     private var textos: (titulo: String, linea2: String, linea3: String?, delAsiento: Bool) {
         let nombre: String = ZonasMapa.nombreDeNegocio(zona)
@@ -457,14 +487,24 @@ private struct HojaDeZona: View {
         return (
             nombre,
             ZonasMapa.resumenDePastilla(zona),
-            estado.mensaje ?? (zona.visibilidadLimitada ? "Visibilidad limitada" : nil),
+            estado.mensaje ?? MapaTarjetaReglas.nota(
+                elegible: zona.elegible, agotada: zona.agotada, tieneOferta: zona.oferta != nil,
+                tieneAsientos: zona.seccion.tieneAsientos, visibilidadLimitada: zona.visibilidadLimitada
+            ),
             false
+        )
+    }
+
+    /// Lo que ofrece la tarjeta de la zona (MAPA-R4-01 y MAPA-R4-02).
+    private var accion: AccionDeTarjetaDeZona {
+        MapaTarjetaReglas.accion(
+            elegible: zona.elegible, agotada: zona.agotada, tieneOferta: zona.oferta != nil,
+            tieneAsientos: zona.seccion.tieneAsientos, esDeAsiento: estado.asiento >= 0
         )
     }
 
     var body: some View {
         let t = textos
-        let verAsientos = !t.delAsiento && zona.elegible && zona.seccion.tieneAsientos && !control.asientosTocables
         VStack(alignment: .leading, spacing: Esp.s) {
             HStack(alignment: .top, spacing: Esp.s) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -503,10 +543,23 @@ private struct HojaDeZona: View {
                 .buttonStyle(EstiloPresionado())
                 .accessibilityLabel("Cerrar")
             }
-            if verAsientos {
+            // «Elegir asientos» sale SIEMPRE que la zona tiene asientos numerados, aunque el mapa ya esté lo bastante cerca
+            // para tocarlos: llevar el mapa a ellos es la acción clara de zona a asientos en toda variante (MAPA-R4-01).
+            switch accion {
+            case .elegirAsientos:
                 BotonBT(titulo: "Elegir asientos", estilo: .primario, alto: Alto.toque, tamano: 16) {
                     alVerAsientos()
                 }
+                .accessibilityIdentifier("mapa.zona.elegirAsientos")
+            case .avisarmeSiSeLibera:
+                if let alAvisarme {
+                    BotonBT(titulo: "Avisarme si se libera", estilo: .secundario, icono: "bell.badge.fill", color: ColorModulo.ambar, alto: Alto.toque, tamano: 16) {
+                        alAvisarme()
+                    }
+                    .accessibilityIdentifier("mapa.zona.avisarme")
+                }
+            case .ninguna:
+                EmptyView()
             }
         }
         .padding(.leading, Esp.m)

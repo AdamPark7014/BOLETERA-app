@@ -280,13 +280,18 @@ struct EventoContenido: View {
         if claseVertical == .compact {
             ScrollViewReader { (lector: ScrollViewProxy) in
                 ScrollView {
-                    MapaDeFicha(modelo: modelo, alto: max(medida.height - 2 * Esp.s, 200))
+                    MapaDeFicha(modelo: modelo, alto: max(medida.height - 2 * Esp.s, 200), pedirEspera: pedirEsperaDelMapa)
                 }
                 .onChange(of: modelo.aperturasDeHoja) { _, _ in traerLaHoja(lector) }
             }
         } else {
-            MapaDeFicha(modelo: modelo)
+            MapaDeFicha(modelo: modelo, pedirEspera: pedirEsperaDelMapa)
         }
+    }
+
+    /// «Avisarme si se libera» desde la tarjeta de una zona agotada del mapa: la misma lista de espera que la de la lista.
+    private var pedirEsperaDelMapa: (Oferta?) -> Void {
+        return { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
     }
 
     // MARK: Dos columnas, sin mapa
@@ -360,7 +365,7 @@ struct EventoContenido: View {
                 BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
             }
             EventoFilaView(modelo: modelo)
-            MapaDeFicha(modelo: modelo, alto: altoMapa)
+            MapaDeFicha(modelo: modelo, alto: altoMapa, pedirEspera: pedirEsperaDelMapa)
             EventoZonasView(
                 modelo: modelo,
                 evento: evento,

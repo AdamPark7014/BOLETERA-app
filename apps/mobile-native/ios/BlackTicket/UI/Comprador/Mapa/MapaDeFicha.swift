@@ -7,6 +7,8 @@ struct MapaDeFicha: View {
     @Environment(SessionStore.self) private var sesion
     let modelo: EventoModelo
     var alto: CGFloat? = nil
+    /// Abre la lista de espera de una zona agotada («Avisarme si se libera» de la tarjeta de la zona). `nil`: no se ofrece.
+    var pedirEspera: ((Oferta?) -> Void)? = nil
 
     /// Identificador de la hoja de la zona dentro del scroll de la ficha: se usa para traerla a la vista al tocar una zona.
     static let idDeLaHoja: String = "mapa-hoja-de-zona"
@@ -27,7 +29,9 @@ struct MapaDeFicha: View {
             },
             alNecesitarAsientos: { modelo.cargarAsientos(api: sesion.comprador) },
             alReintentarAsientos: { modelo.cargarAsientos(api: sesion.comprador, forzar: true) },
-            alAbrirHoja: { modelo.hojaAbierta() }
+            alAbrirHoja: { modelo.hojaAbierta() },
+            alTocarAgotada: { (zona: ZonaMapa) in modelo.soltarPorAgotada(zona) },
+            alAvisarme: pedirEspera == nil ? nil : { (oferta: Oferta) in pedirEspera?(oferta) }
         )
     }
 }

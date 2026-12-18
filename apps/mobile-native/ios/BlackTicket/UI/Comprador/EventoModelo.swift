@@ -189,6 +189,16 @@ final class EventoModelo {
         if cambio { eleccionDelMapa += 1 }
     }
 
+    /// Se tocó una zona AGOTADA en el mapa (MAPA-R4-02): la zona elegida antes y sus asientos se sueltan. La tarjeta dice
+    /// «Agotada», la lista no queda marcada en otra zona y la barra de compra vuelve a «Elige una zona»: nunca queda
+    /// «Comprar» activo para una zona distinta de la que se tocó. Una zona con lugares no pasa por aquí (`elegirDelMapa`).
+    func soltarPorAgotada(_ zona: ZonaMapa) {
+        guard zona.oferta != nil, zona.agotada else { return }
+        ofertaId = nil
+        asientosElegidos = []
+        errorApartar = nil
+    }
+
     /// Un toque en el mapa abrió la hoja de una zona: la ficha se desplaza hasta ella.
     func hojaAbierta() { aperturasDeHoja += 1 }
 
