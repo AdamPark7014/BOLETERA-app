@@ -48,3 +48,24 @@ enum PuertaAdmisionReglas {
         min(max(altoMedido + 28, 300), topeDeHoja)
     }
 }
+
+// MARK: PU4-04 · «Ya entró» no es un botón rojo que no hace nada
+
+/// PU4-04: un boleto que ya entró, visto con la puerta en Entrada, se pintaba como el botón más fuerte de la hoja (rojo lleno) y no
+/// hacía nada, y la acción útil (cambiar a Salida) no tenía botón. Ahora, si con el otro modo el boleto SÍ puede pasar, el botón
+/// es «Cambiar a Salida» (o «Cambiar a Entrada») y cambia el modo de la puerta; si de ningún modo puede pasar (revendido, no
+/// válido), queda una etiqueta de estado que no parece botón.
+enum PuertaCambioDeModo {
+
+    /// El modo al que conviene cambiar para que este boleto pase; `nil` si ya puede pasar en el actual o de ningún modo.
+    static func modoSugerido(boleto: PuertaBoletoBuscado, modoActual: ModoPuerta) -> ModoPuerta? {
+        if boleto.puedePasar(modo: modoActual) { return nil }
+        let otro: ModoPuerta = modoActual == .entrada ? .salida : .entrada
+        return boleto.puedePasar(modo: otro) ? otro : nil
+    }
+
+    /// «Cambiar a Salida», «Cambiar a Entrada».
+    static func textoDelBoton(_ modo: ModoPuerta) -> String {
+        "Cambiar a " + modo.etiqueta
+    }
+}

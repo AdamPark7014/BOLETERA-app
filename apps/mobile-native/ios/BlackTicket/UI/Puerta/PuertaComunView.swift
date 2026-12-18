@@ -17,6 +17,15 @@ enum ColoresPuerta {
     static let fondoPase = Color(hex: 0x0B5A29)
     static let fondoRechazo = Color(hex: 0x9B1111)
     static let fondoAviso = Color(hex: 0x8A3D06)
+    /// PU4-02: el modo Salida era café (0x8A3D06), el mismo fondo del veredicto de aviso y de «Sin señal»: en la puerta, con
+    /// prisa, un veredicto café se confundía con el color del modo. Salida es azul y el café queda solo para avisos.
+    /// Blanco sobre 0x1D4F8C: contraste de 8.6:1.
+    static let fondoSalida = Color(hex: 0x1D4F8C)
+
+    /// El fondo del modo (la banda, el selector y el botón de la hoja): verde Entrada, azul Salida; nunca el color de un veredicto.
+    static func fondo(de modo: ModoPuerta) -> Color {
+        modo == .entrada ? fondoPase : fondoSalida
+    }
 
     /// El color de un tono de veredicto, para chips y renglones sobre fondo oscuro (nunca solo color: llevan palabra).
     static func color(_ tono: TonoVeredicto) -> Color {
@@ -142,7 +151,7 @@ struct SelectorModoPuerta: View {
     }
 
     private func color(_ modo: ModoPuerta) -> Color {
-        modo == .entrada ? ColoresPuerta.fondoPase : ColoresPuerta.fondoAviso
+        ColoresPuerta.fondo(de: modo)
     }
 
     private func icono(_ modo: ModoPuerta) -> String {
@@ -188,7 +197,7 @@ struct BandaModoPuerta: View {
     var compacta = false
 
     private var fondo: Color {
-        modo == .entrada ? ColoresPuerta.fondoPase : ColoresPuerta.fondoAviso
+        ColoresPuerta.fondo(de: modo)
     }
 
     var body: some View {

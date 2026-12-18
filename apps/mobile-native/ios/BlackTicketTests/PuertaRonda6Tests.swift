@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import BlackTicket
 
@@ -66,5 +67,55 @@ final class PuertaAdmisionMotivoTests: XCTestCase {
         XCTAssertEqual(PuertaAdmisionReglas.altoDeHoja(altoMedido: 520), 548, accuracy: 0.001)
         XCTAssertEqual(PuertaAdmisionReglas.altoDeHoja(altoMedido: 100), 300, accuracy: 0.001)
         XCTAssertEqual(PuertaAdmisionReglas.altoDeHoja(altoMedido: 612), PuertaAdmisionReglas.topeDeHoja, accuracy: 0.001)
+    }
+}
+
+// MARK: PU4-04 · «Ya entró» ofrece cambiar de modo · PU4-02 · Salida no es el café del aviso
+
+final class PuertaCambioDeModoTests: XCTestCase {
+
+    private func boleto(_ estado: String) throws -> PuertaBoletoBuscado {
+        let json = "{\"id\":\"t1\",\"code\":\"BT-1\",\"buyerName\":\"Ana López\",\"status\":\"\(estado)\"}"
+        return try JSONDecoder().decode(PuertaBoletoBuscado.self, from: Data(json.utf8))
+    }
+
+    func testUnBoletoQueYaEntroConLaPuertaEnEntradaSugiereSalida() throws {
+        XCTAssertEqual(PuertaCambioDeModo.modoSugerido(boleto: try boleto("USED"), modoActual: .entrada), .salida)
+        XCTAssertEqual(PuertaCambioDeModo.textoDelBoton(.salida), "Cambiar a Salida")
+    }
+
+    func testUnBoletoSinUsarConLaPuertaEnSalidaSugiereEntrada() throws {
+        XCTAssertEqual(PuertaCambioDeModo.modoSugerido(boleto: try boleto("SOLD"), modoActual: .salida), .entrada)
+        XCTAssertEqual(PuertaCambioDeModo.textoDelBoton(.entrada), "Cambiar a Entrada")
+    }
+
+    func testSiYaPuedePasarNoSugiereNada() throws {
+        XCTAssertNil(PuertaCambioDeModo.modoSugerido(boleto: try boleto("SOLD"), modoActual: .entrada))
+        XCTAssertNil(PuertaCambioDeModo.modoSugerido(boleto: try boleto("USED"), modoActual: .salida))
+    }
+
+    func testUnBoletoRevendidoONoValidoNoPasaEnNingunModoYNoSugiereNada() throws {
+        for estado in ["RESOLD", "CANCELLED"] {
+            let b = try boleto(estado)
+            XCTAssertNil(PuertaCambioDeModo.modoSugerido(boleto: b, modoActual: .entrada), estado)
+            XCTAssertNil(PuertaCambioDeModo.modoSugerido(boleto: b, modoActual: .salida), estado)
+        }
+    }
+
+    func testElCambioDeModoHaceQueElBoletoPase() throws {
+        let b = try boleto("USED")
+        let nuevo = try XCTUnwrap(PuertaCambioDeModo.modoSugerido(boleto: b, modoActual: .entrada))
+        XCTAssertTrue(b.puedePasar(modo: nuevo))
+    }
+}
+
+final class PuertaColoresDeModoTests: XCTestCase {
+
+    /// PU4-02: el modo Salida era el mismo café del veredicto de aviso y de «Sin señal».
+    func testSalidaNoUsaElFondoDeAvisoNiElDeRechazo() {
+        XCTAssertNotEqual(ColoresPuerta.fondo(de: .salida), ColoresPuerta.fondoAviso)
+        XCTAssertNotEqual(ColoresPuerta.fondo(de: .salida), ColoresPuerta.fondoRechazo)
+        XCTAssertNotEqual(ColoresPuerta.fondo(de: .salida), ColoresPuerta.fondo(de: .entrada))
+        XCTAssertEqual(ColoresPuerta.fondo(de: .entrada), ColoresPuerta.fondoPase)
     }
 }

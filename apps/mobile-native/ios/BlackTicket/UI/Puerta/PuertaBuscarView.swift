@@ -583,12 +583,41 @@ struct HojaAdmisionPuertaView: View {
     /// Verde oscuro cuando puede pasar, gris azulado legible mientras falta marcar algo, y ROJO cuando el boleto no
     /// puede pasar. El texto va siempre en blanco a todo color: un botón apagado también se lee (capataz, hallazgo 22).
     @ViewBuilder private var botonAdmision: some View {
-        if !puedePasar {
-            etiquetaBoton(boleto.textoDelBoton(modo: modelo.modo), icono: "nosign", fondo: ColoresPuerta.fondoRechazo)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(boleto.textoDelBoton(modo: modelo.modo))
-                .accessibilityHint("Este boleto no puede pasar ahora")
-                .accessibilityIdentifier("puerta.admision.noPasa")
+        if let sugerido = PuertaCambioDeModo.modoSugerido(boleto: boleto, modoActual: modelo.modo) {
+            // PU4-04: la acción útil es cambiar de modo; un botón que no hace nada, en rojo, engañaba al dedo.
+            Button {
+                modelo.cambiarModo(sugerido)
+            } label: {
+                etiquetaBoton(
+                    PuertaCambioDeModo.textoDelBoton(sugerido),
+                    icono: sugerido == .salida ? "arrow.up.circle.fill" : "arrow.down.circle.fill",
+                    fondo: ColoresPuerta.fondo(de: sugerido)
+                )
+            }
+            .buttonStyle(EstiloPresionado())
+            .accessibilityLabel(PuertaCambioDeModo.textoDelBoton(sugerido))
+            .accessibilityHint("Cambia la puerta a \(sugerido.etiqueta.lowercased()) para este boleto")
+            .accessibilityIdentifier("puerta.admision.cambiarModo")
+        } else if !puedePasar {
+            // Revendido o no válido: no pasa en ningún modo. Etiqueta de estado, no un botón lleno.
+            HStack(spacing: 10) {
+                Image(systemName: "nosign")
+                    .font(.system(size: 22, weight: .bold))
+                Text(boleto.textoDelBoton(modo: modelo.modo))
+                    .font(Tipografia.texto(20, .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(piel.peligro)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .overlay(
+                RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
+                    .stroke(piel.peligro, lineWidth: 2)
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(boleto.textoDelBoton(modo: modelo.modo))
+            .accessibilityHint("Este boleto no puede pasar ahora")
+            .accessibilityIdentifier("puerta.admision.noPasa")
         } else {
             Button {
                 enviar()
@@ -605,7 +634,7 @@ struct HojaAdmisionPuertaView: View {
                     etiquetaBoton(
                         modelo.modo.textoDeAdmision,
                         icono: modelo.modo == .entrada ? "checkmark.circle.fill" : "arrow.up.circle.fill",
-                        fondo: puedeEnviar ? ColoresPuerta.fondoPase : Color(hex: 0x3A4452)
+                        fondo: puedeEnviar ? ColoresPuerta.fondo(de: modelo.modo) : Color(hex: 0x3A4452)
                     )
                 }
             }
