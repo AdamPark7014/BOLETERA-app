@@ -577,6 +577,15 @@ struct PromotorGraficaDias: View {
                 }
             }
         }
+        // PR4-02: con un solo día el eje caía en horas («12 a. m., 6 a. m.…») y la barra se leía como un tramo de horas. El eje
+        // marca DÍAS («14 dic»), uno por barra y, con muchos días, uno de cada tantos.
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .day, count: PromotorEtiquetasGrafica.cadaCuantosDias(puntos: puntos.count))) { (_: AxisValue) in
+                AxisGridLine()
+                AxisValueLabel(format: .dateTime.day().month(.abbreviated), centered: true)
+            }
+        }
+        .environment(\.locale, Locale(identifier: "es_MX"))
         .chartYAxis {
             AxisMarks(position: .leading)
         }

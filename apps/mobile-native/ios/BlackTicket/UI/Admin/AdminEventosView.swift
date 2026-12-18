@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 // Pestaña «Eventos»: la lista de `admin/events` con las cifras de venta de `metrics/events/sales-pace`
@@ -743,12 +744,13 @@ struct AdminEventoDetalleView: View {
     @ViewBuilder private var seccionDias: some View {
         if !diasConVenta.isEmpty && !sinOrdenes {
             let recientes = Array(diasConVenta.suffix(10).reversed())
-            let puntos: [AdminPuntoGrafica] = AdminVentasPorDia.puntos(diasConVenta)
+            let puntos: [AdminPuntoGrafica] = AdminVentasPorDia.puntos(diasConVenta, maximo: AdminVentasPorDia.maximoRotulado)
             VStack(alignment: .leading, spacing: 8) {
                 AdminSeccionTitulo(titulo: "Ventas por día")
-                // Con dos días o más se ve la línea de venta antes de leer renglón por renglón (ADM-R3-10).
+                // Con dos días o más se ve la línea de venta antes de leer renglón por renglón (ADM-R3-10). ADM-R4-03: cada
+                // barra lleva su fecha debajo y su valor encima; la última (la más nueva) va más oscura.
                 if AdminVentasPorDia.hayGrafica(puntos) {
-                    AdminGraficaBarras(puntos: puntos, color: ColorModulo.morado)
+                    AdminGraficaDias(puntos: puntos, color: ColorModulo.morado)
                         .tarjeta(piel, relleno: 14)
                 }
                 VStack(spacing: 6) {
@@ -965,5 +967,50 @@ struct AdminEventoVentasDetalle: View {
                     color: piel.tinta)
             }
         }
+    }
+}
+
+/// ADM-R4-03: «Ventas por día» con fecha bajo cada barra y valor encima (antes eran barras sin eje ni valores, ilegibles sin la
+/// lista de abajo). El orden es cronológico, de izquierda a derecha, y la barra más nueva va más oscura.
+struct AdminGraficaDias: View {
+    @Environment(\.piel) private var piel
+    let puntos: [AdminPuntoGrafica]
+    let color: Color
+
+    private var techo: Double {
+        var maximo: Double = 0
+        for punto in puntos { maximo = max(maximo, punto.valor) }
+        return max(maximo, 1)
+    }
+
+    var body: some View {
+        Chart(puntos) { (punto: AdminPuntoGrafica) in
+            BarMark(
+                x: .value("Día", punto.etiqueta),
+                y: .value("Ventas", punto.valor),
+                width: .ratio(0.7)
+            )
+            .foregroundStyle(punto.esUltimo ? color : color.opacity(0.55))
+            .cornerRadius(3)
+            .annotation(position: .top, alignment: .center, spacing: 2) {
+                Text(AdminVentasPorDia.valorCorto(punto.valor))
+                    .font(Tipo.etiqueta)
+                    .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+        .chartXAxis {
+            AxisMarks()
+        }
+        .chartYAxis(.hidden)
+        .chartYScale(domain: 0.0...(techo * 1.25))
+        .frame(height: 150)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Gráfica de ventas por día")
+        .accessibilityValue(
+            puntos.map { (p: AdminPuntoGrafica) -> String in "\(p.etiqueta): \(AdminVentasPorDia.valorCorto(p.valor))" }
+                .joined(separator: ". ")
+        )
     }
 }

@@ -197,6 +197,16 @@ enum AdminVentasPorDia {
     static func hayGrafica(_ puntos: [AdminPuntoGrafica]) -> Bool {
         puntos.count >= minimoParaGrafica
     }
+
+    /// ADM-R4-03: la gráfica del detalle del evento se rotula (fecha bajo cada barra y valor encima), así que lleva a lo más
+    /// los últimos 7 días con venta: con más, las fechas se pisarían. El resto está en la lista de abajo.
+    static let maximoRotulado = 7
+
+    /// El valor encima de la barra, en pocas letras: «$4,000» y, desde 100 mil, «$250 mil».
+    static func valorCorto(_ valor: Double) -> String {
+        if valor >= 100_000 { return "$" + Formato.entero(Int((valor / 1000).rounded())) + " mil" }
+        return Formato.pesos(valor)
+    }
 }
 
 // MARK: Zona agotada

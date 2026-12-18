@@ -78,6 +78,12 @@ enum PromotorEtiquetasGrafica {
         }
     }
 
+    /// PR4-02: cada cuántos días lleva fecha el eje: una por barra hasta 8 barras; con más, una de cada tantas para que no se
+    /// pisen (a lo más unas 8 fechas visibles).
+    static func cadaCuantosDias(puntos: Int) -> Int {
+        max(1, Int((Double(puntos) / 8.0).rounded(.up)))
+    }
+
     static func texto(_ valor: Double, metrica: PromotorMetrica) -> String {
         switch metrica {
         case .boletos: return Formato.entero(Int(valor.rounded()))
