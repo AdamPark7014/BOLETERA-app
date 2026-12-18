@@ -503,14 +503,25 @@ struct ListaHistorialPuertaView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if modelo.historial.estaVacio {
-                Text("Todavía no has escaneado nada en esta sesión.")
+                // PU4-03: con cifras guardadas de otra apertura, la lista dice por qué está vacía.
+                Text(PuertaHistorialTextos.vacio(escaneosDelEquipo: modelo.resumen.escaneos))
                     .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, Esp.m)
             }
             let ahora = PuertaSinRed.ahoraMs()
             ForEach(modelo.historial.registros) { registro in
                 FilaHistorialPuertaView(registro: registro, ahoraMs: ahora)
+            }
+            if let nota = PuertaHistorialTextos.notaDeCifras(
+                escaneosDelEquipo: modelo.resumen.escaneos, filasEnLista: modelo.historial.registros.count
+            ) {
+                Text(nota)
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, Esp.s)
             }
         }
     }

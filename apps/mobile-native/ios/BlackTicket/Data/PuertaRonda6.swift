@@ -69,3 +69,25 @@ enum PuertaCambioDeModo {
         "Cambiar a " + modo.etiqueta
     }
 }
+
+// MARK: PU4-03 · «Esta sesión» y «Últimos escaneos» no se contradicen
+
+/// PU4-03: las cifras de «Esta sesión» (escaneos, entradas, rechazos) se guardan en el equipo por evento y sobreviven a cerrar la
+/// app; la lista de «Últimos escaneos» vive en memoria (los últimos 20 desde que se abrió). Resultado en pantalla: «6 escaneos»
+/// con la lista en «Todavía no has escaneado nada» o con 4 filas. Ahora la pantalla dice de dónde sale cada cosa.
+enum PuertaHistorialTextos {
+    static let sinEscaneos = "Todavía no has escaneado nada en esta sesión."
+    static let empiezaAlAbrir = "La lista empieza cuando abres la app; las cifras de arriba suman todo lo escaneado en este equipo."
+
+    /// Lo que dice la lista cuando no tiene filas.
+    static func vacio(escaneosDelEquipo: Int) -> String {
+        escaneosDelEquipo > 0 ? empiezaAlAbrir : sinEscaneos
+    }
+
+    /// Lo que aclara la lista cuando tiene filas pero las cifras suman más; `nil` si lo mostrado ya es todo.
+    static func notaDeCifras(escaneosDelEquipo: Int, filasEnLista: Int, tope: Int = HistorialPuerta.maximo) -> String? {
+        guard filasEnLista > 0, escaneosDelEquipo > filasEnLista else { return nil }
+        if filasEnLista >= tope { return "La lista muestra los últimos \(tope); las cifras de arriba suman todos." }
+        return empiezaAlAbrir
+    }
+}

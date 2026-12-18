@@ -119,3 +119,34 @@ final class PuertaColoresDeModoTests: XCTestCase {
         XCTAssertEqual(ColoresPuerta.fondo(de: .entrada), ColoresPuerta.fondoPase)
     }
 }
+
+// MARK: PU4-03 · la lista de escaneos dice por qué no suma lo mismo que las cifras
+
+final class PuertaHistorialTextosTests: XCTestCase {
+
+    func testSinNingunEscaneoSeDiceComoSiempre() {
+        XCTAssertEqual(PuertaHistorialTextos.vacio(escaneosDelEquipo: 0), PuertaHistorialTextos.sinEscaneos)
+    }
+
+    func testConCifrasGuardadasYListaVaciaSeExplicaElOrigen() {
+        let texto = PuertaHistorialTextos.vacio(escaneosDelEquipo: 6)
+        XCTAssertEqual(texto, PuertaHistorialTextos.empiezaAlAbrir)
+        XCTAssertFalse(texto.contains("Todavía no has escaneado nada"), "no se contradice con «6 escaneos»")
+    }
+
+    func testListaCortaConCifrasMayoresExplica() {
+        XCTAssertEqual(
+            PuertaHistorialTextos.notaDeCifras(escaneosDelEquipo: 6, filasEnLista: 4), PuertaHistorialTextos.empiezaAlAbrir
+        )
+    }
+
+    func testListaLlenaDiceQueMuestraLosUltimos() throws {
+        let nota = try XCTUnwrap(PuertaHistorialTextos.notaDeCifras(escaneosDelEquipo: 35, filasEnLista: 20))
+        XCTAssertTrue(nota.contains("últimos 20"))
+    }
+
+    func testSiLaListaYaEsTodoNoHayNota() {
+        XCTAssertNil(PuertaHistorialTextos.notaDeCifras(escaneosDelEquipo: 4, filasEnLista: 4))
+        XCTAssertNil(PuertaHistorialTextos.notaDeCifras(escaneosDelEquipo: 0, filasEnLista: 0))
+    }
+}
