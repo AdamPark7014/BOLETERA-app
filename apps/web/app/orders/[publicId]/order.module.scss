@@ -524,6 +524,17 @@
 
 .ghost {
   color: var(--text-secondary);
+  transition:
+    color 0.15s ease,
+    opacity 0.15s ease;
+
+  &:hover {
+    color: var(--text);
+  }
+
+  &:active {
+    opacity: 0.6;
+  }
 }
 
 .trust {
@@ -754,6 +765,14 @@
   font: var(--title);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.embedHelp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
 }
 
 .embedFrame {

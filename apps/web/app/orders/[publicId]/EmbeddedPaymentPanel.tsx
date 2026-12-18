@@ -68,23 +68,26 @@ export function EmbeddedPaymentPanel({ url, eventTitle, amount, onCheck }: Props
           onLoad={() => setLoaded(true)}
         />
       </div>
-      <p className={styles.sub}>
-        Escribe el correo de tu compra y tu tarjeta. Al aprobarse el pago te llevamos a tus boletos.
-      </p>
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className={styles.ghost}
-          onClick={() => {
-            setLoaded(false);
-            setAttempt((n) => n + 1);
-          }}
-        >
-          Volver a cargar
-        </button>
-        <a href={url} target="_blank" rel="noopener noreferrer" className={styles.ghost}>
-          Abrir en otra pestaña
-        </a>
+      <div className={styles.embedHelp}>
+        <p className={styles.sub}>
+          Escribe el correo de tu compra y tu tarjeta. Al aprobarse el pago te llevamos a tus
+          boletos.
+        </p>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.ghost}
+            onClick={() => {
+              setLoaded(false);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Volver a cargar
+          </button>
+          <a href={url} target="_blank" rel="noopener noreferrer" className={styles.ghost}>
+            Abrir en otra pestaña
+          </a>
+        </div>
       </div>
     </section>
   );
