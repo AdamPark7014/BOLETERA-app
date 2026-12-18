@@ -3,6 +3,35 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 18-12-2026 (hora de México) · claude-code · base de Palco4 completa, catálogo de recintos y pago incrustado
+
+- **Qué pidió Adam (18-12):** «necesito jalar toda la base de datos… cada promotor con cada uno de sus eventos… todos los
+  compradores… todos los artistas»; «en mi tema de base de datos de mailing sí guarda solo el mail»; «No me dejes copias de 2
+  copias de un mismo recinto… en cada evento como antiguo sí déjalo»; recintos editables «con IA, con un chat embebido… o
+  adjuntando el nuevo recinto»; «que el pago esté embebido en la aplicación de nosotros».
+- **Datos en producción (no van al repo):** 83 recintos, 88 planos, 529 eventos y 300,274 boletos del historial; catálogo con 34
+  planos vigentes y 54 anteriores ligados a sus eventos; 74,139 compradores (`PastBuyer`, comparados por teléfono, nombre, fecha
+  y número de campos); 64,485 correos únicos (`MailingContact`, 27,833 sin publicidad); 36 promotores (24 con recintos, 12 claves
+  con eventos); 21 artistas nuevos. Respaldos en `/opt/blackticket/respaldos/`: `20261218-antes-catalogo-recintos.sql.gz` y
+  `20261218-antes-compradores.sql.gz`. La copia temporal de compradores en la laptop y el navegador se borró.
+- **Motor:** `packages/database/scripts/importar-compradores.ts` (idempotente, con `--simular`); fuente sin compradores en
+  `C:\dev\datos\proyectos-claude\black-ticket\palco4-historial-2026-12-17\`.
+- **Commits:** 2e3cabb, 3611adf, 18c21c4 (pago incrustado), f6415f7 (catálogo y buscador), f301c23 (chat con IA y lector de
+  planos), 83d2168 (Compradores, Promotores y arreglos del panel), 72bc986 (promotores plegables y apagador del pago).
+- **Pago incrustado APAGADO:** solo se enciende construyendo la tienda con `NEXT_PUBLIC_PAGO_INCRUSTADO=1` (Dockerfile, build de
+  web). Falta el sí de Adam a la excepción del capataz por el aviso dentro de la ventana de CentumPay. Junto con eso se le
+  propuso cambiar `PAYMENT_CREDENTIALS_KEY` (servidor y `C:\dev\secrets\boletera\servidor\.env`; hay 0 cuentas guardadas).
+- **CentumPay:** `checkout_options` en `get_token` quita nombre, celular y dirección; el correo no se puede quitar ni prellenar.
+  Eso y la cantidad por boleto sí van publicados. Nadie ha pagado todavía: ningún cobro real comprobado de punta a punta.
+- **Verificación:** lint y tipos en 0; 905 pruebas de la API; chat de edición 21/21; capataz del panel 10/10 automático en 11
+  tamaños (`/events/new`, `/compradores`, `/promotores`, mapa), informe `C:\dev\datos\capataz\black-ticket-recintos\2026-12-18_0650`.
+- **Desplegado:** 72bc986 en bt-api, web, admin, taquilla, worker y portero; migración `20261218140000` aplicada; la tienda abre y las rutas nuevas piden sesión. Falta verlas en el panel publicado con la sesión de Adam.
+- **Pendiente:** encender el pago y probarlo con un cobro real de Adam; SMTP sin configurar (los correos con boletos no salen);
+  PR1, PR6… sin nombre (se cambian en Promotores); planos de Palco4 sin plazas de silla de ruedas; una tarjeta rechazada marca la
+  orden como fallida y suelta los lugares.
+- **Paridad:** Web, API y panel hechos · Android e iOS: compradores, promotores y edición de recintos no aplican (trabajo de
+  escritorio); el pago abre CentumPay en el navegador del teléfono, pendiente decidir si se incrusta.
+
 ## 17-12-2026, 23:40 (México) · claude-code · un evento con muchas fechas
 
 - Adam: «trajeron a Mijares unas 10 veces en distintas fechas… un solo evento en diferentes fechas y puedes marcarlo,
