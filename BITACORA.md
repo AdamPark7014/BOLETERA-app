@@ -3,6 +3,46 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 18-12-2026, 13:35 (México) · claude-code · app iOS, ronda 4 del capataz (todos los BLOQUEO y GRAVE de la ronda 3)
+
+- **Qué pidió Adam:** «Adam exige 10/10»: corregir en la app iOS (SwiftUI) todo BLOQUEO y GRAVE del informe de la ronda 3
+  (`C:\dev\datos\capataz\boletera-app\2026-12-13-r3-ios`). No se tocó Android, API, web, admin ni `apps/taquilla`.
+  COMP-R3-01 (Apple Wallet) no se hizo: necesita el certificado de pases de Adam.
+- **Commits (todos en main, solo iOS salvo seed y script):** `cd4eced` mapa (ficha con mapa a la vista y sin zona
+  preseleccionada, hoja opaca, letra grande sin columna más ancha que la pantalla); `755c784` auth, un solo rojo destructivo
+  con contraste ≥4.5:1, «Eliminar mi cuenta» solo del comprador; `7342070` admin; `f538164` puerta y promotor (contador
+  «dentro» = entraron − salieron, hojas con pie fijo); `dab7d93` taquilla (teclado de importes, cierre con un solo
+  «esperado», entrega tras el cobro); `799d058` + `bcf15dc` datos falsos de CI (`@ci.example.com`) para capturas;
+  `8944d95` capturador; `51516c4` import de SwiftUI en una prueba; `b55a930` plano que ya no se encoge con el teléfono
+  acostado; `d831985` letreros de zona con el recinto completo y panel de mapa con scroll en horizontal; `f206569`
+  capturador de la puerta; `0498145` frase del índice. (`6f8516f`, cartelera «N fechas», es de otro hilo.)
+- **Causa de fondo:** un pie fijo (barra de botón o de confirmar) tapaba contenido (AUTH-R3-01/02/03, TQ3-02, TQ3-04,
+  PU3-02/03): las hojas y pantallas con acción ahora reservan el alto del pie y el botón siempre queda a la vista.
+- **Mapa (MAPA-R3-01/03/04/05):** `MapaRonda5.swift` nuevo con reglas puras y `LetrerosMapa.visibles`: el letrero de cada
+  zona se muestra mientras el mapa no esté acercado de verdad (antes se ocultaba en cuanto los puntos pasaban de 14 pt, que
+  ya pasa con el recinto completo en vertical y en iPad). En iPhone horizontal el plano llena el alto del panel y la hoja y la
+  leyenda van debajo, en un scroll que baja solo a la hoja al tocar una zona.
+- **Pruebas:** XCTest nuevos `MapaRonda5Tests` (incluye `LetrerosMapa`), `ContrasteDestructivoTests`, `TaquillaRonda5Tests`
+  (Corte = esperado), `PuertaRonda5Tests` (contador «dentro»), `AuthRonda5Tests`, `AdminRonda5Tests`, `PromotorRonda5Tests`,
+  `PerfilRonda5Tests`, `InicioRonda5Tests`. No se debilitó ninguna.
+- **Verificación en CI (no hay Mac):** compilar y probar `ios-build.yml`: 50334170101 ✗ (faltaba `import SwiftUI` en una
+  prueba) → 50336092948 ✓ → 50349840558 ✓ (`b55a930`) → 50356934122 ✓ (`d831985`). Capturas `ios-capturas.yml` contra el API
+  real: 50349855143 (auth y comprador, `b55a930`), 50349891489 y 50349874020 (taquilla letra grande; admin, promotor, puerta
+  y taquilla, `5ed3753`), 50362687500 (comprador completo, `d831985`), 50364024866 (puerta, `f206569`); todas en verde.
+  `f206569` solo cambia el capturador (se probó en la corrida 50364024866). Se usaron 4 de 6 vueltas de compilación.
+- **Visto en las capturas finales:** letra grande ya no corta la ficha; mapa ≈55 % de la primera pantalla con el letrero de
+  cada zona en teléfono, horizontal e iPad; hoja opaca con «Elegir asientos» lleno; «En vivo» de la puerta cuadra
+  (4 entraron − 1 salió = 3 adentro); botón rojo de cerrar caja legible; Entrar en horizontal en dos columnas con el teclado.
+- **Carpeta de capturas de la ronda 4:** `C:\dev\datos\capataz\boletera-app\2026-12-14-r4-ios\` (INDICE.md con procedencia,
+  omisiones con su motivo, límites y hallazgos sin corregir).
+- **Pendiente / parcial (sin cerrar):** COMP-R3-01 Apple Wallet (certificado de Adam); taquilla en iPhone horizontal con la
+  tarjeta Recibido/Cambio a medias bajo la barra de confirmar y «Otro monto» en dos renglones en letra grande; TQ3-12
+  (disposiciones de iPad de la taquilla); ADM-R3-07 (nombre del Perfil en la barra del sistema del admin) y ADM-R3-04
+  (cobrado por canal y reembolsos: no hay datos en la base de pruebas); AUTH-R3-08 (arte lateral del Login en iPad); en
+  iPad el hueco entre la hoja de la zona y la leyenda; títulos del admin cortados en horizontal («Pagos aprob…»); capturas
+  que el CI no puede sacar (pago real de abonos, asistente sin llave de IA, lista de espera de una ficha agotada, crear cuenta
+  en horizontal y letra grande). **El capataz no volvió a auditar** después de esta ronda: no se afirma 10/10.
+
 ## 18-12-2026, 13:25 (México) · claude-code · desplegados reintento, promotores, columna fija y lector de planos
 
 - **Adam:** eligió «Sí, súbelos» a «¿Subo a producción los cambios nuevos de Black Ticket?» (18-12, 12:51).
