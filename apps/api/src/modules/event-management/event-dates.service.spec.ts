@@ -61,6 +61,10 @@ function setup(row = dateRow()) {
     offer: { update: jest.fn() },
     salePhase: { update: jest.fn() },
     eventSeries: { create: jest.fn().mockResolvedValue({ id: 's9' }), update: jest.fn() },
+    eventPromoterAccess: {
+      findMany: jest.fn().mockResolvedValue([]),
+      createMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
   };
   const prisma = {
     eventSeries: {
@@ -101,6 +105,35 @@ function setup(row = dateRow()) {
 }
 
 describe('addDates', () => {
+  it('las fechas nuevas heredan los accesos de promotor vigentes del evento', async () => {
+    const { service, tx } = setup();
+    tx.eventPromoterAccess.findMany.mockResolvedValue([
+      { userId: 'p1', createdById: 'adm' },
+      { userId: 'p1', createdById: 'adm' },
+      { userId: 'p2', createdById: null },
+    ]);
+    await service.addDates('org', 's1', {
+      dates: [{ startLocal: '2099-06-01T20:30' }, { startLocal: '2099-06-02T20:30' }],
+    });
+    const where = tx.eventPromoterAccess.findMany.mock.calls[0][0].where;
+    expect(where.revokedAt).toBeNull();
+    expect(where.eventId).toEqual({ notIn: ['new1', 'new2'] });
+    const data = tx.eventPromoterAccess.createMany.mock.calls[0][0].data;
+    expect(data).toEqual([
+      { eventId: 'new1', userId: 'p1', createdById: 'adm' },
+      { eventId: 'new1', userId: 'p2', createdById: null },
+      { eventId: 'new2', userId: 'p1', createdById: 'adm' },
+      { eventId: 'new2', userId: 'p2', createdById: null },
+    ]);
+    expect(tx.eventPromoterAccess.createMany.mock.calls[0][0].skipDuplicates).toBe(true);
+  });
+
+  it('sin promotores con acceso no crea nada', async () => {
+    const { service, tx } = setup();
+    await service.addDates('org', 's1', { dates: [{ startLocal: '2099-06-01T20:30' }] });
+    expect(tx.eventPromoterAccess.createMany).not.toHaveBeenCalled();
+  });
+
   it('traer una fecha nueva a un evento archivado lo reactiva', async () => {
     const { service, prisma, tx } = setup();
     await service.addDates('org', 's1', { dates: [{ startLocal: '2099-06-01T20:30' }] });

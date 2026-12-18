@@ -31,6 +31,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { EventManagementService } from './event-management.service';
 import { EventSeriesService, annotateConflicts } from './event-series.service';
+import { inheritPromoterAccess } from './promoter-access-inherit';
 
 const LOCAL_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const MAX_DATES_PER_CALL = 60;
@@ -315,6 +316,8 @@ export class EventDatesService {
           });
           created.push(copy.id);
         }
+        // Las fechas nuevas las sigue viendo el promotor que ya tenía acceso al evento.
+        await inheritPromoterAccess(tx, seriesId, created, source.id);
         // Traer de regreso un evento archivado lo saca del archivo.
         if (series.status === 'ARCHIVED' || series.status === 'COMPLETED') {
           await tx.eventSeries.update({ where: { id: seriesId }, data: { status: 'ACTIVE' } });

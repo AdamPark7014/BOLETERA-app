@@ -25,6 +25,7 @@ import {
 import { eventDateMark } from '../../common/event-dates';
 import { isPublicCatalogEvent } from '../../common/event-visibility';
 import { PrismaService } from '../prisma/prisma.service';
+import { inheritPromoterAccess } from './promoter-access-inherit';
 
 /**
  * Valores por omisión que se copian a cada fecha generada de una serie. Es la
@@ -670,6 +671,7 @@ export class EventSeriesService {
 
     await this.prisma.$transaction(
       async (tx) => {
+        const newIds: string[] = [];
         for (const [i, item] of annotated.entries()) {
           const created = await tx.event.create({
             data: {
@@ -703,6 +705,7 @@ export class EventSeriesService {
               },
             },
           });
+          newIds.push(created.id);
           if (zone) {
             await tx.offer.create({
               data: {
@@ -719,6 +722,7 @@ export class EventSeriesService {
             });
           }
         }
+        await inheritPromoterAccess(tx, series.id, newIds);
         // La regla guardada refleja ahora el total generado por regla.
         const nextRule: RecurrenceRule = untilLocal
           ? { ...rule, untilLocal, count: undefined }
