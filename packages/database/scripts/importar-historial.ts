@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { PrismaClient, type EventCategory } from '@prisma/client';
 import { zonedTimeToUtc, type SeatMapData } from '@boletera/shared';
-import { unificaZonas } from './lib/historial-zonas';
+import { marcasHistorial, unificaZonas, zonasEvento } from './lib/historial-zonas';
 import { conPrefijo, guardaButacas } from './lib/planos';
 
 type Plano = {
@@ -335,6 +335,11 @@ async function importaEventos(
 
           // Cupo del evento = zonas físicas que sí se vendieron, sin contar dos veces la venta de suites.
           const unificadas = unificaZonas(e.zonas);
+          const marcas = marcasHistorial(
+            e.tipo,
+            unificadas.cupo,
+            unificadas.zonas.reduce((n, z) => n + z.vendidos, 0)
+          );
           await tx.event.create({
             data: {
               externalId: e.externo,
@@ -366,6 +371,8 @@ async function importaEventos(
               metadata: {
                 visibility: 'hidden',
                 posterAspect: '3/4',
+                ...(marcas.soloSuites ? { soloSuites: true } : {}),
+                ...(marcas.cupoAbierto ? { cupoAbierto: true } : {}),
                 historial: {
                   origen,
                   tipo: e.tipo,
@@ -374,6 +381,7 @@ async function importaEventos(
                   importe: Math.round(e.ventas.reduce((n, v) => n + v.importe, 0) * 100) / 100,
                   ventas: e.ventas,
                   zonas: e.zonas,
+                  zonasEvento: zonasEvento(unificadas.zonas),
                 },
               } as object,
               artists: { create: ligas },

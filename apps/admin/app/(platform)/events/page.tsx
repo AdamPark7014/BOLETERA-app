@@ -148,7 +148,10 @@ function EventsBody() {
           {shown.map((event) => {
             // Mismo contador que el ritmo de venta del tablero (ofertas), no los boletos contados a mano.
             const sold = event.soldQuantity ?? 0;
-            const cap = event.totalCapacity;
+            // Historial con cupo genérico de Palco4 (10,000, 50,000…): solo se muestra lo vendido.
+            const openCap = event.metadata?.cupoAbierto === true;
+            const cap = openCap ? 0 : event.totalCapacity;
+            const suitesOnly = event.metadata?.soloSuites === true;
             return (
               <li key={event.id}>
                 <Link href={`/events/${event.id}`} className={own.card}>
@@ -166,11 +169,18 @@ function EventsBody() {
                       {formatWhen(event.startsAt)} · {event.venue?.name ?? 'Sin recinto'}
                     </span>
                     <span className={own.foot}>
-                      <span className={statusChip(event.status)}>{statusLabel(event.status)}</span>
+                      <span className={own.chips}>
+                        <span className={statusChip(event.status)}>
+                          {statusLabel(event.status)}
+                        </span>
+                        {suitesOnly ? <span className={styles.chip}>Solo suites</span> : null}
+                      </span>
                       {cap > 0 ? (
                         <span className={own.count}>
                           {formatNumber(sold)} de {formatNumber(cap)}
                         </span>
+                      ) : openCap ? (
+                        <span className={own.count}>{formatNumber(sold)} vendidos</span>
                       ) : null}
                     </span>
                     {cap > 0 ? (

@@ -67,3 +67,29 @@ export function unificaZonas(zonas: ZonaHistorial[]): { zonas: ZonaUnificada[]; 
   const cuenta = vendibles.length ? vendibles : lista;
   return { zonas: cuenta, cupo: cuenta.reduce((n, z) => n + z.aforo, 0) };
 }
+
+/** Cupo «abierto»: Palco4 lo tenía como tope genérico (10,000, 50,000, 99,999…) y no como el tamaño del lugar. */
+export const CUPO_ABIERTO_MINIMO = 10_000;
+
+/**
+ * Marcas que el panel lee en `metadata` (fuera de `historial`, que la lista no recibe):
+ * - `soloSuites`: Black Ticket vendió solo las suites; la función la vendió otra boletera.
+ * - `cupoAbierto`: el cupo es un tope genérico (10,000 o más con menos del 10 % vendido); se muestra solo lo vendido.
+ */
+export function marcasHistorial(tipo: string, cupo: number, vendidos: number) {
+  return {
+    soloSuites: tipo === 'suites',
+    cupoAbierto: cupo >= CUPO_ABIERTO_MINIMO && vendidos < cupo * 0.1,
+  };
+}
+
+/** Zonas unificadas tal como las guarda `metadata.historial.zonasEvento` (las lee el detalle del panel). */
+export function zonasEvento(zonas: ZonaUnificada[]) {
+  return zonas.map((z) => ({
+    zona: z.zona,
+    aforo: z.aforo,
+    vendidos: z.vendidos,
+    precio: z.precio,
+    importe: z.importe,
+  }));
+}

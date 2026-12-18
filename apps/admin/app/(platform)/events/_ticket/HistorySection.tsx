@@ -22,7 +22,8 @@ export function HistorySection({
   const title = readString(row.title) ?? 'Evento';
   const image = publicAsset(readString(row.image));
   const seriesId = readString(row.seriesId);
-  const capacity = readNumber(row.totalCapacity) ?? 0;
+  // Cupo genérico de Palco4 (10,000, 50,000…): no es el tamaño del lugar, así que no se muestra ni se divide.
+  const capacity = history.openCapacity ? 0 : (readNumber(row.totalCapacity) ?? 0);
   const occupancy = capacity > 0 ? Math.round((history.sold / capacity) * 100) : null;
   const zones = [...history.zones].sort((a, b) => b.amount - a.amount || b.capacity - a.capacity);
 
@@ -58,6 +59,7 @@ export function HistorySection({
         </div>
         <div className={own.heroSide}>
           <span className={styles.chip}>{statusLabel(row.status)}</span>
+          {history.suitesOnly ? <span className={styles.chip}>Solo suites</span> : null}
           {seriesId ? (
             <Link href={`/events/series/${seriesId}`} className={styles.panelLink}>
               Todas sus fechas
@@ -85,7 +87,9 @@ export function HistorySection({
           className={`${styles.kpi} ${own.kpiLink}`}
         >
           <p className={styles.kpiLabel}>Aforo</p>
-          <p className={styles.kpiValue}>{capacity ? formatCount(capacity) : 'Sin dato'}</p>
+          <p className={styles.kpiValue}>
+            {capacity ? formatCount(capacity) : history.openCapacity ? 'Abierto' : 'Sin dato'}
+          </p>
         </Link>
         <Link href="#ventas" className={`${styles.kpi} ${own.kpiLink}`}>
           <p className={styles.kpiLabel}>Promedio por boleto</p>
@@ -126,7 +130,9 @@ export function HistorySection({
                       {zone.price > 0 ? formatTicketAmount(zone.price) : '—'}
                     </td>
                     <td className={styles.num}>
-                      {formatCount(zone.sold)} de {formatCount(zone.capacity)}
+                      {history.openCapacity || !zone.capacity
+                        ? formatCount(zone.sold)
+                        : `${formatCount(zone.sold)} de ${formatCount(zone.capacity)}`}
                     </td>
                     <td className={styles.num}>{formatTicketAmount(zone.amount)}</td>
                   </tr>

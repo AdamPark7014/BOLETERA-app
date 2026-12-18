@@ -15,7 +15,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { PrismaClient, type Prisma } from '@prisma/client';
-import { unificaZonas, type ZonaHistorial } from './lib/historial-zonas';
+import {
+  marcasHistorial,
+  unificaZonas,
+  zonasEvento,
+  type ZonaHistorial,
+} from './lib/historial-zonas';
 
 const { values: args } = parseArgs({
   options: {
@@ -43,6 +48,9 @@ type Fila = {
   zonasDespues: number;
   vendidosAntes: number;
   vendidosDespues: number;
+  soloSuites?: boolean;
+  cupoAbierto?: boolean;
+  cambia?: boolean;
   saltado?: string;
 };
 
@@ -111,8 +119,17 @@ async function main() {
     else if (fila.vendidosAntes !== fila.vendidosDespues) fila.saltado = 'lo vendido no cuadra';
     filas.push(fila);
 
-    const igual = fila.cupoAntes === fila.cupoDespues && fila.zonasAntes === fila.zonasDespues;
-    if (!args.aplicar || fila.saltado || igual) continue;
+    const marcas = marcasHistorial(fila.tipo, cupo, fila.vendidosDespues);
+    fila.soloSuites = marcas.soloSuites;
+    fila.cupoAbierto = marcas.cupoAbierto;
+    const ofertasIguales =
+      fila.cupoAntes === fila.cupoDespues && fila.zonasAntes === fila.zonasDespues;
+    const marcasIguales =
+      Boolean(meta.soloSuites) === marcas.soloSuites &&
+      Boolean(meta.cupoAbierto) === marcas.cupoAbierto &&
+      Array.isArray(historial.zonasEvento);
+    fila.cambia = !ofertasIguales || !marcasIguales;
+    if (!args.aplicar || fila.saltado || !fila.cambia) continue;
 
     const inicio = ev.offers[0]?.startDate ?? ev.startsAt;
     const fin = ev.offers[0]?.endDate ?? ev.startsAt;
@@ -125,13 +142,33 @@ async function main() {
       })),
       homologado: new Date().toISOString(),
     };
+    const { soloSuites: _s, cupoAbierto: _c, ...resto } = meta;
+    const metadata = {
+      ...resto,
+      ...(marcas.soloSuites ? { soloSuites: true } : {}),
+      ...(marcas.cupoAbierto ? { cupoAbierto: true } : {}),
+      // `antes` se queda con el primer estado: una segunda corrida no lo pisa.
+      historial: {
+        ...historial,
+        zonas,
+        zonasEvento: zonasEvento(unificadas),
+        antes: historial.antes ?? antes,
+      },
+    };
     await prisma.$transaction(async (tx) => {
+      if (ofertasIguales) {
+        await tx.event.update({
+          where: { id: ev.id },
+          data: { metadata: metadata as Prisma.InputJsonValue },
+        });
+        return;
+      }
       await tx.offer.deleteMany({ where: { eventId: ev.id } });
       await tx.event.update({
         where: { id: ev.id },
         data: {
           totalCapacity: cupo,
-          metadata: { ...meta, historial: { ...historial, zonas, antes } } as Prisma.InputJsonValue,
+          metadata: metadata as Prisma.InputJsonValue,
           offers: {
             create: unificadas.map((z) => ({
               name: z.zona,
@@ -158,6 +195,9 @@ async function main() {
     modo: args.aplicar ? 'aplicado' : 'simulado',
     eventos: filas.length,
     cambian: cambian.length,
+    tocados: filas.filter((f) => !f.saltado && f.cambia).length,
+    soloSuites: filas.filter((f) => f.soloSuites).length,
+    cupoAbierto: filas.filter((f) => f.cupoAbierto).length,
     saltados: filas.filter((f) => f.saltado).length,
     cupoAntes: filas.reduce((n, f) => n + f.cupoAntes, 0),
     cupoDespues: filas.reduce((n, f) => n + (f.saltado ? f.cupoAntes : f.cupoDespues), 0),

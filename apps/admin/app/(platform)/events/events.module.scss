@@ -93,6 +93,14 @@
   padding-top: 4px;
 }
 
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .count {
   color: var(--text-secondary);
   font-size: 14px;

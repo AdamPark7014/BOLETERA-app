@@ -23,19 +23,25 @@ export type EventHistory = {
   zones: HistoryZone[];
   sales: HistorySale[];
   discounts: string[];
+  /** Solo la venta de suites fue de Black Ticket (`metadata.soloSuites`). */
+  suitesOnly: boolean;
+  /** Cupo genérico del origen (`metadata.cupoAbierto`): no se muestra como aforo. */
+  openCapacity: boolean;
 };
 
 const rows = (raw: unknown) => (Array.isArray(raw) ? raw.map(asRecord) : []);
 
 /** `metadata.historial`, que escribe `packages/database/scripts/importar-historial.ts`. */
 export function readHistory(metadata: unknown): EventHistory | null {
-  const raw = asRecord(asRecord(metadata).historial);
+  const meta = asRecord(metadata);
+  const raw = asRecord(meta.historial);
   if (!Array.isArray(raw.zonas) || !Array.isArray(raw.ventas)) return null;
   const sales = rows(raw.ventas);
   return {
     sold: readNumber(raw.vendidos) ?? 0,
     amount: readNumber(raw.importe) ?? 0,
-    zones: rows(raw.zonas).map((zone) => ({
+    // `zonasEvento`: una fila por zona física (la escribe `homologar-historial.ts`); si no está, las del origen.
+    zones: rows(Array.isArray(raw.zonasEvento) ? raw.zonasEvento : raw.zonas).map((zone) => ({
       name: readString(zone.zona) ?? 'Zona',
       capacity: readNumber(zone.aforo) ?? 0,
       sold: readNumber(zone.vendidos) ?? 0,
@@ -49,6 +55,8 @@ export function readHistory(metadata: unknown): EventHistory | null {
       sold: readNumber(sale.vendidos) ?? 0,
       amount: readNumber(sale.importe) ?? 0,
     })),
+    suitesOnly: meta.soloSuites === true,
+    openCapacity: meta.cupoAbierto === true,
     discounts: [
       ...new Set(
         sales.flatMap((sale) =>
