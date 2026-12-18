@@ -239,14 +239,13 @@ export class PaymentService {
         return 'completed';
       }
       if (result.errorCode === 'DECLINED') {
-        await this.prisma.order.updateMany({
-          where: { id: order.id, status: OrderStatus.PENDING },
-          data: { status: OrderStatus.FAILED },
-        });
         await this.prisma.paymentIntent.update({
           where: { id: intent.id },
           data: { status: PaymentStatus.FAILED },
         });
+        // Solo el rechazo de la venta vigente falla la orden: si el comprador ya abrió otro intento,
+        // el rechazo viejo no se lo tumba. Los lugares no se sueltan aquí; solo al vencer el apartado.
+        await this.failOrderIfLatestCentum(order.id, { id: intent.id });
         return 'failed';
       }
     } catch (error) {
@@ -337,12 +336,39 @@ export class PaymentService {
         gateway: PaymentGateway.CENTUMPAY,
       });
     } else if (result.status === 'failed') {
-      await this.prisma.order.updateMany({
-        where: { id: order.id, status: OrderStatus.PENDING },
-        data: { status: OrderStatus.FAILED },
-      });
+      // Un rechazo de una venta anterior no tumba el reintento que el comprador ya abrió.
+      await this.failOrderIfLatestCentum(order.id, { externalId: result.intentId });
     }
     return { received: true, status: result.status };
+  }
+
+  /**
+   * Rechazo de CentumPay: la orden pasa a FAILED solo si la venta rechazada es la última de la orden.
+   * Bloquea la fila de la orden para no cruzarse con un reintento que se está abriendo
+   * (`OrdersService.retryCardPayment` toma el mismo bloqueo).
+   */
+  private async failOrderIfLatestCentum(
+    orderId: string,
+    declined: { id?: string; externalId?: string | null }
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+      const latest = await tx.paymentIntent.findFirst({
+        where: { orderId, provider: PaymentGateway.CENTUMPAY },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, externalId: true },
+      });
+      const isLatest =
+        !latest ||
+        (declined.id !== undefined
+          ? latest.id === declined.id
+          : latest.externalId === declined.externalId);
+      if (!isLatest) return;
+      await tx.order.updateMany({
+        where: { id: orderId, status: OrderStatus.PENDING },
+        data: { status: OrderStatus.FAILED },
+      });
+    });
   }
 
   /**
@@ -913,9 +939,31 @@ export class PaymentService {
         });
         if (!order) throw new NotFoundException('Order not found');
         if (order.status === OrderStatus.COMPLETED) {
+          const paid = await tx.payment.findFirst({ where: { id: order.paymentId ?? '' } });
+          // Otra venta de la misma orden también se cobró (p. ej. tras un reintento con otra
+          // tarjeta): los boletos ya salieron, ese segundo cobro se devuelve. Queda rastro.
+          if (paid?.externalId && externalId && paid.externalId !== externalId) {
+            this.logger.error(
+              `Cobro duplicado en ${order.publicId}: ${externalId} llegó con la orden ya pagada (${paid.externalId}). Devolver.`
+            );
+            await this.audit.log({
+              action: 'payment.duplicate_settlement',
+              entityType: 'Order',
+              entityId: order.id,
+              organizationId: order.organizationId,
+              metadata: {
+                orderPublicId: order.publicId,
+                paidExternalId: paid.externalId,
+                duplicateExternalId: externalId,
+                amount: settlement.amount ?? null,
+                source: settlement.source ?? 'unknown',
+                action: 'refund_required',
+              },
+            });
+          }
           return {
             order,
-            payment: await tx.payment.findFirst({ where: { id: order.paymentId ?? '' } }),
+            payment: paid,
             tickets: [],
             alreadyCompleted: true,
           };

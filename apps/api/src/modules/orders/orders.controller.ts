@@ -203,6 +203,24 @@ export class OrdersController {
     return this.payments.confirmBuyerDemoPurchase(order.id, order.publicId);
   }
 
+  /**
+   * Tarjeta rechazada: abre otra venta de CentumPay para la misma orden mientras los lugares
+   * sigan apartados. Misma credencial que leer la orden.
+   */
+  @Post(':publicId/retry-payment')
+  @HttpCode(200)
+  @UseGuards(OptionalJwtAuthGuard)
+  retryPayment(
+    @Param('publicId') publicId: string,
+    @Request() req: OptionalAuthRequest,
+    @Query('accessToken') accessToken?: string
+  ) {
+    if (!req.user?.sub && !accessToken?.trim()) {
+      throw new UnauthorizedException('Inicia sesión o abre la orden desde el enlace del correo.');
+    }
+    return this.orders.retryCardPayment(publicId, this.requester(req, accessToken));
+  }
+
   @Get(':publicId')
   @UseGuards(OptionalJwtAuthGuard)
   get(

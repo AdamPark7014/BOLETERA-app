@@ -123,6 +123,11 @@ function toBuyerRefund<T extends { notes: string | null; payoutClabe?: string | 
   };
 }
 
+/** Ventas de CentumPay por orden: la primera y hasta 3 reintentos tras un rechazo. */
+const CARD_RETRY_MAX = 3;
+/** Con menos de 3 minutos de apartado no se abre otra venta: no alcanzaría a llenar la tarjeta. */
+const CARD_RETRY_MIN_MS = 3 * 60_000;
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -1326,10 +1331,170 @@ export class OrdersService {
   }
 
   /**
-   * Acredita al solicitante con la MISMA regla que `getForRequester` y devuelve
-   * solo lo que necesitan las acciones del comprador (reenvío, CLABE). Sin PII
-   * de más ni el hash del token.
+   * Tarjeta rechazada en CentumPay: el comprador vuelve a intentar con otra tarjeta sobre la MISMA
+   * orden mientras sus lugares sigan apartados. Un rechazo no suelta lugares (solo vence el apartado);
+   * aquí se abre una venta nueva en CentumPay y la orden vuelve a PENDING. Tope de intentos para no
+   * servir de banco de pruebas de tarjetas robadas.
    */
+  async retryCardPayment(publicId: string, requester: OrderRequester) {
+    const safe = await this.authorizeBuyerAction(publicId, requester);
+    const order = await this.prisma.order.findUnique({
+      where: { id: safe.id },
+      include: { event: { select: { title: true, organizationId: true } } },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.status !== OrderStatus.FAILED && order.status !== OrderStatus.PENDING) {
+      throw new ConflictException('Esta orden ya no admite otro intento de pago.');
+    }
+    // Solo tras un rechazo: con una venta abierta se reusa (abajo) y nunca se abren dos a la vez.
+    const intents = await this.prisma.paymentIntent.findMany({
+      where: { orderId: order.id, provider: PaymentGateway.CENTUMPAY },
+      orderBy: { createdAt: 'desc' },
+    });
+    const latest = intents[0];
+    if (!latest) throw new ConflictException('Esta orden no se paga con tarjeta en línea.');
+    const latestMeta = (latest.metadata as Record<string, unknown> | null) ?? {};
+    // Doble clic o dos pestañas: si ya hay una venta abierta, se reusa.
+    if (
+      order.status === OrderStatus.PENDING &&
+      latest.status === PaymentStatus.PENDING &&
+      typeof latestMeta.redirectUrl === 'string'
+    ) {
+      return { status: order.status, redirectUrl: latestMeta.redirectUrl, retried: false };
+    }
+    if (order.status !== OrderStatus.FAILED) {
+      throw new ConflictException('Tu pago sigue en curso. Espera unos segundos.');
+    }
+    if (intents.length > CARD_RETRY_MAX) {
+      throw new ConflictException(
+        'Ya intentaste pagar varias veces. Elige tus lugares de nuevo o usa otro método de pago.'
+      );
+    }
+    const holdIds = Array.isArray(latestMeta.holdIds)
+      ? (latestMeta.holdIds as unknown[]).filter((id): id is string => typeof id === 'string')
+      : [];
+    const holds = holdIds.length
+      ? await this.prisma.seatHold.findMany({
+          where: { id: { in: holdIds } },
+          select: { id: true, status: true, expiresAt: true },
+        })
+      : [];
+    const now = Date.now();
+    const alive =
+      holds.length === holdIds.length &&
+      holds.length > 0 &&
+      holds.every(
+        (h) => h.status === HoldStatus.ACTIVE && h.expiresAt.getTime() - now > CARD_RETRY_MIN_MS
+      );
+    if (!alive) {
+      throw new ConflictException(
+        'Tus lugares ya se liberaron o les queda muy poco tiempo. Elígelos de nuevo para pagar.'
+      );
+    }
+    const holdsUntil = new Date(Math.min(...holds.map((h) => h.expiresAt.getTime())));
+    const account = this.gateways ? await this.gateways.accountForSale(order.organizationId) : null;
+    if (!account || !this.gateways) {
+      throw new ConflictException('El pago con tarjeta no está disponible en este momento.');
+    }
+
+    const attempt = intents.length + 1;
+    const opened = await this.prisma
+      .$transaction(async (tx) => {
+        // Mismo bloqueo que el rechazo de CentumPay (PaymentService.failOrderIfLatestCentum).
+        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
+        // Solo una petición gana: la otra ya no encuentra la orden en FAILED. Las ventas anteriores
+        // NO se cierran: la conciliación las sigue consultando por si CentumPay aún las cobra.
+        const moved = await tx.order.updateMany({
+          where: { id: order.id, status: OrderStatus.FAILED },
+          data: { status: OrderStatus.PENDING, expiresAt: holdsUntil },
+        });
+        if (moved.count === 0) throw new ConflictException('La orden acaba de cambiar.');
+        return tx.paymentIntent.create({
+          data: {
+            orderId: order.id,
+            provider: PaymentGateway.CENTUMPAY,
+            amount: order.totalAmount,
+            currency: order.currency,
+            status: PaymentStatus.PENDING,
+            channel: latest.channel,
+            idempotencyKey: `retry:${order.id}:${attempt}`,
+            expiresAt: holdsUntil,
+            metadata: {
+              publicId: order.publicId,
+              holdIds,
+              items: (latestMeta.items ?? []) as Prisma.InputJsonValue,
+              retryOf: latest.id,
+              attempt,
+            },
+          },
+        });
+      })
+      .catch((e: unknown) => {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+          throw new ConflictException('La orden acaba de cambiar.');
+        }
+        throw e;
+      });
+
+    let intent;
+    try {
+      intent = await this.gateways.provider.createIntent({
+        amount: Number(order.totalAmount),
+        currency: order.currency,
+        // CentumPay guarda `my_id`; cada intento lleva el suyo para no chocar con la venta rechazada.
+        orderId: `${order.id}-r${attempt}`,
+        channel: order.channel as SalesChannelType,
+        buyerEmail: order.buyerEmail,
+        buyerName: order.buyerName ?? undefined,
+        metadata: {
+          publicId: order.publicId,
+          eventName: order.event?.title ?? '',
+          quantity: String(holdIds.length),
+        },
+        idempotencyKey: opened.idempotencyKey ?? undefined,
+        account,
+      });
+    } catch (e) {
+      await this.prisma.$transaction([
+        this.prisma.paymentIntent.update({
+          where: { id: opened.id },
+          data: { status: PaymentStatus.FAILED },
+        }),
+        this.prisma.order.updateMany({
+          where: { id: order.id, status: OrderStatus.PENDING },
+          data: { status: OrderStatus.FAILED },
+        }),
+      ]);
+      throw new BadRequestException(e instanceof Error ? e.message : 'CentumPay no respondió');
+    }
+    await this.prisma.paymentIntent.update({
+      where: { id: opened.id },
+      data: {
+        externalId: intent.externalId ?? intent.intentId,
+        metadata: {
+          ...((opened.metadata as Record<string, unknown>) ?? {}),
+          intentId: intent.intentId,
+          gatewayAccountId: account.id,
+          ...(intent.metadata as object),
+        },
+      },
+    });
+    await this.audit.log({
+      action: 'order.card_retry',
+      entityType: 'Order',
+      entityId: order.id,
+      organizationId: order.organizationId,
+      userId: order.userId ?? undefined,
+      metadata: { publicId: order.publicId, attempt, holdsUntil: holdsUntil.toISOString() },
+    });
+    return {
+      status: OrderStatus.PENDING,
+      redirectUrl: intent.redirectUrl,
+      holdsUntil: holdsUntil.toISOString(),
+      retried: true,
+    };
+  }
+
   async authorizeBuyerAction(publicId: string, requester: OrderRequester) {
     const order = await this.prisma.order.findUnique({
       where: { publicId },

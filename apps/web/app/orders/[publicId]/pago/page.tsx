@@ -61,6 +61,8 @@ function PagoContent() {
   const [denied, setDenied] = useState<'forbidden' | 'not-found' | null>(null);
   const [gatewayDemo, setGatewayDemo] = useState(demo);
   const [orderMeta, setOrderMeta] = useState<OrderMeta | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   // Payworks regresa siempre a /orders/{publicId}/pago; las membresías (MEM-) tienen su página.
   useEffect(() => {
@@ -211,6 +213,29 @@ function PagoContent() {
     }
   }, [publicId, router, token]);
 
+  /** Tarjeta rechazada: otra venta para la misma orden mientras los lugares sigan apartados. */
+  const retryCard = async () => {
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      const res = await fetch(orderApiUrl(API, publicId, '/retry-payment', token), {
+        method: 'POST',
+        headers: { ...authHeaders() },
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        const info = await readApiError(res, 'No se pudo abrir otro intento de pago');
+        setRetryError(info.message);
+        return;
+      }
+      await loadOrder();
+    } catch (e) {
+      setRetryError(networkError(e).message);
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   if (denied) {
     return <OrderAccessGate publicId={publicId} reason={denied} />;
   }
@@ -260,6 +285,35 @@ function PagoContent() {
               amount={orderMeta?.totalAmount}
               onCheck={checkEmbedded}
             />
+          ) : orderMeta?.status === 'FAILED' ? (
+            <div className={styles.empty}>
+              <h1>Tu tarjeta no pasó</h1>
+              <p>
+                No se hizo ningún cargo. Si tus lugares siguen apartados, puedes intentar con otra
+                tarjeta.
+              </p>
+              {retryError ? (
+                <p role="alert" className={styles.errorBox}>
+                  {retryError}
+                </p>
+              ) : null}
+              <div className={styles.actions}>
+                <button
+                  type="button"
+                  className={styles.link}
+                  onClick={() => void retryCard()}
+                  disabled={retrying}
+                  aria-busy={retrying}
+                >
+                  {retrying ? 'Abriendo el pago…' : 'Intentar con otra tarjeta'}
+                </button>
+                {orderMeta?.event?.slug ? (
+                  <Link href={`/events/${orderMeta.event.slug}`} className={styles.ghost}>
+                    Elegir otros lugares
+                  </Link>
+                ) : null}
+              </div>
+            </div>
           ) : (
             <div className={styles.empty}>
               <h1>

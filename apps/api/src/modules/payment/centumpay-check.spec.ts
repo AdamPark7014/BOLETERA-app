@@ -20,6 +20,8 @@ describe('checkCentumPayOrder', () => {
         })),
         update: jest.fn(),
       },
+      $queryRaw: jest.fn(),
+      $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
     };
     const gateways = {
       accountForWebhook: jest.fn(async () => ({ account: {}, organizationId: null })),
@@ -63,5 +65,50 @@ describe('checkCentumPayOrder', () => {
     const closed = jest.fn();
     await build(closed, 'COMPLETED').service.checkCentumPayOrder('pub-1');
     expect(closed).not.toHaveBeenCalled();
+  });
+});
+
+describe('rechazo de una venta anterior', () => {
+  it('no tumba el reintento que el comprador ya abrió', async () => {
+    const prisma = {
+      order: {
+        findUnique: jest.fn(async () => ({ id: 'ord_1', status: 'PENDING' })),
+        updateMany: jest.fn(),
+      },
+      paymentIntent: {
+        // La venta rechazada es pi_1; la vigente ya es pi_2.
+        findFirst: jest.fn(async ({ select }: { select?: { id?: boolean } }) =>
+          select?.id
+            ? { id: 'pi_2' }
+            : {
+                id: 'pi_1',
+                externalId: 'venta-1',
+                orderId: 'ord_1',
+                metadata: { gatewayAccountId: 'server' },
+              }
+        ),
+        update: jest.fn(),
+      },
+      $queryRaw: jest.fn(),
+      $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
+    };
+    const gateways = {
+      accountForWebhook: jest.fn(async () => ({ account: {}, organizationId: null })),
+      provider: { capture: jest.fn(async () => ({ success: false, errorCode: 'DECLINED' })) },
+    };
+    const service = new PaymentService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      undefined,
+      gateways as never
+    );
+    await service.checkCentumPayOrder('pub-1');
+    expect(prisma.paymentIntent.update).toHaveBeenCalledWith({
+      where: { id: 'pi_1' },
+      data: { status: 'FAILED' },
+    });
+    expect(prisma.order.updateMany).not.toHaveBeenCalled();
   });
 });
