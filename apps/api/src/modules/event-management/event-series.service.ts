@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { EventSeriesStatus, EventStatus, Prisma } from '@prisma/client';
+import { EventSeriesStatus, EventStatus, Prisma, TicketStatus } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import {
   DEFAULT_EVENT_DURATION_MINUTES,
@@ -22,6 +22,8 @@ import {
   type ScheduleOccurrence,
   type ScheduleSlot,
 } from '@boletera/shared';
+import { eventDateMark } from '../../common/event-dates';
+import { isPublicCatalogEvent } from '../../common/event-visibility';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -64,6 +66,13 @@ const SERIES_STATUSES = new Set<string>(Object.values(EventSeriesStatus));
 /** Conflictos que impiden crear fechas sin `force`; el margen corto solo avisa. */
 const BLOCKING_KINDS = new Set(['VENUE_OVERLAP', 'DUPLICATE']);
 const DAY_MS = 86_400_000;
+/** Boletos que ya pagó alguien y siguen valiendo. */
+const SOLD_STATUSES = [
+  TicketStatus.SOLD,
+  TicketStatus.USED,
+  TicketStatus.TRANSFERRED,
+  TicketStatus.RESOLD,
+];
 
 function finiteOrNull(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
@@ -346,6 +355,25 @@ export class EventSeriesService {
             salesStartAt: true,
             salesEndAt: true,
             totalCapacity: true,
+            metadata: true,
+            rescheduledFrom: true,
+            venue: { select: { id: true, name: true, city: true } },
+            seatMap: { select: { id: true } },
+            artists: {
+              orderBy: { sortOrder: 'asc' },
+              select: { role: true, artist: { select: { id: true, name: true } } },
+            },
+            offers: {
+              orderBy: { basePrice: 'desc' },
+              select: {
+                id: true,
+                name: true,
+                basePrice: true,
+                totalQuantity: true,
+                remainingQuantity: true,
+                isAvailable: true,
+              },
+            },
             salePhases: {
               select: {
                 id: true,
@@ -362,6 +390,17 @@ export class EventSeriesService {
         },
       },
     });
+    const sold = series?.events.length
+      ? await this.prisma.ticket.groupBy({
+          by: ['eventId'],
+          where: {
+            eventId: { in: series.events.map((e) => e.id) },
+            status: { in: SOLD_STATUSES },
+          },
+          _count: true,
+        })
+      : [];
+    const soldBy = new Map(sold.map((row) => [row.eventId, row._count]));
     // Otra organización y no existe dan lo mismo: no se filtra qué ids hay.
     if (!series) throw new NotFoundException('Serie no encontrada');
 
@@ -416,7 +455,29 @@ export class EventSeriesService {
             canPurchase: sale.canPurchase,
             ...(sale.nextChangeAt ? { nextChangeAt: sale.nextChangeAt } : {}),
           },
-          counts: { tickets: event._count.tickets, orders: event._count.orders },
+          counts: {
+            tickets: event._count.tickets,
+            orders: event._count.orders,
+            sold: soldBy.get(event.id) ?? 0,
+          },
+          timezone: event.timezone || series.timezone,
+          salesStartAt: event.salesStartAt?.toISOString() ?? null,
+          salesEndAt: event.salesEndAt?.toISOString() ?? null,
+          rescheduledFrom: event.rescheduledFrom?.toISOString() ?? null,
+          venue: event.venue,
+          hasSeatMap: !!event.seatMap,
+          mark: eventDateMark(event.metadata),
+          hidden: !isPublicCatalogEvent(event.metadata),
+          artists: event.artists.map((a) => ({ ...a.artist, role: a.role })),
+          zones: event.offers
+            .filter((o) => o.isAvailable)
+            .map((o) => ({
+              id: o.id,
+              name: o.name,
+              basePrice: Number(o.basePrice),
+              total: o.totalQuantity,
+              remaining: o.remainingQuantity,
+            })),
         };
       }),
     };
@@ -505,7 +566,7 @@ export class EventSeriesService {
     };
   }
 
-  private async loadVenueCalendar(
+  async loadVenueCalendar(
     venueId: string,
     occurrences: ScheduleOccurrence[],
     excludeSeriesId?: string

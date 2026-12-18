@@ -2,11 +2,13 @@
 
 import { WEB_URL, publicAsset } from '@/lib/web-url';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { StageArt, formatTicketAmount } from '@boletera/ui';
+import { StageArt, TicketButton, formatTicketAmount } from '@boletera/ui';
 import type { MetricsAlert, MetricsTimePoint } from '@boletera/shared';
 import { hasCapability } from '@/lib/permissions';
 import { listEvents, type EventHub, type EventRow } from '@/lib/platform-api';
+import { datesFromEvent } from '@/lib/scheduling-api';
 import { useMetricsAlerts, useMetricsTimeseries } from '@/lib/queries/metrics';
 import { useOrders } from '@/lib/queries/orders';
 import { useRecommendationBundle } from '@/lib/queries/pricing';
@@ -189,6 +191,9 @@ export function EventSection({ event, hub, eventId, token, role }: Props) {
               zone={zone}
             />
           ) : null}
+          {eventId && canManage ? (
+            <DatesLink eventId={eventId} seriesId={readString(row.seriesId)} />
+          ) : null}
         </div>
       </header>
 
@@ -313,6 +318,45 @@ function statusChip(status: unknown): string {
   if (raw === 'CANCELLED') return styles.chipDanger;
   if (raw === 'DRAFT') return styles.chipWarn;
   return styles.chip;
+}
+
+/** Lleva a las fechas del evento; si es un evento suelto, primero lo prepara para tener varias. */
+function DatesLink({ eventId, seriesId }: { eventId: string; seriesId: string | null }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (seriesId) {
+    return (
+      <Link href={`/events/series/${seriesId}`} className={styles.ghostLink}>
+        Administrar fechas
+      </Link>
+    );
+  }
+  return (
+    <>
+      <TicketButton
+        variant="secondary"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          setError(null);
+          datesFromEvent(eventId)
+            .then((result) => router.push(`/events/series/${result.seriesId}?agregar=1`))
+            .catch((cause: unknown) => {
+              setError(cause instanceof Error ? cause.message : 'No se pudo abrir.');
+              setBusy(false);
+            });
+        }}
+      >
+        {busy ? 'Abriendo…' : 'Agregar otra fecha'}
+      </TicketButton>
+      {error ? (
+        <p className={styles.danger} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 function DatePills({

@@ -459,6 +459,11 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             },
                             onPuntosVenta = { nav.navigate("puntos") },
                             onArtista = { nav.navigate("artista/$it") },
+                            // Cambia de fecha sin apilar fichas: «volver» regresa a la cartelera.
+                            onFecha = { slug ->
+                                nav.popBackStack()
+                                nav.navigate("evento/${Uri.encode(slug)}")
+                            },
                             onReventa = {
                                 nav.navigate("reventa?evento=${Uri.encode(ev.title)}&eventoId=${Uri.encode(ev.id)}")
                             },

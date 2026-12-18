@@ -3,8 +3,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { SALE_STATE_LABELS } from '@boletera/shared';
-import { ParameterCard, TicketButton, formatTicketAmount } from '@boletera/ui';
+import { Field, ParameterCard, TicketButton } from '@boletera/ui';
+import { listVenues } from '@/lib/platform-api';
 import {
   extendSeries,
   getSeries,
@@ -17,23 +17,18 @@ import { AnonymousView, NoOrgView, useSession } from '../../_shared/api-state';
 import { AdminFrame } from '../../_ticket/AdminFrame';
 import { Param, Segment, Stepper } from '../../_ticket/controls';
 import frame from '../../_ticket/frame.module.scss';
-import { formatCount, formatInZone } from '../../_ticket/read';
+import { formatCount } from '../../_ticket/read';
+import { AddDatesPanel, type VenueOption } from '../_components/AddDatesPanel';
+import { DateRow } from '../_components/DateRow';
+import { JoinPanel } from '../_components/JoinPanel';
+import { isPast } from '../_lib/dates';
 import { describeFailure } from '../_lib/errors';
 import { KIND_LABELS, STATUS_LABELS } from '../_lib/labels';
 import styles from '../series.module.scss';
+import own from '../dates.module.scss';
 
 const STATUSES: EventSeriesStatus[] = ['DRAFT', 'ACTIVE', 'COMPLETED', 'ARCHIVED'];
-const DETAIL_TABS = ['resumen', 'funciones', 'gestion'] as const;
-type DetailTab = (typeof DETAIL_TABS)[number];
-
-function parseTab(value: string | null): DetailTab {
-  if (value && (DETAIL_TABS as readonly string[]).includes(value)) return value as DetailTab;
-  return 'resumen';
-}
-
-function formatUpcomingDate(iso: string, timezone: string): string {
-  return formatInZone(iso, timezone, 'daylabel');
-}
+type Tab = 'fechas' | 'ajustes';
 
 function failMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -54,37 +49,28 @@ function SeriesDetailBody() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const session = useSession();
-  const { can } = usePermissions();
+  const { can, status: access } = usePermissions();
   const canWrite = can('event:write');
-
-  const tab = parseTab(searchParams.get('tab'));
-  const setTab = useCallback(
-    (next: DetailTab) => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (next === 'resumen') params.delete('tab');
-      else params.set('tab', next);
-      const qs = params.toString();
-      router.replace(qs ? `/events/series/${seriesId}?${qs}` : `/events/series/${seriesId}`, {
-        scroll: false,
-      });
-    },
-    [router, searchParams, seriesId]
-  );
+  const token = session.token;
+  const base = `/events/series/${seriesId}`;
+  const tab: Tab = canWrite && searchParams.get('tab') === 'ajustes' ? 'ajustes' : 'fechas';
 
   const [series, setSeries] = useState<SeriesDetail | null>(null);
+  const [venues, setVenues] = useState<VenueOption[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
-  const [extendCount, setExtendCount] = useState(4);
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const [editing, setEditing] = useState<string | null>(null);
+  /** Fecha que se copia al agregar; null = panel cerrado. */
+  const [copyFrom, setCopyFrom] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!seriesId) return;
-    setLoading(true);
     setError(null);
     try {
       setSeries(await getSeries(seriesId));
+      setVersion((n) => n + 1);
     } catch (err) {
       setSeries(null);
       setError(err);
@@ -98,86 +84,83 @@ function SeriesDetailBody() {
     if (ready) void load();
   }, [ready, load]);
 
-  const timezone = series?.timezone ?? 'America/Mexico_City';
+  useEffect(() => {
+    if (!token || !canWrite) return;
+    listVenues(token)
+      .then((rows) => setVenues(rows.map(({ id, name }) => ({ id, name }))))
+      .catch(() => setVenues([]));
+  }, [token, canWrite]);
 
-  const kpis = useMemo(() => {
-    if (!series) return { events: 0, upcoming: 0, onSale: 0, orders: 0, capacity: 0 };
+  const { upcoming, past } = useMemo(() => {
+    const events = series?.events ?? [];
     const now = Date.now();
     return {
-      events: series.events.length,
-      upcoming: series.events.filter((event) => new Date(event.startsAt).getTime() > now).length,
-      onSale: series.events.filter((event) => event.sale.canPurchase).length,
-      orders: series.events.reduce((sum, event) => sum + event.counts.orders, 0),
-      capacity: series.events.reduce((sum, event) => sum + event.totalCapacity, 0),
+      upcoming: events.filter((event) => !isPast(event, now)),
+      // Lo más reciente primero: es lo que se suele repetir.
+      past: events.filter((event) => isPast(event, now)).reverse(),
     };
   }, [series]);
 
-  const nextEventLabel = useMemo(() => {
-    if (!series || series.events.length === 0) return null;
-    const now = Date.now();
-    const byDate = [...series.events].sort(
-      (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
+  const cast = useMemo(() => {
+    const names = new Set<string>();
+    for (const event of series?.events ?? []) {
+      for (const artist of event.artists) if (artist.role === 'HEADLINER') names.add(artist.name);
+    }
+    return [...names];
+  }, [series]);
+
+  /** La más reciente que no se canceló: la misma que usaría el API. */
+  const latest = useMemo(() => {
+    const events = series?.events ?? [];
+    return (
+      [...events].reverse().find((event) => event.status !== 'CANCELLED') ??
+      events[events.length - 1] ??
+      null
     );
-    const target = byDate.find((event) => new Date(event.startsAt).getTime() > now) ?? byDate[0];
-    return formatUpcomingDate(target.startsAt, timezone);
-  }, [series, timezone]);
+  }, [series]);
 
-  async function changeStatus(status: EventSeriesStatus) {
-    if (!seriesId || !canWrite) return;
-    setActionError(null);
-    setNotice(null);
-    try {
-      setSeries(await updateSeries(seriesId, { status }));
-      setNotice(`Estado guardado · ${STATUS_LABELS[status]}`);
-    } catch (err) {
-      setActionError(failMessage(err, 'No se pudo actualizar.'));
-    }
-  }
+  // Se llega con ?agregar=1 desde «Agregar otra fecha» del evento.
+  const wantsAdd = searchParams.get('agregar') === '1';
+  useEffect(() => {
+    if (!wantsAdd || !latest || !canWrite) return;
+    setCopyFrom(latest.id);
+    router.replace(base, { scroll: false });
+  }, [wantsAdd, latest, canWrite, router, base]);
 
-  async function extend() {
-    if (!seriesId || !canWrite) return;
-    setBusy(true);
-    setActionError(null);
-    setNotice(null);
-    try {
-      const result = await extendSeries(seriesId, { count: extendCount });
-      setSeries(result.series);
-      setNotice(`${formatCount(result.added)} fecha(s) agregadas`);
-    } catch (err) {
-      setActionError(failMessage(err, 'No se pudo extender la serie.'));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const done = (next: SeriesDetail, message: string) => {
+    setSeries(next);
+    setVersion((n) => n + 1);
+    setEditing(null);
+    setCopyFrom(null);
+    setNotice(message);
+  };
+  const reload = (message: string, openId?: string) => {
+    setEditing(null);
+    setNotice(message);
+    // El editor copia la fecha al abrirse: se abre hasta tener los datos nuevos.
+    void load().then(() => setEditing(openId ?? null));
+  };
 
   if (session.status === 'anonymous') return <AnonymousView />;
   if (session.status === 'no-org') return <NoOrgView />;
-  if (session.status === 'loading' || loading)
-    return <p className={frame.quiet}>Cargando serie.</p>;
+  if (session.status === 'loading' || access === 'loading' || loading) {
+    return <p className={frame.quiet}>Cargando fechas.</p>;
+  }
 
   if (error || !series) {
     const failure = describeFailure(error, `events/schedule/series/${seriesId}`);
     return (
       <section>
         <header className={frame.sectionHead}>
-          <h1 className={frame.sectionTitle}>Serie no disponible</h1>
+          <h1 className={frame.sectionTitle}>No se pudo abrir este evento</h1>
           <p className={styles.links}>
             <Link href="/events/series" className={styles.inlineLink}>
-              Volver al catálogo
+              Varias fechas
             </Link>
           </p>
         </header>
         <div className={styles.alert} role="alert">
-          <p className={styles.subTitle}>No se pudo cargar la serie</p>
-          <p className={frame.danger}>
-            {error ? failure.title : 'La serie no existe o no tienes acceso.'}
-          </p>
-          {error ? (
-            <p className={frame.mono}>
-              GET /events/schedule/series/{seriesId} · {failure.status ?? 'sin respuesta'} ·{' '}
-              {failure.detail}
-            </p>
-          ) : null}
+          <p className={frame.danger}>{failure.title}</p>
           <div className={styles.actions}>
             <TicketButton variant="secondary" onClick={() => void load()}>
               Reintentar
@@ -188,214 +171,223 @@ function SeriesDetailBody() {
     );
   }
 
-  const tabs: { value: DetailTab; label: string }[] = [
-    { value: 'resumen', label: 'Resumen' },
-    { value: 'funciones', label: `Funciones · ${formatCount(series.events.length)}` },
-    ...(canWrite ? [{ value: 'gestion' as const, label: 'Gestión' }] : []),
-  ];
-  const shownTab: DetailTab = tab === 'gestion' && !canWrite ? 'resumen' : tab;
+  const source = series.events.find((event) => event.id === copyFrom) ?? null;
+  const renderList = (title: string, list: SeriesDetail['events']) =>
+    list.length ? (
+      <section aria-label={title}>
+        <h2 className={own.groupTitle}>{title}</h2>
+        <ul className={own.list}>
+          {list.map((date) => (
+            <DateRow
+              key={date.id}
+              seriesId={series.id}
+              date={date}
+              venues={venues}
+              token={token}
+              canWrite={canWrite}
+              alone={series.events.length === 1}
+              open={editing === date.id}
+              onToggle={() => {
+                setNotice(null);
+                setEditing((current) => (current === date.id ? null : date.id));
+              }}
+              onRepeat={() => {
+                setNotice(null);
+                setEditing(null);
+                setCopyFrom(date.id);
+                window.scrollTo({ top: 0 });
+              }}
+              onDone={done}
+              onReload={reload}
+            />
+          ))}
+        </ul>
+      </section>
+    ) : null;
 
   return (
     <section>
-      <header className={frame.sectionHead}>
-        <h1 className={frame.sectionTitle}>{series.name}</h1>
-        <p className={frame.quiet}>
-          {KIND_LABELS[series.kind]} · {STATUS_LABELS[series.status]} · {formatCount(kpis.upcoming)}{' '}
-          por venir · {formatCount(kpis.onSale)} en venta
-        </p>
-        <p className={frame.tertiary}>
-          {series.description?.trim() ||
-            `${series.venue?.name ?? 'Sin recinto'} · ${formatCount(series.events.length)} fechas`}
-        </p>
-        <p className={styles.links}>
-          <Link href="/events/series" className={styles.inlineLink}>
-            Catálogo
-          </Link>
-          <Link href="/calendar" className={styles.inlineLink}>
-            Calendario
-          </Link>
-        </p>
+      <header className={own.head}>
+        <div>
+          <p className={styles.links}>
+            <Link href="/events/series" className={styles.inlineLink}>
+              Varias fechas
+            </Link>
+          </p>
+          <h1 className={frame.sectionTitle}>{series.name}</h1>
+          <p className={frame.quiet}>
+            {[
+              cast.length ? new Intl.ListFormat('es-MX').format(cast) : null,
+              `${formatCount(upcoming.length)} ${upcoming.length === 1 ? 'fecha' : 'fechas'} por venir`,
+              past.length ? `${formatCount(past.length)} anteriores` : null,
+              series.status === 'ACTIVE' ? null : STATUS_LABELS[series.status],
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        {canWrite && latest && !source && tab === 'fechas' ? (
+          <TicketButton
+            onClick={() => {
+              setNotice(null);
+              setEditing(null);
+              setCopyFrom(latest.id);
+            }}
+          >
+            Agregar fechas
+          </TicketButton>
+        ) : null}
       </header>
 
-      <div className={styles.block}>
-        <div className={styles.figures}>
-          <Param name="Fechas">
-            <ParameterCard
-              name="Fechas"
-              value={formatCount(kpis.events)}
-              valueStyle="tabular"
-              effect={`${formatCount(kpis.upcoming)} por venir.`}
-            />
-          </Param>
-          <Param name="En venta">
-            <ParameterCard
-              name="En venta"
-              value={formatCount(kpis.onSale)}
-              valueStyle="tabular"
-              effect="Funciones que hoy se pueden comprar."
-            />
-          </Param>
-          <Param name="Órdenes">
-            <ParameterCard
-              name="Órdenes"
-              value={formatCount(kpis.orders)}
-              valueStyle="tabular"
-              effect="Suma de las funciones."
-            />
-          </Param>
-          <Param name="Aforo total">
-            <ParameterCard
-              name="Aforo total"
-              value={formatCount(kpis.capacity)}
-              valueStyle="tabular"
-              effect={
-                series.template?.basePrice != null
-                  ? `Base ${formatTicketAmount(series.template.basePrice)}.`
-                  : 'Sin precio en plantilla.'
-              }
-            />
-          </Param>
-        </div>
-        <Segment label="Detalle de serie" value={shownTab} options={tabs} onChange={setTab} />
+      <div className={own.body}>
+        {canWrite ? (
+          <Segment
+            label="Secciones del evento"
+            value={tab}
+            options={[
+              { value: 'fechas' as const, label: 'Fechas' },
+              { value: 'ajustes' as const, label: 'Ajustes' },
+            ]}
+            onChange={(next) =>
+              router.replace(next === 'ajustes' ? `${base}?tab=ajustes` : base, { scroll: false })
+            }
+          />
+        ) : null}
+
+        {notice ? (
+          <p className={frame.quiet} role="status">
+            {notice}
+          </p>
+        ) : null}
+
+        {tab === 'fechas' ? (
+          <>
+            {source && canWrite ? (
+              <AddDatesPanel
+                key={source.id}
+                seriesId={series.id}
+                source={source}
+                venues={venues}
+                onDone={done}
+                onClose={() => setCopyFrom(null)}
+              />
+            ) : null}
+            {renderList('Por venir', upcoming)}
+            {canWrite ? <JoinPanel seriesId={series.id} version={version} onDone={done} /> : null}
+            {renderList('Anteriores', past)}
+            {series.events.length === 0 ? (
+              <p className={frame.quiet}>
+                Este evento se quedó sin fechas. Abre un evento y elige «Agregar otra fecha».
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <Settings series={series} onDone={done} />
+        )}
       </div>
+    </section>
+  );
+}
 
-      {shownTab === 'resumen' ? (
-        <div className={styles.block}>
-          <h2 className={styles.subTitle}>Recurrencia</h2>
-          <p className={frame.quiet}>{series.recurrence?.summary ?? 'Sin regla almacenada.'}</p>
-          <ul className={frame.rows}>
-            <li className={frame.row}>
-              <p className={frame.rowTitle}>Zona horaria</p>
-              <span />
-              <p className={frame.rowMeta}>
-                {timezone === 'America/Mexico_City' ? 'Ciudad de México' : timezone}
-              </p>
-            </li>
-            <li className={frame.row}>
-              <p className={frame.rowTitle}>Recinto</p>
-              <span />
-              <p className={frame.rowMeta}>{series.venue?.name ?? '—'}</p>
-            </li>
-            <li className={frame.row}>
-              <p className={frame.rowTitle}>Aforo de plantilla</p>
-              <span />
-              <p className={frame.figure}>
-                {series.template?.capacity != null ? formatCount(series.template.capacity) : '—'}
-              </p>
-            </li>
-            <li className={frame.row}>
-              <p className={frame.rowTitle}>Precio base</p>
-              <span />
-              <p className={frame.figure}>
-                {series.template?.basePrice != null
-                  ? formatTicketAmount(series.template.basePrice)
-                  : '—'}
-              </p>
-            </li>
-          </ul>
-          {series.events.length === 0 ? (
-            <p className={frame.tertiary}>
-              Sin funciones. Extiende la serie desde Gestión para agregar fechas.
-            </p>
-          ) : (
-            <p className={frame.quiet}>Próxima función: {nextEventLabel}</p>
-          )}
+function Settings({
+  series,
+  onDone,
+}: {
+  series: SeriesDetail;
+  onDone: (series: SeriesDetail, message: string) => void;
+}) {
+  const [name, setName] = useState(series.name);
+  const [count, setCount] = useState(4);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(task: () => Promise<[SeriesDetail, string]>) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(...(await task()));
+    } catch (err) {
+      setError(failMessage(err, 'No se pudo guardar.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <section className={own.panel} aria-label="Nombre del evento">
+        <Field
+          label="Nombre del evento"
+          autoComplete="off"
+          hint="Es el nombre del grupo. Cada fecha conserva el suyo."
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <div className={own.actions}>
+          <TicketButton
+            disabled={busy || name.trim() === series.name || name.trim().length < 3}
+            onClick={() =>
+              void run(async () => [
+                await updateSeries(series.id, { name: name.trim() }),
+                'Nombre guardado.',
+              ])
+            }
+          >
+            Guardar nombre
+          </TicketButton>
         </div>
-      ) : null}
+      </section>
 
-      {shownTab === 'funciones' ? (
-        <div className={styles.block}>
-          {series.events.length === 0 ? (
-            <p className={frame.quiet}>Sin funciones en esta serie.</p>
-          ) : (
-            <ul className={frame.rows}>
-              {series.events.map((event) => (
-                <li key={event.id} className={frame.row}>
-                  <div className={frame.rowMain}>
-                    <p className={frame.rowTitle}>
-                      <Link href={`/events/${event.id}`} className={styles.inlineLink}>
-                        {event.seriesOrder != null ? `#${event.seriesOrder} · ` : ''}
-                        {new Date(event.startsAt).toLocaleDateString('es-MX', {
-                          weekday: 'short',
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                          timeZone: timezone,
-                        })}
-                      </Link>
-                    </p>
-                    <p className={frame.rowMeta}>
-                      {formatInZone(event.startsAt, timezone, 'time')} ·{' '}
-                      {SALE_STATE_LABELS[event.sale.state]} · {formatCount(event.counts.orders)}{' '}
-                      órdenes
-                    </p>
-                  </div>
-                  <p className={frame.rowMeta}>Aforo</p>
-                  <p className={frame.figure}>{formatCount(event.totalCapacity)}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
+      <Param name="Estado">
+        <ParameterCard
+          name="Estado"
+          value={STATUS_LABELS[series.status]}
+          effect={`${KIND_LABELS[series.kind]}. Ordena tu lista; no cambia la venta de ninguna fecha.`}
+        >
+          <Segment
+            label="Estado"
+            value={series.status}
+            options={STATUSES.map((status) => ({ value: status, label: STATUS_LABELS[status] }))}
+            onChange={(status) =>
+              void run(async () => [
+                await updateSeries(series.id, { status }),
+                `Estado guardado: ${STATUS_LABELS[status]}.`,
+              ])
+            }
+          />
+        </ParameterCard>
+      </Param>
 
-      {shownTab === 'gestion' ? (
-        <div className={styles.block}>
-          <h2 className={styles.subTitle}>Extender y estado</h2>
-          <Param name="Agregar fechas">
-            <ParameterCard
-              name="Agregar fechas"
-              value={formatCount(extendCount)}
-              valueStyle="tabular"
-              effect={
-                series.recurrence
-                  ? 'Agrega fechas siguiendo la regla guardada.'
-                  : 'Esta serie no tiene regla de recurrencia almacenada; no se puede extender automáticamente.'
+      {series.recurrence && series.template ? (
+        <section className={own.panel} aria-label="Repetir con la regla">
+          <div>
+            <h2 className={own.panelTitle}>Agregar con la misma regla</h2>
+            <p className={frame.quiet}>{series.recurrence.summary}</p>
+          </div>
+          <Stepper value={count} min={1} max={52} label="fechas" onChange={setCount} />
+          <div className={own.actions}>
+            <TicketButton
+              variant="secondary"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const result = await extendSeries(series.id, { count });
+                  return [result.series, `${formatCount(result.added)} fechas agregadas.`];
+                })
               }
             >
-              <Stepper
-                value={extendCount}
-                min={1}
-                max={52}
-                label="fechas"
-                onChange={setExtendCount}
-              />
-            </ParameterCard>
-          </Param>
-          <div className={styles.actions}>
-            <TicketButton disabled={!series.recurrence || busy} onClick={() => void extend()}>
-              {busy ? 'Extendiendo' : 'Extender serie'}
+              {busy ? 'Agregando…' : `Agregar ${count}`}
             </TicketButton>
           </div>
-          <Param name="Estado">
-            <ParameterCard
-              name="Estado"
-              value={STATUS_LABELS[series.status]}
-              effect="Se guarda al elegir. Borrador, activa, completada o archivada."
-            >
-              <Segment
-                label="Estado"
-                value={series.status}
-                options={STATUSES.map((status) => ({
-                  value: status,
-                  label: STATUS_LABELS[status],
-                }))}
-                onChange={(next) => void changeStatus(next)}
-              />
-            </ParameterCard>
-          </Param>
-          {actionError ? (
-            <p className={frame.danger} role="alert">
-              {actionError}
-            </p>
-          ) : null}
-          {notice ? (
-            <p className={frame.quiet} role="status">
-              {notice}
-            </p>
-          ) : null}
-        </div>
+        </section>
       ) : null}
-    </section>
+
+      {error ? (
+        <p className={frame.danger} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </>
   );
 }

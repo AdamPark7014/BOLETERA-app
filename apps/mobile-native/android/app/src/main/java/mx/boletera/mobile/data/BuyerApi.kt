@@ -42,6 +42,20 @@ data class CatalogEvent(
     /** Coordenadas del recinto (si el API las manda): «Cómo llegar» abre el mapa en el punto exacto. */
     val venueLat: Double? = null,
     val venueLng: Double? = null,
+    /** Todas las fechas próximas del mismo evento, incluida esta; vacío si es una sola. */
+    val fechas: List<FechaEvento> = emptyList(),
+)
+
+/** Una fecha del evento: abre su propia ficha, con su recinto y sus precios. */
+data class FechaEvento(
+    val id: String,
+    val slug: String,
+    val inicio: String?,
+    val recinto: String?,
+    val ciudad: String?,
+    /** «Nueva fecha», «Última fecha»…; null = sin marca. */
+    val marca: String?,
+    val agotada: Boolean,
 )
 
 data class OfferCard(

@@ -40,7 +40,9 @@ export function filterSeries(rows: SeriesRow[], filters: SeriesFilters): SeriesR
   const q = filters.q.trim().toLocaleLowerCase('es-MX');
   return rows.filter((row) => {
     if (filters.kind !== 'ALL' && row.kind !== filters.kind) return false;
-    if (filters.status !== 'ALL' && row.status !== filters.status) return false;
+    // Lo archivado (historial importado) solo sale si se pide.
+    if (filters.status === 'ALL' ? row.status === 'ARCHIVED' : row.status !== filters.status)
+      return false;
     if (!q) return true;
     const haystack = [row.name, row.venue?.name ?? '', row.summary ?? '', row.kind, row.status]
       .join(' ')

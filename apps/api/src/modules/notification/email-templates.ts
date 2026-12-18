@@ -442,6 +442,58 @@ export function refundEmail(ctx: {
   };
 }
 
+export function eventRescheduledEmail(ctx: {
+  publicId: string;
+  buyerName?: string | null;
+  event: EventContext;
+  previousStartsAt: Date;
+  ticketCount: number;
+  reason?: string | null;
+  accessUrl: string;
+  hasAccessToken: boolean;
+}): EmailDocument {
+  const when = formatEventDateTime(ctx.event.startsAt, ctx.event.timezone);
+  return {
+    subject: `Nueva fecha · ${ctx.event.title}`,
+    preheader: `${ctx.event.title} cambió de fecha: ${when}. Tu boleto sigue valiendo.`,
+    heading: `${ctx.event.title} cambió de fecha`,
+    blocks: [
+      {
+        kind: 'paragraph',
+        text: `${ctx.buyerName ? `Hola ${ctx.buyerName}. ` : ''}El organizador movió el evento${ctx.reason ? `: ${ctx.reason}` : '.'}`,
+      },
+      {
+        kind: 'details',
+        title: 'Tu compra',
+        rows: [
+          { label: 'Evento', value: ctx.event.title },
+          { label: 'Nueva fecha', value: when },
+          {
+            label: 'Fecha anterior',
+            value: formatEventDateTime(ctx.previousStartsAt, ctx.event.timezone),
+          },
+          { label: 'Recinto', value: venueLine(ctx.event) },
+          { label: 'Orden', value: ctx.publicId },
+          { label: 'Boletos', value: String(ctx.ticketCount) },
+        ],
+      },
+      {
+        kind: 'paragraph',
+        text: 'Tus boletos valen para la nueva fecha; no tienes que hacer nada. Si no puedes asistir, puedes solicitar el reembolso completo.',
+      },
+      {
+        kind: 'cta',
+        url: ctx.accessUrl,
+        label: 'Ver mi orden',
+        helper: ctx.hasAccessToken
+          ? 'Este enlace es personal, no lo compartas.'
+          : 'Inicia sesión con el correo de la compra.',
+      },
+    ],
+    footerNote: `Orden ${ctx.publicId}.`,
+  };
+}
+
 export function eventCancelledEmail(ctx: {
   publicId: string;
   buyerName?: string | null;

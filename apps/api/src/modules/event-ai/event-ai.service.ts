@@ -1,11 +1,20 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleInit,
+} from '@nestjs/common';
+import { readFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { EventCategory, Prisma, SalePhaseKind } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventManagementService } from '../event-management/event-management.service';
+import { EventDatesService } from '../event-management/event-dates.service';
 import { EventAiClaude, type ClaudeEventFacts } from './event-ai.claude';
-import { renderEventArt } from './event-poster';
+import { postersDir, renderEventArt } from './event-poster';
 import {
   allowedNumbers,
   clock,
@@ -42,6 +51,19 @@ const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 /** El cuerpo JSON topa en 1 MB: el admin reduce el cartel a 1280 px en JPEG antes de mandarlo. */
 const MAX_IMAGE_BASE64 = 950_000;
 const LOCAL_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/** ¿El nombre del artista va en el título? Sin acentos y por palabras completas. */
+export function inTitle(name: string, title: string): boolean {
+  const plain = (text: string) =>
+    ` ${text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()} `;
+  const wanted = plain(name);
+  return wanted.trim().length > 0 && plain(title).includes(wanted);
+}
 
 /** «2027-02-14T20:00» en la zona del evento → instante UTC. */
 function validTimeZone(value: string | null | undefined): string {
@@ -398,15 +420,43 @@ export type CreateFromDraftInput = Partial<EventDraft> & {
 };
 
 @Injectable()
-export class EventAiService {
+export class EventAiService implements OnModuleInit {
   private readonly logger = new Logger(EventAiService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly claude: EventAiClaude,
     private readonly events: EventManagementService,
+    private readonly dates: EventDatesService,
     private readonly audit: AuditService
   ) {}
+
+  onModuleInit() {
+    // El póster generado lleva escritos el día y el recinto: si la fecha es nueva o cambió, se rehace.
+    this.dates.onDatesChanged((orgId, eventIds) => this.refreshDateArt(orgId, eventIds));
+  }
+
+  /** Rehace solo el arte que generamos nosotros; el cartel o la imagen del promotor no se tocan. */
+  private async refreshDateArt(orgId: string, eventIds: string[]) {
+    for (const id of eventIds) {
+      const event = await this.prisma.event.findFirst({
+        where: { id, organizationId: orgId },
+        select: { bannerImage: true, metadata: true },
+      });
+      const from = (event?.metadata as { aiArt?: { from?: string } } | null)?.aiArt?.from;
+      if (from === 'tipografia') await this.generateArt(orgId, [id]);
+      if (from === 'foto') {
+        // La portada generada es esa misma foto, sin texto: sirve de fondo para la fecha nueva.
+        const file = event?.bannerImage ? join(postersDir(), basename(event.bannerImage)) : '';
+        const photo = file ? await readFile(file).catch(() => null) : null;
+        if (!photo) continue;
+        await this.generateArt(orgId, [id], undefined, false, {
+          data: photo.toString('base64'),
+          mediaType: 'image/jpeg',
+        });
+      }
+    }
+  }
 
   private async venues(orgId: string): Promise<VenueOption[]> {
     const rows = await this.prisma.venue.findMany({
@@ -538,6 +588,13 @@ export class EventAiService {
       ids.push(copy.id);
     }
 
+    // Gira o doble función: un solo evento con sus fechas.
+    let seriesId: string | undefined;
+    if (ids.length > 1) {
+      seriesId = (await this.dates.fromEvent(orgId, main.id, actorId)).seriesId;
+      await this.dates.attach(orgId, seriesId, ids.slice(1), actorId);
+    }
+
     const notes: string[] = [];
     const phases = (Array.isArray(input?.salesPhases) ? input.salesPhases : []).slice(0, 4);
     for (const id of ids) {
@@ -559,7 +616,7 @@ export class EventAiService {
     }
     // Arte automático: el cartel si lo subieron; si no, póster con la tipografía sobre el recinto en 3D.
     notes.push(...(await this.generateArt(orgId, ids, input?.poster)));
-    return { ...main, ids, notes: [...new Set(notes)] };
+    return { ...main, ids, seriesId, notes: [...new Set(notes)] };
   }
 
   /**
@@ -636,13 +693,18 @@ export class EventAiService {
           Date.now(),
           photoBuf
         );
+        // Dibujar tarda: se relee para no pisar lo que se haya editado mientras tanto.
+        const latest = await this.prisma.event.findUnique({
+          where: { id: event.id },
+          select: { metadata: true },
+        });
         await this.prisma.event.update({
           where: { id: event.id },
           data: {
             image: art.image,
             bannerImage: art.bannerImage,
             metadata: {
-              ...meta,
+              ...((latest?.metadata ?? meta) as Record<string, unknown>),
               posterAspect: '3/4',
               aiArt: {
                 from: cartel ? 'cartel' : photoBuf ? 'foto' : 'tipografia',
@@ -737,7 +799,7 @@ export class EventAiService {
       capacity,
       basePrice: first.price,
       zoneName: first.name,
-      timezone: MEXICO,
+      timezone: timeZone,
       salesStartAt: salesStartAt?.toISOString(),
     })) as { id: string; offers?: Array<{ id: string }>; metadata?: unknown };
 
@@ -836,7 +898,8 @@ export class EventAiService {
           data: {
             eventId: created.id,
             artistId: artist.id,
-            role: index === 0 ? 'HEADLINER' : 'SUPPORT',
+            // «Lucero y Mijares»: quien va en el título es estelar, no abridor.
+            role: index === 0 || inTitle(name, title) ? 'HEADLINER' : 'SUPPORT',
             sortOrder: index,
           },
         });

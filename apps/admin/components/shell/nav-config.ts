@@ -59,9 +59,9 @@ export const NAV_GROUPS: readonly NavGroupDef[] = [
       {
         id: 'series',
         href: '/events/series',
-        label: 'Series',
+        label: 'Varias fechas',
         icon: 'series',
-        keywords: ['temporada', 'ciclo'],
+        keywords: ['serie', 'temporada', 'ciclo', 'gira', 'fechas', 'funciones'],
       },
       {
         id: 'orders',

@@ -1168,8 +1168,8 @@ export class EventManagementService {
   }
 
   /**
-   * Clona el evento a un borrador con fecha nueva: zonas (offers), fases y políticas.
-   * No copia boletos ni mapa publicado.
+   * Clona el evento a un borrador con fecha nueva: zonas (offers), fases, artistas, tipos de
+   * comprador y políticas. No copia boletos ni mapa publicado.
    */
   async duplicateEvent(
     orgId: string,
@@ -1177,124 +1177,206 @@ export class EventManagementService {
     data: { startDate: Date | string; title?: string; doorsAt?: Date | string | null }
   ) {
     if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
-    const source = await this.prisma.event.findFirst({
-      where: { id: eventId, organizationId: orgId },
-      include: { offers: true, salePhases: true },
-    });
-    if (!source) throw new NotFoundException('Evento no encontrado');
-
-    const newStart = new Date(data.startDate);
-    if (Number.isNaN(newStart.getTime())) {
+    const startsAt = new Date(data.startDate);
+    if (Number.isNaN(startsAt.getTime())) {
       throw new BadRequestException('La nueva fecha de inicio no es válida.');
     }
-    const deltaMs = newStart.getTime() - source.startsAt.getTime();
-    const shift = (d: Date | null | undefined) => (d ? new Date(d.getTime() + deltaMs) : null);
-
-    const title = (data.title?.trim() || `${source.title} (copia)`).trim();
-    if (title.length < 3)
+    const title = data.title?.trim() || undefined;
+    if (title && title.length < 3) {
       throw new BadRequestException('El título necesita al menos 3 caracteres.');
+    }
+    const cloned = await this.prisma.$transaction((tx) =>
+      this.cloneEvent(tx, orgId, eventId, {
+        startsAt,
+        title,
+        ...(data.doorsAt !== undefined
+          ? { doorsAt: data.doorsAt ? new Date(data.doorsAt) : null }
+          : {}),
+      })
+    );
 
-    const doorsAt =
-      data.doorsAt !== undefined
-        ? data.doorsAt
-          ? new Date(data.doorsAt)
-          : null
-        : shift(source.doorsAt);
-
-    const meta = { ...((source.metadata as EventMetadata) ?? {}) };
-    meta.clonedFrom = source.id;
-    delete meta.capacityExplanation;
-
-    const cloned = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.event.create({
-        data: {
-          title,
-          description: source.description,
-          slug: this.slugify(title),
-          organizationId: orgId,
-          venueId: source.venueId,
-          startsAt: newStart,
-          endsAt: shift(source.endsAt) ?? undefined,
-          doorsAt: doorsAt ?? undefined,
-          salesStartAt: shift(source.salesStartAt),
-          salesEndAt: shift(source.salesEndAt),
-          timezone: source.timezone,
-          status: EventStatus.DRAFT,
-          image: source.image,
-          bannerImage: source.bannerImage,
-          category: source.category,
-          genre: source.genre,
-          rating: source.rating,
-          totalCapacity: source.totalCapacity,
-          currency: source.currency,
-          minPrice: source.minPrice,
-          maxPrice: source.maxPrice,
-          allowResale: source.allowResale,
-          transferAllowed: source.transferAllowed,
-          refundable: source.refundable,
-          nonTransferable: source.nonTransferable,
-          holdExpiration: source.holdExpiration,
-          enableDynamic: source.enableDynamic,
-          surgeThreshold: source.surgeThreshold,
-          surgePriceMultiplier: source.surgePriceMultiplier,
-          metadata: meta as Prisma.InputJsonValue,
-        },
-      });
-
-      for (const offer of source.offers) {
-        await tx.offer.create({
-          data: {
-            eventId: created.id,
-            name: offer.name,
-            zone: offer.zone,
-            description: offer.description,
-            basePrice: offer.basePrice,
-            fees: offer.fees,
-            currency: offer.currency,
-            totalQuantity: offer.totalQuantity,
-            remainingQuantity: offer.totalQuantity,
-            soldQuantity: 0,
-            holdQuantity: 0,
-            minPerOrder: offer.minPerOrder,
-            maxPerOrder: offer.maxPerOrder,
-            minAge: offer.minAge,
-            restrictedCards: offer.restrictedCards,
-            startDate: shift(offer.startDate) ?? newStart,
-            endDate: shift(offer.endDate) ?? newStart,
-            isAvailable: offer.isAvailable,
-          },
-        });
-      }
-
-      for (const phase of source.salePhases) {
-        if (phase.status === SalePhaseStatus.CANCELLED) continue;
-        await tx.salePhase.create({
-          data: {
-            eventId: created.id,
-            name: phase.name,
-            kind: phase.kind,
-            code: phase.code,
-            startsAt: shift(phase.startsAt) ?? newStart,
-            endsAt: shift(phase.endsAt) ?? newStart,
-            status: SalePhaseStatus.SCHEDULED,
-            channels: phase.channels,
-            allocationPercent: phase.allocationPercent,
-            maxPerOrder: phase.maxPerOrder,
-            discountPercent: phase.discountPercent,
-            priority: phase.priority,
-            notes: phase.notes,
-          },
-        });
-      }
-
-      return created;
-    });
-
-    this.logger.log(`Event duplicated: ${source.id} → ${cloned.id}`);
+    this.logger.log(`Event duplicated: ${eventId} → ${cloned.id}`);
     return this.prisma.event.findFirst({
       where: { id: cloned.id },
       include: { venue: true, offers: true, salePhases: true },
     });
+  }
+
+  /**
+   * Copia un evento dentro de la transacción del que llama. Todo lo que tiene hora se recorre lo
+   * mismo que el inicio. Sin `title` queda como «(copia)».
+   */
+  async cloneEvent(
+    tx: Prisma.TransactionClient,
+    orgId: string,
+    sourceId: string,
+    target: {
+      startsAt: Date;
+      title?: string;
+      doorsAt?: Date | null;
+      venueId?: string;
+      totalCapacity?: number;
+      timezone?: string;
+      seriesId?: string;
+      slugSuffix?: string;
+    }
+  ) {
+    const source = await this.prisma.event.findFirst({
+      where: { id: sourceId, organizationId: orgId },
+      include: { offers: true, salePhases: true, artists: true, buyerTypes: true },
+    });
+    if (!source) throw new NotFoundException('Evento no encontrado');
+
+    const newStart = target.startsAt;
+    const deltaMs = newStart.getTime() - source.startsAt.getTime();
+    const shift = (d: Date | null | undefined) => (d ? new Date(d.getTime() + deltaMs) : null);
+    const title = target.title ?? `${source.title} (copia)`;
+
+    const meta = { ...((source.metadata as EventMetadata) ?? {}) } as Record<string, unknown>;
+    // El historial importado trae todas sus zonas apagadas, porque ya pasó.
+    const imported = 'historial' in meta;
+    meta.clonedFrom = source.id;
+    // Lo que era de la otra fecha: su plano publicado, su marca, si estaba oculta y su cierre.
+    for (const key of [
+      'capacityExplanation',
+      'publishedWithLayout',
+      'publishedAt',
+      'dateMark',
+      'visibility',
+      'historial',
+    ]) {
+      delete meta[key];
+    }
+    // Otro recinto trae otras zonas, con precios que nadie ha revisado: nace oculta.
+    if (target.venueId && target.venueId !== source.venueId) meta.visibility = 'hidden';
+    if (meta.eventPolicies && typeof meta.eventPolicies === 'object') {
+      const policies = { ...(meta.eventPolicies as Record<string, unknown>) };
+      for (const key of ['resaleDeadline', 'refundDeadline', 'transferDeadline']) {
+        const at = typeof policies[key] === 'string' ? new Date(policies[key] as string) : null;
+        if (at && !Number.isNaN(at.getTime())) policies[key] = shift(at)!.toISOString();
+      }
+      meta.eventPolicies = policies;
+    }
+
+    const created = await tx.event.create({
+      data: {
+        title,
+        description: source.description,
+        slug: `${this.slugify(title)}${target.slugSuffix ?? ''}`,
+        organizationId: orgId,
+        venueId: target.venueId ?? source.venueId,
+        startsAt: newStart,
+        endsAt: shift(source.endsAt) ?? undefined,
+        doorsAt:
+          (target.doorsAt !== undefined ? target.doorsAt : shift(source.doorsAt)) ?? undefined,
+        durationMinutes: source.durationMinutes,
+        salesStartAt: shift(source.salesStartAt),
+        salesEndAt: shift(source.salesEndAt),
+        timezone: target.timezone ?? source.timezone,
+        status: EventStatus.DRAFT,
+        image: source.image,
+        bannerImage: source.bannerImage,
+        category: source.category,
+        genre: source.genre,
+        rating: source.rating,
+        totalCapacity: target.totalCapacity ?? source.totalCapacity,
+        currency: source.currency,
+        minPrice: source.minPrice,
+        maxPrice: source.maxPrice,
+        allowResale: source.allowResale,
+        transferAllowed: source.transferAllowed,
+        refundable: source.refundable,
+        nonTransferable: source.nonTransferable,
+        holdExpiration: source.holdExpiration,
+        ticketVatTreatment: source.ticketVatTreatment,
+        municipalTaxRate: source.municipalTaxRate,
+        enableDynamic: source.enableDynamic,
+        surgeThreshold: source.surgeThreshold,
+        surgePriceMultiplier: source.surgePriceMultiplier,
+        metadata: meta as Prisma.InputJsonValue,
+        ...(target.seriesId ? { seriesId: target.seriesId } : {}),
+      },
+    });
+
+    const offerIds = new Map<string, string>();
+    for (const offer of source.offers) {
+      const copy = await tx.offer.create({
+        data: {
+          eventId: created.id,
+          name: offer.name,
+          zone: offer.zone,
+          description: offer.description,
+          basePrice: offer.basePrice,
+          fees: offer.fees,
+          currency: offer.currency,
+          totalQuantity: offer.totalQuantity,
+          remainingQuantity: offer.totalQuantity,
+          soldQuantity: 0,
+          holdQuantity: 0,
+          minPerOrder: offer.minPerOrder,
+          maxPerOrder: offer.maxPerOrder,
+          minAge: offer.minAge,
+          restrictedCards: offer.restrictedCards,
+          startDate: shift(offer.startDate) ?? newStart,
+          endDate: shift(offer.endDate) ?? newStart,
+          // Cancelar un evento apaga todas sus zonas; la fecha nueva nace con ellas encendidas.
+          isAvailable:
+            source.status === EventStatus.CANCELLED || imported ? true : offer.isAvailable,
+        },
+      });
+      offerIds.set(offer.id, copy.id);
+    }
+
+    for (const phase of source.salePhases) {
+      if (phase.status === SalePhaseStatus.CANCELLED) continue;
+      await tx.salePhase.create({
+        data: {
+          eventId: created.id,
+          name: phase.name,
+          kind: phase.kind,
+          code: phase.code,
+          startsAt: shift(phase.startsAt) ?? newStart,
+          endsAt: shift(phase.endsAt) ?? newStart,
+          status: SalePhaseStatus.SCHEDULED,
+          channels: phase.channels,
+          allocationPercent: phase.allocationPercent,
+          maxPerOrder: phase.maxPerOrder,
+          discountPercent: phase.discountPercent,
+          priority: phase.priority,
+          notes: phase.notes,
+        },
+      });
+    }
+
+    if (source.artists.length) {
+      await tx.eventArtist.createMany({
+        data: source.artists.map(({ artistId, role, sortOrder }) => ({
+          eventId: created.id,
+          artistId,
+          role,
+          sortOrder,
+        })),
+      });
+    }
+    for (const type of source.buyerTypes) {
+      const zones = type.offerIds.map((id) => offerIds.get(id)).filter((id): id is string => !!id);
+      // Vacío quiere decir «todas»: si sus zonas ya no existen, no se vuelve descuento general.
+      if (type.offerIds.length && !zones.length) continue;
+      await tx.eventBuyerType.create({
+        data: {
+          eventId: created.id,
+          name: type.name,
+          discountPercent: type.discountPercent,
+          offerIds: zones,
+          maxPerOrder: type.maxPerOrder,
+          requiresGeneral: type.requiresGeneral,
+          doorNote: type.doorNote,
+          isActive: type.isActive,
+          sortOrder: type.sortOrder,
+        },
+      });
+    }
+    return created;
   }
 
   /** Iguala totalCapacity a las butacas del mapa activo del recinto. */

@@ -24,12 +24,19 @@ export type CardEvent = {
   minPriceAllIn?: number;
   venue?: { name: string; city: string };
   offers?: OfferLite[];
+  /** Evento con varias fechas; `dateCount` lo pone `onePerEvent` al juntarlas. */
+  series?: { id: string; name?: string; dateCount?: number } | null;
+  dateCount?: number;
+  /** «Nueva fecha», «Última fecha»… */
+  dateMark?: string | null;
 };
 
 /** Tarjeta única de cartelera: póster 3:4, fecha en bloque, título a 2 líneas. */
 export function EventCard({ event, eager = false }: { event: CardEvent; eager?: boolean }) {
   const price = advertisedPrice(event);
   const status = eventStatusLabel(event.offers);
+  const dates = event.dateCount && event.dateCount > 1 ? event.dateCount : 0;
+  const badge = status.label || event.dateMark || '';
   // Las fotos de Unsplash se piden grandes: la tarjeta es vertical y recorta una portada horizontal.
   const img = sizedImage(event.image || event.bannerImage, 1600);
   const when = dateBlock(event.startsAt);
@@ -54,19 +61,20 @@ export function EventCard({ event, eager = false }: { event: CardEvent; eager?: 
           <span className={styles.cardDay}>{when.day}</span>
           <span className={styles.cardMonth}>{when.month}</span>
         </time>
-        {status.label ? (
+        {badge ? (
           <span
             className={styles.cardBadge}
             data-kind={status.kind || undefined}
             data-out={status.kind === 'soldout' || undefined}
           >
-            {status.label}
+            {badge}
           </span>
         ) : null}
       </span>
       <span className={styles.cardBody}>
         <span className={styles.cardTitle}>{event.title}</span>
         {place ? <span className={styles.cardMeta}>{place}</span> : null}
+        {dates ? <span className={styles.cardMeta}>{dates} fechas</span> : null}
         {status.kind !== 'soldout' && price > 0 ? (
           <span className={styles.cardPrice}>desde {priceLabel(price)}</span>
         ) : null}

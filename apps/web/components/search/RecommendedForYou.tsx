@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from '@/components/home/EventCard';
 import styles from './RecommendedForYou.module.scss';
 
@@ -50,6 +51,7 @@ export function RecommendedForYou() {
               image?: string | null;
               minPrice: number | string;
               venue?: { name: string; city: string };
+              series?: { id: string } | null;
             }>;
           } | null
         ) => {
@@ -58,7 +60,7 @@ export function RecommendedForYou() {
             ...e,
             startsAt: typeof e.startsAt === 'string' ? e.startsAt : String(e.startsAt),
           }));
-          setItems(list);
+          setItems(onePerEvent(list));
           setState(list.length ? 'ready' : 'empty');
         }
       )

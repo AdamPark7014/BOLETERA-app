@@ -7,6 +7,7 @@ import type { EventHit } from '@/components/EventDiscoveryPanel';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import styles from '../../hub.module.scss';
+import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from '@/components/home/EventCard';
 import homeStyles from '@/components/home/home.module.scss';
 import { TicketState } from '@boletera/ui';
@@ -29,7 +30,7 @@ type VenueDetail = {
   /** Horario de taquilla; vacío = solo venta en línea. */
   boxOfficeHours?: string | null;
   totalCapacity?: number;
-  events: EventHit[];
+  events: (EventHit & Pick<CardEvent, 'series' | 'dateCount' | 'dateMark'>)[];
 };
 
 export async function generateMetadata({
@@ -147,7 +148,7 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
           />
         ) : (
           <ul className={homeStyles.grid}>
-            {venue.events.map((e) => (
+            {onePerEvent(venue.events).map((e) => (
               <li key={e.id}>
                 <EventCard
                   event={{ ...e, venue: { name: venue.name, city: venue.city } } as CardEvent}

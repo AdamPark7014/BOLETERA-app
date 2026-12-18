@@ -7,6 +7,7 @@ import {
 import { EventArtistRole, EventStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
+import { FREE_CAST_KINDS, castKey } from '../../common/event-dates';
 
 type ArtistInput = {
   name?: string;
@@ -209,7 +210,7 @@ export class ArtistsService {
     list: { artistId: string; role?: string }[],
     actorId?: string
   ) {
-    await this.ownedEvent(eventId, orgId);
+    const event = await this.ownedEvent(eventId, orgId);
     if (!Array.isArray(list) || list.length > 30) {
       throw new BadRequestException('Manda de 0 a 30 artistas.');
     }
@@ -229,6 +230,7 @@ export class ArtistsService {
       role: readRole(x.role),
       sortOrder: i,
     }));
+    await this.assertSameCast(event, rows);
     await this.prisma.$transaction([
       this.prisma.eventArtist.deleteMany({ where: { eventId } }),
       ...(rows.length ? [this.prisma.eventArtist.createMany({ data: rows })] : []),
@@ -248,10 +250,35 @@ export class ArtistsService {
     this.requireOrg(orgId);
     const event = await this.prisma.event.findFirst({
       where: { id: eventId, organizationId: orgId },
-      select: { id: true },
+      select: { id: true, seriesId: true },
     });
     if (!event) throw new NotFoundException('Evento no encontrado');
     return event;
+  }
+
+  /**
+   * Las fechas de un mismo evento comparten estelares: «Lucero y Mijares» no es una fecha de
+   * «Mijares». Los abridores sí cambian por fecha, y en festivales y temporadas cada día va libre.
+   */
+  private async assertSameCast(
+    event: { id: string; seriesId: string | null },
+    rows: { artistId: string; role: EventArtistRole }[]
+  ) {
+    const wanted = castKey(rows);
+    if (!event.seriesId || !wanted) return;
+    const siblings = await this.prisma.event.findMany({
+      where: {
+        seriesId: event.seriesId,
+        id: { not: event.id },
+        series: { kind: { notIn: [...FREE_CAST_KINDS] } },
+      },
+      select: { artists: { select: { artistId: true, role: true } } },
+    });
+    if (siblings.some((s) => castKey(s.artists) && castKey(s.artists) !== wanted)) {
+      throw new ConflictException(
+        'Las otras fechas de este evento tienen otros estelares, y otro cartel cuenta como otro evento. Separa primero esta fecha.'
+      );
+    }
   }
 
   private async freeSlug(base: string): Promise<string> {

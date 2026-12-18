@@ -87,7 +87,10 @@ function SeriesBody() {
   }, [ready, load]);
 
   const filtered = useMemo(() => (rows ? filterSeries(rows, filters) : []), [rows, filters]);
-  const kpis = useMemo(() => seriesKpis(rows ?? []), [rows]);
+  const kpis = useMemo(
+    () => seriesKpis((rows ?? []).filter((r) => r.status !== 'ARCHIVED')),
+    [rows]
+  );
 
   if (session.status === 'anonymous') return <AnonymousView />;
   if (session.status === 'no-org') return <NoOrgView />;
@@ -95,8 +98,8 @@ function SeriesBody() {
 
   const tabs: { value: SeriesTab; label: string }[] = canWrite
     ? [
-        { value: 'catalogo', label: 'Catálogo' },
-        { value: 'crear-serie', label: 'Crear serie' },
+        { value: 'catalogo', label: 'Eventos' },
+        { value: 'crear-serie', label: 'Crear con calendario' },
         { value: 'crear-residencia', label: 'Crear residencia' },
       ]
     : [{ value: 'catalogo', label: 'Catálogo' }];
@@ -106,7 +109,7 @@ function SeriesBody() {
   return (
     <section>
       <header className={frame.sectionHead}>
-        <h1 className={frame.sectionTitle}>Series y residencias</h1>
+        <h1 className={frame.sectionTitle}>Varias fechas</h1>
         <p className={styles.links}>
           <Link href="/calendar" className={styles.inlineLink}>
             Calendario
@@ -183,14 +186,14 @@ function SeriesBody() {
             rows.length === 0 ? (
               <TicketState
                 kind="empty"
-                title="Aún no hay series"
+                title="Aún no hay eventos con varias fechas"
                 action={
                   canWrite ? (
                     <TicketButton
                       variant="primary"
                       onClick={() => setFilters({ tab: 'crear-serie' })}
                     >
-                      Crear serie
+                      Crear con calendario
                     </TicketButton>
                   ) : undefined
                 }
@@ -198,9 +201,9 @@ function SeriesBody() {
             ) : (
               <>
                 <div className={styles.figures}>
-                  <Param name="Programas">
+                  <Param name="Eventos">
                     <ParameterCard
-                      name="Programas"
+                      name="Eventos"
                       value={formatCount(kpis.total)}
                       valueStyle="tabular"
                       effect="Series y temporadas."
@@ -261,9 +264,9 @@ function SeriesBody() {
                     <SheetSelect
                       label="Estado"
                       value={filters.status}
-                      placeholder="Todos"
+                      placeholder="Sin archivar"
                       options={[
-                        { value: 'ALL', label: 'Todos' },
+                        { value: 'ALL', label: 'Sin archivar' },
                         ...(Object.keys(STATUS_LABELS) as EventSeriesStatus[]).map((status) => ({
                           value: status,
                           label: STATUS_LABELS[status],
@@ -276,8 +279,8 @@ function SeriesBody() {
 
                 <p className={frame.tertiary}>
                   {filtered.length === rows.length
-                    ? `${formatCount(filtered.length)} programas`
-                    : `${formatCount(filtered.length)} de ${formatCount(rows.length)} programas`}
+                    ? `${formatCount(filtered.length)} eventos`
+                    : `${formatCount(filtered.length)} de ${formatCount(rows.length)} eventos`}
                 </p>
 
                 {filtered.length === 0 ? (

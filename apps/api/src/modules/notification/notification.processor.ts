@@ -12,6 +12,7 @@ import {
   EventContext,
   OrderEmailContext,
   eventCancelledEmail,
+  eventRescheduledEmail,
   eventReminderEmail,
   fraudAlertEmail,
   orderConfirmationEmail,
@@ -86,6 +87,10 @@ export class NotificationProcessor {
         return this.broadcastEventCancelled(payload);
       case 'order.event_cancelled':
         return this.sendOrderEventCancelled(payload);
+      case 'event.rescheduled':
+        return this.broadcastEventRescheduled(payload);
+      case 'order.event_rescheduled':
+        return this.sendOrderEventRescheduled(payload);
       case 'resale.alert':
         return this.sendResaleAlert(payload);
       case 'payout.ready':
@@ -619,6 +624,67 @@ export class NotificationProcessor {
             event: ctx.event,
             totalAmount: order.totalAmount,
             currency: ctx.currency,
+            ticketCount: ctx.tickets.length,
+            reason: payload.reason ?? null,
+            accessUrl: ctx.accessUrl,
+            hasAccessToken: ctx.hasAccessToken,
+          })
+        )
+      );
+    });
+  }
+
+  /** Un job por orden, igual que la cancelación. */
+  private async broadcastEventRescheduled(
+    payload: Extract<NotificationJob, { type: 'event.rescheduled' }>
+  ) {
+    const orders = await this.prisma.order.findMany({
+      where: {
+        eventId: payload.eventId,
+        status: { in: [OrderStatus.COMPLETED, OrderStatus.PARTIALLY_REFUNDED] },
+      },
+      select: { id: true },
+    });
+    for (const order of orders) {
+      await this.queue.add(
+        'dispatch',
+        {
+          type: 'order.event_rescheduled',
+          orderId: order.id,
+          previousStartsAt: payload.previousStartsAt,
+          reason: payload.reason,
+        } satisfies NotificationJob,
+        {
+          attempts: 5,
+          backoff: { type: 'exponential', delay: 15_000 },
+          removeOnComplete: 200,
+          removeOnFail: false,
+        }
+      );
+    }
+    this.logger.warn(`Cambio de fecha ${payload.eventId}: ${orders.length} avisos encolados`);
+    return { notified: orders.length };
+  }
+
+  private async sendOrderEventRescheduled(
+    payload: Extract<NotificationJob, { type: 'order.event_rescheduled' }>
+  ) {
+    const order = await this.loadOrder(payload.orderId);
+    if (!order) return;
+
+    // La fecha va en la llave: si se mueve dos veces, se avisa dos veces.
+    const key = `event.rescheduled:${order.id}:${payload.previousStartsAt}`;
+    await this.sendOnce(key, async () => {
+      const accessToken = await this.mintAccessToken(order.id);
+      const ctx = this.orderContext(order, accessToken);
+      await this.mail.sendDocument(
+        order.buyerEmail,
+        renderEmailDocument(
+          eventRescheduledEmail({
+            publicId: order.publicId,
+            buyerName: order.buyerName,
+            event: ctx.event,
+            previousStartsAt: new Date(payload.previousStartsAt),
             ticketCount: ctx.tickets.length,
             reason: payload.reason ?? null,
             accessUrl: ctx.accessUrl,

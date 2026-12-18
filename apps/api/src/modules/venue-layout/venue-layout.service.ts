@@ -1276,9 +1276,10 @@ export class VenueLayoutService {
             endDate: event.startsAt,
             isAvailable: true,
           },
+          // El precio de una zona que ya existe es el que le puso el promotor a esta fecha: publicar
+          // (o volver a publicar) no lo regresa al precio por categoría del plano.
           update: {
             name: section.name,
-            basePrice: new Decimal(price),
             totalQuantity: qty,
             remainingQuantity: qty,
             isAvailable: true,

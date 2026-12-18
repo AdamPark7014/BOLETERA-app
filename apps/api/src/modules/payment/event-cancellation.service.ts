@@ -224,24 +224,41 @@ export class EventCancellationService {
       throw new BadRequestException('La nueva fecha debe ser futura');
     }
 
-    const orders = await this.affectedOrders(event.id);
+    if (!input.reason?.trim()) {
+      throw new BadRequestException('El motivo es obligatorio: lo lee el comprador');
+    }
 
+    const orders = await this.affectedOrders(event.id);
+    const current = await this.prisma.event.findUniqueOrThrow({
+      where: { id: event.id },
+      select: { endsAt: true, doorsAt: true, salesEndAt: true },
+    });
+    const deltaMs = input.newStartsAt.getTime() - event.startsAt.getTime();
+    const shift = (date: Date | null) => (date ? new Date(date.getTime() + deltaMs) : null);
+
+    // El estado no cambia: la cartelera, la taquilla y la venta solo leen SCHEDULED y LIVE, y con
+    // RESCHEDULED la fecha movida dejaba de venderse. Que se movió lo dice `rescheduledFrom`.
     await this.prisma.event.update({
       where: { id: event.id },
       data: {
-        status: EventStatus.RESCHEDULED,
         startsAt: input.newStartsAt,
-        cancellationReason: input.reason.trim(),
+        endsAt: shift(current.endsAt),
+        doorsAt: shift(current.doorsAt),
+        salesEndAt: shift(current.salesEndAt),
+        rescheduledFrom: event.startsAt,
+        scheduleNote: input.reason.trim(),
       },
     });
 
     await this.notifications
-      .enqueueEventCancelled(
-        event.id,
-        `${input.reason} — Nueva fecha: ${input.newStartsAt.toISOString()}. ` +
-          'Puedes conservar tu boleto para la nueva fecha o solicitar el reembolso completo.'
-      )
-      .catch(() => undefined);
+      .enqueueEventRescheduled(event.id, event.startsAt, input.reason.trim())
+      .catch((error: unknown) =>
+        this.logger.error(
+          `Evento ${event.id} reprogramado pero sin aviso a compradores: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        )
+      );
 
     await this.prisma.auditEvent.create({
       data: {

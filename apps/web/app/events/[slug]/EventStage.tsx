@@ -1,7 +1,7 @@
 'use client';
 
 import { venuePlace } from '@/lib/venue-place';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { StageArt, formatTime } from '@boletera/ui';
@@ -76,6 +76,7 @@ export function EventStage({
   supportWhatsapp,
   boxOfficeHours,
   artists = [],
+  dateSwitcher = null,
 }: {
   eventId: string;
   slug: string;
@@ -111,6 +112,8 @@ export function EventStage({
   supportWhatsapp?: string | null;
   boxOfficeHours?: string | null;
   artists?: StageArtist[];
+  /** Otras fechas del mismo evento, entre la portada y la ficha. */
+  dateSwitcher?: ReactNode;
 }) {
   const orderedOffers = sortOffersForDisplay(offers);
   const tones = offerTones(orderedOffers);
@@ -305,6 +308,8 @@ export function EventStage({
           </div>
         ) : null}
       </section>
+
+      {dateSwitcher}
 
       <div className={`${styles.fichaMain}${canBuy ? ` ${ficha.fichaWithDock}` : ''}`}>
         {!hasOffer || stock.soldOut ? (

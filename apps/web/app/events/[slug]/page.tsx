@@ -4,8 +4,10 @@ import { notFound } from 'next/navigation';
 import { formatDateLong } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
 import { AffiliateRefCapture } from '@/components/AffiliateRefCapture';
+import { DateSwitcher } from './DateSwitcher';
 import { EventStage } from './EventStage';
 import { api } from '@/lib/api';
+import type { EventDateOption } from '@/lib/event-dates';
 import { buildEventJsonLd, localPosterFallback } from '@/lib/seo/event-jsonld';
 import { absUrlWithOrigin, getSiteOrigin } from '@/lib/site-url';
 import { fetchTenantCurrent } from '@/lib/tenant';
@@ -54,6 +56,8 @@ type EventDetail = {
     /** Precio final por tipo de comprador en esta zona. */
     buyerTypePrices?: { buyerTypeId: string; name: string; allInPrice: number }[];
   }[];
+  /** Todas las fechas próximas del mismo evento; vacío si es una sola. */
+  dates?: EventDateOption[];
   /** Quién se presenta, en el orden del cartel. */
   artists?: { name: string; slug: string; role: 'HEADLINER' | 'SUPPORT' }[];
   venue?: {
@@ -213,6 +217,7 @@ export default async function EventPage({
           supportWhatsapp={event.supportWhatsapp ?? null}
           boxOfficeHours={event.venue?.boxOfficeHours ?? null}
           artists={event.artists ?? []}
+          dateSwitcher={<DateSwitcher dates={event.dates ?? []} currentId={event.id} />}
         />
       </main>
     </>

@@ -1,5 +1,7 @@
 # RELEVO
 
+> 17-12 23:40 · claude-code · un evento con muchas fechas: ver `BITACORA.md` (modelo, rutas y pendientes de iOS).
+>
 > 17-12 22:50 · claude-code · historial de Palco4 y planos guardados: ver `BITACORA.md` (motor, datos, endpoints y pendientes).
 
 - **Último turno:** claude-code

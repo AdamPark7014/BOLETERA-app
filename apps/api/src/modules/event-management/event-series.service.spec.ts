@@ -15,6 +15,7 @@ function makePrisma() {
     event: { findMany: jest.fn(), create: jest.fn() },
     venueBlackout: { findMany: jest.fn() },
     offer: { create: jest.fn() },
+    ticket: { groupBy: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn(),
   };
 }
@@ -120,10 +121,26 @@ describe('EventSeriesService.getSeries', () => {
           salesEndAt: null,
           totalCapacity: 100,
           salePhases: [],
+          metadata: { dateMark: 'ULTIMA', visibility: 'hidden' },
+          rescheduledFrom: null,
+          venue: { id: 'v2', name: 'Arena', city: 'Puebla' },
+          seatMap: null,
+          artists: [],
+          offers: [
+            {
+              id: 'o1',
+              name: 'VIP',
+              basePrice: '900.00',
+              totalQuantity: 50,
+              remainingQuantity: 48,
+              isAvailable: true,
+            },
+          ],
           _count: { tickets: 3, orders: 2 },
         },
       ],
     });
+    prisma.ticket.groupBy.mockResolvedValue([{ eventId: 'e1', _count: 2 }]);
 
     const detail = await service.getSeries('org-a', 's1', NOW);
     expect(detail.recurrence).toBeNull();
@@ -131,7 +148,11 @@ describe('EventSeriesService.getSeries', () => {
     expect(detail.events[0]).toMatchObject({
       localDate: '2026-12-04',
       sale: { state: 'ON_SALE', canPurchase: true },
-      counts: { tickets: 3, orders: 2 },
+      counts: { tickets: 3, orders: 2, sold: 2 },
+      venue: { name: 'Arena' },
+      mark: 'ULTIMA',
+      hidden: true,
+      zones: [{ id: 'o1', basePrice: 900, remaining: 48 }],
     });
   });
 });

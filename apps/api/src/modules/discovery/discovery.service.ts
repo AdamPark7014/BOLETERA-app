@@ -7,9 +7,15 @@ import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { CATALOG_TTL_SECONDS, ReadCacheService } from '../../common/read-cache.service';
 import { createHash } from 'node:crypto';
 import { publicEventPolicies, publicVenue } from './public-event';
+import { EVENT_DATE_MARKS, eventDateMark } from '../../common/event-dates';
 import { buyerTypeAllInPrice, buyerTypeAppliesTo } from '../../common/buyer-types';
 
 const CATEGORIES = new Set(Object.values(EventCategory));
+
+function markLabel(metadata: unknown): string | null {
+  const mark = eventDateMark(metadata);
+  return mark ? EVENT_DATE_MARKS[mark] : null;
+}
 
 type ListParams = {
   orgId?: string;
@@ -120,6 +126,7 @@ export class DiscoveryService {
       orderBy: { startsAt: 'asc' },
       include: {
         venue: { select: { name: true, city: true, slug: true } },
+        series: { select: { id: true, name: true } },
         organization: { select: { name: true, slug: true, settings: true } },
         offers: {
           where: { isAvailable: true },
@@ -143,6 +150,8 @@ export class DiscoveryService {
         })
         .slice(0, take);
     }
+
+    const datesBySeries = await this.upcomingDates(events.map((e) => e.seriesId));
 
     return Promise.all(
       events.map(async (e) => {
@@ -172,6 +181,9 @@ export class DiscoveryService {
           maxPrice: e.maxPrice != null ? Number(e.maxPrice) : null,
           venue: e.venue,
           organization: { name: e.organization.name, slug: e.organization.slug },
+          /** Evento con varias fechas: la cartelera lo muestra una sola vez. */
+          series: e.series ? { ...e.series, dateCount: datesBySeries.get(e.series.id) ?? 1 } : null,
+          dateMark: markLabel(e.metadata),
           offerCount: e.offers.length,
           offers: e.offers.map((o) => ({
             id: o.id,
@@ -187,6 +199,53 @@ export class DiscoveryService {
         };
       })
     );
+  }
+
+  /** Cuántas fechas públicas próximas tiene cada evento con fechas. */
+  private async upcomingDates(seriesIds: (string | null | undefined)[]) {
+    const ids = [...new Set(seriesIds.filter((id): id is string => !!id))];
+    if (!ids.length) return new Map<string, number>();
+    const rows = await this.prisma.event.groupBy({
+      by: ['seriesId'],
+      where: { seriesId: { in: ids }, ...this.upcomingPublic() },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.seriesId as string, row._count._all]));
+  }
+
+  private upcomingPublic(): Prisma.EventWhereInput {
+    return {
+      AND: [
+        publicCatalogEventWhere(),
+        { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] } },
+        { startsAt: { gte: new Date() } },
+      ],
+    };
+  }
+
+  /** Las demás fechas próximas del mismo evento, para escoger en la ficha. */
+  private async siblingDates(seriesId: string | null, orgId: string) {
+    if (!seriesId) return [];
+    const rows = await this.prisma.event.findMany({
+      where: { seriesId, organizationId: orgId, ...this.upcomingPublic() },
+      orderBy: { startsAt: 'asc' },
+      take: 100,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        startsAt: true,
+        timezone: true,
+        metadata: true,
+        venue: { select: { name: true, city: true } },
+        offers: { where: { isAvailable: true }, select: { remainingQuantity: true } },
+      },
+    });
+    return rows.map(({ metadata, offers, ...row }) => ({
+      ...row,
+      mark: markLabel(metadata),
+      soldOut: offers.length > 0 && offers.every((o) => o.remainingQuantity <= 0),
+    }));
   }
 
   async getBySlug(slug: string, orgId: string) {
@@ -248,6 +307,8 @@ export class DiscoveryService {
       | null
       | undefined;
 
+    const dates = await this.siblingDates(event.seriesId, orgId);
+
     // Campo por campo: ver `public-event.ts` sobre lo que se filtraba antes.
     return {
       id: event.id,
@@ -288,6 +349,9 @@ export class DiscoveryService {
       seatMap: event.seatMap,
       minPriceAllIn: allInPrice(cheapest, rates),
       minPriceBreakdown: priceBreakdown(cheapest, rates),
+      dateMark: markLabel(event.metadata),
+      /** Todas las fechas próximas de este evento, incluida esta; vacío si es fecha única. */
+      dates: dates.length > 1 || dates.some((d) => d.id !== event.id) ? dates : [],
       /** Quién se presenta, en el orden del cartel. */
       artists: event.artists.map((a) => ({ ...a.artist, role: a.role })),
       /** Tipos de comprador activos (Niño, INAPAM…). `offerIds` vacío = todas las zonas. */

@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SearchBox, SEARCH_EXAMPLES } from '@/components/search/SearchBox';
 import { RecommendedForYou } from '@/components/search/RecommendedForYou';
+import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from '@/components/home/EventCard';
 import styles from './buscar.module.scss';
 
@@ -73,9 +74,10 @@ function BuscarInner() {
         venue: h.venue,
         score: h.score,
         available: h.available,
+        series: h.series,
       });
-      setResults((data.results || []).map(mapHit));
-      setAlternatives((data.alternatives || []).map(mapHit));
+      setResults(onePerEvent((data.results || []).map(mapHit)));
+      setAlternatives(onePerEvent((data.alternatives || []).map(mapHit)));
       const has = (data.results || []).length > 0 || (data.alternatives || []).length > 0;
       setState(has ? 'ready' : 'empty');
     } catch {

@@ -71,6 +71,8 @@ function makePrisma() {
         notes: null,
       },
     ],
+    artists: [{ eventId: 'ev1', artistId: 'a1', role: 'HEADLINER', sortOrder: 0 }],
+    buyerTypes: [] as unknown[],
     venue: { id: 'v1', name: 'Foro' },
   };
 
@@ -106,6 +108,7 @@ function makePrisma() {
         },
         offer: { create: jest.fn().mockResolvedValue({}) },
         salePhase: { create: jest.fn().mockResolvedValue({}) },
+        eventArtist: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
       };
       return fn(tx);
     }),
@@ -115,6 +118,35 @@ function makePrisma() {
 }
 
 describe('EventManagementService.updateEvent / duplicateEvent', () => {
+  it('repetir un evento del historial importado no arrastra su cierre ni sus zonas apagadas', async () => {
+    const { prisma, event } = makePrisma();
+    prisma.event.findFirst.mockResolvedValue({
+      ...event,
+      status: EventStatus.COMPLETED,
+      metadata: { visibility: 'hidden', posterAspect: '3/4', historial: { vendidos: 80 } },
+      offers: [{ ...event.offers[0], id: 'o1', isAvailable: false, soldQuantity: 80 }],
+    });
+    const tx = {
+      event: { create: jest.fn().mockResolvedValue({ id: 'ev2' }) },
+      offer: { create: jest.fn().mockResolvedValue({ id: 'o2' }) },
+      salePhase: { create: jest.fn() },
+      eventArtist: { createMany: jest.fn() },
+    };
+    const service = new EventManagementService(prisma as never, {} as never, {} as never);
+    await service.cloneEvent(tx as never, 'org1', 'ev1', {
+      startsAt: new Date('2099-01-01T02:00:00.000Z'),
+      title: 'Concierto',
+    });
+    const meta = tx.event.create.mock.calls[0][0].data.metadata;
+    expect(meta).not.toHaveProperty('historial');
+    expect(meta).not.toHaveProperty('visibility');
+    expect(meta.posterAspect).toBe('3/4');
+    expect(tx.offer.create.mock.calls[0][0].data).toMatchObject({
+      isAvailable: true,
+      soldQuantity: 0,
+    });
+  });
+
   it('updateEvent exige organización y evento', async () => {
     const { prisma } = makePrisma();
     prisma.event.findFirst.mockResolvedValue(null);

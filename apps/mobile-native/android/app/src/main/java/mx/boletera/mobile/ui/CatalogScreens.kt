@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +52,7 @@ import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ApiException
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.EstadoAsiento
+import mx.boletera.mobile.data.FechaEvento
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.HoldResult
 import mx.boletera.mobile.data.OfferCard
@@ -121,6 +124,8 @@ fun EventDetailScreen(
     onPuntosVenta: () -> Unit = {},
     /** Abre la página del artista (slug). */
     onArtista: (slug: String) -> Unit = {},
+    /** Otra fecha del mismo evento (slug). */
+    onFecha: (slug: String) -> Unit = {},
     /** Reventa oficial, solo de este evento. */
     onReventa: () -> Unit = {},
     /** El corazón del cartel: guardado en este teléfono. */
@@ -226,6 +231,7 @@ fun EventDetailScreen(
             hayPuntosVenta = hayPuntosVenta,
             onPuntosVenta = onPuntosVenta,
             onArtista = onArtista,
+            onFecha = onFecha,
         )
     }
 
@@ -485,9 +491,11 @@ private fun FichaInformacion(
     hayPuntosVenta: Boolean,
     onPuntosVenta: () -> Unit,
     onArtista: (String) -> Unit,
+    onFecha: (String) -> Unit,
 ) {
     val ctx = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(Esp.Mini / 2)) {
+        if (event.fechas.size > 1) EligeFecha(event.fechas, event.id, onFecha)
         val cuando = diaYHora(event.startsAt)
         if (cuando.isNotEmpty()) {
             FilaInfo(
@@ -541,6 +549,49 @@ private fun FichaInformacion(
                 modifier = Modifier.heightIn(min = Alto.Toque),
                 contentPadding = PaddingValues(horizontal = 0.dp),
             ) { Text("Dudas por WhatsApp", color = Marca.DoradoSuave, style = Tipo.Cuerpo) }
+        }
+    }
+}
+
+/** «Elige tu fecha»: se desliza de lado; la que se está viendo va con contorno dorado y no se toca. */
+@Composable
+private fun EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (String) -> Unit) {
+    Column(Modifier.padding(bottom = Esp.S)) {
+        Text(
+            "Elige tu fecha",
+            color = Marca.Tinta,
+            style = Tipo.Cuerpo.seminegrita(),
+            modifier = Modifier.padding(vertical = Esp.Mini).semantics { heading() },
+        )
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(Esp.S),
+        ) {
+            fechas.forEach { f ->
+                val actual = f.id == actualId
+                Surface(
+                    onClick = { if (!actual) onFecha(f.slug) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = Marca.Carbon,
+                    border = BorderStroke(if (actual) 2.dp else 1.dp, if (actual) Marca.Dorado else Marca.Borde),
+                    modifier = Modifier.widthIn(min = 160.dp, max = 260.dp).fillMaxHeight().heightIn(min = Alto.Toque)
+                        .semantics { selected = actual },
+                ) {
+                    Column(Modifier.padding(horizontal = Esp.M, vertical = Esp.S)) {
+                        Text(
+                            diaYHora(f.inicio),
+                            color = if (f.agotada) Marca.TintaSuave else Marca.Tinta,
+                            style = Tipo.Cuerpo.seminegrita().tnum(),
+                        )
+                        val lugar = listOfNotNull(f.recinto, f.ciudad).joinToString(", ")
+                        if (lugar.isNotEmpty()) Text(lugar, color = Marca.TintaSuave, style = Tipo.Secundario)
+                        val nota = if (f.agotada) "Agotado" else f.marca
+                        if (nota != null) {
+                            Text(nota, color = if (f.agotada) Marca.TintaSuave else Marca.DoradoSuave, style = Tipo.Secundario.seminegrita())
+                        }
+                    }
+                }
+            }
         }
     }
 }

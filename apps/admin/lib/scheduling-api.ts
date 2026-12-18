@@ -147,8 +147,45 @@ export type SeriesDetail = {
     localDate: string;
     totalCapacity: number;
     sale: { state: SaleState; canPurchase: boolean; nextChangeAt?: string };
-    counts: { tickets: number; orders: number };
+    counts: { tickets: number; orders: number; sold: number };
+    timezone: string;
+    salesStartAt: string | null;
+    salesEndAt: string | null;
+    rescheduledFrom: string | null;
+    venue: { id: string; name: string; city: string };
+    hasSeatMap: boolean;
+    mark: EventDateMark | null;
+    hidden: boolean;
+    artists: { id: string; name: string; role: 'HEADLINER' | 'SUPPORT' }[];
+    zones: { id: string; name: string; basePrice: number; total: number; remaining: number }[];
   }[];
+};
+
+/** Una fecha dentro de un evento con varias. */
+export type SeriesDate = SeriesDetail['events'][number];
+export type EventDateMark = 'NUEVA' | 'ULTIMA' | 'ESPECIAL';
+
+export type DatePatch = {
+  title?: string;
+  /** Hora de pared del recinto: AAAA-MM-DDTHH:mm. */
+  startLocal?: string;
+  doorsLocal?: string | null;
+  salesStartLocal?: string | null;
+  salesEndLocal?: string | null;
+  venueId?: string;
+  zones?: { offerId: string; basePrice: number }[];
+  mark?: EventDateMark | null;
+  hidden?: boolean;
+  force?: boolean;
+};
+
+export type DateCandidate = {
+  id: string;
+  title: string;
+  startsAt: string;
+  timezone: string;
+  status: string;
+  venue: { id: string; name: string };
 };
 
 export type CalendarEvent = {
@@ -279,6 +316,64 @@ export function extendSeries(
   body: { count?: number; untilLocal?: string; publish?: boolean; force?: boolean }
 ) {
   return http<{ added: number; series: SeriesDetail }>(`${BASE}/series/${seriesId}/extend`, {
+    method: 'POST',
+    body,
+  });
+}
+
+/** Convierte un evento suelto en uno con fechas; si ya lo era, regresa el mismo. */
+export function datesFromEvent(eventId: string) {
+  return http<{ seriesId: string; created: boolean }>(`${BASE}/series/from-event`, {
+    method: 'POST',
+    body: { eventId },
+  });
+}
+
+export function addSeriesDates(
+  seriesId: string,
+  body: {
+    sourceEventId?: string;
+    dates: { startLocal: string; venueId?: string }[];
+    force?: boolean;
+  }
+) {
+  return http<{ added: number; eventIds: string[]; series: SeriesDetail }>(
+    `${BASE}/series/${seriesId}/dates`,
+    { method: 'POST', body }
+  );
+}
+
+export function updateSeriesDate(seriesId: string, eventId: string, body: DatePatch) {
+  return http<SeriesDetail>(`${BASE}/series/${seriesId}/dates/${eventId}`, {
+    method: 'PATCH',
+    body,
+  });
+}
+
+export function removeSeriesDate(seriesId: string, eventId: string) {
+  return http<SeriesDetail>(`${BASE}/series/${seriesId}/dates/${eventId}`, { method: 'DELETE' });
+}
+
+export function detachSeriesDate(seriesId: string, eventId: string) {
+  return http<SeriesDetail>(`${BASE}/series/${seriesId}/dates/${eventId}/detach`, {
+    method: 'POST',
+  });
+}
+
+export function listDateCandidates(seriesId: string) {
+  return http<DateCandidate[]>(`${BASE}/series/${seriesId}/candidates`);
+}
+
+export function attachSeriesDates(seriesId: string, eventIds: string[]) {
+  return http<SeriesDetail>(`${BASE}/series/${seriesId}/attach`, {
+    method: 'POST',
+    body: { eventIds },
+  });
+}
+
+/** Mueve una fecha que ya tiene compras: avisa por correo a cada comprador. */
+export function rescheduleSoldDate(eventId: string, body: { newStartsAt: string; reason: string }) {
+  return http<{ ordersNotified: number }>(`/payments/events/${eventId}/reschedule`, {
     method: 'POST',
     body,
   });

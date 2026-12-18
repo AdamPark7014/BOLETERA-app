@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { TicketState } from '@boletera/ui';
 import { CATEGORY_LABEL, availability } from '@/lib/event-display';
+import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from './EventCard';
 import styles from './home.module.scss';
 
@@ -71,13 +72,16 @@ export function HomeRails({ events, failed = false }: { events: CardEvent[]; fai
     setNow(new Date());
   }, []);
 
-  const week = useMemo(() => (now ? withinWeek(events, now) : events.slice(0, 12)), [events, now]);
-  const last = useMemo(() => scarceEvents(events), [events]);
-  const near = useMemo(() => nearYou(events), [events]);
+  const week = useMemo(
+    () => onePerEvent(now ? withinWeek(events, now) : events).slice(0, 12),
+    [events, now]
+  );
+  const last = useMemo(() => onePerEvent(scarceEvents(events)), [events]);
+  const near = useMemo(() => nearYou(onePerEvent(events)), [events]);
 
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const e of events) {
+    for (const e of onePerEvent(events)) {
       const key = e.category || 'OTHER';
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }

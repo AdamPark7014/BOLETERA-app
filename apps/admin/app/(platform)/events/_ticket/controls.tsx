@@ -248,6 +248,7 @@ export function SheetSelect({
         className={styles.trigger}
         aria-expanded={open}
         aria-haspopup="listbox"
+        aria-label={`${label}: ${current?.label ?? placeholder}`}
         onClick={() => setOpen((next) => !next)}
       >
         {current?.label ?? placeholder}

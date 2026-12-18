@@ -36,8 +36,25 @@ internal fun parseCatalogEvent(o: JSONObject): CatalogEvent {
         allowResale = o.optBoolean("allowResale", true),
         venueLat = venue?.optDoubleOrNull("latitude"),
         venueLng = venue?.optDoubleOrNull("longitude"),
+        fechas = parseFechas(o.optJSONArray("dates")),
     )
 }
+
+internal fun parseFechas(arr: org.json.JSONArray?): List<FechaEvento> =
+    if (arr == null) emptyList()
+    else (0 until arr.length()).map { i ->
+        val f = arr.getJSONObject(i)
+        val recinto = f.optJSONObject("venue")
+        FechaEvento(
+            id = f.getString("id"),
+            slug = f.optString("slug", f.getString("id")),
+            inicio = f.optStringOrNull("startsAt"),
+            recinto = recinto?.optStringOrNull("name"),
+            ciudad = recinto?.optStringOrNull("city"),
+            marca = f.optStringOrNull("mark"),
+            agotada = f.optBoolean("soldOut", false),
+        )
+    }
 
 /** Número o null: un `null` de JSON no se vuelve 0 ni NaN. */
 internal fun JSONObject.optDoubleOrNull(key: String): Double? {

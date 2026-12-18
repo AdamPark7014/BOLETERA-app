@@ -79,11 +79,9 @@ export const SECTIONS: IndexSection[] = [
       },
       {
         id: 'series',
-        label: 'Series y residencias',
+        label: 'Varias fechas',
         href: '/events/series',
         caps: ['events.view'],
-        hidden: true,
-        parent: 'lista',
       },
       { id: 'artistas', label: 'Artistas', href: '/artistas', caps: ['artists.view'] },
       {

@@ -23,6 +23,8 @@ export type SmartSearchHit = {
   image: string | null;
   minPrice: number;
   venue?: { name: string; city: string } | null;
+  /** Evento con varias fechas: quien muestra los resultados las junta. */
+  series?: { id: string } | null;
   score: number;
   available: boolean;
 };
@@ -190,6 +192,7 @@ export class SmartSearchService {
         minPrice: true,
         description: true,
         venue: { select: { name: true, city: true } },
+        series: { select: { id: true } },
         _count: { select: { orders: true, tickets: true } },
         offers: { where: { isAvailable: true }, select: { remainingQuantity: true }, take: 8 },
       },
@@ -224,6 +227,7 @@ export class SmartSearchService {
         image: e.image,
         minPrice: Number(e.minPrice),
         venue: e.venue,
+        series: e.series,
         score: Math.round(score * 10) / 10,
         available,
       };
@@ -260,6 +264,7 @@ export class SmartSearchService {
           image: true,
           minPrice: true,
           venue: { select: { name: true, city: true } },
+          series: { select: { id: true } },
         },
       });
       alternatives = alt.map((e) => ({
@@ -272,6 +277,7 @@ export class SmartSearchService {
         image: e.image,
         minPrice: Number(e.minPrice),
         venue: e.venue,
+        series: e.series,
         score: 0,
         available: true,
       }));
@@ -325,6 +331,7 @@ export class SmartSearchService {
           image: true,
           minPrice: true,
           venue: { select: { name: true, city: true } },
+          series: { select: { id: true } },
         },
       });
       return { items: trending, reason: 'cartelera' as const };
@@ -366,6 +373,7 @@ export class SmartSearchService {
         image: true,
         minPrice: true,
         venue: { select: { name: true, city: true } },
+        series: { select: { id: true } },
       },
     });
 

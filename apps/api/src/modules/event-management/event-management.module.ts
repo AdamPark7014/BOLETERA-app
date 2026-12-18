@@ -5,6 +5,7 @@ import { EventManagementService } from './event-management.service';
 import { EventManagementController } from './event-management.controller';
 import { EventSeriesController } from './event-series.controller';
 import { EventSeriesService } from './event-series.service';
+import { EventDatesService } from './event-dates.service';
 import { SaleWindowService } from './sale-window.service';
 import { SalePhaseQuotaService } from './sale-phase-quota.service';
 import { ProfecoDisclosureService } from './profeco-disclosure.service';
@@ -31,6 +32,7 @@ import { ArtistsController } from './artists.controller';
   providers: [
     EventManagementService,
     EventSeriesService,
+    EventDatesService,
     SaleWindowService,
     SalePhaseQuotaService,
     ProfecoDisclosureService,
@@ -43,6 +45,7 @@ import { ArtistsController } from './artists.controller';
   // `SalePhaseQuotaService` fuera del módulo.
   exports: [
     EventManagementService,
+    EventDatesService,
     SaleWindowService,
     ProfecoDisclosureService,
     EventPublishValidationModule,

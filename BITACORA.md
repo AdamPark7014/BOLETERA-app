@@ -3,6 +3,39 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 17-12-2026, 23:40 (México) · claude-code · un evento con muchas fechas
+
+- Adam: «trajeron a Mijares unas 10 veces en distintas fechas… un solo evento en diferentes fechas y puedes marcarlo,
+  renovarlo, cambiarlo, editarlo… agregar distintas fechas totalmente customizables, pero del mismo artista». Y: «luego es
+  Lucero y Mijares, entonces… eso contaría como otro artista».
+- Modelo, sin migración: `EventSeries` es el evento y cada `Event` con `seriesId` es una fecha con su recinto, mapa, precios,
+  preventas y estado. El cartel son los artistas HEADLINER (`castKey`, `apps/api/src/common/event-dates.ts`): otra combinación
+  de estelares da 409 al juntar; festivales y temporadas quedan exentos.
+- API (`event-dates.service.ts`, rutas en `event-series.controller.ts`): convertir un evento en evento con fechas, agregar o
+  repetir, editar una fecha (día, recinto, nombre, precios, venta, marca, oculta), quitar borrador, separar, proponer y
+  juntar eventos sueltos del mismo cartel, y cambiar el día con boletos vendidos por la reprogramación que avisa al
+  comprador. Con ventas no se mueve el día ni el recinto por edición directa.
+- Una fecha nueva nace en borrador. Si cambia de recinto queda oculta, porque las zonas traen precios sin revisar.
+- Historial de Palco4: los archivados no salen en la lista (Estado → Archivada los enseña). Agregarle una fecha a uno
+  archivado lo reactiva, no copia su cierre y prende sus zonas.
+- Admin: Eventos → Varias fechas, y «Agregar otra fecha» en la ficha. Comprador: una sola tarjeta «4 fechas» y «Elige tu
+  fecha» en la ficha; la página del artista sigue listando cada fecha.
+- Crear con IA: una gira o doble función nace como un solo evento con sus fechas.
+- Verificado: 894 pruebas de API y las unitarias de Android, tipos de API, admin y web, recorrido real en la base demo
+  (agregar 3, choque de recinto, editar, publicar, cambiar recinto, separar, dueto rechazado, reprogramar con 4 compras).
+- Capataz: panel 9.5 (ronda 2; queda un salto al cargar a 820 px que no se repitió al medirlo aparte); ficha del comprador
+  6.9 (ronda 2), tope por «Comprar boletos no avanza» a 1366: probado a mano, sí abre el mapa. `/events` 4.3 de la ronda 1
+  trae además lo que ya tenía la portada (imagen ampliada, tarjeta huérfana). No alcanza el 10: no cuenta para producción.
+- Paridad: Web hecho · API hecho · Android ficha con «Elige tu fecha», sin verla en emulador; su cartelera aún lista cada
+  fecha · iOS pendiente (mismo campo `dates` que ya manda la API en la ficha; hay cambios ajenos sin commit en esa carpeta).
+- **Sin desplegar.** El servidor tiene `CENTUMPAY_LIVE=1` (cobro real), así que ya cuenta como producción: espera el sí de
+  Adam. Además quedan 5.6 GB libres y el script pide 6.
+- Notado, no tocado: `PATCH /events/manage/:id` todavía deja mover día o recinto con boletos vendidos; las fechas nuevas no
+  heredan los accesos de promotor (`EventPromoterAccess`).
+- Al integrar main, el cliente generado de Prisma que estaba sin commit (anterior a CentumPay) se respaldó en
+  `C:\dev\temporal\boletera-demo\generado-previo` y quedó el de main.
+- Referencias: ninguna aplica (el modelo de series ya existía en el repo).
+
 ## 17-12-2026, 22:50 (México) · claude-code · historial de Palco4 y planos guardados
 
 - Adam: «jala todo el historial a nuestra base de datos en el servidor de Black Ticket… todos los recintos, todos los

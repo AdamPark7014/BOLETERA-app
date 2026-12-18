@@ -10,6 +10,10 @@
 
 .inlineLink,
 .inlineLink:visited {
+  // 44 px para el dedo.
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--text);
   text-decoration: underline;
   text-decoration-color: var(--line-strong);

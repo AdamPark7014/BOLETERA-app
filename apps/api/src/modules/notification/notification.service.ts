@@ -43,6 +43,14 @@ export type NotificationJob =
   | { type: 'event.cancelled'; eventId: string; reason?: string }
   /** Aviso de cancelación para una orden concreta (lo genera el anterior). */
   | { type: 'order.event_cancelled'; orderId: string; reason?: string }
+  /** Difusión de un cambio de fecha; `previousStartsAt` es la fecha que tenía (ISO). */
+  | { type: 'event.rescheduled'; eventId: string; previousStartsAt: string; reason?: string }
+  | {
+      type: 'order.event_rescheduled';
+      orderId: string;
+      previousStartsAt: string;
+      reason?: string;
+    }
   | { type: 'resale.alert'; listingId: string; buyerEmail: string; eventTitle: string }
   | {
       type: 'payout.ready';
@@ -98,6 +106,7 @@ const OUTBOX_KINDS: ReadonlySet<NotificationJob['type']> = new Set([
   'payment.received',
   'refund.notification',
   'event.cancelled',
+  'event.rescheduled',
   'payout.ready',
   'event.reminder',
 ]);
@@ -108,6 +117,7 @@ export function jobOptionsFor(type: NotificationJob['type']): JobOptions {
     case 'ticket.pdf':
       return jobOptions({ delay: 5000 });
     case 'event.cancelled':
+    case 'event.rescheduled':
       return jobOptions({ attempts: 3 });
     case 'event.reminder':
       return jobOptions({ attempts: 3 });
@@ -290,6 +300,17 @@ export class NotificationService implements OnModuleInit {
   async enqueueEventCancelled(eventId: string, reason?: string) {
     await this.add({ type: 'event.cancelled', eventId, reason });
     this.logger.warn(`Queued cancellation broadcast for event ${eventId}`);
+  }
+
+  /** Cambio de fecha: el boleto sigue valiendo. No es una cancelación y no lleva su correo. */
+  async enqueueEventRescheduled(eventId: string, previousStartsAt: Date, reason?: string) {
+    await this.add({
+      type: 'event.rescheduled',
+      eventId,
+      previousStartsAt: previousStartsAt.toISOString(),
+      reason,
+    });
+    this.logger.warn(`Queued reschedule broadcast for event ${eventId}`);
   }
 
   // ==================== RESALE NOTIFICATIONS ====================

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { TicketState } from '@boletera/ui';
 import { advertisedPrice, localDay } from '@/lib/event-display';
+import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from './EventCard';
 import styles from './home.module.scss';
 
@@ -48,7 +49,7 @@ export function EventGrid({
     setNow(new Date());
   }, []);
 
-  const list = useMemo(() => {
+  const matching = useMemo(() => {
     if (filter === 'all' || !now) return events;
     if (filter === 'cheap') {
       return events.filter((e) => {
@@ -63,6 +64,8 @@ export function EventGrid({
     const keys = weekendKeys(now);
     return events.filter((e) => keys.has(localDay(new Date(e.startsAt)).key));
   }, [events, filter, now]);
+  // Después de filtrar: si la de este fin de semana es la tercera fecha, esa es la que se enseña.
+  const list = useMemo(() => onePerEvent(matching), [matching]);
 
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
 
