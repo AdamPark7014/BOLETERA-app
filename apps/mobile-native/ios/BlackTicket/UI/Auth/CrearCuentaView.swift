@@ -3,8 +3,10 @@ import SwiftUI
 /// Crear cuenta en dos pasos, como las boleteras grandes: primero quién eres y cómo te contactamos (correo y
 /// celular), luego contraseña y aceptar términos. Sin cuenta no hay acceso.
 ///
-/// Errores por campo: aparecen al salir del campo o al tocar «Continuar» / «Crear cuenta». El botón nunca se apaga.
-/// El celular se escribe en bloques 3-3-4. Los términos y el aviso de privacidad son enlaces dentro de la casilla.
+/// Errores por campo: aparecen al salir del campo o al tocar «Continuar» / «Crear cuenta» (el de la contraseña, solo al
+/// intentar crear la cuenta: antes la regla «8 caracteres o más» ya lo dice). Al fallar, el foco va al primer campo con error y
+/// el marco lo desplaza a la vista. El botón nunca se apaga. El celular se escribe en bloques 3-3-4. Los términos y el aviso de
+/// privacidad son enlaces dentro de la casilla.
 @MainActor
 struct CrearCuentaView: View {
     @Environment(SessionStore.self) private var sesion
@@ -20,7 +22,6 @@ struct CrearCuentaView: View {
     @State private var tocoApellido = false
     @State private var tocoCorreo = false
     @State private var tocoCelular = false
-    @State private var tocoClave = false
     @State private var legal: PaginaLegal?
     @FocusState private var enfoque: AuthCampo?
 
@@ -36,8 +37,9 @@ struct CrearCuentaView: View {
     private var errCelular: String? {
         (intentoPaso1 || tocoCelular) ? ValidadorRegistro.errorCelular(datos.celular) : nil
     }
+    /// Solo al intentar crear la cuenta: antes, la regla de abajo («8 caracteres o más») es la única indicación.
     private var errClave: String? {
-        (intentoPaso2 || tocoClave) ? ValidadorRegistro.errorClaveNueva(datos.contrasena) : nil
+        intentoPaso2 ? ValidadorRegistro.errorClaveNueva(datos.contrasena) : nil
     }
     private var errTerminos: String? {
         intentoPaso2 && !datos.aceptaTerminos ? "Acepta los términos para crear tu cuenta." : nil
@@ -54,13 +56,23 @@ struct CrearCuentaView: View {
         ValidadorRegistro.errorClaveNueva(datos.contrasena) == nil && datos.aceptaTerminos
     }
 
+    /// El primer campo del paso 1 que falta, en el orden de la pantalla (a él va el foco al tocar «Continuar»).
+    private var primerCampoInvalidoPaso1: AuthCampo? {
+        if ValidadorRegistro.errorTexto(datos.nombre, falta: "") != nil { return .nombre }
+        if ValidadorRegistro.errorTexto(datos.apellido, falta: "") != nil { return .apellido }
+        if ValidadorRegistro.errorCorreo(datos.correo) != nil { return .correo }
+        if ValidadorRegistro.errorCelular(datos.celular) != nil { return .celular }
+        return nil
+    }
+
     var body: some View {
         // El acomodo lo decide `MarcoAcceso`: en teléfono «Continuar» / «Crear cuenta» quedan fijos abajo; acostado, el encabezado
-        // a un lado y los campos al otro; en iPad, una columna de ancho fijo con el botón pegado bajo los campos.
+        // (con Apple y Google) a un lado y los campos en dos columnas con el botón al otro, sin pie fijo; en iPad, una columna
+        // de ancho fijo con el botón pegado bajo los campos.
         MarcoAcceso(
             marca: { (cabecera: CabeceraAuth) in encabezado(cabecera) },
             formulario: { formulario },
-            acciones: { (_: Bool) in pie }
+            acciones: { (parte: ParteAcciones) in pie(parte) }
         )
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
@@ -100,6 +112,10 @@ struct CrearCuentaView: View {
                     : "Con esta contraseña entras desde cualquier teléfono.",
                 error: modelo.error, aviso: modelo.aviso, altoMin: Esp.xxl
             )
+            // Acostado, Apple y Google van aquí, bajo el título (solo en el paso 1): los campos caben sin desplazar.
+            if paso == 1 {
+                BloqueSocialAcceso(modelo: modelo, lateral: true)
+            }
         }
     }
 
@@ -107,37 +123,61 @@ struct CrearCuentaView: View {
         if paso == 1 {
             // Con Apple o Google la cuenta se crea con un toque; el formulario sigue debajo.
             VStack(alignment: .leading, spacing: Esp.m) {
-                BloqueSocialView(modelo: modelo)
-                paso1
+                BloqueSocialAcceso(modelo: modelo, lateral: false)
+                SegunForma { (forma: FormaAuth) in paso1(forma) }
             }
         } else {
             paso2
         }
     }
 
-    private var paso1: some View {
-        VStack(alignment: .leading, spacing: Esp.m) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: Esp.m) { campoNombre; campoApellido }
-                VStack(alignment: .leading, spacing: Esp.m) { campoNombre; campoApellido }
+    /// Los cuatro campos del paso 1. De pie, en una columna (Nombre y Apellido juntos si caben); en un teléfono acostado, en
+    /// dos columnas iguales: Nombre y Apellido | Correo y Celular (AUTH-R3-02).
+    @ViewBuilder
+    private func paso1(_ forma: FormaAuth) -> some View {
+        if AuthDisposicion.camposEnDosColumnas(forma: forma) {
+            VStack(alignment: .leading, spacing: Esp.m) {
+                HStack(alignment: .top, spacing: Esp.m) {
+                    campoNombre.frame(maxWidth: .infinity, alignment: .topLeading)
+                    campoApellido.frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+                HStack(alignment: .top, spacing: Esp.m) {
+                    campoCorreo.frame(maxWidth: .infinity, alignment: .topLeading)
+                    campoCelular.frame(maxWidth: .infinity, alignment: .topLeading)
+                }
             }
-            CampoAcceso(
-                id: .correo, identificador: "auth-registro-correo", enfoque: $enfoque,
-                titulo: "Correo", texto: $datos.correo, marcador: "tucorreo@ejemplo.com",
-                teclado: .emailAddress, contenido: .emailAddress, mayusculas: .never,
-                error: errCorreo, ayuda: "Ahí te llegan tus boletos y recibos.",
-                siguiente: .celular,
-                alPerderEnfoque: { if !datos.correo.isEmpty { tocoCorreo = true } }
-            )
-            CampoAcceso(
-                id: .celular, identificador: "auth-registro-celular", enfoque: $enfoque,
-                titulo: "Celular", texto: $datos.celular, marcador: "222 123 4567",
-                teclado: .numberPad, contenido: .telephoneNumber, mayusculas: .never,
-                error: errCelular, ayuda: "Para avisarte de cambios en tu evento.", prefijo: "+52",
-                formato: { ValidadorRegistro.celularConFormato($0) },
-                alPerderEnfoque: { if !datos.celular.isEmpty { tocoCelular = true } }
-            )
+        } else {
+            VStack(alignment: .leading, spacing: Esp.m) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: Esp.m) { campoNombre; campoApellido }
+                    VStack(alignment: .leading, spacing: Esp.m) { campoNombre; campoApellido }
+                }
+                campoCorreo
+                campoCelular
+            }
         }
+    }
+
+    private var campoCorreo: some View {
+        CampoAcceso(
+            id: .correo, identificador: "auth-registro-correo", enfoque: $enfoque,
+            titulo: "Correo", texto: $datos.correo, marcador: "tucorreo@ejemplo.com",
+            teclado: .emailAddress, contenido: .emailAddress, mayusculas: .never,
+            error: errCorreo, ayuda: "Ahí te llegan tus boletos y recibos.",
+            siguiente: .celular,
+            alPerderEnfoque: { if !datos.correo.isEmpty { tocoCorreo = true } }
+        )
+    }
+
+    private var campoCelular: some View {
+        CampoAcceso(
+            id: .celular, identificador: "auth-registro-celular", enfoque: $enfoque,
+            titulo: "Celular", texto: $datos.celular, marcador: "222 123 4567",
+            teclado: .numberPad, contenido: .telephoneNumber, mayusculas: .never,
+            error: errCelular, ayuda: "Para avisarte de cambios en tu evento.", prefijo: "+52",
+            formato: { ValidadorRegistro.celularConFormato($0) },
+            alPerderEnfoque: { if !datos.celular.isEmpty { tocoCelular = true } }
+        )
     }
 
     private var campoNombre: some View {
@@ -160,32 +200,46 @@ struct CrearCuentaView: View {
         )
     }
 
+    /// Una sola indicación de «8 caracteres o más» (AUTH-R3-07): la regla con su círculo, que se llena al cumplirla. El
+    /// placeholder no repite el número y, si se intenta crear la cuenta sin cumplirla, el error del campo ocupa el lugar de la
+    /// regla. Las casillas van al mismo margen que el círculo de la regla.
     private var paso2: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
             CampoAcceso(
                 id: .contrasenaNueva, identificador: "auth-registro-contrasena", enfoque: $enfoque,
-                titulo: "Contraseña", texto: $datos.contrasena, marcador: "8 caracteres o más",
-                contenido: .newPassword, mayusculas: .never, error: errClave, segura: true,
-                alPerderEnfoque: { if !datos.contrasena.isEmpty { tocoClave = true } }
+                titulo: "Contraseña", texto: $datos.contrasena, marcador: "Crea una contraseña",
+                contenido: .newPassword, mayusculas: .never, error: errClave, segura: true
             )
-            let largoBien = datos.contrasena.count >= ValidadorRegistro.contrasenaMinima
-            Label {
-                Text("8 caracteres o más").font(Tipo.secundario)
-            } icon: {
-                Image(systemName: largoBien ? "checkmark.circle.fill" : "circle")
+            VStack(alignment: .leading, spacing: 0) {
+                if errClave == nil {
+                    reglaDeLargo.padding(.bottom, Esp.s)
+                }
+                CasillaBT(
+                    marcada: $datos.aceptaTerminos,
+                    texto: textoTerminos,
+                    etiquetaAccesible: "Acepto los términos y el aviso de privacidad",
+                    error: errTerminos,
+                    alAbrirEnlace: { url in legal = PaginaLegal.de(url) },
+                    alineadaAlBorde: true
+                )
+                CasillaBT(
+                    marcada: $datos.aceptaPreventas, texto: AttributedString("Avísame de preventas de mis artistas."),
+                    etiquetaAccesible: "Avísame de preventas de mis artistas.", alineadaAlBorde: true
+                )
             }
-            .foregroundStyle(largoBien ? piel.exito : piel.tintaSuave)
-            .accessibilityElement(children: .combine)
-
-            CasillaBT(
-                marcada: $datos.aceptaTerminos,
-                texto: textoTerminos,
-                etiquetaAccesible: "Acepto los términos y el aviso de privacidad",
-                error: errTerminos,
-                alAbrirEnlace: { url in legal = PaginaLegal.de(url) }
-            )
-            CasillaBT(marcada: $datos.aceptaPreventas, "Avísame de preventas de mis artistas.")
         }
+    }
+
+    /// «8 caracteres o más» con un círculo que se llena al cumplirla.
+    private var reglaDeLargo: some View {
+        let largoBien: Bool = datos.contrasena.count >= ValidadorRegistro.contrasenaMinima
+        return Label {
+            Text("8 caracteres o más").font(Tipo.secundario)
+        } icon: {
+            Image(systemName: largoBien ? "checkmark.circle.fill" : "circle")
+        }
+        .foregroundStyle(largoBien ? piel.exito : piel.tintaSuave)
+        .accessibilityElement(children: .combine)
     }
 
     /// «Acepto los términos y el aviso de privacidad.» con los dos enlaces subrayados.
@@ -206,8 +260,16 @@ struct CrearCuentaView: View {
         return texto
     }
 
-    /// El botón principal del paso: en teléfono va fijo abajo; en iPad, pegado bajo los campos.
-    private var pie: some View {
+    /// El botón principal del paso: en teléfono de pie va fijo abajo; acostado o en iPad, en línea al final de los campos.
+    /// Esta pantalla no tiene enlace de alta: si el marco pide solo el enlace, no dibuja nada.
+    @ViewBuilder
+    private func pie(_ parte: ParteAcciones) -> some View {
+        if parte != .enlace {
+            botonPrincipal
+        }
+    }
+
+    private var botonPrincipal: some View {
         VStack(spacing: Esp.s) {
             if paso == 1 {
                 BotonBT(titulo: "Continuar") {
@@ -216,6 +278,8 @@ struct CrearCuentaView: View {
                         paso = 2
                         modelo.error = nil
                     } else {
+                        // El foco va al primer campo que falta: el marco lo desplaza a la vista (AUTH-R3-01 y -02).
+                        enfoque = primerCampoInvalidoPaso1
                         Haptica.aviso()
                     }
                 }
@@ -224,6 +288,9 @@ struct CrearCuentaView: View {
                 BotonBT(titulo: "Crear cuenta", cargando: modelo.ocupado) {
                     intentoPaso2 = true
                     guard paso2Valido, !modelo.ocupado else {
+                        if ValidadorRegistro.errorClaveNueva(datos.contrasena) != nil {
+                            enfoque = .contrasenaNueva
+                        }
                         Haptica.aviso()
                         return
                     }

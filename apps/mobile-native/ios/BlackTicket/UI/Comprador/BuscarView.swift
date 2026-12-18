@@ -189,10 +189,14 @@ struct BuscarView: View {
         NavigationStack(path: $ruta) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Esp.m) {
-                    EncabezadoPantalla(
-                        titulo: "Buscar",
-                        subtitulo: "Escribe como hablas: «rock este fin en CDMX, menos de $800»"
-                    )
+                    // Sin título «BUSCAR»: la barra de búsqueda de arriba ya lo dice (COMP-R3-05). Solo la pista, y solo en reposo.
+                    if modelo.fase == .reposo && !escribiendo {
+                        Text("Escribe como hablas: «rock este fin en CDMX, menos de $800»")
+                            .font(Tipo.secundario)
+                            .foregroundStyle(piel.tintaSuave)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     barraDeFiltros
                     cuerpo
                 }

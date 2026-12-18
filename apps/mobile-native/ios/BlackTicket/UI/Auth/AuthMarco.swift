@@ -1,9 +1,11 @@
 import SwiftUI
 
-// El marco común de Entrar y Crear cuenta (ronda 3 del capataz, AUTH-01 a AUTH-10): decide cómo se reparte la pantalla
-// según la ventana real, ancla el botón principal abajo en teléfono, esconde el enlace de alta con el teclado, achica la
-// cabecera con el teclado o la letra grande y centra el campo enfocado sobre el teclado. Todo lo que decide está en
-// `AuthDisposicion` (funciones puras).
+// El marco común de Entrar y Crear cuenta (ronda 3 del capataz, AUTH-01 a AUTH-10; ronda 4, AUTH-R3-01 a -07): decide
+// cómo se reparte la pantalla según la ventana real, ancla SOLO el botón principal abajo en un teléfono de pie (el pie mide
+// lo justo y el enlace de alta va en línea, así no tapa «¿Olvidaste tu contraseña?»), en un teléfono acostado no hay pie
+// fijo (todo va en línea dentro de la columna del formulario y Apple y Google pasan a la columna de la marca), esconde el
+// enlace de alta con el teclado, achica la cabecera con el teclado o la letra grande y centra el campo enfocado sobre el
+// teclado. Todo lo que decide está en `AuthDisposicion` (funciones puras).
 
 // MARK: Centrar el campo enfocado
 
@@ -16,6 +18,33 @@ extension EnvironmentValues {
     var centrarCampo: (AuthCampo) -> Void {
         get { self[CentrarCampoClave.self] }
         set { self[CentrarCampoClave.self] = newValue }
+    }
+}
+
+private struct FormaAuthClave: EnvironmentKey {
+    static let defaultValue: FormaAuth = .telefono
+}
+
+extension EnvironmentValues {
+    /// La forma que el marco eligió para la ventana. Lo que el marco dibuja la lee con `SegunForma`.
+    var formaAuth: FormaAuth {
+        get { self[FormaAuthClave.self] }
+        set { self[FormaAuthClave.self] = newValue }
+    }
+}
+
+/// Dibuja su contenido según la forma que eligió `MarcoAcceso`. El marco la pone en el entorno de lo que dibuja, no en el de
+/// la pantalla que lo usa; por eso una pantalla que quiere acomodar sus campos según la forma lo hace con esta vista.
+struct SegunForma<Contenido: View>: View {
+    @Environment(\.formaAuth) private var forma
+    let contenido: (FormaAuth) -> Contenido
+
+    init(@ViewBuilder _ contenido: @escaping (FormaAuth) -> Contenido) {
+        self.contenido = contenido
+    }
+
+    var body: some View {
+        contenido(forma)
     }
 }
 
@@ -49,22 +78,27 @@ struct MarcaAcceso: View {
     }
 }
 
-/// Franja del mensaje (el del servidor, un aviso o el texto de apoyo). Con el teclado abierto solo sale si hay un error o un
-/// aviso: el texto de apoyo no le quita sitio al formulario.
+/// Franja del mensaje (el del servidor, un aviso o el texto de apoyo). Con el teclado abierto o con letra grande solo sale si
+/// hay un error o un aviso: el texto de apoyo no le quita sitio al formulario (`AuthDisposicion.mostrarApoyo`).
 struct MensajeAcceso: View {
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+
     let cabecera: CabeceraAuth
     let intro: String
     var error: String? = nil
     var aviso: String? = nil
-    var altoMin: CGFloat = Esp.xxl + Esp.l
+    var altoMin: CGFloat = Esp.xxl
+    /// El texto de apoyo explica algo que hay que saber (la sesión vencida): no se esconde con letra grande.
+    var esencial = false
 
     var body: some View {
-        if cabecera == .minima {
-            if error != nil || aviso != nil {
-                ZonaMensaje(intro: intro, error: error, aviso: aviso, altoMin: 0)
-            }
-        } else {
-            ZonaMensaje(intro: intro, error: error, aviso: aviso, altoMin: altoMin)
+        let letraGrande: Bool = Adaptable.esLetraGrande(tamanoLetra)
+        let hayMensaje: Bool = error != nil || aviso != nil
+        if AuthDisposicion.mostrarApoyo(
+            cabecera: cabecera, letraGrande: letraGrande, esencial: esencial, hayMensaje: hayMensaje) {
+            // Con el teclado o con letra grande no se reserva alto: solo ocupa lo que dice.
+            let reservar: Bool = cabecera != .minima && !letraGrande
+            ZonaMensaje(intro: intro, error: error, aviso: aviso, altoMin: reservar ? altoMin : 0)
         }
     }
 }
@@ -205,8 +239,8 @@ struct CampoAcceso: View {
 
 // MARK: Marco
 
-/// Reparte la pantalla de acceso. `marca` es la cabecera, `formulario` los campos y `acciones` el botón principal (y el
-/// enlace de alta, que se aparta con el teclado: el parámetro dice si el teclado está abierto en un teléfono).
+/// Reparte la pantalla de acceso. `marca` es la cabecera, `formulario` los campos y `acciones` el botón principal y/o el
+/// enlace de alta (el parámetro dice qué parte se pide: el pie fijo pide solo el botón, y el enlace se dibuja en línea).
 @MainActor
 struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
     @Environment(\.piel) private var piel
@@ -214,7 +248,7 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
 
     let marca: (CabeceraAuth) -> Marca
     let formulario: () -> Formulario
-    let acciones: (Bool) -> Acciones
+    let acciones: (ParteAcciones) -> Acciones
 
     /// Hasta que se mide, se supone un iPhone de pie: el primer cuadro nunca queda vacío.
     @State private var ventana = CGSize(width: 390, height: 844)
@@ -223,7 +257,7 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
     init(
         @ViewBuilder marca: @escaping (CabeceraAuth) -> Marca,
         @ViewBuilder formulario: @escaping () -> Formulario,
-        @ViewBuilder acciones: @escaping (Bool) -> Acciones
+        @ViewBuilder acciones: @escaping (ParteAcciones) -> Acciones
     ) {
         self.marca = marca
         self.formulario = formulario
@@ -241,8 +275,11 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
                     .environment(\.centrarCampo, { (campo: AuthCampo) in
                         centrar(campo, con: proxy, ancla: AuthDisposicion.ancla(forma: forma))
                     })
+                    .environment(\.formaAuth, forma)
             }
         }
+        // Lo que se desplaza no choca con el reloj ni con las señales (AUTH-R3-05).
+        .scrimBarraEstado()
         // La ventana se mide SIN el teclado: que se abra no cambia el acomodo (un iPad acostado no pasa a «teléfono»).
         .background(
             GeometryReader { (geo: GeometryProxy) in
@@ -280,12 +317,14 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         }
     }
 
-    /// Una columna: cabecera y formulario se desplazan; el botón principal queda fijo abajo.
+    /// Una columna: cabecera, formulario y enlace de alta se desplazan; el botón principal queda fijo abajo. El pie mide solo
+    /// el botón: `safeAreaInset` deja ese alto como margen inferior real del desplazamiento, así nada queda tapado.
     private func telefono(forma: FormaAuth, cabecera: CabeceraAuth) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Esp.m) {
                 marca(cabecera)
                 formulario()
+                accionesEnLinea(forma: forma)
             }
             .padding(.horizontal, Esp.margenForma)
             .padding(.top, Esp.s)
@@ -300,28 +339,31 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         }
     }
 
-    /// Teléfono acostado: la marca a la izquierda y el formulario, con su propio desplazamiento, a la derecha.
+    /// Teléfono acostado: la marca (con Apple y Google) a la izquierda y el formulario, con su propio desplazamiento, a la
+    /// derecha. Sin pie fijo: el botón y el enlace de alta van en línea al final de la columna (un pie fijo se comía casi toda
+    /// la altura y tapaba campos, AUTH-R3-01 y -02).
     private func acostado(forma: FormaAuth, cabecera: CabeceraAuth) -> some View {
         HStack(alignment: .top, spacing: Esp.xl) {
             ScrollView {
                 marca(cabecera)
                     .padding(.top, Esp.s)
+                    .padding(.bottom, Esp.m)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxWidth: .infinity)
             ScrollView {
-                formulario()
-                    .padding(.top, Esp.s)
-                    .padding(.bottom, Esp.m)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    formulario()
+                    accionesEnLinea(forma: forma)
+                }
+                .padding(.top, Esp.s)
+                .padding(.bottom, Esp.m)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxWidth: AuthDisposicion.anchoColumna)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                barraAnclada(forma: forma, horizontal: 0)
-            }
         }
         .padding(.horizontal, Esp.margenForma)
     }
@@ -356,16 +398,26 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
     private var columnaTableta: some View {
         VStack(alignment: .leading, spacing: Esp.l) {
             formulario()
-            acciones(false)
+            acciones(.todo)
         }
         .frame(maxWidth: AuthDisposicion.anchoColumna)
     }
 
-    /// El botón principal (y el enlace de alta) fijos sobre el borde de abajo, encima del teclado cuando está abierto.
+    /// Lo que va en línea al final del formulario según la forma y el teclado (el enlace de alta; en un teléfono acostado,
+    /// también el botón principal).
+    @ViewBuilder
+    private func accionesEnLinea(forma: FormaAuth) -> some View {
+        if let parte = AuthDisposicion.accionesEnLinea(forma: forma, tecladoVisible: teclado) {
+            acciones(parte)
+        }
+    }
+
+    /// El botón principal fijo sobre el borde de abajo (encima del teclado cuando está abierto). Solo el botón: el enlace de
+    /// alta va en línea, para que el pie mida lo justo.
     private func barraAnclada(forma: FormaAuth, horizontal: CGFloat) -> some View {
-        let ocultarEnlace: Bool = !AuthDisposicion.mostrarEnlaceAlta(forma: forma, tecladoVisible: teclado)
+        let parte: ParteAcciones = AuthDisposicion.accionesEnPie(forma: forma) ?? .boton
         return VStack(spacing: Esp.s) {
-            acciones(ocultarEnlace)
+            acciones(parte)
         }
         .padding(.horizontal, horizontal)
         .padding(.top, Esp.s)

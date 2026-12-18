@@ -227,6 +227,20 @@ enum InicioModo {
     case sinHeroe
 }
 
+/// El alto del héroe de Inicio en una sola columna. Con letra grande el héroe crece con el texto (hasta 550 pt) y el precio,
+/// que va al pie, quedaba bajo el pliegue y bajo la barra de pestañas (COMP-R3-03): se topa a la mitad de la ventana.
+enum HeroeInicio {
+    /// Lo menos que mide el héroe aunque la ventana sea chica.
+    static let minimo: CGFloat = 320
+    /// Fracción de la ventana que puede ocupar con letra grande.
+    static let fraccionMaxima: CGFloat = 0.5
+
+    static func alto(base: CGFloat, letraGrande: Bool, ventana: CGFloat) -> CGFloat {
+        guard letraGrande, ventana > 0 else { return base }
+        return min(base, max(minimo, ventana * fraccionMaxima))
+    }
+}
+
 /// «Tu boleto de hoy», filtros, destacados y carriles, ya con eventos en mano. Se acomoda por el ancho del panel que le
 /// toca: columnas de tarjetas, páginas del héroe y tarjetas de carril salen de `Adaptable`.
 struct InicioContenido: View {
@@ -378,7 +392,9 @@ struct InicioContenido: View {
             let pagina: CGFloat = destacados.count > 1
                 ? Adaptable.anchoPaginaHeroe(anchoPanel: util)
                 : max(0, util - 2 * Adaptable.margen)
-            let alto: CGFloat = altoHeroePanel ?? Adaptable.altoHeroe(tamano)
+            let alto: CGFloat = altoHeroePanel
+                ?? HeroeInicio.alto(
+                    base: Adaptable.altoHeroe(tamano), letraGrande: Adaptable.esLetraGrande(tamano), ventana: medidas.alto)
             let actual: Int = destacados.firstIndex { (e: EventoCatalogo) -> Bool in e.id == paginaHeroe } ?? 0
             VStack(spacing: Esp.s) {
                 ScrollView(.horizontal, showsIndicators: false) {

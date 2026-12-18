@@ -140,12 +140,11 @@ struct PerfilEquipoView<Extra: View>: View {
                         DatosFila(titulo: "Aviso de privacidad", icono: "hand.raised", accion: { legal = .privacidad }),
                     ])
                 }
-                // «Eliminar mi cuenta» va aparte de Legal: es la única acción que no se deshace.
+                // «Eliminar mi cuenta» va aparte de Legal: es la única acción que no se deshace. Solo el comprador la ve como
+                // botón; al equipo se le dice que su administrador da de baja la cuenta (igual que en Android).
                 bloque {
                     GrupoBT(filas: [
-                        DatosFila(titulo: "Eliminar mi cuenta", icono: "trash", chevron: false, peligro: true, accion: {
-                            eliminandoCuenta = true
-                        }),
+                        BajaDeCuenta.fila(perfil: activo, alEliminar: { eliminandoCuenta = true }),
                     ])
                 }
 
@@ -206,7 +205,7 @@ struct PerfilEquipoView<Extra: View>: View {
         }
         let valor = variantes ? Apariencia.compartida.modo.etiqueta : (piel.oscura ? "Siempre oscura" : "Siempre clara")
         filas.append(DatosFila(
-            titulo: "Apariencia", icono: "moon.fill", valor: valor, chevron: variantes,
+            titulo: "Apariencia", icono: variantes ? "circle.lefthalf.filled" : (piel.oscura ? "moon.fill" : "sun.max.fill"), valor: valor, chevron: variantes,
             accion: variantes ? { eligiendoApariencia = true } : nil
         ))
         return filas
@@ -314,6 +313,29 @@ extension PerfilEquipoView where Extra == EmptyView {
             escala: escala, cifras: cifras, gruposExtra: gruposExtra, conTitulo: conTitulo,
             antesDeCerrarSesion: antesDeCerrarSesion, avisoCierre: avisoCierre, extra: { EmptyView() }
         )
+    }
+}
+
+/// Quién puede darse de baja desde la app. Solo el comprador (paridad con Android, `ui/PerfilEquipo.kt`): las cuentas del
+/// equipo (admin, promotor, taquilla y puerta) las crea y gobierna el administrador, y borrarlas a mitad de un turno dejaría
+/// dinero o puertas sin responsable. Función pura: se prueba sin pantalla (`PerfilRonda5Tests`).
+enum BajaDeCuenta {
+    static let tituloComprador = "Eliminar mi cuenta"
+    static let tituloEquipo = "Baja de esta cuenta"
+    static let textoEquipo = "La da de baja tu administrador. Pídesela a él."
+
+    /// Solo el comprador tiene el botón «Eliminar mi cuenta».
+    static func puedeEliminarDesdeLaApp(_ perfil: Perfil) -> Bool {
+        perfil == .comprador
+    }
+
+    /// La fila del grupo de baja: un botón rojo para el comprador; para el equipo, un texto sin acción que dice a quién
+    /// pedirla.
+    static func fila(perfil: Perfil, alEliminar: @escaping () -> Void) -> DatosFila {
+        if puedeEliminarDesdeLaApp(perfil) {
+            return DatosFila(titulo: tituloComprador, icono: "trash", chevron: false, peligro: true, accion: alEliminar)
+        }
+        return DatosFila(titulo: tituloEquipo, icono: "lock.shield", subtitulo: textoEquipo, chevron: false)
     }
 }
 

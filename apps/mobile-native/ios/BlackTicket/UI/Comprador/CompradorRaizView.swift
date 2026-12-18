@@ -92,7 +92,6 @@ struct PerfilCompradorView: View {
     }
 
     private var grupoCompras: GrupoPerfil {
-        let proximos: Int = CompradorLogica.boletosProximos(nav.carteras, ahora: Date())
         return GrupoPerfil(titulo: "Compras", filas: [
             DatosFila(
                 titulo: "Abonos de temporada",
@@ -101,10 +100,10 @@ struct PerfilCompradorView: View {
                 colorIcono: ColorModulo.morado,
                 accion: { verAbonos = true }
             ),
+            // Sin contador: «Boletos próximos» ya lo dice la cifra de arriba (COMP-R3-06, no repetir el mismo número).
             DatosFila(
                 titulo: "Mis boletos",
                 icono: "ticket.fill",
-                valor: proximos > 0 ? Formato.entero(proximos) : nil,
                 colorIcono: ColorModulo.oro,
                 accion: { nav.pestana = .boletos }
             ),

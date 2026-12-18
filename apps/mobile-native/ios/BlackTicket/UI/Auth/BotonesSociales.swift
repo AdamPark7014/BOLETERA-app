@@ -65,8 +65,9 @@ struct BotonGoogle: View {
                         .frame(width: 20, height: 20)
                         .accessibilityHidden(true)
                 }
+                // Mismo cuerpo de texto que el botón de Apple (≈ 20 pt a 56 pt de alto): AUTH-R3-06.
                 Text(titulo)
-                    .font(Tipo.cuerpoSemi)
+                    .font(Tipo.subtitulo)
                     .foregroundStyle(texto)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
@@ -107,6 +108,8 @@ struct BloqueSocialView: View {
     let modelo: AuthModelo
     /// `false` cuando el bloque va debajo del formulario (el separador va ARRIBA de los botones).
     var separadorAbajo = true
+    /// `false` cuando el formulario va en otra columna (un teléfono acostado): no hay nada que separar.
+    var conSeparador = true
     /// Solo este proveedor: con la sesión vencida se le ofrece a la persona únicamente aquel con el que había entrado.
     var solo: ProveedorSocial? = nil
 
@@ -119,7 +122,7 @@ struct BloqueSocialView: View {
     var body: some View {
         if muestra(.apple) || muestra(.google) {
             VStack(spacing: Esp.s) {
-                if !separadorAbajo { SeparadorO() }
+                if conSeparador && !separadorAbajo { SeparadorO() }
                 if muestra(.apple) {
                     BotonAppleSistema { tocar(.apple) }
                         .frame(height: Alto.boton)
@@ -130,7 +133,7 @@ struct BloqueSocialView: View {
                         tocar(.google)
                     }
                 }
-                if separadorAbajo { SeparadorO() }
+                if conSeparador && separadorAbajo { SeparadorO() }
             }
             // Mientras hay una entrada en curso (o la de correo), los botones no reciben otro toque.
             .allowsHitTesting(!modelo.ocupado && modelo.ocupadoSocial == nil)
@@ -139,5 +142,25 @@ struct BloqueSocialView: View {
 
     private func tocar(_ proveedor: ProveedorSocial) {
         Task { await modelo.entrarSocial(proveedor, sesion: sesion) }
+    }
+}
+
+/// Apple y Google en el lugar que les toca según la forma de la pantalla de acceso: encima del formulario (teléfono de pie
+/// e iPad) o, en un teléfono acostado, bajo el título en la columna de la marca (`lateral`). Cada pantalla lo pone en los dos
+/// sitios y solo se dibuja el que corresponde (`AuthDisposicion.socialLateral`).
+@MainActor
+struct BloqueSocialAcceso: View {
+    @Environment(\.formaAuth) private var forma
+
+    let modelo: AuthModelo
+    /// `true` en la columna de la marca; `false` en la del formulario.
+    var lateral = false
+    var solo: ProveedorSocial? = nil
+
+    var body: some View {
+        if AuthDisposicion.socialLateral(forma: forma) == lateral {
+            BloqueSocialView(modelo: modelo, conSeparador: !lateral, solo: solo)
+                .padding(.top, lateral ? Esp.m : 0)
+        }
     }
 }

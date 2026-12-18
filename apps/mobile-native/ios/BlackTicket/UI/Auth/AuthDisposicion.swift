@@ -35,6 +35,17 @@ enum CabeceraAuth: Equatable {
     case minima
 }
 
+/// Qué parte de las acciones se pide al dibujarlas: el botón principal, el enlace de alta o las dos juntas. Así el marco
+/// puede dejar fijo solo el botón y poner el enlace en línea, al final del formulario, sin tapar campos.
+enum ParteAcciones: Equatable {
+    /// El botón principal y el enlace de alta (iPad, o un teléfono acostado sin teclado).
+    case todo
+    /// Solo el botón principal (el pie fijo de un teléfono de pie, o con el teclado abierto).
+    case boton
+    /// Solo el enlace de alta (en línea, bajo el formulario).
+    case enlace
+}
+
 /// De qué color va el borde de un campo.
 enum BordeCampo: Equatable {
     case reposo
@@ -70,9 +81,53 @@ enum AuthDisposicion {
         return .completa
     }
 
-    /// El botón principal va fijo abajo en teléfono (siempre visible); en tableta va pegado bajo el formulario.
+    /// El botón principal de un teléfono nunca se busca ni queda bajo el pliegue: fijo abajo en un teléfono de pie; en uno
+    /// acostado, en línea al final de su columna (que ya cabe sin desplazar, ver `socialLateral`). En tableta va pegado bajo
+    /// el formulario.
     static func accionesAncladas(forma: FormaAuth) -> Bool {
         forma == .telefono || forma == .telefonoAcostado
+    }
+
+    /// Lo que va en el pie fijo: en un teléfono de pie, solo el botón principal (el enlace de alta va en línea, para que el
+    /// pie mida lo justo y no tape «¿Olvidaste tu contraseña?»). En el resto no hay pie fijo.
+    static func accionesEnPie(forma: FormaAuth) -> ParteAcciones? {
+        forma == .telefono ? .boton : nil
+    }
+
+    /// Lo que va en línea, al final del formulario. Con el teclado abierto en un teléfono el enlace de alta se aparta; en un
+    /// teléfono acostado el botón también va en línea (sin pie fijo que se coma la altura).
+    static func accionesEnLinea(forma: FormaAuth, tecladoVisible: Bool) -> ParteAcciones? {
+        let conEnlace: Bool = mostrarEnlaceAlta(forma: forma, tecladoVisible: tecladoVisible)
+        switch forma {
+        case .telefono:
+            return conEnlace ? .enlace : nil
+        case .telefonoAcostado:
+            return conEnlace ? .todo : .boton
+        case .tabletaVertical, .tabletaHorizontal:
+            return .todo
+        }
+    }
+
+    /// En un teléfono acostado Apple y Google van bajo el título, a la izquierda: la columna del formulario queda con los
+    /// campos y el botón, y cabe sin desplazar.
+    static func socialLateral(forma: FormaAuth) -> Bool {
+        forma == .telefonoAcostado
+    }
+
+    /// En un teléfono acostado los campos del paso 1 de «Crear cuenta» van en dos columnas iguales (Nombre y Apellido, Correo
+    /// y Celular): los cuatro caben sin desplazar.
+    static func camposEnDosColumnas(forma: FormaAuth) -> Bool {
+        forma == .telefonoAcostado
+    }
+
+    /// Si se dibuja el texto de apoyo de la cabecera. Un mensaje del servidor o un aviso siempre sale. Sin mensaje, el apoyo
+    /// se esconde con el teclado abierto y con letra grande (cada renglón cuenta para que «¿Olvidaste?» quede a la vista),
+    /// salvo que explique algo que hay que saber (`esencial`, la sesión vencida).
+    static func mostrarApoyo(cabecera: CabeceraAuth, letraGrande: Bool, esencial: Bool, hayMensaje: Bool) -> Bool {
+        if hayMensaje { return true }
+        if cabecera == .minima { return false }
+        if letraGrande && !esencial { return false }
+        return true
     }
 
     /// Con el teclado abierto, en un teléfono, el enlace «Crea tu cuenta» se aparta para dejar sitio al formulario; el botón

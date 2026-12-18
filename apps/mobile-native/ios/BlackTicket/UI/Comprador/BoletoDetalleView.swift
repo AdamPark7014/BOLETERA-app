@@ -20,6 +20,16 @@ enum BoletoHoja: Identifiable {
     }
 }
 
+/// Lo que mide una página del carrusel (QR, encabezado y ubicación): el carrusel se ajusta a esa altura y no deja un hueco
+/// bajo el subtítulo con letra grande (COMP-R3-02).
+private struct AlturaPaginaClave: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 /// Los boletos de un evento: carrusel con el QR de cada uno, sus datos y lo que se puede hacer con ellos
 /// (transferir, poner en reventa, reenviar, PDF y folio de la orden).
 ///
@@ -41,6 +51,8 @@ struct BoletoDetalleView: View {
     @State private var extras = BoletoAccionesModelo()
     @State private var hoja: BoletoHoja?
     @State private var copiado = false
+    /// Alto real de la página más alta del carrusel; 0 mientras no se mide (entonces vale el cálculo de abajo).
+    @State private var alturaMedida: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var alturaCarrusel: CGFloat = 392
     @ScaledMetric(relativeTo: .body) private var alturaCarruselHorizontal: CGFloat = 300
 
@@ -105,6 +117,9 @@ struct BoletoDetalleView: View {
             await extras.cargarPendientes(comprador: sesion.comprador)
         }
         .onChange(of: idsBoletos) { _, _ in corregirSeleccion() }
+        // Al cambiar la letra o girar el teléfono se vuelve a medir, empezando por el cálculo de siempre (que sobra).
+        .onChange(of: tamano) { _, _ in alturaMedida = 0 }
+        .onChange(of: enHorizontal) { _, _ in alturaMedida = 0 }
         .sheet(item: $hoja) { destino in
             hojaContenido(destino)
         }
@@ -178,12 +193,26 @@ struct BoletoDetalleView: View {
                     lado: ladoDelCodigo,
                     etiqueta: posicion < numeros.count ? numeros[posicion] : nil
                 )
+                .background(
+                    GeometryReader { (geo: GeometryProxy) in
+                        Color.clear.preference(key: AlturaPaginaClave.self, value: geo.size.height)
+                    }
+                )
                 .tag(boleto.id)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: total > 1 ? .always : .never))
         .indexViewStyle(.page(backgroundDisplayMode: .always))
-        .frame(height: enHorizontal ? alturaCarruselHorizontal : alturaCarrusel)
+        .onPreferenceChange(AlturaPaginaClave.self) { (nueva: CGFloat) in
+            if nueva > 0 && abs(nueva - alturaMedida) > 0.5 { alturaMedida = nueva }
+        }
+        .frame(height: alturaDelCarrusel)
+    }
+
+    /// El alto medido de las páginas; antes de medir, el cálculo escalado con la letra.
+    private var alturaDelCarrusel: CGFloat {
+        if alturaMedida > 0 { return alturaMedida }
+        return enHorizontal ? alturaCarruselHorizontal : alturaCarrusel
     }
 
     // MARK: Avisos

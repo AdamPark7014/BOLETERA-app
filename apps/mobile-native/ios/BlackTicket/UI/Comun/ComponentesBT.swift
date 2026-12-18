@@ -13,8 +13,37 @@ enum EstiloBoton {
     case texto
 }
 
+/// Contraste del texto blanco sobre el rojo de un botón destructivo. Es el ÚNICO rojo de relleno de la app: el `peligro` de
+/// cada piel (pensado como texto o borde sobre su fondo) daba 2.28:1 en la taquilla, 2.39:1 en el admin oscuro y 3.3:1 en el
+/// comprador contra el texto blanco del botón. Funciones puras: se prueban sin pantalla (`ContrasteDestructivoTests`).
+enum PielContraste {
+    /// WCAG AA para texto normal.
+    static let minimo: Double = 4.5
+
+    /// El rojo de relleno de un botón destructivo: el `peligro` de la piel, oscurecido en pasos hasta que el texto blanco
+    /// llegue a `minimo`. Si ya contrasta, se queda igual.
+    static func rellenoDestructivo(_ peligro: UInt32) -> UInt32 {
+        colorLegible(base: peligro, sobre: 0xFFFFFF, minimo: minimo)
+    }
+
+    /// Contraste del texto blanco sobre el relleno destructivo de una piel.
+    static func contrasteBotonDestructivo(_ piel: Piel) -> Double {
+        contrasteWcag(0xFFFFFF, rellenoDestructivo(piel.hex.peligro))
+    }
+}
+
+extension Piel {
+    /// El rojo de peligro como RELLENO de un botón con texto blanco (cerrar sesión, borrar, anular, cerrar caja): el mismo
+    /// rojo de la piel, oscurecido lo justo para llegar a 4.5:1 contra el blanco. Como texto o ícono sobre las tarjetas, usa
+    /// `peligroTexto`.
+    var peligroRelleno: Color {
+        Color(hex: PielContraste.rellenoDestructivo(hex.peligro))
+    }
+}
+
 /// El botón de la app. 56 pt de alto y esquina de 14. No lo apagues para decir «falta algo»: déjalo activo y marca el
-/// campo con un mensaje al tocarlo. `peligro` lo pinta de rojo (cerrar sesión, borrar).
+/// campo con un mensaje al tocarlo. `peligro` lo pinta de rojo (cerrar sesión, borrar) con el relleno de 4.5:1
+/// (`Piel.peligroRelleno`), también cuando se fuerza un `color` de texto.
 struct BotonBT: View {
     @Environment(\.piel) private var piel
     @Environment(\.isEnabled) private var habilitado
@@ -80,7 +109,7 @@ struct BotonBT: View {
 
     private var relleno: Color {
         if let color { return color }
-        return peligro ? piel.peligro : piel.acento
+        return peligro ? piel.peligroRelleno : piel.acento
     }
 
     private var colorTexto: Color {
@@ -224,15 +253,22 @@ struct CasillaBT: View {
     var etiquetaAccesible: String? = nil
     var error: String? = nil
     var alAbrirEnlace: ((URL) -> Void)? = nil
+    /// El cuadro se pega al borde izquierdo (queda en el mismo margen que los campos y las reglas de arriba); la zona táctil
+    /// sigue siendo de 48 pt.
+    var alineadaAlBorde = false
 
     @State private var toques = 0
 
-    init(marcada: Binding<Bool>, texto: AttributedString, etiquetaAccesible: String? = nil, error: String? = nil, alAbrirEnlace: ((URL) -> Void)? = nil) {
+    init(
+        marcada: Binding<Bool>, texto: AttributedString, etiquetaAccesible: String? = nil, error: String? = nil,
+        alAbrirEnlace: ((URL) -> Void)? = nil, alineadaAlBorde: Bool = false
+    ) {
         self._marcada = marcada
         self.texto = texto
         self.etiquetaAccesible = etiquetaAccesible
         self.error = error
         self.alAbrirEnlace = alAbrirEnlace
+        self.alineadaAlBorde = alineadaAlBorde
     }
 
     init(marcada: Binding<Bool>, _ texto: String, error: String? = nil) {
@@ -249,7 +285,7 @@ struct CasillaBT: View {
                     Image(systemName: marcada ? "checkmark.square.fill" : "square")
                         .font(.system(size: 26))
                         .foregroundStyle(marcada ? piel.acento : (error != nil ? piel.peligro : piel.tintaSuave))
-                        .frame(width: Alto.toque, height: Alto.toque)
+                        .frame(width: Alto.toque, height: Alto.toque, alignment: alineadaAlBorde ? .leading : .center)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -455,6 +491,7 @@ private struct AlturaHojaKey: PreferenceKey {
 /// Contenedor de una hoja que mide su contenido y se ajusta a esa altura (con `large` por si la letra es enorme).
 struct HojaAjustada<Contenido: View>: View {
     @Environment(\.piel) private var piel
+    @Environment(\.horizontalSizeClass) private var claseHorizontal
     @State private var alto: CGFloat = 360
     @ViewBuilder var contenido: () -> Contenido
 
@@ -473,6 +510,15 @@ struct HojaAjustada<Contenido: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .onPreferenceChange(AlturaHojaKey.self) { alto = $0 + 12 }
         .background(piel.fondo.ignoresSafeArea())
+        // En iPad la hoja es una tarjeta sobre un fondo igual de oscuro: sin un borde claro casi no se separa (COMP-R3-07).
+        .overlay {
+            if claseHorizontal == .regular {
+                RoundedRectangle(cornerRadius: Radio.hoja, style: .continuous)
+                    .stroke(piel.tintaSuave.opacity(0.45), lineWidth: 1.5)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+        }
         .presentationDetents([.height(min(max(alto, 200), 640)), .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Radio.hoja)
@@ -548,9 +594,39 @@ private struct HojaEleccionView: View {
     }
 }
 
+/// Una confirmación sin contenido extra: hoja inferior de pie; en un teléfono acostado (poca altura) una hoja inferior se
+/// vuelve una pantalla negra completa sin velo, así que ahí sale como diálogo al centro, con su velo (COMP-R3-07).
+private struct ConfirmacionSegunPostura: ViewModifier {
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Binding var presentada: Bool
+    let titulo: String
+    let mensaje: String
+    let textoAccion: String
+    let peligro: Bool
+    let alConfirmar: () -> Void
+
+    func body(content: Content) -> some View {
+        let acostado: Bool = claseVertical == .compact
+        let rol: ButtonRole? = peligro ? .destructive : nil
+        content
+            .sheet(isPresented: acostado ? Binding<Bool>.constant(false) : $presentada) {
+                HojaConfirmacionView(
+                    titulo: titulo, mensaje: mensaje, textoAccion: textoAccion, peligro: peligro,
+                    accionHabilitada: true, alConfirmar: alConfirmar, contenido: { EmptyView() }
+                )
+            }
+            .alert(titulo, isPresented: acostado ? $presentada : Binding<Bool>.constant(false)) {
+                Button(textoAccion, role: rol) { alConfirmar() }
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text(mensaje)
+            }
+    }
+}
+
 extension View {
-    /// Confirmación en una hoja inferior (nunca un diálogo al centro). `contenido` va entre el mensaje y los botones
-    /// (por ejemplo, el campo donde se escribe ELIMINAR).
+    /// Confirmación en una hoja inferior (de pie; acostado, en un teléfono, un diálogo al centro con velo). `contenido` va
+    /// entre el mensaje y los botones (por ejemplo, el campo donde se escribe ELIMINAR) y siempre es una hoja.
     func hojaConfirmacion<Contenido: View>(
         _ presentada: Binding<Bool>,
         titulo: String,
@@ -578,12 +654,10 @@ extension View {
         peligro: Bool = false,
         alConfirmar: @escaping () -> Void
     ) -> some View {
-        sheet(isPresented: presentada) {
-            HojaConfirmacionView(
-                titulo: titulo, mensaje: mensaje, textoAccion: textoAccion, peligro: peligro,
-                accionHabilitada: true, alConfirmar: alConfirmar, contenido: { EmptyView() }
-            )
-        }
+        modifier(ConfirmacionSegunPostura(
+            presentada: presentada, titulo: titulo, mensaje: mensaje, textoAccion: textoAccion,
+            peligro: peligro, alConfirmar: alConfirmar
+        ))
     }
 
     /// Lista de opciones en una hoja inferior; la elegida lleva palomita. Al tocar una se cierra sola.

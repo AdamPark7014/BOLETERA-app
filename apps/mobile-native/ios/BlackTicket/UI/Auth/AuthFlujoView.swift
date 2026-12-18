@@ -55,8 +55,8 @@ struct LogoMarca: View {
     }
 }
 
-/// Franja con el mensaje del servidor o un aviso, bajo el título. Mide lo mismo con o sin mensaje (`altoMin`) para que
-/// un error nunca baje los campos ni el botón.
+/// Franja con el mensaje del servidor o un aviso, bajo el título. Con `altoMin` mide lo mismo con o sin mensaje, para que un
+/// error corto no baje los campos.
 struct ZonaMensaje: View {
     @Environment(\.piel) private var piel
     let intro: String
@@ -84,8 +84,9 @@ struct ZonaMensaje: View {
 /// Entrar: correo, contraseña y dos salidas («¿Olvidaste tu contraseña?» y «Crea tu cuenta»).
 /// Los errores salen por campo, después de tocarlo o de intentar entrar; el botón nunca se apaga.
 ///
-/// El acomodo lo decide `MarcoAcceso`: en teléfono el botón «Entrar» y el enlace de alta quedan fijos abajo (nunca bajo el
-/// pliegue ni tapados por el teclado); acostado, marca y formulario en dos columnas; en iPad, una columna de ancho fijo.
+/// El acomodo lo decide `MarcoAcceso`: en teléfono el botón «Entrar» queda fijo abajo (nunca tapado por el teclado) y
+/// «¿Olvidaste tu contraseña?» y el enlace de alta van en línea, a la vista; acostado, la marca con Apple y Google a un lado y
+/// los campos con el botón al otro, sin pie fijo; en iPad, una columna de ancho fijo.
 @MainActor
 struct EntrarView: View {
     @Environment(SessionStore.self) private var sesion
@@ -117,7 +118,7 @@ struct EntrarView: View {
         MarcoAcceso(
             marca: { (cabecera: CabeceraAuth) in marcaEntrar(cabecera) },
             formulario: { accesos },
-            acciones: { (compacto: Bool) in acciones(compacto: compacto) }
+            acciones: { (parte: ParteAcciones) in botonesEntrar(parte) }
         )
         .navigationBarHidden(true)
         .onAppear {
@@ -150,28 +151,31 @@ struct EntrarView: View {
             MensajeAcceso(
                 cabecera: cabecera,
                 intro: vencida.map { TextosSesionVencida.texto(perfil: $0.perfil) } ?? "Entra para ver y mostrar tus boletos.",
-                error: modelo.error, aviso: modelo.aviso
+                error: modelo.error, aviso: modelo.aviso,
+                esencial: vencida != nil
             )
             .padding(.top, Esp.s)
+            // Acostado, Apple y Google van aquí, bajo el título: la columna de los campos cabe sin desplazar.
+            bloqueSocial(lateral: true)
         }
     }
 
-    /// Apple y Google arriba y luego el formulario.
+    /// Apple y Google arriba y luego el formulario (acostado, Apple y Google van en la columna de la marca).
     private var accesos: some View {
         VStack(alignment: .leading, spacing: 0) {
-            bloqueSocial
+            bloqueSocial(lateral: false)
             formulario.padding(.top, Esp.s)
         }
     }
 
     /// Apple y Google. Con la sesión vencida, solo el proveedor con el que había entrado (y nada si entró con correo).
-    @ViewBuilder private var bloqueSocial: some View {
+    @ViewBuilder private func bloqueSocial(lateral: Bool) -> some View {
         if let vencida {
             if let proveedor = vencida.proveedorSocial {
-                BloqueSocialView(modelo: modelo, solo: proveedor)
+                BloqueSocialAcceso(modelo: modelo, lateral: lateral, solo: proveedor)
             }
         } else {
-            BloqueSocialView(modelo: modelo)
+            BloqueSocialAcceso(modelo: modelo, lateral: lateral)
         }
     }
 
@@ -186,36 +190,41 @@ struct EntrarView: View {
                 siguiente: .contrasena,
                 alPerderEnfoque: { if !correo.isEmpty { tocoCorreo = true } }
             )
-            CampoAcceso(
-                id: .contrasena, identificador: "auth-entrar-contrasena", enfoque: $enfoque,
-                titulo: "Contraseña", texto: $contrasena, marcador: "Tu contraseña",
-                contenido: .password, mayusculas: .never, error: errClave, segura: true,
-                alPerderEnfoque: { if !contrasena.isEmpty { tocoClave = true } },
-                alAceptar: { entrar() }
-            )
-            HStack {
-                Spacer(minLength: 0)
-                Button(action: olvide) {
-                    Text("¿Olvidaste tu contraseña?")
-                        .font(Tipo.secundarioSemi)
-                        .foregroundStyle(piel.acento)
-                        .multilineTextAlignment(.trailing)
-                        .frame(minHeight: Alto.toque)
-                        .contentShape(Rectangle())
+            // «¿Olvidaste tu contraseña?» va pegado bajo el campo, a la derecha, y a la vista sin desplazar (AUTH-R3-03).
+            VStack(alignment: .leading, spacing: 0) {
+                CampoAcceso(
+                    id: .contrasena, identificador: "auth-entrar-contrasena", enfoque: $enfoque,
+                    titulo: "Contraseña", texto: $contrasena, marcador: "Tu contraseña",
+                    contenido: .password, mayusculas: .never, error: errClave, segura: true,
+                    alPerderEnfoque: { if !contrasena.isEmpty { tocoClave = true } },
+                    alAceptar: { entrar() }
+                )
+                HStack {
+                    Spacer(minLength: 0)
+                    Button(action: olvide) {
+                        Text("¿Olvidaste tu contraseña?")
+                            .font(Tipo.secundarioSemi)
+                            .foregroundStyle(piel.acento)
+                            .multilineTextAlignment(.trailing)
+                            .frame(minHeight: Alto.toque)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(EstiloPresionado())
+                    .accessibilityIdentifier("auth-entrar-olvide")
                 }
-                .buttonStyle(EstiloPresionado())
-                .accessibilityIdentifier("auth-entrar-olvide")
             }
         }
     }
 
-    /// «Entrar» y, debajo, «¿Primera vez? Crea tu cuenta» (no se le ofrece a quien ya tiene cuenta y solo venció su sesión).
-    /// Con el teclado abierto en un teléfono el enlace se aparta y queda «Entrar».
-    private func acciones(compacto: Bool) -> some View {
+    /// «Entrar» y/o «¿Primera vez? Crea tu cuenta» (no se le ofrece a quien ya tiene cuenta y solo venció su sesión). El marco
+    /// pide solo el botón para el pie fijo y el enlace para ponerlo en línea; con el teclado abierto el enlace se aparta.
+    private func botonesEntrar(_ parte: ParteAcciones) -> some View {
         VStack(spacing: Esp.s) {
-            BotonBT(titulo: "Entrar", cargando: modelo.ocupado, accion: entrar)
-                .accessibilityIdentifier("auth-entrar-boton")
-            if vencida == nil && !compacto {
+            if parte != .enlace {
+                BotonBT(titulo: "Entrar", cargando: modelo.ocupado, accion: entrar)
+                    .accessibilityIdentifier("auth-entrar-boton")
+            }
+            if parte != .boton && vencida == nil {
                 enlaceCrearCuenta
             }
         }
@@ -246,6 +255,12 @@ struct EntrarView: View {
         tocoClave = true
         ayudaOlvide = false
         guard ValidadorRegistro.errorCorreo(correo) == nil, !contrasena.isEmpty, !modelo.ocupado else {
+            // El foco va al primer campo que falta: el marco lo desplaza a la vista y se lee su error (AUTH-R3-01).
+            if ValidadorRegistro.errorCorreo(correo) != nil {
+                enfoque = .correo
+            } else if contrasena.isEmpty {
+                enfoque = .contrasena
+            }
             Haptica.aviso()
             return
         }
