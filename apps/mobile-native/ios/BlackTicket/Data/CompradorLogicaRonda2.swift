@@ -227,7 +227,9 @@ enum CompradorLogica {
     /// «Arena CDMX · desde $983», «Arena CDMX · Agotado» o solo lo que haya.
     static func lugarYPrecio(_ evento: EventoCatalogo) -> String {
         var partes: [String] = []
-        if let lugar = recintoCorto(evento.venueName) ?? limpio(evento.city) { partes.append(lugar) }
+        if let lugar = CarteleraFechas.fechas(evento) ?? recintoCorto(evento.venueName) ?? limpio(evento.city) {
+            partes.append(lugar)
+        }
         if CarteleraLogica.estaAgotado(evento) {
             partes.append("Agotado")
         } else if evento.minPriceAllIn > 0 {
@@ -241,7 +243,7 @@ enum CompradorLogica {
         var partes: [String] = []
         let dia = diaCorto(evento.startsAt)
         if !dia.isEmpty { partes.append(dia) }
-        if let lugar = recintoCorto(evento.venueName) { partes.append(lugar) }
+        if let lugar = CarteleraFechas.fechas(evento) ?? recintoCorto(evento.venueName) { partes.append(lugar) }
         return partes.joined(separator: " · ")
     }
 

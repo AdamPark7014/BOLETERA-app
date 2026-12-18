@@ -197,6 +197,11 @@ struct EventoCatalogo: Identifiable, Hashable {
     /// Coordenadas del recinto si el API las manda: «Cómo llegar» abre el mapa en el punto exacto.
     var venueLat: Double? = nil
     var venueLng: Double? = nil
+    /// Serie del evento (una gira o temporada con varias fechas) y cuántas fechas tiene, si el API lo dice.
+    var seriesId: String? = nil
+    var seriesDateCount: Int? = nil
+    /// Fechas que junta su tarjeta en la cartelera (lo calcula `CarteleraFechas.unoPorEvento`); 1 = una sola.
+    var fechasTotal: Int = 1
 
     /// «Con: Artista A, Artista B»; `nil` si no hay.
     var conArtistas: String? {
@@ -207,7 +212,20 @@ struct EventoCatalogo: Identifiable, Hashable {
 extension EventoCatalogo: Decodable {
     enum CodingKeys: String, CodingKey {
         case id, slug, title, startsAt, venue, image, bannerImage, minPriceAllIn, currency, offers
-        case policies, supportWhatsapp, artists, buyerTypes, category, genre, salesStartAt, allowResale
+        case policies, supportWhatsapp, artists, buyerTypes, category, genre, salesStartAt, allowResale, series
+    }
+
+    private struct Serie: Decodable {
+        let id: String?
+        let dateCount: Int?
+
+        enum CodingKeys: String, CodingKey { case id, dateCount }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = c.texto(.id)
+            dateCount = c.entero(.dateCount)
+        }
     }
 
     private struct Recinto: Decodable {
@@ -276,6 +294,9 @@ extension EventoCatalogo: Decodable {
             venueLat: recinto?.latitude,
             venueLng: recinto?.longitude
         )
+        let serie = c.objeto(.series, de: Serie.self)
+        seriesId = serie?.id
+        seriesDateCount = serie?.dateCount
     }
 }
 

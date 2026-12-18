@@ -19,7 +19,9 @@ struct ApiComprador {
         let texto = (consulta ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !texto.isEmpty { parametros["q"] = texto }
         let datos = try await api.get("discovery/events", consulta: parametros, auth: false)
-        return try ListaTolerante<EventoCatalogo>.leer(datos, llaves: ["items", "events", "data"])
+        // Un evento con varias fechas sale una vez, con «N fechas», como en la web y en Android.
+        let lista = try ListaTolerante<EventoCatalogo>.leer(datos, llaves: ["items", "events", "data"])
+        return CarteleraFechas.unoPorEvento(lista)
     }
 
     /// `GET discovery/events/{slug}`.
