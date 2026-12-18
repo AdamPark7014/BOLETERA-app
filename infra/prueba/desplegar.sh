@@ -45,6 +45,11 @@ set -euo pipefail
 cd $DESTINO
 chmod 600 .env usuarios.txt
 sed -i "s/^BT_TAG=.*/BT_TAG=$TAG/" .env
+# Cuenta única de CentumPay: secreto del servidor, no vive en el .env local.
+if [ -f /opt/secrets/centumpay.env ]; then
+  sed -i "/^CENTUMPAY_/d" .env
+  cat /opt/secrets/centumpay.env >> .env
+fi
 docker compose up -d postgres redis </dev/null
 docker compose run --rm -T --no-deps -w /app/packages/database api pnpm exec prisma migrate deploy </dev/null
 docker compose up -d --remove-orphans </dev/null
