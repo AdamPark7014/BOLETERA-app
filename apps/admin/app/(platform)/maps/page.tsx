@@ -10,6 +10,7 @@ import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_s
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { Segment, SheetSelect } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
+import own from '../events/_ticket/summary.module.scss';
 import { asRecord, formatCount, formatWhen, readNumber, readString } from '../events/_ticket/read';
 
 const STATUS: Record<string, string> = {
@@ -181,7 +182,9 @@ function MapaBody() {
         });
         setVenues(next);
         setVenueId((current) =>
-          current && next.some((item) => item.id === current) ? current : (next[0]?.id ?? null)
+          current && next.some((item) => item.id === current)
+            ? current
+            : ((next.find((item) => item.hasLayout) ?? next[0])?.id ?? null)
         );
       })
       .catch((cause: unknown) => {
@@ -348,15 +351,15 @@ function MapaBody() {
           </div>
 
           <div className={styles.kpis}>
-            <div className={styles.kpi}>
+            <Link href={`/venues/${current.id}/map`} className={`${styles.kpi} ${own.kpiLink}`}>
               <p className={styles.kpiLabel}>Butacas</p>
               <p className={styles.kpiValue}>{formatCount(seats)}</p>
-            </div>
-            <div className={styles.kpi}>
+            </Link>
+            <Link href={`/venues/${current.id}/map`} className={`${styles.kpi} ${own.kpiLink}`}>
               <p className={styles.kpiLabel}>Secciones</p>
               <p className={styles.kpiValue}>{formatCount(layout.sections.length)}</p>
-            </div>
-            <div className={styles.kpi}>
+            </Link>
+            <Link href={`/venues/${current.id}/map`} className={`${styles.kpi} ${own.kpiLink}`}>
               <p className={styles.kpiLabel}>Accesibles</p>
               <p
                 className={styles.kpiValue}
@@ -364,7 +367,7 @@ function MapaBody() {
               >
                 {formatCount(accessible)}
               </p>
-            </div>
+            </Link>
           </div>
 
           <div className={styles.tableWrap} data-scroll-x>
