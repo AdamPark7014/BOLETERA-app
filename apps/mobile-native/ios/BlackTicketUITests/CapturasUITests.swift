@@ -162,6 +162,18 @@ final class CapturasUITests: XCTestCase {
             omitir("entrar-olvide-aviso: no se encontró «¿Olvidaste tu contraseña?»")
         }
 
+        // AUTH-R3-02 y AUTH-R4-01: el enlace «¿Primera vez? Crea tu cuenta» se aparta A PROPÓSITO mientras el teclado está
+        // abierto (la app no lo deja bajo las teclas), y «¿Olvidaste tu contraseña?» con el correo vacío deja el foco en el
+        // campo Correo. En iPhone acostado y con letra grande el guion buscaba el enlace con el teclado arriba y no lo
+        // encontraba: no era un defecto de la app, era el guion. Se vuelve a abrir la app (Entrar en reposo, sin teclado)
+        // antes de abrir el registro: es el estado en el que lo ve una persona que llega por primera vez.
+        lanzar("auth")
+        guard buscar([app.textFields.firstMatch], timeout: 40) != nil else {
+            volcar("sin-entrar-para-registro")
+            omitir("crear-cuenta-paso1: no volvió la pantalla Entrar para abrir el registro")
+            return
+        }
+        pausa(1)
         crearCuentaPasos()
     }
 
@@ -231,9 +243,19 @@ final class CapturasUITests: XCTestCase {
         pausa(1)
         capturar("crear-cuenta-paso2")
 
-        // Contraseña corta de mentira + salir del campo: el error sale al perder el foco. No se pulsa «Crear cuenta».
+        // Contraseña CORTA de mentira (5 caracteres). El error de la contraseña sale solo al intentar crear la cuenta (la regla
+        // «8 caracteres o más» es la indicación de antes): se toca «Crear cuenta» ÚNICAMENTE con esta contraseña, que la app
+        // rechaza en el teléfono (`paso2Valido` es falso y sale antes de llamar a `modelo.registrar`): no viaja nada al
+        // servidor y no se crea ninguna cuenta. Con una contraseña de 8 o más caracteres este guion NUNCA toca el botón.
         let clave = app.secureTextFields.firstMatch
         if clave.exists, llenar(clave, "corta") {
+            let largo = ((clave.value as? String) ?? "").count
+            let crear = porId("auth-registro-crear")
+            if largo > 0 && largo < 8 && crear.waitForExistence(timeout: 4) {
+                _ = desplazarHasta(crear, maximo: 4)
+                _ = tocar(crear)
+                pausa(1)
+            }
             if esperarErroresDeCampo(segundos: 4) {
                 capturar("crear-cuenta-paso2-errores")
             } else {
@@ -1556,6 +1578,19 @@ final class CapturasUITests: XCTestCase {
             if porId("puerta.admision.hoja").waitForExistence(timeout: 8) {
                 pausa(1)
                 capturar(caso.captura)
+                // PU4-01: la casilla «Vi su identificación» vive en el pie fijo. Se MARCA (nunca se toca «Dejar pasar») para
+                // ver el botón activo y sin el aviso de qué falta; después se cancela la hoja.
+                if caso.captura == "buscar-detalle-hoja" {
+                    let casilla = porId("puerta.admision.identificacion")
+                    if casilla.waitForExistence(timeout: 3) && casilla.isHittable {
+                        casilla.tap()
+                        pausa(0.8)
+                        capturar("buscar-detalle-identificacion-marcada")
+                    } else {
+                        omitir("buscar-detalle-identificacion-marcada: la casilla «Vi su identificación» no está a la vista")
+                        volcar("sin-casilla-identificacion")
+                    }
+                }
                 let cancelar = porId("puerta.admision.cancelar")
                 if cancelar.exists && cancelar.isHittable {
                     cancelar.tap()
