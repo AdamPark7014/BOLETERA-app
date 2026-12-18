@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
-# Entorno de prueba de Black Ticket: UNA imagen con API, worker, web, admin y taquilla.
+# Black Ticket: UNA imagen con API, worker, web, admin y taquilla.
 # Cada contenedor del compose la arranca con otro comando. Así el servidor guarda una
 # sola copia de node_modules (el disco del Hetzner va justo) en vez de cinco.
 #
 # Se construye en la laptop desde la raíz del repo:
-#   docker build -f infra/prueba/Dockerfile -t blackticket-prueba:<commit> .
+#   docker build -f infra/servidor/Dockerfile -t blackticket:<commit> .
 # y se manda al servidor con `docker save | ssh docker load` (ver desplegar.sh).
 
 FROM node:22-alpine AS construir
@@ -25,7 +25,7 @@ ARG TAQUILLA_HOST=taquilla.blackticketapp.com
 
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_ENVIRONMENT=prueba \
-    API_INTERNAL_URL=http://bt-prueba-api:4000/api/v1
+    API_INTERNAL_URL=http://bt-api:4000/api/v1
 
 RUN pnpm -r --filter "./packages/**" --if-present run build && \
     pnpm --filter @boletera/api run build
@@ -60,7 +60,7 @@ WORKDIR /app
 COPY --from=construir /app /app
 
 # El portero no depende del monorepo; viaja en la misma imagen para no crear otra.
-COPY infra/prueba/portero /portero
+COPY infra/servidor/portero /portero
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

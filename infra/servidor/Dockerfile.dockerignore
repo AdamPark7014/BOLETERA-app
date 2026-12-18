@@ -1,4 +1,4 @@
-# Contexto de infra/prueba/Dockerfile (BuildKit usa este archivo en vez del .dockerignore raíz).
+# Contexto de infra/servidor/Dockerfile (BuildKit usa este archivo en vez del .dockerignore raíz).
 # Mismo criterio que el raíz, más las apps nativas, que no hacen falta en el servidor.
 **/node_modules
 **/.next

@@ -1,16 +1,16 @@
-# Entorno de prueba de Black Ticket en el Hetzner (blackticketapp.com).
+# Black Ticket en el Hetzner (blackticketapp.com).
 #
-# Vive en /opt/blackticket-prueba con su .env (secretos generados, nunca en el repo) y
+# Vive en /opt/blackticket con su .env (secretos generados, nunca en el repo) y
 # usuarios.txt del portero. Nada publica puertos al host: todo entra por Traefik (red
 # `proxy`) y solo después de pasar por el portero (ver traefik-blackticket.yml).
 #
 # NODE_ENV=staging a propósito: con `production` el API prohíbe el modo demo de pagos.
 # Cuando Adam elija pasarela y credenciales, el cobro real se enciende aquí.
 
-name: blackticket-prueba
+name: blackticket
 
 x-imagen: &imagen
-  image: blackticket-prueba:${BT_TAG:?BT_TAG es obligatorio (commit de la imagen)}
+  image: blackticket:${BT_TAG:?BT_TAG es obligatorio (commit de la imagen)}
   restart: unless-stopped
   logging:
     driver: json-file
@@ -19,7 +19,7 @@ x-imagen: &imagen
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: bt-prueba-postgres
+    container_name: bt-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: blackticket
@@ -38,7 +38,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: bt-prueba-redis
+    container_name: bt-redis
     restart: unless-stopped
     command:
       [
@@ -61,7 +61,7 @@ services:
 
   api:
     <<: *imagen
-    container_name: bt-prueba-api
+    container_name: bt-api
     working_dir: /app/apps/api
     command: ['node', '--max-old-space-size=768', 'dist/main.js']
     env_file: .env
@@ -69,8 +69,8 @@ services:
       NODE_ENV: staging
       API_PORT: 4000
       API_HOST: 0.0.0.0
-      DATABASE_URL: postgresql://blackticket:${POSTGRES_PASSWORD}@bt-prueba-postgres:5432/blackticket?schema=public&connection_limit=15
-      REDIS_URL: redis://bt-prueba-redis:6379
+      DATABASE_URL: postgresql://blackticket:${POSTGRES_PASSWORD}@bt-postgres:5432/blackticket?schema=public&connection_limit=15
+      REDIS_URL: redis://bt-redis:6379
       TRUST_PROXY: '1'
       BANORTE_ALLOW_UNSIGNED_WEBHOOK: 'false'
       POSTERS_DIR: /data/posters
@@ -92,14 +92,14 @@ services:
 
   worker:
     <<: *imagen
-    container_name: bt-prueba-worker
+    container_name: bt-worker
     working_dir: /app/apps/worker
     command: ['pnpm', 'exec', 'tsx', 'src/index.ts']
     environment:
       NODE_ENV: staging
-      DATABASE_URL: postgresql://blackticket:${POSTGRES_PASSWORD}@bt-prueba-postgres:5432/blackticket?schema=public&connection_limit=3
-      REDIS_URL: redis://bt-prueba-redis:6379
-      API_INTERNAL_URL: http://bt-prueba-api:4000/api/v1
+      DATABASE_URL: postgresql://blackticket:${POSTGRES_PASSWORD}@bt-postgres:5432/blackticket?schema=public&connection_limit=3
+      REDIS_URL: redis://bt-redis:6379
+      API_INTERNAL_URL: http://bt-api:4000/api/v1
       INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?INTERNAL_API_SECRET es obligatorio}
       WORKER_AUTO_PAYOUT: 'false'
     depends_on:
@@ -108,43 +108,43 @@ services:
 
   web:
     <<: *imagen
-    container_name: bt-prueba-web
+    container_name: bt-web
     working_dir: /app/apps/web
     command:
       ['node', '--max-old-space-size=512', 'node_modules/next/dist/bin/next', 'start', '-p', '3000']
     environment:
       NODE_ENV: production
-      API_INTERNAL_URL: http://bt-prueba-api:4000/api/v1
+      API_INTERNAL_URL: http://bt-api:4000/api/v1
     depends_on: [api]
     networks: [interna, proxy]
 
   admin:
     <<: *imagen
-    container_name: bt-prueba-admin
+    container_name: bt-admin
     working_dir: /app/apps/admin
     command:
       ['node', '--max-old-space-size=512', 'node_modules/next/dist/bin/next', 'start', '-p', '3000']
     environment:
       NODE_ENV: production
-      API_INTERNAL_URL: http://bt-prueba-api:4000/api/v1
+      API_INTERNAL_URL: http://bt-api:4000/api/v1
     depends_on: [api]
     networks: [interna, proxy]
 
   taquilla:
     <<: *imagen
-    container_name: bt-prueba-taquilla
+    container_name: bt-taquilla
     working_dir: /app/apps/taquilla
     command:
       ['node', '--max-old-space-size=384', 'node_modules/next/dist/bin/next', 'start', '-p', '3000']
     environment:
       NODE_ENV: production
-      API_INTERNAL_URL: http://bt-prueba-api:4000/api/v1
+      API_INTERNAL_URL: http://bt-api:4000/api/v1
     depends_on: [api]
     networks: [interna, proxy]
 
   portero:
     <<: *imagen
-    container_name: bt-prueba-portero
+    container_name: bt-portero
     working_dir: /portero
     command: ['node', 'server.mjs']
     environment:
@@ -156,10 +156,15 @@ services:
       - ./usuarios.txt:/config/usuarios.txt:ro
     networks: [proxy]
 
+# Los volúmenes conservan su nombre de origen (cuando esto se llamaba blackticket-prueba)
+# para no mover datos: la base, Redis y los pósters siguen intactos.
 volumes:
   pg:
+    name: blackticket-prueba_pg
   redis:
+    name: blackticket-prueba_redis
   posters:
+    name: blackticket-prueba_posters
 
 networks:
   interna:

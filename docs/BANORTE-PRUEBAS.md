@@ -1,7 +1,7 @@
 # Banorte Payworks: qué falta para cobrar boletos de $1 en el entorno de prueba
 
-Estado al 17-12-2026. Ninguna credencial va en este repo: viven en `C:\dev\secrets\boletera\prueba\.env` y llegan al
-servidor con `bash infra/prueba/desplegar.sh` (scp a `/opt/blackticket-prueba/.env`).
+Estado al 17-12-2026. Ninguna credencial va en este repo: viven en `C:\dev\secrets\boletera\servidor\.env` y llegan al
+servidor con `bash infra/servidor/desplegar.sh` (scp a `/opt/blackticket/.env`).
 
 ## Lo que ya hay en el código
 
@@ -27,5 +27,5 @@ servidor con `bash infra/prueba/desplegar.sh` (scp a `/opt/blackticket-prueba/.e
 
 ## Cómo cargarlas
 
-Llenar las líneas `BANORTE_*` de `C:\dev\secrets\boletera\prueba\.env` (están vacías; usuario, terminal, afiliación y CLABE van comentadas: quitar el `#`) y avisar: se despliega,
+Llenar las líneas `BANORTE_*` de `C:\dev\secrets\boletera\servidor\.env` (están vacías; usuario, terminal, afiliación y CLABE van comentadas: quitar el `#`) y avisar: se despliega,
 se prueba primero en el ambiente de pruebas de Banorte y el primer cobro real de $1 se hace solo con el OK de Adam.

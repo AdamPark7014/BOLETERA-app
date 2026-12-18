@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Despliega el entorno de prueba de Black Ticket en el Hetzner, desde la laptop (Git Bash).
+# Despliega Black Ticket en el Hetzner, desde la laptop (Git Bash).
 #
-#   bash infra/prueba/desplegar.sh            # construye, sube, migra y levanta
-#   bash infra/prueba/desplegar.sh --sin-build  # reusa la imagen local del commit actual
+#   bash infra/servidor/desplegar.sh            # construye, sube, migra y levanta
+#   bash infra/servidor/desplegar.sh --sin-build  # reusa la imagen local del commit actual
 #
 # Construye en la laptop (el disco del servidor va justo y un build de Next ahí pesa ~7 GB),
-# manda la imagen comprimida por SSH y levanta el compose en /opt/blackticket-prueba.
-# Secretos: C:\dev\secrets\boletera\prueba\.env y usuarios.txt (nunca en el repo).
+# manda la imagen comprimida por SSH y levanta el compose en /opt/blackticket.
+# Secretos: C:\dev\secrets\boletera\servidor\.env y usuarios.txt (nunca en el repo).
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
-SECRETOS=/c/dev/secrets/boletera/prueba
+SECRETOS=/c/dev/secrets/boletera/servidor
 SSH=(ssh -o ConnectTimeout=15 -i "$HOME/.ssh/id_ed25519_nexara_hetzner" -p 2222 root@5.78.215.109)
 SCP=(scp -o ConnectTimeout=15 -i "$HOME/.ssh/id_ed25519_nexara_hetzner" -P 2222)
-DESTINO=/opt/blackticket-prueba
+DESTINO=/opt/blackticket
 
 cd "$RAIZ"
 [[ "$(git branch --show-current)" == main ]] || { echo "solo desde main"; exit 1; }
@@ -21,7 +21,7 @@ TAG="$(git rev-parse --short HEAD)"
 
 if [[ "${1:-}" != "--sin-build" ]]; then
   # Desde el commit (git archive), no desde la carpeta: otros hilos dejan cambios sin commit.
-  git archive --format=tar HEAD | docker build -f infra/prueba/Dockerfile -t "blackticket-prueba:$TAG" -
+  git archive --format=tar HEAD | docker build -f infra/servidor/Dockerfile -t "blackticket:$TAG" -
 fi
 
 echo "== disco del servidor"
@@ -32,11 +32,11 @@ if (( LIBRE_GB < 6 )); then
 fi
 
 echo "== subiendo imagen $TAG"
-docker save "blackticket-prueba:$TAG" | gzip -1 | "${SSH[@]}" "gunzip | docker load"
+docker save "blackticket:$TAG" | gzip -1 | "${SSH[@]}" "gunzip | docker load"
 
 "${SSH[@]}" "mkdir -p $DESTINO && chmod 700 $DESTINO"
-"${SCP[@]}" infra/prueba/docker-compose.prueba.yml "root@5.78.215.109:$DESTINO/docker-compose.yml"
-"${SCP[@]}" infra/prueba/traefik-blackticket.yml "root@5.78.215.109:$DESTINO/traefik-blackticket.yml"
+"${SCP[@]}" infra/servidor/docker-compose.yml "root@5.78.215.109:$DESTINO/docker-compose.yml"
+"${SCP[@]}" infra/servidor/traefik-blackticket.yml "root@5.78.215.109:$DESTINO/traefik-blackticket.yml"
 "${SCP[@]}" "$SECRETOS/.env" "root@5.78.215.109:$DESTINO/.env"
 "${SCP[@]}" "$SECRETOS/usuarios.txt" "root@5.78.215.109:$DESTINO/usuarios.txt"
 
@@ -55,7 +55,7 @@ docker compose run --rm -T --no-deps -w /app/packages/database api pnpm exec pri
 docker compose up -d --remove-orphans </dev/null
 /opt/traefik/bin/install-route.sh $DESTINO/traefik-blackticket.yml blackticket.yml
 # Deja solo la imagen en uso y la anterior.
-docker images blackticket-prueba --format '{{.Tag}}' | tail -n +3 | xargs -r -I{} docker rmi blackticket-prueba:{} || true
+docker images blackticket --format '{{.Tag}}' | tail -n +3 | xargs -r -I{} docker rmi blackticket:{} || true
 docker compose ps
 REMOTO
 

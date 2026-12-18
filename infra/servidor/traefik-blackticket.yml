@@ -1,4 +1,4 @@
-## Traefik — entorno de prueba de Black Ticket (blackticketapp.com).
+## Traefik — Black Ticket (blackticketapp.com).
 ## Se instala con /opt/traefik/bin/install-route.sh como blackticket.yml. Solo este archivo.
 ##
 ## Todo pasa por el portero (forwardAuth), menos /_acceso, que es su propia pantalla.
@@ -74,7 +74,7 @@ http:
         permanent: false
     bt-portero-auth:
       forwardAuth:
-        address: 'http://bt-prueba-portero:8080/verificar'
+        address: 'http://bt-portero:8080/verificar'
     bt-noindex:
       headers:
         customResponseHeaders:
@@ -82,12 +82,12 @@ http:
 
   services:
     bt-portero:
-      loadBalancer: { servers: [{ url: 'http://bt-prueba-portero:8080' }] }
+      loadBalancer: { servers: [{ url: 'http://bt-portero:8080' }] }
     bt-api:
-      loadBalancer: { servers: [{ url: 'http://bt-prueba-api:4000' }] }
+      loadBalancer: { servers: [{ url: 'http://bt-api:4000' }] }
     bt-web:
-      loadBalancer: { servers: [{ url: 'http://bt-prueba-web:3000' }] }
+      loadBalancer: { servers: [{ url: 'http://bt-web:3000' }] }
     bt-admin:
-      loadBalancer: { servers: [{ url: 'http://bt-prueba-admin:3000' }] }
+      loadBalancer: { servers: [{ url: 'http://bt-admin:3000' }] }
     bt-taquilla:
-      loadBalancer: { servers: [{ url: 'http://bt-prueba-taquilla:3000' }] }
+      loadBalancer: { servers: [{ url: 'http://bt-taquilla:3000' }] }
