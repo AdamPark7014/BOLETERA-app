@@ -40,6 +40,12 @@ enum BuscarLogica {
         return ""
     }
 
+    /// Cuando no hay nada exacto pero sí parecidos: no se dice «No encontramos» y luego se enseña algo.
+    static func mensajeSoloParecidos(texto: String) -> String {
+        let limpio = consultaLimpia(texto)
+        return limpio.isEmpty ? "Sin coincidencias exactas" : "Sin coincidencias exactas para «\(limpio)»"
+    }
+
     static func mensajeSinResultados(texto: String, categoria: String?) -> String {
         let limpio = consultaLimpia(texto)
         if !limpio.isEmpty { return "No encontramos «\(limpio)»" }

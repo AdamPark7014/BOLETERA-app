@@ -534,10 +534,16 @@ struct EventoInfoFila: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // Con letra grande «Cómo llegar» pasa debajo del texto: ya no le quita el ancho.
+                // COMP-R4-03: la flecha es un símbolo del sistema, no el carácter «↗» (en iOS sale como emoji).
                 if grande, let accion {
-                    Text(accion + " ↗")
-                        .font(Tipografia.texto(13, .semibold))
-                        .foregroundStyle(piel.acento)
+                    HStack(spacing: 4) {
+                        Text(accion)
+                            .font(Tipografia.texto(13, .semibold))
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 13, weight: .bold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(piel.acento)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

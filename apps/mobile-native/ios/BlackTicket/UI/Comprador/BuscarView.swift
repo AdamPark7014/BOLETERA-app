@@ -549,22 +549,27 @@ struct BuscarView: View {
                 )
                 CarteleraLista(eventos: filtradas, columnas: CompradorMedidas.columnas(panel: medidas.ancho))
             } else {
+                let soloParecidos: Bool = busqueda.resultados.isEmpty && !busqueda.alternativas.isEmpty
                 EstadoVacioView(
                     icono: "calendar.badge.exclamationmark",
                     titulo: !busqueda.resultados.isEmpty && filtros.activos > 0
                         ? "Ningún evento con esos filtros"
-                        : BuscarLogica.mensajeSinResultados(texto: texto, categoria: categoria),
+                        : (soloParecidos
+                            ? BuscarLogica.mensajeSoloParecidos(texto: texto)
+                            : BuscarLogica.mensajeSinResultados(texto: texto, categoria: categoria)),
                     detalle: !busqueda.resultados.isEmpty && filtros.activos > 0
                         ? "Quita un filtro o prueba con otra fecha."
-                        : (busqueda.chips.isEmpty
-                            ? "Prueba con otra palabra, una ciudad o una categoría."
-                            : "Quita alguno de los filtros de arriba o prueba con otras palabras."),
+                        : (soloParecidos
+                            ? "Mira los eventos parecidos de abajo."
+                            : (busqueda.chips.isEmpty
+                                ? "Prueba con otra palabra, una ciudad o una categoría."
+                                : "Quita alguno de los filtros de arriba o prueba con otras palabras.")),
                     color: ColorModulo.ambar,
                     accionTitulo: quitarFiltros == nil ? nil : "Quitar filtros",
                     accion: quitarFiltros
                 )
                 if busqueda.resultados.isEmpty && !busqueda.alternativas.isEmpty {
-                    Text("No hay coincidencias exactas; esto hay cerca")
+                    Text("Esto hay cerca")
                         .font(Tipo.cuerpoNegrita)
                         .foregroundStyle(piel.tinta)
                         .fixedSize(horizontal: false, vertical: true)

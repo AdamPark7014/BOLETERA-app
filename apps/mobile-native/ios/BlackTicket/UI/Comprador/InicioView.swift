@@ -454,7 +454,10 @@ struct InicioContenido: View {
             } else {
                 let anchoTarjeta: CGFloat = Adaptable.anchoTarjeta(tamano, anchoPantalla: anchoDelPanel)
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: Esp.m) {
+                    // COMP-R4-01: HStack y no LazyHStack. El carril perezoso mide su alto con las tarjetas que ya dibujó y, si la
+                    // primera tenía el título en un renglón, recortaba el precio «desde $…» de la que lo tiene en dos. Con todas
+                    // las tarjetas medidas, el carril toma el alto de la más alta y ninguna pierde el precio.
+                    HStack(alignment: .top, spacing: Esp.m) {
                         ForEach(carril.eventos) { (evento: EventoCatalogo) in
                             NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
                                 CarteleraTarjetaCompacta(evento: evento, ancho: anchoTarjeta)

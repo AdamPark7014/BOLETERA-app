@@ -92,6 +92,32 @@ struct BusquedaEntendida: Equatable {
     var hayResultados: Bool { !resultados.isEmpty }
 }
 
+extension BusquedaEntendida {
+
+    /// COMP-R4-02: el servidor leyó «indie» como género y dejó `results` vacío aunque «Noche Indie» lleva la palabra en el
+    /// nombre; la app decía «No encontramos «indie»» y, debajo, «esto hay cerca» con ese mismo evento. Si no hay
+    /// resultados exactos, los parecidos cuyo NOMBRE lleva todas las palabras de la frase (de 3 letras o más, sin
+    /// acentos ni mayúsculas) pasan a ser resultados normales; el resto sigue como «parecidos».
+    func conCoincidenciasDeNombre() -> BusquedaEntendida {
+        guard resultados.isEmpty, !alternativas.isEmpty else { return self }
+        let palabras: [String] = BuscarInteligenteLogica.plano(consulta)
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { (p: String) -> Bool in p.count >= 3 }
+        guard !palabras.isEmpty else { return self }
+        let porNombre: [EventoCatalogo] = alternativas.filter { (e: EventoCatalogo) -> Bool in
+            let titulo: String = BuscarInteligenteLogica.plano(e.title)
+            return palabras.allSatisfy { (p: String) -> Bool in titulo.contains(p) }
+        }
+        guard !porNombre.isEmpty else { return self }
+        var copia: BusquedaEntendida = self
+        copia.resultados = porNombre
+        copia.alternativas = alternativas.filter { (a: EventoCatalogo) -> Bool in
+            !porNombre.contains { (e: EventoCatalogo) -> Bool in e.id == a.id }
+        }
+        return copia
+    }
+}
+
 /// Un resultado crudo de `smart-search` (`SmartSearchHit` en el API).
 struct HitBusqueda: Decodable, Equatable {
     let id: String
@@ -358,7 +384,7 @@ enum BuscarInteligenteLogica {
             fuente: cruda.source,
             resultados: cruda.results.map { (h: HitBusqueda) -> EventoCatalogo in h.comoEvento(catalogo: catalogo) },
             alternativas: cruda.alternatives.map { (h: HitBusqueda) -> EventoCatalogo in h.comoEvento(catalogo: catalogo) }
-        )
+        ).conCoincidenciasDeNombre()
     }
 
     // MARK: Clasificar un chip
