@@ -30,8 +30,12 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
 RUN pnpm -r --filter "./packages/**" --if-present run build && \
     pnpm --filter @boletera/api run build
 
+# Pago con tarjeta dentro de la página (ventana de CentumPay incrustada). Adam lo encendió el
+# 18-12-2026; con 0 se vuelve a abrir CentumPay en su propia página.
+ARG PAGO_INCRUSTADO=1
 RUN NEXT_PUBLIC_API_URL=https://${WEB_HOST}/api/v1 \
     NEXT_PUBLIC_WEB_URL=https://${WEB_HOST} \
+    NEXT_PUBLIC_PAGO_INCRUSTADO=${PAGO_INCRUSTADO} \
     pnpm --filter @boletera/web run build
 
 RUN NEXT_PUBLIC_API_URL=https://${ADMIN_HOST}/api/v1 \
