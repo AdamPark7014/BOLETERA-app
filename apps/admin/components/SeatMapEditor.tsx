@@ -81,10 +81,12 @@ import {
   sectionFrame,
   makeTransformer,
   type SectionTransform,
+  type MapEditOp,
 } from '@boletera/venue-engine';
 import { PlanImportPanel } from './venue-builder/panels/PlanImportPanel';
 import { SavedPlansPicker } from './SavedPlansPicker';
-import { Badge, Card, Field, TicketButton } from '@boletera/ui';
+import { Badge, Card } from '@boletera/ui';
+import { MapEditChat, type MapEditRequest } from './MapEditChat';
 import { GeneratorsModal, type GeneratorApplyPayload } from './SeatMap/GeneratorsModal';
 import { SeatCanvasLayer } from './SeatMap/SeatCanvasLayer';
 import styles from './SeatMapEditor.module.scss';
@@ -195,7 +197,8 @@ type Props = {
   onApplyTemplate?: (
     template: 'arena' | 'theater' | 'stadium' | 'festival'
   ) => Promise<SeatMapData>;
-  onAiSuggest?: (description: string) => Promise<SeatMapData | SeatMapSection[]>;
+  /** Chat «Editar con IA»: devuelve operaciones; el editor las aplica y nada se guarda solo. */
+  onAskEdit?: (input: MapEditRequest) => Promise<{ reply: string; ops: MapEditOp[] }>;
   /** «Desde un plano»: la IA lee la imagen o PDF del recinto y propone el mapa completo. */
   onReadPlan?: (input: { file: string; capacity: number; notes: string }) => Promise<SeatMapData>;
   /** Enables server egress report (GET saved / POST draft) */
@@ -504,7 +507,7 @@ export function SeatMapEditor({
   initial,
   onSave,
   onApplyTemplate,
-  onAiSuggest,
+  onAskEdit,
   onReadPlan,
   venueId,
   getAuthToken,
@@ -524,7 +527,6 @@ export function SeatMapEditor({
     initial.sections[0]?.id ?? null
   );
   const [saving, setSaving] = useState(false);
-  const [aiPrompt, setAiPrompt] = useState('Arena 400 asientos, 4 secciones, escenario al norte');
   const [scale, setScale] = useState(1);
   const [tx, setTx] = useState(40);
   const [ty, setTy] = useState(40);
@@ -2621,18 +2623,6 @@ export function SeatMapEditor({
     );
   }
 
-  async function handleAi() {
-    if (!onAiSuggest) return;
-    const result = await onAiSuggest(aiPrompt);
-    if (Array.isArray(result)) {
-      const next = { ...map, sections: result };
-      pushHistory(next);
-    } else {
-      pushHistory(cloneMap(result));
-      setActiveSectionId(result.sections[0]?.id ?? null);
-    }
-  }
-
   function clientToWorld(clientX: number, clientY: number): Point {
     const raw = clientToWorldRaw(clientX, clientY);
     return snapEnabled ? snapPoint(raw, snapPitch) : raw;
@@ -4465,19 +4455,20 @@ export function SeatMapEditor({
           </div>
         </details>
 
-        {onAiSuggest && (
-          <div className={styles.ai}>
-            <Field
-              label="Describe la sala"
-              value={aiPrompt}
-              onChange={(e) => setAiPrompt(e.target.value)}
-              placeholder="Describe la sala"
-            />
-            <TicketButton variant="secondary" onClick={() => void handleAi()}>
-              Generar con IA
-            </TicketButton>
-          </div>
-        )}
+        {onAskEdit && !readOnly && !destructiveLocked ? (
+          <MapEditChat
+            map={map}
+            onAsk={onAskEdit}
+            onReadPlan={onReadPlan}
+            onApply={(next) => {
+              pushHistory(next, 'Edición con IA');
+              setActiveSectionId((id) =>
+                next.sections.some((zone) => zone.id === id) ? id : (next.sections[0]?.id ?? null)
+              );
+              setSelected(EMPTY_SELECTION);
+            }}
+          />
+        ) : null}
 
         <div
           ref={viewportRef}

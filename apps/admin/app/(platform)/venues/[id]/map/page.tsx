@@ -11,7 +11,7 @@ import { ApiError } from '@/lib/api';
 import {
   applyLayoutTemplate,
   readVenuePlan,
-  suggestLayout,
+  askMapEdit,
   getVenueLayout,
   listEvents,
   publishEvent,
@@ -335,14 +335,10 @@ function EditorBody() {
             : async (input: { file: string; capacity: number; notes: string }) =>
                 (await readVenuePlan(authToken, venueId, input)).mapData
         }
-        onAiSuggest={
+        onAskEdit={
           readOnly || destructiveLocked
             ? undefined
-            : async (description) => {
-                const result = await suggestLayout(authToken, venueId, description);
-                setMap(result.layout.mapData);
-                return result.layout.mapData;
-              }
+            : (input) => askMapEdit(authToken, venueId, input)
         }
       />
     </section>

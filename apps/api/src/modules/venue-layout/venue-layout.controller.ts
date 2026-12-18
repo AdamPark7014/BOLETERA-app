@@ -190,6 +190,20 @@ export class VenueLayoutController {
     return this.layoutService.proposeFromPlan(venueId, orgId, body);
   }
 
+  @Post(':venueId/layout/ai-edit')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Turn a chat message into seat map edits; the editor applies them, nothing is saved',
+  })
+  aiEdit(
+    @Param('venueId') venueId: string,
+    @CurrentUser('organizationId') orgId: string,
+    @Body() body: { message?: string; zones?: unknown; history?: unknown }
+  ) {
+    return this.layoutService.editWithAi(venueId, orgId, body);
+  }
+
   @Post(':venueId/layout/suggest')
   @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
   @ApiOperation({ summary: 'Generate layout from natural-language prompt via templates' })

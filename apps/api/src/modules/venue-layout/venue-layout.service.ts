@@ -33,6 +33,7 @@ import { ChannelManagementService } from '../channel-management/channel-manageme
 import { AuditService } from '../../common/audit.service';
 import { buildEgressPdfBuffer, egressPdfFilename } from './egress-pdf';
 import { VenueAiInterpreter, type PlanImage, type VenueBrief } from './venue-ai';
+import { planMapEdit, sanitizeTurns, sanitizeZones } from './map-edit.claude';
 
 @Injectable()
 export class VenueLayoutService {
@@ -877,6 +878,38 @@ export class VenueLayoutService {
       );
     }
     return this.saveMap(venueId, organizationId, mapData);
+  }
+
+  /**
+   * Chat del editor: convierte un pedido («quita la última fila de VIP») en operaciones. No lee ni guarda
+   * el mapa: el editor manda el resumen de lo que tiene en pantalla y aplica los cambios ahí.
+   */
+  async editWithAi(
+    venueId: string,
+    organizationId: string,
+    body: { message?: string; zones?: unknown; history?: unknown }
+  ) {
+    const venue = await this.prisma.venue.findFirst({
+      where: { id: venueId, organizationId },
+      select: { id: true },
+    });
+    if (!venue) throw new NotFoundException('Recinto no encontrado');
+    const message = String(body?.message ?? '')
+      .trim()
+      .slice(0, 1500);
+    if (!message) throw new BadRequestException('Escribe qué quieres cambiar.');
+    const answer = await planMapEdit(
+      new Logger('EditarMapaIA'),
+      sanitizeZones(body.zones),
+      sanitizeTurns(body.history),
+      message
+    );
+    if (!answer) {
+      throw new ServiceUnavailableException(
+        'La IA no contestó. Tu mapa no cambió: vuelve a enviarlo.'
+      );
+    }
+    return answer;
   }
 
   /**

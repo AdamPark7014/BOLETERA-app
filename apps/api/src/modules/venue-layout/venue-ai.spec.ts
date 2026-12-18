@@ -1,5 +1,5 @@
 import { suggestTemplateFromPrompt } from '@boletera/venue-engine';
-import { sanitizeBrief, shrinkPlanImage, VenueAiInterpreter } from './venue-ai';
+import { pdfAspect, sanitizeBrief, shrinkPlanImage, VenueAiInterpreter } from './venue-ai';
 
 describe('sanitizeBrief', () => {
   it('acota aforo y zonas y limpia nombres', () => {
@@ -50,7 +50,7 @@ describe('VenueAiInterpreter', () => {
 });
 
 describe('shrinkPlanImage', () => {
-  it('reduce un plano enorme a 1,568 px de lado largo y deja pasar un PDF', async () => {
+  it('reduce un plano enorme, lo centra en un cuadrado de 1,568 px y deja pasar un PDF', async () => {
     const sharp = (await import('sharp')).default;
     const big = await sharp({
       create: { width: 4000, height: 2500, channels: 3, background: { r: 240, g: 240, b: 240 } },
@@ -59,9 +59,19 @@ describe('shrinkPlanImage', () => {
       .toBuffer();
     const out = await shrinkPlanImage({ mediaType: 'image/png', data: big.toString('base64') });
     const meta = await sharp(Buffer.from(out.data, 'base64')).metadata();
-    expect(Math.max(meta.width ?? 0, meta.height ?? 0)).toBe(1568);
+    expect([meta.width, meta.height]).toEqual([1568, 1568]);
     expect(out.mediaType).toBe('image/png');
     const pdf = { mediaType: 'application/pdf' as const, data: 'JVBERi0x' };
     expect(await shrinkPlanImage(pdf)).toBe(pdf);
+  });
+
+  it('saca la proporción de la hoja del PDF, también girada', () => {
+    const pdf = (body: string) => ({
+      mediaType: 'application/pdf' as const,
+      data: Buffer.from(body).toString('base64'),
+    });
+    expect(pdfAspect(pdf('/MediaBox [0 0 600 300]'))).toBe(2);
+    expect(pdfAspect(pdf('/MediaBox[ 0 0 600 300 ] /Rotate 90'))).toBe(0.5);
+    expect(pdfAspect(pdf('sin hoja'))).toBe(1);
   });
 });

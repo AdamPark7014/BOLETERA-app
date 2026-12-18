@@ -529,18 +529,6 @@
   border-color: var(--bl-accent) !important;
 }
 
-.ai {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-
-  > :first-child {
-    flex: 1 1 16rem;
-    min-width: 0;
-  }
-}
-
 .viewport {
   position: relative;
   height: min(68vh, 640px);

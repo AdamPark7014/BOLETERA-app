@@ -116,8 +116,11 @@ function fillPolygon(
     aisleEvery: number;
     /** Escenario o cancha (con su orilla): ahí nunca va una butaca. */
     exclude?: { x0: number; y0: number; x1: number; y1: number };
+    /** Palcos angostos: sin margen a la orilla y con filas de una butaca. */
+    tight?: boolean;
   }
 ): SeatMapSeat[] {
+  const margin = opts.tight ? 0 : SEAT_PITCH * 0.55;
   const dists = poly.map(([x, y]) => Math.hypot(x - focus.x, y - focus.y));
   // Si el escenario cae dentro del polígono (gradas alrededor de una cancha) el radio mínimo
   // es 0: la primera fila arranca en la orilla interior.
@@ -139,7 +142,7 @@ function fillPolygon(
       const y = focus.y + Math.sin(a) * r;
       const ex = opts.exclude;
       const onStage = ex ? x > ex.x0 && x < ex.x1 && y > ex.y0 && y < ex.y1 : false;
-      const ok = !onStage && inside(x, y, poly) && edgeDistance(x, y, poly) >= SEAT_PITCH * 0.55;
+      const ok = !onStage && inside(x, y, poly) && edgeDistance(x, y, poly) >= margin;
       if (ok) run.push({ a, x, y });
       else if (run.length) {
         runs.push(run);
@@ -159,7 +162,7 @@ function fillPolygon(
         runs.pop();
       }
     }
-    const usable = runs.filter((rr) => rr.length >= 2);
+    const usable = runs.filter((rr) => rr.length >= (opts.tight ? 1 : 2));
     if (!usable.length) continue;
     // Solo cuenta como fila si quedó alguna butaca: así las letras no saltan.
     const label = rowLabelAt(rowIndex);
@@ -207,6 +210,34 @@ function trimTo(sections: SeatMapSection[], capacity: number, focus: { x: number
   );
   const drop = new Set(all.slice(0, excess).map((r) => r.seat));
   for (const sec of sections) sec.seats = sec.seats.filter((s) => !drop.has(s));
+}
+
+/**
+ * Ajusta el total quitando a cada zona la misma proporción (sus butacas más lejanas). Antes todo salía de la
+ * zona más barata y una grada chica podía desaparecer del mapa. Las de aforo escrito en el plano no se tocan.
+ */
+function trimEvenly(
+  sections: SeatMapSection[],
+  fixed: ReadonlySet<SeatMapSection>,
+  capacity: number,
+  focus: { x: number; y: number }
+) {
+  const free = sections.filter((sec) => !fixed.has(sec) && sec.seats.length > 0);
+  const total = free.reduce((n, sec) => n + sec.seats.length, 0);
+  const kept = sections.reduce((n, sec) => n + (fixed.has(sec) ? sec.seats.length : 0), 0);
+  const target = capacity - kept;
+  if (total <= target || target < free.length) return;
+  const shares = free.map((sec) => {
+    const exact = (sec.seats.length * target) / total;
+    return { sec, count: Math.max(1, Math.floor(exact)), rest: exact % 1 };
+  });
+  let left = target - shares.reduce((n, s) => n + s.count, 0);
+  for (const s of [...shares].sort((a, b) => b.rest - a.rest)) {
+    if (left <= 0) break;
+    s.count += 1;
+    left -= 1;
+  }
+  for (const s of shares) trimTo([s.sec], s.count, focus);
 }
 
 /** Valida y acota un `PlanBrief` (sale de un modelo: nunca se confía en él). */
@@ -267,7 +298,7 @@ export function sanitizePlanBrief(raw: unknown, capacity: number): PlanBrief | n
 /**
  * Dibuja el plano completo a partir de lo que la IA leyó del dibujo. El aforo sale exacto:
  * se busca la escala del dibujo (metros por unidad de la imagen) que hace caber las butacas y
- * luego se recortan las sobrantes de las zonas más baratas.
+ * luego se recortan las sobrantes, parejo entre zonas.
  */
 export function generateFromPlan(brief: PlanBrief, opts: { idPrefix?: string } = {}): SeatMapData {
   const prefix = opts.idPrefix ?? 'plano';
@@ -343,6 +374,15 @@ export function generateFromPlan(brief: PlanBrief, opts: { idPrefix?: string } =
       const poly = z.points.map(toMap);
       const level = z.level ?? 0;
       const slug = slugify(z.name, used);
+      const fill = {
+        prefix: `${prefix}-${slug}`,
+        elevation: level === 0 ? 0.15 * M : level * 3.4 * M,
+        rake: level === 0 ? 0.12 * M : 0.38 * M,
+        aisleEvery: 0,
+        exclude: stageExclude(),
+      };
+      let seats = fillPolygon(poly, { x: 0, y: 0 }, fill);
+      if (!seats.length) seats = fillPolygon(poly, { x: 0, y: 0 }, { ...fill, tight: true });
       return {
         id: `${prefix}-sec-${slug}`,
         name: z.name,
@@ -354,29 +394,30 @@ export function generateFromPlan(brief: PlanBrief, opts: { idPrefix?: string } =
         seatPitch: SEAT_PITCH,
         rowPitch: ROW_PITCH,
         curvature: 1,
-        seats: fillPolygon(
-          poly,
-          { x: 0, y: 0 },
-          {
-            prefix: `${prefix}-${slug}`,
-            elevation: level === 0 ? 0.15 * M : level * 3.4 * M,
-            rake: level === 0 ? 0.12 * M : 0.38 * M,
-            aisleEvery: 0,
-            exclude: stageExclude(),
-          }
-        ),
+        seats,
       };
     });
-    const made = sections.reduce((n, s) => n + s.seats.length, 0);
-    if (!seatedTarget || made >= seatedTarget) break;
+    // Una zona con aforo escrito cuenta solo hasta su aforo: el resto lo ponen las demás.
+    const made = sections.reduce(
+      (n, s, i) => n + Math.min(s.seats.length, seatedZones[i]!.capacity ?? Infinity),
+      0
+    );
+    const full = sections.every(
+      (s, i) => seatedZones[i]!.capacity && s.seats.length >= seatedZones[i]!.capacity!
+    );
+    if (!seatedTarget || made >= seatedTarget || full) break;
     k *= Math.min(1.35, Math.sqrt(seatedTarget / Math.max(1, made)) * 1.03);
   }
 
-  // Aforo por zona si el dibujo lo trae; si no, el exceso sale de las más baratas.
+  // Aforo por zona si el dibujo lo trae; lo que sobre se reparte parejo entre las demás.
+  const declared = new Set<SeatMapSection>();
   for (const [i, z] of seatedZones.entries()) {
     const sec = sections[i]!;
-    if (z.capacity && sec.seats.length > z.capacity) trimTo([sec], z.capacity, { x: 0, y: 0 });
+    if (!z.capacity) continue;
+    declared.add(sec);
+    if (sec.seats.length > z.capacity) trimTo([sec], z.capacity, { x: 0, y: 0 });
   }
+  trimEvenly(sections, declared, seatedTarget, { x: 0, y: 0 });
   trimTo(sections, seatedTarget, { x: 0, y: 0 });
 
   // Zonas de pie con su contorno y su parte del aforo.

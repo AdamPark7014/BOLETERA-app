@@ -163,13 +163,26 @@ export class VenueAiInterpreter {
   }
 }
 
-/** La IA entrega puntos {x, y}; el motor los usa como pares [x, y]. */
-function pointsToPairs(raw: unknown): unknown {
+/**
+ * La IA entrega puntos {x, y}; el motor los usa como pares [x, y]. Las coordenadas van de 0 a 1000 en los dos
+ * ejes: si la hoja no es cuadrada (`aspect` = ancho / alto), se encoge el lado corto para no deformar el recinto.
+ */
+function pointsToPairs(raw: unknown, aspect = 1): unknown {
   if (!raw || typeof raw !== 'object') return raw;
-  const o = raw as { zones?: unknown };
-  if (!Array.isArray(o.zones)) return raw;
+  const o = raw as { zones?: unknown; stage?: unknown };
+  const kx = Math.min(1, aspect);
+  const ky = Math.min(1, 1 / aspect);
+  const st = (o.stage ?? {}) as Record<string, unknown>;
+  const stage = {
+    x: Number(st.x) * kx,
+    y: Number(st.y) * ky,
+    width: Number(st.width) * kx,
+    height: Number(st.height) * ky,
+  };
+  if (!Array.isArray(o.zones)) return { ...o, stage };
   return {
     ...o,
+    stage,
     zones: o.zones.map((z) => {
       if (!z || typeof z !== 'object') return z;
       const zone = z as { points?: unknown };
@@ -178,12 +191,28 @@ function pointsToPairs(raw: unknown): unknown {
         ...zone,
         points: zone.points.map((p) =>
           p && typeof p === 'object' && !Array.isArray(p)
-            ? [Number((p as { x?: unknown }).x), Number((p as { y?: unknown }).y)]
+            ? [Number((p as { x?: unknown }).x) * kx, Number((p as { y?: unknown }).y) * ky]
             : p
         ),
       };
     }),
   };
+}
+
+/** Ancho / alto de la primera hoja de un PDF; 1 si no se encuentra (o si es una imagen, que ya va cuadrada). */
+export function pdfAspect(file: PlanImage): number {
+  if (file.mediaType !== 'application/pdf') return 1;
+  const text = Buffer.from(file.data, 'base64').toString('latin1');
+  const num = '(-?[\\d.]+)';
+  const box = new RegExp(
+    `/(?:CropBox|MediaBox)\\s*\\[\\s*${num}\\s+${num}\\s+${num}\\s+${num}`
+  ).exec(text);
+  if (!box) return 1;
+  const w = Math.abs(Number(box[3]) - Number(box[1]));
+  const h = Math.abs(Number(box[4]) - Number(box[2]));
+  if (!(w > 0 && h > 0)) return 1;
+  const turned = /\/Rotate\s+(?:90|270)\b/.test(text);
+  return turned ? h / w : w / h;
 }
 
 /**
@@ -206,6 +235,7 @@ export async function readPlanWithAi(
   });
   // Una imagen de 4,000 px tarda más en subir y en leerse y no da más detalle: el modelo la reduce igual.
   const ready = await shrinkPlanImage(file, logger);
+  const page = pdfAspect(file);
   const source = { type: 'base64' as const, media_type: ready.mediaType, data: ready.data };
   const block =
     file.mediaType === 'application/pdf'
@@ -261,7 +291,7 @@ export async function readPlanWithAi(
         );
         continue;
       }
-      const brief = sanitizePlanBrief(pointsToPairs(JSON.parse(text)), capacity);
+      const brief = sanitizePlanBrief(pointsToPairs(JSON.parse(text), page), capacity);
       if (brief) return brief;
       logger.warn(`Lector de planos (${effort}): sin zonas útiles`);
     } catch (error) {
@@ -276,10 +306,13 @@ export async function readPlanWithAi(
 
 /** Lado largo máximo que el modelo aprovecha; más grande solo cuesta tiempo. */
 const PLAN_MAX_SIDE = 1568;
+/** Una captura chica se agranda: con menos, las etiquetas de zona no se leen. */
+const PLAN_MIN_SIDE = 1000;
 
 /**
- * Reduce el plano a 1,568 px de lado largo (sin agrandar), endereza la foto según EXIF y lo vuelve a codificar.
- * Un PDF pasa igual. Si algo falla, se manda el original.
+ * Endereza la foto según EXIF, la reduce a 1,568 px de lado largo y la centra en un lienzo cuadrado: el modelo
+ * contesta de 0 a 1000 en cada eje, y con una imagen alargada el recinto salía estirado. Un PDF pasa igual.
+ * Si algo falla, se manda el original.
  */
 export async function shrinkPlanImage(file: PlanImage, logger?: Logger): Promise<PlanImage> {
   if (file.mediaType === 'application/pdf') return file;
@@ -291,12 +324,13 @@ export async function shrinkPlanImage(file: PlanImage, logger?: Logger): Promise
     const meta = await img.metadata();
     const w = meta.width ?? 0;
     const h = meta.height ?? 0;
-    if (w && h && Math.max(w, h) <= PLAN_MAX_SIDE && input.length < 1_500_000) return file;
-    const resized = img.resize({
-      width: PLAN_MAX_SIDE,
-      height: PLAN_MAX_SIDE,
-      fit: 'inside',
-      withoutEnlargement: true,
+    if (w && w === h && w <= PLAN_MAX_SIDE && input.length < 1_500_000) return file;
+    const side = Math.min(PLAN_MAX_SIDE, Math.max(w, h, PLAN_MIN_SIDE));
+    const resized = img.flatten({ background: '#ffffff' }).resize({
+      width: side,
+      height: side,
+      fit: 'contain',
+      background: '#ffffff',
     });
     // Un plano dibujado (PNG) conserva bordes limpios en PNG; una foto va en JPEG.
     const out =

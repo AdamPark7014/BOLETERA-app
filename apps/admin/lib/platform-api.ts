@@ -1,4 +1,5 @@
 import type { SeatMapData, SeatMapSection } from '@boletera/shared';
+import type { MapEditOp, MapZoneSummary } from '@boletera/venue-engine';
 import { adminApi } from './api';
 
 export type EventRow = {
@@ -268,15 +269,20 @@ export function venueOptions(venues: VenueOption[]) {
   }));
 }
 
-export function suggestLayout(token: string, venueId: string, planDescription: string) {
-  return adminApi<{ venue: unknown; layout: { mapData: SeatMapData } }>(
-    `/venues/${venueId}/layout/suggest`,
-    token,
-    {
-      method: 'POST',
-      body: JSON.stringify({ prompt: planDescription }),
-    }
-  );
+/** Chat del editor: la IA devuelve operaciones sobre las zonas que se le mandan; no guarda nada. */
+export function askMapEdit(
+  token: string,
+  venueId: string,
+  input: {
+    message: string;
+    zones: MapZoneSummary[];
+    history: { role: 'user' | 'assistant'; text: string }[];
+  }
+) {
+  return adminApi<{ reply: string; ops: MapEditOp[] }>(`/venues/${venueId}/layout/ai-edit`, token, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }
 
 /** Lee un plano (imagen o PDF en data URL) con IA y devuelve la propuesta de mapa, sin guardarla. */
