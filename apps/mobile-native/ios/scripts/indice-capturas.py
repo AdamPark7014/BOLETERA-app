@@ -195,7 +195,7 @@ def generar_indice(carpeta: Path, ronda: str, previa: Path | None, corridas: lis
     out.append(
         f"Estructura igual a `{nombre_previa}`: carpeta plana, un PNG por captura con nombre `perfil-pantalla-variante.png`, "
         "un `resumen-<perfil>-<variante>.txt` por prueba y el árbol de accesibilidad de cada omisión en `debug/`. "
-        "Sin duplicados entre corridas: cada perfil y variante sale de **una sola** corrida (tabla de procedencia)."
+        "Si dos corridas traen la misma captura, queda la de la corrida más reciente de la tabla (cada una trae el commit con el que se tomó)."
     )
     out.append("")
     out.append("## Corridas de GitHub Actions usadas")
