@@ -554,7 +554,10 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
                           style={{ height: `${(point.value / seriesMax) * 100}%` }}
                         />
                       </span>
-                      <span className={own.barLabel}>
+                      <span
+                        className={own.barLabel}
+                        data-telefono={index % Math.ceil(series.length / 4) === 0 ? 'si' : 'no'}
+                      >
                         {series.length > 12 && index % Math.ceil(series.length / 8) !== 0
                           ? ''
                           : point.label}

@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Field } from '@boletera/ui';
 import styles from './controls.module.scss';
+
+const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ');
 
 export function Param({ name, children }: { name: string; children: ReactNode }) {
   return <div data-param={name}>{children}</div>;
@@ -151,7 +153,7 @@ function StepInput({
         max={max ?? undefined}
         step={1}
         value={shown}
-        placeholder="—"
+        placeholder="0"
         onChange={(event) => {
           const text = event.target.value;
           setDraft(text);
@@ -240,6 +242,7 @@ export function SheetSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const box = useRef<HTMLDivElement>(null);
   const current = options.find((option) => option.value === value);
   const many = options.length > 12;
   const words = plain(query).split(/\s+/).filter(Boolean);
@@ -251,8 +254,28 @@ export function SheetSelect({
         })
       : options;
 
+  // La lista flota sobre la página: se cierra al tocar fuera o con Esc, y el buscador recibe el foco.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    box.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    // En el teléfono la lista queda a la vista, por encima de la barra inferior.
+    box.current?.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
   return (
-    <div>
+    <div ref={box} className={cx(styles.select, open && styles.selectOpen)}>
       <button
         type="button"
         className={styles.trigger}
@@ -261,10 +284,11 @@ export function SheetSelect({
         aria-label={`${label}: ${current?.label ?? placeholder}`}
         onClick={() => setOpen((next) => !next)}
       >
-        {current?.label ?? placeholder}
+        <span className={styles.triggerText}>{current?.label ?? placeholder}</span>
+        {current?.hint ? <span className={styles.optionHint}>{current.hint}</span> : null}
       </button>
       {open ? (
-        <div className={styles.sheet} role="listbox" aria-label={label}>
+        <div className={styles.sheet}>
           {many ? (
             <Field
               label="Buscar"
@@ -273,23 +297,28 @@ export function SheetSelect({
               onChange={(event) => setQuery(event.target.value)}
             />
           ) : null}
-          {shown.length === 0 ? <p>Nada con ese criterio.</p> : null}
-          {shown.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="option"
-              className={styles.option}
-              aria-selected={option.value === value}
-              onClick={() => {
-                onChange(option.value);
-                setOpen(false);
-              }}
-            >
-              {option.label}
-              {option.hint ? <span className={styles.optionHint}>{option.hint}</span> : null}
-            </button>
-          ))}
+          <div className={styles.sheetList} role="listbox" aria-label={label}>
+            {shown.length === 0 ? (
+              <p className={styles.sheetEmpty}>Nada con ese criterio.</p>
+            ) : null}
+            {shown.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                className={styles.option}
+                aria-selected={option.value === value}
+                onClick={() => {
+                  onChange(option.value);
+                  setQuery('');
+                  setOpen(false);
+                }}
+              >
+                <span className={styles.optionLabel}>{option.label}</span>
+                {option.hint ? <span className={styles.optionHint}>{option.hint}</span> : null}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
     </div>

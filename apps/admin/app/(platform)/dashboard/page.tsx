@@ -452,7 +452,10 @@ function Serie({
                       style={{ height: `${(datum.value / max) * 100}%` }}
                     />
                   </div>
-                  <span className={own.barLabel}>
+                  <span
+                    className={own.barLabel}
+                    data-telefono={index % Math.ceil(chartData.length / 4) === 0 ? 'si' : 'no'}
+                  >
                     {chartData.length > 12 && index % Math.ceil(chartData.length / 8) !== 0
                       ? ''
                       : datum.label}
