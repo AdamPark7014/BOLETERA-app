@@ -5,14 +5,17 @@ extension XCUIElement {
     /// `isHittable` sin su trampa: cuando el elemento EXISTE pero queda recortado fuera de lo visible (una tarjeta del carrusel de
     /// Inicio más allá del borde de su columna, ahora que todas se dibujan), XCTest no responde «no» sino que REGISTRA un fallo
     /// («Failed to determine hittability… Activation point invalid») y, con `continueAfterFailure = false`, aborta la prueba entera:
-    /// en la corrida r5 de iPhone horizontal el comprador se quedó en 5 capturas (y seguía así aun comprobando que el marco tocara la
-    /// ventana: la tarjeta estaba dentro de la ventana pero recortada por su scroll). Aquí ese fallo concreto se declara esperado, así que
-    /// el elemento simplemente no es tocable.
+    /// en la corrida r5 de iPhone horizontal el comprador se quedó en 5 capturas. Declarar el fallo como esperado (`XCTExpectFailure`) no
+    /// bastó: la prueba se detenía igual, así que mientras se pregunta se permite seguir tras el fallo (y se restituye al terminar).
     var tocable: Bool {
         guard exists else { return false }
         let marco = frame
         guard !marco.isNull, !marco.isInfinite, !marco.isEmpty else { return false }
         guard XCUIApplication().windows.firstMatch.frame.intersects(marco) else { return false }
+        let prueba = CapturasUITests.enCurso
+        let seguiaAlFallar = prueba?.continueAfterFailure ?? false
+        prueba?.continueAfterFailure = true
+        defer { prueba?.continueAfterFailure = seguiaAlFallar }
         var resultado = false
         let opciones = XCTExpectedFailure.Options()
         opciones.isStrict = false
@@ -109,9 +112,13 @@ final class CapturasUITests: XCTestCase {
 
     // MARK: - Ciclo de vida
 
+    /// La prueba en marcha: `XCUIElement.tocable` le permite seguir tras el fallo de hittability de un elemento recortado.
+    static weak var enCurso: CapturasUITests?
+
     override func setUpWithError() throws {
         try super.setUpWithError()
         continueAfterFailure = false
+        Self.enCurso = self
         monitorDeAlertas = addUIInterruptionMonitor(withDescription: "Permisos del sistema") { [weak self] alerta in
             self?.pulsarPermitir(en: alerta) ?? false
         }
