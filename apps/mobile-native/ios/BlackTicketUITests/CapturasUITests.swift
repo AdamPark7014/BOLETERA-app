@@ -1607,7 +1607,8 @@ final class CapturasUITests: XCTestCase {
                 // PU4-01: la casilla «Vi su identificación» vive en el pie fijo. Se MARCA (nunca se toca «Dejar pasar») para
                 // ver el botón activo y sin el aviso de qué falta; después se cancela la hoja.
                 if caso.captura == "buscar-detalle-hoja" {
-                    let casilla = porId("puerta.admision.identificacion")
+                    // El contenedor de la hoja pone su identificador (`puerta.admision.hoja`) a la casilla: se busca por su etiqueta.
+                    let casilla = app.buttons.matching(NSPredicate(format: "label == %@", "Vi su identificación")).firstMatch
                     if casilla.waitForExistence(timeout: 3) && casilla.tocable {
                         casilla.tap()
                         pausa(0.8)
