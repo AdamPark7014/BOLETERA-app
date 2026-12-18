@@ -103,7 +103,7 @@ private struct PromotorEntradasContenido: View {
             .tarjeta(piel)
         } else if dosColumnas {
             HStack(alignment: .top, spacing: 16) {
-                PromotorAnilloEntradas(conteo: conteo)
+                PromotorAnilloEntradas(conteo: conteoPuerta)
                     .frame(maxWidth: .infinity)
                 VStack(spacing: 14) {
                     tarjetaAdentro
@@ -115,7 +115,7 @@ private struct PromotorEntradasContenido: View {
             }
         } else {
             VStack(spacing: 14) {
-                PromotorAnilloEntradas(conteo: conteo)
+                PromotorAnilloEntradas(conteo: conteoPuerta)
                 tarjetaAdentro
                 if Adaptable.esLetraGrande(tamanoLetra) {
                     VStack(spacing: 12) {
@@ -134,15 +134,15 @@ private struct PromotorEntradasContenido: View {
     }
 
     /// Una sola fuente con Puerta → En vivo (PR4-01): han entrado (el anillo), adentro ahora y salieron.
-    private var conteo: PromotorConteoPuerta {
+    private var conteoPuerta: PromotorConteoPuerta {
         PromotorConteoPuerta.desde(totales: totales, puerta: puerta)
     }
 
     /// «Adentro ahora» y «Salieron» solo cuando el servidor mandó lecturas por día: sin ellas no se sabe cuántos salieron.
     @ViewBuilder
     private var tarjetaAdentro: some View {
-        if conteo.conSalidas {
-            PromotorAdentroTarjeta(conteo: conteo)
+        if conteoPuerta.conSalidas {
+            PromotorAdentroTarjeta(conteo: conteoPuerta)
         }
     }
 
