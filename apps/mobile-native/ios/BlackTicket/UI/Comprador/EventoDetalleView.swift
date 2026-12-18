@@ -126,6 +126,7 @@ struct EventoContenido: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
+    @Environment(\.verticalSizeClass) private var claseVertical
     @Bindable var modelo: EventoModelo
     let evento: EventoCatalogo
     @State private var espera: EsperaPeticion?
@@ -198,19 +199,23 @@ struct EventoContenido: View {
     private var unaColumna: some View {
         ScrollViewReader { (lector: ScrollViewProxy) in
             unaColumnaConDesplazamiento
-                .onChange(of: modelo.eleccionDelMapa) { _, _ in
-                    // La hoja de la zona queda bajo el mapa: al tocar una zona se trae a la vista, encima de la barra de compra.
-                    guard mapaALaVista else { return }
-                    let animar: Bool = !sinMovimiento
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 140_000_000)
-                        if animar {
-                            withAnimation(.easeOut(duration: 0.25)) { lector.scrollTo(MapaDeFicha.idDeLaHoja, anchor: .bottom) }
-                        } else {
-                            lector.scrollTo(MapaDeFicha.idDeLaHoja, anchor: .bottom)
-                        }
-                    }
+                .onChange(of: modelo.aperturasDeHoja) { _, _ in
+                    // La hoja de la zona queda bajo el mapa: al tocar una zona (también una agotada) se trae a la vista.
+                    if mapaALaVista { traerLaHoja(lector) }
                 }
+        }
+    }
+
+    /// Desplaza la ficha hasta la hoja de la zona, encima de la barra de compra.
+    private func traerLaHoja(_ lector: ScrollViewProxy) {
+        let animar: Bool = !sinMovimiento
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 140_000_000)
+            if animar {
+                withAnimation(.easeOut(duration: 0.25)) { lector.scrollTo(MapaDeFicha.idDeLaHoja, anchor: .bottom) }
+            } else {
+                lector.scrollTo(MapaDeFicha.idDeLaHoja, anchor: .bottom)
+            }
         }
     }
 
@@ -244,7 +249,7 @@ struct EventoContenido: View {
 
     private var dosPaneles: some View {
         HStack(alignment: .top, spacing: 0) {
-            MapaDeFicha(modelo: modelo)
+            panelDelMapa
                 .padding(.leading, Esp.margen)
                 .padding(.trailing, Esp.s)
                 .padding(.vertical, Esp.s)
@@ -264,6 +269,23 @@ struct EventoContenido: View {
                 EventoBarraAccion(modelo: modelo, evento: evento)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// El mapa del panel izquierdo. En iPad llena todo el alto. Con el teléfono acostado casi no hay alto: el plano ocupa el
+    /// alto del panel y la hoja de la zona y la leyenda quedan debajo, en un scroll del panel (la hoja se trae a la vista
+    /// al tocar una zona), para que el plano no se encoja a una tira (capataz r4, horizontal).
+    @ViewBuilder
+    private var panelDelMapa: some View {
+        if claseVertical == .compact {
+            ScrollViewReader { (lector: ScrollViewProxy) in
+                ScrollView {
+                    MapaDeFicha(modelo: modelo, alto: max(medida.height - 2 * Esp.s, 200))
+                }
+                .onChange(of: modelo.aperturasDeHoja) { _, _ in traerLaHoja(lector) }
+            }
+        } else {
+            MapaDeFicha(modelo: modelo)
         }
     }
 

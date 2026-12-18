@@ -26,7 +26,8 @@ struct MapaDeFicha: View {
                 modelo.elegirAsientos(lista, zona: zona)
             },
             alNecesitarAsientos: { modelo.cargarAsientos(api: sesion.comprador) },
-            alReintentarAsientos: { modelo.cargarAsientos(api: sesion.comprador, forzar: true) }
+            alReintentarAsientos: { modelo.cargarAsientos(api: sesion.comprador, forzar: true) },
+            alAbrirHoja: { modelo.hojaAbierta() }
         )
     }
 }

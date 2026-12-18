@@ -237,4 +237,22 @@ final class NombresYDisponiblesTests: XCTestCase {
         )
         XCTAssertEqual(z.rotulo, "Sección 301")
     }
+
+    // MARK: Letreros de zona
+
+    func testConElRecintoCompletoLosLetrerosSeQuedanAunqueLosPuntosYaSeanGrandes() {
+        // Teléfono vertical: los asientos miden 14.5 pt con el recinto completo y los nombres de zona se ven.
+        XCTAssertTrue(LetrerosMapa.visibles(conAsientos: true, pasoPx: 14.5, escala: 1.0, escalaEncuadre: 1.0))
+        XCTAssertTrue(LetrerosMapa.visibles(conAsientos: true, pasoPx: 20, escala: 1.5, escalaEncuadre: 1.0))
+    }
+
+    func testAlAcercarDeVerdadLosLetrerosDejanElLugarALosAsientos() {
+        XCTAssertFalse(LetrerosMapa.visibles(conAsientos: true, pasoPx: 30, escala: 1.6, escalaEncuadre: 1.0))
+        XCTAssertFalse(LetrerosMapa.visibles(conAsientos: true, pasoPx: 40, escala: 3.0, escalaEncuadre: 1.0))
+    }
+
+    func testSinAsientosOConAsientosChicosLosLetrerosSiempreSeVen() {
+        XCTAssertTrue(LetrerosMapa.visibles(conAsientos: false, pasoPx: 99, escala: 9, escalaEncuadre: 1))
+        XCTAssertTrue(LetrerosMapa.visibles(conAsientos: true, pasoPx: 8, escala: 9, escalaEncuadre: 1))
+    }
 }

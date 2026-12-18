@@ -61,6 +61,8 @@ final class EventoModelo {
     private(set) var enfoque: EnfoqueMapa?
     /// Sube cuando la zona elegida cambió por un toque en el mapa (no en la lista): en dos paneles, la lista se desplaza.
     private(set) var eleccionDelMapa = 0
+    /// Sube cada vez que un toque en el mapa abre la hoja de la zona (o del asiento): la ficha la trae a la vista.
+    private(set) var aperturasDeHoja = 0
 
     @ObservationIgnored private var cargandoEvento = false
     @ObservationIgnored private var pedidosDeEnfoque = 0
@@ -186,6 +188,9 @@ final class EventoModelo {
         errorApartar = nil
         if cambio { eleccionDelMapa += 1 }
     }
+
+    /// Un toque en el mapa abrió la hoja de una zona: la ficha se desplaza hasta ella.
+    func hojaAbierta() { aperturasDeHoja += 1 }
 
     /// Los asientos tocados en el mapa; si son de otra zona, esa zona pasa a ser la elegida.
     func elegirAsientos(_ lista: [AsientoElegido], zona: ZonaMapa) {

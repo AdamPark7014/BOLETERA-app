@@ -35,6 +35,7 @@ struct MapaSeccion: View {
     let alElegirAsientos: ([AsientoElegido], ZonaMapa) -> Void
     let alNecesitarAsientos: () -> Void
     let alReintentarAsientos: () -> Void
+    var alAbrirHoja: () -> Void = {}
 
     var body: some View {
         if ui.fase == .cargando {
@@ -51,7 +52,8 @@ struct MapaSeccion: View {
                     ofertaElegidaId: ofertaElegidaId, elegidos: asientosElegidos, enfoque: enfoque,
                     maxAsientos: maxAsientos, alto: alto,
                     alElegirZona: alElegirZona, alElegirAsientos: alElegirAsientos,
-                    alNecesitarAsientos: alNecesitarAsientos, alReintentarAsientos: alReintentarAsientos
+                    alNecesitarAsientos: alNecesitarAsientos, alReintentarAsientos: alReintentarAsientos,
+                    alAbrirHoja: alAbrirHoja
                 )
                 .id(ObjectIdentifier(pintura))
                 LeyendaMapa(tramos: zonas.tramos, hayAgotadas: zonas.hayAgotadas, conAsientos: mapa.tieneAsientos)
@@ -84,6 +86,7 @@ private struct MapaLienzo: View {
     let alElegirAsientos: ([AsientoElegido], ZonaMapa) -> Void
     let alNecesitarAsientos: () -> Void
     let alReintentarAsientos: () -> Void
+    let alAbrirHoja: () -> Void
 
     @State private var control: ControlMapa
     @State private var pastilla: EstadoPastilla?
@@ -95,7 +98,8 @@ private struct MapaLienzo: View {
         alElegirZona: @escaping (ZonaMapa) -> Void,
         alElegirAsientos: @escaping ([AsientoElegido], ZonaMapa) -> Void,
         alNecesitarAsientos: @escaping () -> Void,
-        alReintentarAsientos: @escaping () -> Void
+        alReintentarAsientos: @escaping () -> Void,
+        alAbrirHoja: @escaping () -> Void
     ) {
         self.ui = ui
         self.mapa = mapa
@@ -110,6 +114,7 @@ private struct MapaLienzo: View {
         self.alElegirAsientos = alElegirAsientos
         self.alNecesitarAsientos = alNecesitarAsientos
         self.alReintentarAsientos = alReintentarAsientos
+        self.alAbrirHoja = alAbrirHoja
         _control = State(initialValue: ControlMapa(mapa: mapa))
     }
 
@@ -130,7 +135,7 @@ private struct MapaLienzo: View {
 
     /// iPhone acostado: casi no hay alto. Los controles pasan a una columna a la derecha del plano y la hoja de la zona no
     /// reserva su lugar (el plano se acomoda cuando aparece); así el recinto sigue a la vista (capataz r4, horizontal).
-    private var pantallaBaja: Bool { claseVertical == .compact && alto == nil }
+    private var pantallaBaja: Bool { claseVertical == .compact }
 
     var body: some View {
         VStack(spacing: Esp.s) {
@@ -272,10 +277,16 @@ private struct MapaLienzo: View {
         pastilla = EstadoPastilla(zona: i)
     }
 
+    /// Un toque del usuario en el mapa abre la hoja de la zona (o del asiento) y la ficha la trae a la vista.
+    private func mostrarHoja(_ estado: EstadoPastilla) {
+        pastilla = estado
+        alAbrirHoja()
+    }
+
     /// Lo que hace VoiceOver al activar una zona: la misma acción que un toque.
     private func activarZona(_ i: Int) {
         guard i >= 0, i < zonas.zonas.count else { return }
-        pastilla = EstadoPastilla(zona: i)
+        mostrarHoja(EstadoPastilla(zona: i))
         if zonas.zonas[i].elegible { alElegirZona(zonas.zonas[i]) }
     }
 
@@ -283,7 +294,7 @@ private struct MapaLienzo: View {
         let zona = zonas.zonas[idx]
         guard let a = zona.seccion.asientos, i < a.cantidad else { return }
         guard let oferta = zona.oferta, zona.elegible else {
-            pastilla = EstadoPastilla(zona: idx)
+            mostrarHoja(EstadoPastilla(zona: idx))
             return
         }
         let id = a.ids[i]
@@ -291,16 +302,16 @@ private struct MapaLienzo: View {
         if !yaElegido {
             if ui.faseAsientos != .lista {
                 alNecesitarAsientos()
-                pastilla = EstadoPastilla(
+                mostrarHoja(EstadoPastilla(
                     zona: idx, asiento: i,
                     mensaje: ui.faseAsientos == .sinSenal
                         ? "Sin señal: no pudimos ver qué asientos están libres."
                         : "Cargando los asientos…"
-                )
+                ))
                 return
             }
             if ui.estados?.estado(seccion: idx, indice: i) != .disponible {
-                pastilla = EstadoPastilla(zona: idx, asiento: i)
+                mostrarHoja(EstadoPastilla(zona: idx, asiento: i))
                 return
             }
         }
@@ -312,9 +323,9 @@ private struct MapaLienzo: View {
         case .cambio(let lista, _):
             Haptica.toque(.light)
             alElegirAsientos(lista, zona)
-            pastilla = EstadoPastilla(zona: idx, asiento: i)
+            mostrarHoja(EstadoPastilla(zona: idx, asiento: i))
         case .lleno(let maximo):
-            pastilla = EstadoPastilla(zona: idx, asiento: i, mensaje: "Máximo \(maximo) asientos por compra.")
+            mostrarHoja(EstadoPastilla(zona: idx, asiento: i, mensaje: "Máximo \(maximo) asientos por compra."))
         }
     }
 
@@ -338,7 +349,7 @@ private struct MapaLienzo: View {
             pastilla = nil
             return
         }
-        pastilla = EstadoPastilla(zona: i)
+        mostrarHoja(EstadoPastilla(zona: i))
         if zs[i].elegible { alElegirZona(zs[i]) }
     }
 }
