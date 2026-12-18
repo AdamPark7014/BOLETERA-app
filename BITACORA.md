@@ -20,6 +20,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   Ojo: `node_modules/typescript/bin/tsc` no existe en la raíz; usar el de `.pnpm` y mirar el código de salida.
 - Capataz (parcial, 4 anchos, solo la ficha): 6.7/10 antes de corregir los botones Plano/3D. El bloqueo
   «compra-sin-boletos» sale porque «Comprar boletos» es botón y no enlace. Falta la matriz completa antes de producción.
+- Publicado 1bed241 en blackticketapp.com y verificado con capturas en 1440 y 390 px, hasta la pantalla de pago (sin pagar).
 - Paridad móvil: Android e iOS pendientes (no se tocó la app).
 
 ## 17-12-2026, 12:40 (México) · claude-code · quitar boletos y foto real de Daniel Boaventura

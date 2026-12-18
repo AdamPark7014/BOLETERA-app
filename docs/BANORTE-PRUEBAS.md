@@ -27,5 +27,5 @@ servidor con `bash infra/prueba/desplegar.sh` (scp a `/opt/blackticket-prueba/.e
 
 ## Cómo cargarlas
 
-Llenar las líneas `BANORTE_*` de `C:\dev\secrets\boletera\prueba\.env` (ya existen, vacías) y avisar: se despliega,
+Llenar las líneas `BANORTE_*` de `C:\dev\secrets\boletera\prueba\.env` (están vacías; usuario, terminal, afiliación y CLABE van comentadas: quitar el `#`) y avisar: se despliega,
 se prueba primero en el ambiente de pruebas de Banorte y el primer cobro real de $1 se hace solo con el OK de Adam.
