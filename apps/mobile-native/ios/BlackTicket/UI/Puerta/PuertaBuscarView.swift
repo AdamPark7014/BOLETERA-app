@@ -307,11 +307,27 @@ struct HojaAdmisionPuertaView: View {
     @State var identificacionVista = false
     /// Alto del contenido y del pie, medido: la hoja del teléfono se ajusta a él (PU3-03).
     @State private var altoMedido: CGFloat = 520
+    /// Teléfono acostado: «Cancelar» y «Dejar pasar» van lado a lado para que el pie fijo no se coma la hoja (PU4-01).
+    @Environment(\.verticalSizeClass) private var claseVertical
+    /// El campo del nombre vive en el pie fijo solo si el boleto no trae nombre (sin él no se puede pasar).
+    private let nombreEnPie: Bool
 
     init(modelo: PuertaModelo, boleto: PuertaBoletoBuscado) {
         self.modelo = modelo
         self.boleto = boleto
         self._nombre = State(initialValue: boleto.nombreParaConfirmar)
+        self.nombreEnPie = PuertaAdmisionReglas.nombreVaEnElPie(nombreInicial: boleto.nombreParaConfirmar)
+    }
+
+    /// Qué falta para poder dejar pasar (PU4-01): se dice en una línea junto al botón apagado.
+    private var motivoApagado: String? {
+        PuertaAdmisionReglas.motivoApagado(
+            puedePasar: puedePasar,
+            puedeConfirmar: boleto.puedeConfirmar,
+            identificacionVista: identificacionVista,
+            nombre: nombre,
+            enviando: modelo.admitiendo
+        )
     }
 
     private var puedePasar: Bool { boleto.puedePasar(modo: modelo.modo) }
@@ -362,9 +378,15 @@ struct HojaAdmisionPuertaView: View {
         }
         .background(piel.fondo.ignoresSafeArea())
         .accessibilityIdentifier("puerta.admision.hoja")
-        .presentationDetents([.height(min(max(altoMedido + 28, 300), 720)), .large])
+        .presentationDetents(detentes)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(modelo.admitiendo)
+    }
+
+    /// La hoja mide su contenido; si no cabe cómoda (letra grande), va directo a pantalla casi completa (PU4-01).
+    private var detentes: Set<PresentationDetent> {
+        if PuertaAdmisionReglas.hojaAPantallaCompleta(altoMedido: altoMedido) { return [.large] }
+        return [.height(PuertaAdmisionReglas.altoDeHoja(altoMedido: altoMedido)), .large]
     }
 
     /// Mide el alto de lo que lo lleva de fondo y lo suma al de los demás (`AltoDeHojaAdmisionClave`).
@@ -374,17 +396,25 @@ struct HojaAdmisionPuertaView: View {
         }
     }
 
-    /// Lo que no se desplaza: la acción principal y «Cancelar».
+    /// Lo que no se desplaza (PU4-01): la casilla «Vi su identificación» (y el nombre si hay que escribirlo), la línea que
+    /// dice qué falta, la acción principal y «Cancelar». Nada de lo que decide si se puede pasar queda bajo el pliegue.
     private var pie: some View {
         VStack(spacing: Esp.s) {
-            if boleto.puedeConfirmar {
-                botonAdmision
+            if boleto.puedeConfirmar && puedePasar {
+                if nombreEnPie {
+                    campoNombre
+                }
+                FilaIdentificacionPuerta(marcada: $identificacionVista)
             }
-            BotonSecundario(titulo: "Cancelar", alto: 52) {
-                modelo.cancelarAdmision()
+            if let motivo = motivoApagado {
+                Text(motivo)
+                    .font(Tipografia.texto(15, .semibold))
+                    .foregroundStyle(ColoresPuerta.marcoAviso)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("puerta.admision.motivo")
             }
-            .disabled(modelo.admitiendo)
-            .accessibilityIdentifier("puerta.admision.cancelar")
+            botonesDelPie
         }
         .padding(.horizontal, 20)
         .padding(.top, Esp.m - 4)
@@ -396,6 +426,42 @@ struct HojaAdmisionPuertaView: View {
             Rectangle().fill(piel.borde).frame(height: 1)
         }
         .background(medidorDeAlto)
+    }
+
+    /// Teléfono acostado: «Cancelar» y la acción lado a lado; en cualquier otro caso, una sobre otra.
+    @ViewBuilder private var botonesDelPie: some View {
+        if claseVertical == .compact && boleto.puedeConfirmar {
+            HStack(spacing: Esp.s) {
+                botonCancelar
+                    .frame(maxWidth: 180)
+                botonAdmision
+            }
+        } else {
+            if boleto.puedeConfirmar {
+                botonAdmision
+            }
+            botonCancelar
+        }
+    }
+
+    private var botonCancelar: some View {
+        BotonSecundario(titulo: "Cancelar", alto: 52) {
+            modelo.cancelarAdmision()
+        }
+        .disabled(modelo.admitiendo)
+        .accessibilityIdentifier("puerta.admision.cancelar")
+    }
+
+    private var campoNombre: some View {
+        CampoBT(
+            titulo: "Nombre del titular",
+            texto: nombreBinding,
+            marcador: "Nombre completo",
+            mayusculas: .words,
+            corregir: false,
+            tamano: 19
+        )
+        .accessibilityIdentifier("puerta.admision.nombre")
     }
 
     // MARK: Partes
@@ -507,16 +573,9 @@ struct HojaAdmisionPuertaView: View {
                 Text("Compara el nombre con su identificación y corrígelo solo si ahí aparece distinto.")
                     .font(Tipografia.texto(15))
                     .foregroundStyle(piel.tintaSuave)
-                CampoBT(
-                    titulo: "Nombre del titular",
-                    texto: nombreBinding,
-                    marcador: "Nombre completo",
-                    mayusculas: .words,
-                    corregir: false,
-                    tamano: 19
-                )
-                .accessibilityIdentifier("puerta.admision.nombre")
-                FilaIdentificacionPuerta(marcada: $identificacionVista)
+                if !nombreEnPie {
+                    campoNombre
+                }
             }
         }
     }
