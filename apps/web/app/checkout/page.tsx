@@ -35,6 +35,7 @@ import {
 } from '@/lib/pricing';
 import { BuyerTypePicker, type PickerLine, type PublicBuyerType } from './BuyerTypePicker';
 import { clearAffiliateRef, getAffiliateRefForEvent } from '@/lib/affiliate-ref';
+import { embeddablePaymentUrl } from '../orders/[publicId]/EmbeddedPaymentPanel';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -526,7 +527,7 @@ function CheckoutForm() {
 
       const action = order.paymentAction;
       // CentumPay se paga dentro de nuestra página; la dirección la lee de la orden.
-      if (action?.gateway === 'CENTUMPAY' && action.redirectUrl) {
+      if (action?.gateway === 'CENTUMPAY' && embeddablePaymentUrl(action.redirectUrl)) {
         router.push(orderPath(order.publicId, order.accessToken, '/pago', { method }));
         return;
       }

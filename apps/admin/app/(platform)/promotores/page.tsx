@@ -24,6 +24,16 @@ export default function PromotoresPage() {
 
 const shortDate = (iso: string) => `${formatDayMonth(iso)} ${iso.slice(0, 4)}`;
 
+const events = (n: number) => `${n} ${n === 1 ? 'evento' : 'eventos'}`;
+
+/** Sus eventos si se conocen; si no, el recinto que tenía asignado. */
+const summary = (row: PastPromoter) =>
+  row.events.length
+    ? events(row.events.length)
+    : row.venues.length === 1
+      ? row.venues[0].name
+      : `${row.venues.length} recintos`;
+
 const plain = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 function Promoters() {
@@ -35,6 +45,7 @@ function Promoters() {
   const [nonce, setNonce] = useState(0);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | undefined>();
 
@@ -162,11 +173,35 @@ function Promoters() {
                     </div>
                   </form>
                 ) : (
-                  <div className={own.head}>
-                    <h2 className={own.name}>{row.name}</h2>
+                  <button
+                    type="button"
+                    className={own.head}
+                    aria-expanded={open === row.id}
+                    onClick={() => setOpen(open === row.id ? null : row.id)}
+                  >
+                    <span className={own.name}>{row.name}</span>
+                    <span className={own.meta}>{summary(row)}</span>
+                    <span className={own.chevron} aria-hidden="true" />
+                  </button>
+                )}
+                {open === row.id && editing?.id !== row.id ? (
+                  <div className={own.detail}>
+                    {row.events.map((event) => (
+                      <Link key={event.id} href={`/events/${event.id}`} className={own.link}>
+                        <span>{event.title}</span>
+                        <span className={own.meta}>{shortDate(event.startsAt)}</span>
+                      </Link>
+                    ))}
+                    {row.venues.map((venue) => (
+                      <Link key={venue.id} href={`/venues/${venue.id}/map`} className={own.link}>
+                        <span>{venue.name}</span>
+                        <span className={own.meta}>
+                          {events(venue._count.events)} en el recinto
+                        </span>
+                      </Link>
+                    ))}
                     <TicketButton
                       variant="secondary"
-                      aria-label={`Cambiar nombre de ${row.name}`}
                       onClick={() => {
                         setSaveError(undefined);
                         setEditing({ id: row.id, name: row.name });
@@ -175,22 +210,7 @@ function Promoters() {
                       Cambiar nombre
                     </TicketButton>
                   </div>
-                )}
-                {row.events.map((event) => (
-                  <Link key={event.id} href={`/events/${event.id}`} className={own.link}>
-                    <span>{event.title}</span>
-                    <span className={own.meta}>{shortDate(event.startsAt)}</span>
-                  </Link>
-                ))}
-                {row.venues.map((venue) => (
-                  <Link key={venue.id} href={`/venues/${venue.id}/map`} className={own.link}>
-                    <span>{venue.name}</span>
-                    <span className={own.meta}>
-                      {venue._count.events} {venue._count.events === 1 ? 'evento' : 'eventos'} en el
-                      recinto
-                    </span>
-                  </Link>
-                ))}
+                ) : null}
               </li>
             ))}
           </ul>

@@ -100,7 +100,8 @@
   gap: 4px;
   height: 48px;
   padding: 0 12px;
-  border: 1px solid var(--line-strong);
+  /* Mismo filete que los campos de @boletera/ui: 3:1 sobre el fondo (WCAG 1.4.11). */
+  border: 1px solid #75716a;
   border-radius: var(--r-m);
   background: var(--ink-sunken);
 }

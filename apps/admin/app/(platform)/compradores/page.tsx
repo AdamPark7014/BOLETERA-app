@@ -72,7 +72,7 @@ function Buyers() {
     let alive = true;
     mailingSummary(token)
       .then((next) => alive && setMailing(next))
-      .catch(() => alive && setMailing(null));
+      .catch((cause: unknown) => alive && setError(cause));
     return () => {
       alive = false;
     };
@@ -119,25 +119,28 @@ function Buyers() {
         <h1 className={styles.sectionTitle}>Compradores</h1>
       </header>
 
-      {mailing && mailing.active + mailing.optedOut > 0 ? (
-        <div className={own.mailing}>
-          <div>
-            <h2 className={styles.panelTitle}>Lista de correo</h2>
-            <p className={own.meta}>
-              {count(mailing.active)} correos sin repetir
-              {mailing.optedOut ? ` · ${count(mailing.optedOut)} no quieren publicidad` : ''}
-            </p>
-          </div>
-          <TicketButton variant="secondary" disabled={downloading} onClick={() => void download()}>
-            {downloading ? 'Descargando…' : 'Descargar correos'}
-          </TicketButton>
-          {downloadError ? (
-            <p className={styles.danger} role="alert">
-              {downloadError}
-            </p>
-          ) : null}
+      <div className={own.mailing}>
+        <div>
+          <h2 className={styles.panelTitle}>Lista de correo</h2>
+          <p className={own.meta}>
+            {mailing
+              ? `${count(mailing.active)} correos sin repetir · ${count(mailing.optedOut)} no quieren publicidad`
+              : 'Contando correos…'}
+          </p>
         </div>
-      ) : null}
+        <TicketButton
+          variant="secondary"
+          disabled={downloading || !mailing?.active}
+          onClick={() => void download()}
+        >
+          {downloading ? 'Descargando…' : 'Descargar correos'}
+        </TicketButton>
+        {downloadError ? (
+          <p className={styles.danger} role="alert">
+            {downloadError}
+          </p>
+        ) : null}
+      </div>
 
       <div className={own.search}>
         <Field

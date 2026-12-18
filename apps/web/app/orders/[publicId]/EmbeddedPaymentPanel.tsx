@@ -4,9 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { formatTicketAmount } from '@boletera/ui';
 import styles from './order.module.scss';
 
+/** Apagado por omisión: sin esta variable la compra abre la página de CentumPay. */
+const EMBED_ENABLED = process.env.NEXT_PUBLIC_PAGO_INCRUSTADO === '1';
+
 /** Solo se incrusta la ventana de CentumPay: cualquier otra dirección se ignora. */
 export function embeddablePaymentUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string' || !raw) return null;
+  if (!EMBED_ENABLED || typeof raw !== 'string' || !raw) return null;
   try {
     const url = new URL(raw);
     const trusted = url.hostname === 'centum.mx' || url.hostname.endsWith('.centum.mx');
