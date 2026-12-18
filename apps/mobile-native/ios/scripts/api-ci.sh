@@ -9,7 +9,10 @@
 #   api-ci.sh preparar   genera Prisma, compila los paquetes y el API, aplica migraciones y siembra
 #   api-ci.sh arrancar   arranca el API en segundo plano y espera a que responda
 #   api-ci.sh verificar  inicia sesión con las cinco cuentas (comprador, admin, promotor, taquilla, scanner) y comprueba
-#                        que lo sembrado llega (mapa y asientos, búsqueda de la puerta, «Entregar»)
+#                        que lo sembrado llega (mapa y asientos, búsqueda de la puerta, «Entregar»; y, como aviso, los
+#                        abonos, la liga de la lista de espera y las dos secciones del promotor)
+#   api-ci.sh rearmar-espera  renueva 55 min el plazo de la liga de la lista de espera de prueba (lo llama el vigía de
+#                        enlaces de `capturas-ios.sh` antes de abrir `boletera://espera/…`)
 #
 # Endpoints públicos y organización: el API resuelve la organización por el Host (`tenant.service.ts`); con
 # `localhost` cae en «demo-boletera», la que crea la siembra. La app llama a `localhost:4001`, así que NO hace falta
@@ -280,6 +283,37 @@ PY
     echo "::error::No se pudo preparar la comprobación de «Entregar» (sesión de taquilla)."
     fallo=1
   fi
+
+  # 3. Lo que alimenta las pantallas de la ronda 4 (abonos, aviso de la lista de espera y las dos secciones del
+  #    promotor). Son AVISOS y no errores: si falta algo, esa captura saldrá omitida con su motivo y el resto no se pierde.
+  local abonos
+  abonos="$(curl -sS -m 30 "$base/season/public/demo-boletera" 2>/dev/null \
+    | python3 -c "import json,sys; print(len(json.load(sys.stdin).get('passes') or []))" 2>/dev/null || echo 0)"
+  echo "  abonos: $abonos a la venta"
+  [ "${abonos:-0}" -ge 1 ] || echo "::warning::No hay abonos a la venta: las capturas de «Abonos de temporada» saldrán vacías."
+
+  local espera
+  espera="$(curl -sS -m 30 -o /dev/null -w '%{http_code}' "$base/waitlist/claim/ci-espera-prueba-0001" || echo 000)"
+  echo "  lista de espera: la liga de prueba responde HTTP $espera"
+  [ "$espera" = "200" ] || echo "::warning::La liga de la lista de espera de prueba no responde 200 (HTTP $espera): no habrá captura del aviso."
+
+  local token_promotor
+  token_promotor="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('accessToken',''))" "$TRABAJO/login-promotor.json" 2>/dev/null || true)"
+  if [ -n "$token_promotor" ] && [ -n "$evento_hoy" ]; then
+    local tipos="$TRABAJO/promotor-tipos.json" resumen_promotor="$TRABAJO/promotor-resumen.json"
+    curl -sS -m 30 -o "$tipos" -H "Authorization: Bearer $token_promotor" \
+      "$base/promoter/events/${evento_hoy}/buyer-types" || true
+    curl -sS -m 30 -o "$resumen_promotor" -H "Authorization: Bearer $token_promotor" \
+      "$base/promoter/events/${evento_hoy}/summary" || true
+    local n_tipos n_dias
+    n_tipos="$(python3 -c "import json,sys; print(len(json.load(open(sys.argv[1])).get('types') or []))" "$tipos" 2>/dev/null || echo 0)"
+    n_dias="$(python3 -c "import json,sys; print(len(json.load(open(sys.argv[1])).get('door') or []))" "$resumen_promotor" 2>/dev/null || echo 0)"
+    echo "  promotor (función de hoy): $n_tipos tipos de comprador, $n_dias días de puerta"
+    [ "${n_tipos:-0}" -ge 2 ] || echo "::warning::El promotor ve menos de 2 tipos de comprador: no saldrá «Por tipo de comprador»."
+    [ "${n_dias:-0}" -ge 1 ] || echo "::warning::El promotor no ve lecturas de puerta: no saldrá «Puerta por día»."
+  else
+    echo "::warning::No se pudo comprobar lo del promotor (sesión o evento de hoy)."
+  fi
   fin
   if [ "$fallo" -ne 0 ]; then
     echo "Últimas líneas del API:"
@@ -288,11 +322,29 @@ PY
   fi
 }
 
+# Renueva el plazo de la liga de la lista de espera de prueba (la siembra la deja vigente unas horas, pero un grupo de
+# capturas dura más): la deja «NOTIFIED», con su token y 55 minutos por delante, para que el aviso salga con un reloj
+# realista. Lo llama el vigía de enlaces de `capturas-ios.sh` justo antes de abrir la liga. Solo toca esta base desechable.
+etapa_rearmar_espera() {
+  local dominio="${CI_SEED_DOMINIO:-ci.example.com}"
+  if ! command -v psql > /dev/null 2>&1; then
+    echo "::warning::psql no está en el PATH: no se renovó el plazo de la lista de espera."
+    return 0
+  fi
+  psql -h 127.0.0.1 -p "$PG_PUERTO" -U postgres -d boletera -v ON_ERROR_STOP=1 -q -c \
+    "UPDATE \"WaitlistEntry\" SET status = 'NOTIFIED', \"claimToken\" = 'ci-espera-prueba-0001', \
+     \"notifiedAt\" = (now() AT TIME ZONE 'utc'), \
+     \"claimExpiresAt\" = (now() AT TIME ZONE 'utc') + interval '55 minutes' \
+     WHERE email = 'espera.pruebas@${dominio}'" \
+    || echo "::warning::No se pudo renovar el plazo de la lista de espera."
+}
+
 case "${1:-}" in
   clave) etapa_clave ;;
   bd) etapa_bd ;;
   preparar) etapa_preparar ;;
   arrancar) etapa_arrancar ;;
   verificar) etapa_verificar ;;
-  *) echo "Uso: api-ci.sh clave|bd|preparar|arrancar|verificar" >&2; exit 2 ;;
+  rearmar-espera) etapa_rearmar_espera ;;
+  *) echo "Uso: api-ci.sh clave|bd|preparar|arrancar|verificar|rearmar-espera" >&2; exit 2 ;;
 esac

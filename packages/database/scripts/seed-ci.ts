@@ -554,7 +554,7 @@ async function main() {
   const admin = await cuenta('admin', 'Admin', 'de Prueba', UserRole.SUPER_ADMIN);
   const promotor = await cuenta('promotor', 'Promotora', 'de Prueba', UserRole.PROMOTER);
   const cajero = await cuenta('taquilla', 'Cajero', 'de Prueba', UserRole.TAQUILLA);
-  await cuenta('scanner', 'Accesos', 'de Prueba', UserRole.SCANNER);
+  const scanner = await cuenta('scanner', 'Accesos', 'de Prueba', UserRole.SCANNER);
 
   const arena = await prisma.venue.create({
     data: {
@@ -745,6 +745,8 @@ async function main() {
     hace: number;
     hora?: number;
     cobro?: PaymentMethod;
+    /** Tipo de comprador de la partida (alimenta «Por tipo de comprador» del promotor). */
+    tipo?: { nombre: string; nota: string };
   }> = [
     { e: concierto, zona: 'vip', precio: 1600, n: 2, canal: SalesChannel.WEB, hace: 9 },
     { e: concierto, zona: 'general', precio: 800, n: 3, canal: SalesChannel.WEB, hace: 6 },
@@ -780,7 +782,15 @@ async function main() {
     },
     { e: hoy, zona: 'general', precio: 500, n: 2, canal: SalesChannel.WEB, hace: 0, hora: 11 },
     { e: indie, zona: 'general', precio: 450, n: 2, canal: SalesChannel.WEB, hace: 0, hora: 8 },
-    { e: concierto, zona: 'vip', precio: 1600, n: 1, canal: SalesChannel.WEB, hace: 12 },
+    {
+      e: concierto,
+      zona: 'vip',
+      precio: 1600,
+      n: 1,
+      canal: SalesChannel.WEB,
+      hace: 12,
+      tipo: { nombre: 'Adulto mayor', nota: 'Pedir credencial INAPAM vigente' },
+    },
     {
       e: standup,
       zona: 'general',
@@ -790,7 +800,15 @@ async function main() {
       hace: 5,
       cobro: PaymentMethod.CASH,
     },
-    { e: indie, zona: 'general', precio: 450, n: 3, canal: SalesChannel.WEB, hace: 7 },
+    {
+      e: indie,
+      zona: 'general',
+      precio: 450,
+      n: 3,
+      canal: SalesChannel.WEB,
+      hace: 7,
+      tipo: { nombre: 'Niño', nota: 'Menor de 12 años: entra con un adulto' },
+    },
   ];
   const boletosDeHoy: string[] = [];
   let i = 0;
@@ -810,6 +828,7 @@ async function main() {
       hace: v.hace,
       hora: v.hora,
       cobro: v.cobro,
+      tipo: v.tipo,
     });
     if (v.e === hoy) boletosDeHoy.push(...r.boletos);
     i++;
@@ -980,12 +999,129 @@ async function main() {
     data: { posOps: { pickedUpAt: enHoras(-0.5).toISOString(), pickedUpBy: cajero.id } },
   });
 
-  // El promotor ve dos eventos suyos (acceso de «promoter/events»).
-  for (const e of [concierto, indie]) {
-    await prisma.eventPromoterAccess.create({
-      data: { eventId: e.evento.id, userId: promotor.id, createdById: admin.id },
+  // El promotor ve tres eventos suyos (acceso de «promoter/events»): la función de hoy (con puerta en marcha), el
+  // concierto y la noche indie. `skipDuplicates` deja el bloque repetible sin romper lo ya sembrado.
+  await prisma.eventPromoterAccess.createMany({
+    data: [hoy, concierto, indie].map((e) => ({
+      eventId: e.evento.id,
+      userId: promotor.id,
+      createdById: admin.id,
+    })),
+    skipDuplicates: true,
+  });
+
+  // «Puerta por día» del promotor: lecturas válidas de hoy (cuatro entradas y una salida de la función de hoy). Solo si
+  // todavía no hay lecturas de ese evento. Datos falsos: la cuenta `scanner` de prueba firma las lecturas.
+  const lecturasDeHoy = await prisma.ticketScan.count({ where: { ticket: { eventId: hoy.evento.id } } });
+  if (lecturasDeHoy === 0) {
+    const yaEntraron = [...boletosDeHoy.slice(0, 3), ...ordenesPuerta['mauricio.pruebas'].boletos];
+    await prisma.ticketScan.createMany({
+      data: yaEntraron.map((ticketId, i) => ({
+        ticketId,
+        scannedBy: scanner.id,
+        channel: SalesChannel.MOBILE,
+        success: true,
+        scannedAt: enHoras(-0.3 + i * 0.05),
+      })),
+    });
+    // Una persona salió a la calle (lectura de salida) y es la que aún no vuelve a entrar.
+    await prisma.ticketScan.create({
+      data: {
+        ticketId: yaEntraron[0],
+        scannedBy: scanner.id,
+        channel: SalesChannel.MOBILE,
+        success: true,
+        reason: 'EXIT',
+        scannedAt: enHoras(-0.05),
+      },
     });
   }
+
+  // Abonos de temporada (pantalla «Abonos de temporada» del comprador): uno a la venta con cupo, otro agotado y, en
+  // «Mis abonos», uno ya pagado por el comprador de prueba. Todo con `upsert` o comprobación previa.
+  const abonoEnVenta = await prisma.seasonPass.upsert({
+    where: { organizationId_slug: { organizationId: org.id, slug: 'abono-arena-ciudad-ci' } },
+    update: {},
+    create: {
+      organizationId: org.id,
+      venueId: arena.id,
+      name: 'Abono Temporada Arena Ciudad',
+      slug: 'abono-arena-ciudad-ci',
+      description: 'Tres funciones de la temporada en Arena Ciudad, con tu lugar fijo y entrada preferente.',
+      seasonLabel: '2026-2027',
+      startsAt: dias(3),
+      endsAt: dias(120),
+      price: 3200,
+      currency: Currency.MXN,
+      maxQuantity: 200,
+      soldQuantity: 1,
+      benefits: ['Lugar fijo en cada función', 'Entrada preferente', 'Cambio de fecha sin costo'],
+      active: true,
+    },
+  });
+  await prisma.seasonPass.upsert({
+    where: { organizationId_slug: { organizationId: org.id, slug: 'abono-teatro-central-ci' } },
+    update: {},
+    create: {
+      organizationId: org.id,
+      venueId: teatro.id,
+      name: 'Abono Teatro Central',
+      slug: 'abono-teatro-central-ci',
+      description: 'La temporada completa de teatro y comedia. Cupo agotado.',
+      seasonLabel: '2026-2027',
+      startsAt: dias(5),
+      endsAt: dias(150),
+      price: 1900,
+      currency: Currency.MXN,
+      maxQuantity: 40,
+      soldQuantity: 40,
+      benefits: ['Butaca fija', 'Preventa de funciones extra'],
+      active: true,
+    },
+  });
+  await prisma.seasonPassEvent.createMany({
+    data: [hoy, concierto, indie].map((e) => ({ seasonPassId: abonoEnVenta.id, eventId: e.evento.id })),
+    skipDuplicates: true,
+  });
+  const abonoYaPagado = await prisma.seasonPassPurchase.findFirst({
+    where: { seasonPassId: abonoEnVenta.id, userId: comprador.id },
+    select: { id: true },
+  });
+  if (!abonoYaPagado) {
+    await prisma.seasonPassPurchase.create({
+      data: {
+        seasonPassId: abonoEnVenta.id,
+        userId: comprador.id,
+        buyerEmail: correoComprador,
+        buyerName: 'Comprador de Prueba',
+        quantity: 1,
+        totalAmount: 3200,
+        status: 'COMPLETED',
+        createdAt: haceDias(2),
+      },
+    });
+  }
+
+  // Aviso de la lista de espera («Se liberó un lugar para ti», liga `boletera://espera/<token>`). El token es un texto de
+  // prueba fijo y solo existe en esta base desechable: la prueba de interfaz lo abre desde `capturas-ios.sh`, que antes
+  // renueva el plazo con `api-ci.sh rearmar-espera` para que el reloj no llegue vencido. La oferta es la VIP del concierto.
+  await prisma.waitlistEntry.upsert({
+    where: { eventId_email: { eventId: concierto.evento.id, email: `espera.pruebas@${DOMINIO}` } },
+    update: {},
+    create: {
+      eventId: concierto.evento.id,
+      email: `espera.pruebas@${DOMINIO}`,
+      firstName: 'Lorena',
+      lastName: 'Pruebas',
+      quantity: 2,
+      offerId: concierto.ofertas.vip.id,
+      status: 'NOTIFIED',
+      notifiedAt: new Date(),
+      claimToken: 'ci-espera-prueba-0001',
+      claimExpiresAt: enHoras(4),
+      facePrice: 1600,
+    },
+  });
 
   const eventos = await prisma.event.count();
   const ordenes = await prisma.order.count();

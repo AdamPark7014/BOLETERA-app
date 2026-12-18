@@ -9,6 +9,10 @@
 #
 # Entorno (lo pone el flujo): IOS_DIR, OUT_DIR (PNG), LOGS_DIR, RESULTS_DIR, DERIVED, BT_CLAVE (contraseña demo);
 # opcionales: PERFILES (lista separada por comas; vacío = todos: auth,comprador,admin,promotor,taquilla,puerta).
+#   Cada elemento puede ser `perfil` (en todas las variantes que lo llevan) o `perfil@variante` (solo en esa variante:
+#   vertical, letra-grande, oscuro u horizontal). Sirve para partir un grupo que no cabe en el tiempo del trabajo, p. ej.
+#   `auth,comprador` en una corrida y `admin,promotor,taquilla,puerta` en otra, o `taquilla@letra-grande` para sacar solo
+#   la pantalla de éxito del cobro en letra grande.
 #
 # NADA aborta el trabajo: si una variante falla a medias se sigue con las demás y se sube lo que haya. El veredicto
 # lo da `verificar_resultado` (al menos 1 captura por perfil pedido en cada variante).
@@ -21,7 +25,26 @@ LOGS_DIR="${LOGS_DIR:?falta LOGS_DIR}"
 RESULTS_DIR="${RESULTS_DIR:?falta RESULTS_DIR}"
 DERIVED="${DERIVED:?falta DERIVED}"
 PERFILES="${PERFILES:-}"
-[ -n "$PERFILES" ] || PERFILES="auth,comprador,admin,promotor,taquilla,puerta"
+PERFILES="${PERFILES// /}"
+TODOS_LOS_PERFILES="auth,comprador,admin,promotor,taquilla,puerta"
+[ -n "$PERFILES" ] || PERFILES="$TODOS_LOS_PERFILES"
+
+# Perfiles que corren en una variante: lo que esa variante lleva normalmente (`$2`, o todos) filtrado por PERFILES
+# (`perfil` o `perfil@variante`).
+perfiles_de() {
+  local var="$1" solo="$2" base lista="" p
+  base="${solo:-$TODOS_LOS_PERFILES}"
+  if [ "$PERFILES" = "$TODOS_LOS_PERFILES" ]; then
+    echo "$base"
+    return 0
+  fi
+  for p in $(echo "$base" | tr ',' ' '); do
+    case ",$PERFILES," in
+      *",$p,"* | *",$p@$var,"*) lista="${lista:+$lista,}$p" ;;
+    esac
+  done
+  echo "$lista"
+}
 
 mkdir -p "$OUT_DIR" "$LOGS_DIR" "$RESULTS_DIR" "$DERIVED"
 if command -v xcbeautify > /dev/null 2>&1; then PRETTY=xcbeautify; else PRETTY=cat; fi
@@ -99,17 +122,40 @@ done
 xcrun simctl location "$UDID" set 19.4326,-99.1332 || true
 echo "::endgroup::"
 
+# --- Vigía de enlaces -----------------------------------------------------------------------------------------
+# La prueba de interfaz no puede abrir un enlace `boletera://…` por sí sola. Cuando lo necesita (el aviso de la lista de
+# espera) escribe la dirección en `$OUT_DIR/.abrir-url` y espera a que el archivo desaparezca; este vigía la lee, renueva
+# el plazo de la liga de prueba (`api-ci.sh rearmar-espera`) y la abre con `simctl openurl`. Solo abre enlaces de la
+# lista blanca de abajo.
+vigia_de_enlaces() {
+  local archivo="$OUT_DIR/.abrir-url" url
+  while :; do
+    if [ -f "$archivo" ]; then
+      url="$(head -n 1 "$archivo" | tr -d '\r\n')"
+      rm -f "$archivo"
+      case "$url" in
+        boletera://espera/ci-espera-prueba-*)
+          bash "$IOS_DIR/scripts/api-ci.sh" rearmar-espera || true
+          xcrun simctl openurl "$UDID" "$url" || echo "::warning::simctl openurl falló con $url"
+          ;;
+        *) echo "::warning::El vigía de enlaces rechazó una dirección fuera de la lista blanca: $url" ;;
+      esac
+    fi
+    sleep 1
+  done
+}
+vigia_de_enlaces &
+VIGIA_PID=$!
+
 # --- Una vuelta por variante ----------------------------------------------------------------------------------
 TOTAL_VARIANTES=0
+VENTA_HECHA=0
 for ENTRADA in "${VARIANTES[@]}"; do
   IFS='|' read -r VAR ORIENT LETRA APARIENCIA SOLO <<< "$ENTRADA"
   VARIANTE="$SLUG-$VAR"
-  LISTA="${SOLO:-$PERFILES}"
-  # Si el flujo pidió solo algunos perfiles, se respetan también en las variantes de un solo perfil.
-  if [ -n "$SOLO" ] && [ "$PERFILES" != "auth,comprador,admin,promotor,taquilla,puerta" ]; then
-    case ",$PERFILES," in *",$SOLO,"*) LISTA="$SOLO" ;; *) LISTA="" ;; esac
-  fi
+  LISTA="$(perfiles_de "$VAR" "$SOLO")"
   [ -n "$LISTA" ] || { echo "[$VARIANTE] ningún perfil pedido para esta variante; se omite"; continue; }
+  INICIO_VARIANTE=$SECONDS
 
   echo "::group::[$VARIANTE] perfiles: $LISTA · apariencia $APARIENCIA · letra grande $LETRA · $ORIENT"
   xcrun simctl ui "$UDID" appearance "$APARIENCIA" || echo "::warning::no se pudo fijar la apariencia $APARIENCIA"
@@ -129,12 +175,16 @@ for ENTRADA in "${VARIANTES[@]}"; do
   export TEST_RUNNER_BT_LETRA_GRANDE="$LETRA"
   export TEST_RUNNER_BT_CLAVE="${BT_CLAVE:-}"
   # La ÚNICA escritura de negocio de las capturas: una venta completa en efectivo en la base DESECHABLE de este runner,
-  # para ver la pantalla de éxito. Solo la primera variante de cada grupo la hace (cada grupo tiene su propia base);
-  # las demás abren y cancelan la hoja de cobro. La prueba no vende si esta variable no vale 1.
-  if [ "$TOTAL_VARIANTES" -eq 0 ]; then
-    export TEST_RUNNER_BT_VENTA_UNICA=1
-  else
-    export TEST_RUNNER_BT_VENTA_UNICA=0
+  # para ver la pantalla de éxito. Solo la hace la primera variante de cada corrida que lleva la taquilla (cada grupo
+  # tiene su propia base); las demás abren y cancelan la hoja de cobro. La prueba no vende si esta variable no vale 1.
+  export TEST_RUNNER_BT_VENTA_UNICA=0
+  if [ "$VENTA_HECHA" -eq 0 ]; then
+    case ",$LISTA," in
+      *",taquilla,"*)
+        export TEST_RUNNER_BT_VENTA_UNICA=1
+        VENTA_HECHA=1
+        ;;
+    esac
   fi
 
   INTENTO=1
@@ -175,8 +225,20 @@ for ENTRADA in "${VARIANTES[@]}"; do
     break
   done
   echo "::endgroup::"
+  echo "[$VARIANTE] terminó en $(( (SECONDS - INICIO_VARIANTE) / 60 )) min"
+  # Lo omitido de cada perfil queda a la vista en el log (el detalle completo va en los resumen-*.txt del artefacto).
+  echo "::group::[$VARIANTE] capturas omitidas (con su motivo)"
+  for R in "$OUT_DIR"/resumen-*-"$VARIANTE".txt; do
+    [ -f "$R" ] || continue
+    echo "-- $(basename "$R")"
+    sed -n '/^Omitidas/,$p' "$R"
+  done
+  echo "::endgroup::"
   TOTAL_VARIANTES=$((TOTAL_VARIANTES + 1))
 done
+
+kill "$VIGIA_PID" 2>/dev/null || true
+rm -f "$OUT_DIR/.abrir-url"
 
 # --- Un respaldo por si se necesita volver a ver una captura sin descargar el .xcresult ------------------------
 {
@@ -196,10 +258,7 @@ FALTAN=0
 for ENTRADA in "${VARIANTES[@]}"; do
   IFS='|' read -r VAR ORIENT LETRA APARIENCIA SOLO <<< "$ENTRADA"
   VARIANTE="$SLUG-$VAR"
-  LISTA="${SOLO:-$PERFILES}"
-  if [ -n "$SOLO" ] && [ "$PERFILES" != "auth,comprador,admin,promotor,taquilla,puerta" ]; then
-    case ",$PERFILES," in *",$SOLO,"*) LISTA="$SOLO" ;; *) LISTA="" ;; esac
-  fi
+  LISTA="$(perfiles_de "$VAR" "$SOLO")"
   for P in $(echo "$LISTA" | tr ',' ' '); do
     N="$(ls "$OUT_DIR"/"$P"-*-"$VARIANTE".png 2>/dev/null | wc -l | tr -d ' ')"
     echo "  $VARIANTE · $P: $N capturas"
