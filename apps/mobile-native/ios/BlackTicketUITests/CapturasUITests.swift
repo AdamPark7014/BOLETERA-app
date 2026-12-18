@@ -2,13 +2,14 @@ import UIKit
 import XCTest
 
 extension XCUIElement {
-    /// `isHittable` sin su trampa: cuando el elemento EXISTE pero queda recortado fuera de lo visible (una tarjeta del carrusel de
-    /// Inicio más allá del borde de su columna, ahora que todas se dibujan), XCTest no responde «no» sino que REGISTRA un fallo
+    /// `isHittable` sin su trampa: cuando el elemento EXISTE pero queda recortado fuera de lo visible (una tarjeta de la lista de
+    /// Inicio por debajo del borde de su ScrollView, ahora que todas se dibujan), XCTest no responde «no» sino que REGISTRA un fallo
     /// («Failed to determine hittability… Activation point invalid») y detiene la prueba entera aunque se declare esperado
     /// (`XCTExpectFailure`) y aunque `continueAfterFailure` sea true: en la corrida r5 de iPhone horizontal el comprador se quedó en 5
-    /// capturas. La tarjeta tiene su marco DENTRO de la ventana pero recortado por el scroll horizontal del carrusel, así que antes de
-    /// preguntar se comprueba que su centro quede, en horizontal, dentro de cada ScrollView que la contiene (solo los más angostos que
-    /// la ventana: el carrusel, no la página). Un elemento recortado simplemente no es tocable.
+    /// capturas. El marco del elemento sí cae DENTRO de la ventana, pero recortado por el ScrollView que lo contiene (en horizontal,
+    /// la columna izquierda mide 331×402 y la lista derecha 393×310 sobre una ventana de 874×402). Por eso, antes de preguntar, se
+    /// comprueba que el centro del elemento quede dentro del marco de CADA ScrollView que lo contiene, en horizontal y en vertical.
+    /// Un elemento recortado simplemente no es tocable.
     var tocable: Bool {
         guard exists else { return false }
         let marco = frame
@@ -18,12 +19,12 @@ extension XCUIElement {
         guard ventana.intersects(marco) else { return false }
         let nombre = label
         if !nombre.isEmpty {
+            let centro = CGPoint(x: marco.midX, y: marco.midY)
             let duenos = app.scrollViews.containing(NSPredicate(format: "label == %@", nombre)).allElementsBoundByIndex
             for dueno in duenos where dueno.exists {
                 let marcoDueno = dueno.frame
-                if marcoDueno.width < ventana.width - 1 && (marco.midX < marcoDueno.minX || marco.midX > marcoDueno.maxX) {
-                    return false
-                }
+                if marcoDueno.isEmpty || marcoDueno.isNull || marcoDueno.isInfinite { continue }
+                if !marcoDueno.insetBy(dx: -1, dy: -1).contains(centro) { return false }
             }
         }
         return isHittable
