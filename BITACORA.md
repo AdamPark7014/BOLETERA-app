@@ -21,7 +21,13 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Capataz:** Crear evento 0 hallazgos en los 11 anchos. Tablero y Clientes 8.1 (sin bloqueos; quedan tarjetas largas
   en el teléfono, correos que se parten, pesos de letra): eran de antes. Informe
   `C:\dev\datos\capataz\black-ticket-admin\2026-12-18_1634\INFORME.md`.
-- **Pendiente:** subir a producción el admin (5bbbf0d + selector): espera el sí de Adam.
+- **Desplegado (23:55 UTC):** con el sí de Adam («Sí, publícalo», aceptando Tablero y Clientes en 8.1), respaldo
+  `respaldos/blackticket-20261218-antes-selector.dump` (19 MB) y `env-20261218-antes-selector`; imagen
+  `blackticket:10ff4ee` (el primer envío se cortó a la mitad sin tocar producción; el segundo entró). CENTUMPAY_LIVE=1
+  intacto, bt-* arriba, API sana, tienda y admin 200. La imagen anterior `ea994d4` queda para volver atrás; quedan
+  6.5 GB libres. Revisado con el admin de producción a 1440 y 390: 83 recintos sin desbordes, lista flotante, «teatro» →
+  5, «Solo suites» y «98 vendidos» en eventos pasados (datos de demostración; no tecleo la contraseña del panel).
+  Capturas `produccion-*.png` en la carpeta del selector.
 
 ## 18-12-2026, 16:20 (México) · claude-code · fotos en producción y vendidos del historial
 
