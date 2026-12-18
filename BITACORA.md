@@ -36,6 +36,22 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   `C:\dev\temporal\boletera-demo\generado-previo` y quedó el de main.
 - Referencias: ninguna aplica (el modelo de series ya existía en el repo).
 
+## 18-12-2026, 02:15 (México) · claude-code · capataz del editor de planos y del archivo
+
+- Cinco pantallas del panel (eventos, ficha del archivo, recintos, planos de butacas y editor de planos) en los 11 tamaños:
+  10/10 automático (`C:\dev\datos\capataz\black-ticket-palco4\2026-12-18_0210\INFORME.md`) y revisadas a ojo. Empezó en 5.7;
+  el editor solo, en 0. «Planos guardados» abierto se revisó a ojo a 1366 y 390 px: el capataz no abre ese grupo.
+- Error corregido: en el editor, «Publicar inventario» ofrecía eventos terminados y tomaba uno por omisión; con el historial
+  cargado se podía reabrir un evento pasado. Ahora solo salen fechas que aún se pueden vender.
+- Editor: la lista de secciones usa campos con nombre (antes un campo dentro de un botón), herramientas en renglón en tableta,
+  plano primero en teléfono, tres hallazgos a la vista y el resto con «Ver los N hallazgos».
+- `/maps`: buscador de recinto en vez de 83 botones; abre en el primer recinto con plano.
+- Verificado: lint, tipos y 894 pruebas.
+- **Sin desplegar y sin cargar.** Falta el sí de Adam: la versión incluye 4029bbc (muchas fechas) y el servidor tiene
+  `CENTUMPAY_LIVE=1`. Orden: desplegar → respaldo nuevo → importador con `--simular` → carga → comparar (83 recintos, 88 planos,
+  529 eventos, 4,004 zonas, 300,274 vendidos). No cargar antes de desplegar: el panel anterior ofrece publicar eventos pasados.
+- Ya en el servidor: las 636 imágenes y un respaldo en `/opt/blackticket/respaldos/20261217-antes-historial-palco4.sql.gz`.
+
 ## 17-12-2026, 22:50 (México) · claude-code · historial de Palco4 y planos guardados
 
 - Adam: «jala todo el historial a nuestra base de datos en el servidor de Black Ticket… todos los recintos, todos los
