@@ -370,7 +370,7 @@ struct TaquillaFicha: View {
                 .font(Tipografia.cifra(22, .semibold))
                 .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
                 .lineLimit(2)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.65)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)

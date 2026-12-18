@@ -222,10 +222,11 @@ struct TaquillaCobroHoja: View {
 
     /// Efectivo con «Otro monto»: las fichas (para volver a «Exacto»), lo recibido y el cambio, lado a lado.
     private func bloqueEfectivo(bajo: Bool) -> some View {
-        let cambio = TaquillaDinero.calcularCambio(total: total, recibidoTexto: recibidoTexto)
+        // TQ4-05: con «Otro monto» y nada escrito, lo recibido es $0 y se dice «Faltan $…», no «Cambio $0.00».
+        let cambio = TaquillaDinero.calcularCambioVista(total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto)
         let tamano: CGFloat = bajo ? 32 : 44
         return VStack(alignment: .leading, spacing: 8) {
-            fichasDeEfectivo(alto: bajo ? 52 : 64)
+            fichasDeEfectivo(alto: bajo ? 48 : 64, compactas: bajo)
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Recibido")
@@ -282,7 +283,7 @@ struct TaquillaCobroHoja: View {
                     filaVolver
                     resumen
                     if metodo == .efectivo {
-                        filaCambio(TaquillaDinero.calcularCambio(total: total, recibidoTexto: recibidoTexto))
+                        filaCambio(TaquillaDinero.calcularCambioVista(total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .tarjeta(piel)
                     }
@@ -359,14 +360,16 @@ struct TaquillaCobroHoja: View {
 
     // MARK: Efectivo
 
-    private var columnasFichas: [GridItem] {
-        return [GridItem(.adaptive(minimum: 96), spacing: 8)]
+    /// `compactas`: el teléfono acostado con «Otro monto». Con 96 pt de mínimo «Otro monto» caía a un segundo renglón y la tarjeta
+    /// Recibido / Cambio quedaba a medias bajo la barra (TQ4-02); con 70 pt las cuatro fichas caben en una fila.
+    private func columnasFichas(compactas: Bool) -> [GridItem] {
+        return [GridItem(.adaptive(minimum: compactas ? 70 : 96), spacing: 8)]
     }
 
     /// Las fichas de «¿Con cuánto paga?»: los montos rápidos (el exacto dice «Exacto») y «Otro monto».
-    private func fichasDeEfectivo(alto: CGFloat) -> some View {
+    private func fichasDeEfectivo(alto: CGFloat, compactas: Bool = false) -> some View {
         let opciones = TaquillaDinero.opcionesEfectivoRapido(total: total)
-        return LazyVGrid(columns: columnasFichas, spacing: 8) {
+        return LazyVGrid(columns: columnasFichas(compactas: compactas), spacing: 8) {
             ForEach(opciones, id: \.self) { valor in
                 TaquillaFicha(titulo: etiqueta(de: valor), activa: fichaActiva(valor), alto: alto) {
                     elegirEfectivo(valor)

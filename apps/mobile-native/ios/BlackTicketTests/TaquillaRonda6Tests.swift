@@ -101,3 +101,32 @@ final class TaquillaCotizacionCanalTests: XCTestCase {
         XCTAssertEqual(cuerpo["eventId"] as? String, "ev1")
     }
 }
+
+// MARK: TQ4-05 · con «Otro monto» y el campo vacío faltan $total
+
+final class TaquillaOtroMontoVacioTests: XCTestCase {
+
+    func testOtroMontoSinEscribirNadaDiceFaltaTodo() {
+        let c = TaquillaDinero.calcularCambioVista(total: 558, recibidoTexto: "", otroMonto: true)
+        XCTAssertFalse(c.suficiente)
+        XCTAssertEqual(c.falta, 558, accuracy: 0.001)
+        XCTAssertEqual(c.recibido, 0, accuracy: 0.001)
+        XCTAssertEqual(c.cambio, 0, accuracy: 0.001)
+    }
+
+    func testEnEfectivoNormalElCampoVacioSigueSiendoExacto() {
+        let c = TaquillaDinero.calcularCambioVista(total: 558, recibidoTexto: "", otroMonto: false)
+        XCTAssertTrue(c.suficiente)
+        XCTAssertEqual(c.cambio, 0, accuracy: 0.001)
+        XCTAssertEqual(c, TaquillaDinero.calcularCambio(total: 558, recibidoTexto: ""))
+    }
+
+    func testOtroMontoConUnMontoEscritoHaceLaCuentaDeSiempre() {
+        XCTAssertEqual(
+            TaquillaDinero.calcularCambioVista(total: 558, recibidoTexto: "600", otroMonto: true),
+            TaquillaDinero.calcularCambio(total: 558, recibidoTexto: "600")
+        )
+        let corto = TaquillaDinero.calcularCambioVista(total: 558, recibidoTexto: "500", otroMonto: true)
+        XCTAssertEqual(corto.falta, 58, accuracy: 0.001)
+    }
+}

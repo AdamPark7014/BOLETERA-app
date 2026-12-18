@@ -63,3 +63,18 @@ struct TaquillaCierreVenta: Equatable {
         return TaquillaCierreVenta(totalFinal: final, entregado: entregado, cambio: cambio, falta: falta, aviso: aviso)
     }
 }
+
+// MARK: TQ4-05 · «Otro monto» sin nada escrito no es «exacto»
+
+extension TaquillaDinero {
+
+    /// El cambio que se ENSEÑA. En el efectivo normal un campo vacío significa «importe exacto» (no se pide teclear el total otra vez).
+    /// Con «Otro monto» elegido y nada escrito, en cambio, todavía no se recibió nada: lo recibido es $0 y faltan $total (antes decía
+    /// «Cambio $0.00», como si ya estuviera pagado). Al escribir un monto, la cuenta es la de siempre.
+    static func calcularCambioVista(total: Double, recibidoTexto: String, otroMonto: Bool) -> TaquillaCambio {
+        let vacio: Bool = recibidoTexto.trimmingCharacters(in: .whitespaces).isEmpty
+        guard otroMonto && vacio else { return calcularCambio(total: total, recibidoTexto: recibidoTexto) }
+        let t: Double = redondear2(total)
+        return TaquillaCambio(total: t, recibido: 0, cambio: 0, falta: t)
+    }
+}
