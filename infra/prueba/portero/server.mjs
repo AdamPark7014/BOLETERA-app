@@ -195,6 +195,14 @@ const servidor = http.createServer((req, res) => {
     if (leerCookie(req)) return responder(res, 200, 'ok');
     const uri = String(req.headers['x-forwarded-uri'] || '/');
     const metodo = String(req.headers['x-forwarded-method'] || 'GET');
+    // Avisos de pago de CentumPay: no traen cookie; la API los valida con la firma
+    // HMAC de las llaves de la cuenta y luego consulta el estado a CentumPay.
+    if (
+      metodo === 'POST' &&
+      /^\/api\/v1\/payments\/webhooks\/centumpay\/[A-Za-z0-9_-]+$/.test(uri.split('?')[0])
+    ) {
+      return responder(res, 200, 'ok');
+    }
     const aceptaHtml = String(req.headers.accept || '').includes('text/html');
     if (uri.startsWith('/api/') || metodo !== 'GET' || !aceptaHtml) {
       return responder(
@@ -208,9 +216,13 @@ const servidor = http.createServer((req, res) => {
     }
     // Absoluta: Traefik resuelve una Location relativa contra la dirección del portero.
     // Solo hosts de nuestro dominio, para no volverla una redirección abierta.
-    const host = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
+    const host = String(req.headers['x-forwarded-host'] || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
     const sufijo = DOMINIO.replace(/^\./, '');
-    const hostValido = sufijo && (host === sufijo || host.endsWith(`.${sufijo}`)) && /^[a-z0-9.-]+$/.test(host);
+    const hostValido =
+      sufijo && (host === sufijo || host.endsWith(`.${sufijo}`)) && /^[a-z0-9.-]+$/.test(host);
     const base = hostValido ? `https://${host}` : '';
     return responder(res, 302, '', {
       Location: `${base}/_acceso?r=${encodeURIComponent(destinoSeguro(uri))}`,

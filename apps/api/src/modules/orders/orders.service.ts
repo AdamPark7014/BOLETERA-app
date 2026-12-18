@@ -9,6 +9,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   OrderStatus,
@@ -33,6 +34,7 @@ import {
   isMethodAllowedForChannel,
   BanorteProvider,
 } from '@boletera/payments';
+import { PaymentGatewayService } from '../payment/payment-gateway.service';
 import type { PaymentProvider, SalesChannelType } from '@boletera/payments';
 import QRCode from 'qrcode';
 import { AuditService } from '../../common/audit.service';
@@ -137,7 +139,8 @@ export class OrdersService {
     private billing: BillingService,
     private purchaseLimits: PurchaseLimitsService,
     private inventory: InventoryService,
-    private waitingRoom: WaitingRoomService
+    private waitingRoom: WaitingRoomService,
+    @Optional() private gateways?: PaymentGatewayService
   ) {}
 
   async createOrder(dto: {
@@ -521,6 +524,15 @@ export class OrdersService {
     ) {
       throw new ForbiddenException(`El método de pago ${method} no está disponible`);
     }
+    // Tarjeta en línea con pasarela propia de la organización (CentumPay): el
+    // comprador paga en la ventana de CentumPay y el aviso firmado completa la orden.
+    const centumAccount =
+      !isComp &&
+      method === 'CARD' &&
+      (channelType === 'WEB' || channelType === 'MOBILE') &&
+      this.gateways
+        ? await this.gateways.accountForSale(event.organizationId)
+        : null;
     const providerId = method === 'CASH' ? 'cash' : 'banorte';
     let provider: PaymentProvider;
     try {
@@ -546,6 +558,7 @@ export class OrdersService {
     };
 
     const asyncBanorte =
+      !centumAccount &&
       providerId === 'banorte' &&
       banorte.requiresAsyncCapture({
         amount: totalAmount,
@@ -557,7 +570,11 @@ export class OrdersService {
         paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO',
       });
 
-    const providerGateway = providerId === 'banorte' ? PaymentGateway.BANORTE : PaymentGateway.CASH;
+    const providerGateway = centumAccount
+      ? PaymentGateway.CENTUMPAY
+      : providerId === 'banorte'
+        ? PaymentGateway.BANORTE
+        : PaymentGateway.CASH;
     // Lo que Black Ticket le descuenta al promotor sale de las mismas líneas que cobró: la comisión sobre el boleto
     // (0 % por omisión desde el 16-12-2026, decisión de Adam) y el cargo por servicio cuando el promotor lo absorbe.
     const commissionAmount = isComp ? 0 : promoterCharges(chargeLines);
@@ -722,6 +739,64 @@ export class OrdersService {
 
     // --- Paso 2: red, fuera de toda transacción. Una llamada HTTP dentro de
     // `$transaction` retiene una conexión del pool durante todo el viaje.
+    if (centumAccount && this.gateways) {
+      let intent;
+      try {
+        intent = await this.gateways.provider.createIntent({
+          amount: totalAmount,
+          currency: event.currency,
+          orderId: order.id,
+          channel: channelType,
+          buyerEmail: dto.buyerEmail,
+          buyerName,
+          metadata: { publicId: order.publicId, eventName: event.title },
+          idempotencyKey,
+          account: centumAccount,
+        });
+      } catch (e) {
+        // Sin venta creada en CentumPay no hubo cobro: la orden falla y suelta el inventario.
+        await this.prisma.$transaction([
+          this.prisma.order.update({
+            where: { id: order.id },
+            data: { status: OrderStatus.FAILED },
+          }),
+          this.prisma.paymentIntent.update({
+            where: { id: intentRow.id },
+            data: { status: PaymentStatus.FAILED },
+          }),
+        ]);
+        throw new BadRequestException(e instanceof Error ? e.message : 'CentumPay no respondió');
+      }
+      await this.prisma.paymentIntent.update({
+        where: { id: intentRow.id },
+        data: {
+          externalId: intent.externalId ?? intent.intentId,
+          metadata: {
+            ...intentMetadata,
+            intentId: intent.intentId,
+            gatewayAccountId: centumAccount.id,
+            ...(intent.metadata as object),
+          },
+        },
+      });
+      const full = await this.prisma.order.findUnique({
+        where: { id: order.id },
+        include: { items: true, event: true },
+      });
+      if (!full) throw new NotFoundException('Order not found');
+      return {
+        ...full,
+        accessToken,
+        paymentAction: {
+          gateway: 'CENTUMPAY',
+          intentId: intent.intentId,
+          redirectUrl: intent.redirectUrl,
+          metadata: intent.metadata,
+          status: 'PENDING_PAYMENT',
+        },
+      };
+    }
+
     if (asyncBanorte) {
       const intent = await banorte.createIntent({
         amount: totalAmount,

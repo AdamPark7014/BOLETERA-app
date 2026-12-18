@@ -29,6 +29,7 @@ import {
   getBanorteIpnEndpoints,
   validateBanorteProductionConfig,
 } from '@boletera/payments';
+import { PaymentGatewayService } from './payment-gateway.service';
 import { generateTicketCode } from '@boletera/crypto';
 import { AuditService } from '../../common/audit.service';
 import { paymentDeadline } from '../../common/payment-window';
@@ -175,8 +176,60 @@ export class PaymentService {
     private notifications: NotificationService,
     private campaigns: CampaignExecutionService,
     private audit: AuditService,
-    @Optional() private waitlist?: WaitlistService
+    @Optional() private waitlist?: WaitlistService,
+    @Optional() private gateways?: PaymentGatewayService
   ) {}
+
+  /**
+   * Aviso de venta de CentumPay. El proveedor valida `auth` con las llaves de
+   * ESA cuenta y consulta `token_status`; la orden se ubica por el token de la
+   * venta (firmado) y solo si es de la organización dueña de la cuenta.
+   */
+  async handleCentumPayWebhook(accountId: string, body: unknown) {
+    const found = this.gateways ? await this.gateways.accountForWebhook(accountId) : null;
+    if (!found || !this.gateways) throw new NotFoundException('Cuenta de pasarela desconocida');
+    let result;
+    try {
+      result = await this.gateways.provider.handleWebhook(
+        { body, headers: {} },
+        undefined,
+        found.account
+      );
+    } catch (error) {
+      this.logger.warn(
+        `CentumPay webhook rechazado (${accountId}): ${error instanceof Error ? error.message : error}`
+      );
+      throw new BadRequestException('Invalid payment webhook');
+    }
+    if (!result.intentId) return { received: true };
+    const intent = await this.prisma.paymentIntent.findFirst({
+      where: { provider: PaymentGateway.CENTUMPAY, externalId: result.intentId },
+      orderBy: { createdAt: 'desc' },
+      select: { orderId: true },
+    });
+    const order = intent?.orderId
+      ? await this.prisma.order.findUnique({ where: { id: intent.orderId } })
+      : null;
+    if (!order || order.organizationId !== found.organizationId) {
+      this.logger.warn(`CentumPay webhook: ninguna orden de esta cuenta con el token recibido`);
+      return { received: true };
+    }
+    if (result.status === 'completed') {
+      await this.completeOrder(order.id, result.intentId, {
+        amount: result.amount,
+        currency: result.currency,
+        rawCode: result.rawCode,
+        source: 'centumpay_webhook',
+        gateway: PaymentGateway.CENTUMPAY,
+      });
+    } else if (result.status === 'failed') {
+      await this.prisma.order.updateMany({
+        where: { id: order.id, status: OrderStatus.PENDING },
+        data: { status: OrderStatus.FAILED },
+      });
+    }
+    return { received: true, status: result.status };
+  }
 
   /**
    * `amount` y `currency` del cuerpo se IGNORAN a propósito (F1-06): el importe
@@ -734,6 +787,8 @@ export class PaymentService {
       currency?: string;
       rawCode?: string;
       source?: string;
+      /** Quién cobró; por omisión Banorte. */
+      gateway?: PaymentGateway;
     } = {}
   ) {
     const result = await this.prisma
@@ -877,7 +932,7 @@ export class PaymentService {
          */
         const payment = await tx.payment.create({
           data: {
-            gateway: PaymentGateway.BANORTE,
+            gateway: settlement.gateway ?? PaymentGateway.BANORTE,
             externalId,
             status: PaymentStatus.COMPLETED,
             amount: settlement.amount ?? expectedAmount,

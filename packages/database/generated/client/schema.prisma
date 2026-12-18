@@ -16,20 +16,21 @@ datasource db {
 // ============================================================================
 
 model Organization {
-  invitations OrgInvitation[]
-  id          String          @id @default(cuid())
-  name        String
-  slug        String          @unique
-  description String?
-  type        OrgType         @default(PROMOTER) // PROMOTER, VENUE, BOLETERA, ARTIST
-  website     String?
-  logoUrl     String?
-  bannerUrl   String?
-  email       String
-  phone       String?
-  country     String
-  timezone    String          @default("America/Mexico_City")
-  currency    Currency        @default(MXN)
+  invitations           OrgInvitation[]
+  paymentGatewayAccount PaymentGatewayAccount?
+  id                    String                 @id @default(cuid())
+  name                  String
+  slug                  String                 @unique
+  description           String?
+  type                  OrgType                @default(PROMOTER) // PROMOTER, VENUE, BOLETERA, ARTIST
+  website               String?
+  logoUrl               String?
+  bannerUrl             String?
+  email                 String
+  phone                 String?
+  country               String
+  timezone              String                 @default("America/Mexico_City")
+  currency              Currency               @default(MXN)
 
   // Contact & Address
   address    String?
@@ -54,7 +55,9 @@ model Organization {
   amlStatus  AMLStatus @default(PENDING) // PENDING, VERIFIED, REJECTED
 
   // Commission & Settings
-  commissionRate   Float   @default(0.15) // 15% default commission (rate, not money)
+  /// Comisión sobre el boleto que se descuenta al promotor. 0 por omisión desde el 16-12-2026 (decisión de Adam:
+  /// el ingreso sale del cargo al comprador). Si se pone, entra al motor como regla PROMOTER_COMMISSION.
+  commissionRate   Float   @default(0)
   feesInclusive    Boolean @default(false) // Fees included in ticket price
   allowResale      Boolean @default(true)
   resaleCommission Float   @default(0.08)
@@ -372,6 +375,26 @@ model TicketScan {
   @@index([zoneId, scannedAt])
   /// access reports: success rate by ticket
   @@index([ticketId, success, scannedAt])
+}
+
+/// Pasarela de pagos de una organización (CentumPay): llaves pegadas en el panel,
+/// cifradas con PAYMENT_CREDENTIALS_KEY. Nunca salen de la API.
+model PaymentGatewayAccount {
+  id              String       @id @default(cuid())
+  organizationId  String       @unique
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider        String
+  /// AES-256-GCM, atado al id del registro.
+  credentialsEnc  String?      @db.Text
+  /// Últimos 4 caracteres de cada llave, para que el panel muestre qué hay.
+  credentialHints Json?
+  testMode        Boolean      @default(false)
+  active          Boolean      @default(true)
+  lastVerifiedAt  DateTime?
+  lastVerifyError String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  updatedBy       String?
 }
 
 model PaymentIntent {
@@ -1784,6 +1807,7 @@ enum PaymentGateway {
   OXXO
   SPEI
   CASH
+  CENTUMPAY
 }
 
 enum PaymentMethod {

@@ -8,6 +8,7 @@ import { BanorteReconciliationService } from './banorte-reconciliation.service';
 import { EventCancellationService } from './event-cancellation.service';
 import { PaymentIdempotencyWiring } from './payment-idempotency.wiring';
 import { PaymentService } from './payment.service';
+import { PaymentGatewayService } from './payment-gateway.service';
 import { PaymentController } from './payment.controller';
 
 @Module({
@@ -23,8 +24,14 @@ import { PaymentController } from './payment.controller';
     PaymentIdempotencyWiring,
     EventCancellationService,
     PaymentService,
+    PaymentGatewayService,
     BanorteReconciliationService,
   ],
-  exports: [EventCancellationService, PaymentService, BanorteReconciliationService],
+  exports: [
+    EventCancellationService,
+    PaymentService,
+    PaymentGatewayService,
+    BanorteReconciliationService,
+  ],
 })
 export class PaymentModule {}

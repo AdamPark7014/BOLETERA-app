@@ -13,6 +13,7 @@ import {
   moneyFromMinor,
 } from '@boletera/shared';
 import type { PaymentErrorCode } from './errors';
+import type { GatewayAccount } from './gateway/account';
 
 /**
  * Alias of shared `SalesChannelValue` kept for retrocompat with older imports.
@@ -20,7 +21,14 @@ import type { PaymentErrorCode } from './errors';
  */
 export type SalesChannelType = SalesChannelValue;
 
-export type PaymentProviderId = 'stripe' | 'banorte' | 'cash' | 'oxxo' | 'clip' | 'spei';
+export type PaymentProviderId =
+  | 'stripe'
+  | 'banorte'
+  | 'cash'
+  | 'oxxo'
+  | 'clip'
+  | 'spei'
+  | 'centumpay';
 
 /** Banorte-supported subset of shared PaymentMethod values. */
 export type BanortePaymentMethod = Extract<PaymentMethodValue, 'CARD' | 'SPEI' | 'OXXO' | 'CASH'>;
@@ -67,6 +75,8 @@ export interface PaymentContext {
   idempotencyKey?: string;
   /** Meses sin intereses (tarjeta). 1 o ausente = de contado. */
   installments?: number;
+  /** Cuenta de pasarela guardada en el panel (CentumPay). */
+  account?: GatewayAccount;
 }
 
 export interface PaymentIntentResult {

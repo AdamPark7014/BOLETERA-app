@@ -17,6 +17,7 @@ datasource db {
 
 model Organization {
   invitations OrgInvitation[]
+  paymentGatewayAccount PaymentGatewayAccount?
   id          String          @id @default(cuid())
   name        String
   slug        String          @unique
@@ -374,6 +375,26 @@ model TicketScan {
   @@index([zoneId, scannedAt])
   /// access reports: success rate by ticket
   @@index([ticketId, success, scannedAt])
+}
+
+/// Pasarela de pagos de una organización (CentumPay): llaves pegadas en el panel,
+/// cifradas con PAYMENT_CREDENTIALS_KEY. Nunca salen de la API.
+model PaymentGatewayAccount {
+  id                  String       @id @default(cuid())
+  organizationId      String       @unique
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider            String
+  /// AES-256-GCM, atado al id del registro.
+  credentialsEnc      String?      @db.Text
+  /// Últimos 4 caracteres de cada llave, para que el panel muestre qué hay.
+  credentialHints     Json?
+  testMode            Boolean      @default(false)
+  active              Boolean      @default(true)
+  lastVerifiedAt      DateTime?
+  lastVerifyError     String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  updatedBy           String?
 }
 
 model PaymentIntent {
@@ -1786,6 +1807,7 @@ enum PaymentGateway {
   OXXO
   SPEI
   CASH
+  CENTUMPAY
 }
 
 enum PaymentMethod {

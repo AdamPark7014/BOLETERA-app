@@ -3,6 +3,8 @@ import {
   Post,
   Get,
   Patch,
+  Put,
+  Delete,
   Body,
   Param,
   Headers,
@@ -27,6 +29,7 @@ import { EventCancellationService } from './event-cancellation.service';
 import { type DeadlinePatch } from '../notification/refund-policy';
 import { type MethodPatch } from './payment-methods';
 import { PaymentService } from './payment.service';
+import { PaymentGatewayService } from './payment-gateway.service';
 
 /** Petición ya resuelta por `OrgAccessGuard`: `scopedOrganizationId` es el tenant efectivo. */
 type ScopedRequest = OrgScopedRequest & { user?: { role?: string } };
@@ -63,8 +66,53 @@ export class PaymentController {
   constructor(
     private paymentService: PaymentService,
     private reconciliation: BanorteReconciliationService,
-    private cancellations: EventCancellationService
+    private cancellations: EventCancellationService,
+    private gateways: PaymentGatewayService
   ) {}
+
+  @Get('gateway')
+  @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Pasarela de pagos de la organización (CentumPay)' })
+  readGateway(@Request() req: ScopedRequest) {
+    const organizationId = requireScope(req);
+    if (!organizationId) throw new BadRequestException('organizationId requerido');
+    return this.gateways.view(organizationId);
+  }
+
+  @Put('gateway')
+  @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Guardar llaves de CentumPay (se cifran; nunca se devuelven)' })
+  saveGateway(
+    @Request() req: ScopedRequest,
+    @Body() body: { credentials?: Record<string, unknown>; testMode?: boolean; active?: boolean },
+    @CurrentUser() user: { sub?: string; id?: string }
+  ) {
+    const organizationId = requireScope(req);
+    if (!organizationId) throw new BadRequestException('organizationId requerido');
+    return this.gateways.save(organizationId, body ?? {}, user?.sub || user?.id);
+  }
+
+  @Delete('gateway')
+  @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Quitar la pasarela propia (la tienda vuelve a Banorte)' })
+  removeGateway(@Request() req: ScopedRequest) {
+    const organizationId = requireScope(req);
+    if (!organizationId) throw new BadRequestException('organizationId requerido');
+    return this.gateways.remove(organizationId);
+  }
+
+  /** Aviso de pago de CentumPay: se valida con la firma `auth` de las llaves de esa cuenta. */
+  @Post('webhooks/centumpay/:accountId')
+  @ApiOperation({ summary: 'CentumPay webhook (venta)' })
+  async handleCentumPayWebhook(@Param('accountId') accountId: string, @Body() body: unknown) {
+    return await this.paymentService.handleCentumPayWebhook(accountId, body);
+  }
 
   /**
    * Cancelación de evento con las devoluciones que exige la LFPC art. 92 Bis.
