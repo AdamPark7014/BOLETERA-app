@@ -3,6 +3,21 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 18-12-2026, 16:20 (México) · claude-code · fotos en producción y vendidos del historial
+
+- **Qué pidió Adam:** «Ya» (subir el arreglo de fotos) y «Pero enseña una venta muy baja en relación a los lugares en
+  muchos cuando fue por ejemplo sold out».
+- **Desplegado:** imagen `blackticket:ea994d4` (solo Black Ticket), respaldo previo
+  `respaldos/blackticket-20261218-antes-fotos.dump` y `env-20261218-antes-fotos`, sin migraciones nuevas,
+  CENTUMPAY_LIVE=1 intacto, bt-* arriba y API sana. La imagen vieja 43c3b32 ya no estaba; quedan 9.2 GB libres.
+  Verificado: 642 de 642 portadas responden 200 dos veces seguidas en ráfaga (antes 123 daban 429); tienda en 1440 y
+  390 sin imágenes rotas. El panel no lo abrí con sesión (no tecleo contraseñas): pide las mismas direcciones.
+- **Vendidos:** cuadran boleto a boleto con el informe de Palco4 «Detalle de venta por evento sesión» en los 360
+  eventos emparejables (y en las 40 funciones casi sin lugares). Lo bajo era el cupo. Además ahora se restan las
+  butacas bloqueadas del informe (`--bloqueados`, archivo en la carpeta de la propuesta) y el cupo de cada zona solo
+  cuenta las ventas donde sí se ofreció. Ensayo en copia: 231 eventos cambian, cupo 1,967,708 → 1,561,857, vendidos
+  300,274 iguales, agotados (≥95 %) 27 → 40. Copia borrada. NO aplicado en producción: espera sí de Adam.
+
 ## 18-12-2026, 15:55 (México) · claude-code · fotos que no cargaban y cupos del historial
 
 - **Qué pidió Adam:** «muchisimas fotos del arte no cargan» y «revisa por qué hay muchos eventos que dicen 48 de 5 mil…

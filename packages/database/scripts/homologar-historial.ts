@@ -7,9 +7,12 @@
  * No toca boletos ni órdenes: si una oferta del evento ya tiene boletos, órdenes o precios dinámicos, el
  * evento se salta y se reporta.
  *
- *   node --env-file=.env --import tsx scripts/homologar-historial.ts --informe salida.json [--aplicar]
+ * `--bloqueados archivo.json` ({ externalId: { zona: butacas } }, sacado del informe de Palco4) resta las butacas
+ * que el origen dejó bloqueadas y las guarda en `metadata.historial.zonas[].bloqueados`.
+ *
+ *   node --env-file=.env --import tsx scripts/homologar-historial.ts --informe salida.json [--bloqueados b.json] [--aplicar]
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { unificaZonas, type ZonaHistorial } from './lib/historial-zonas';
@@ -17,12 +20,16 @@ import { unificaZonas, type ZonaHistorial } from './lib/historial-zonas';
 const { values: args } = parseArgs({
   options: {
     informe: { type: 'string' },
+    bloqueados: { type: 'string' },
     aplicar: { type: 'boolean', default: false },
   },
 });
 if (!args.informe) throw new Error('Falta --informe <archivo.json>');
 
 const prisma = new PrismaClient();
+const bloqueados: Record<string, Record<string, number>> = args.bloqueados
+  ? JSON.parse(readFileSync(args.bloqueados, 'utf8'))
+  : {};
 
 type Fila = {
   id: string;
@@ -74,7 +81,10 @@ async function main() {
   for (const ev of eventos) {
     const meta = (ev.metadata ?? {}) as Record<string, unknown>;
     const historial = (meta.historial ?? {}) as Record<string, unknown>;
-    const zonas = (historial.zonas ?? []) as ZonaHistorial[];
+    const extra = bloqueados[ev.externalId ?? ''] ?? {};
+    const zonas = ((historial.zonas ?? []) as ZonaHistorial[]).map((z) =>
+      extra[z.zona] ? { ...z, bloqueados: extra[z.zona] } : z
+    );
     if (!zonas.length) continue;
     const { zonas: unificadas, cupo } = unificaZonas(zonas);
     const fila: Fila = {
@@ -121,7 +131,7 @@ async function main() {
         where: { id: ev.id },
         data: {
           totalCapacity: cupo,
-          metadata: { ...meta, historial: { ...historial, antes } } as Prisma.InputJsonValue,
+          metadata: { ...meta, historial: { ...historial, zonas, antes } } as Prisma.InputJsonValue,
           offers: {
             create: unificadas.map((z) => ({
               name: z.zona,

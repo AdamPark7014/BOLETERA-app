@@ -52,6 +52,8 @@ type Zona = {
   importe: number;
   precio: number;
   cargo: number;
+  /** Butacas bloqueadas en esa venta (informe de Palco4); se restan del cupo. */
+  bloqueados?: number;
 };
 type Evento = {
   externo: string;

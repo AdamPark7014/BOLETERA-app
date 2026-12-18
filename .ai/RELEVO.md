@@ -20,6 +20,14 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## 18-12-2026 16:20 · claude-code · ea994d4 en producción; cupos v2 con bloqueadas
+
+- Producción: blackticket:ea994d4 (portadas sin 429). Respaldo `respaldos/blackticket-20261218-antes-fotos.dump`.
+- Cupos v2: `unificaZonas` resta `bloqueados` y toma el cupo solo de las ventas donde la zona se ofreció.
+  Aplicar (cuando Adam diga sí): respaldo, luego desde la laptop con túnel a bt-postgres
+  `node --import tsx scripts/homologar-historial.ts --informe x.json --bloqueados <carpeta propuesta>/bloqueados.json --aplicar`.
+  `scripts/` no va dentro de la imagen de la API.
+
 ## 18-12-2026 15:55 · claude-code · fotos (429) y cupos del historial
 
 - `f374d73`: portadas sin límite de peticiones (`@SkipThrottle({ burst: true, default: true })`). Sin desplegar.

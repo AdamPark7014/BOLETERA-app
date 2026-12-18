@@ -6,7 +6,8 @@
  * mismas butacas. Antes se sumaban todas como cupo (y las zonas que nunca se pusieron a la venta también),
  * así que un auditorio de 2,900 lugares salía con 5,800 y la lista decía «48 de 5 mil». Aquí:
  * - cada zona física aparece una vez, con lo vendido, apartado e importe de todas sus ventas;
- * - su cupo es el mayor que tuvo en cualquier venta (nunca menor que lo vendido);
+ * - su cupo es el mayor que tuvo en cualquier venta, sin las butacas que el origen dejó bloqueadas (cortesías,
+ *   producción, cámaras), y nunca menor que lo vendido;
  * - el cupo del evento solo cuenta las zonas que sí se vendieron (precio, ventas o apartados). Si ninguna se
  *   vendió, cuenta todas, para no dejar el evento en cero.
  */
@@ -18,6 +19,8 @@ export type ZonaHistorial = {
   importe: number;
   precio: number;
   cargo: number;
+  /** Butacas que el origen tuvo bloqueadas en esa venta (informe «Detalle de venta por evento sesión»). */
+  bloqueados?: number;
 };
 
 export type ZonaUnificada = ZonaHistorial & { enVenta: boolean; ventas: string[] };
@@ -30,15 +33,20 @@ export function zonaFisica(nombre: string): string {
 
 export function unificaZonas(zonas: ZonaHistorial[]): { zonas: ZonaUnificada[]; cupo: number } {
   const porZona = new Map<string, ZonaUnificada>();
+  // Cupo de cada zona contando solo las ventas donde sí se ofreció; si en ninguna, el mayor de todas.
+  const cupoVenta = new Map<string, number>();
+  const cupoTodo = new Map<string, number>();
   for (const z of zonas) {
     const nombre = zonaFisica(z.zona);
     const previa = porZona.get(nombre);
     const enVenta = z.precio > 0 || z.vendidos > 0 || z.reservados > 0;
+    const ofrecido = Math.max(0, z.aforo - (z.bloqueados ?? 0));
+    cupoTodo.set(nombre, Math.max(cupoTodo.get(nombre) ?? 0, ofrecido));
+    if (enVenta) cupoVenta.set(nombre, Math.max(cupoVenta.get(nombre) ?? 0, ofrecido));
     if (!previa) {
-      porZona.set(nombre, { ...z, zona: nombre, enVenta, ventas: [z.zona] });
+      porZona.set(nombre, { ...z, zona: nombre, aforo: ofrecido, enVenta, ventas: [z.zona] });
       continue;
     }
-    previa.aforo = Math.max(previa.aforo, z.aforo);
     previa.vendidos += z.vendidos;
     previa.reservados += z.reservados;
     previa.importe = Math.round((previa.importe + z.importe) * 100) / 100;
@@ -51,7 +59,10 @@ export function unificaZonas(zonas: ZonaHistorial[]): { zonas: ZonaUnificada[]; 
     previa.ventas.push(z.zona);
   }
   const lista = [...porZona.values()];
-  for (const z of lista) z.aforo = Math.max(z.aforo, z.vendidos + z.reservados);
+  for (const z of lista) {
+    const cupo = cupoVenta.get(z.zona) ?? cupoTodo.get(z.zona) ?? 0;
+    z.aforo = Math.max(cupo, z.vendidos + z.reservados);
+  }
   const vendibles = lista.filter((z) => z.enVenta);
   const cuenta = vendibles.length ? vendibles : lista;
   return { zonas: cuenta, cupo: cuenta.reduce((n, z) => n + z.aforo, 0) };
