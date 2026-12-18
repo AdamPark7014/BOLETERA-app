@@ -718,6 +718,16 @@ final class CapturasUITests: XCTestCase {
                 omitir("escanear-cambiar-funcion-hoja: no se pudo abrir la hoja desde la franja de función")
             }
         }
+        // En vivo ANTES de los veredictos de demostración: cada «pase» de demo suma 1 al «dentro» de este teléfono (no llega
+        // al servidor) y la cifra dejaba de cuadrar con «han entrado» y «salieron» de la misma pantalla (5 contra 4 − 1).
+        cerrarHojasAbiertas()
+        if irAPestana("En vivo") {
+            pausa(2)
+            capturar("en-vivo")
+        } else {
+            omitir("en-vivo: no se encontró la pestaña En vivo")
+        }
+
         // Los veredictos se piden desde Escanear: se vuelve a esa pestaña por si algo cambió de pantalla.
         _ = irAPestana("Escanear")
         pausa(1)
@@ -752,14 +762,6 @@ final class CapturasUITests: XCTestCase {
             }
         } else {
             omitir("historial-hoja: este aparato no trae el botón del historial (iPad lo muestra como columna «Esta sesión»)")
-        }
-
-        cerrarHojasAbiertas()
-        if irAPestana("En vivo") {
-            pausa(2)
-            capturar("en-vivo")
-        } else {
-            omitir("en-vivo: no se encontró la pestaña En vivo")
         }
 
         cerrarHojasAbiertas()
