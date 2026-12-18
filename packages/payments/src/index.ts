@@ -15,3 +15,4 @@ export * from './centumpay/totp';
 export * from './gateway/account';
 export * from './gateway/catalog';
 export * from './security/vault';
+export * from './gateway/server-account';

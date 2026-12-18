@@ -59,7 +59,12 @@ export function centumPayAccountAllowed(
   account: Pick<GatewayAccount, 'testMode'>,
   contract: Pick<CentumPayContract, 'liveApproved'> = CENTUMPAY_CONTRACT
 ): boolean {
-  return Boolean(account.testMode) || contract.liveApproved;
+  return (
+    Boolean(account.testMode) ||
+    contract.liveApproved ||
+    // Se enciende en el servidor (CENTUMPAY_LIVE=1) cuando las llaves pasan la comprobación.
+    (process.env.CENTUMPAY_LIVE ?? '').trim() === '1'
+  );
 }
 
 export class CentumPayProvider implements PaymentProvider {

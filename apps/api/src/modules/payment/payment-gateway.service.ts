@@ -8,6 +8,9 @@ import {
 import { Prisma, type PaymentGatewayAccount } from '@prisma/client';
 import {
   CentumPayProvider,
+  SERVER_GATEWAY_ACCOUNT_ID,
+  centumPayCredentialsFromEnv,
+  centumPayServerTestMode,
   centumPayAccountAllowed,
   gatewayCatalogEntry,
   gatewayWebhookUrl,
@@ -189,7 +192,25 @@ export class PaymentGatewayService {
   }
 
   /** Cuenta con la que cobra la venta en línea de esta organización, o `null` (Banorte). */
+  /** Cuenta CentumPay del servidor (/opt/secrets/centumpay.env → CENTUMPAY_*). */
+  private serverAccount(): GatewayAccount | null {
+    const credentials = centumPayCredentialsFromEnv();
+    if (!credentials) return null;
+    const origin = publicOrigin();
+    return {
+      id: SERVER_GATEWAY_ACCOUNT_ID,
+      provider: PROVIDER,
+      credentials,
+      webUrl: origin,
+      apiUrl: origin,
+      testMode: centumPayServerTestMode(),
+    };
+  }
+
   async accountForSale(organizationId: string): Promise<GatewayAccount | null> {
+    // La cuenta del servidor es la de toda la plataforma.
+    const server = this.serverAccount();
+    if (server) return centumPayAccountAllowed(server) ? server : null;
     // Decisión de Adam (18-12-2026): una sola cuenta CentumPay para todo. Si la
     // organización no tiene una propia, cobra con la primera que se guardó.
     const row =
@@ -204,7 +225,11 @@ export class PaymentGatewayService {
   /** Cuenta por id (aviso de pago o conciliación). */
   async accountForWebhook(
     id: string
-  ): Promise<{ account: GatewayAccount; organizationId: string } | null> {
+  ): Promise<{ account: GatewayAccount; organizationId: string | null } | null> {
+    if (id === SERVER_GATEWAY_ACCOUNT_ID) {
+      const server = this.serverAccount();
+      return server ? { account: server, organizationId: null } : null;
+    }
     const row = await this.prisma.paymentGatewayAccount.findUnique({ where: { id } });
     if (!row || !row.credentialsEnc || !isCredentialVaultReady()) return null;
     return { account: this.toAccount(row), organizationId: row.organizationId };
