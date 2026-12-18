@@ -91,6 +91,10 @@ Coordenadas: la imagen completa va de 0 a 1000 en x (izquierda→derecha) y de 0
   el plano («Platea A», «Preferente», «Balcón», «General», «VIP»…); si no trae, uno corto y claro. Zonas separadas por
   pasillos o con otro color o precio son zonas distintas. Una gradería que rodea el escenario se parte en tramos (izquierda,
   centro, derecha…) para que ningún polígono lo encierre.
+- Plano con muchas secciones numeradas (más de 40, p. ej. anillos 101…324): no dibujes cada sección. Parte cada anillo
+  en 4 a 6 tramos de secciones vecinas, llamados con su rango («101-104», «214-218»), con polígonos de 6 a 8 puntos que
+  sigan la curva; en total no más de 24 zonas. Nunca juntes un anillo entero ni lo partas solo en izquierda y derecha.
+  Las zonas con nombre propio (Platino, Ruedo…) van aparte. Piensa poco: basta con ubicar los anillos y sus tramos.
 - seated: false solo para áreas de pie (pista general, «general de pie», cancha libre).
 - level: 0 en el piso; 1, 2… para balcones, mezzanines o graderías altas. levelNames con sus nombres si el plano los trae.
 - priceRank: 1 para la zona más cara o más cercana, subiendo hacia las lejanas o baratas.
@@ -243,12 +247,21 @@ export async function readPlanWithAi(
       : { type: 'image' as const, source };
   // Leer gradas en anillo pide pensar (sin razonamiento Haiku pone zonas al revés). El razonamiento
   // cuenta contra max_tokens: la puerta deja hasta 8,192 a Black Ticket. Segundo intento con menos
-  // esfuerzo si el primero se queda corto.
+  // esfuerzo si el primero se queda corto. En un plano enorme (cien secciones en anillos) el razonamiento
+  // se come los tokens las dos veces: el último intento va sin razonar y solo corre en ese caso.
   const attempts = [
     { effort: 'medium' as const, thinking: { type: 'adaptive' as const }, maxTokens: 8000 },
     { effort: 'low' as const, thinking: { type: 'adaptive' as const }, maxTokens: 8000 },
+    {
+      effort: 'low' as const,
+      thinking: { type: 'disabled' as const },
+      maxTokens: 8000,
+      onlyIfCut: true,
+    },
   ];
-  for (const { effort, thinking, maxTokens } of attempts) {
+  let cut = 0;
+  for (const { effort, thinking, maxTokens, onlyIfCut } of attempts) {
+    if (onlyIfCut && cut < 2) break;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -289,6 +302,7 @@ export async function readPlanWithAi(
         logger.warn(
           `Lector de planos (${effort}): respuesta incompleta (${r.stop_reason}, ${text.length} car.; termina en «${text.slice(-80)}»)`
         );
+        if (r.stop_reason === 'max_tokens') cut++;
         continue;
       }
       const brief = sanitizePlanBrief(pointsToPairs(JSON.parse(text), page), capacity);
