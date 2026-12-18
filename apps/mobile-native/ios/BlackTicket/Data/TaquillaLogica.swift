@@ -383,6 +383,9 @@ enum TaquillaCuerpos {
 
     /// `POST pricing/calculate-cart`: en la cotización la zona viaja dentro de cada tipo.
     /// Con `codigoPromo` (ya autorizado por el gerente) el servidor devuelve el descuento del código.
+    /// `channel: "TAQUILLA"` (TQ4-01): la venta se cobra como TAQUILLA (sin cargo al comprador); la cotización debe pedir
+    /// el mismo canal para que el total que ve el cajero sea el que se cobra. Mientras `calculate-cart` no lea el campo,
+    /// el servidor lo ignora (el cuerpo es un tipo en línea, sin lista blanca) y la cuenta de cierre cubre la diferencia.
     static func cotizacion(
         eventId: String,
         offerId: String,
@@ -393,6 +396,7 @@ enum TaquillaCuerpos {
         var cuerpo: [String: Any] = [
             "eventId": eventId,
             "items": [["offerId": offerId, "quantity": cantidad]],
+            "channel": "TAQUILLA",
         ]
         var lineas: [[String: Any]] = []
         for par in TaquillaTipos.partidas(tipos) {

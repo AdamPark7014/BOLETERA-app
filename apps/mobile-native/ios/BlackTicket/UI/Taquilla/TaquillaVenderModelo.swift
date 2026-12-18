@@ -562,23 +562,21 @@ final class TaquillaVenderModelo {
         }
     }
 
-    /// Cambio que se entrega y aviso si el total final no es el que se cotizó.
+    /// Cambio que se entrega y aviso si el total final no es el que se cotizó (TQ4-01): el cambio sale de lo que
+    /// entregó la persona menos el total FINAL del servidor, y el aviso dice cuánto devolver o cobrar.
     private func prepararCierreDeVenta(resultado: TaquillaCobro, cotizada: TaquillaCotizacion, venta: TaquillaVenta, recibidoTexto: String) {
         let totalFinal: Double = resultado.total > 0 ? resultado.total : cotizada.total
-        totalCobrado = totalFinal
+        let cierre = TaquillaCierreVenta.calcular(
+            metodo: venta.metodo,
+            totalCotizado: cotizada.total,
+            totalFinal: totalFinal,
+            recibidoTexto: recibidoTexto
+        )
+        totalCobrado = cierre.totalFinal
         metodoCobrado = venta.metodo
         efectivoMixtoCobrado = venta.metodo == .mixto ? venta.efectivoMixto : nil
-        if venta.metodo == .efectivo {
-            let c = TaquillaDinero.calcularCambio(total: totalFinal, recibidoTexto: recibidoTexto)
-            cambioEntregado = c.cambio
-        } else {
-            cambioEntregado = nil
-        }
-        if venta.metodo != .cortesia && abs(totalFinal - cotizada.total) > 0.009 {
-            avisoTotal = "El total final fue \(Formato.moneda(totalFinal)) y no \(Formato.moneda(cotizada.total)). Revisa el cambio."
-        } else {
-            avisoTotal = nil
-        }
+        cambioEntregado = cierre.cambio
+        avisoTotal = cierre.aviso
     }
 
     private func manejarFalloDeCobro(_ error: Error, caja: TaquillaCaja) {
