@@ -5,6 +5,8 @@ import { ChannelManagementModule } from '../channel-management/channel-managemen
 import { EventPublishValidationModule } from '../event-management/event-publish-validation.module';
 import { VenueLayoutService } from './venue-layout.service';
 import { VenueAiInterpreter } from './venue-ai';
+import { SavedPlansController } from './saved-plans.controller';
+import { SavedPlansService } from './saved-plans.service';
 import { VenueLayoutController, EventPublishController } from './venue-layout.controller';
 
 @Module({
@@ -18,8 +20,8 @@ import { VenueLayoutController, EventPublishController } from './venue-layout.co
     ChannelManagementModule,
     forwardRef(() => EventPublishValidationModule),
   ],
-  controllers: [VenueLayoutController, EventPublishController],
-  providers: [VenueLayoutService, VenueAiInterpreter],
+  controllers: [VenueLayoutController, SavedPlansController, EventPublishController],
+  providers: [VenueLayoutService, SavedPlansService, VenueAiInterpreter],
   exports: [VenueLayoutService],
 })
 export class VenueLayoutModule {}

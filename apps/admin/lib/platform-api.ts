@@ -272,6 +272,25 @@ export function readVenuePlan(
   });
 }
 
+export type SavedPlan = {
+  id: string;
+  name: string;
+  capacity: number;
+  /** Muestra de butacas `[x, y, color]` para la miniatura. */
+  preview: { w: number; h: number; colores: string[]; puntos: [number, number, number][] } | null;
+  venue: { id: string; name: string; city: string };
+};
+
+/** Planos predeterminados de la organización, sin el mapa. */
+export function listSavedPlans(token: string) {
+  return adminApi<SavedPlan[]>('/saved-plans', token);
+}
+
+/** Copia del mapa de un plano predeterminado, lista para guardarse en cualquier recinto. */
+export function getSavedPlan(token: string, planId: string) {
+  return adminApi<{ mapData: SeatMapData }>(`/saved-plans/${planId}`, token);
+}
+
 export function applyLayoutTemplate(
   token: string,
   venueId: string,

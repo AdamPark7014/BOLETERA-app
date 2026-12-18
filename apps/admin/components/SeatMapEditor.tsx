@@ -83,6 +83,7 @@ import {
   type SectionTransform,
 } from '@boletera/venue-engine';
 import { PlanImportPanel } from './venue-builder/panels/PlanImportPanel';
+import { SavedPlansPicker } from './SavedPlansPicker';
 import { Badge, Card, Field, TicketButton } from '@boletera/ui';
 import { GeneratorsModal, type GeneratorApplyPayload } from './SeatMap/GeneratorsModal';
 import { SeatCanvasLayer } from './SeatMap/SeatCanvasLayer';
@@ -516,6 +517,7 @@ export function SeatMapEditor({
   onSavingChange,
 }: Props) {
   const [map, setMap] = useState<SeatMapData>(() => cloneMap(initial));
+  const savedPlansToken = getAuthToken?.() ?? null;
   const [selected, setSelected] = useState<ReadonlySet<string>>(EMPTY_SELECTION);
   const [selectedFurnitureId, setSelectedFurnitureId] = useState<string | null>(null);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(
@@ -4383,8 +4385,19 @@ export function SeatMapEditor({
           className={styles.createGroup}
           open={initial.sections.length === 0}
         >
-          <summary>Crear mapa: desde un plano, un recinto real o una plantilla</summary>
+          <summary>Crear mapa: plano guardado, imagen, recinto real o plantilla</summary>
           <div className={styles.createBody}>
+            {savedPlansToken && !readOnly && !destructiveLocked ? (
+              <SavedPlansPicker
+                token={savedPlansToken}
+                onApply={(next) => {
+                  closeCreate();
+                  pushHistory(next);
+                  setActiveSectionId(next.sections[0]?.id ?? null);
+                  setSelected(EMPTY_SELECTION);
+                }}
+              />
+            ) : null}
             {onReadPlan && !readOnly && !destructiveLocked ? (
               <div className={styles.createCol}>
                 <PlanImportPanel

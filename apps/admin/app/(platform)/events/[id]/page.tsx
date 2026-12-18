@@ -12,6 +12,8 @@ import { AgendaSection } from '../_ticket/AgendaSection';
 import { NotFound } from '../_ticket/NotFound';
 import { ChannelsSection } from '../_ticket/ChannelsSection';
 import { EventSection } from '../_ticket/EventSection';
+import { HistorySection } from '../_ticket/HistorySection';
+import { readHistory } from '../_ticket/history';
 import { ApartadosSection } from '../_ticket/ApartadosSection';
 import { ComplianceSection } from '../_ticket/ComplianceSection';
 import { OnsaleOpsSection } from '../_ticket/OnsaleOpsSection';
@@ -179,6 +181,8 @@ function EventBody() {
       </div>
     );
   }
+  const history = readHistory(hub.metadata);
+  if (history) return <HistorySection event={hub.event} eventId={id} history={history} />;
   return (
     <EventSection event={hub.event} hub={hub} eventId={id} token={token} role={session.role} />
   );

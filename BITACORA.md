@@ -3,6 +3,32 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 17-12-2026, 22:50 (México) · claude-code · historial de Palco4 y planos guardados
+
+- Adam: «jala todo el historial a nuestra base de datos en el servidor de Black Ticket… todos los recintos, todos los
+  eventos… el arte de cada evento lo homologue… son puros eventos pasados… en el archivo» y «guárdalos todos como planos
+  predeterminados que podamos poner». Un cartel es una serie y cada fecha un evento; «Lucero y Mijares» no es «Mijares».
+- Datos (fuera del repo): `C:\dev\datos\proyectos-claude\black-ticket\palco4-historial-2026-12-17\`. Se leyó Palco4 desde el
+  Chrome de Adam, solo lectura y sin datos de compradores. Orden de regreso: `decidir.py` → `arte_asignar.py` →
+  `homologar.ts` → `armar_carga.py` → `carga.json`.
+- Motor (sin datos): `packages/database/scripts/importar-historial.ts`. Reconoce lo ya cargado por `externalId`, no borra ni
+  sobrescribe, y al final compara base contra archivo. Los eventos entran `COMPLETED` con `metadata.visibility = hidden`
+  (404 en la API pública) y sus ventas en `metadata.historial`; las zonas, en `Offer` con `isAvailable = false`.
+- Fuera a propósito: 14 funciones de prueba de Palco4 (466 boletos) y el recinto «Teatro Test» con sus 4 planos.
+- API: `GET /saved-plans` y `GET /saved-plans/:id` (copia con identificadores nuevos). Los planos son `VenueLayout` inactivos
+  con `metadata.plantilla`; nadie los edita. `GET /admin/venues` ya no manda el mapa completo de cada recinto y
+  `GET /admin/events` no manda `metadata.historial`. El inventario general y sus alertas ignoran eventos terminados.
+- Admin: «Planos guardados» con buscador y miniatura dentro de «Crear mapa» del editor; la ficha de un evento del archivo
+  muestra cierre, venta por zona y descuentos (`HistorySection.tsx`).
+- Ojo: los planos de Palco4 no marcan plazas de silla de ruedas; el editor lo exige antes de publicar.
+- Arte: el nombre y el subtítulo del póster automático ya no se salen (`event-poster.ts`).
+- Incidente del despliegue anterior: unos 3.5 minutos con dos Postgres a la vez; resuelto, respaldos en
+  `/opt/blackticket/respaldos/20261218-doble-postgres-*.sql`.
+- Verificado: lint, tipos y 878 pruebas; carga completa en base local desechable dos veces (la segunda no agrega nada);
+  pantallas a 1366 y 390 px. Capataz completo: pendiente antes de producción.
+- Paridad móvil: API hecha; elegir plano en Android e iOS no aplica (el editor de planos solo existe en la web); la ficha
+  con el cierre del archivo queda pendiente en las dos apps.
+
 ## 17-12-2026, 21:20 (México) · claude-code · compra sin encimados
 
 - Adam, con captura: «Esto está encimado, es lo que te digo, cuida esas cosas por favor». El resumen («Elige una zona»,

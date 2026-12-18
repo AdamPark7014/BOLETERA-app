@@ -103,10 +103,15 @@ export function wrapWords(text: string, maxChars: number, maxLines: number): str
   return [...lines.slice(0, maxLines - 1), lines.slice(maxLines - 1).join(' ')];
 }
 
-/** Tamaño de letra para que la línea más larga quepa en el ancho (aprox. 0.6 em por carácter en mayúsculas). */
+/** Tamaño de letra para que la línea más larga quepa en el ancho (0.74 em por carácter: mayúsculas en negrita, y la letra del servidor es más ancha que Inter). */
 function fitSize(lines: string[], width: number, max: number, min: number): number {
   const longest = Math.max(...lines.map((l) => l.length), 1);
-  return Math.max(min, Math.min(max, Math.floor(width / (longest * 0.62))));
+  return Math.max(min, Math.min(max, Math.floor(width / (longest * 0.74))));
+}
+
+/** El subtítulo va en minúsculas: más angosto que el nombre, pero tampoco se puede salir del póster. */
+function fitSubtitle(text: string, width: number, max: number): number {
+  return fitSize([text.slice(0, Math.ceil(text.length * 0.8))], width, max, 22);
 }
 
 /** El título sin el artista y sin «(función de prueba)», como subtítulo («En Casa Tour»). */
@@ -160,7 +165,7 @@ export function posterSvg(info: PosterInfo, format: ArtFormat, withStage: boolea
       .join('\n  ');
     const afterName = nameTop + (nameLines.length - 1) * nameSize * 0.95;
     const sub = subtitle
-      ? `<text x="80" y="${Math.round(afterName + 74)}" font-size="46" font-weight="600" fill="${accent}">${escapeXml(subtitle)}</text>`
+      ? `<text x="80" y="${Math.round(afterName + 74)}" font-size="${fitSubtitle(subtitle, W - 160, 46)}" font-weight="600" fill="${accent}">${escapeXml(subtitle)}</text>`
       : '';
     const guests = support.length
       ? `<text x="80" y="${Math.round(afterName + (subtitle ? 136 : 74))}" font-size="32" font-weight="500" fill="#d4d4d8">${escapeXml(`Invitados: ${support.join(', ')}`)}</text>`
@@ -202,7 +207,7 @@ export function posterSvg(info: PosterInfo, format: ArtFormat, withStage: boolea
   <rect x="140" y="140" width="140" height="10" rx="5" fill="${accent}"/>
   <text x="140" y="222" font-size="40" font-weight="700" letter-spacing="8" fill="#ffffff">${escapeXml(brand)}</text>
   ${name}
-  ${subtitle ? `<text x="140" y="${Math.round(afterName + 90)}" font-size="56" font-weight="600" fill="${accent}">${escapeXml(subtitle)}</text>` : ''}
+  ${subtitle ? `<text x="140" y="${Math.round(afterName + 90)}" font-size="${fitSubtitle(subtitle, W * 0.55, 56)}" font-weight="600" fill="${accent}">${escapeXml(subtitle)}</text>` : ''}
   <text x="140" y="${H - 170}" font-size="48" font-weight="800" fill="#ffffff">${escapeXml(`${day} · ${time} H`)}</text>
   <text x="140" y="${H - 105}" font-size="36" font-weight="500" letter-spacing="2" fill="#e4e4e7">${escapeXml(place)}</text>`
   );

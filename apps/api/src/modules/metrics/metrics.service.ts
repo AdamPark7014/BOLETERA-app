@@ -340,7 +340,10 @@ export class MetricsService {
       where: {
         event: {
           organizationId: params.organizationId,
-          ...(params.eventId ? { id: params.eventId } : {}),
+          // De toda la organización, solo lo que aún se puede vender: un evento terminado no tiene «inventario bajo».
+          ...(params.eventId
+            ? { id: params.eventId }
+            : { status: { notIn: [EventStatus.COMPLETED, EventStatus.CANCELLED] } }),
         },
       },
       include: {

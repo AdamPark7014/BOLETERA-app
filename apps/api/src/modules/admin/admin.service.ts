@@ -33,6 +33,13 @@ export interface AdminOrderListParams {
   limit?: number;
 }
 
+/** El detalle de ventas de los eventos importados (`metadata.historial`) no viaja en la lista. */
+function withoutHistory(metadata: Prisma.JsonValue): Prisma.JsonValue {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return metadata;
+  const { historial: _historial, ...rest } = metadata;
+  return rest;
+}
+
 @Injectable()
 export class AdminService {
   private logger = new Logger(AdminService.name);
@@ -156,6 +163,7 @@ export class AdminService {
     // nunca se pedía, y pintaba «0 de N» en todos los eventos.
     return events.map(({ offers, ...event }) => ({
       ...event,
+      metadata: withoutHistory(event.metadata),
       soldQuantity: offers.reduce((sum, offer) => sum + Math.max(0, offer.soldQuantity), 0),
     }));
   }
@@ -164,7 +172,11 @@ export class AdminService {
     return await this.prisma.venue.findMany({
       where: { organizationId: orgId },
       include: {
-        layouts: { where: { isActive: true } },
+        // Sin `mapData`: con todos los recintos, la lista pesaba decenas de MB y nadie lee el mapa aquí.
+        layouts: {
+          where: { isActive: true },
+          select: { id: true, name: true, version: true, publishStatus: true, updatedAt: true },
+        },
         blackouts: { orderBy: { startsAt: 'asc' } },
         _count: { select: { events: true } },
       },

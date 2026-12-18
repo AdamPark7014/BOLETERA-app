@@ -1,5 +1,7 @@
 # RELEVO
 
+> 17-12 22:50 · claude-code · historial de Palco4 y planos guardados: ver `BITACORA.md` (motor, datos, endpoints y pendientes).
+
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-16
 - **Rama:** main
