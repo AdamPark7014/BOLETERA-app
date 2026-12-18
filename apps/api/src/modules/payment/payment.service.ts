@@ -40,6 +40,7 @@ import {
   type DeadlinePatch,
 } from '../notification/refund-policy';
 import {
+  chargeableMethods,
   checkoutMethodOffered,
   mergeMethodSettings,
   methodsFromSettings,
@@ -2164,10 +2165,29 @@ export class PaymentService {
     if (!id || id.length > 128) return config;
     const event = await this.prisma.event.findUnique({
       where: { id },
-      select: { organization: { select: { settings: true } } },
+      select: { organizationId: true, organization: { select: { settings: true } } },
     });
     if (!event) return config;
-    return { ...config, methods: offeredCheckoutMethods(event.organization.settings) };
+    const account = (await this.gateways?.accountForSale(event.organizationId)) ?? null;
+    const methods = chargeableMethods(offeredCheckoutMethods(event.organization.settings), {
+      // En producción Banorte no acepta el modo demo: sin llaves no cobra.
+      banorte: !config.demo || process.env.NODE_ENV !== 'production',
+      centumpay: Boolean(account),
+    });
+    if (!account) return { ...config, methods };
+    const test = Boolean(account.testMode);
+    return {
+      ...config,
+      methods,
+      gateway: 'CENTUMPAY',
+      demo: test,
+      mode: test ? ('demo' as const) : ('live' as const),
+      productionReady: !test,
+      settlement: test ? 'CentumPay en modo pruebas' : 'Cobro con CentumPay',
+      buyerNote: test
+        ? 'Entorno de prueba: puedes completar el flujo sin cargo real. No uses datos de tarjeta reales.'
+        : 'El cobro se procesa en la ventana segura de CentumPay.',
+    };
   }
 
   /** Interruptores de la organización. Sin fila, los tres siguen activos. */

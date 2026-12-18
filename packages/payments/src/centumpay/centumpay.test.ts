@@ -114,6 +114,18 @@ describe('CentumPay', () => {
     );
   });
 
+  it('el resumen viaja sin acentos: CentumPay los pinta como u00f3', async () => {
+    const calls = mockApi({ get_token: ok([{ token: 'venta-1', mode: 'BNTE' }]) });
+    await new CentumPayProvider().createIntent({
+      ...ctx,
+      account,
+      metadata: { publicId: 'pub-1', eventName: 'Año · Función de prueba' },
+    });
+    const body = JSON.stringify(calls[0].body);
+    assert.ok(body.includes('Ano - Funcion de prueba'));
+    assert.ok(!/[^\x20-\x7e]/.test(body));
+  });
+
   it('get_token en el ambiente de pruebas y liga al CheckOut', async () => {
     const calls = mockApi({ get_token: ok([{ token: 'venta-1', mode: 'BNTE' }]) });
     const intent = await new CentumPayProvider().createIntent({ ...ctx, account });

@@ -67,6 +67,17 @@ export function centumPayAccountAllowed(
   );
 }
 
+/** CentumPay pinta los acentos como «u00f3»: el texto va sin acentos ni signos raros. */
+function plainText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[·•–—]/g, '-')
+    .replace(/[^\x20-\x7e]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export class CentumPayProvider implements PaymentProvider {
   readonly id = 'centumpay' as const;
   readonly supportedChannels: SalesChannelType[] = ['WEB', 'API'];
@@ -192,8 +203,8 @@ export class CentumPayProvider implements PaymentProvider {
         orderId: ctx.orderId,
         publicId,
         amount: money.amountMinor / 100,
-        description: `${eventName} · orden ${publicId}`.slice(0, 120),
-        item: eventName.slice(0, 80),
+        description: plainText(`${eventName} - orden ${publicId}`).slice(0, 120),
+        item: plainText(eventName).slice(0, 80),
       })
     );
     const saleToken = parseSaleToken(payload);

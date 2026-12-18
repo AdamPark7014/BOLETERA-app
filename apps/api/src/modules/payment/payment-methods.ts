@@ -74,6 +74,17 @@ export function offeredCheckoutMethods(settings: unknown): CheckoutMethod[] {
   return methodsFromSettings(settings).methods;
 }
 
+/**
+ * Quita lo que nadie puede cobrar: SPEI y OXXO solo existen con Banorte, y la
+ * tarjeta con CentumPay o Banorte. Ofrecerlos sin pasarela acaba en error al pagar.
+ */
+export function chargeableMethods(
+  methods: CheckoutMethod[],
+  ready: { banorte: boolean; centumpay: boolean }
+): CheckoutMethod[] {
+  return methods.filter((method) => ready.banorte || (method === 'CARD' && ready.centumpay));
+}
+
 export function checkoutMethodOffered(settings: unknown, method: string): boolean {
   const code = method.toUpperCase();
   return offeredCheckoutMethods(settings).some((item) => item === code);

@@ -1,4 +1,5 @@
 import {
+  chargeableMethods,
   mergeMethodSettings,
   methodsFromSettings,
   offeredCheckoutMethods,
@@ -30,6 +31,13 @@ describe('métodos de checkout de la organización', () => {
     expect(flags.speiSaved).toBe(false);
     expect(flags.oxxoSaved).toBe(true);
     expect(offeredCheckoutMethods({ tarjeta: false })).toEqual(['SPEI', 'OXXO']);
+  });
+
+  it('solo ofrece lo que una pasarela lista puede cobrar', () => {
+    const todos = offeredCheckoutMethods(null);
+    expect(chargeableMethods(todos, { banorte: false, centumpay: true })).toEqual(['CARD']);
+    expect(chargeableMethods(todos, { banorte: true, centumpay: false })).toEqual(todos);
+    expect(chargeableMethods(todos, { banorte: false, centumpay: false })).toEqual([]);
   });
 
   it('guardar un interruptor no borra tasas, plazos ni el PIN', () => {
