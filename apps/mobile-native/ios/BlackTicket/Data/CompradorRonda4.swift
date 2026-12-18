@@ -19,6 +19,12 @@ extension CompradorLogica {
         return partes.joined(separator: " · ")
     }
 
+    /// «2 boletos · Platea 1»: la línea de apoyo SIN los asientos. Con asientos elegidos, la barra de compra los pone debajo, uno
+    /// por renglón (MAPA-R4-06): así ningún renglón empieza con «·» y «Fila C: 7» no se parte.
+    static func apoyoSinLugares(cantidad: Int, zona: String) -> String {
+        apoyoDeCompra(cantidad: cantidad, zona: zona, asientos: nil)
+    }
+
     /// Lo que lee VoiceOver en el total de la barra de compra.
     static func etiquetaDelTotal(total: Double, apoyo: String) -> String {
         "Total " + Formato.precio(total) + ". " + apoyo + ". Ver desglose"

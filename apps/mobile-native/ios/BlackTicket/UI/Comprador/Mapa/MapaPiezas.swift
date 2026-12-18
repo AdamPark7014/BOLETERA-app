@@ -4,7 +4,7 @@ import UIKit
 // Piezas del mapa del recinto: botones, leyenda, avisos y esqueleto. Port de Android: `ui/mapa/MapaPiezas.kt`.
 // Todas usan la piel del comprador (`\.piel`), la escala de `Escala.swift` y objetivos táctiles de 48 pt.
 
-/// Botón redondo del mapa: 48 pt táctiles, 40 pt visibles sobre un velo oscuro.
+/// Botón redondo del mapa: 48 pt táctiles, 44 pt visibles sobre un velo oscuro (MAPA-R4-08: medía 40 y la guía pide 44).
 struct BotonMapa: View {
     @Environment(\.piel) private var piel
     let icono: String
@@ -16,7 +16,7 @@ struct BotonMapa: View {
             Image(systemName: icono)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Marca.doradoSuave)
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 .background(Color(hex: 0x0F0F0F, opacidad: 0.9), in: Circle())
                 .overlay(Circle().stroke(piel.borde, lineWidth: 1))
                 .frame(width: Alto.toque, height: Alto.toque)
@@ -45,7 +45,7 @@ struct ChipVerTodo: View {
                     .lineLimit(1)
             }
             .padding(.horizontal, Esp.s + Esp.mini)
-            .frame(minHeight: 36)
+            .frame(minHeight: 44)
             .background(Color(hex: 0x0F0F0F, opacidad: 0.9), in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Radio.chip, style: .continuous).stroke(piel.borde, lineWidth: 1))
             .frame(minHeight: Alto.toque)

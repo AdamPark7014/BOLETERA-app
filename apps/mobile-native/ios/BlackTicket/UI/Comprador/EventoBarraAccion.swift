@@ -82,12 +82,26 @@ struct EventoBarraAccion: View {
                             .foregroundStyle(piel.acento)
                             .accessibilityHidden(true)
                     }
-                    Text(apoyo)
-                        .font(Tipo.secundario)
-                        .foregroundStyle(piel.tintaSuave)
-                        // Con asientos elegidos el apoyo va más largo y no se corta.
-                        .lineLimit(apilar ? nil : (lugares == nil ? 1 : 3))
-                        .fixedSize(horizontal: false, vertical: true)
+                    if lugares == nil {
+                        Text(apoyo)
+                            .font(Tipo.secundario)
+                            .foregroundStyle(piel.tintaSuave)
+                            .lineLimit(apilar ? nil : 1)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        // MAPA-R4-06: «2 boletos · Platea» y, debajo, cada fila en su renglón. Antes todo iba en una frase que
+                        // partía en «· Fila D: 7» con el punto colgado al inicio del segundo renglón.
+                        Text(CompradorLogica.apoyoSinLugares(cantidad: cantidad, zona: CompradorLogica.interpretarZona(oferta).rotulo))
+                            .font(Tipo.secundario)
+                            .foregroundStyle(piel.tintaSuave)
+                            .fixedSize(horizontal: false, vertical: true)
+                        ForEach(SeleccionAsientos.grupos(modelo.asientosElegidos), id: \.self) { (grupo: String) in
+                            Text(grupo)
+                                .font(Tipo.secundario)
+                                .foregroundStyle(piel.tintaSuave)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: Alto.toque, alignment: .leading)
                 .contentShape(Rectangle())

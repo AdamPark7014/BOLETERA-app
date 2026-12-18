@@ -116,3 +116,40 @@ final class MapaZonaAgotadaModeloTests: XCTestCase {
         XCTAssertEqual(modelo.ofertaId, "of-pista")
     }
 }
+
+// MARK: MAPA-R4-06 · la barra de compra no parte «Fila C: 7 · Fila D: 7» con el punto colgado
+
+final class MapaBarraDeCompraLugaresTests: XCTestCase {
+
+    private func asiento(_ n: Int, fila: String = "A", palco: Int = 0) -> AsientoElegido {
+        AsientoElegido(
+            id: "p1-\(fila)-\(n)", ofertaId: "of-platea-1", zona: "Platea 1", fila: fila, numero: String(n),
+            palco: palco, x: 100, y: 300
+        )
+    }
+
+    func testCadaFilaVaEnSuPropiaPieza() {
+        let lista: [AsientoElegido] = [asiento(7, fila: "C"), asiento(7, fila: "D")]
+        XCTAssertEqual(SeleccionAsientos.grupos(lista), ["Fila C: 7", "Fila D: 7"])
+    }
+
+    func testElResumenSigueSiendoLaUnionDeLasPiezas() {
+        let lista: [AsientoElegido] = [asiento(1), asiento(2), asiento(3), asiento(5), asiento(7, fila: "B")]
+        XCTAssertEqual(SeleccionAsientos.grupos(lista).joined(separator: " · "), SeleccionAsientos.resumen(lista))
+        XCTAssertEqual(SeleccionAsientos.grupos(lista), ["Fila A: 1–3, 5", "Fila B: 7"])
+        XCTAssertTrue(SeleccionAsientos.grupos([]).isEmpty)
+    }
+
+    func testNingunaPiezaEmpiezaConPuntoMedio() {
+        let lista: [AsientoElegido] = [asiento(1, fila: "C"), asiento(2, fila: "D"), asiento(3, palco: 2)]
+        for pieza in SeleccionAsientos.grupos(lista) {
+            XCTAssertFalse(pieza.hasPrefix("·"), pieza)
+            XCTAssertFalse(pieza.contains("·"), "una pieza es una sola fila: \(pieza)")
+        }
+    }
+
+    func testElApoyoSinLugaresNoTraeLasFilas() {
+        XCTAssertEqual(CompradorLogica.apoyoSinLugares(cantidad: 2, zona: "Platea"), "2 boletos · Platea")
+        XCTAssertEqual(CompradorLogica.apoyoSinLugares(cantidad: 1, zona: " "), "1 boleto")
+    }
+}

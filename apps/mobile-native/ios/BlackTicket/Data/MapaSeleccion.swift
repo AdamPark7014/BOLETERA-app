@@ -70,7 +70,13 @@ enum SeleccionAsientos {
 
     /// «Fila A: 1–3, 5 · Fila B: 7»: los asientos elegidos en el menor espacio, siempre completos.
     static func resumen(_ asientos: [AsientoElegido]) -> String {
-        if asientos.isEmpty { return "" }
+        grupos(asientos).joined(separator: " · ")
+    }
+
+    /// Los mismos asientos, una pieza por fila («Fila A: 1–3, 5», «Fila B: 7»). La barra de compra pone cada una en su renglón
+    /// para que ningún renglón empiece con «·» (MAPA-R4-06).
+    static func grupos(_ asientos: [AsientoElegido]) -> [String] {
+        if asientos.isEmpty { return [] }
         // Agrupa por (palco, fila) en el orden en que aparece cada grupo.
         var claves: [String] = []
         var grupos: [String: (palco: Int, fila: String, numeros: [String])] = [:]
@@ -93,7 +99,7 @@ enum SeleccionAsientos {
             if let inicial = texto.first { texto = inicial.uppercased() + String(texto.dropFirst()) }
             partes.append(MapaJSON.vacio(texto) ? numeros : "\(texto): \(numeros)")
         }
-        return partes.joined(separator: " · ")
+        return partes
     }
 
     /// Lo que dice la pastilla de un asiento tocado, según su estado.
