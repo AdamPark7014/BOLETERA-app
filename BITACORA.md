@@ -3,6 +3,20 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 18-12-2026, 13:25 (México) · claude-code · desplegados reintento, promotores, columna fija y lector de planos
+
+- **Adam:** eligió «Sí, súbelos» a «¿Subo a producción los cambios nuevos de Black Ticket?» (18-12, 12:51).
+- **Desplegado:** imagen `blackticket:f206569` (main) con `infra/servidor/desplegar.sh`; sin migraciones nuevas. Conservados
+  `CENTUMPAY_LIVE=1` y el pago incrustado. Respaldos: `/opt/blackticket/respaldos/blackticket-20261218-antes-reintento.dump`
+  (19 MB, 86 tablas) y `env-20261218-antes-reintento`. La imagen anterior `43c3b32` sigue en el servidor para volver atrás.
+- **Verificado en producción (por túnel, sin portero):** API 200, tienda 200, ficha 200, login del panel 200; la ruta nueva
+  `POST /orders/:id/retry-payment` responde 401 sin sesión; orden de $1 (`ORD-U-GECWXAYCHJ`, sin pagar, se cancela sola) llega al
+  formulario de CentumPay incrustado a 1440 y 390 px sin desbordes; la columna de compra queda fija a 16 px al bajar (1366).
+- **Disco del servidor:** 5.2 GB libres tras el despliegue (el script pide 6): antes del siguiente, borrar la imagen `43c3b32`
+  o limpiar caché de Docker.
+- **Panel:** en producción solo existe un usuario de panel, `admin@blackticketapp.com` (SUPER_ADMIN). Portero y panel:
+  `C:\dev\secrets\boletera\servidor\accesos.txt` (su encabezado aún dice «entorno de prueba»).
+
 ## 18-12-2026, 17:50 (México) · claude-code · pago incrustado en producción y pendientes de código
 
 - **Qué pidió Adam:** «revisa cosas… que falten en temas de código e implementación»; a la tarjeta de decisión contestó
