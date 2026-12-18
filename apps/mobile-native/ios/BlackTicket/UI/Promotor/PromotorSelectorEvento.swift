@@ -80,25 +80,27 @@ struct PromotorSelectorEvento: View {
     }
 
     private var textos: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        // PR4-03: con letra grande el selector pegado arriba se queda con lo que identifica al evento (ver `PromotorSelectorLineas`).
+        let limites: PromotorSelectorLineas.Limites = PromotorSelectorLineas.limites(letraGrande: letraGrande)
+        return VStack(alignment: .leading, spacing: 3) {
             Text(encabezado)
                 .font(Tipografia.texto(12))
                 .foregroundStyle(piel.tintaSuave)
-                .lineLimit(letraGrande ? 2 : 1)
+                .lineLimit(limites.encabezado)
             Text(evento.titulo)
                 .font(Tipografia.texto(18, .bold))
                 .foregroundStyle(piel.tinta)
-                .lineLimit(letraGrande ? 3 : 2)
+                .lineLimit(limites.titulo)
             // La fecha y el lugar van en renglones propios: el lugar no se pierde al cortar la fecha.
             Text(cuando)
                 .font(Tipografia.texto(13))
                 .foregroundStyle(piel.tintaSuave)
-                .lineLimit(letraGrande ? 4 : 2)
-            if !lugar.isEmpty {
+                .lineLimit(limites.fecha)
+            if !lugar.isEmpty && limites.lugar > 0 {
                 Text(lugar)
                     .font(Tipografia.texto(13))
                     .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(letraGrande ? 3 : 1)
+                    .lineLimit(limites.lugar)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

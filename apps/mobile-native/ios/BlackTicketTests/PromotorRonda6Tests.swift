@@ -75,3 +75,18 @@ final class PromotorConteoPuertaTests: XCTestCase {
         XCTAssertEqual(c.fraccionEntraron, 4.0 / 12.0, accuracy: 0.0001)
     }
 }
+
+// MARK: PR4-03 · selector de evento compacto con letra grande
+
+final class PromotorSelectorLineasTests: XCTestCase {
+
+    func testConLetraGrandeElSelectorOcupaMuchoMenosRenglones() {
+        let grande = PromotorSelectorLineas.limites(letraGrande: true)
+        let normal = PromotorSelectorLineas.limites(letraGrande: false)
+        XCTAssertLessThanOrEqual(grande.total, 4)
+        XCTAssertLessThan(grande.total, 12, "antes con letra grande podía llegar a 12 renglones (2 + 3 + 4 + 3)")
+        XCTAssertEqual(grande.lugar, 0, "el lugar se va del selector con letra grande")
+        XCTAssertGreaterThanOrEqual(grande.titulo, 2, "el título nunca se corta a un renglón: es lo que identifica al evento")
+        XCTAssertEqual(normal, PromotorSelectorLineas.Limites(encabezado: 1, titulo: 2, fecha: 2, lugar: 1), "con letra normal no cambia nada")
+    }
+}

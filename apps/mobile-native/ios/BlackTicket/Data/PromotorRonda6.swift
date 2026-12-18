@@ -48,3 +48,27 @@ extension PromotorEntradasTexto {
             + "\(Formato.entero(conteo.vendidos)) boletos vendidos."
     }
 }
+
+// MARK: PR4-03 · el selector de evento no se come el 40 % de la pantalla con letra grande
+
+/// PR4-03: con letra grande el selector pegado arriba de Ventas y Entradas (encabezado, título, fecha y lugar, cada uno hasta en
+/// 2–4 renglones, más la etiqueta de estado y la pista) ocupaba ~552 de 1358 px: menos de la mitad quedaba para el contenido.
+/// Con letra grande se queda con lo que identifica al evento: encabezado y fecha en UN renglón, título hasta en 2 y el lugar
+/// se va (el lugar sigue en el detalle del evento). Con letra normal no cambia nada.
+enum PromotorSelectorLineas {
+    struct Limites: Equatable {
+        let encabezado: Int
+        let titulo: Int
+        let fecha: Int
+        /// 0 = el lugar no se muestra en el selector.
+        let lugar: Int
+
+        var total: Int { encabezado + titulo + fecha + lugar }
+    }
+
+    static func limites(letraGrande: Bool) -> Limites {
+        letraGrande
+            ? Limites(encabezado: 1, titulo: 2, fecha: 1, lugar: 0)
+            : Limites(encabezado: 1, titulo: 2, fecha: 2, lugar: 1)
+    }
+}
