@@ -137,6 +137,9 @@ export function getTokenData(creds: CentumPayCredentials, input: CentumPayCharge
   const cant = Math.max(1, Math.trunc(input.quantity ?? 1) || 1);
   return {
     web_site: creds.website,
+    // No está en el manual; probado el 18-12-2026: su ventana deja de pedir lo que el comprador ya nos dio.
+    // El correo no se puede quitar ni mandar lleno.
+    checkout_options: { client_name: false, client_phone: false, client_address: false },
     order_details: {
       wl_name: creds.wlName || CENTUMPAY_CONTRACT.defaultWlName,
       my_id: input.orderId,

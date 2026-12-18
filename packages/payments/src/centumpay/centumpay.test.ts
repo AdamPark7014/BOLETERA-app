@@ -123,6 +123,7 @@ describe('CentumPay', () => {
     });
     const body = JSON.stringify(calls[0].body);
     assert.ok(body.includes('Ano - Funcion de prueba'));
+    assert.ok(body.includes('"client_phone":false'));
     assert.ok(body.includes('"cant":2,"price":150,"item_price":75'));
     assert.ok(!/[^\x20-\x7e]/.test(body));
   });

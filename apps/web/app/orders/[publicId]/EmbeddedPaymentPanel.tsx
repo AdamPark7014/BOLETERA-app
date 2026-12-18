@@ -30,6 +30,7 @@ type Props = {
  */
 export function EmbeddedPaymentPanel({ url, eventTitle, amount, onCheck }: Props) {
   const [loaded, setLoaded] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const check = useRef(onCheck);
   useEffect(() => {
     check.current = onCheck;
@@ -59,6 +60,7 @@ export function EmbeddedPaymentPanel({ url, eventTitle, amount, onCheck }: Props
           </p>
         ) : null}
         <iframe
+          key={attempt}
           src={url}
           title="Pago seguro con CentumPay"
           allow="payment"
@@ -67,11 +69,23 @@ export function EmbeddedPaymentPanel({ url, eventTitle, amount, onCheck }: Props
         />
       </div>
       <p className={styles.sub}>
-        Al aprobarse el pago te llevamos a tus boletos. ¿No ves el formulario?{' '}
-        <a href={url} target="_blank" rel="noopener noreferrer" className={styles.embedLink}>
-          Ábrelo en otra pestaña
-        </a>
+        Escribe el correo de tu compra y tu tarjeta. Al aprobarse el pago te llevamos a tus boletos.
       </p>
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className={styles.ghost}
+          onClick={() => {
+            setLoaded(false);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Volver a cargar
+        </button>
+        <a href={url} target="_blank" rel="noopener noreferrer" className={styles.ghost}>
+          Abrir en otra pestaña
+        </a>
+      </div>
     </section>
   );
 }
