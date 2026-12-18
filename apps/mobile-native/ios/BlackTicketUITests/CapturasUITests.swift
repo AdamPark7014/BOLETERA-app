@@ -1,6 +1,29 @@
 import UIKit
 import XCTest
 
+extension XCUIElement {
+    /// `isHittable` sin su trampa: cuando el elemento EXISTE pero queda recortado fuera de lo visible (una tarjeta del carrusel de
+    /// Inicio más allá del borde de su columna, ahora que todas se dibujan), XCTest no responde «no» sino que REGISTRA un fallo
+    /// («Failed to determine hittability… Activation point invalid») y, con `continueAfterFailure = false`, aborta la prueba entera:
+    /// en la corrida r5 de iPhone horizontal el comprador se quedó en 5 capturas (y seguía así aun comprobando que el marco tocara la
+    /// ventana: la tarjeta estaba dentro de la ventana pero recortada por su scroll). Aquí ese fallo concreto se declara esperado, así que
+    /// el elemento simplemente no es tocable.
+    var tocable: Bool {
+        guard exists else { return false }
+        let marco = frame
+        guard !marco.isNull, !marco.isInfinite, !marco.isEmpty else { return false }
+        guard XCUIApplication().windows.firstMatch.frame.intersects(marco) else { return false }
+        var resultado = false
+        let opciones = XCTExpectedFailure.Options()
+        opciones.isStrict = false
+        opciones.issueMatcher = { (_: XCTIssue) -> Bool in true }
+        XCTExpectFailure("hittability de un elemento recortado fuera de lo visible", options: opciones) {
+            resultado = self.isHittable
+        }
+        return resultado
+    }
+}
+
 /// Recorre la app de Black Ticket en el simulador y guarda las capturas que revisa el capataz.
 ///
 /// Lo lanza `.github/workflows/ios-capturas.yml` (macOS de GitHub, sin Mac propio). La app corre CONTRA EL API REAL,
@@ -41,21 +64,6 @@ import XCTest
 /// Todo es TOLERANTE: si algo no aparece se anota y el recorrido sigue. Solo falla si la app no arranca o si no se puede
 /// entrar con la cuenta.
 @MainActor
-extension XCUIElement {
-    /// `isHittable` sin su trampa: cuando el elemento EXISTE pero su marco queda fuera de la pantalla (una tarjeta del carrusel de
-    /// Inicio que está más allá del borde, ahora que todas se dibujan), XCTest no responde «no» sino que REGISTRA un fallo
-    /// («Failed to determine hittability… Activation point invalid») y, con `continueAfterFailure = false`, aborta la prueba entera:
-    /// en la corrida r5 de iPhone horizontal el comprador se quedó en 5 capturas. Aquí un elemento sin marco dentro de la ventana
-    /// simplemente no es tocable.
-    nonisolated var tocable: Bool {
-        guard exists else { return false }
-        let marco = frame
-        guard !marco.isNull, !marco.isInfinite, !marco.isEmpty else { return false }
-        guard XCUIApplication().windows.firstMatch.frame.intersects(marco) else { return false }
-        return isHittable
-    }
-}
-
 final class CapturasUITests: XCTestCase {
 
     // MARK: - Estado
