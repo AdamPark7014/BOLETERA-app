@@ -103,9 +103,10 @@ private struct PromotorEntradasContenido: View {
             .tarjeta(piel)
         } else if dosColumnas {
             HStack(alignment: .top, spacing: 16) {
-                PromotorAnilloEntradas(totales: totales)
+                PromotorAnilloEntradas(conteo: conteo)
                     .frame(maxWidth: .infinity)
                 VStack(spacing: 14) {
+                    tarjetaAdentro
                     datoUltimaHora
                     datoPorEntrar
                     notaAlPie
@@ -114,7 +115,8 @@ private struct PromotorEntradasContenido: View {
             }
         } else {
             VStack(spacing: 14) {
-                PromotorAnilloEntradas(totales: totales)
+                PromotorAnilloEntradas(conteo: conteo)
+                tarjetaAdentro
                 if Adaptable.esLetraGrande(tamanoLetra) {
                     VStack(spacing: 12) {
                         datoUltimaHora
@@ -128,6 +130,19 @@ private struct PromotorEntradasContenido: View {
                 }
                 notaAlPie
             }
+        }
+    }
+
+    /// Una sola fuente con Puerta → En vivo (PR4-01): han entrado (el anillo), adentro ahora y salieron.
+    private var conteo: PromotorConteoPuerta {
+        PromotorConteoPuerta.desde(totales: totales, puerta: puerta)
+    }
+
+    /// «Adentro ahora» y «Salieron» solo cuando el servidor mandó lecturas por día: sin ellas no se sabe cuántos salieron.
+    @ViewBuilder
+    private var tarjetaAdentro: some View {
+        if conteo.conSalidas {
+            PromotorAdentroTarjeta(conteo: conteo)
         }
     }
 
@@ -164,28 +179,78 @@ private struct PromotorEntradasContenido: View {
     }
 }
 
-/// Anillo grande: personas dentro sobre boletos vendidos.
+/// «Adentro ahora» (entraron − salieron) y «Salieron»: las mismas palabras y la misma cuenta que Puerta → En vivo.
+struct PromotorAdentroTarjeta: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    let conteo: PromotorConteoPuerta
+
+    var body: some View {
+        Group {
+            if Adaptable.esLetraGrande(tamanoLetra) {
+                VStack(alignment: .leading, spacing: 10) { cifras }
+            } else {
+                HStack(alignment: .top, spacing: 12) { cifras }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tarjeta(piel)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "Adentro ahora \(Formato.entero(conteo.adentro)). Han entrado \(Formato.entero(conteo.entraron)) y salieron \(Formato.entero(conteo.salieron))."
+        )
+    }
+
+    @ViewBuilder
+    private var cifras: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Adentro ahora")
+                .font(Tipografia.texto(14))
+                .foregroundStyle(piel.tintaSuave)
+            Text(Formato.entero(conteo.adentro))
+                .font(Tipografia.cifra(34, .bold))
+                .foregroundStyle(PromotorColores.azulEntradas)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Salieron")
+                .font(Tipografia.texto(14))
+                .foregroundStyle(piel.tintaSuave)
+            Text(Formato.entero(conteo.salieron))
+                .font(Tipografia.cifra(34, .bold))
+                .foregroundStyle(piel.tinta)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Anillo grande: personas que ya entraron sobre boletos vendidos. «Han entrado», no «dentro»: lo que hay dentro es
+/// entraron − salieron y va en su propia tarjeta (PR4-01).
 struct PromotorAnilloEntradas: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
-    let totales: PromotorTotales
+    let conteo: PromotorConteoPuerta
 
     var body: some View {
         VStack(spacing: 14) {
             PromotorAnillo(
-                fraccion: totales.fraccionAdentro,
+                fraccion: conteo.fraccionEntraron,
                 color: PromotorColores.azulClaro,
                 pista: piel.sobreDestacado.opacity(0.16),
                 grosor: 14
             ) {
                 VStack(spacing: 2) {
-                    Text(Formato.entero(totales.adentro))
+                    Text(Formato.entero(conteo.entraron))
                         .font(Tipografia.cifra(48, .heavy))
                         .foregroundStyle(piel.sobreDestacado)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     // Centrado y sin partirse a media palabra, también con letra grande.
-                    Text("personas dentro")
+                    Text(PromotorEntradasTexto.rotuloDelAnillo)
                         .font(Tipografia.texto(14))
                         .foregroundStyle(piel.sobreDestacado.opacity(0.85))
                         .multilineTextAlignment(.center)
@@ -196,7 +261,7 @@ struct PromotorAnilloEntradas: View {
                 .frame(maxWidth: .infinity)
             }
             .frame(width: lado, height: lado)
-            Text("\(Formato.pctTexto(totales.porcentajeAdentro)) de los \(Formato.entero(totales.vendidos)) boletos vendidos")
+            Text("\(Formato.pctTexto(conteo.porcentajeEntraron)) de los \(Formato.entero(conteo.vendidos)) boletos vendidos")
                 .font(Tipografia.texto(14))
                 .foregroundStyle(piel.sobreDestacado)
                 .multilineTextAlignment(.center)
@@ -206,12 +271,10 @@ struct PromotorAnilloEntradas: View {
         .frame(maxWidth: .infinity)
         .background(piel.destacado, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            "\(totales.adentro) personas dentro, \(totales.porcentajeAdentro) por ciento de los \(totales.vendidos) boletos vendidos."
-        )
+        .accessibilityLabel(PromotorEntradasTexto.descripcionDelAnillo(conteo))
     }
 
     private var lado: CGFloat {
-        PromotorEntradasTexto.ladoDelAnillo(adentro: totales.adentro, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
+        PromotorEntradasTexto.ladoDelAnillo(adentro: conteo.entraron, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
     }
 }
