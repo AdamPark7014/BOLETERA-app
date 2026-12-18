@@ -97,10 +97,9 @@ struct BarraFuncionPuerta: View {
                     if !detalle.isEmpty {
                         // Hasta tres renglones: la fecha y la sede se leen completas, sin «Aren…» (PU-21). En la columna
                         // angosta del iPad el detalle ocupa tres y con dos salía «Arena Ci…».
-                        Text(detalle)
+                        TextoPorDatosPuerta(texto: PuertaFormatos.unificarHoras(detalle), lineasPorDato: 2)
                             .font(Tipo.secundario)
                             .foregroundStyle(sobreCamara ? piel.tinta.opacity(0.85) : piel.tintaSuave)
-                            .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -246,10 +245,12 @@ struct BandaSinRedPuertaView: View {
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.horizontal, Esp.m)
+        .padding(.vertical, Esp.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: Radio.campo, style: .continuous))
+        // Del ancho del contenido, no de lado a lado: no queda pegada al riel ni a las tarjetas (PU3-09).
         .padding(.horizontal, Esp.margen)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity)
-        .background(Color.white.opacity(0.06))
         .accessibilityElement(children: .combine)
     }
 
@@ -365,7 +366,7 @@ struct CabeceraPuerta: View {
                 }
             }
         }
-        .padding(.top, altoClase == .compact ? Esp.m : 0)
+        .padding(.top, altoClase == .compact ? Esp.l : 0)
         .padding(.bottom, Esp.s + 4)
         .columnaPuerta()
     }
@@ -456,11 +457,10 @@ struct ListaFuncionesPuertaView: View {
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                     if !funcion.detalle.isEmpty {
-                        Text(funcion.detalle)
+                        TextoPorDatosPuerta(texto: PuertaFormatos.unificarHoras(funcion.detalle), lineasPorDato: 2)
                             .font(Tipo.secundario)
                             .foregroundStyle(piel.tintaSuave)
                             .multilineTextAlignment(.leading)
-                            .lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -507,34 +507,46 @@ struct ListaHistorialPuertaView: View {
     }
 }
 
-/// El renglón de apoyo de un escaneo («BT-7K2M9 · Sección Cielo 301 · Fila C · Asiento 14»): en una línea si cabe; si no,
-/// parte por datos y nunca deja un «·» colgando al final del renglón (PU-18/PU-22).
+/// Un texto de varios datos separados por «·» («BT-7K2M9 · Sección Cielo 301 · Fila C», «4:08 p. m. · Arena Ciudad»): en
+/// un renglón si cabe; si no, parte por datos y NUNCA deja un «·» al inicio ni al final de un renglón (PU-18, PU-22,
+/// PU3-07, PU3-08). La letra y el color los pone quien lo usa. Con una sola parte es un texto normal.
 @MainActor
-private struct ApoyoDeHistorialView: View {
-    let apoyo: String
+struct TextoPorDatosPuerta: View {
+    let texto: String
+    /// Renglones que admite cada dato en la disposición más abierta (un dato por renglón).
+    var lineasPorDato = 1
+    var alineacion: HorizontalAlignment = .leading
 
-    private var partes: [String] { apoyo.components(separatedBy: " · ") }
+    private var datos: [String] { PuertaFormatos.partes(texto) }
 
-    private func renglones(_ lineas: [[String]]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private func renglones(_ lineas: [[String]], _ maximo: Int) -> some View {
+        VStack(alignment: alineacion, spacing: 0) {
             ForEach(lineas.indices, id: \.self) { (i: Int) in
-                Text(lineas[i].joined(separator: " · ")).lineLimit(1)
+                Text(PuertaFormatos.renglon(lineas[i])).lineLimit(maximo)
             }
         }
     }
 
     var body: some View {
+        let o: [[[String]]] = PuertaFormatos.disposiciones(datos)
         ViewThatFits(in: .horizontal) {
-            renglones([partes])
-            if partes.count > 3 {
-                renglones([Array(partes.prefix(2)), Array(partes.dropFirst(2))])
-            }
-            if partes.count > 2 {
-                renglones([Array(partes.prefix(1)), Array(partes.dropFirst(1))])
-            }
-            renglones(partes.map { [$0] })
+            // Con un solo dato no hay otra forma de acomodarlo: puede bajar de renglón.
+            renglones(o[0], o.count > 1 ? 1 : lineasPorDato)
+            if o.count > 2 { renglones(o[1], 1) }
+            if o.count > 3 { renglones(o[2], 1) }
+            if o.count > 1 { renglones(o[o.count - 1], lineasPorDato) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alineacion, vertical: .center))
+    }
+}
+
+/// El renglón de apoyo de un escaneo («BT-7K2M9 · Sección Cielo 301 · Fila C · Asiento 14»).
+@MainActor
+private struct ApoyoDeHistorialView: View {
+    let apoyo: String
+
+    var body: some View {
+        TextoPorDatosPuerta(texto: apoyo)
     }
 }
 
@@ -558,14 +570,16 @@ private struct FilaHistorialPuertaView: View {
                 .frame(width: 14, height: 14)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(renglon.titulo)
+                // «PASE · SIN SEÑAL» se parte por datos: nunca queda «PASE ·» colgado (PU3-08).
+                TextoPorDatosPuerta(texto: renglon.titulo, lineasPorDato: 2)
                     .font(Tipo.cuerpoNegrita)
                     .foregroundStyle(color)
-                    .lineLimit(2)
-                Text(renglon.principal)
+                // Hasta tres renglones: lo importante («Este boleto ya se escaneó a…») no se corta con puntos suspensivos.
+                Text(PuertaFormatos.unificarHoras(renglon.principal))
                     .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tinta)
-                    .lineLimit(2)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let apoyo = renglon.apoyo {
                     ApoyoDeHistorialView(apoyo: apoyo)
                         .font(Tipo.secundario)

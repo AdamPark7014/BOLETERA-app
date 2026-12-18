@@ -104,7 +104,7 @@ struct PuertaEscanerView: View {
     private var elegirFuncion: some View {
         VStack(spacing: 0) {
             TopBarBT(titulo: "Puerta")
-                .padding(.top, esApaisado ? Esp.m : 0)
+                .padding(.top, esApaisado ? Esp.l : 0)
             ScrollView {
                 ListaFuncionesPuertaView(modelo: modelo)
             }
@@ -118,10 +118,23 @@ struct PuertaEscanerView: View {
 
     @ViewBuilder private var pantallaCamara: some View {
         if esIpad {
-            HStack(spacing: 0) {
-                lienzo(.ipad)
-                PanelLateralPuertaView(modelo: modelo) { controlesIpad }
-                    .frame(width: MedidasPuerta.columnaIpad)
+            GeometryReader { (geo: GeometryProxy) in
+                if geo.size.height > geo.size.width {
+                    // iPad de pie (PU3-12): el visor arriba, a todo el ancho, y «Esta sesión» debajo; no una columna de 41 %
+                    // con la mitad de la pantalla vacía.
+                    VStack(spacing: 0) {
+                        lienzo(.ipad)
+                            .frame(height: geo.size.height * 0.6)
+                            .clipped()
+                        PanelLateralPuertaView(modelo: modelo) { controlesIpad }
+                    }
+                } else {
+                    HStack(spacing: 0) {
+                        lienzo(.ipad)
+                        PanelLateralPuertaView(modelo: modelo) { controlesIpad }
+                            .frame(width: MedidasPuerta.columnaIpad)
+                    }
+                }
             }
         } else if esApaisado {
             lienzo(.apaisado)
@@ -155,7 +168,7 @@ struct PuertaEscanerView: View {
             .overlay(alignment: disposicionDePantalla == .apaisado ? Alignment.bottomLeading : Alignment.bottom) {
                 // Siempre abajo, en el hueco libre: arriba se encimaba con el título del modo, con la cuenta de «dentro» y con
                 // el mensaje de la cámara. De pie queda sobre los controles; acostado, al pie de la columna del visor.
-                if demoVisible {
+                if demoVisible && !sinCamara {
                     campoDemo
                         .frame(maxWidth: disposicionDePantalla == .apaisado ? 440 : 520)
                         .padding(.bottom, enVertical ? 100 : 24)
@@ -178,11 +191,16 @@ struct PuertaEscanerView: View {
             VStack(spacing: 0) {
                 cabecera(compacta: false)
                 centro
-                controlesInferiores
+                // Con la cámara caída no hay nada que escanear: Entrada/Salida no van debajo de la tarjeta (PU3-02); el pie
+                // fijo de la tarjeta es «Ir a Buscar».
+                if !sinCamara {
+                    controlesInferiores
+                }
             }
         case .ipad:
             VStack(spacing: 0) {
-                cabecera(compacta: false)
+                // El selector del panel ya dice el modo: la banda grande sobra (PU3-11).
+                cabecera(compacta: false, conBanda: false)
                 centro
             }
         }
@@ -228,7 +246,7 @@ struct PuertaEscanerView: View {
 
     /// Arriba: la función y cuántos hay dentro; debajo, el MODO en grande («ENTRADA» / «SALIDA») y, solo si hace falta, la
     /// banda de la señal. Con letra grande la función y el aforo se apilan (PU-03).
-    private func cabecera(compacta: Bool) -> some View {
+    private func cabecera(compacta: Bool, conBanda: Bool = true) -> some View {
         VStack(spacing: 0) {
             Group {
                 if Adaptable.esLetraGrande(tamanoDeLetra) {
@@ -245,9 +263,11 @@ struct PuertaEscanerView: View {
             }
             .padding(.horizontal, Esp.margen)
             .padding(.vertical, Esp.s)
-            BandaModoPuerta(modo: modelo.modo, compacta: compacta)
-                .padding(.horizontal, Esp.margen)
-                .padding(.bottom, Esp.s)
+            if conBanda {
+                BandaModoPuerta(modo: modelo.modo, compacta: compacta)
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.bottom, Esp.s)
+            }
             senalDelEquipo
         }
         .background(
@@ -337,9 +357,23 @@ struct PuertaEscanerView: View {
             if modelo.validando {
                 validando
             }
+            // La tarjeta se desplaza si no cabe (letra grande); «Ir a Buscar» queda FUERA del desplazamiento, siempre a la
+            // vista y tocable (PU3-02).
             ViewThatFits(in: .vertical) {
                 tarjetaSinCamara.frame(maxHeight: .infinity)
                 ScrollView { tarjetaSinCamara }.scrollBounceBehavior(.basedOnSize)
+            }
+            #if DEBUG
+            if demoVisible {
+                campoDemo.frame(maxWidth: 520)
+            }
+            #endif
+            if let irABuscar = irABuscar {
+                BotonBT(titulo: "Ir a Buscar", icono: "magnifyingglass") {
+                    irABuscar()
+                }
+                .frame(maxWidth: 520)
+                .accessibilityIdentifier("puerta.sinCamara.irABuscar")
             }
         }
         .padding(.horizontal, Esp.margen)
@@ -348,7 +382,7 @@ struct PuertaEscanerView: View {
     }
 
     private var tarjetaSinCamara: some View {
-        SinCamaraPuertaView(irABuscar: irABuscar)
+        SinCamaraPuertaView()
             #if DEBUG
             // El campo de demostración sale con una pulsación larga sobre la tarjeta (en el simulador no hay cámara).
             .onLongPressGesture { demoVisible.toggle() }
@@ -404,8 +438,8 @@ struct PuertaEscanerView: View {
             VStack(spacing: Esp.s) {
                 BarraFuncionPuerta(modelo: modelo, sobreCamara: true)
                 contadorDentro(expandido: true)
-                BandaModoPuerta(modo: modelo.modo, compacta: true)
                 senalDelEquipo
+                // El selector ya dice el modo, en su color: la banda grande sobra en esta columna (PU3-11).
                 SelectorModoPuerta(modelo: modelo, sobreCamara: true)
                 HStack(spacing: Esp.m - 4) { botonesRapidos }
             }
@@ -576,7 +610,7 @@ struct PanelLateralPuertaView<Controles: View>: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(titulo)
-                .font(Tipo.etiqueta)
+                .font(Tipo.secundario)
                 .foregroundStyle(piel.tintaSuave)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -719,15 +753,18 @@ private struct SinPermisoCamaraPuertaView: View {
 /// encimado sobre el visor (PU-03/05/06).
 @MainActor
 private struct SinCamaraPuertaView: View {
-    var irABuscar: (() -> Void)?
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     var body: some View {
         VStack(spacing: Esp.m) {
-            Image(systemName: "video.slash.fill")
-                .font(.system(size: 44, weight: .semibold))
-                .foregroundStyle(ColoresPuerta.buscar)
-                .accessibilityHidden(true)
+            // Con letra grande el ícono se quita: el espacio es para que el texto se lea completo (PU3-02).
+            if !Adaptable.esLetraGrande(tamanoDeLetra) {
+                Image(systemName: "video.slash.fill")
+                    .font(.system(size: 44, weight: .semibold))
+                    .foregroundStyle(ColoresPuerta.buscar)
+                    .accessibilityHidden(true)
+            }
             Text("No se pudo abrir la cámara")
                 .font(Tipo.grande)
                 .foregroundStyle(piel.tinta)
@@ -743,12 +780,6 @@ private struct SinCamaraPuertaView: View {
             .foregroundStyle(piel.tintaSuave)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            if let irABuscar = irABuscar {
-                BotonBT(titulo: "Ir a Buscar", icono: "magnifyingglass") {
-                    irABuscar()
-                }
-                .accessibilityIdentifier("puerta.sinCamara.irABuscar")
-            }
         }
         .tarjeta(piel, relleno: Esp.l)
         .frame(maxWidth: 520)

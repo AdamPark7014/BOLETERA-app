@@ -1091,6 +1091,8 @@ final class MotorSinRedPuerta {
     struct EstadoDeDisco {
         var meta: MetaManifiesto?
         var pendientes: Int
+        /// Lo mismo que `pendientes`, separado en entradas y salidas (el «dentro» del encabezado las necesita aparte).
+        var conteo: ConteoDeCola
         var conflictos: [ConflictoSync]
     }
 
@@ -1098,7 +1100,7 @@ final class MotorSinRedPuerta {
         var meta: MetaManifiesto?
         var lista: [String: EntradaManifiesto]
         var registro: [EscaneoLocal]
-        var pendientes: Int
+        var conteo: ConteoDeCola
         var conflictos: [ConflictoSync]
     }
 
@@ -1110,18 +1112,19 @@ final class MotorSinRedPuerta {
         let lectura = await Task.detached(priority: .userInitiated) { () -> Lectura in
             _ = almacen.sanear(ahoraMs: PuertaSinRed.ahoraMs())
             let guardada = almacen.meta()
+            let enCola = ContadorDentro.contar(almacen.cola())
             if let m = guardada, m.eventId == evento {
                 return Lectura(
                     meta: m,
                     lista: almacen.cargarLista(),
                     registro: almacen.registro(),
-                    pendientes: almacen.cola().count,
+                    conteo: enCola,
                     conflictos: almacen.conflictos()
                 )
             }
             return Lectura(
                 meta: nil, lista: [:], registro: [],
-                pendientes: almacen.cola().count, conflictos: almacen.conflictos()
+                conteo: enCola, conflictos: almacen.conflictos()
             )
         }.value
         if let m = lectura.meta {
@@ -1130,7 +1133,9 @@ final class MotorSinRedPuerta {
             validador = v
             meta = m
         }
-        return EstadoDeDisco(meta: lectura.meta, pendientes: lectura.pendientes, conflictos: lectura.conflictos)
+        return EstadoDeDisco(
+            meta: lectura.meta, pendientes: lectura.conteo.total, conteo: lectura.conteo, conflictos: lectura.conflictos
+        )
     }
 
     /// Guarda una lista recién descargada y empieza a validar con ella. Solo se llama con la cola vacía: lo escaneado
@@ -1171,6 +1176,9 @@ final class MotorSinRedPuerta {
     }
 
     func pendientes() -> Int { almacen.cola().count }
+
+    /// Lo que sigue en la cola, separado en entradas y salidas.
+    func conteoDeCola() -> ConteoDeCola { ContadorDentro.contar(almacen.cola()) }
 
     func conflictos() -> [ConflictoSync] { almacen.conflictos() }
 

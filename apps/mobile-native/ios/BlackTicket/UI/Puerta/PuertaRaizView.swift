@@ -108,7 +108,7 @@ struct PuertaContenedorView: View {
             NavigationStack {
                 PerfilEquipoView(
                     escala: 1.1,
-                    cifras: cifrasDePerfil,
+                    cifras: [],
                     gruposExtra: gruposDePerfil,
                     antesDeCerrarSesion: { await modelo.salirDeLaPuerta() },
                     avisoCierre: avisoDeCierre,
@@ -124,46 +124,40 @@ struct PuertaContenedorView: View {
     /// Lo que se pierde al salir de la cuenta de la puerta: los escaneos sin enviar y la lista sin señal del aparato
     /// (PU-20). `nil` si no hay nada que perder.
     private var avisoDeCierre: String? {
-        ReglasPuerta.avisoDeCierre(
+        ReglasPuerta.avisoDeCierreConCola(
             pendientes: modelo.pendientes, hayLista: modelo.lista.tieneLista, aparato: TextosSalida.aparatoActual()
         )
     }
 
-    /// Las cifras del perfil son las de esta sesión de puerta (el perfil admite tres).
-    private var cifrasDePerfil: [CifraPerfil] {
-        let r = modelo.resumen
-        return [
-            CifraPerfil(valor: Formato.entero(r.escaneos), etiqueta: "Escaneos"),
-            CifraPerfil(valor: Formato.entero(r.entradas), etiqueta: "Entradas"),
-            CifraPerfil(valor: Formato.entero(r.rechazos), etiqueta: "Rechazos"),
-        ]
+    /// Un renglón de datos de la sesión: todos con el mismo color de ícono (el del módulo Perfil), sin cuatro colores
+    /// sin lógica (PU3-14).
+    private func filaDeSesion(_ titulo: String, _ icono: String, _ valor: Int) -> DatosFila {
+        DatosFila(
+            titulo: titulo,
+            icono: icono,
+            valor: Formato.entero(valor),
+            chevron: false,
+            colorIcono: ColoresPuerta.perfil
+        )
     }
 
-    /// La función, las salidas y UN solo estado de envío (el mismo de En vivo y del encabezado); y el cambio de función,
-    /// que pide confirmación.
+    /// «Esta sesión» (lo que hizo ESTE teléfono: escaneos, entradas, salidas, rechazos y el estado de envío, el mismo de
+    /// En vivo y del encabezado) y «Función de hoy» (su nombre, sin repetir «Función», y el cambio de función, que pide
+    /// confirmación). En vivo cuenta el evento completo y lo dice; aquí el título dice que es solo esta sesión (PU3-14).
     private var gruposDePerfil: [GrupoPerfil] {
-        let pendientes = modelo.pendientes
+        let r = modelo.resumen
         let envio = DatosFila(
             titulo: "Envío",
             icono: "arrow.triangle.2.circlepath",
             subtitulo: modelo.estadoDeEnvio,
             chevron: false,
-            colorIcono: pendientes > 0 ? ColoresPuerta.marcoAviso : ColoresPuerta.enVivo
+            colorIcono: ColoresPuerta.perfil
         )
         let funcion = DatosFila(
-            titulo: "Función",
+            titulo: modelo.funcionActual?.titulo ?? "Sin elegir",
             icono: "ticket.fill",
-            subtitulo: modelo.funcionActual?.titulo,
-            valor: modelo.funcionActual == nil ? "Sin elegir" : nil,
             chevron: false,
-            colorIcono: ColoresPuerta.fondoPase
-        )
-        let salidas = DatosFila(
-            titulo: "Salidas",
-            icono: "arrow.up.circle.fill",
-            valor: Formato.entero(modelo.resumen.salidas),
-            chevron: false,
-            colorIcono: ColoresPuerta.fondoAviso
+            colorIcono: ColoresPuerta.perfil
         )
         let cambiar = DatosFila(
             titulo: "Cambiar de función",
@@ -171,9 +165,16 @@ struct PuertaContenedorView: View {
             colorIcono: ColoresPuerta.perfil,
             accion: { modelo.confirmandoCambioFuncion = true }
         )
+        let filasDeSesion: [DatosFila] = [
+            filaDeSesion("Escaneos", "qrcode.viewfinder", r.escaneos),
+            filaDeSesion("Entradas", "arrow.down.circle.fill", r.entradas),
+            filaDeSesion("Salidas", "arrow.up.circle.fill", r.salidas),
+            filaDeSesion("Rechazos", "xmark.circle.fill", r.rechazos),
+            envio,
+        ]
         return [
-            GrupoPerfil(titulo: "Esta puerta", filas: [funcion, salidas, envio]),
-            GrupoPerfil(titulo: nil, filas: [cambiar]),
+            GrupoPerfil(titulo: PuertaFormatos.tituloDeSesion(aparato: TextosSalida.aparatoActual()), filas: filasDeSesion),
+            GrupoPerfil(titulo: "Función de hoy", filas: [funcion, cambiar]),
         ]
     }
 

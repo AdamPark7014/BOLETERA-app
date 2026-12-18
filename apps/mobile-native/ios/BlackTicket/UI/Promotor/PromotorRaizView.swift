@@ -20,6 +20,7 @@ struct PromotorRaizView: View {
     @Environment(\.piel) private var piel
     @Environment(\.api) private var api
     @Environment(\.scenePhase) private var fase
+    @Environment(\.verticalSizeClass) private var claseVertical
 
     @State private var seleccion: String = PromotorDestino.ventas.rawValue
     @State private var eventos = PromotorEventosModelo()
@@ -80,22 +81,30 @@ struct PromotorRaizView: View {
             }
         case .entradas:
             NavigationStack {
-                PromotorMarcoEventos(titulo: "Entradas", eventos: eventos) { (evento: PromotorEvento) in
+                PromotorMarcoEventos(
+                    titulo: "Entradas",
+                    eventos: eventos,
+                    columnaMax: PromotorMedidas.columnaDeEntradas(telefonoApaisado: claseVertical == .compact)
+                ) { (evento: PromotorEvento) in
                     PromotorEntradasView(evento: evento, eventos: eventos, resumen: resumen)
                 }
             }
         case .perfil:
             NavigationStack {
-                // El título de Perfil va en la misma columna y en la misma x que los de Ventas y Entradas (PR-03): una
-                // cabecera propia sobre el perfil común, que ya no pone su título.
+                // El título de Perfil va en la misma columna que el perfil común (la de `MedidasEquipo.perfilMax`, PR3-02): una
+                // cabecera propia sobre él, que ya no pone su título. Su fondo llega a las áreas seguras (PR3-03) y una
+                // línea fina lo separa de lo que se desplaza por debajo («Mi cuenta» ya no se corta a media letra, PR3-04).
                 PerfilEquipoView(cifras: PromotorCifrasPerfil.cifras(eventos.estado.valor), conTitulo: false)
                     .safeAreaInset(edge: .top, spacing: 0) {
                         EncabezadoPantalla(titulo: "Perfil", tamano: 30)
                             .padding(.horizontal, 16)
-                            .padding(.top, 8)
+                            .padding(.top, claseVertical == .compact ? 16 : 8)
                             .padding(.bottom, 8)
-                            .columnaCentrada(maximo: PromotorMedidas.anchoMaximo)
-                            .background(piel.fondo)
+                            .columnaCentrada(maximo: MedidasEquipo.perfilMax)
+                            .background(piel.fondo.ignoresSafeArea(edges: [.top, .horizontal]))
+                            .overlay(alignment: .bottom) {
+                                Rectangle().fill(piel.borde).frame(height: 1)
+                            }
                     }
                     .toolbar(.hidden, for: .navigationBar)
             }
@@ -112,6 +121,8 @@ struct PromotorMarcoEventos<Contenido: View>: View {
 
     let titulo: String
     let eventos: PromotorEventosModelo
+    /// Ancho de la columna centrada del título, del selector de evento y del contenido de la pantalla.
+    var columnaMax: CGFloat = PromotorMedidas.anchoMaximo
     @ViewBuilder var contenido: (PromotorEvento) -> Contenido
 
     /// Teléfono acostado: poca altura. El título se junta con el selector de evento en un solo renglón (PR-11).
@@ -132,9 +143,10 @@ struct PromotorMarcoEventos<Contenido: View>: View {
             if !tituloEnLinea {
                 EncabezadoPantalla(titulo: titulo, tamano: 30)
                     .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                    // Con el teléfono acostado el título no se pega al borde de arriba (PR3-03).
+                    .padding(.top, claseVertical == .compact ? 16 : 8)
                     .padding(.bottom, 8)
-                    .columnaCentrada(maximo: PromotorMedidas.anchoMaximo)
+                    .columnaCentrada(maximo: columnaMax)
             }
             cuerpo
         }
@@ -203,6 +215,7 @@ struct PromotorMarcoEventos<Contenido: View>: View {
                 evento: actual,
                 posicion: PromotorSelectorTexto.texto(actualId: actual.id, lista: lista, ahora: Date()),
                 titulo: tituloEnLinea ? titulo : nil,
+                columnaMax: columnaMax,
                 puedeCambiar: lista.count > 1
             ) {
                 eligiendo = true

@@ -20,6 +20,21 @@ struct VeredictoPuertaView: View {
     let veredicto: VeredictoPuerta
     let alCerrar: () -> Void
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
+    @Environment(\.accessibilityVoiceOverEnabled) var voiceOverActivo
+    @Environment(\.accessibilityReduceMotion) var reducirMovimiento
+
+    /// Cuánto tarda en cerrarse solo: un PASE sí; rechazo y aviso esperan el toque. Con VoiceOver o «reducir movimiento»
+    /// ninguno se cierra solo (PU3-05).
+    private var segundosParaCerrar: Double? {
+        #if DEBUG
+        // Solo en la versión de pruebas: `-BT_VEREDICTO_FIJO 1` deja el veredicto en pantalla hasta que se toca, para que la
+        // captura del capataz alcance a verlo.
+        if UserDefaults.standard.bool(forKey: "BT_VEREDICTO_FIJO") { return nil }
+        #endif
+        return CierreDeVeredicto.segundos(
+            base: veredicto.segundosVisible, voiceOverActivo: voiceOverActivo, reducirMovimiento: reducirMovimiento
+        )
+    }
 
     private var color: Color {
         switch veredicto.tono {
@@ -96,11 +111,12 @@ struct VeredictoPuertaView: View {
                     }
                     contenido(medidas: medidas, conIcono: altoHoja >= 380)
                     Spacer().frame(height: medidas.compacta ? 8 : 14)
-                    // Se cierra con un toque en cualquier parte; el pase limpio además se cierra solo.
-                    Text("Toca para cerrar")
+                    // Se cierra con un toque en cualquier parte; el pase además se cierra solo y lo dice.
+                    Text(CierreDeVeredicto.pista(cierraSolo: segundosParaCerrar != nil))
                         .font(Tipografia.texto(.subtitulo, .semibold))
                         .foregroundStyle(Color.white.opacity(0.92))
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: medidas.anchoTexto)
                 Spacer(minLength: 0)
@@ -125,12 +141,7 @@ struct VeredictoPuertaView: View {
         .onTapGesture { alCerrar() }
         .letraAcotada()
         .task(id: veredicto.id) {
-            guard let segundos = veredicto.segundosVisible else { return }
-            #if DEBUG
-            // Solo en la versión de pruebas: `-BT_VEREDICTO_FIJO 1` deja el veredicto en pantalla hasta que se toca, para
-            // que la captura del capataz alcance a verlo (un pase limpio se cierra solo a los 1.5 s).
-            if UserDefaults.standard.bool(forKey: "BT_VEREDICTO_FIJO") { return }
-            #endif
+            guard let segundos = segundosParaCerrar else { return }
             try? await Task.sleep(nanoseconds: UInt64(segundos * 1_000_000_000))
             if !Task.isCancelled { alCerrar() }
         }
@@ -411,7 +422,7 @@ private struct ContenidoPasePuerta: View {
             // Sin señal: qué se hizo y qué sigue, con palabras de la puerta (sin «firma del QR»).
             if let explicacion = presentacion.explicacion {
                 CajaDeVeredicto {
-                    Text(explicacion)
+                    Text(PuertaFormatos.unificarHoras(explicacion))
                         .font(letra(max(m.detalle * 0.85, 17), .semibold))
                         .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)
@@ -434,13 +445,13 @@ private struct ContenidoRechazoPuerta: View {
     var body: some View {
         VStack(spacing: 0) {
             CabezaDeVeredicto(icono: "xmark.octagon.fill", palabra: rechazo.titulo, puntos: m.palabra, conIcono: conIcono)
-            Text(rechazo.detalle)
+            Text(PuertaFormatos.unificarHoras(rechazo.detalle))
                 .font(letra(m.titular * 0.9, .bold))
                 .foregroundStyle(Color.white)
                 .multilineTextAlignment(.center)
                 .padding(.top, 10)
             if let consejo = rechazo.consejo {
-                Text(consejo)
+                Text(PuertaFormatos.unificarHoras(consejo))
                     .font(letra(max(m.detalle * 0.85, 17)))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)
@@ -489,7 +500,7 @@ private struct ContenidoAvisoPuerta: View {
                     .multilineTextAlignment(.center)
             }
             .padding(.top, 12)
-            Text(aviso.detalle)
+            Text(PuertaFormatos.unificarHoras(aviso.detalle))
                 .font(letra(m.detalle * 0.95, .semibold))
                 .foregroundStyle(Color.white)
                 .multilineTextAlignment(.center)

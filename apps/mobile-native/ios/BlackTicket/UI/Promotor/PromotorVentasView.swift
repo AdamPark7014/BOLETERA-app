@@ -732,7 +732,7 @@ struct PromotorCompartirVentas: View {
                 .buttonStyle(EstiloPresionado())
             }
             BotonBT(
-                titulo: archivo == nil ? "Preparar ventas (CSV)" : "Preparar de nuevo (CSV)",
+                titulo: PromotorArchivoTexto.titulo(hayArchivo: archivo != nil),
                 estilo: .secundario,
                 icono: "tablecells",
                 cargando: preparando,

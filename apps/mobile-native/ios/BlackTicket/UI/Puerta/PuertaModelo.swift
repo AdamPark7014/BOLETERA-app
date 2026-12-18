@@ -82,6 +82,16 @@ final class PuertaModelo {
     @ObservationIgnored private var antirrebote = AntirrebotePuerta()
     @ObservationIgnored private var contadorVeredictos = 0
     @ObservationIgnored private var contadorBusquedas = 0
+    /// Lo que hay en la cola de escaneos sin enviar, separado en entradas y salidas: el «dentro» del encabezado suma las
+    /// unas y resta las otras (PU3-01). Solo se cambia con `fijarCola`.
+    @ObservationIgnored private var colaPorModo = ConteoDeCola.vacio
+    /// Sube con cada pase de este teléfono, cada cambio de la cola y cada vuelta de sincronía: una lectura del servidor
+    /// que salió antes de eso y llega después ya no cuenta.
+    @ObservationIgnored private var generacionDeConteo = 0
+    /// La cola del disco ya se leyó: antes de eso no se sabe cuánto falta por enviar.
+    @ObservationIgnored private var colaLeida = false
+    /// Solo la versión de pruebas lo mueve (los pases de `demo:`, que nunca llegan al servidor); en tienda siempre es 0.
+    @ObservationIgnored private var ajusteDeDemo = 0
     #if DEBUG
     /// Solo para `demo:sinred`: los códigos que ya «entraron» sin señal en esta sesión de demostración.
     @ObservationIgnored private var demoSinRedEscaneados: Set<String> = []
@@ -96,7 +106,14 @@ final class PuertaModelo {
     @ObservationIgnored private var cierreDeSesion: Task<Void, Never>?
 
     /// El aviso callado de la banda: la lista bajó sin claves de firma y esto dice por qué. `nil` = nada que decir.
-    var avisoClaves: String? { lista.avisoDeClaves }
+    /// Solo si de verdad faltan claves por descargar: el día de la función el aviso no sale (PU3-09).
+    var avisoClaves: String? {
+        FranjaDeClaves.texto(
+            motivo: lista.meta?.sinClavesMotivo,
+            inicioMs: PuertaSinRed.milisDeIso(funcionActual?.inicio),
+            ahoraMs: PuertaSinRed.ahoraMs()
+        )
+    }
 
     /// El chip de señal del encabezado («Sin señal · 3 por enviar»); `nil` = nada que decir. Un solo origen para el
     /// encabezado, la banda, En vivo y el Perfil.
@@ -240,7 +257,9 @@ final class PuertaModelo {
         trabajoDeLista = nil
         motor = nil
         lista = .sinDescargar
-        pendientes = 0
+        fijarCola(.vacio)
+        colaLeida = false
+        ajusteDeDemo = 0
         conflictos = []
         sincronizando = false
         if let anterior = previa, anterior != id {
@@ -331,8 +350,27 @@ final class PuertaModelo {
             return nil
         }
         guard let resultado = motor.validar(texto, modo: modo, ahoraMs: PuertaSinRed.ahoraMs()) else { return nil }
-        if resultado.escaneo != nil { pendientes += 1 }
+        if let escaneo = resultado.escaneo { encolado(escaneo) }
         return resultado
+    }
+
+    /// Un pase hecho sin señal entró a la cola: cuenta como entrada o salida pendiente de enviar.
+    private func encolado(_ escaneo: EscaneoLocal) {
+        var conteo = colaPorModo
+        if escaneo.modo == .salida {
+            conteo.salidas += 1
+        } else {
+            conteo.entradas += 1
+        }
+        fijarCola(conteo)
+    }
+
+    /// Fija lo que hay en la cola (total y por modo) y avisa a las lecturas del servidor que van en camino que ya no
+    /// están al día. Es el único lugar que cambia `pendientes`.
+    private func fijarCola(_ conteo: ConteoDeCola) {
+        if conteo != colaPorModo { generacionDeConteo += 1 }
+        colaPorModo = conteo
+        pendientes = conteo.total
     }
 
     /// Enseña el veredicto, ajusta el aforo y las cifras, lo anota en el historial y suena y vibra distinto.
@@ -374,8 +412,8 @@ final class PuertaModelo {
     }
 
     private func ajustarDentro(_ accion: AccionPuerta) {
-        let ajuste = accion == .salida ? -1 : 1
-        dentro = ReglasPuerta.aforoDentro(servidor: dentro, recordado: nil, ajusteLocal: ajuste)
+        dentro = ContadorDentro.tras(pase: accion, actual: dentro)
+        generacionDeConteo += 1
     }
 
     /// Un sonido y una vibración distintos por resultado: se reconocen sin mirar la pantalla. Respetan los
@@ -450,6 +488,9 @@ final class PuertaModelo {
         default:
             return false
         }
+        // Un pase de demostración nunca llega al servidor: se recuerda aparte para que el «dentro» de las capturas no
+        // vuelva atrás con la primera lectura (PU3-01).
+        if case .pase(let accion, _) = resultado { ajusteDeDemo += accion == .salida ? -1 : 1 }
         mostrar(resultado, validadoEnTelefono: enTelefono, listaMs: listaMs)
         return true
     }
@@ -460,6 +501,7 @@ final class PuertaModelo {
     func refrescarEnVivo() async {
         guard let puertaApi = puertaApi, let evento = eventoId else { return }
         if enVivo.valor == nil { enVivo = .cargando }
+        let alPedir = MomentoDeLectura(generacion: generacionDeConteo, sincronizando: sincronizando)
         do {
             let datos = try await puertaApi.enVivo(eventId: evento)
             guard evento == eventoId else { return }
@@ -467,7 +509,18 @@ final class PuertaModelo {
             avisoEnVivo = nil
             // PU-07: una sola fuente. «Dentro» = entraron − salieron del mismo payload que pinta En vivo, no el
             // `insideNow` aparte del servidor (que podía contradecir las cifras de la misma pantalla).
-            dentro = datos.dentroCoherente
+            // PU3-01: lo que este teléfono ya dejó pasar y aún no llega al servidor se suma encima, y una lectura que
+            // salió antes de un pase o de un envío no mueve el número (ver `ContadorDentro`).
+            let alLlegar = MomentoDeLectura(generacion: generacionDeConteo, sincronizando: sincronizando)
+            let desfasada = ContadorDentro.esDesfasada(alPedir: alPedir, alLlegar: alLlegar, colaLeida: colaLeida)
+            dentro = ContadorDentro.aplicar(
+                servidor: datos.dentroCoherente,
+                previo: dentro,
+                pendientesEntrada: colaPorModo.entradas,
+                pendientesSalida: colaPorModo.salidas,
+                desfasada: desfasada,
+                ajusteDeDemo: ajusteDeDemo
+            )
             guardarCifras()
         } catch {
             if esCancelacion(error) { return }
@@ -492,7 +545,8 @@ final class PuertaModelo {
             let disco = await nuevo.cargarDeDisco()
             guard self.motor === nuevo else { return }
             if let m = disco.meta { self.lista = .lista(m) }
-            self.pendientes = disco.pendientes
+            self.fijarCola(disco.conteo)
+            self.colaLeida = true
             self.conflictos = disco.conflictos
             self.vigilarVencimiento(nuevo)
             if self.hayRed { await self.sincronizarCola(nuevo) }
@@ -612,7 +666,7 @@ final class PuertaModelo {
     private func sincronizarCola(_ delMotor: MotorSinRedPuerta) async {
         guard let puertaApi = puertaApi, motor === delMotor, !sincronizando else { return }
         if delMotor.pendientes() == 0 {
-            pendientes = 0
+            fijarCola(.vacio)
             return
         }
         sincronizando = true
@@ -621,7 +675,7 @@ final class PuertaModelo {
         }
         sincronizando = false
         guard motor === delMotor else { return }
-        pendientes = resumenSync.pendientes
+        fijarCola(delMotor.conteoDeCola())
         if !resumenSync.conflictos.isEmpty { conflictos = delMotor.conflictos() }
     }
 
@@ -667,7 +721,7 @@ final class PuertaModelo {
             }.value
         }
         guard motor === delMotor else { return }
-        pendientes = delMotor.pendientes()
+        fijarCola(delMotor.conteoDeCola())
     }
 
     /// La app vuelve a primer plano (o la pantalla aparece): borra lo vencido y, si la lista bajó sin claves porque aún
@@ -796,7 +850,7 @@ final class PuertaModelo {
             self.motor?.olvidarLista()
             self.motor = nil
             self.lista = .sinDescargar
-            self.pendientes = 0
+            self.fijarCola(.vacio)
             self.conflictos = []
             self.sincronizando = false
             // Una descarga o un envío a medias termina de cancelarse antes de tocar los archivos.

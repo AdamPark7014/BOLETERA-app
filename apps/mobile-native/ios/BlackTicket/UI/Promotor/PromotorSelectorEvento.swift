@@ -11,6 +11,8 @@ struct PromotorSelectorEvento: View {
     var posicion: String? = nil
     /// Con el teléfono acostado el título de la pantalla («VENTAS») va aquí, en el mismo renglón, y no encima (PR-11).
     var titulo: String? = nil
+    /// Ancho de la columna centrada (el mismo del título y del contenido de la pantalla que lo muestra).
+    var columnaMax: CGFloat = PromotorMedidas.anchoMaximo
     let puedeCambiar: Bool
     let accion: () -> Void
 
@@ -30,7 +32,8 @@ struct PromotorSelectorEvento: View {
             }
             PromotorSeparador()
         }
-        .background(piel.superficie)
+        // El fondo llega a las áreas seguras de los lados: con el teléfono acostado no queda una costura (PR3-03).
+        .background(piel.superficie.ignoresSafeArea(edges: .horizontal))
     }
 
     private var contenido: some View {
@@ -43,6 +46,13 @@ struct PromotorSelectorEvento: View {
                         etiquetaEstado
                         Spacer(minLength: 0)
                         flecha
+                    }
+                    // La pista no se pierde con letra grande: va apilada, en su propio renglón (PR3-05).
+                    if let pista = PromotorEncabezadoTexto.pistaApilada(puedeCambiar: puedeCambiar, letraGrande: letraGrande) {
+                        Text(pista)
+                            .font(Tipo.secundario)
+                            .foregroundStyle(piel.tintaSuave)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             } else {
@@ -66,7 +76,7 @@ struct PromotorSelectorEvento: View {
         .frame(minHeight: titulo == nil ? 64 : 52)
         .contentShape(Rectangle())
         // Centrado con el resto del contenido; el fondo y el separador siguen de lado a lado.
-        .columnaCentrada(maximo: PromotorMedidas.anchoMaximo, alineacion: .center)
+        .columnaCentrada(maximo: columnaMax, alineacion: .center)
     }
 
     private var textos: some View {

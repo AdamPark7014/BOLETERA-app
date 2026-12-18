@@ -305,6 +305,8 @@ struct HojaAdmisionPuertaView: View {
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
     @State var nombre: String
     @State var identificacionVista = false
+    /// Alto del contenido y del pie, medido: la hoja del teléfono se ajusta a él (PU3-03).
+    @State private var altoMedido: CGFloat = 520
 
     init(modelo: PuertaModelo, boleto: PuertaBoletoBuscado) {
         self.modelo = modelo
@@ -329,31 +331,71 @@ struct HojaAdmisionPuertaView: View {
         )
     }
 
+    /// El cuerpo se desplaza y el pie (Dejar pasar / Cancelar) queda fijo debajo, SIEMPRE a la vista: el cuerpo reserva
+    /// el alto del pie porque no están encimados, sino uno sobre otro (PU3-03). En iPad la hoja tiene alto fijo del
+    /// sistema: lo que no cabe se desplaza y «Cancelar» sigue ahí. En el teléfono la hoja mide su contenido (con `.large`
+    /// por si la letra es enorme): «ya entró» no deja medio teléfono vacío.
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                encabezado
-                datos
-                avisos
-                if boleto.puedeConfirmar {
-                    confirmacion
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    encabezado
+                    datos
+                    avisos
+                    if boleto.puedeConfirmar {
+                        confirmacion
+                    }
                 }
-                BotonSecundario(titulo: "Cancelar", alto: 52) {
-                    modelo.cancelarAdmision()
-                }
-                .disabled(modelo.admitiendo)
-                .accessibilityIdentifier("puerta.admision.cancelar")
+                .padding(.horizontal, 20)
+                .padding(.top, 20)
+                .padding(.bottom, Esp.m)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+                .background(medidorDeAlto)
             }
-            .padding(20)
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            pie
         }
-        .scrollDismissesKeyboard(.interactively)
+        .onPreferenceChange(AltoDeHojaAdmisionClave.self) { (alto: CGFloat) in
+            if alto > 0 { altoMedido = alto }
+        }
         .background(piel.fondo.ignoresSafeArea())
         .accessibilityIdentifier("puerta.admision.hoja")
-        .presentationDetents([.large])
+        .presentationDetents([.height(min(max(altoMedido + 28, 300), 720)), .large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(modelo.admitiendo)
+    }
+
+    /// Mide el alto de lo que lo lleva de fondo y lo suma al de los demás (`AltoDeHojaAdmisionClave`).
+    private var medidorDeAlto: some View {
+        GeometryReader { (geo: GeometryProxy) in
+            Color.clear.preference(key: AltoDeHojaAdmisionClave.self, value: geo.size.height)
+        }
+    }
+
+    /// Lo que no se desplaza: la acción principal y «Cancelar».
+    private var pie: some View {
+        VStack(spacing: Esp.s) {
+            if boleto.puedeConfirmar {
+                botonAdmision
+            }
+            BotonSecundario(titulo: "Cancelar", alto: 52) {
+                modelo.cancelarAdmision()
+            }
+            .disabled(modelo.admitiendo)
+            .accessibilityIdentifier("puerta.admision.cancelar")
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, Esp.m - 4)
+        .padding(.bottom, Esp.m)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .background(piel.fondo.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) {
+            Rectangle().fill(piel.borde).frame(height: 1)
+        }
+        .background(medidorDeAlto)
     }
 
     // MARK: Partes
@@ -378,7 +420,7 @@ struct HojaAdmisionPuertaView: View {
         VStack(alignment: .leading, spacing: 8) {
             filaDato("Lugar", boleto.lugar)
             if let tipo = boleto.tipo { filaDato("Tipo", tipo) }
-            if let correo = boleto.correo { filaDato("Correo", correo) }
+            if let correo = boleto.correo { filaDato("Correo", correo, esCorreo: true) }
             if let funcion = modelo.funcionActual { filaDato("Función", funcion.titulo) }
             filaDato("Modo", modelo.modo.etiqueta)
         }
@@ -386,16 +428,13 @@ struct HojaAdmisionPuertaView: View {
     }
 
     /// Etiqueta y valor: en un renglón con letra normal; apilados con letra grande (nada se parte ni se corta).
-    @ViewBuilder private func filaDato(_ titulo: String, _ valor: String) -> some View {
+    @ViewBuilder private func filaDato(_ titulo: String, _ valor: String, esCorreo: Bool = false) -> some View {
         if Adaptable.esLetraGrande(tamanoDeLetra) {
             VStack(alignment: .leading, spacing: Esp.mini) {
                 Text(titulo)
                     .font(Tipografia.texto(14, .semibold))
                     .foregroundStyle(piel.tintaSuave)
-                Text(valor)
-                    .font(Tipografia.texto(16))
-                    .foregroundStyle(piel.tinta)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                valorDeDato(valor, esCorreo: esCorreo)
             }
             .accessibilityElement(children: .combine)
         } else {
@@ -404,12 +443,32 @@ struct HojaAdmisionPuertaView: View {
                     .font(Tipografia.texto(14, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                     .frame(width: 70, alignment: .leading)
-                Text(valor)
-                    .font(Tipografia.texto(16))
-                    .foregroundStyle(piel.tinta)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                valorDeDato(valor, esCorreo: esCorreo)
             }
             .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// El valor de un dato. Un correo que no cabe en un renglón se parte en la «@» («ana.lopez» / «@correo.com»), nunca a
+    /// media palabra (PU3-10).
+    @ViewBuilder private func valorDeDato(_ valor: String, esCorreo: Bool) -> some View {
+        if esCorreo, let partes = PuertaFormatos.partirCorreo(valor) {
+            ViewThatFits(in: .horizontal) {
+                Text(valor)
+                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(partes.local).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(partes.dominio).lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            .font(Tipografia.texto(16))
+            .foregroundStyle(piel.tinta)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Text(valor)
+                .font(Tipografia.texto(16))
+                .foregroundStyle(piel.tinta)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -442,10 +501,10 @@ struct HojaAdmisionPuertaView: View {
         }
     }
 
-    private var confirmacion: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if puedePasar {
-                Text("Pide su identificación. El nombre ya está puesto: corrígelo solo si su identificación lo escribe distinto.")
+    @ViewBuilder private var confirmacion: some View {
+        if puedePasar {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Compara el nombre con su identificación y corrígelo solo si ahí aparece distinto.")
                     .font(Tipografia.texto(15))
                     .foregroundStyle(piel.tintaSuave)
                 CampoBT(
@@ -457,10 +516,8 @@ struct HojaAdmisionPuertaView: View {
                     tamano: 19
                 )
                 .accessibilityIdentifier("puerta.admision.nombre")
-                CasillaBT(marcada: $identificacionVista, "Vi su identificación")
-                    .accessibilityIdentifier("puerta.admision.identificacion")
+                FilaIdentificacionPuerta(marcada: $identificacionVista)
             }
-            botonAdmision
         }
     }
 
@@ -517,5 +574,49 @@ struct HojaAdmisionPuertaView: View {
     private func enviar() {
         let escrito = nombre
         Task { await modelo.admitir(nombre: escrito) }
+    }
+}
+
+// MARK: Piezas de la hoja
+
+/// Suma los altos que las partes de la hoja (cuerpo y pie) reportan: es lo que mide el contenido completo.
+private struct AltoDeHojaAdmisionClave: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
+}
+
+/// «Vi su identificación»: TODA la fila responde al toque (no solo el cuadrito), con alto táctil de 48 y la letra del
+/// cuerpo (PU3-10). `CasillaBT` solo respondía en el cuadro.
+@MainActor
+private struct FilaIdentificacionPuerta: View {
+    @Binding var marcada: Bool
+    @Environment(\.piel) var piel
+
+    var body: some View {
+        Button {
+            marcada.toggle()
+            Haptica.toque(.light)
+        } label: {
+            HStack(spacing: Esp.m) {
+                Image(systemName: marcada ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 28))
+                    .foregroundStyle(marcada ? ColoresPuerta.escanear : piel.tintaSuave)
+                    .accessibilityHidden(true)
+                Text("Vi su identificación")
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(piel.tinta)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: Alto.toque)
+            .padding(.horizontal, Esp.m - 4)
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.campo, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Vi su identificación")
+        .accessibilityValue(marcada ? "Marcada" : "Sin marcar")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("puerta.admision.identificacion")
     }
 }

@@ -7,6 +7,7 @@ import SwiftUI
 struct PromotorEntradasView: View {
     @Environment(\.piel) private var piel
     @Environment(\.api) private var api
+    @Environment(\.verticalSizeClass) private var claseVertical
 
     let evento: PromotorEvento
     let eventos: PromotorEventosModelo
@@ -14,6 +15,8 @@ struct PromotorEntradasView: View {
 
     /// Ancho de la zona de contenido: hasta que se mide se supone un teléfono de pie (una columna).
     @State private var ancho: CGFloat = 390
+
+    private var telefonoApaisado: Bool { claseVertical == .compact }
 
     var body: some View {
         ScrollView {
@@ -29,7 +32,7 @@ struct PromotorEntradasView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 24)
-            .columnaCentrada(maximo: PromotorMedidas.anchoMaximo)
+            .columnaCentrada(maximo: PromotorMedidas.columnaDeEntradas(telefonoApaisado: telefonoApaisado))
         }
         .background(piel.fondo)
         .background(
@@ -57,7 +60,7 @@ struct PromotorEntradasView: View {
                 PromotorEntradasContenido(
                     totales: datos.totales,
                     puerta: datos.puerta,
-                    dosColumnas: PromotorMedidas.usaDosColumnas(ancho: ancho))
+                    dosColumnas: PromotorMedidas.entradasEnDosColumnas(ancho: ancho, telefonoApaisado: telefonoApaisado))
             }
         }
     }
