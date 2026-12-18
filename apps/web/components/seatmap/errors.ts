@@ -65,7 +65,9 @@ export function describeInventoryError(status: number, body?: unknown): Inventor
   const raw = messageOf(body);
   const lower = raw.toLowerCase();
 
-  if (status === 400 && lower.includes('sessionid')) {
+  // El pase de invitado dura 12 h: si la pestaña o el navegador lo guardan más tiempo, el API contesta
+  // «Sesión de invitado expirada» o «no válida». Se pide otro y se reintenta sin molestar al comprador.
+  if (status === 400 && (lower.includes('sessionid') || lower.includes('sesión de invitado'))) {
     return {
       kind: 'session',
       // No se enseña: se regenera la sesión y se reintenta una vez.
