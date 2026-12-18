@@ -123,12 +123,13 @@ export const PlanImportPanel = memo(function PlanImportPanel({
             onChange={(event) => setCapacity(event.target.value)}
           />
         </Field>
-        <Field label="Notas (opcional)">
+        <Field label="Indicaciones (opcional; la IA las respeta al pie de la letra)">
           <textarea
             className={panelStyles.input}
-            rows={2}
+            rows={3}
+            maxLength={1500}
             value={notes}
-            placeholder="Ej. el balcón es segundo piso; la pista es de pie"
+            placeholder="Ej. 12 zonas; el balcón es segundo piso; la pista es de pie; VIP tiene 300 lugares"
             disabled={loading}
             onChange={(event) => setNotes(event.target.value)}
           />

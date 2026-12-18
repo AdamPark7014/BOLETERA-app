@@ -599,13 +599,33 @@ export type Venue3DView = 'libre' | 'arriba' | 'lado' | 'asiento';
 type Point3 = { x: number; y: number; z: number };
 type CameraShot = { key: string; eye: Point3; lookAt: Point3; fov: number };
 
+/**
+ * Campo de visión de la vista desde el asiento: el ojo humano «enfoca» el escenario, así que se encuadra el
+ * escenario con un poco de su entorno (≈2.2 veces su ancho) en vez de un gran angular fijo de 55°, que en un
+ * recinto grande hacía que todo se viera lejísimos. Cerca del escenario se abre; al fondo, se cierra (≥ 24°).
+ */
+export function seatViewFov(
+  seat: Point3 | undefined,
+  stage: { x: number; z: number; width: number } | undefined,
+  aspect = 1.6
+): number {
+  if (!seat || !stage || !(stage.width > 0)) return 50;
+  const dist = Math.hypot(seat.x - stage.x, seat.z - stage.z);
+  if (!(dist > 0)) return 55;
+  const visible = stage.width * 2.2;
+  const vertical = 2 * Math.atan(visible / (2 * dist * Math.max(1, aspect)));
+  const deg = (vertical * 180) / Math.PI;
+  return Math.round(Math.min(55, Math.max(24, deg)));
+}
+
 /** `eye` va 1.2 abajo porque SeatViewCamera sube el ojo esa altura sobre la base del asiento. */
 function shotFor(
   view: Venue3DView,
   stageZ: number,
   seat?: Point3,
   stageLook?: Point3,
-  b?: VenueBounds
+  b?: VenueBounds,
+  seatFov = 55
 ): CameraShot | null {
   const focusZ = stageZ * 0.28;
   if (view === 'arriba' && b) {
@@ -649,7 +669,7 @@ function shotFor(
       eye: seat,
       // A la altura de quien está en el escenario, no al piso.
       lookAt: stageLook ?? { x: 0, y: 1.5, z: stageZ },
-      fov: 55,
+      fov: seatFov,
     };
   }
   return null;
@@ -677,6 +697,7 @@ function Scene({
   autoOrbit,
   onUserInteract,
   cameraShot,
+  firstPersonFov,
   seatSize,
   quality,
   animate,
@@ -752,6 +773,8 @@ function Scene({
   onUserInteract: () => void;
   /** Cámara fija desde arriba, de lado o desde el asiento; sin ella, órbita libre. */
   cameraShot?: CameraShot | null;
+  /** Campo de visión de la vista desde el asiento (ver `seatViewFov`). */
+  firstPersonFov?: number;
 }) {
   // Ambiente de concierto (teléfonos encendidos) solo con escenario y sin capas de datos encima.
   const concertMood = stageKind !== 'field' && !heatBySeat && !occupancyMode;
@@ -867,6 +890,7 @@ function Scene({
           key={`seat-${selectedSeat.x}-${selectedSeat.y}-${selectedSeat.z}`}
           target={selectedSeat}
           lookAt={seatLookAt}
+          fov={firstPersonFov}
           look="first"
           turnToken={turnToken}
           onUserInteract={onUserInteract}
@@ -1246,7 +1270,20 @@ export function Venue3DViewer({
     [laidOutAll, stagePose, stageZ]
   );
   const cameraShot =
-    mode === 'orbit' ? shotFor(activeView, stageZ, mySeat, seatLookAt, bounds) : null;
+    mode === 'orbit'
+      ? shotFor(
+          activeView,
+          stageZ,
+          mySeat,
+          seatLookAt,
+          bounds,
+          seatViewFov(mySeat, stagePose ?? { x: 0, z: stageZ, width: 6 })
+        )
+      : null;
+  const firstPersonFov = seatViewFov(
+    selectedSeat ?? mySeat,
+    stagePose ?? { x: 0, z: stageZ, width: 6 }
+  );
 
   return (
     <div
@@ -1457,6 +1494,7 @@ export function Venue3DViewer({
             autoOrbit={autoOrbit && selectedIds.length === 0}
             onUserInteract={() => setAutoOrbit(false)}
             cameraShot={cameraShot}
+            firstPersonFov={firstPersonFov}
             seatSize={seatSize}
             quality={quality}
             animate={animate}
@@ -1523,10 +1561,10 @@ export function Venue3DViewer({
                 pickedSeats.length > 1 &&
                 pickedSeats.some((s) => s.id === trailSeats[trailSeats.length - 1]!.id)
               ) && (
-              <button type="button" className={styles.levelBtn} onClick={goBackSeat}>
-                ← {trailSeats[trailSeats.length - 1]!.label || 'Asiento anterior'}
-              </button>
-            )}
+                <button type="button" className={styles.levelBtn} onClick={goBackSeat}>
+                  ← {trailSeats[trailSeats.length - 1]!.label || 'Asiento anterior'}
+                </button>
+              )}
             {pickedSeats.length > 1 &&
               pickedSeats.map((s) => (
                 <button

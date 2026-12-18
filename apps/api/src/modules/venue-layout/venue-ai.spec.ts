@@ -1,5 +1,5 @@
 import { suggestTemplateFromPrompt } from '@boletera/venue-engine';
-import { sanitizeBrief, VenueAiInterpreter } from './venue-ai';
+import { sanitizeBrief, shrinkPlanImage, VenueAiInterpreter } from './venue-ai';
 
 describe('sanitizeBrief', () => {
   it('acota aforo y zonas y limpia nombres', () => {
@@ -46,5 +46,22 @@ describe('VenueAiInterpreter', () => {
     delete process.env.ANTHROPIC_API_KEY;
     await expect(new VenueAiInterpreter().interpret('Arena 400 asientos')).resolves.toBeNull();
     if (prev !== undefined) process.env.ANTHROPIC_API_KEY = prev;
+  });
+});
+
+describe('shrinkPlanImage', () => {
+  it('reduce un plano enorme a 1,568 px de lado largo y deja pasar un PDF', async () => {
+    const sharp = (await import('sharp')).default;
+    const big = await sharp({
+      create: { width: 4000, height: 2500, channels: 3, background: { r: 240, g: 240, b: 240 } },
+    })
+      .png()
+      .toBuffer();
+    const out = await shrinkPlanImage({ mediaType: 'image/png', data: big.toString('base64') });
+    const meta = await sharp(Buffer.from(out.data, 'base64')).metadata();
+    expect(Math.max(meta.width ?? 0, meta.height ?? 0)).toBe(1568);
+    expect(out.mediaType).toBe('image/png');
+    const pdf = { mediaType: 'application/pdf' as const, data: 'JVBERi0x' };
+    expect(await shrinkPlanImage(pdf)).toBe(pdf);
   });
 });

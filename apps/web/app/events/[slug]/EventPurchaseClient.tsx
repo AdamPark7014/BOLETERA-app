@@ -743,7 +743,7 @@ export function EventPurchaseClient({
         ? `${selected.length} ${selected.length === 1 ? 'boleto' : 'boletos'}`
         : null
       : focusedOffer
-        ? `${qty} ${qty === 1 ? 'boleto' : 'boletos'} · ${focusedOffer.name || focusedOffer.zone}`
+        ? `${qty} ${qty === 1 ? 'boleto' : 'boletos'} · ${focusedOffer.name || focusedOffer.zone} · ${formatTicketAmount(offerPrice(focusedOffer))} c/u`
         : null;
   const focusedRemaining = offers.find((o) => o.id === focusedOffer?.id)?.remainingQuantity;
   const tones = offerTones(orderedOffers);
@@ -823,6 +823,17 @@ export function EventPurchaseClient({
   return (
     <div id="compra" className={styles.buyBody}>
       <HoldStickyBar expiresAt={cartExpiresAt} warnSeconds={120} />
+      <ol className={styles.steps} aria-label="Pasos de la compra">
+        <li aria-current="step">
+          <b>1</b> Elige tus lugares
+        </li>
+        <li>
+          <b>2</b> Tus datos
+        </li>
+        <li>
+          <b>3</b> Paga y recibe tus boletos
+        </li>
+      </ol>
       <div className={styles.filters}>
         <div className={styles.filtersInner}>
           {hasSeatMap && !isGaOffer ? (
@@ -1198,9 +1209,18 @@ export function EventPurchaseClient({
                       />
                       <span className={styles.optionCopy}>
                         <strong>{nested && code ? `Sección ${code}` : plain}</strong>
-                        {out || few || parts.note ? (
+                        {out || few || parts.note || offer.remainingQuantity != null ? (
                           <span>
-                            {[out ? 'Agotada' : few ? 'Últimos lugares' : null, parts.note]
+                            {[
+                              out
+                                ? 'Agotada'
+                                : few
+                                  ? `Últimos ${offer.remainingQuantity} lugares`
+                                  : offer.remainingQuantity != null
+                                    ? `${offer.remainingQuantity.toLocaleString('es-MX')} libres`
+                                    : null,
+                              parts.note,
+                            ]
                               .filter(Boolean)
                               .join(' · ')}
                           </span>
@@ -1257,7 +1277,15 @@ export function EventPurchaseClient({
           </ul>
 
           <div className={styles.summary}>
-            {summary ? <p className={styles.summaryLine}>{summary}</p> : null}
+            {summary ? (
+              <p className={styles.summaryLine}>{summary}</p>
+            ) : (
+              <p className={styles.summaryHint}>
+                {buyMode === 'map'
+                  ? 'Toca tus asientos en el mapa. Puedes acercarte con la rueda o con dos dedos.'
+                  : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos, más cerca del escenario.'}
+              </p>
+            )}
             {seatChips.length ? (
               <div className={styles.seatChipsWrap}>
                 <ul className={styles.seatChips} aria-label="Asientos elegidos">
@@ -1350,6 +1378,11 @@ export function EventPurchaseClient({
             >
               {payLabel}
             </button>
+            <ul className={styles.trust} aria-label="Tu compra">
+              <li>Precio final, con cargos incluidos</li>
+              <li>Tus lugares quedan apartados mientras pagas</li>
+              <li>Boletos en tu correo y en «Mis boletos»</li>
+            </ul>
           </div>
         </aside>
       </div>

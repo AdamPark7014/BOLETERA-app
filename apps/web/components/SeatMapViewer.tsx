@@ -79,6 +79,19 @@ const ROW_LABEL_SEAT_PX = 11;
  * accesible, que es el «control equivalente» que admite el criterio.
  */
 const SELECT_SEAT_PX = 24;
+/**
+ * Con ratón (puntero fino) basta una butaca de 13 px para elegir sin error:
+ * el radio de toque sigue siendo de 12 px, así que el objetivo real es 24×24.
+ */
+const SELECT_SEAT_PX_FINE = 13;
+/**
+ * Tope de acercamiento: una butaca nunca pasa de ~30 px. Antes el tope era una
+ * escala fija (×4) y en recintos con unidades grandes las butacas salían como
+ * círculos de 45 px que tapaban la zona entera.
+ */
+const MAX_SEAT_PX = 30;
+/** Al tocar una zona se encuadra con butacas medianas, viendo la zona completa. */
+const SECTION_FIT_SEAT_PX = 20;
 /** Radio de toque en px CSS: 12 de radio = objetivo de 24×24. */
 const TOUCH_RADIUS_PX = 12;
 /**
@@ -703,10 +716,16 @@ export function SeatMapViewer({
   }, [fitBounds.width, fitBounds.height]);
 
   const maxScale = useMemo(() => {
-    // Siempre alcanzable el doble del umbral de selección, sea cual sea la
-    // escala de las unidades del mapa.
-    return Math.max(4, (SELECT_SEAT_PX * 2) / (seatPitch * 0.86));
-  }, [seatPitch]);
+    // Tope por tamaño de butaca en pantalla, no por una escala fija: así el
+    // acercamiento máximo se ve igual en un teatro o en un estadio.
+    return Math.max(minScale * 1.5, MAX_SEAT_PX / (seatPitch * 0.86));
+  }, [seatPitch, minScale]);
+
+  /** Umbral de selección según el puntero: ratón preciso o dedo. */
+  const selectSeatPx = useMemo(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return SELECT_SEAT_PX;
+    return window.matchMedia('(pointer: fine)').matches ? SELECT_SEAT_PX_FINE : SELECT_SEAT_PX;
+  }, []);
 
   /**
    * Los handlers necesitan `gestures` y `gestures` necesita los handlers.
@@ -756,10 +775,26 @@ export function SeatMapViewer({
       }
       autoFitRef.current = false;
       const sec = map.sections.find((s) => s.id === id);
-      if (sec) gestures.fitRect(sectionBounds(sec, 28), 28, true);
+      if (!sec) return;
+      const rect = sectionBounds(sec, 28);
+      // Encuadra la zona sin pasar del tamaño cómodo de butaca: una zona chica
+      // ya no se convierte en una pared de círculos gigantes.
+      const el = gestures.containerRef.current;
+      const comfy = SECTION_FIT_SEAT_PX / (seatPitch * 0.86);
+      if (el && rect.width > 0 && rect.height > 0) {
+        const fitScale = Math.min(
+          (el.clientWidth - 56) / rect.width,
+          (el.clientHeight - 56) / rect.height
+        );
+        if (fitScale > comfy) {
+          gestures.centerOn(rect.minX + rect.width / 2, rect.minY + rect.height / 2, comfy, true);
+          return;
+        }
+      }
+      gestures.fitRect(rect, 28, true);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fitBounds, map.sections, gestures]
+    [fitBounds, map.sections, gestures, seatPitch]
   );
 
   const tryToggle = useCallback(
@@ -812,7 +847,7 @@ export function SeatMapViewer({
         return;
       }
 
-      if (seatPx >= SELECT_SEAT_PX) {
+      if (seatPx >= selectSeatPx) {
         // Radio de toque mayor que el radio dibujado: el objetivo real son
         // 24×24 px aunque la butaca se pinte más pequeña.
         const radius = Math.max(seatPx / 2, TOUCH_RADIUS_PX) / view.scale;
@@ -848,6 +883,7 @@ export function SeatMapViewer({
       selectSection,
       gestures,
       onPickGaZone,
+      selectSeatPx,
     ]
   );
 
@@ -906,7 +942,7 @@ export function SeatMapViewer({
     gestures.centerOn(
       seat.x,
       seat.y,
-      Math.max(gestures.viewRef.current.scale, maxScale * 0.6),
+      Math.max(gestures.viewRef.current.scale, maxScale * 0.75),
       true
     );
     setFocusedIndex(conflictIndexes[0]);
@@ -967,13 +1003,13 @@ export function SeatMapViewer({
       if (!seat) return;
       const targetScale = Math.max(
         gestures.viewRef.current.scale,
-        SELECT_SEAT_PX / (seatPitch * 0.86)
+        (selectSeatPx + 4) / (seatPitch * 0.86)
       );
       gestures.centerOn(seat.x, seat.y, Math.min(targetScale, maxScale), true);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [seats, seatPitch, maxScale]
+    [seats, seatPitch, maxScale, selectSeatPx]
   );
 
   // ---------------------------------------------------------------------------
