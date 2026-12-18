@@ -243,10 +243,29 @@ export function getChannelAnalytics(token: string, eventId: string) {
 }
 
 export function listVenues(token: string) {
-  return adminApi<{ id: string; name: string; slug: string; capacity: number }[]>(
-    '/admin/venues',
-    token
-  );
+  return adminApi<VenueOption[]>('/admin/venues', token);
+}
+
+export type VenueOption = {
+  id: string;
+  name: string;
+  capacity?: number;
+  city?: string | null;
+  layouts?: { _count?: { sections: number } }[];
+};
+
+/** Opciones para elegir recinto: ciudad y si ya trae plano, para reutilizarlo en el evento. */
+export function venueOptions(venues: VenueOption[]) {
+  return venues.map((venue) => ({
+    value: venue.id,
+    label: venue.name,
+    hint: [
+      venue.city === 'Sin ciudad' ? '' : venue.city,
+      venue.layouts?.some((layout) => layout._count?.sections) ? 'con plano' : 'sin plano',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  }));
 }
 
 export function suggestLayout(token: string, venueId: string, planDescription: string) {

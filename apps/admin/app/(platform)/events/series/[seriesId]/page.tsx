@@ -87,7 +87,7 @@ function SeriesDetailBody() {
   useEffect(() => {
     if (!token || !canWrite) return;
     listVenues(token)
-      .then((rows) => setVenues(rows.map(({ id, name }) => ({ id, name }))))
+      .then(setVenues)
       .catch(() => setVenues([]));
   }, [token, canWrite]);
 

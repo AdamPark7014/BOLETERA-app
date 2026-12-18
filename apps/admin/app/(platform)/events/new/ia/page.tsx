@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { ApiError } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
-import { listVenues } from '@/lib/platform-api';
+import { listVenues, venueOptions, type VenueOption } from '@/lib/platform-api';
 import {
   createEventFromDraft,
   draftEventWithAi,
@@ -70,7 +70,7 @@ function AiBody() {
   const canCreate = hasCapability(session.role, 'events.manage');
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const [venues, setVenues] = useState<{ id: string; name: string; capacity: number }[]>([]);
+  const [venues, setVenues] = useState<VenueOption[]>([]);
   const [text, setText] = useState('');
   const [poster, setPoster] = useState<{ name: string; preview: string; file: File } | null>(null);
   const [reading, setReading] = useState(false);
@@ -86,8 +86,7 @@ function AiBody() {
       .then((rows) =>
         setVenues(
           rows.map((v) => ({
-            id: v.id,
-            name: v.name,
+            ...v,
             capacity: Number((v as { totalCapacity?: number }).totalCapacity ?? v.capacity) || 0,
           }))
         )
@@ -179,7 +178,7 @@ function AiBody() {
 
   const venue = venues.find((v) => v.id === draft?.venueId);
   const totalCapacity = zones.reduce((sum, z) => sum + (Number(z.capacity) || 0), 0);
-  const overCapacity = Boolean(venue && venue.capacity > 0 && totalCapacity > venue.capacity);
+  const overCapacity = Boolean(venue?.capacity && totalCapacity > venue.capacity);
   const zoneErrors = zones.map((z) => {
     if (!z.name.trim()) return 'Ponle nombre a la zona.';
     if (!(Number(z.price) > 0)) return 'Falta el precio.';
@@ -202,7 +201,7 @@ function AiBody() {
     if (missing.length || overCapacity) {
       setError(
         overCapacity
-          ? `Las zonas suman ${totalCapacity.toLocaleString('es-MX')} lugares y el recinto tiene ${venue?.capacity.toLocaleString('es-MX')}.`
+          ? `Las zonas suman ${totalCapacity.toLocaleString('es-MX')} lugares y el recinto tiene ${venue?.capacity?.toLocaleString('es-MX')}.`
           : `Falta: ${missing.join(', ')}.`
       );
       return;
@@ -333,7 +332,7 @@ function AiBody() {
                 label="Recinto"
                 value={draft.venueId}
                 placeholder={draft.venueText ? `«${draft.venueText}»: elegir` : 'Elegir recinto'}
-                options={venues.map((v) => ({ value: v.id, label: v.name }))}
+                options={venueOptions(venues)}
                 onChange={(venueId) => set('venueId', venueId)}
               />
               {source('venue', true) ? (
@@ -433,7 +432,7 @@ function AiBody() {
                       label={`Recinto de la función ${index + 2}`}
                       value={d.venueId}
                       placeholder={d.venueText ? `«${d.venueText}»: elegir` : 'Elegir recinto'}
-                      options={venues.map((v) => ({ value: v.id, label: v.name }))}
+                      options={venueOptions(venues)}
                       onChange={(venueId) => setExtra(index, { venueId })}
                     />
                   </div>

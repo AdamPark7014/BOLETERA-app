@@ -13,6 +13,8 @@ import {
   createResidency,
   getVenueLayout,
   listVenues,
+  venueOptions,
+  type VenueOption,
 } from '@/lib/platform-api';
 import { AnonymousView, NoOrgView, useSession } from '../_shared/api-state';
 import { AdminFrame } from '../_ticket/AdminFrame';
@@ -117,7 +119,7 @@ function CreateBody() {
   const session = useSession();
   const token = session.token;
   const canCreate = hasCapability(session.role, 'events.manage');
-  const [venues, setVenues] = useState<{ id: string; name: string; capacity?: number }[]>([]);
+  const [venues, setVenues] = useState<VenueOption[]>([]);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [map, setMap] = useState<MapState>({ status: 'idle', seats: 0 });
   const [draftFound, setDraftFound] = useState<FormState | null>(null);
@@ -433,7 +435,7 @@ function CreateBody() {
                     label="Recinto"
                     value={form.venueId}
                     placeholder="Elegir recinto"
-                    options={venues.map((venue) => ({ value: venue.id, label: venue.name }))}
+                    options={venueOptions(venues)}
                     onChange={(venueId) => set('venueId', venueId)}
                   />
                 </div>

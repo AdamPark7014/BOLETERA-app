@@ -11,7 +11,13 @@ export type SavedPlanPreview = {
   puntos: [number, number, number][];
 };
 
-type SavedPlanMetadata = { plantilla?: boolean; aforo?: number; vista?: SavedPlanPreview } | null;
+type SavedPlanMetadata = {
+  plantilla?: boolean;
+  /** `true`: la versión vigente del recinto. `false`: una anterior, que solo conservan sus eventos. */
+  catalogo?: boolean;
+  aforo?: number;
+  vista?: SavedPlanPreview;
+} | null;
 
 /**
  * Planos predeterminados de la organización: `VenueLayout` inactivos con `metadata.plantilla`.
@@ -37,11 +43,12 @@ export class SavedPlansService {
       },
       orderBy: [{ venue: { name: 'asc' } }, { name: 'asc' }],
     });
-    return rows.map((row) => {
+    const vigentes = rows.filter((r) => (r.metadata as SavedPlanMetadata)?.catalogo !== false);
+    return vigentes.map((row) => {
       const meta = row.metadata as SavedPlanMetadata;
       return {
         id: row.id,
-        name: row.name,
+        name: meta?.catalogo ? row.venue.name : row.name,
         capacity: meta?.aforo ?? 0,
         preview: meta?.vista ?? null,
         venue: row.venue,

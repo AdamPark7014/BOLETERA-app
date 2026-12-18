@@ -218,6 +218,13 @@ export function Segment<T extends string>({
   );
 }
 
+/** Sin acentos ni mayúsculas: «huatulco» encuentra «Huatulco» y «jaguey», «Jagüey». */
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
 export function SheetSelect({
   label,
   value,
@@ -228,17 +235,20 @@ export function SheetSelect({
   label: string;
   value: string;
   placeholder: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; hint?: string }[];
   onChange: (next: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const current = options.find((option) => option.value === value);
   const many = options.length > 12;
-  const needle = query.trim().toLowerCase();
+  const words = plain(query).split(/\s+/).filter(Boolean);
   const shown =
-    many && needle
-      ? options.filter((option) => option.label.toLowerCase().includes(needle))
+    many && words.length
+      ? options.filter((option) => {
+          const text = plain(`${option.label} ${option.hint ?? ''}`);
+          return words.every((word) => text.includes(word));
+        })
       : options;
 
   return (
@@ -277,6 +287,7 @@ export function SheetSelect({
               }}
             >
               {option.label}
+              {option.hint ? <span className={styles.optionHint}>{option.hint}</span> : null}
             </button>
           ))}
         </div>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Field, TicketButton } from '@boletera/ui';
 import { addSeriesDates, type SeriesDate, type SeriesDetail } from '@/lib/scheduling-api';
+import { venueOptions, type VenueOption } from '@/lib/platform-api';
 import { SheetSelect } from '../../_ticket/controls';
 import { formatWhen } from '../../_ticket/read';
 import frame from '../../_ticket/frame.module.scss';
@@ -10,7 +11,7 @@ import { nextWeek, toLocal } from '../_lib/dates';
 import styles from '../dates.module.scss';
 
 type Row = { key: number; start: string; venueId: string };
-export type VenueOption = { id: string; name: string };
+export type { VenueOption };
 
 function firstStart(source: SeriesDate): string {
   const local = nextWeek(toLocal(source.startsAt, source.timezone));
@@ -110,7 +111,7 @@ export function AddDatesPanel({
                 label={`Recinto de la fecha ${index + 1}`}
                 value={row.venueId}
                 placeholder="Elige un recinto"
-                options={venues.map((venue) => ({ value: venue.id, label: venue.name }))}
+                options={venueOptions(venues)}
                 onChange={(venueId) => edit(row.key, { venueId })}
               />
             </div>

@@ -175,7 +175,14 @@ export class AdminService {
         // Sin `mapData`: con todos los recintos, la lista pesaba decenas de MB y nadie lee el mapa aquí.
         layouts: {
           where: { isActive: true },
-          select: { id: true, name: true, version: true, publishStatus: true, updatedAt: true },
+          select: {
+            id: true,
+            name: true,
+            version: true,
+            publishStatus: true,
+            updatedAt: true,
+            _count: { select: { sections: true } },
+          },
         },
         blackouts: { orderBy: { startsAt: 'asc' } },
         _count: { select: { events: true } },

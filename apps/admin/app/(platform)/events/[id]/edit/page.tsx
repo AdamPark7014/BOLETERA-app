@@ -6,7 +6,13 @@ import { useParams, useRouter } from 'next/navigation';
 import { Field, ParameterCard, TicketButton, TicketState } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
-import { getEventHub, listVenues, type EventHub } from '@/lib/platform-api';
+import {
+  getEventHub,
+  listVenues,
+  venueOptions,
+  type EventHub,
+  type VenueOption,
+} from '@/lib/platform-api';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../_shared/api-state';
 import { AdminFrame } from '../../_ticket/AdminFrame';
 import { NotFound } from '../../_ticket/NotFound';
@@ -16,7 +22,6 @@ import { ArtistsSection } from './ArtistsSection';
 import { BuyerTypesSection } from './BuyerTypesSection';
 import own from './edit-sections.module.scss';
 
-type VenueOption = { id: string; name: string; capacity?: number };
 
 type PublishCheck = {
   id: string;
@@ -566,7 +571,7 @@ function EditBody() {
               value={form.venueId}
               placeholder="Elegir recinto"
               onChange={(value) => setField('venueId', value)}
-              options={venues.map((v) => ({ value: v.id, label: v.name }))}
+              options={venueOptions(venues)}
             />
             {fieldErrors.venueId ? <p className={styles.quiet}>{fieldErrors.venueId}</p> : null}
           </ParameterCard>

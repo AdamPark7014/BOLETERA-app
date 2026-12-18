@@ -18,7 +18,7 @@ import frame from '../../_ticket/frame.module.scss';
 import { formOf, patchOf, priceGroups, type DateForm } from '../_lib/dates';
 import { MARK_LABELS } from '../_lib/labels';
 import styles from '../dates.module.scss';
-import type { VenueOption } from './AddDatesPanel';
+import { venueOptions, type VenueOption } from '@/lib/platform-api';
 
 /** Todo lo propio de una fecha. Guardar toca solo esta; las demás no cambian. */
 export function DateEditor({
@@ -125,7 +125,7 @@ export function DateEditor({
               label="Recinto"
               value={form.venueId}
               placeholder="Elige un recinto"
-              options={venues.map((venue) => ({ value: venue.id, label: venue.name }))}
+              options={venueOptions(venues)}
               onChange={(next) => set('venueId', next)}
             />
           )}

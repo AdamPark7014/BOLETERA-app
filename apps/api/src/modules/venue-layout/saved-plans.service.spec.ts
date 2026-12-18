@@ -18,6 +18,12 @@ function build(plan: unknown) {
         metadata: { plantilla: true, aforo: 820 },
         venue: { id: 'v1', name: 'Teatro Principal', city: 'Puebla' },
       },
+      {
+        id: 'p0',
+        name: 'Teatro viejo',
+        metadata: { plantilla: true, catalogo: false, aforo: 800 },
+        venue: { id: 'v1', name: 'Teatro Principal', city: 'Puebla' },
+      },
     ]),
   };
   const service = new SavedPlansService({ venueLayout } as unknown as PrismaService);
@@ -27,7 +33,9 @@ function build(plan: unknown) {
 describe('SavedPlansService', () => {
   it('lista solo los planos de la organización y nunca pide el mapa', async () => {
     const { service, venueLayout } = build(null);
-    const [row] = await service.list('org-1');
+    const rows = await service.list('org-1');
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
     expect(row).toEqual({
       id: 'p1',
       name: 'Teatro',
