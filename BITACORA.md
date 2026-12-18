@@ -3,6 +3,40 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 18-12-2026, 17:50 (México) · claude-code · pago incrustado en producción y pendientes de código
+
+- **Qué pidió Adam:** «revisa cosas… que falten en temas de código e implementación»; a la tarjeta de decisión contestó
+  «Sí, enciéndelo y cambia la llave»; luego «revisa cómo vas con el tema de los correos» y «de la migración de base de datos».
+- **Desplegado (con su sí):** imagen `blackticket:43c3b32` con el pago de CentumPay dentro de la tienda
+  (`ARG PAGO_INCRUSTADO=1` en el Dockerfile) y `PAYMENT_CREDENTIALS_KEY` nueva (servidor y `C:\dev\secrets\boletera\servidor\.env`,
+  respaldo `.env.antes-llave-20261218`; había 0 cuentas guardadas). `CENTUMPAY_LIVE=1` se conservó. Respaldo previo:
+  `/opt/blackticket/respaldos/blackticket-20261218-antes-pago-incrustado.dump`. Incluye además 96d5f34 (no mover día ni
+  recinto con boletos vendidos).
+- **Verificado sin pagar:** orden de $1 en la función de prueba de Daniel Boaventura → la página de pago muestra el formulario
+  de CentumPay dentro de Black Ticket a 1440 y 390 px, sin desbordes (capturas `C:\dev\datos\proyectos-claude\black-ticket\
+  pago-incrustado-2026-12-18-{1440,390}.png`). Su ventana trae `frame-ancestors 'self' https:`: por http://localhost sale en
+  blanco y en https sí carga. El cobro real de $1 lo hace Adam.
+- **En main, SIN desplegar (esperan su sí):** b84b01b fechas nuevas heredan promotores; a88f818 columnas fijas en web
+  (`overflow-x: clip`); 4b06dc3 + 3aaae51 reintento con otra tarjeta (`POST /orders/:publicId/retry-payment`, revisado en frío);
+  537bb63 Android cartelera «N fechas»; 5ed3753 lector de planos; 6f8516f iOS cartelera «N fechas» (falta compilar en Mac).
+- **Lector de planos con IA:** `apps/api/scripts/eval-planos.cjs` con 7 planos reales de Palco4 (fuera del repo, en
+  `C:\dev\datos\proyectos-claude\black-ticket\eval-planos-2026-12-18`): Haiku 14/14 en dos vueltas. Acrópolis (~110 secciones)
+  antes daba 10 bloques; ahora tramos por anillo que siguen la curva, como borrador (algunas etiquetas se cruzan). La puerta solo
+  permite Haiku a boletera. El token de la puerta ya responde 200 (el 401 quedó resuelto).
+- **Migración Palco4 en producción (solo lectura):** cuadra: 83 recintos, 88 planos, 530 eventos, 300,274 boletos, 74,139
+  compradores sin externalId repetido, 64,485 correos (27,833 sin publicidad), 36 promotores, 162 artistas. A revisar con Adam:
+  2,500 grupos (5,365 filas) con mismo teléfono y nombre, posibles duplicados (no se tocaron); 12 promotores «Clave PR…» sin nombre.
+- **Correo:** la API ya manda con nodemailer (`SMTP_HOST/PORT/USER/PASSWORD`, `MAIL_FROM`); el servidor no tiene SMTP y
+  blackticketapp.com no tiene MX/SPF/DKIM/DMARC. Falta que Adam elija proveedor; luego van los 4 datos al `.env` de secretos,
+  registros DNS en Cloudflare y redeploy. No se envió ningún correo.
+- **Capataz ficha del comprador:** sigue 6.9 por «Comprar boletos no avanza» a 1366, pero la compra sí avanza (mapa con «1 Elige tus
+  lugares · 2 Tus datos · 3 Paga…»): el auditor solo busca la palabra «pago». El «contenido sin tope» a 2560 es el enlace oculto
+  «Saltar al contenido»; el contenido ya está centrado a 1330 px. Ajustar el auditor necesita el sí de Adam; no se tocó.
+  Informe: `C:\dev\datos\capataz\black-ticket-fechas-comprador\2026-12-18_1146\INFORME.md`.
+- **Paridad:** Web hecho · API hecho · Android cartelera hecho (ficha ya tenía «Elige tu fecha») · iOS cartelera hecho sin compilar;
+  «Elige tu fecha» de iOS pendiente: `EventoDetalleView.swift` lo estaba editando otra sesión.
+- **Notado, no tocado:** el antifraude cuenta solo órdenes FAILED y el reintento no vuelve a correr `analyzeFraud`.
+
 ## 18-12-2026 (hora de México) · claude-code · base de Palco4 completa, catálogo de recintos y pago incrustado
 
 - **Qué pidió Adam (18-12):** «necesito jalar toda la base de datos… cada promotor con cada uno de sus eventos… todos los

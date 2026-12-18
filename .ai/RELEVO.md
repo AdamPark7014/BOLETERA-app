@@ -1,5 +1,7 @@
 # RELEVO
 
+> 18-12 17:50 · claude-code · pago incrustado desplegado y llave cambiada; 6 commits en main sin desplegar (esperan sí de Adam); correo sin proveedor; ver `BITACORA.md`.
+
 > 18-12 07:15 · claude-code · base de Palco4 cargada, catálogo, chat de recintos, Compradores y Promotores; pago incrustado apagado hasta el sí de Adam: ver `BITACORA.md`.
 
 > 18-12 02:15 · claude-code · editor de planos y archivo en 10/10; falta el sí de Adam para desplegar y luego cargar el historial: ver `BITACORA.md`.
