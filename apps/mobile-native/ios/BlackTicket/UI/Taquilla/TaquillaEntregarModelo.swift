@@ -16,6 +16,9 @@ final class TaquillaEntregarModelo {
     var errorEntrega: String?
     /// «Solo la función de esta venta · Ver todas»: empieza filtrada y se quita con un toque.
     var soloFuncion = true
+    /// Ids de las órdenes cuya entrega se confirmó en esta sesión de la app. La pantalla de «Cobrado» lo mira para dejar de
+    /// ofrecer «Entregar boletos» y decir «Boletos entregados» (TQ3-05), aunque la orden no esté en una lista de búsqueda.
+    private(set) var entregadas: Set<String> = []
 
     @ObservationIgnored private var caja: TaquillaCaja?
     @ObservationIgnored private var serie = 0
@@ -126,6 +129,7 @@ final class TaquillaEntregarModelo {
             let cuando: String = r.entregadaEn ?? Formato.iso(Date())
             let quien: String = r.entregadaPor ?? uid
             marcarEntregada(orden.id, en: cuando, por: quien)
+            entregadas.insert(orden.id)
             paraEntregar = nil
             caja.notarSenal(sinSenal: false)
             Haptica.exito()

@@ -9,13 +9,11 @@ import SwiftUI
 @MainActor
 struct TaquillaCorteView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let caja: TaquillaCaja
     let modelo: TaquillaCorteModelo
 
-    @State private var mostrarCierre = false
     @State private var mostrarRetiro = false
-    @State private var cierreEsperado: Double = 0
-    @State private var cierreUmbral: Double = 50
 
     /// Cambia cuando cambia la cuenta o el turno: el ciclo de refresco vuelve a empezar.
     private var claveTarea: String {
@@ -35,11 +33,15 @@ struct TaquillaCorteView: View {
             }
             .refreshable { await modelo.cargar() }
             .background(piel.fondo.ignoresSafeArea())
+            // TQ3-07: lo que se desplaza no pasa por debajo del reloj sin un fondo que lo tape.
+            .scrimBarraEstado()
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom, spacing: 0) { barraCerrar }
         }
         .task(id: claveTarea) { await refrescar() }
-        .sheet(isPresented: $mostrarCierre, onDismiss: { modelo.descartarCierre() }) { hojaCierre }
+        .sheet(item: cierrePedido, onDismiss: { modelo.descartarCierre() }) { (base: TaquillaBaseCierre) in
+            hojaCierre(base)
+        }
         .sheet(isPresented: $mostrarRetiro) { hojaRetiro }
         // «Cerrar ese turno y abrir uno nuevo» (hoja de turno retomado) deja el cierre listo al llegar aquí.
         .onChange(of: caja.cierreRetomadoPendiente, initial: true) { _, pendiente in
@@ -57,11 +59,19 @@ struct TaquillaCorteView: View {
         }
     }
 
+    /// La hoja de cierre se presenta CON su base (el efectivo que debe haber y el umbral del PIN) tomada del mismo resumen
+    /// que Corte tiene a la vista: no hay un valor aparte que pueda estar sin cargar (TQ3-03).
     private func empezarCierre(con resumen: TaquillaResumen) {
-        cierreEsperado = resumen.efectivoEsperado
-        cierreUmbral = resumen.umbralPin
-        modelo.empezarCierre()
-        mostrarCierre = true
+        modelo.empezarCierre(con: resumen)
+    }
+
+    private var cierrePedido: Binding<TaquillaBaseCierre?> {
+        return Binding<TaquillaBaseCierre?>(
+            get: { modelo.baseCierre },
+            set: { nuevo in
+                if nuevo == nil { modelo.descartarCierre() }
+            }
+        )
     }
 
     private func refrescar() async {
@@ -176,7 +186,13 @@ struct TaquillaCorteView: View {
                 )
             }
 
-            BotonSecundario(titulo: "Retirar efectivo de la caja", icono: "arrow.down.to.line", alto: 64, tamano: 19) {
+            // TQ3-11: con letra grande el texto baja a dos renglones y necesita más alto para no tocar el borde.
+            BotonSecundario(
+                titulo: "Retirar efectivo de la caja",
+                icono: "arrow.down.to.line",
+                alto: Adaptable.esLetraGrande(tamanoLetra) ? 88 : 64,
+                tamano: 19
+            ) {
                 modelo.empezarRetiro()
                 mostrarRetiro = true
             }
@@ -210,9 +226,8 @@ struct TaquillaCorteView: View {
                     .font(Tipografia.texto(19, .semibold))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(2)
-                Text(detalle(de: venta))
-                    .font(Tipografia.texto(17))
-                    .foregroundStyle(piel.tintaSuave)
+                // TQ3-11: «1:25 p. m. · 1 boleto · Efectivo» en un renglón o una parte por renglón; sin «·» colgado.
+                TaquillaLineaDePartes(texto: detalle(de: venta))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(Formato.moneda(venta.total))
@@ -232,7 +247,7 @@ struct TaquillaCorteView: View {
         if venta.boletos > 0 { partes.append(venta.boletos == 1 ? "1 boleto" : "\(venta.boletos) boletos") }
         if let metodo = venta.etiquetaMetodo { partes.append(metodo) }
         if let referencia = caja.almacen.referencia(orderId: venta.id) { partes.append("ref. " + referencia) }
-        return partes.joined(separator: " · ")
+        return TaquillaTextos.unir(partes)
     }
 
     // MARK: Cerrar
@@ -252,8 +267,8 @@ struct TaquillaCorteView: View {
         }
     }
 
-    private var hojaCierre: some View {
-        TaquillaCierreHoja(modelo: modelo, esperado: cierreEsperado, umbral: cierreUmbral)
+    private func hojaCierre(_ base: TaquillaBaseCierre) -> some View {
+        TaquillaCierreHoja(modelo: modelo, base: base)
             .taquillaHoja(piel)
     }
 
@@ -305,13 +320,19 @@ struct TaquillaReporteCierre: View {
 
 /// Cierre de caja: se cuenta el efectivo con el teclado grande y se ve la diferencia al instante.
 /// El PIN de gerente solo aparece si la diferencia pasa del umbral del servidor.
+///
+/// TQ3-02: el teclado completo y el campo del PIN se ven SIN desplazar (reparto de `TaquillaHojaDinero`); «Cancelar» va
+/// en el título y abajo queda un solo botón, «Cerrar caja», como inset real de la hoja. En horizontal y en iPad el
+/// resumen va a la izquierda y el teclado a la derecha.
+/// TQ3-03: «Debe haber» sale de `base`, la misma cifra que Corte dibuja («Efectivo que debe haber en caja»): viaja con la
+/// hoja y, mientras está abierta, sigue al último resumen. Nunca es un valor aparte que pueda estar sin cargar.
 @MainActor
 struct TaquillaCierreHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     let modelo: TaquillaCorteModelo
-    let esperado: Double
-    let umbral: Double
+    /// Lo que se sabía al abrir la hoja; con la hoja abierta manda `modelo.baseCierre`.
+    let base: TaquillaBaseCierre
 
     @State private var contadoTexto = ""
     // El PIN solo vive aquí, en memoria de esta hoja: no se guarda ni se registra en ningún lado.
@@ -319,6 +340,18 @@ struct TaquillaCierreHoja: View {
     /// «Contar por billetes y monedas»: piezas de cada denominación; el total pasa solo al efectivo contado.
     @State private var contarPorBilletes = false
     @State private var conteo: [Int: Int] = [:]
+
+    private var vigente: TaquillaBaseCierre {
+        return modelo.baseCierre ?? base
+    }
+
+    private var esperado: Double {
+        return vigente.esperado
+    }
+
+    private var umbral: Double {
+        return vigente.umbral
+    }
 
     private var contado: Double? {
         return TaquillaDinero.montoDeTexto(contadoTexto)
@@ -357,6 +390,7 @@ struct TaquillaCierreHoja: View {
         .background(piel.fondo.ignoresSafeArea())
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .taquillaHojaAlta()
         .interactiveDismissDisabled(modelo.cerrando)
         .onChange(of: modelo.pinFallo) { _, nuevo in
             if nuevo == .invalido { pin = "" }
@@ -369,64 +403,84 @@ struct TaquillaCierreHoja: View {
     // MARK: Formulario
 
     private var formulario: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("CERRAR CAJA")
-                    .font(Tipografia.titulo(34))
-                    .foregroundStyle(piel.tinta)
-                    .accessibilityAddTraits(.isHeader)
+        TaquillaHojaDinero(
+            texto: $contadoTexto,
+            tecladoVisible: !contarPorBilletes,
+            conCampos: pedirPin && !contarPorBilletes,
+            encabezado: { (compacto: Bool) in encabezado(compacto: compacto) },
+            campos: { campoPin },
+            alterno: { filasDeBilletes }
+        )
+        .safeAreaInset(edge: .bottom, spacing: 0) { barraCerrar }
+    }
+
+    private func encabezado(compacto: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TaquillaTituloHoja(
+                titulo: "CERRAR CAJA",
+                tamano: compacto ? 28 : 34,
+                deshabilitado: modelo.cerrando
+            ) {
+                cerrar()
+            }
+            if !compacto {
                 Text("Cuenta el efectivo del cajón y escríbelo aquí.")
                     .font(Tipografia.texto(17))
                     .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            TaquillaFilaDato(titulo: "Debe haber", valor: Formato.moneda(esperado), resaltar: true)
+                .tarjeta(piel, relleno: compacto ? 12 : 16)
+            tarjetaContado(compacto: compacto)
+            if let error = modelo.errorCierre {
+                BannerAviso(texto: error, tipo: .error, tamano: 17)
+            }
+            // Contando por billetes la hoja se desplaza: el PIN va aquí arriba, antes de la lista, y no al final.
+            if pedirPin && contarPorBilletes {
+                campoPin
+            }
+        }
+    }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Debe haber")
-                        .font(Tipografia.texto(17, .semibold))
-                        .foregroundStyle(piel.tintaSuave)
-                    Text(Formato.moneda(esperado))
-                        .font(Tipografia.cifra(36))
-                        .foregroundStyle(piel.tinta)
+    /// El efectivo contado, su diferencia y, a un lado, el cambio entre teclear el total y contar por billetes.
+    private func tarjetaContado(compacto: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 8) {
+                    etiquetaContado
+                    Spacer(minLength: 8)
+                    botonConteo
                 }
-                .tarjeta(piel)
-                .accessibilityElement(children: .combine)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Efectivo contado")
-                        .font(Tipografia.texto(17, .semibold))
-                        .foregroundStyle(piel.tintaSuave)
-                    Text(TaquillaDinero.montoTecleado(contadoTexto))
-                        .font(Tipografia.cifra(52))
-                        .foregroundStyle(piel.tinta)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    textoDiferencia
-                }
-                .tarjeta(piel)
-
-                if let error = modelo.errorCierre {
-                    BannerAviso(texto: error, tipo: .error, tamano: 17)
-                }
-                if pedirPin {
-                    campoPin
-                }
-                if contarPorBilletes {
-                    filasDeBilletes
-                } else {
-                    TaquillaTeclado(texto: $contadoTexto)
-                }
-                BotonSecundario(
-                    titulo: contarPorBilletes ? "Escribir el total" : "Contar por billetes y monedas",
-                    icono: contarPorBilletes ? "keyboard" : "banknote",
-                    alto: 56,
-                    tamano: 17
-                ) {
-                    alternarConteo()
+                VStack(alignment: .leading, spacing: 0) {
+                    etiquetaContado
+                    botonConteo
                 }
             }
-            .padding(16)
+            Text(TaquillaDinero.montoTecleado(contadoTexto))
+                .font(Tipografia.cifra(compacto ? 40 : 52))
+                .foregroundStyle(piel.tinta)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            textoDiferencia
         }
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) { barraCerrar }
+        .tarjeta(piel, relleno: compacto ? 12 : 16)
+    }
+
+    private var etiquetaContado: some View {
+        Text("Efectivo contado")
+            .font(Tipografia.texto(17, .semibold))
+            .foregroundStyle(piel.tintaSuave)
+    }
+
+    private var botonConteo: some View {
+        BotonTexto(
+            titulo: contarPorBilletes ? "Escribir el total" : "Contar billetes",
+            color: piel.acento,
+            tamano: 17
+        ) {
+            alternarConteo()
+        }
+        .disabled(modelo.cerrando)
     }
 
     @ViewBuilder
@@ -435,6 +489,7 @@ struct TaquillaCierreHoja: View {
             Text("Escribe cuánto efectivo contaste.")
                 .font(Tipografia.texto(17))
                 .foregroundStyle(piel.tintaSuave)
+                .fixedSize(horizontal: false, vertical: true)
         } else {
             Text(TaquillaCorteLogica.etiqueta(diferencia) + " " + Formato.moneda(abs(diferencia)))
                 .font(Tipografia.texto(21, .bold))
@@ -443,12 +498,11 @@ struct TaquillaCierreHoja: View {
     }
 
     private var campoPin: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            BannerAviso(
-                texto: "La diferencia pasa de \(Formato.moneda(umbral)). Pide el PIN al gerente para cerrar.",
-                tipo: .aviso,
-                tamano: 17
-            )
+        VStack(alignment: .leading, spacing: 6) {
+            Text("La diferencia pasa de \(Formato.moneda(umbral)): pide el PIN al gerente para cerrar.")
+                .font(Tipografia.texto(15, .semibold))
+                .foregroundStyle(piel.aviso)
+                .fixedSize(horizontal: false, vertical: true)
             CampoBT(
                 titulo: "PIN de gerente",
                 texto: $pin,
@@ -511,17 +565,24 @@ struct TaquillaCierreHoja: View {
         .tarjeta(piel)
     }
 
+    /// Un solo botón abajo: «Cerrar caja» en el rojo de peligro (el mismo del contorno de «Cerrar caja» en Corte).
+    /// «Cancelar» está en el título.
     private var barraCerrar: some View {
         TaquillaBarraInferior(enFilaApaisado: true) {
-            BotonPrincipal(titulo: "Cerrar caja", icono: "lock.fill", cargando: modelo.cerrando, alto: 64, tamano: 19) {
+            BotonBT(
+                titulo: "Cerrar caja",
+                estilo: .primario,
+                icono: "lock.fill",
+                cargando: modelo.cerrando,
+                peligro: true,
+                alto: 64,
+                tamano: 19
+            ) {
                 enviar()
             }
             .disabled(!puedeEnviar)
-            BotonTexto(titulo: "Cancelar", color: piel.tintaSuave, tamano: 17) {
-                cerrar()
-            }
-            .disabled(modelo.cerrando)
         }
+        .letraAcotada()
     }
 
     private func enviar() {
@@ -547,6 +608,7 @@ struct TaquillaCierreHoja: View {
                 TaquillaReporteCierre(cierre: reporte)
             }
             .padding(16)
+            .columnaCentrada(maximo: MedidasEquipo.perfilMax)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             TaquillaBarraInferior(enFilaApaisado: true) {
@@ -563,6 +625,9 @@ struct TaquillaCierreHoja: View {
 
 /// Retiro de efectivo a media jornada (por ejemplo, llevar billetes grandes a resguardo). Siempre con el PIN del
 /// gerente, que solo vive en esta hoja. Queda en el corte y baja el efectivo que debe haber en caja.
+///
+/// TQ3-02: el teclado completo se ve sin desplazar, con la nota y el PIN debajo y por encima del botón; «Cancelar» va en
+/// el título. En horizontal y en iPad: a la izquierda el monto, la nota y el PIN; a la derecha el teclado.
 @MainActor
 struct TaquillaRetiroHoja: View {
     @Environment(\.piel) private var piel
@@ -581,59 +646,69 @@ struct TaquillaRetiroHoja: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("RETIRAR EFECTIVO")
-                    .font(Tipografia.titulo(34))
-                    .foregroundStyle(piel.tinta)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Queda en el corte del turno y baja el efectivo que debe haber en caja.")
-                    .font(Tipografia.texto(17))
-                    .foregroundStyle(piel.tintaSuave)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Monto a retirar")
-                        .font(Tipografia.texto(17, .semibold))
-                        .foregroundStyle(piel.tintaSuave)
-                    Text(TaquillaDinero.montoTecleado(montoTexto))
-                        .font(Tipografia.cifra(52))
-                        .foregroundStyle(piel.acento)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-                .tarjeta(piel)
-                .accessibilityElement(children: .combine)
-                TaquillaTeclado(texto: $montoTexto)
-                CampoBT(
-                    titulo: "Nota (opcional)",
-                    texto: $nota,
-                    marcador: "A dónde va el efectivo",
-                    tamano: 19,
-                    formato: { String($0.prefix(80)) }
-                )
-                CampoBT(
-                    titulo: "PIN de gerente",
-                    texto: $pin,
-                    marcador: "PIN",
-                    teclado: .numberPad,
-                    mayusculas: .never,
-                    corregir: false,
-                    segura: true,
-                    tamano: 19
-                )
-                if let error = modelo.errorRetiro {
-                    BannerAviso(texto: error, tipo: .error, tamano: 17)
-                }
-            }
-            .padding(16)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(piel.fondo.ignoresSafeArea())
+        TaquillaHojaDinero(
+            texto: $montoTexto,
+            encabezado: { (compacto: Bool) in encabezado(compacto: compacto) },
+            campos: { campos }
+        )
         .safeAreaInset(edge: .bottom, spacing: 0) { barra }
+        .background(piel.fondo.ignoresSafeArea())
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .taquillaHojaAlta()
         .interactiveDismissDisabled(modelo.retirando)
     }
 
+    private func encabezado(compacto: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TaquillaTituloHoja(
+                titulo: "RETIRAR EFECTIVO",
+                tamano: compacto ? 28 : 34,
+                deshabilitado: modelo.retirando
+            ) {
+                cerrar()
+            }
+            if !compacto {
+                Text("Queda en el corte del turno y baja el efectivo que debe haber en caja.")
+                    .font(Tipografia.texto(17))
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            TaquillaImporte(
+                titulo: "Monto a retirar",
+                valor: TaquillaDinero.montoTecleado(montoTexto),
+                color: piel.acento,
+                compacto: compacto
+            )
+            if let error = modelo.errorRetiro {
+                BannerAviso(texto: error, tipo: .error, tamano: 17)
+            }
+        }
+    }
+
+    private var campos: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CampoBT(
+                titulo: "Nota (opcional)",
+                texto: $nota,
+                marcador: "A dónde va el efectivo",
+                tamano: 19,
+                formato: { String($0.prefix(80)) }
+            )
+            CampoBT(
+                titulo: "PIN de gerente",
+                texto: $pin,
+                marcador: "PIN",
+                teclado: .numberPad,
+                mayusculas: .never,
+                corregir: false,
+                segura: true,
+                tamano: 19
+            )
+        }
+    }
+
+    /// Un solo botón abajo; «Cancelar» está en el título.
     private var barra: some View {
         TaquillaBarraInferior(enFilaApaisado: true) {
             BotonPrincipal(
@@ -646,11 +721,8 @@ struct TaquillaRetiroHoja: View {
                 enviar()
             }
             .disabled(!puedeEnviar)
-            BotonTexto(titulo: "Cancelar", color: piel.tintaSuave, tamano: 17) {
-                cerrar()
-            }
-            .disabled(modelo.retirando)
         }
+        .letraAcotada()
     }
 
     private func enviar() {

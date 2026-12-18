@@ -24,6 +24,8 @@ struct TaquillaEntregarView: View {
                 if claseVertical == .compact { apaisado } else { enColumna }
             }
             .background(piel.fondo.ignoresSafeArea())
+            // TQ3-07: lo que se desplaza no pasa por debajo del reloj sin un fondo que lo tape.
+            .scrimBarraEstado()
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // Acostado el botón va en el panel del buscador: una barra de ancho completo se comía el cuarto del alto.
@@ -111,17 +113,37 @@ struct TaquillaEntregarView: View {
         .accessibilityIdentifier(TaquillaIds.entregarBuscador)
     }
 
+    /// Ya hay órdenes en la lista: cada una trae su «Entregar boletos» principal y «Buscar» baja a secundario, para que no
+    /// compitan dos botones ámbar (TQ3-08).
+    private var hayResultados: Bool {
+        if case .listo(let ordenes) = modelo.estado { return !ordenes.isEmpty }
+        return false
+    }
+
+    /// «Buscar» se apaga (gris) mientras el campo tiene menos de 2 letras o números (TQ3-08). Escribir y tocar «Intro» en el
+    /// teclado sigue avisando qué falta (`faltaTexto`).
+    @ViewBuilder
     private var botonBuscar: some View {
-        BotonPrincipal(
-            titulo: "Buscar",
-            icono: "magnifyingglass",
-            cargando: modelo.buscando,
-            alto: claseVertical == .compact ? 56 : 64,
-            tamano: 19
-        ) {
-            buscar()
+        let alto: CGFloat = claseVertical == .compact ? 56 : 64
+        if hayResultados {
+            BotonSecundario(titulo: "Buscar", icono: "magnifyingglass", alto: alto, tamano: 19) {
+                buscar()
+            }
+            .disabled(!modelo.puedeBuscar || modelo.buscando)
+            .accessibilityIdentifier(TaquillaIds.entregarBuscar)
+        } else {
+            BotonPrincipal(
+                titulo: "Buscar",
+                icono: "magnifyingglass",
+                cargando: modelo.buscando,
+                alto: alto,
+                tamano: 19
+            ) {
+                buscar()
+            }
+            .disabled(!modelo.puedeBuscar)
+            .accessibilityIdentifier(TaquillaIds.entregarBuscar)
         }
-        .accessibilityIdentifier(TaquillaIds.entregarBuscar)
     }
 
     private var barraBuscar: some View {
@@ -261,14 +283,13 @@ struct TaquillaEntregarView: View {
                     .font(Tipografia.texto(17, .semibold))
                     .foregroundStyle(piel.tinta)
             }
+            // TQ3-10, TQ3-11: las partes van en un renglón o una por renglón, sin «·» colgado al final.
             if orden.inicioFuncion != nil {
-                Text(Formato.fechaHora(orden.inicioFuncion))
-                    .font(Tipografia.texto(17))
-                    .foregroundStyle(piel.tintaSuave)
+                TaquillaLineaDePartes(texto: Formato.fechaHora(orden.inicioFuncion))
             }
-            Text(textoBoletos(orden.boletos.count) + " · " + Formato.moneda(orden.total))
-                .font(Tipografia.texto(17))
-                .foregroundStyle(piel.tintaSuave)
+            TaquillaLineaDePartes(
+                texto: TaquillaTextos.unir([textoBoletos(orden.boletos.count), Formato.moneda(orden.total)])
+            )
             // El resumen de lugares solo se pone cuando la lista de abajo no los muestra todos (más de 6): si no, el
             // mismo lugar salía dos veces en la tarjeta.
             if orden.boletos.count > 6 {
@@ -300,7 +321,7 @@ struct TaquillaEntregarView: View {
                 ForEach(visibles.indices, id: \.self) { i in
                     let boleto = visibles[i]
                     Text(lineaDeBoleto(boleto))
-                        .font(Tipografia.codigo(17))
+                        .font(Tipografia.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                 }
                 if orden.boletos.count > visibles.count {
@@ -316,10 +337,10 @@ struct TaquillaEntregarView: View {
         return cantidad == 1 ? "1 boleto" : "\(cantidad) boletos"
     }
 
+    /// El lugar como se dice en voz alta («Platea · fila A · asiento 1»), sin el código interno del boleto (TQ3-08).
     private func lineaDeBoleto(_ boleto: TaquillaBoleto) -> String {
-        let lugar = boleto.esGeneral ? "Entrada general" : boleto.lugar
-        if boleto.codigo.isEmpty { return lugar }
-        return "\(boleto.codigo) · \(lugar)"
+        if boleto.esGeneral { return "Entrada general" }
+        return TaquillaEntregas.lugarLegible(boleto.lugar)
     }
 
     // MARK: Confirmación

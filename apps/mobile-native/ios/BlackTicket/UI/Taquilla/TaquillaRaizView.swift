@@ -21,11 +21,13 @@ struct TaquillaRaizView: View {
 
     init() {}
 
+    /// TQ3-09: las cuatro pestañas llevan UN solo color (el ámbar de la taquilla), como Promotor y Puerta llevan el suyo:
+    /// cuatro colores distintos competían con el acento de la caja y con el rojo/verde de las cifras.
     private let items: [ItemPestana] = [
         ItemPestana(id: "vender", titulo: "Vender", icono: "creditcard.fill", color: ColorModulo.ambar),
-        ItemPestana(id: "entregar", titulo: "Entregar", icono: "shippingbox.fill", color: ColorModulo.azul),
-        ItemPestana(id: "corte", titulo: "Corte", icono: "banknote.fill", color: ColorModulo.verde),
-        ItemPestana(id: "perfil", titulo: "Perfil", icono: "person.crop.circle.fill", color: ColorModulo.morado),
+        ItemPestana(id: "entregar", titulo: "Entregar", icono: "shippingbox.fill", color: ColorModulo.ambar),
+        ItemPestana(id: "corte", titulo: "Corte", icono: "banknote.fill", color: ColorModulo.ambar),
+        ItemPestana(id: "perfil", titulo: "Perfil", icono: "person.crop.circle.fill", color: ColorModulo.ambar),
     ]
 
     var body: some View {
@@ -68,7 +70,7 @@ struct TaquillaRaizView: View {
             case "perfil":
                 perfil
             default:
-                TaquillaVenderView(caja: caja, modelo: vender)
+                TaquillaVenderView(caja: caja, modelo: vender, entregar: entregar)
             }
         }
     }
@@ -161,7 +163,8 @@ struct TaquillaRaizView: View {
         TaquillaRetomadoHoja(
             caja: caja,
             retomado: retomado,
-            efectivoEsperado: corte.estado.valor?.efectivoEsperado
+            efectivoEsperado: corte.estado.valor?.efectivoEsperado,
+            corte: corte
         )
         .taquillaHoja(piel)
     }

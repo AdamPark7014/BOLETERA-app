@@ -19,6 +19,8 @@ struct TaquillaVenderView: View {
     @Environment(\.verticalSizeClass) private var claseVertical
     let caja: TaquillaCaja
     let modelo: TaquillaVenderModelo
+    /// El modelo de «Entregar»: con él, la pantalla de «Cobrado» entrega los boletos recién vendidos (TQ3-05).
+    var entregar: TaquillaEntregarModelo? = nil
 
     @State private var mostrarFunciones = false
     @State private var mostrarComprador = false
@@ -31,6 +33,8 @@ struct TaquillaVenderView: View {
                 disposicion(ancho: Double(geo.size.width), alto: Double(geo.size.height))
             }
             .background(piel.fondo.ignoresSafeArea())
+            // TQ3-07: lo que se desplaza no pasa por debajo del reloj sin un fondo que lo tape.
+            .scrimBarraEstado()
             .toolbar(.hidden, for: .navigationBar)
         }
         .task(id: caja.generacion) { await modelo.cargar() }
@@ -236,11 +240,8 @@ struct TaquillaVenderView: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if let detalle = modelo.funcion?.detalle, !detalle.isEmpty {
-                        Text(detalle)
-                            .font(Tipografia.texto(17))
-                            .foregroundStyle(piel.tintaSuave)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                        // TQ3-11: «Sáb 20 dic · 8:00 p. m. · Foro» en un renglón o una parte por renglón; sin «·» colgado.
+                        TaquillaLineaDePartes(texto: detalle)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -431,11 +432,7 @@ struct TaquillaVenderView: View {
                         .font(Tipografia.texto(17, .semibold))
                         .foregroundStyle(piel.tintaSuave)
                     // «1 boleto · General»: la zona se nombra una sola vez.
-                    Text(modelo.resumenVenta)
-                        .font(Tipografia.texto(21, .bold))
-                        .foregroundStyle(piel.tinta)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    TaquillaLineaDePartes(texto: modelo.resumenVenta, tamano: 21, peso: .bold, color: piel.tinta)
                 }
             }
             if conBoletos {
@@ -632,7 +629,7 @@ struct TaquillaVenderView: View {
     }
 
     private var hojaCobro: some View {
-        TaquillaCobroHoja(modelo: modelo)
+        TaquillaCobroHoja(modelo: modelo, entregar: entregar)
             .taquillaHoja(piel)
     }
 

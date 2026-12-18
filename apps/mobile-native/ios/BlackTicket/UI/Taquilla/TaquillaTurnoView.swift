@@ -17,10 +17,18 @@ struct TaquillaRetomadoHoja: View {
     let retomado: TaquillaRetomado
     /// El efectivo que debe haber en la caja según el servidor, si ya llegó el resumen del corte.
     var efectivoEsperado: Double? = nil
+    /// El corte, para leer en vivo cuánto efectivo debe haber: el resumen puede llegar con la hoja ya abierta (TQ3-13: la
+    /// tarjeta decía «fondo $0.00» en lugar del efectivo en caja).
+    var corte: TaquillaCorteModelo? = nil
 
     @State private var confirmandoCierre = false
 
     private var largo: Bool { return retomado.demasiadoLargo() }
+
+    /// El efectivo que debe haber: el del corte vivo y, si todavía no llegó, el que se pasó al abrir la hoja.
+    private var esperado: Double? {
+        return corte?.estado.valor?.efectivoEsperado ?? efectivoEsperado
+    }
 
     var body: some View {
         ScrollView {
@@ -34,7 +42,7 @@ struct TaquillaRetomadoHoja: View {
                     .foregroundStyle(piel.tinta)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("Ya tenías una caja abierta con \(Formato.moneda(retomado.fondo)) de fondo. Lo que vendas se suma a ese corte.")
+                Text(TaquillaTextos.cajaRetomada(fondo: retomado.fondo, efectivoEsperado: esperado))
                     .font(Tipografia.texto(19))
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
@@ -59,7 +67,7 @@ struct TaquillaRetomadoHoja: View {
             }
             Button(TaquillaTextos.volver, role: .cancel) {}
         } message: {
-            Text(TaquillaTextos.advertenciaCerrarTurno(efectivoEsperado: efectivoEsperado, fondo: retomado.fondo))
+            Text(TaquillaTextos.advertenciaCerrarTurno(efectivoEsperado: esperado, fondo: retomado.fondo))
         }
     }
 

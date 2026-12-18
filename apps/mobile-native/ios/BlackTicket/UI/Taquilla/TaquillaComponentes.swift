@@ -187,9 +187,11 @@ struct TaquillaBarraInferior<Contenido: View>: View {
         .padding(.top, fila ? 8 : 12)
         .padding(.bottom, fila ? 8 : 10)
         .frame(maxWidth: .infinity)
-        .background(piel.superficie.ignoresSafeArea(edges: .bottom))
+        // TQ3-10: con el teléfono acostado la barra cubre también el área segura de los lados (sin la costura de dos
+        // tonos junto a la isla o al borde): el relleno y el filete llegan de borde a borde.
+        .background(piel.superficie.ignoresSafeArea(edges: [.bottom, .horizontal]))
         .overlay(alignment: .top) {
-            Rectangle().fill(piel.borde).frame(height: 1)
+            Rectangle().fill(piel.borde).frame(height: 1).ignoresSafeArea(edges: .horizontal)
         }
     }
 }
@@ -363,11 +365,15 @@ struct TaquillaFicha: View {
 
     var body: some View {
         Button(action: accion) {
+            // TQ3-06: hasta dos renglones y con aire a los lados («Otro monto» ya no sale «Otro m…» con letra grande).
             Text(titulo)
                 .font(Tipografia.cifra(22, .semibold))
                 .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
                 .frame(maxWidth: .infinity, minHeight: alto)
                 .background(
                     activa ? piel.acento : piel.superficie,

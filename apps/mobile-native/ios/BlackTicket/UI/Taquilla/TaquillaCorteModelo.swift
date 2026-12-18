@@ -21,6 +21,10 @@ final class TaquillaCorteModelo {
     /// Retiro de efectivo a media jornada (siempre con el PIN del gerente).
     private(set) var retirando = false
     private(set) var errorRetiro: String?
+    /// TQ3-03: lo que la hoja de «Cerrar caja» enseña como «Debe haber» y usa para pedir el PIN. Sale del MISMO resumen
+    /// que dibuja Corte y se fija al abrir la hoja (con la hoja abierta sigue al último resumen que llega). `nil` = no hay
+    /// hoja de cierre abierta.
+    private(set) var baseCierre: TaquillaBaseCierre?
 
     @ObservationIgnored private var caja: TaquillaCaja?
 
@@ -35,7 +39,7 @@ final class TaquillaCorteModelo {
         if estado.valor == nil { estado = .cargando }
         do {
             let resumen = try await servicio.resumen(sessionId: turno.sessionId)
-            estado = .listo(resumen)
+            registrar(resumen: resumen)
             avisoRefresco = nil
             caja.notarSenal(sinSenal: false)
         } catch {
@@ -58,12 +62,23 @@ final class TaquillaCorteModelo {
         }
     }
 
+    /// Guarda el resumen que llegó del servidor. Es la ÚNICA puerta por la que cambia lo que Corte enseña y lo que la hoja
+    /// de cierre usa: si hay una hoja de cierre abierta (sin reporte todavía), su base sigue a este resumen.
+    func registrar(resumen: TaquillaResumen) {
+        estado = .listo(resumen)
+        if baseCierre != nil && cierre == nil {
+            baseCierre = TaquillaBaseCierre(resumen: resumen)
+        }
+    }
+
     // MARK: Cerrar caja
 
-    /// Prepara la hoja de cierre: sin errores viejos.
-    func empezarCierre() {
+    /// Prepara la hoja de cierre con el resumen que Corte tiene a la vista: sin errores viejos. La hoja se presenta con
+    /// esta base (`sheet(item:)`), nunca antes: «Debe haber» no puede salir en $0.00 por un valor sin cargar (TQ3-03).
+    func empezarCierre(con resumen: TaquillaResumen) {
         errorCierre = nil
         pinFallo = .ninguno
+        baseCierre = TaquillaBaseCierre(resumen: resumen)
     }
 
     /// Manda el efectivo contado. `pin` solo se usa si el servidor lo exige; nunca se guarda.
@@ -158,7 +173,7 @@ final class TaquillaCorteModelo {
                 nota: String(nota.prefix(80)),
                 pin: pinLimpio
             )
-            estado = .listo(resumen)
+            registrar(resumen: resumen)
             avisoRefresco = nil
             caja.notarSenal(sinSenal: false)
             Haptica.exito()
@@ -185,5 +200,6 @@ final class TaquillaCorteModelo {
         cierre = nil
         errorCierre = nil
         pinFallo = .ninguno
+        baseCierre = nil
     }
 }

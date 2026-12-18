@@ -19,6 +19,8 @@ struct TaquillaCobroHoja: View {
     /// Teléfono acostado: poca altura, la hoja usa dos columnas y fichas de 52 pt.
     @Environment(\.verticalSizeClass) private var claseVertical
     let modelo: TaquillaVenderModelo
+    /// Para entregar los boletos recién cobrados desde la pantalla de «Cobrado» (TQ3-05). Sin él no se ofrece entregar.
+    var entregar: TaquillaEntregarModelo? = nil
 
     @State private var recibidoTexto = ""
     @State private var otroMonto = false
@@ -43,7 +45,9 @@ struct TaquillaCobroHoja: View {
                     cambio: modelo.cambioEntregado,
                     aviso: modelo.avisoTotal,
                     efectivoMixto: modelo.efectivoMixtoCobrado,
-                    referencia: modelo.referenciaCobrada
+                    referencia: modelo.referenciaCobrada,
+                    orden: ordenCobrada(cobro),
+                    entregar: entregar
                 ) {
                     modelo.nuevaVenta()
                     cerrar()
@@ -55,6 +59,7 @@ struct TaquillaCobroHoja: View {
         .background(piel.fondo.ignoresSafeArea())
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .taquillaHojaAlta()
         .interactiveDismissDisabled(modelo.cobrando || modelo.cobrado != nil)
         .confirmationDialog(
             "¿Salir con el cobro sin confirmar?",
@@ -101,13 +106,27 @@ struct TaquillaCobroHoja: View {
 
     // MARK: Formulario
 
+    /// «Otro monto» (efectivo) y el pago mixto se escriben con el teclado numérico COMPLETO: usan el reparto de las hojas
+    /// de dinero (`TaquillaHojaDinero`, TQ3-02): el teclado se ve sin desplazar, en horizontal y en iPad va a la derecha.
+    /// Exacto, tarjeta y cortesía no llevan teclado y conservan su acomodo.
+    private var conTeclado: Bool {
+        switch metodo {
+        case .efectivo: return otroMonto
+        case .mixto: return true
+        case .tarjeta, .cortesia: return false
+        }
+    }
+
     private var formulario: some View {
         Group {
-            if compacto {
+            if conTeclado {
+                hojaConTeclado
+            } else if compacto {
                 dosColumnas
             } else {
                 ScrollView {
                     VStack(spacing: 14) {
+                        filaVolver
                         resumen
                         seccionMetodo(cambioAparte: false)
                         avisoDelCobro
@@ -121,12 +140,146 @@ struct TaquillaCobroHoja: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { barraConfirmar }
     }
 
-    /// Teléfono acostado: el Total y el Cambio quedan fijos a la izquierda; los montos (y el teclado de «Otro monto»)
-    /// se desplazan a la derecha. Así, antes de confirmar, siempre se ven el total y el cambio (TQ-08).
+    /// «Volver a la venta» va arriba, no abajo: así la barra de abajo es un solo botón (confirmar) y deja más alto al cuerpo.
+    private var botonVolver: some View {
+        BotonTexto(titulo: "Volver a la venta", color: piel.tintaSuave, tamano: 17) {
+            salir()
+        }
+        .disabled(modelo.cobrando)
+    }
+
+    private var filaVolver: some View {
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            botonVolver
+        }
+    }
+
+    /// La hoja con teclado completo: arriba el total, lo que se escribe (y el cambio) y, si hace falta, la referencia.
+    private var hojaConTeclado: some View {
+        TaquillaHojaDinero(
+            texto: textoDelTeclado,
+            conCampos: metodo == .mixto,
+            encabezado: { (bajo: Bool) in encabezadoDinero(bajo: bajo) },
+            campos: { campoReferencia(conAyuda: false) }
+        )
+    }
+
+    private var textoDelTeclado: Binding<String> {
+        return metodo == .mixto ? enlaceMixto : $recibidoTexto
+    }
+
+    /// `bajo`: el cuerpo de la hoja es bajo (teléfono de pie con poco alto, o acostado): todo se escribe más compacto.
+    private func encabezadoDinero(bajo: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            filaTotal(bajo: bajo)
+            if metodo == .mixto {
+                bloqueMixto(bajo: bajo)
+            } else {
+                bloqueEfectivo(bajo: bajo)
+            }
+            avisoDelCobro
+        }
+    }
+
+    private var etiquetaTotal: some View {
+        Text("Total a cobrar")
+            .font(Tipografia.texto(19, .semibold))
+            .foregroundStyle(piel.tintaSuave)
+    }
+
+    private func filaTotal(bajo: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 8) {
+                    etiquetaTotal
+                    Spacer(minLength: 8)
+                    botonVolver
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    etiquetaTotal
+                    botonVolver
+                }
+            }
+            Text(Formato.moneda(total))
+                .font(Tipografia.cifra(bajo ? 44 : 60))
+                .foregroundStyle(piel.tinta)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            if !bajo {
+                if let c = modelo.cotizacion {
+                    Text(c.desglose)
+                        .font(Tipografia.texto(17))
+                        .foregroundStyle(piel.tintaSuave)
+                }
+                Text(descripcion)
+                    .font(Tipografia.texto(17))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Efectivo con «Otro monto»: las fichas (para volver a «Exacto»), lo recibido y el cambio, lado a lado.
+    private func bloqueEfectivo(bajo: Bool) -> some View {
+        let cambio = TaquillaDinero.calcularCambio(total: total, recibidoTexto: recibidoTexto)
+        let tamano: CGFloat = bajo ? 32 : 44
+        return VStack(alignment: .leading, spacing: 8) {
+            fichasDeEfectivo(alto: bajo ? 52 : 64)
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Recibido")
+                        .font(Tipografia.texto(17, .semibold))
+                        .foregroundStyle(piel.tintaSuave)
+                    Text(TaquillaDinero.montoTecleado(recibidoTexto))
+                        .font(Tipografia.cifra(tamano))
+                        .foregroundStyle(piel.tinta)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .accessibilityLabel("Recibido: \(recibidoTexto.isEmpty ? "cero" : recibidoTexto) pesos")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                filaCambio(cambio, tamano: tamano)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .tarjeta(piel, relleno: bajo ? 12 : 16)
+        }
+    }
+
+    /// Pago mixto: lo que se paga en efectivo (se escribe con el teclado) y lo que queda para la tarjeta.
+    private func bloqueMixto(bajo: Bool) -> some View {
+        let tarjeta = TaquillaMixto.tarjeta(total: total, efectivoTexto: modelo.efectivoMixtoTexto)
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("¿Cuánto paga en efectivo?")
+                    .font(Tipografia.texto(17, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                Text(TaquillaDinero.montoTecleado(modelo.efectivoMixtoTexto))
+                    .font(Tipografia.cifra(bajo ? 40 : 52))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityLabel("Efectivo: \(modelo.efectivoMixtoTexto.isEmpty ? "cero" : modelo.efectivoMixtoTexto) pesos")
+            }
+            .tarjeta(piel, relleno: bajo ? 12 : 16)
+            TaquillaFilaDato(titulo: "Tarjeta (el resto)", valor: Formato.moneda(tarjeta))
+                .tarjeta(piel, relleno: bajo ? 10 : 16)
+            if let falta = modelo.faltaParaCobrar {
+                Text(falta)
+                    .font(Tipografia.texto(17, .semibold))
+                    .foregroundStyle(piel.aviso)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// Teléfono acostado: el Total y el Cambio quedan fijos a la izquierda; los montos se desplazan a la derecha. Así,
+    /// antes de confirmar, siempre se ven el total y el cambio (TQ-08).
     private var dosColumnas: some View {
         HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(spacing: 12) {
+                    filaVolver
                     resumen
                     if metodo == .efectivo {
                         filaCambio(TaquillaDinero.calcularCambio(total: total, recibidoTexto: recibidoTexto))
@@ -186,8 +339,7 @@ struct TaquillaCobroHoja: View {
 
     private var descripcion: String {
         let titulo: String = modelo.funcion?.titulo ?? ""
-        if titulo.isEmpty { return modelo.resumenVenta }
-        return modelo.resumenVenta + " · " + titulo
+        return TaquillaTextos.unir([modelo.resumenVenta, titulo])
     }
 
     @ViewBuilder
@@ -198,7 +350,8 @@ struct TaquillaCobroHoja: View {
         case .tarjeta:
             seccionTarjeta
         case .mixto:
-            seccionMixto
+            // El pago mixto siempre va en la hoja con teclado (`hojaConTeclado`); aquí no se llega.
+            EmptyView()
         case .cortesia:
             seccionCortesia
         }
@@ -210,39 +363,33 @@ struct TaquillaCobroHoja: View {
         return [GridItem(.adaptive(minimum: 96), spacing: 8)]
     }
 
+    /// Las fichas de «¿Con cuánto paga?»: los montos rápidos (el exacto dice «Exacto») y «Otro monto».
+    private func fichasDeEfectivo(alto: CGFloat) -> some View {
+        let opciones = TaquillaDinero.opcionesEfectivoRapido(total: total)
+        return LazyVGrid(columns: columnasFichas, spacing: 8) {
+            ForEach(opciones, id: \.self) { valor in
+                TaquillaFicha(titulo: etiqueta(de: valor), activa: fichaActiva(valor), alto: alto) {
+                    elegirEfectivo(valor)
+                }
+            }
+            TaquillaFicha(titulo: "Otro monto", activa: otroMonto, alto: alto) {
+                otroMonto = true
+                recibidoTexto = ""
+            }
+        }
+    }
+
     /// `cambioAparte`: el Cambio ya se muestra en otra columna (teléfono acostado) y aquí no se repite.
-    /// El Cambio va ANTES del teclado de «Otro monto»: con el teclado abierto sigue a la vista.
+    /// Con «Otro monto» la hoja pasa a `hojaConTeclado` (el teclado completo, sin desplazar): aquí no hay teclado.
     private func seccionEfectivo(cambioAparte: Bool) -> some View {
         let cambio = TaquillaDinero.calcularCambio(total: total, recibidoTexto: recibidoTexto)
-        let opciones = TaquillaDinero.opcionesEfectivoRapido(total: total)
         return VStack(alignment: .leading, spacing: 12) {
             Text("¿Con cuánto paga?")
                 .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.tintaSuave)
-            LazyVGrid(columns: columnasFichas, spacing: 8) {
-                ForEach(opciones, id: \.self) { valor in
-                    TaquillaFicha(titulo: etiqueta(de: valor), activa: fichaActiva(valor), alto: compacto ? 52 : 64) {
-                        elegirEfectivo(valor)
-                    }
-                }
-                TaquillaFicha(titulo: "Otro monto", activa: otroMonto, alto: compacto ? 52 : 64) {
-                    otroMonto = true
-                    recibidoTexto = ""
-                }
-            }
-            if otroMonto {
-                Text(TaquillaDinero.montoTecleado(recibidoTexto))
-                    .font(Tipografia.cifra(compacto ? 36 : 44))
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .accessibilityLabel("Recibido: \(recibidoTexto.isEmpty ? "cero" : recibidoTexto) pesos")
-            }
+            fichasDeEfectivo(alto: compacto ? 52 : 64)
             if !cambioAparte {
                 filaCambio(cambio)
-            }
-            if otroMonto {
-                TaquillaTeclado(texto: $recibidoTexto, alturaTecla: compacto ? 56 : 64)
             }
         }
         .tarjeta(piel)
@@ -267,14 +414,16 @@ struct TaquillaCobroHoja: View {
         recibidoTexto = esExacta(valor) ? "" : TaquillaDinero.textoDeMonto(valor)
     }
 
-    private func filaCambio(_ c: TaquillaCambio) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+    /// `tamano`: el tamaño de la cifra; sin él, el de la hoja normal (40 acostado, 52 de pie).
+    private func filaCambio(_ c: TaquillaCambio, tamano: CGFloat? = nil) -> some View {
+        let cifra: CGFloat = tamano ?? (compacto ? 40 : 52)
+        return VStack(alignment: .leading, spacing: 2) {
             if c.suficiente {
                 Text("Cambio")
                     .font(Tipografia.texto(19, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 Text(Formato.moneda(c.cambio))
-                    .font(Tipografia.cifra(compacto ? 40 : 52))
+                    .font(Tipografia.cifra(cifra))
                     .foregroundStyle(c.cambio > 0 ? piel.exito : piel.tinta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -283,7 +432,7 @@ struct TaquillaCobroHoja: View {
                     .font(Tipografia.texto(19, .semibold))
                     .foregroundStyle(piel.peligro)
                 Text(Formato.moneda(c.falta))
-                    .font(Tipografia.cifra(compacto ? 40 : 52))
+                    .font(Tipografia.cifra(cifra))
                     .foregroundStyle(piel.peligro)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -301,7 +450,9 @@ struct TaquillaCobroHoja: View {
         )
     }
 
-    private var campoReferencia: some View {
+    /// `conAyuda`: la línea que dice dónde se lee la referencia en la terminal. En el pago mixto va sin ella para que el
+    /// teclado quepa completo; la tarjeta sola sí la lleva.
+    private func campoReferencia(conAyuda: Bool) -> some View {
         CampoBT(
             titulo: "Referencia (opcional)",
             texto: enlaceReferencia,
@@ -309,7 +460,7 @@ struct TaquillaCobroHoja: View {
             teclado: .asciiCapable,
             mayusculas: .characters,
             corregir: false,
-            ayuda: TaquillaTextos.ayudaReferencia(aparato: TextosSalida.aparatoActual()),
+            ayuda: conAyuda ? TaquillaTextos.ayudaReferencia(aparato: TextosSalida.aparatoActual()) : nil,
             tamano: 19
         )
     }
@@ -321,7 +472,7 @@ struct TaquillaCobroHoja: View {
                 tipo: .info,
                 tamano: 17
             )
-            campoReferencia
+            campoReferencia(conAyuda: true)
         }
         .tarjeta(piel)
     }
@@ -333,34 +484,6 @@ struct TaquillaCobroHoja: View {
             get: { modelo.efectivoMixtoTexto },
             set: { modelo.efectivoMixtoTexto = $0 }
         )
-    }
-
-    private var seccionMixto: some View {
-        let efectivo = TaquillaDinero.efectivoDeMixto(total: total, tecleado: modelo.efectivoMixtoTexto)
-        let tarjeta = TaquillaMixto.tarjeta(total: total, efectivoTexto: modelo.efectivoMixtoTexto)
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("¿Cuánto paga en efectivo?")
-                .font(Tipografia.texto(17, .semibold))
-                .foregroundStyle(piel.tintaSuave)
-            Text(TaquillaDinero.montoTecleado(modelo.efectivoMixtoTexto))
-                .font(Tipografia.cifra(44))
-                .foregroundStyle(piel.tinta)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .accessibilityLabel("Efectivo: \(modelo.efectivoMixtoTexto.isEmpty ? "cero" : modelo.efectivoMixtoTexto) pesos")
-            TaquillaTeclado(texto: enlaceMixto, alturaTecla: compacto ? 56 : 64)
-            VStack(spacing: 8) {
-                TaquillaFilaDato(titulo: "Efectivo", valor: Formato.moneda(efectivo))
-                TaquillaFilaDato(titulo: "Tarjeta (el resto)", valor: Formato.moneda(tarjeta))
-            }
-            if let falta = modelo.faltaParaCobrar {
-                Text(falta)
-                    .font(Tipografia.texto(17, .semibold))
-                    .foregroundStyle(piel.aviso)
-            }
-            campoReferencia
-        }
-        .tarjeta(piel)
     }
 
     // MARK: Cortesía
@@ -416,11 +539,19 @@ struct TaquillaCobroHoja: View {
             }
             .disabled(!puedeConfirmar)
             .accessibilityIdentifier("taquilla.cobro.confirmar")
-            BotonTexto(titulo: "Volver a la venta", color: piel.tintaSuave, tamano: 17) {
-                salir()
-            }
-            .disabled(modelo.cobrando)
         }
+        // «Volver a la venta» está arriba (`botonVolver`): abajo queda un solo botón.
+        .letraAcotada()
+    }
+
+    /// La orden que se acaba de cobrar, con lo que se sabe de la venta, para entregar sus boletos desde «Cobrado».
+    private func ordenCobrada(_ cobro: TaquillaCobro) -> TaquillaOrden? {
+        return TaquillaEntregas.ordenDeCobro(
+            cobro: cobro,
+            funcion: modelo.funcion?.titulo ?? "",
+            comprador: modelo.comprador.nombre,
+            cantidad: modelo.cantidad
+        )
     }
 
     /// Con tarjeta (y con el pago mixto) el primer toque pide confirmar el monto de la terminal; el reintento de un
@@ -578,9 +709,16 @@ struct TaquillaAutorizarHoja: View {
 // MARK: Cobro hecho
 
 /// Pantalla de éxito: lo que hay que entregar a la persona (cambio) en letra enorme, el folio y cómo se pagó.
+///
+/// TQ3-05: lo que sigue a un cobro es entregar los boletos. «Entregar boletos» es el botón principal y abre la
+/// confirmación de ESA orden (sin buscarla); «Nueva venta» queda como secundario. Con los boletos ya entregados se
+/// dice «Boletos entregados» y «Nueva venta» pasa a ser el principal. Pagando en efectivo, «Cambio: $X» queda a la vista.
+/// TQ3-04: con el teléfono acostado la pantalla va en dos columnas (cobro a la izquierda, folio y pago a la derecha):
+/// nada queda debajo de la barra de abajo.
 @MainActor
 struct TaquillaExitoView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.verticalSizeClass) private var claseVertical
     let cobro: TaquillaCobro
     let total: Double
     let metodo: TaquillaMetodoPago
@@ -590,47 +728,104 @@ struct TaquillaExitoView: View {
     var efectivoMixto: Double? = nil
     /// Referencia de la terminal bancaria, si se anotó.
     var referencia: String? = nil
+    /// La orden recién cobrada, para entregar sus boletos sin buscarla. `nil` si el servidor no devolvió su id.
+    var orden: TaquillaOrden? = nil
+    /// El modelo de «Entregar» (el mismo de la pestaña): guarda la confirmación y cuáles órdenes ya se entregaron.
+    var entregar: TaquillaEntregarModelo? = nil
     let nuevaVenta: () -> Void
+
+    private var apaisado: Bool { return claseVertical == .compact }
+
+    private var yaEntregada: Bool {
+        guard let orden, let entregar else { return false }
+        return entregar.entregadas.contains(orden.id)
+    }
+
+    private var puedeEntregar: Bool {
+        return orden != nil && entregar != nil && !yaEntregada
+    }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 76))
-                    .foregroundStyle(piel.exito)
-                    .padding(.top, 24)
-                    .accessibilityHidden(true)
-                // Las cifras grandes son de tamaño fijo: ya son enormes y con la letra del sistema se saldrían de la hoja.
-                Text(metodo == .cortesia ? "CORTESÍA" : "COBRADO")
-                    .font(Tipografia.fijo(34, .heavy, condensada: true))
-                    .foregroundStyle(piel.tinta)
-                    .accessibilityAddTraits(.isHeader)
-                if metodo != .cortesia {
-                    Text(Formato.moneda(total))
-                        .font(Tipografia.fijo(56).monospacedDigit())
-                        .foregroundStyle(piel.tinta)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
+            Group {
+                if apaisado {
+                    dosColumnas
+                } else {
+                    unaColumna
                 }
+            }
+            .padding(16)
+            // En iPad el contenido no se estira de lado a lado: queda centrado y legible (600 pt; más ancho acostado).
+            .columnaCentrada(maximo: apaisado ? 900 : MedidasEquipo.columnaMax)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            TaquillaBarraInferior(enFilaApaisado: true) { botones }
+                .letraAcotada()
+        }
+        .sheet(isPresented: confirmandoEntrega) { hojaEntrega }
+    }
+
+    // MARK: Acomodos
+
+    /// De pie y en iPad: todo en una columna.
+    private var unaColumna: some View {
+        VStack(spacing: 14) {
+            encabezadoExito(icono: 76)
+            cuadroCambio
+            lineaCambio
+            if let aviso {
+                BannerAviso(texto: aviso, tipo: .aviso, tamano: 17)
+            }
+            avisoEntregada
+            detalle
+        }
+    }
+
+    /// Teléfono acostado: a la izquierda lo cobrado y el cambio; a la derecha el folio, los boletos y el pago.
+    private var dosColumnas: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 10) {
+                encabezadoExito(icono: 56)
                 cuadroCambio
+                lineaCambio
+            }
+            .frame(maxWidth: .infinity)
+            VStack(spacing: 10) {
                 if let aviso {
                     BannerAviso(texto: aviso, tipo: .aviso, tamano: 17)
                 }
+                avisoEntregada
                 detalle
             }
-            .padding(16)
-            // En iPad el contenido no se estira de lado a lado: queda centrado y legible (600 pt).
-            .columnaCentrada()
+            .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            TaquillaBarraInferior {
-                BotonPrincipal(titulo: "Nueva venta", icono: "plus.circle.fill", alto: 64, tamano: 19) {
-                    nuevaVenta()
-                }
+    }
+
+    private func encabezadoExito(icono: CGFloat) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: icono))
+                .foregroundStyle(piel.exito)
+                .padding(.top, icono > 60 ? 24 : 0)
+                .accessibilityHidden(true)
+            // Las cifras grandes son de tamaño fijo: ya son enormes y con la letra del sistema se saldrían de la hoja.
+            Text(metodo == .cortesia ? "CORTESÍA" : "COBRADO")
+                .font(Tipografia.fijo(34, .heavy, condensada: true))
+                .foregroundStyle(piel.tinta)
+                .accessibilityAddTraits(.isHeader)
+            if metodo != .cortesia {
+                Text(Formato.moneda(total))
+                    .font(Tipografia.fijo(56).monospacedDigit())
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
             }
         }
     }
 
+    // MARK: Cambio
+
+    /// Cambio por entregar (más de cero): la cifra enorme.
     @ViewBuilder
     private var cuadroCambio: some View {
         if let c = cambio, c > 0 {
@@ -646,6 +841,26 @@ struct TaquillaExitoView: View {
             }
             .tarjeta(piel)
             .accessibilityElement(children: .combine)
+            .accessibilityLabel(TaquillaTextos.lineaDeCambio(metodo: metodo, cambio: c) ?? "Entrega de cambio")
+        }
+    }
+
+    /// «Cambio: $0.00» cuando se pagó justo en efectivo: así se sabe que no hay nada que devolver.
+    @ViewBuilder
+    private var lineaCambio: some View {
+        if let c = cambio, c <= 0, let linea = TaquillaTextos.lineaDeCambio(metodo: metodo, cambio: c) {
+            Text(linea)
+                .font(Tipografia.texto(21, .bold))
+                .foregroundStyle(piel.tintaSuave)
+        }
+    }
+
+    // MARK: Detalle
+
+    @ViewBuilder
+    private var avisoEntregada: some View {
+        if yaEntregada {
+            BannerAviso(texto: TaquillaTextos.boletosEntregados, tipo: .exito, tamano: 17)
         }
     }
 
@@ -670,5 +885,51 @@ struct TaquillaExitoView: View {
             }
         }
         .tarjeta(piel)
+    }
+
+    // MARK: Botones
+
+    /// Con boletos por entregar: «Entregar boletos» (principal) y «Nueva venta» (secundario). Si no, solo «Nueva venta».
+    @ViewBuilder
+    private var botones: some View {
+        if puedeEntregar {
+            BotonPrincipal(titulo: TaquillaTextos.entregarBoletos, icono: "shippingbox.fill", alto: 64, tamano: 19) {
+                entregarAhora()
+            }
+            .accessibilityIdentifier("taquilla.exito.entregar")
+            BotonSecundario(titulo: TaquillaTextos.nuevaVenta, icono: "plus.circle.fill", alto: 64, tamano: 19) {
+                nuevaVenta()
+            }
+        } else {
+            BotonPrincipal(titulo: TaquillaTextos.nuevaVenta, icono: "plus.circle.fill", alto: 64, tamano: 19) {
+                nuevaVenta()
+            }
+        }
+    }
+
+    private func entregarAhora() {
+        guard let orden, let entregar else { return }
+        entregar.pedirEntrega(orden)
+    }
+
+    // MARK: Confirmación de la entrega
+
+    private var confirmandoEntrega: Binding<Bool> {
+        return Binding<Bool>(
+            get: { entregar?.paraEntregar != nil },
+            set: { abierta in
+                if !abierta { entregar?.cancelarEntrega() }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var hojaEntrega: some View {
+        if let entregar, let pedida = entregar.paraEntregar {
+            TaquillaEntregaHoja(modelo: entregar, orden: pedida)
+                .taquillaHoja(piel)
+        } else {
+            Color.clear
+        }
     }
 }
