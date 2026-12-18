@@ -25,7 +25,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   Eso y la cantidad por boleto sí van publicados. Nadie ha pagado todavía: ningún cobro real comprobado de punta a punta.
 - **Verificación:** lint y tipos en 0; 905 pruebas de la API; chat de edición 21/21; capataz del panel 10/10 automático en 11
   tamaños (`/events/new`, `/compradores`, `/promotores`, mapa), informe `C:\dev\datos\capataz\black-ticket-recintos\2026-12-18_0650`.
-- **Desplegado:** 72bc986 en bt-api, web, admin, taquilla, worker y portero; migración `20261218140000` aplicada; la tienda abre y las rutas nuevas piden sesión. Falta verlas en el panel publicado con la sesión de Adam.
+- **Desplegado:** 72bc986 y después cf9d24a (3D) en bt-api, web, admin, taquilla, worker y portero; migración `20261218140000` aplicada; la tienda abre y las rutas nuevas piden sesión. Falta verlas en el panel publicado con la sesión de Adam.
 - **3D de los recintos:** se abrieron los 34 vigentes; 31 se dibujan y 3 son explanadas sin butacas (Cráter Azul, Central Camionera
   Huatulco, Explanada Junto a Bimbo). En los planos con escenario abajo o a un lado, el escenario salía de espaldas al público y la
   cámara arrancaba detrás: `facingStage` y `overviewFrame` en `packages/venue-3d`. Página 3D del panel en 10/10 (22 cuadros).
