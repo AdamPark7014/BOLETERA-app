@@ -201,7 +201,7 @@ function EditorBody() {
     <section className={styles.mapPage}>
       <header className={styles.mapHead}>
         <div className={frame.sectionHead} style={{ marginBottom: 0 }}>
-          <h1 className={frame.sectionTitle}>{venueName || 'Plano'}</h1>
+          <h1 className={frame.placeTitle}>{venueName || 'Plano'}</h1>
           <div className={styles.mapMeta}>
             <span
               className={

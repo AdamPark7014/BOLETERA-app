@@ -17,7 +17,7 @@
   border: 1px solid var(--line, #2c2c2f);
   border-radius: var(--r-m, 8px);
   color: var(--text, #f3f0e8);
-  font: var(--caption, 420 12px/16px system-ui, sans-serif);
+  font: var(--body-sm, 420 14px/20px system-ui, sans-serif);
 }
 
 .canvas canvas {
@@ -31,20 +31,14 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 0 10px;
+  padding: 0 0 12px;
 }
 
 .topLeft {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-}
-
-.topLeft > .levelBar + .levelBar,
-.topLeft > .meta + .levelBar {
-  padding-left: 16px;
-  border-left: 1px solid var(--line, #2c2c2f);
+  gap: 8px 24px;
 }
 
 .topLeft > .meta {
@@ -53,7 +47,7 @@
 }
 
 .meta {
-  font: var(--caption, 420 12px/16px system-ui, sans-serif);
+  font: var(--body-sm, 420 14px/20px system-ui, sans-serif);
   color: var(--text-secondary, #a39e94);
   font-variant-numeric: tabular-nums;
 }
@@ -64,12 +58,12 @@
   right: 12px;
   z-index: 2;
   pointer-events: none;
-  font: var(--caption, 420 12px/16px system-ui, sans-serif);
+  font: var(--body-sm, 420 14px/20px system-ui, sans-serif);
   color: var(--text, #f3f0e8);
   background: var(--glass, rgba(28, 28, 31, 0.92));
   border: 1px solid var(--gold, #c6a56d);
   border-radius: var(--r-s, 6px);
-  padding: 4px 10px;
+  padding: 4px 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -80,7 +74,7 @@
   gap: 8px 12px;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 0 0;
+  padding: 12px 0 0;
 }
 
 .legend,
@@ -99,8 +93,8 @@
 .egressLegend li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font: var(--caption, 420 12px/16px system-ui, sans-serif);
+  gap: 8px;
+  font: var(--body-sm, 420 14px/20px system-ui, sans-serif);
   color: var(--text-secondary, #a39e94);
 }
 
@@ -112,8 +106,8 @@
 
 .legend i,
 .sections i {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 2px;
   display: inline-block;
   flex: none;
@@ -144,11 +138,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 10px;
+  padding: 4px 12px;
   background: var(--glass, rgba(28, 28, 31, 0.92));
   border: 1px solid var(--line, #2c2c2f);
   border-radius: var(--r-s, 6px);
-  font: var(--caption, 420 12px/16px system-ui, sans-serif);
+  font: var(--body-sm, 420 14px/20px system-ui, sans-serif);
   color: var(--text-secondary, #a39e94);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -188,7 +182,7 @@
 }
 
 .tooltip span {
-  font: var(--caption, 420 12px/16px system-ui, sans-serif);
+  font: var(--body-sm, 420 14px/20px system-ui, sans-serif);
   color: var(--text-secondary, #a39e94);
   font-variant-numeric: tabular-nums;
 }
@@ -196,14 +190,14 @@
 .tooltip em {
   margin-top: 2px;
   font-style: normal;
-  font: var(--caption, 420 12px/16px system-ui, sans-serif);
+  font: var(--body-sm, 420 14px/20px system-ui, sans-serif);
   color: var(--text-tertiary, #8a857c);
 }
 
 .levelBar {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   pointer-events: auto;
 }
 
@@ -214,8 +208,9 @@
   border-radius: var(--r-s, 6px);
   background: var(--glass, rgba(28, 28, 31, 0.92));
   color: var(--text-secondary, #a39e94);
-  font: var(--caption, 420 12px/16px system-ui, sans-serif);
-  padding: 5px 10px;
+  font: var(--body-sm, 420 14px/20px system-ui, sans-serif);
+  min-height: 40px;
+  padding: 4px 12px;
   cursor: pointer;
   transition:
     border-color var(--move-state, 120ms) var(--move-ease, ease),
@@ -242,7 +237,7 @@
   .levelBtn,
   .levelActive {
     min-height: 44px;
-    padding: 10px 14px;
+    padding: 8px 12px;
   }
 }
 
@@ -261,7 +256,7 @@
 .egressHint {
   margin: 0;
   max-width: 18rem;
-  font: var(--caption, 420 12px/16px system-ui, sans-serif);
+  font: var(--body-sm, 420 14px/20px system-ui, sans-serif);
   color: var(--text-secondary, #a39e94);
 }
 
@@ -294,13 +289,13 @@
 .seatNav {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 0 0;
+  gap: 8px;
+  padding: 12px 0 0;
 }
 
 .seatNavHint {
   color: var(--text-secondary, #a39e94);
-  font: var(--caption, 420 12px/16px system-ui, sans-serif);
+  font: var(--body-sm, 420 14px/20px system-ui, sans-serif);
 }
 
 .seatNavRow {
@@ -329,13 +324,7 @@
   .topLeft {
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
-  }
-
-  .topLeft > .levelBar + .levelBar,
-  .topLeft > .meta + .levelBar {
-    padding-left: 0;
-    border-left: 0;
+    gap: 8px;
   }
 
   .topLeft > .meta {

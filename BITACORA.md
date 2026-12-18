@@ -26,6 +26,10 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Verificación:** lint y tipos en 0; 905 pruebas de la API; chat de edición 21/21; capataz del panel 10/10 automático en 11
   tamaños (`/events/new`, `/compradores`, `/promotores`, mapa), informe `C:\dev\datos\capataz\black-ticket-recintos\2026-12-18_0650`.
 - **Desplegado:** 72bc986 en bt-api, web, admin, taquilla, worker y portero; migración `20261218140000` aplicada; la tienda abre y las rutas nuevas piden sesión. Falta verlas en el panel publicado con la sesión de Adam.
+- **3D de los recintos:** se abrieron los 34 vigentes; 31 se dibujan y 3 son explanadas sin butacas (Cráter Azul, Central Camionera
+  Huatulco, Explanada Junto a Bimbo). En los planos con escenario abajo o a un lado, el escenario salía de espaldas al público y la
+  cámara arrancaba detrás: `facingStage` y `overviewFrame` en `packages/venue-3d`. Página 3D del panel en 10/10 (22 cuadros).
+  El Centro Cultural Universitario Tlaxcala solo trae 164 butacas en Palco4 y su escenario queda muy lejos: hay que completarlo.
 - **Pendiente:** encender el pago y probarlo con un cobro real de Adam; SMTP sin configurar (los correos con boletos no salen);
   PR1, PR6… sin nombre (se cambian en Promotores); planos de Palco4 sin plazas de silla de ruedas; una tarjeta rechazada marca la
   orden como fallida y suelta los lugares.

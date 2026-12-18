@@ -507,7 +507,8 @@
   margin-bottom: 24px;
 }
 
-.sectionTitle {
+.sectionTitle,
+.placeTitle {
   margin: 0;
   font-family: var(--font-display), Archivo, sans-serif;
   /* Un solo tamaño de título por rango de pantalla (canon de panel: 20–32 px). */
@@ -517,6 +518,12 @@
   line-height: 0.95;
   text-transform: uppercase;
   letter-spacing: 0.005em;
+}
+
+/* Nombres de recinto: suelen ser largos y en mayúsculas se leen peor. */
+.placeTitle {
+  line-height: 1.1;
+  text-transform: none;
 }
 
 .stack {
@@ -2277,7 +2284,8 @@ button.tabOn {
 }
 
 @media (min-width: 1280px) {
-  .sectionTitle {
+  .sectionTitle,
+  .placeTitle {
     font-size: 32px;
   }
 }

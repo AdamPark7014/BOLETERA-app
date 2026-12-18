@@ -11,7 +11,6 @@ import { getVenueLayout } from '@/lib/platform-api';
 import { ApiStateBoundary, useSession } from '../../../events/_shared/api-state';
 import { AdminFrame } from '../../../events/_ticket/AdminFrame';
 import frame from '../../../events/_ticket/frame.module.scss';
-import { formatCount } from '../../../events/_ticket/read';
 import styles from './venue-3d.module.scss';
 
 const Venue3DViewer = dynamic(() => import('@boletera/venue-3d').then((m) => m.Venue3DViewer), {
@@ -101,12 +100,11 @@ function Venue3DBody() {
     <section>
       <header className={frame.pageHead} style={{ marginBottom: 24 }}>
         <div className={frame.sectionHead}>
-          <h1 className={frame.sectionTitle}>{venueName}</h1>
+          <h1 className={frame.placeTitle}>{venueName}</h1>
           <p className={frame.kpiNote}>
             <span className={frame.chipGold}>Vista 3D</span>
             <span>{STATUS_LABEL[publishStatus]}</span>
             {layoutVersionParam !== '0' ? <span>v{layoutVersionParam}</span> : null}
-            <span>{formatCount(seats.length)} asientos</span>
           </p>
         </div>
         <div className={frame.toolbar} style={{ alignItems: 'center' }}>

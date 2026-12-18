@@ -147,10 +147,15 @@
   line-height: var(--leading-normal);
 }
 
+/* El aviso es fijo: la página deja su alto libre para que no tape lo último. */
+:global(body):has(.warningBar) {
+  padding-bottom: 112px;
+}
+
 .warningPrimary {
   flex-shrink: 0;
   padding: var(--space-2) var(--space-3);
-  min-height: var(--tap-min);
+  min-height: 44px;
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
   color: var(--color-text-invert);
@@ -167,6 +172,8 @@
 
   flex-shrink: 0;
   display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   color: var(--color-warning-text);

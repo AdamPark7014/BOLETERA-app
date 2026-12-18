@@ -400,6 +400,34 @@ const EMPTY_EXTRAS: LayoutSceneExtras = {
 };
 
 /**
+ * El escenario da la cara al público. Los planos casi nunca traen su giro, y cuando el escenario está abajo o a un
+ * lado quedaba de espaldas a las butacas. Con público alrededor se deja como está.
+ */
+export function facingStage<
+  T extends { x: number; z: number; width: number; depth: number; rotation: number },
+>(pose: T, seats: ReadonlyArray<{ px: number; pz: number }>): T {
+  if (!seats.length) return pose;
+  let dx = 0;
+  let dz = 0;
+  let spread = 0;
+  for (const s of seats) {
+    dx += s.px - pose.x;
+    dz += s.pz - pose.z;
+    spread += Math.hypot(s.px - pose.x, s.pz - pose.z);
+  }
+  if (Math.hypot(dx, dz) < spread * 0.35) return pose;
+  if (Math.abs(dx) > Math.abs(dz) * 1.5) {
+    return {
+      ...pose,
+      rotation: dx > 0 ? Math.PI / 2 : -Math.PI / 2,
+      width: pose.depth,
+      depth: pose.width,
+    };
+  }
+  return dz < 0 ? { ...pose, rotation: Math.PI } : pose;
+}
+
+/**
  * Project published venue geometry via the Venue Geometry Engine.
  * Prefer authored elevation / position / rotation3d — never invent bowl wedges.
  */
@@ -517,7 +545,10 @@ export function layoutSeatsFromPublished(
     plates: projected.plates,
     stageZ: projected.stageZ,
     seatSize: projected.seatSize,
-    stagePose: projected.stage,
+    stagePose:
+      projected.stage && opts?.stage?.kind !== 'field' && !opts?.stage?.rotation
+        ? facingStage(projected.stage, laid)
+        : projected.stage,
     aisles: projected.aisles,
     obstacles: projected.obstacles,
     stairs: projected.stairs,

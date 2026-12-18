@@ -553,9 +553,17 @@ const MIN_CAM_Y = 3.4;
 
 /**
  * Encuadre inicial de la vista «Libre»: el recinto llena el cuadro. Antes la cámara y el punto de mira eran fijos y el
- * auditorio quedaba chico, abajo, con medio cuadro en negro.
+ * auditorio quedaba chico, abajo, con medio cuadro en negro. La cámara arranca detrás del público, viendo al
+ * escenario: si el plano trae el escenario abajo, se pone del otro lado para que no lo tape.
  */
-function overviewFrame(b: VenueBounds, aspect: number) {
+function overviewFrame(
+  b: VenueBounds,
+  aspect: number,
+  seats: ReadonlyArray<{ pz: number }>,
+  stageZ: number
+) {
+  const audienceZ = seats.length ? seats.reduce((sum, seat) => sum + seat.pz, 0) / seats.length : 0;
+  const side = stageZ - audienceZ > b.rz * 0.25 ? -1 : 1;
   // En un cuadro angosto (teléfono) se aleja lo justo para que no se corten las alas del recinto.
   const narrow = Math.min(2.2, Math.max(1, 1.5 / Math.max(0.4, aspect)));
   const reach = Math.max(b.rx * 1.02, b.rz * 1.15, 4) * narrow;
@@ -563,7 +571,7 @@ function overviewFrame(b: VenueBounds, aspect: number) {
   const eye: [number, number, number] = [
     b.cx,
     target[1] + Math.max(MIN_CAM_Y, reach * 1.05),
-    b.cz + reach * 1.25,
+    b.cz + side * reach * 1.25,
   ];
   return { target, eye, distance: Math.hypot(eye[1] - target[1], eye[2] - target[2]) };
 }
@@ -806,7 +814,9 @@ function Scene({
           venueSeats,
           stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }
         ),
-        canvasAspect
+        canvasAspect,
+        venueSeats,
+        stagePose?.z ?? stageZ
       ),
     [venueSeats, stagePose, stageZ, canvasAspect]
   );
@@ -1338,34 +1348,36 @@ export function Venue3DViewer({
                   ['libre', 'Libre'],
                   ['arriba', 'Arriba'],
                   ['lado', 'De lado'],
-                  ['asiento', mySeat ? 'Sentarme' : 'Elige un asiento'],
+                  ['asiento', 'Sentarme'],
                 ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={activeView === id ? styles.levelActive : styles.levelBtn}
-                  aria-pressed={activeView === id}
-                  disabled={id === 'asiento' && !mySeat}
-                  onClick={() => {
-                    setAutoOrbit(false);
-                    setView(activeView === id && id !== 'libre' ? 'libre' : id);
-                  }}
-                >
-                  {activeView === 'asiento' && id === 'asiento' ? 'Levantarme' : label}
-                </button>
-              ))}
+              )
+                // «Sentarme» aparece hasta que hay un asiento elegido: apagado solo estorbaba.
+                .filter(([id]) => id !== 'asiento' || Boolean(mySeat))
+                .map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={activeView === id ? styles.levelActive : styles.levelBtn}
+                    aria-pressed={activeView === id}
+                    onClick={() => {
+                      setAutoOrbit(false);
+                      setView(activeView === id && id !== 'libre' ? 'libre' : id);
+                    }}
+                  >
+                    {activeView === 'asiento' && id === 'asiento' ? 'Levantarme' : label}
+                  </button>
+                ))}
             </div>
           )}
           <span className={styles.meta}>
-            {interactiveCount} asientos
+            {interactiveCount.toLocaleString('es-MX')} asientos
             {levelFilter !== 'ALL'
               ? ` · ${levels.find((l) => l.id === levelFilter)?.name ?? 'nivel'}`
               : ''}
             {' · '}
             {autoOrbit ? 'rotación auto' : 'órbita libre'}
           </span>
-          {levels.length > 0 && (
+          {levels.length > 1 && (
             <div className={styles.levelBar} data-scroll-x role="toolbar" aria-label="Niveles">
               <button
                 type="button"
