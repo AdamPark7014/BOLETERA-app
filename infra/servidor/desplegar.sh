@@ -44,6 +44,8 @@ docker save "blackticket:$TAG" | gzip -1 | "${SSH[@]}" "gunzip | docker load"
 set -euo pipefail
 cd $DESTINO
 chmod 600 .env usuarios.txt
+# Alias temporal de bt-prueba-api (imágenes anteriores a 13054a3); ya no hace falta.
+rm -f docker-compose.override.yml
 sed -i "s/^BT_TAG=.*/BT_TAG=$TAG/" .env
 # Cuenta única de CentumPay: secreto del servidor, no vive en el .env local.
 if [ -f /opt/secrets/centumpay.env ]; then
