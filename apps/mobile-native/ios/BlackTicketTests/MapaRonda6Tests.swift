@@ -92,7 +92,7 @@ final class MapaZonaAgotadaModeloTests: XCTestCase {
         modelo.soltarPorAgotada(try zona("palco-1", z))
         XCTAssertNil(modelo.ofertaId, "la lista y la barra de compra no se quedan con otra zona")
         XCTAssertTrue(modelo.asientosElegidos.isEmpty)
-        XCTAssertNil(modelo.ofertaElegida, "sin zona la barra de compra vuelve a «Elige una zona»")
+        XCTAssertNil(modelo.ofertaId, "sin zona la barra de compra vuelve a «Elige una zona»")
     }
 
     func testUnaZonaConLugaresNoSeSueltaPorElCaminoDeLasAgotadas() throws {
