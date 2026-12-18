@@ -46,7 +46,8 @@
 
 .crumbLink {
   color: var(--text-secondary);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .crumbLink:hover {
@@ -63,6 +64,27 @@
   line-height: 1;
   text-transform: uppercase;
   overflow-wrap: anywhere;
+}
+
+/* Archivo: nombres largos de cartel, al tamaño de los demás títulos y sin mayúsculas. */
+.archiveTitle {
+  font-size: 30px;
+  text-transform: none;
+  text-wrap: balance;
+}
+
+.kpiLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.kpiLink:hover {
+  background: var(--line-strong);
+}
+
+.kpiLink:focus-visible {
+  outline: 2px solid var(--focus, var(--gold));
+  outline-offset: 2px;
 }
 
 .heroSide {

@@ -122,9 +122,15 @@ function EditorBody() {
     reloadLayout().catch(setError);
     listEvents(token)
       .then((list) => {
-        const filtered = list.filter((e) => (e as { venueId?: string }).venueId === venueId);
+        // Solo fechas que aún se pueden vender: publicar inventario en un evento terminado lo reabriría.
+        const filtered = list.filter(
+          (e) =>
+            (e as { venueId?: string }).venueId === venueId &&
+            e.status !== 'COMPLETED' &&
+            e.status !== 'CANCELLED'
+        );
         setEvents(filtered);
-        if (filtered[0]) setPublishEventId(filtered[0].id);
+        setPublishEventId(filtered[0]?.id ?? '');
       })
       .catch(() => setEvents([]));
   }, [venueId, token, nonce, reloadLayout]);

@@ -8,7 +8,7 @@ import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
-import { Segment } from '../events/_ticket/controls';
+import { Segment, SheetSelect } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
 import { asRecord, formatCount, formatWhen, readNumber, readString } from '../events/_ticket/read';
 
@@ -294,22 +294,16 @@ function MapaBody() {
           </Link>
         </div>
       ) : (
-        <nav className={styles.tabs} aria-label="Recinto">
-          {venues.map((venue) => (
-            <button
-              key={venue.id}
-              type="button"
-              className={venue.id === venueId ? styles.tabOn : styles.tab}
-              aria-pressed={venue.id === venueId}
-              onClick={() => {
-                setVenueId(venue.id);
-                setNotice(null);
-              }}
-            >
-              {venue.name}
-            </button>
-          ))}
-        </nav>
+        <SheetSelect
+          label="Recinto"
+          value={venueId ?? ''}
+          placeholder="Elige un recinto"
+          options={venues.map((venue) => ({ value: venue.id, label: venue.name }))}
+          onChange={(next) => {
+            setVenueId(next);
+            setNotice(null);
+          }}
+        />
       )}
 
       {layoutError ? (

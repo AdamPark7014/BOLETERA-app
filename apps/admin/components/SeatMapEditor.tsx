@@ -558,6 +558,7 @@ export function SeatMapEditor({
   const [showCirculation, setShowCirculation] = useState(false);
   const [cadReview, setCadReview] = useState<CadReviewState | null>(null);
   const [generatorsOpen, setGeneratorsOpen] = useState(false);
+  const [allIssues, setAllIssues] = useState(false);
   const [generatorPreviewSeats, setGeneratorPreviewSeats] = useState<SeatMapSeat[] | null>(null);
   const [generatorPreviewGa, setGeneratorPreviewGa] = useState<SeatMapSection | null>(null);
   /**
@@ -2790,30 +2791,31 @@ export function SeatMapEditor({
   return (
     <div className={styles.designer}>
       <aside className={styles.sidebar} aria-label="Propiedades del plano">
-        <h3>Secciones</h3>
+        <h2>Secciones</h2>
         <ul className={styles.secList}>
           {map.sections.map((s) => (
-            <li key={s.id}>
-              <button
-                type="button"
-                className={s.id === activeSection?.id ? styles.secActive : styles.secItem}
-                onClick={() => {
+            <li
+              key={s.id}
+              className={s.id === activeSection?.id ? styles.secActive : styles.secItem}
+            >
+              <i style={{ background: s.color }} />
+              <input
+                aria-label={`Nombre de la sección ${s.name}`}
+                autoComplete="off"
+                value={s.name}
+                onChange={(e) => renameSection(s.id, e.target.value)}
+                onFocus={() => {
+                  if (s.id === activeSection?.id) return;
                   setActiveSectionId(s.id);
                   setSelected(EMPTY_SELECTION);
                 }}
-              >
-                <i style={{ background: s.color }} />
-                <input
-                  value={s.name}
-                  onChange={(e) => renameSection(s.id, e.target.value)}
-                  onClick={(e) => e.stopPropagation()}
-                />
-                <em>{s.seats.length || (s.shape ? 'General' : 0)}</em>
-              </button>
+              />
+              <em>{s.seats.length || (s.shape ? 'General' : 0)}</em>
               <button
                 type="button"
                 className={styles.iconBtn}
                 onClick={() => deleteSection(s.id)}
+                aria-label={`Borrar la sección ${s.name}`}
                 title="Borrar sección"
               >
                 ×
@@ -2854,7 +2856,7 @@ export function SeatMapEditor({
             </label>
             {tool === 'transform' && (
               <div className={styles.xformPanel} aria-label="Deformar sección">
-                <h3>Forma de «{activeSection.name}»</h3>
+                <h2>Forma de «{activeSection.name}»</h2>
                 <p className={styles.sideHint}>
                   Arrastra las manijas del mapa o usa los controles. Mayúsculas ajusta de 15 en 15.
                 </p>
@@ -2939,7 +2941,7 @@ export function SeatMapEditor({
 
         {selected.size > 0 && (
           <>
-            <h3>Selección ({selected.size.toLocaleString('es-MX')})</h3>
+            <h2>Selección ({selected.size.toLocaleString('es-MX')})</h2>
             {/*
               Accesibilidad: `Seat.accessible` existe en base de datos pero el
               documento de mapa no tiene campo propio, así que la marca viaja en
@@ -3011,7 +3013,7 @@ export function SeatMapEditor({
 
         {accessibility.capacity > 0 && (
           <div className={styles.accessBox}>
-            <h3>Accesibilidad</h3>
+            <h2>Accesibilidad</h2>
             <p>
               <span className={styles.issueTag} data-ok={accessibility.compliant || undefined}>
                 {accessibility.compliant ? 'OK' : 'FALTA'}
@@ -3052,7 +3054,7 @@ export function SeatMapEditor({
 
         <div className={styles.validationPanel} role="region" aria-labelledby="validation-heading">
           <div className={styles.validationHeader}>
-            <h3 id="validation-heading">Validación</h3>
+            <h2 id="validation-heading">Validación</h2>
             <div className={styles.validationBadges}>
               {errorCount > 0 && (
                 <Badge tone="danger" size="sm" variant="solid">
@@ -3095,7 +3097,7 @@ export function SeatMapEditor({
                   <Badge
                     tone={row.severity === 'error' ? 'danger' : 'warning'}
                     size="sm"
-                    variant="outline"
+                    variant="solid"
                   >
                     {ISSUE_CODE_LABELS[row.code] ?? row.code}
                   </Badge>
@@ -3118,7 +3120,7 @@ export function SeatMapEditor({
                 </p>
               )}
               <ul className={styles.issueList} aria-live="polite">
-                {displayIssues.slice(0, 12).map((issue, i) => {
+                {displayIssues.slice(0, allIssues ? 12 : 3).map((issue, i) => {
                   const targetable = Boolean(issue.seatIds?.length || issue.sectionIds?.length);
                   return (
                     <li key={`${issue.message}-${i}`} data-severity={issue.severity}>
@@ -3146,7 +3148,17 @@ export function SeatMapEditor({
                   );
                 })}
               </ul>
-              {displayIssues.length > 12 && (
+              {displayIssues.length > 3 && (
+                <button
+                  type="button"
+                  className={styles.issueMore}
+                  aria-expanded={allIssues}
+                  onClick={() => setAllIssues((open) => !open)}
+                >
+                  {allIssues ? 'Ver menos' : `Ver los ${displayIssues.length} hallazgos`}
+                </button>
+              )}
+              {allIssues && displayIssues.length > 12 && (
                 <p className={styles.issueHint}>
                   …y {displayIssues.length - 12} más. Resuelve los de arriba y la lista se
                   recalcula.
@@ -4103,7 +4115,7 @@ export function SeatMapEditor({
         </details>
       </aside>
 
-      <nav className={styles.rail} aria-label="Herramientas del plano">
+      <div className={styles.rail} role="toolbar" aria-label="Herramientas del plano">
         <div className={styles.railGroup} role="group" aria-label="Seleccionar y mover">
           <RailButton
             icon="select"
@@ -4218,7 +4230,7 @@ export function SeatMapEditor({
           />
           <RailButton icon="fit" label="Centrar la vista" onClick={fitAll} />
         </div>
-      </nav>
+      </div>
 
       <div className={styles.main}>
         {(destructiveLocked || readOnly) && (
@@ -4356,7 +4368,7 @@ export function SeatMapEditor({
                   if (e.target.value) moveSelectionToSection(e.target.value);
                   e.currentTarget.value = '';
                 }}
-                title="Mover la selección a otra zona"
+                aria-label="Mover la selección a otra zona"
               >
                 <option value="">Mover a zona…</option>
                 {map.sections.map((s) => (
@@ -4907,8 +4919,8 @@ export function SeatMapEditor({
                 y={stage.y + 15}
                 textAnchor="middle"
                 fill="#fff"
-                fontSize={11}
-                fontWeight={700}
+                fontSize={12}
+                fontWeight={600}
                 letterSpacing={2}
                 style={{ pointerEvents: 'none' }}
               >
@@ -4958,7 +4970,7 @@ export function SeatMapEditor({
                       textAnchor="middle"
                       fill="#fecdd3"
                       fontSize={9}
-                      fontWeight={700}
+                      fontWeight={600}
                       style={{ pointerEvents: 'none' }}
                     >
                       {f.label ?? 'Foco'}
@@ -5170,7 +5182,7 @@ export function SeatMapEditor({
                         textAnchor="middle"
                         fill={sec.color}
                         fontSize={9}
-                        fontWeight={700}
+                        fontWeight={600}
                       >
                         {sec.name}
                       </text>
@@ -5267,7 +5279,7 @@ export function SeatMapEditor({
                       textAnchor="middle"
                       fill="#bbf7d0"
                       fontSize={9}
-                      fontWeight={700}
+                      fontWeight={600}
                       style={{ pointerEvents: 'none' }}
                     >
                       {ex.label ?? 'Salida'}

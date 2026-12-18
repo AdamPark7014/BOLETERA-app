@@ -87,9 +87,12 @@ function EventBody() {
 
   const missing = error instanceof ApiError && error.isNotFound;
   const markEventMissing = frame.markEventMissing;
+  // Del archivo no hay nada que vender ni operar: sin órdenes, precios ni puertas en el menú.
+  const history = readHistory(hub?.metadata);
+  const archived = history != null;
   useEffect(() => {
-    if (missing && id) markEventMissing?.(id);
-  }, [missing, id, markEventMissing]);
+    if ((missing || archived) && id) markEventMissing?.(id);
+  }, [missing, archived, id, markEventMissing]);
 
   if (session.status === 'anonymous') return <AnonymousView />;
   if (session.status === 'no-org') return <NoOrgView />;
@@ -181,7 +184,6 @@ function EventBody() {
       </div>
     );
   }
-  const history = readHistory(hub.metadata);
   if (history) return <HistorySection event={hub.event} eventId={id} history={history} />;
   return (
     <EventSection event={hub.event} hub={hub} eventId={id} token={token} role={session.role} />

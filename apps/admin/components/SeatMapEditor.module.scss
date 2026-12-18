@@ -18,7 +18,7 @@
   color: var(--bl-text-inverse);
   border: 1px solid #222;
 
-  h3 {
+  h2 {
     margin: var(--bl-space-1-5) var(--bl-space-0) var(--bl-space-0);
     font-size: var(--bl-text-xs);
     letter-spacing: 0.1em;
@@ -283,7 +283,7 @@
   gap: var(--bl-space-2);
   margin-bottom: 0.45rem;
 
-  h3 {
+  h2 {
     margin: var(--bl-space-0);
     font-size: var(--bl-text-2xs);
     letter-spacing: 0.04em;
@@ -401,7 +401,7 @@
   background: var(--bl-warning-text);
   color: var(--bl-text-inverse);
   font-size: var(--bl-text-2xs);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.05em;
   text-align: center;
 
@@ -459,7 +459,7 @@
   font-size: var(--bl-text-2xs);
   color: #e2e8f0;
 
-  h3 {
+  h2 {
     margin: var(--bl-space-0) var(--bl-space-0) var(--bl-space-1-5);
     font-size: var(--bl-text-2xs);
     letter-spacing: 0.04em;
@@ -775,7 +775,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 8px 8px;
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--card, #1a1a1a);
 }
 
@@ -847,7 +847,7 @@
   color: var(--text, #fff);
   scrollbar-width: thin;
 
-  h3 {
+  h2 {
     margin: 4px 0 0;
     color: var(--text-secondary, #a8a29a);
     font-size: 14px;
@@ -891,7 +891,7 @@
     justify-content: space-between;
     min-height: 40px;
     padding: 0 12px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--panel, #0c0c0d);
     color: var(--text, #fff);
     font-size: 14px;
@@ -945,14 +945,14 @@
 
 .secItem,
 .secActive {
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .toolbar {
   gap: 8px;
   padding: 8px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--card, #1a1a1a);
 }
 
@@ -1091,7 +1091,7 @@
 .accessBox,
 .validationPanel {
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--panel, #0c0c0d);
 }
 
@@ -1137,7 +1137,7 @@
     align-items: flex-start;
     gap: 2px;
     min-height: 44px;
-    border-radius: 8px;
+    border-radius: 12px;
     text-align: left;
 
     small {
@@ -1162,10 +1162,10 @@
   gap: var(--bl-space-2);
   padding: var(--bl-space-2-5);
   border: 1px solid rgba(250, 250, 250, 0.12);
-  border-radius: 8px;
+  border-radius: 12px;
   background: rgba(250, 250, 250, 0.03);
 
-  h3 {
+  h2 {
     margin: 0;
     font-size: var(--bl-text-sm);
   }
@@ -1202,7 +1202,7 @@
     min-height: 40px;
     padding: var(--bl-space-2) var(--bl-space-2-5);
     border: 1px solid #333;
-    border-radius: 6px;
+    border-radius: 12px;
     background: var(--bl-gray-900);
     color: var(--bl-text-inverse);
     font-size: 14px;
@@ -1235,5 +1235,230 @@
 
   &:active {
     cursor: grabbing;
+  }
+}
+
+/* =====================================================================
+ * Lista de secciones, barras y tamaños táctiles (capataz, 17-12-2026).
+ * ===================================================================== */
+
+.secList {
+  gap: 8px;
+  max-height: 20rem;
+  padding-right: 4px;
+  scrollbar-color: #57534e transparent;
+  scrollbar-width: thin;
+
+  li.secItem,
+  li.secActive {
+    display: grid;
+    grid-template-columns: 8px minmax(0, 1fr) auto 44px;
+    gap: 8px;
+    min-height: 52px;
+    padding: 4px 4px 4px 12px;
+    border-radius: 12px;
+    cursor: default;
+
+    input {
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid #78716c;
+      border-radius: 12px;
+      background: var(--panel, #0c0c0d);
+    }
+
+    input:focus-visible {
+      outline: 2px solid var(--focus, #d9c2a3);
+      outline-offset: 1px;
+    }
+
+    em {
+      color: var(--text, #fff);
+      font-size: 12px;
+    }
+  }
+}
+
+.iconBtn {
+  font-size: 14px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  color: var(--text, #fff);
+}
+
+.sidebar {
+  scrollbar-color: #57534e transparent;
+
+  > button {
+    min-height: 44px;
+  }
+
+  input[type='checkbox'] {
+    width: 24px;
+    height: 24px;
+    margin: 0 8px 0 0;
+    vertical-align: middle;
+    accent-color: var(--gold, #a68a6b);
+  }
+
+  .stageTools {
+    gap: 8px;
+  }
+
+  .stageTools button {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong, #34343a);
+    border-radius: 12px;
+    font-size: 14px;
+  }
+}
+
+.paramField > span {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.colorPick {
+  min-height: 44px;
+
+  input[type='color'] {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 4px;
+  }
+}
+
+.toolGroup button,
+.toolGroup select {
+  min-height: 44px;
+}
+
+.toolGroup select {
+  border-color: #78716c;
+}
+
+.issueLink {
+  min-height: 44px;
+}
+
+/* El conteo va debajo del lienzo, no encima del dibujo. */
+.viewport {
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.hint {
+  position: relative;
+  inset: auto;
+  flex: none;
+  padding: 12px 16px;
+  background: var(--card, #1a1a1a);
+}
+
+@media (max-width: 700px) {
+  .rail {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .railGroup {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.advancedGroup > summary,
+.advancedGroup > button {
+  min-height: 44px;
+}
+
+.issueMore {
+  min-height: 44px;
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid var(--line-strong, #34343a);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text, #fff);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--text-secondary, #a8a29a);
+  }
+}
+
+/* Teléfono: primero el plano; las herramientas, debajo. */
+@media (max-width: 700px) {
+  .designer {
+    grid-template-areas:
+      'main'
+      'rail'
+      'side';
+  }
+
+  .viewport {
+    order: -1;
+  }
+}
+
+/* Una sola familia y los mismos pesos que el resto del panel, también en las etiquetas de la librería. */
+.sidebar :is(span, button, input, p, li) {
+  font-family: inherit;
+}
+
+.validationBadges > *,
+.validationSummary li > :first-child,
+.issueList li > :first-child {
+  font-weight: 600;
+}
+
+/* Tableta y teléfono: las herramientas van en renglón y se mueven con la página, sin tapar las propiedades. */
+@media (max-width: 1200px) {
+  .designer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'rail'
+      'main'
+      'side';
+  }
+
+  .rail {
+    position: static;
+    flex-flow: row wrap;
+  }
+
+  .railGroup {
+    flex-flow: row wrap;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+  }
+
+  .secList {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 700px) {
+  .designer {
+    grid-template-areas:
+      'main'
+      'rail'
+      'side';
   }
 }

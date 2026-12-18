@@ -35,7 +35,7 @@ type FrameValue = {
   query: string;
   eventId: string | null;
   section: string;
-  /** La ficha avisa que el evento no existe: el menú deja de ofrecer «Este evento». */
+  /** La ficha avisa que el evento no existe o es del archivo: el menú deja de ofrecer «Este evento». */
   markEventMissing?: (eventId: string) => void;
 };
 

@@ -18,6 +18,7 @@ export function HistorySection({
 }) {
   const row = asRecord(event);
   const venue = asRecord(row.venue);
+  const venueId = readString(venue.id) ?? readString(row.venueId);
   const title = readString(row.title) ?? 'Evento';
   const image = publicAsset(readString(row.image));
   const seriesId = readString(row.seriesId);
@@ -43,7 +44,7 @@ export function HistorySection({
             </Link>{' '}
             › {title}
           </p>
-          <h1 id="evento-titulo" className={own.title}>
+          <h1 id="evento-titulo" className={`${own.title} ${own.archiveTitle}`}>
             {title}
           </h1>
           <p className={styles.quiet}>
@@ -66,11 +67,11 @@ export function HistorySection({
       </header>
 
       <div className={styles.kpis} role="group" aria-label="Cierre del evento">
-        <div className={styles.kpi}>
+        <Link href="#zonas" className={`${styles.kpi} ${own.kpiLink}`}>
           <p className={styles.kpiLabel}>Venta bruta</p>
           <p className={styles.kpiValue}>{formatTicketAmount(history.amount)}</p>
-        </div>
-        <div className={styles.kpi}>
+        </Link>
+        <Link href="#zonas" className={`${styles.kpi} ${own.kpiLink}`}>
           <p className={styles.kpiLabel}>Boletos vendidos</p>
           <p className={styles.kpiValue}>{formatCount(history.sold)}</p>
           {occupancy != null ? (
@@ -78,20 +79,23 @@ export function HistorySection({
               <span>{occupancy}% del aforo</span>
             </p>
           ) : null}
-        </div>
-        <div className={styles.kpi}>
+        </Link>
+        <Link
+          href={venueId ? `/venues/${venueId}` : '/venues'}
+          className={`${styles.kpi} ${own.kpiLink}`}
+        >
           <p className={styles.kpiLabel}>Aforo</p>
           <p className={styles.kpiValue}>{capacity ? formatCount(capacity) : 'Sin dato'}</p>
-        </div>
-        <div className={styles.kpi}>
+        </Link>
+        <Link href="#ventas" className={`${styles.kpi} ${own.kpiLink}`}>
           <p className={styles.kpiLabel}>Promedio por boleto</p>
           <p className={styles.kpiValue}>
             {history.sold > 0 ? formatTicketAmount(history.amount / history.sold) : 'Sin dato'}
           </p>
-        </div>
+        </Link>
       </div>
 
-      <div className={styles.panel}>
+      <div id="zonas" className={styles.panel}>
         <div className={styles.panelHead}>
           <h2 className={styles.panelTitle}>Venta por zona</h2>
         </div>
@@ -133,7 +137,7 @@ export function HistorySection({
         )}
       </div>
 
-      <div className={styles.panel}>
+      <div id="ventas" className={styles.panel}>
         <div className={styles.panelHead}>
           <h2 className={styles.panelTitle}>Ventas registradas</h2>
         </div>
