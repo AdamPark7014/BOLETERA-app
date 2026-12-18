@@ -32,7 +32,9 @@ function build(opts: {
   ];
   const tx = {
     $queryRaw: jest.fn(),
-    order: { updateMany: jest.fn(async () => ({ count: 1 })) },
+    order: {
+      updateMany: jest.fn(async (_args: { where: unknown; data: unknown }) => ({ count: 1 })),
+    },
     paymentIntent: {
       updateMany: jest.fn(),
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({
@@ -93,7 +95,10 @@ describe('OrdersService.retryCardPayment', () => {
       status: 'PENDING',
       expiresAt: inFive,
     });
-    const created = tx.paymentIntent.create.mock.calls[0][0].data;
+    const created = tx.paymentIntent.create.mock.calls[0][0].data as {
+      metadata: { holdIds: string[] };
+      idempotencyKey: string;
+    };
     expect(created.metadata.holdIds).toEqual(['h1', 'h2']);
     expect(created.idempotencyKey).toBe('retry:ord_1:2');
     expect(createIntent.mock.calls[0][0].orderId).toBe('ord_1-r2');
