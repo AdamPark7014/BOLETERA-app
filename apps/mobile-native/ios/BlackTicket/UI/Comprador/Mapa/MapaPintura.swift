@@ -546,7 +546,10 @@ final class PinturaMapa: @unchecked Sendable {
             }
         }
 
-        if t >= 0.55 { return } // con los asientos a la vista, los nombres de zona estorban: los dice la pastilla.
+        // Con los asientos al alcance del dedo (mapa acercado) los nombres de zona estorban: los dice la hoja de la zona.
+        // Antes de eso, aunque ya se vean los puntos de los asientos, cada zona lleva su letrero en una píldora oscura
+        // (capataz r3, MAPA-R3-04: «solo puntos y colores, sin nombres»). Antes se ocultaban en cuanto había asientos.
+        if mapa.tieneAsientos && mapa.pasoAsiento * cam.escala >= ReglasCamara.asientoTocable { return }
 
         var candidatos: [CandidatoLetrero] = []
         candidatos.reserveCapacity(zonas.zonas.count)

@@ -115,6 +115,12 @@ xcrun simctl bootstatus "$UDID" -b
 xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
   --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 \
   || echo "::warning::status_bar override falló"
+# Sin el aviso de «deslizar para escribir» de la primera vez que sale el teclado: cubría media pantalla en las capturas
+# de los formularios (ronda 4, auth horizontal).
+for LLAVE in DidShowContinuousPathIntroduction DidShowGestureKeyboardIntroduction; do
+  xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences "$LLAVE" -bool true || true
+done
+xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences KeyboardContinuousPathEnabled -bool false || true
 # Sin cámara que pida permiso: lo demás se concede de antemano.
 for SERVICIO in location photos microphone; do
   xcrun simctl privacy "$UDID" grant "$SERVICIO" mx.boletera.mobile || true

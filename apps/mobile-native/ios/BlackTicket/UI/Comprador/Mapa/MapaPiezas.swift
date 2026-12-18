@@ -60,6 +60,7 @@ struct ChipVerTodo: View {
 /// La leyenda de colores: un cuadro por tramo de precio, más la trama de «Agotada». El color nunca va solo: lleva su precio.
 struct LeyendaMapa: View {
     @Environment(\.piel) private var piel
+    @Environment(\.verticalSizeClass) private var claseVertical
     let tramos: [TramoPrecio]
     let hayAgotadas: Bool
     let conAsientos: Bool
@@ -101,7 +102,7 @@ struct LeyendaMapa: View {
                     )
                 }
             }
-            if conAsientos {
+            if conAsientos && claseVertical != .compact {
                 Text("Acerca el mapa para ver y elegir tus asientos.")
                     .font(Tipo.etiqueta)
                     .foregroundStyle(piel.tintaSuave)

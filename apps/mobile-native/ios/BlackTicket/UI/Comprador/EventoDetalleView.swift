@@ -196,6 +196,25 @@ struct EventoContenido: View {
     // MARK: Una columna
 
     private var unaColumna: some View {
+        ScrollViewReader { (lector: ScrollViewProxy) in
+            unaColumnaConDesplazamiento
+                .onChange(of: modelo.eleccionDelMapa) { _, _ in
+                    // La hoja de la zona queda bajo el mapa: al tocar una zona se trae a la vista, encima de la barra de compra.
+                    guard mapaALaVista else { return }
+                    let animar: Bool = !sinMovimiento
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 140_000_000)
+                        if animar {
+                            withAnimation(.easeOut(duration: 0.25)) { lector.scrollTo(MapaDeFicha.idDeLaHoja, anchor: .bottom) }
+                        } else {
+                            lector.scrollTo(MapaDeFicha.idDeLaHoja, anchor: .bottom)
+                        }
+                    }
+                }
+        }
+    }
+
+    private var unaColumnaConDesplazamiento: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if mapaALaVista {

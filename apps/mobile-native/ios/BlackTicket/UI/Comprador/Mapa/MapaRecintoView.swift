@@ -67,6 +67,7 @@ struct MapaSeccion: View {
 private struct MapaLienzo: View {
     @Environment(\.piel) private var piel
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
+    @Environment(\.verticalSizeClass) private var claseVertical
     @ScaledMetric(relativeTo: .caption) private var letraBase: CGFloat = 12
 
     let ui: MapaUi
@@ -127,10 +128,23 @@ private struct MapaLienzo: View {
         )
     }
 
+    /// iPhone acostado: casi no hay alto. Los controles pasan a una columna a la derecha del plano y la hoja de la zona no
+    /// reserva su lugar (el plano se acomoda cuando aparece); así el recinto sigue a la vista (capataz r4, horizontal).
+    private var pantallaBaja: Bool { claseVertical == .compact && alto == nil }
+
     var body: some View {
         VStack(spacing: Esp.s) {
-            plano
-            barraDeControles
+            if pantallaBaja {
+                HStack(alignment: .top, spacing: Esp.s) {
+                    plano
+                    columnaDeControles
+                }
+                .layoutPriority(1)
+            } else {
+                plano
+                    .layoutPriority(1)
+                barraDeControles
+            }
             hojaDeZona
         }
         .onChange(of: sinMovimiento, initial: true) { _, v in control.reducido = v }
@@ -197,6 +211,20 @@ private struct MapaLienzo: View {
         .frame(minHeight: Alto.toque)
     }
 
+    /// Ver todo, acercar y alejar en una columna de 48 pt al lado del plano (teléfono acostado).
+    private var columnaDeControles: some View {
+        VStack(spacing: Esp.s) {
+            BotonMapa(icono: "arrow.up.left.and.arrow.down.right", descripcion: "Ver todo el recinto") {
+                pastilla = nil
+                control.verTodo()
+            }
+            BotonMapa(icono: "plus", descripcion: "Acercar el mapa") { control.acercar(1.8) }
+            BotonMapa(icono: "minus", descripcion: "Alejar el mapa") { control.acercar(1 / 1.8) }
+            Spacer(minLength: 0)
+        }
+        .frame(width: Alto.toque)
+    }
+
     /// La zona (o el asiento) tocado: una hoja opaca bajo el plano. En dos paneles el lugar de la hoja queda reservado
     /// para que el plano no cambie de tamaño (y la cámara no se vuelva a medir) al tocar una zona.
     @ViewBuilder
@@ -215,16 +243,18 @@ private struct MapaLienzo: View {
                 )
                 .id("\(p.zona)|\(p.asiento)")
                 .transition(.opacity)
-            } else if alto == nil {
+            } else if alto == nil && !pantallaBaja {
                 Text("Toca una zona del mapa para ver su precio y cuántos quedan.")
                     .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, Esp.s)
             }
         }
-        .frame(minHeight: alto == nil ? CompradorMedidas.altoHojaReservada : 0, alignment: .top)
+        .frame(minHeight: (alto == nil && !pantallaBaja) ? CompradorMedidas.altoHojaReservada : 0, alignment: .top)
+        .id(MapaDeFicha.idDeLaHoja)
         .animation(sinMovimiento ? nil : Animation.easeOut(duration: 0.2), value: pastilla)
     }
 

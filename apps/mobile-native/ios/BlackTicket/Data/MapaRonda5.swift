@@ -36,7 +36,7 @@ extension CompradorMedidas {
 
     /// Alto reservado para la hoja de la zona cuando el mapa llena el panel (dos paneles): así el lienzo no cambia de
     /// tamaño al tocar una zona y la cámara no se vuelve a medir.
-    static let altoHojaReservada: CGFloat = 116
+    static let altoHojaReservada: CGFloat = 184
 }
 
 // MARK: Una línea de cuándo y dónde

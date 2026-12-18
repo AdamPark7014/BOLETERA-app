@@ -8,6 +8,9 @@ struct MapaDeFicha: View {
     let modelo: EventoModelo
     var alto: CGFloat? = nil
 
+    /// Identificador de la hoja de la zona dentro del scroll de la ficha: se usa para traerla a la vista al tocar una zona.
+    static let idDeLaHoja: String = "mapa-hoja-de-zona"
+
     var body: some View {
         MapaSeccion(
             ui: modelo.mapaUi,
