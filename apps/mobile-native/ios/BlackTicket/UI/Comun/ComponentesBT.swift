@@ -100,19 +100,26 @@ struct BotonBT: View {
                 }
             }
             .contentShape(Rectangle())
-            .opacity(habilitado ? 1 : 0.4)
+            // TQ4-04: un botón primario apagado ya no se atenúa al 40 % (ámbar sobre fondo oscuro ≈ 2:1, no se leía ni el texto):
+            // lleva relleno neutro y letra de tinta, legibles, y solo la forma dice que no se puede tocar.
+            .opacity(habilitado || estilo == .primario ? 1 : 0.55)
         }
         .buttonStyle(EstiloPresionado())
         .sensoryFeedback(.impact(weight: .light), trigger: toques)
         .accessibilityLabel(titulo)
     }
 
+    /// Primario sin poder tocarse (y sin estar cargando): relleno neutro y letra de tinta, siempre legibles.
+    private var apagadoPrimario: Bool { !habilitado && estilo == .primario && !cargando }
+
     private var relleno: Color {
+        if apagadoPrimario { return piel.borde }
         if let color { return color }
         return peligro ? piel.peligroRelleno : piel.acento
     }
 
     private var colorTexto: Color {
+        if apagadoPrimario { return piel.tinta.opacity(0.8) }
         switch estilo {
         case .primario: return peligro && color == nil ? Color.white : piel.sobreAcento
         case .secundario: return (peligro || color != nil) ? colorTinta : piel.tinta
