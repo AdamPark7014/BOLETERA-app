@@ -84,6 +84,7 @@ export const SECTIONS: IndexSection[] = [
         caps: ['events.view'],
       },
       { id: 'artistas', label: 'Artistas', href: '/artistas', caps: ['artists.view'] },
+      { id: 'promotores', label: 'Promotores', href: '/promotores', caps: ['org.manage'] },
       {
         id: 'inventario',
         label: 'Inventario',
@@ -150,6 +151,7 @@ export const SECTIONS: IndexSection[] = [
         parent: 'ordenes',
       },
       { id: 'crm', label: 'Clientes', href: '/crm', caps: ['marketing.manage'] },
+      { id: 'compradores', label: 'Compradores', href: '/compradores', caps: ['org.manage'] },
       { id: 'salas', label: 'Salas y accesos', href: '/clientes', caps: ['org.manage'] },
       { id: 'reventa', label: 'Reventa', href: '/resale', caps: ['orders.view'] },
       {

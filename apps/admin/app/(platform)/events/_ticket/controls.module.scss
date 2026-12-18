@@ -66,6 +66,7 @@
   cursor: pointer;
 }
 
+.stepper button:hover:not(:disabled),
 .trigger:hover {
   border-color: var(--text-secondary);
   background: var(--card);
@@ -96,8 +97,8 @@
 .stepField {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  height: 44px;
+  gap: 4px;
+  height: 48px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-m);
@@ -110,7 +111,8 @@
 }
 
 .stepInput {
-  width: 4ch;
+  width: 44px;
+  height: 100%;
   margin: 0;
   padding: 0;
   border: 0;
@@ -257,9 +259,6 @@
   height: 44px;
 }
 
-.stepField {
-  height: 44px;
-}
 
 .segment button,
 .trigger,

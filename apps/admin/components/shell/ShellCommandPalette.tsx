@@ -8,7 +8,7 @@ import { http } from '@/lib/http';
 import { queryKeys } from '@/lib/query-keys';
 import type { EventRow } from '@/lib/platform-api';
 import { useVenues } from '@/lib/queries';
-import type { OrderRow } from '@/lib/queries/orders';
+import type { OrdersEnvelope } from '@/lib/queries/orders';
 import { useSession } from '@/lib/use-session';
 import { ShellIcon } from './icons';
 import { NAV_GROUPS, filterNavGroupsForRole, flattenNavItems } from './nav-config';
@@ -42,7 +42,9 @@ function ShellCommandPaletteComponent({
 
   const ordersQuery = useQuery({
     queryKey: queryKeys.orders.list({}),
-    queryFn: ({ signal }) => http<OrderRow[]>('/admin/orders', { signal }),
+    queryFn: ({ signal }) => http<OrdersEnvelope>('/admin/orders', { signal }),
+    // El endpoint manda un sobre paginado, no la lista: sin esto el buscador tiraba la pantalla.
+    select: (envelope) => envelope.data ?? [],
     enabled: open && mode === 'all',
   });
 

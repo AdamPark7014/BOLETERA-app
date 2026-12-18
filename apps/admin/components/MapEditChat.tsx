@@ -45,16 +45,10 @@ function readAsDataUrl(file: File): Promise<string> {
   });
 }
 
-function examplesFor(map: SeatMapData): string[] {
-  const first = map.sections[0];
-  if (!first) return ['Hazme un teatro de 800 lugares', 'Arena de 5,000 lugares con 8 zonas'];
-  const second = map.sections[1];
-  return [
-    `Quita la última fila de ${first.name}`,
-    second ? `Junta ${first.name} y ${second.name}` : `Agrega dos filas a ${first.name}`,
-    `Agrega una zona Palco de 40 butacas atrás de ${(second ?? first).name}`,
-  ];
-}
+const exampleFor = (map: SeatMapData) =>
+  map.sections[0]
+    ? `Ej. quita la última fila de ${map.sections[0].name}`
+    : 'Ej. hazme un teatro de 800 lugares';
 
 /**
  * Chat para editar el recinto: se escribe el cambio o se adjunta el plano actualizado. Nada toca el
@@ -158,8 +152,8 @@ export function MapEditChat({ map, onAsk, onReadPlan, onApply }: Props) {
     });
   };
 
-  const send = async (value = text) => {
-    const message = value.trim();
+  const send = async () => {
+    const message = text.trim();
     if (busy || !capOk || (!file && !message)) return;
     const base = mapRef.current;
     const plan = file;
@@ -211,15 +205,7 @@ export function MapEditChat({ map, onAsk, onReadPlan, onApply }: Props) {
           ))}
           {busy ? <p className={styles.busy}>{busy}</p> : null}
         </div>
-      ) : (
-        <div className={styles.examples}>
-          {examplesFor(map).map((example) => (
-            <button key={example} type="button" onClick={() => void send(example)}>
-              {example}
-            </button>
-          ))}
-        </div>
-      )}
+      ) : null}
 
       {proposal ? (
         <div className={styles.proposal}>
@@ -295,7 +281,7 @@ export function MapEditChat({ map, onAsk, onReadPlan, onApply }: Props) {
           maxLength={1500}
           value={text}
           disabled={Boolean(busy)}
-          placeholder={file ? 'Indicaciones del plano (opcional)' : 'Escribe qué quieres cambiar'}
+          placeholder={file ? 'Indicaciones del plano (opcional)' : exampleFor(map)}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;

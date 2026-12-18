@@ -4960,7 +4960,7 @@ export function SeatMapEditor({
                       y={f.y - 12}
                       textAnchor="middle"
                       fill="#fecdd3"
-                      fontSize={9}
+                      fontSize={12}
                       fontWeight={600}
                       style={{ pointerEvents: 'none' }}
                     >
@@ -5159,20 +5159,20 @@ export function SeatMapEditor({
                       style={{ pointerEvents: 'none' }}
                     >
                       <rect
-                        x={-40}
-                        y={-10}
-                        width={80}
-                        height={18}
-                        rx={9}
+                        x={-(sec.name.length * 4 + 12)}
+                        y={-12}
+                        width={sec.name.length * 8 + 24}
+                        height={24}
+                        rx={12}
                         fill="rgba(0,0,0,0.7)"
                         stroke={sec.color}
                         strokeOpacity={0.85}
                       />
                       <text
-                        y={3.5}
+                        y={4}
                         textAnchor="middle"
                         fill={sec.color}
-                        fontSize={9}
+                        fontSize={12}
                         fontWeight={600}
                       >
                         {sec.name}
@@ -5269,7 +5269,7 @@ export function SeatMapEditor({
                       y={y - 14}
                       textAnchor="middle"
                       fill="#bbf7d0"
-                      fontSize={9}
+                      fontSize={12}
                       fontWeight={600}
                       style={{ pointerEvents: 'none' }}
                     >

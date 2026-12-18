@@ -26,6 +26,7 @@ export { VenueLayoutModule } from './venue-layout/venue-layout.module';
 export { OrganizationModule } from './organization/organization.module';
 export { PlatformSuperModule } from './platform-super/platform-super.module';
 export { WaitlistModule } from './waitlist/waitlist.module';
+export { SalesHistoryModule } from './sales-history/sales-history.module';
 export { TicketTransferModule } from './ticket-transfer/ticket-transfer.module';
 export { PartnersModule } from './partners/partners.module';
 export { BillingModule } from './billing/billing.module';

@@ -79,6 +79,9 @@ model Organization {
   seasonPasses    SeasonPass[]
   membershipPlans MembershipPlan[]
   artists         Artist[]
+  pastBuyers      PastBuyer[]
+  mailingContacts MailingContact[]
+  pastPromoters   PastPromoter[]
 
   // Audit
   createdAt DateTime @default(now())
@@ -138,6 +141,7 @@ model Venue {
   @@index([slug])
   @@index([city])
   @@index([organizationId, city])
+  pastPromoters PastPromoter[]
 }
 
 model VenueLayout {
@@ -563,6 +567,7 @@ model Event {
   inventoryBlocks        InventoryBlock[]
   buyerTypes             EventBuyerType[]
   artists                EventArtist[]
+  pastPromoters          PastPromoter[]
   promoterAccess         EventPromoterAccess[]
 
   // Audit
@@ -2811,4 +2816,64 @@ model VaultSecret {
   rotatedAt   DateTime      @default(now())
   rotatedById String?
   createdAt   DateTime      @default(now())
+}
+
+// ============================================================================
+// HISTORIAL DE OTRA BOLETERA (18-12-2026): compradores, correos y promotores
+// ============================================================================
+
+/// Ficha de un comprador traída del sistema anterior. Es archivo: no inicia sesión ni compra.
+model PastBuyer {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Sistema de origen (p. ej. «palco4») y su identificador ahí.
+  source         String
+  externalId     String
+  email          String?
+  firstName      String?
+  lastName       String?
+  phone          String?
+  postalCode     String?
+  registeredAt   DateTime?
+  lastAccessAt   DateTime?
+  /// Lo que dijo sobre recibir publicidad. Nulo: el origen no lo sabe.
+  acceptsOffers  Boolean?
+  /// La ficha completa tal como venía.
+  data           Json
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, source, externalId])
+  @@index([organizationId, email])
+  @@index([organizationId, registeredAt])
+}
+
+/// Lista de correo: un renglón por dirección, sin más datos de la persona.
+model MailingContact {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Siempre en minúsculas.
+  email          String
+  /// Dijo que no quiere publicidad, o se dio de baja: nunca sale en la lista.
+  optedOut       Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, email])
+  @@index([organizationId, optedOut])
+}
+
+/// Promotor del sistema anterior, con los eventos o recintos que tenía asignados.
+model PastPromoter {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  source         String
+  externalId     String
+  name           String
+  events         Event[]
+  venues         Venue[]
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, source, externalId])
 }

@@ -18,7 +18,6 @@ type PlatformShellProps = {
 
 /** Lista, alta, ficha del evento y las secciones del índice usan el índice de oficios, sin el árbol viejo. */
 function isTicketSurface(pathname: string): boolean {
-  if (pathname === '/events' || pathname === '/events/new') return true;
   if (pathname.startsWith('/dinero/')) return true;
   if (pathname === '/access-control' || pathname === '/scanner') return true;
   if (pathname === '/staff') return true;
@@ -42,10 +41,7 @@ function isTicketSurface(pathname: string): boolean {
     return true;
   }
   if (venueMap.length === 3 && venueMap[0] === 'venues' && venueMap[2] === '3d') return true;
-  const parts = pathname.split('/').filter(Boolean);
-  if (parts.length === 3 && parts[0] === 'events' && parts[2] === 'cancel') return true;
-  if (parts.length !== 2 || parts[0] !== 'events') return false;
-  return parts[1] !== 'series';
+  return false;
 }
 
 /** Secciones del índice que se abren con todo lo que cuelga de ellas. */
@@ -69,7 +65,12 @@ const SECTION_PREFIXES = [
   '/api-management',
   '/ai',
   '/platform',
-  '/events/series',
+  '/events',
+  '/clientes',
+  '/salas',
+  '/lo-tuyo',
+  '/compradores',
+  '/promotores',
 ];
 
 function SkipLink() {
