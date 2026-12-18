@@ -62,17 +62,19 @@ struct CompradorFlujo: Layout {
 
 // MARK: Esqueletos de carga
 
-/// La ficha del evento mientras llega: cartel, título, datos y tres zonas. Nada salta cuando llega lo real.
+/// La ficha del evento mientras llega: cartel bajo, la línea de cuándo y dónde, la silueta del recinto (escenario y tres
+/// gradas en herradura) y tres zonas. Es la misma forma que tiene la ficha con mapa al cargar: nada salta cuando llega
+/// lo real (capataz r3, MAPA-R3-03).
 struct CompradorEsqueletoFicha: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Esp.m) {
-                Esqueleto(alto: 250, radio: 0)
+                Esqueleto(alto: CompradorMedidas.altoCartelCompacto, radio: 0)
                 VStack(alignment: .leading, spacing: Esp.m) {
-                    Esqueleto(ancho: 110, alto: 24, radio: 12)
-                    Esqueleto(alto: 32)
-                    Esqueleto(ancho: 220, alto: 32)
-                    Esqueleto(alto: 128, radio: Radio.tarjeta)
+                    Esqueleto(ancho: 220, alto: 20, radio: 10)
+                    EsqueletoMapa()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 300)
                     Esqueleto(ancho: 120, alto: 24, radio: 8)
                     ForEach(0..<3, id: \.self) { _ in
                         Esqueleto(alto: 72, radio: Radio.tarjeta)

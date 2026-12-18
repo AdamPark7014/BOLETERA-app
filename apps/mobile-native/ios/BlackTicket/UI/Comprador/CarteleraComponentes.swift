@@ -232,7 +232,7 @@ struct EtiquetaUrgencia: View {
             .lineLimit(1)
             .padding(.horizontal, Esp.s)
             .padding(.vertical, Esp.mini)
-            .background(texto == "Agotado" ? piel.peligro : piel.acento, in: Capsule())
+            .background(texto == "Agotado" ? piel.peligroRelleno : piel.acento, in: Capsule())
     }
 }
 

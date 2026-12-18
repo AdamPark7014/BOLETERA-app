@@ -35,6 +35,8 @@ struct EventoBarraAccion: View {
                     accionApartar
                 }
             }
+            // La barra no crece sin tope con la letra más grande: el precio y «Comprar» siempre caben (MAPA-R3-01).
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             // El botón y el resumen no se estiran en iPad ni en iPhone acostado: columna centrada de 640 pt.
             .compradorAnchoLegible(Adaptable.anchoForma)
             .padding(.horizontal, Esp.margen)
@@ -120,10 +122,29 @@ struct EventoBarraAccion: View {
                 .foregroundStyle(piel.tintaSuave)
         } else if let oferta = modelo.ofertaElegida {
             barraDeCompra(oferta)
+        } else if evento.offers.contains(where: { (o: Oferta) -> Bool in !o.agotada }) {
+            elegirZona
         } else {
             BotonPrincipal(titulo: "Agotado", icono: "xmark.circle.fill") {}
                 .disabled(true)
         }
+    }
+
+    /// Mientras no hay zona elegida (la ficha ya no elige una de antemano): una línea con el botón APAGADO pero legible,
+    /// no transparente: fondo liso y letra clara (≥ 7:1). Android: «Elige una zona».
+    private var elegirZona: some View {
+        Text("Elige una zona")
+            .font(Tipografia.texto(16, .bold))
+            .foregroundStyle(piel.tinta)
+            .lineLimit(2)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: Alto.boton)
+            .background(piel.destacado, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).stroke(piel.borde, lineWidth: 1))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Elige una zona para comprar")
+            .accessibilityHint("Toca una zona del mapa o de la lista")
+            .accessibilityIdentifier("comprar-elige-zona")
     }
 }
 

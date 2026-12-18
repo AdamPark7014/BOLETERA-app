@@ -266,7 +266,7 @@ enum ZonasMapa {
         return negativo ? "-" + salida : salida
     }
 
-    static func textoDisponibles(_ n: Int) -> String { n == 1 ? "1 disponible" : "\(n) disponibles" }
+    static func textoDisponibles(_ n: Int) -> String { n == 1 ? "1 disponible" : Formato.entero(n) + " disponibles" }
 
     /// «Zona VIP, 1,800 pesos, 12 disponibles»: lo que dice VoiceOver de cada zona del mapa.
     static func textoAccesibleZona(_ z: ZonaMapa, elegida: Bool = false) -> String {

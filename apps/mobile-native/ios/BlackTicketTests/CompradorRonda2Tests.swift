@@ -169,13 +169,13 @@ final class CompradorRonda2ZonasTests: XCTestCase {
         XCTAssertEqual(limitada.nivel, "Nivel 300")
         XCTAssertEqual(limitada.detalle, "301")
         XCTAssertTrue(limitada.visibilidadLimitada)
-        XCTAssertEqual(limitada.rotulo, "Zona 301")
+        XCTAssertEqual(limitada.rotulo, "Sección 301")
 
         let platea = CompradorLogica.interpretarZona(r2Oferta(nombre: "Platea Preferente 108"))
         XCTAssertEqual(platea.nivel, "Platea Preferente")
         XCTAssertEqual(platea.detalle, "108")
         XCTAssertFalse(platea.visibilidadLimitada)
-        XCTAssertEqual(platea.rotulo, "Zona 108")
+        XCTAssertEqual(platea.rotulo, "Sección 108")
 
         let pista = CompradorLogica.interpretarZona(r2Oferta(nombre: "Pista General"))
         XCTAssertEqual(pista.nivel, "Pista General")

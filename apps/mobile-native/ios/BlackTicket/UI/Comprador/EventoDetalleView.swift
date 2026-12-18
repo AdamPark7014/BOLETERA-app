@@ -145,8 +145,13 @@ struct EventoContenido: View {
         medida.width >= Adaptable.corteMedia || Adaptable.dosPaneles(ancho: medida.width, alto: medida.height)
     }
 
+    /// La ficha tiene un mapa que mostrar (o que se está leyendo): el mapa va en la primera pantalla.
+    private var mapaALaVista: Bool {
+        puedeElegir && hayDisponibles && !evento.offers.isEmpty && modelo.mapaUi.fase != .sinMapa
+    }
+
     private var conPanelDeMapa: Bool {
-        dosColumnas && puedeElegir && hayDisponibles && !evento.offers.isEmpty && modelo.mapaUi.fase != .sinMapa
+        dosColumnas && mapaALaVista
     }
 
     /// Sin mapa, en horizontal ancho: cartel y datos a un lado, zonas y compra al otro.
@@ -154,9 +159,14 @@ struct EventoContenido: View {
         !conPanelDeMapa && CompradorMedidas.fichaEnDosColumnas(ancho: medida.width, alto: medida.height)
     }
 
-    /// Una columna: el mapa ocupa media pantalla, entre 300 y 480 pt: se ve el recinto entero y queda lista debajo.
+    /// Una columna sin mapa del recinto: el aviso «Este recinto no tiene mapa» ocupa su lugar (entre 300 y 480 pt).
     private var altoDelMapa: CGFloat {
         min(max(medida.height * 0.5, 300), 480)
+    }
+
+    /// Una columna con mapa: el 55 % del alto de la pantalla (entre 300 y 520 pt), justo bajo el cartel compacto.
+    private var altoMapaFicha: CGFloat {
+        CompradorMedidas.altoMapaEnFicha(alto: medida.height)
     }
 
     var body: some View {
@@ -188,11 +198,23 @@ struct EventoContenido: View {
     private var unaColumna: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                EventoEncabezado(evento: evento)
-                cuerpo(altoMapa: altoDelMapa)
+                if mapaALaVista {
+                    // Cartel bajo, una línea de cuándo y dónde y el MAPA en la primera pantalla; la información completa
+                    // baja debajo de la lista de zonas (MAPA-R3-03).
+                    EventoEncabezadoCompacto(evento: evento)
+                    cuerpoConMapa(altoMapa: altoMapaFicha)
+                } else {
+                    EventoEncabezado(evento: evento)
+                    cuerpo(altoMapa: altoDelMapa)
+                }
             }
-            // La ficha es una columna centrada de 720 pt: en iPad y en iPhone acostado no se estira de lado a lado.
-            .compradorAnchoLegible(Adaptable.anchoPanel)
+            // La ficha es una columna del ancho de la pantalla con tope de 720 pt, centrada: ningún hijo le impone un ancho
+            // mayor (antes, con letra grande, la columna quedaba más ancha que la pantalla y se cortaba por los dos lados:
+            // «úsica», «onas», el «$» del precio, MAPA-R3-01) y en iPad no se estira de lado a lado.
+            .containerRelativeFrame(.horizontal) { (ancho: CGFloat, _: Axis) -> CGFloat in
+                min(ancho, Adaptable.anchoPanel)
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             EventoBarraAccion(modelo: modelo, evento: evento)
@@ -289,6 +311,31 @@ struct EventoContenido: View {
 
     // MARK: Lo de debajo del cartel
 
+    /// Con mapa en una columna: el mapa primero (con su hoja y sus controles), luego la lista de zonas con cantidad y
+    /// código, y al final los datos completos del evento, los artistas y la reventa.
+    private func cuerpoConMapa(altoMapa: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if let aviso = modelo.avisoRefresco {
+                BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
+            }
+            EventoFilaView(modelo: modelo)
+            MapaDeFicha(modelo: modelo, alto: altoMapa)
+            EventoZonasView(
+                modelo: modelo,
+                evento: evento,
+                altoMapa: nil,
+                mapaAparte: true,
+                pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
+            )
+            EventoDatos(evento: evento)
+            EventoArtistas(artistas: evento.artists)
+            EventoReventa(evento: evento)
+        }
+        .padding(.horizontal, Esp.margen)
+        .padding(.top, Esp.s)
+        .padding(.bottom, Esp.l)
+    }
+
     private func cuerpo(altoMapa: CGFloat?) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             if let aviso = modelo.avisoRefresco {
@@ -310,6 +357,55 @@ struct EventoContenido: View {
         .padding(.horizontal, Esp.margen)
         .padding(.top, Esp.s)
         .padding(.bottom, Esp.l)
+    }
+}
+
+// MARK: Encabezado compacto (con el mapa a la vista)
+
+/// El cartel bajo de la ficha con mapa: 120 pt como mínimo (crece lo que pida el título, hasta tres renglones) con el
+/// nombre del evento encima, y debajo UNA línea de cuándo y dónde. Así el mapa entra en la primera pantalla.
+struct EventoEncabezadoCompacto: View {
+    @Environment(\.piel) private var piel
+    let evento: EventoCatalogo
+
+    private var linea: String? {
+        CompradorLogica.lineaCuandoYDonde(inicio: evento.startsAt, recinto: evento.venueName, ciudad: evento.city)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            Text(evento.title.uppercased())
+                .font(Tipo.titulo)
+                .foregroundStyle(piel.tinta)
+                .multilineTextAlignment(.leading)
+                .lineLimit(3)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, Esp.margen)
+                .padding(.top, 36)
+                .padding(.bottom, Esp.s)
+                .frame(maxWidth: .infinity, minHeight: CompradorMedidas.altoCartelCompacto, alignment: .bottomLeading)
+                .background {
+                    ZStack {
+                        CarteleraCartel(url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id)
+                        LinearGradient(
+                            colors: [Color.black.opacity(0.1), piel.fondo.opacity(0.95)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                }
+                .clipped()
+                .accessibilityAddTraits(.isHeader)
+            if let linea {
+                Text(linea)
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Esp.margen)
+            }
+        }
     }
 }
 

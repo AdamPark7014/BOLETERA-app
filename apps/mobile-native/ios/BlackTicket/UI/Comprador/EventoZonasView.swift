@@ -11,6 +11,8 @@ struct EventoZonasView: View {
     let evento: EventoCatalogo
     /// Alto del mapa del recinto cuando va arriba de la lista (una columna). `nil`: el mapa va en otro panel y aquí no se pone.
     var altoMapa: CGFloat? = nil
+    /// El mapa se dibuja fuera de esta vista (arriba, en la primera pantalla): aquí solo va la invitación a usarlo.
+    var mapaAparte: Bool = false
     let pedirEspera: (Oferta?) -> Void
     @State private var abiertos: Set<String> = []
     @State private var verCodigo = false
@@ -33,7 +35,7 @@ struct EventoZonasView: View {
             if evento.offers.isEmpty {
                 sinZonas
             } else {
-                if hayDisponibles, let altoMapa {
+                if hayDisponibles, altoMapa != nil || mapaAparte {
                     // El recinto va arriba de la lista: se ve dónde está cada zona antes de elegir.
                     Text(
                         modelo.mapaUi.fase == .sinMapa
@@ -43,7 +45,7 @@ struct EventoZonasView: View {
                     .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
-                    MapaDeFicha(modelo: modelo, alto: altoMapa)
+                    if let altoMapa { MapaDeFicha(modelo: modelo, alto: altoMapa) }
                 }
                 zonas
                 if CompraZonas.hayDescuentos(evento) {
@@ -52,10 +54,11 @@ struct EventoZonasView: View {
                         tipo: .info
                     )
                 }
-                if hayDisponibles {
-                    seleccion
-                } else {
+                if !hayDisponibles {
                     todoAgotado
+                } else if modelo.ofertaElegida != nil {
+                    // Cantidad, modo y código solo cuando ya hay zona: sin zona no hay nada que contar (capataz r3, B-02).
+                    seleccion
                 }
             }
         }
@@ -173,7 +176,9 @@ struct EventoZonasView: View {
         VStack(alignment: .leading, spacing: Esp.m) {
             if modelo.asientosElegidos.isEmpty {
                 cantidad
-                modo
+                // «Mejor lugar | Admisión general» solo tiene sentido si hay asientos numerados que asignar; sin ellos
+                // confunde (MAPA-R3-09).
+                if modelo.hayAsientosEnMapa { modo }
                 pistaDeAsientos
             } else {
                 EventoAsientosElegidos(
@@ -430,7 +435,7 @@ struct EventoZonaFila: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(base, in: RoundedRectangle(cornerRadius: radio, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radio, style: .continuous).stroke(piel.borde, lineWidth: 1))
-            .opacity(0.85)
+            .opacity(0.7)
         } else {
             Button(action: elegir) {
                 contenido
@@ -499,11 +504,24 @@ struct EventoZonaFila: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     insignias
+                    disponibles
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 precio
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// «96 disponibles»: cada fila dice cuántos quedan, así dos zonas del mismo precio ya no se ven idénticas. Con 20 o
+    /// menos lo dice la insignia («Últimos 18»); aquí va solo cuando hay de sobra.
+    @ViewBuilder
+    private var disponibles: some View {
+        if CompradorLogica.etiquetaDisponibilidad(oferta) == nil, let texto = ZonasMapa.disponiblesDeOferta(oferta) {
+            Text(texto)
+                .font(Tipo.etiqueta)
+                .foregroundStyle(piel.tintaSuave)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

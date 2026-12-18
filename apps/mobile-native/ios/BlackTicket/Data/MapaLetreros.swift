@@ -26,6 +26,9 @@ struct CandidatoLetrero {
     let cajaAncho: Double
     let cajaAlto: Double
     let variantes: [VarianteLetrero]
+    /// ¿El rótulo centrado en (x, y) con ese ancho y alto cabe entero dentro de la figura de la zona? Si falta, solo se
+    /// compara con la caja de la zona. Con él, un letrero que cruza la frontera de su zona no se pone (MAPA-R3-04).
+    var cabe: ((Double, Double, Double, Double) -> Bool)? = nil
 }
 
 struct LetreroColocado {
@@ -68,6 +71,7 @@ func colocarLetreros(
         for (i, v) in c.variantes.enumerated() {
             if colocadas.contains(c.clave) { break }
             if v.ancho > c.cajaAncho * tolerancia || v.alto > c.cajaAlto * tolerancia { continue }
+            if let cabe = c.cabe, !cabe(c.x, c.y, v.ancho, v.alto) { continue }
             let izq = c.x - v.ancho / 2
             let der = c.x + v.ancho / 2
             let arr = c.y - v.alto / 2

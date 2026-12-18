@@ -184,7 +184,9 @@ final class PinturaMapa: @unchecked Sendable {
     private func variantesDe(_ i: Int, _ contexto: GraphicsContext, _ escala: Double) -> [VarianteMedida] {
         if let hechas = variantes[i] { return hechas }
         let z = zonas.zonas[i]
-        let relleno = 6.0
+        // El letrero es una píldora oscura: 7 pt de aire a cada lado y 4 arriba y abajo.
+        let rellenoAncho = 14.0
+        let rellenoAlto = 8.0
         var precioTxt: String? = nil
         if z.agotada {
             precioTxt = "Agotada"
@@ -204,7 +206,7 @@ final class PinturaMapa: @unchecked Sendable {
             return VarianteMedida(
                 capas: capas,
                 tamanos: tamanos,
-                medida: VarianteLetrero(lineas: lineas, ancho: ancho + relleno, alto: alto + relleno * 0.5)
+                medida: VarianteLetrero(lineas: lineas, ancho: ancho + rellenoAncho, alto: alto + rellenoAlto)
             )
         }
         var lista: [VarianteMedida] = []
@@ -484,11 +486,13 @@ final class PinturaMapa: @unchecked Sendable {
             let rAro = radio + 2.5
             ctx.stroke(
                 Path(ellipseIn: CGRect(x: px - rAro, y: py - rAro, width: 2 * rAro, height: 2 * rAro)),
-                with: .color(oro), lineWidth: 2
+                with: .color(oro), lineWidth: 3
             )
+            // El asiento elegido va en BLANCO con anillo dorado grueso: sobre el amarillo de «disponible» el tan casi no se
+            // distinguía (MAPA-R3-08).
             ctx.fill(
                 Path(ellipseIn: CGRect(x: px - radio, y: py - radio, width: 2 * radio, height: 2 * radio)),
-                with: .color(oroMarca)
+                with: .color(Color(hex: PaletaMapa.tintaClara))
             )
             if radio >= 9 && !e.numero.isEmpty {
                 var capa = guardado(ctx, "n|\(e.numero)") { textoNumero(e.numero, datos.escalaLetra) }
@@ -570,20 +574,41 @@ final class PinturaMapa: @unchecked Sendable {
             if i == datos.zonaPastilla { prioridad += 500 }
             if z.elegible { prioridad += 200 }
             let formas = variantesDe(i, ctx, escala).map { (v: VarianteMedida) -> VarianteLetrero in v.medida }
+            // La píldora entra solo si cabe ENTERA dentro de la figura de su zona (esquinas y puntos medios): un
+            // letrero que cruza la frontera, o que cae sobre otra zona, no se pone (MAPA-R3-04).
+            let poligono: [Double] = z.seccion.poligono
+            let cabe: (Double, Double, Double, Double) -> Bool = { (px: Double, py: Double, ancho: Double, alto: Double) -> Bool in
+                rectanguloDentro(cx: px, cy: py, ancho: ancho, alto: alto) { (qx: Double, qy: Double) -> Bool in
+                    ZonasMapa.puntoEnPoligono(
+                        CamaraMapa.pantallaAMundoX(cam, qx, ancho: w),
+                        CamaraMapa.pantallaAMundoY(cam, qy, alto: h),
+                        poligono
+                    )
+                }
+            }
             candidatos.append(CandidatoLetrero(
                 clave: String(i), x: cx, y: cy, prioridad: prioridad,
-                cajaAncho: vx1 - vx0, cajaAlto: vy1 - vy0, variantes: formas
+                cajaAncho: vx1 - vx0, cajaAlto: vy1 - vy0, variantes: formas, cabe: cabe
             ))
         }
-        let puestos = colocarLetreros(candidatos, marcoAncho: w, marcoAlto: h, reservas: reservas, separacion: 3, margenMarco: 2)
+        let puestos = colocarLetreros(
+            candidatos, marcoAncho: w, marcoAlto: h, reservas: reservas, separacion: 3, margenMarco: 2, tolerancia: 1.0
+        )
         for p in puestos {
             guard let i = Int(p.clave), i < zonas.zonas.count else { continue }
             let z = zonas.zonas[i]
             let hechas = variantesDe(i, ctx, escala)
             if p.variante >= hechas.count { continue }
             let v = hechas[p.variante]
-            var y = p.y - v.medida.alto / 2 + 2
-            let color = Color(hex: z.tinta).opacity(z.elegible ? 1 : 0.78)
+            // Píldora oscura detrás del texto: se lee sobre cualquier relleno y sobre los puntos de asiento.
+            let caja = CGRect(
+                x: p.x - v.medida.ancho / 2, y: p.y - v.medida.alto / 2, width: v.medida.ancho, height: v.medida.alto
+            )
+            let placa = Path(roundedRect: caja, cornerRadius: min(v.medida.alto / 2, 12))
+            ctx.fill(placa, with: .color(Color.black.opacity(0.82)))
+            ctx.stroke(placa, with: .color(bordes[i].opacity(z.elegible ? 0.95 : 0.6)), lineWidth: 1)
+            var y = caja.minY + 4
+            let color = Color(hex: PaletaMapa.tintaClara).opacity(z.elegible ? 1 : 0.85)
             for (k, capa) in v.capas.enumerated() {
                 var dibujo = capa
                 dibujo.shading = .color(color)

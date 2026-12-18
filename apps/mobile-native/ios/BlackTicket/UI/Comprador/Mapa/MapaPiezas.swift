@@ -92,6 +92,14 @@ struct LeyendaMapa: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Rayado: agotada")
                 }
+                // Cada color del mapa acercado se explica: ocupado, apartado por otra persona y lo que tú elegiste.
+                if conAsientos {
+                    puntoDeLeyenda(relleno: Color(hex: 0x2E2E2E), contorno: Color(hex: 0x6A6A6A), texto: "Ocupado")
+                    puntoDeLeyenda(relleno: Color(hex: 0xE6C07B, opacidad: 0.5), contorno: nil, texto: "Apartado")
+                    puntoDeLeyenda(
+                        relleno: Color(hex: PaletaMapa.tintaClara), contorno: Color(hex: PaletaMapa.elegida), texto: "Tu elección"
+                    )
+                }
             }
             if conAsientos {
                 Text("Acerca el mapa para ver y elegir tus asientos.")
@@ -103,6 +111,24 @@ struct LeyendaMapa: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Esp.s + Esp.mini)
         .padding(.vertical, Esp.s)
+    }
+}
+
+extension LeyendaMapa {
+    /// Un punto de asiento (redondo) con su palabra: lo que significa cada color de los asientos.
+    fileprivate func puntoDeLeyenda(relleno: Color, contorno: Color?, texto: String) -> some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(relleno)
+                .frame(width: 12, height: 12)
+                .overlay(Circle().stroke(contorno ?? Color.clear, lineWidth: contorno == nil ? 0 : 1.5))
+            Text(texto)
+                .font(Tipo.etiqueta)
+                .foregroundStyle(piel.tintaSuave)
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(texto)
     }
 }
 
@@ -186,6 +212,25 @@ struct AvisoSinSenalAsientos: View {
         .padding(.trailing, Esp.mini)
         .background(Color(hex: 0x141414, opacidad: 0.94), in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Radio.chip, style: .continuous).stroke(piel.borde, lineWidth: 1))
+    }
+}
+
+/// «Cargando asientos…»: lo que se ve mientras llegan los estados de los asientos al acercar el mapa.
+struct AvisoCargandoAsientos: View {
+    @Environment(\.piel) private var piel
+
+    var body: some View {
+        HStack(spacing: Esp.s) {
+            ProgressView().tint(Marca.doradoSuave)
+            Text("Cargando asientos…")
+                .font(Tipo.secundario)
+                .foregroundStyle(piel.tinta)
+        }
+        .padding(.horizontal, Esp.m)
+        .frame(minHeight: 36)
+        .background(Color(hex: 0x141414), in: Capsule())
+        .overlay(Capsule().stroke(piel.borde, lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 }
 

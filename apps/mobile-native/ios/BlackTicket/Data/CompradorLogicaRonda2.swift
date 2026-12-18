@@ -98,10 +98,10 @@ struct CompradorZona: Identifiable, Equatable {
 
     var id: String { oferta.id }
 
-    /// «Zona 301», «Pista General»: lo que se lee en la fila.
+    /// «Sección 301», «Pista General»: lo que se lee en la fila (nombre de negocio, no la clave de la zona; igual que Android).
     var rotulo: String {
         if detalle.isEmpty { return nivel }
-        if CompradorLogica.esNumeroDeZona(detalle) { return "Zona " + detalle }
+        if CompradorLogica.esNumeroDeZona(detalle) { return "Sección " + detalle }
         return detalle
     }
 }

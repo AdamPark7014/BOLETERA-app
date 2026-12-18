@@ -150,9 +150,10 @@ final class EventoModelo {
             o.id == ofertaId && !o.agotada
         }
         if !sigueVigente {
-            // La primera vez (o si la zona elegida se agotó): la zona ofrecida por la lista de espera con sus boletos, o la
-            // de siempre con el que ya estaba.
-            let inicial = EsperaComprador.seleccionInicial(
+            // La primera vez (o si la zona elegida se agotó): la zona ofrecida por la lista de espera con sus boletos; si no
+            // hay aviso, NINGUNA zona (capataz r3, MAPA-R3-03): antes arrancaba en la primera disponible y «Comprar» ya
+            // estaba activo, o sea que se podía pagar sin haber visto dónde sentarse. La barra dice «Elige una zona».
+            let inicial = EsperaComprador.seleccionAlEntrar(
                 evento: ficha, ofertaSugerida: ofertaSugerida, cantidadSugerida: cantidadSugerida
             )
             ofertaId = inicial.oferta?.id

@@ -49,8 +49,14 @@ struct BotonTexto: View {
     var accion: () -> Void
 
     var body: some View {
-        BotonBT(titulo: titulo, estilo: .texto, color: color, tamano: tamano, accion: accion)
-            .fixedSize(horizontal: true, vertical: false)
+        // Ajustado a su texto si cabe en el ancho que le dan; si no (letra grande, textos largos como «Agotado · avisarme
+        // si se libera»), toma el ancho disponible y el texto baja de renglón. Antes el ajuste era SIEMPRE a una línea y
+        // la columna entera de la ficha con mapa quedaba más ancha que la pantalla (MAPA-R3-01).
+        ViewThatFits(in: .horizontal) {
+            BotonBT(titulo: titulo, estilo: .texto, color: color, tamano: tamano, accion: accion)
+                .fixedSize(horizontal: true, vertical: false)
+            BotonBT(titulo: titulo, estilo: .texto, color: color, tamano: tamano, accion: accion)
+        }
     }
 }
 
