@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 18-12-2026, 15:55 (México) · claude-code · fotos que no cargaban y cupos del historial
+
+- **Qué pidió Adam:** «muchisimas fotos del arte no cargan» y «revisa por qué hay muchos eventos que dicen 48 de 5 mil…
+  vendes suites y evento aparte como dos eventos separados, ve cómo homologar y unificar».
+- **Fotos (`f374d73`):** las 618 imágenes que usan los 530 eventos sí existen en el servidor. La causa era el límite de
+  peticiones por ráfaga de la API: la lista del panel pide decenas de portadas a la vez y 123 de 642 respondían 429.
+  `GET /media/posters/:file` ya se salta los dos límites (`burst` y `default`); prueba nueva en
+  `event-poster.controller.spec.ts`, event-ai 34/34. **Sin desplegar:** espera el sí de Adam.
+- **Cupos (commit de este bloque):** el importador sumaba las zonas de la función y de la venta de suites («AZUL» y
+  «Suites · AZUL») y contaba zonas que nunca se vendieron. Regla nueva en `packages/database/scripts/lib/historial-zonas.ts`,
+  usada por `importar-historial.ts`; `scripts/homologar-historial.ts` corrige lo ya importado (simula por omisión,
+  `--aplicar` cambia y guarda lo de antes en `metadata.historial.antes`). No hay eventos repetidos (mismo recinto y hora:
+  0); los 65 «solo suites» son ventas donde la función la vendió otra boletera.
+- **Ensayo en una copia local de producción (no en producción):** 176 de 523 eventos cambian, cupo 1,967,708 → 1,580,189,
+  vendidos 300,274 → 300,274, segunda pasada 0 cambios, importador `--simular` «iguales: true». Copia y volcado borrados.
+  Propuesta con 10 ejemplos: `C:\dev\datos\proyectos-claude\black-ticket\homologar-historial-2026-12-18\PROPUESTA.md`.
+- **Pendiente de Adam:** desplegar el arreglo de fotos; aplicar la homologación en producción (con respaldo); qué hacer
+  con 45 fechas de cupo «abierto» de Palco4 (10,000/50,000/99,999) y la etiqueta «Solo suites».
+
 ## 18-12-2026, 13:35 (México) · claude-code · app iOS, ronda 4 del capataz (todos los BLOQUEO y GRAVE de la ronda 3)
 
 - **Qué pidió Adam:** «Adam exige 10/10»: corregir en la app iOS (SwiftUI) todo BLOQUEO y GRAVE del informe de la ronda 3

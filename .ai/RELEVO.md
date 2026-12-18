@@ -20,6 +20,14 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## 18-12-2026 15:55 · claude-code · fotos (429) y cupos del historial
+
+- `f374d73`: portadas sin límite de peticiones (`@SkipThrottle({ burst: true, default: true })`). Sin desplegar.
+- Cupos: `scripts/lib/historial-zonas.ts` (unificaZonas), importador lo usa, `scripts/homologar-historial.ts --informe x.json [--aplicar]`.
+  Ensayado en copia: 176 eventos cambian, vendidos 300,274 iguales. NO aplicado en producción: espera sí de Adam.
+- Para aplicar: respaldo pg_dump, scp de los scripts no hace falta (van en la imagen? no: scripts/ no está en la
+  imagen de la API) → correr desde la laptop por túnel a bt-postgres o copiar `packages/database` al contenedor.
+
 ## Turno 16-12 15:30 (México) · claude-code · IA de «Crear evento» a nivel profesional (v2)
 
 - Pedido de Adam: «obvio debemos tener ia mucho más profesional».

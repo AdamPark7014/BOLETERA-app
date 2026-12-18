@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { PrismaClient, type EventCategory } from '@prisma/client';
 import { zonedTimeToUtc, type SeatMapData } from '@boletera/shared';
+import { unificaZonas } from './lib/historial-zonas';
 import { conPrefijo, guardaButacas } from './lib/planos';
 
 type Plano = {
@@ -330,6 +331,8 @@ async function importaEventos(
               ligas.push({ artistId: id, sortOrder: ligas.length });
           }
 
+          // Cupo del evento = zonas físicas que sí se vendieron, sin contar dos veces la venta de suites.
+          const unificadas = unificaZonas(e.zonas);
           await tx.event.create({
             data: {
               externalId: e.externo,
@@ -354,7 +357,7 @@ async function importaEventos(
               seriesOrder: orden,
               minPrice: precios.length ? Math.min(...precios) : 0,
               maxPrice: precios.length ? Math.max(...precios) : 0,
-              totalCapacity: e.aforo,
+              totalCapacity: unificadas.cupo,
               allowResale: false,
               transferAllowed: false,
               refundable: false,
@@ -373,14 +376,14 @@ async function importaEventos(
               } as object,
               artists: { create: ligas },
               offers: {
-                create: e.zonas.map((z) => ({
+                create: unificadas.zonas.map((z) => ({
                   name: z.zona,
                   zone: z.zona,
                   basePrice: z.precio,
                   fees: z.cargo,
                   // El origen dejó vender de más en algunas zonas (palcos por lugar); el dato exacto queda
-                  // en `metadata.historial`, aquí el cupo nunca puede ser menor que lo vendido.
-                  totalQuantity: Math.max(z.aforo, z.vendidos),
+                  // en `metadata.historial`; `unificaZonas` ya sube el cupo a lo vendido.
+                  totalQuantity: z.aforo,
                   remainingQuantity: Math.max(0, z.aforo - z.vendidos),
                   soldQuantity: z.vendidos,
                   startDate: inicio,
@@ -391,7 +394,7 @@ async function importaEventos(
             },
           });
           cuenta.eventos += 1;
-          cuenta.zonas += e.zonas.length;
+          cuenta.zonas += unificadas.zonas.length;
         }
       },
       { timeout: 300_000, maxWait: 30_000 }
@@ -421,7 +424,7 @@ async function compara(carga: Carga) {
     recintos: carga.recintos.length,
     planos: carga.recintos.reduce((n, r) => n + r.planos.length, 0),
     eventos: carga.eventos.length,
-    zonas: carga.eventos.reduce((n, e) => n + e.zonas.length, 0),
+    zonas: carga.eventos.reduce((n, e) => n + unificaZonas(e.zonas).zonas.length, 0),
     vendidos: carga.eventos.reduce((n, e) => n + e.zonas.reduce((m, z) => m + z.vendidos, 0), 0),
   };
   return { enArchivo, enBase, iguales: JSON.stringify(enArchivo) === JSON.stringify(enBase) };
