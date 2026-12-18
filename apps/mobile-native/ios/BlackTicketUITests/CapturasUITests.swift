@@ -451,6 +451,9 @@ final class CapturasUITests: XCTestCase {
                     if buscar([hojaDeOrden, botonPorEtiqueta("Cerrar")], timeout: 10) != nil {
                         pausa(1.5)
                         capturar("orden-detalle")
+                        // ADM-R4-01: con letra grande las acciones (Escribir, Reenviar, Copiar folio) van al final de la hoja: se baja
+                        // hasta ahí y se captura (si el contenido ya cabía entero, se anota).
+                        capturarAlFinal("orden-detalle-abajo", maximo: 6)
                     } else {
                         omitir("orden-detalle: al tocar la orden no se abrió su detalle")
                         volcar("sin-orden")
