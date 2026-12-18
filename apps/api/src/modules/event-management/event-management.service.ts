@@ -1,4 +1,10 @@
-import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   EventSeriesKind,
@@ -9,6 +15,7 @@ import {
   SalePhaseKind,
   SalePhaseStatus,
   SalesChannel,
+  TicketStatus,
 } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { SaleWindowService } from './sale-window.service';
@@ -1097,6 +1104,30 @@ export class EventManagementService {
         select: { id: true },
       });
       if (!venue) throw new BadRequestException('El recinto no pertenece a tu organización.');
+    }
+
+    // Con compras no se mueve el día ni el recinto por edición directa: eso es reprogramar y
+    // avisa a cada comprador (igual que en la edición de fechas de un evento con varias fechas).
+    const moved =
+      patch.startDate !== undefined && startsAt.getTime() !== current.startsAt.getTime();
+    const changesVenue = !!patch.venueId && patch.venueId !== current.venueId;
+    if (moved || changesVenue) {
+      const [orders, taken] = await Promise.all([
+        this.prisma.order.count({ where: { eventId } }),
+        this.prisma.ticket.count({
+          where: {
+            eventId,
+            status: { notIn: [TicketStatus.AVAILABLE, TicketStatus.BLOCKED] },
+          },
+        }),
+      ]);
+      if (orders > 0 || taken > 0) {
+        throw new ConflictException(
+          changesVenue
+            ? 'Ya hay compras para este evento: no se puede cambiar de recinto. Cancélalo y crea otra fecha.'
+            : 'Ya hay compras para este evento. Usa «Reprogramar» para moverlo y avisar a los compradores.'
+        );
+      }
     }
 
     const categories = Object.values(EventCategory) as string[];

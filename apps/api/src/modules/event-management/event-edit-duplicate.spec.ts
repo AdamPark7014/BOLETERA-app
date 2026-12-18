@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { EventCategory, EventStatus, SalePhaseStatus } from '@prisma/client';
 import { EventManagementService } from './event-management.service';
 
@@ -92,6 +92,8 @@ function makePrisma() {
     seat: {
       count: jest.fn().mockResolvedValue(120),
     },
+    order: { count: jest.fn().mockResolvedValue(0) },
+    ticket: { count: jest.fn().mockResolvedValue(0) },
     offer: { create: jest.fn().mockResolvedValue({}) },
     salePhase: { create: jest.fn().mockResolvedValue({}) },
     $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
@@ -220,6 +222,47 @@ describe('EventManagementService.updateEvent / duplicateEvent', () => {
         salesEndAt: '2026-12-01T16:00:00.000Z',
       })
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('updateEvent no mueve el día ni el recinto si ya hay compras', async () => {
+    const { prisma } = makePrisma();
+    prisma.order.count.mockResolvedValue(2);
+    const service = new EventManagementService(prisma as never, {} as never, {} as never);
+    await expect(
+      service.updateEvent('org1', 'ev1', { startDate: '2026-12-21T02:00:00.000Z' })
+    ).rejects.toThrow('Reprogramar');
+    prisma.venue.findFirst.mockResolvedValue({ id: 'v2' });
+    await expect(service.updateEvent('org1', 'ev1', { venueId: 'v2' })).rejects.toBeInstanceOf(
+      ConflictException
+    );
+    expect(prisma.event.update).not.toHaveBeenCalled();
+
+    // Apartados vivos también cuentan, aunque no haya orden pagada.
+    prisma.order.count.mockResolvedValue(0);
+    prisma.ticket.count.mockResolvedValue(1);
+    await expect(
+      service.updateEvent('org1', 'ev1', { startDate: '2026-12-21T02:00:00.000Z' })
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    // Mandar la misma fecha y el mismo recinto (el formulario completo) sí se guarda.
+    prisma.venue.findFirst.mockResolvedValue({ id: 'v1' });
+    await service.updateEvent('org1', 'ev1', {
+      title: 'Concierto',
+      startDate: '2026-12-20T02:00:00.000Z',
+      venueId: 'v1',
+    });
+    expect(prisma.event.update).toHaveBeenCalled();
+  });
+
+  it('updateEvent sí mueve el día de un evento sin compras', async () => {
+    const { prisma } = makePrisma();
+    const service = new EventManagementService(prisma as never, {} as never, {} as never);
+    await service.updateEvent('org1', 'ev1', {
+      startDate: '2026-12-21T02:00:00.000Z',
+      salesEndAt: '2026-12-21T01:30:00.000Z',
+    });
+    const data = prisma.event.update.mock.calls[0][0].data as { startsAt: Date };
+    expect(data.startsAt.toISOString()).toBe('2026-12-21T02:00:00.000Z');
   });
 
   it('syncCapacityFromMap iguala el cupo a las butacas', async () => {
