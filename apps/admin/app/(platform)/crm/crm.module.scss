@@ -405,14 +405,29 @@
   }
 }
 
-// En el teléfono las barras miden ~25 px: la etiqueta se ve completa (sin recortar) y solo una de cada cuatro.
+// En el teléfono las barras miden ~25 px: la fecha se ve completa (sin recortar) y solo una de cada cuatro.
+.barText {
+  display: inline-block;
+  line-height: 16px;
+}
+
 @media (max-width: 600px) {
-  .barLabel {
-    overflow: visible;
-    white-space: nowrap;
+  .barCol {
+    position: relative;
   }
 
-  .barLabel[data-telefono='no'] {
-    visibility: hidden;
+  .barLabel {
+    overflow: visible;
+  }
+
+  .barText {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: max-content;
+  }
+
+  .barLabel[data-telefono='no'] .barText {
+    display: none;
   }
 }

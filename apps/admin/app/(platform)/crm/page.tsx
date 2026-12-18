@@ -558,9 +558,11 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
                         className={own.barLabel}
                         data-telefono={index % Math.ceil(series.length / 4) === 0 ? 'si' : 'no'}
                       >
-                        {series.length > 12 && index % Math.ceil(series.length / 8) !== 0
-                          ? ''
-                          : point.label}
+                        <span className={own.barText}>
+                          {series.length > 12 && index % Math.ceil(series.length / 8) !== 0
+                            ? ''
+                            : point.label}
+                        </span>
                       </span>
                     </div>
                   ))}
