@@ -174,6 +174,7 @@ struct BuscarView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
     @Environment(\.medidasComprador) private var medidas
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var modelo = BuscarModelo()
     @State private var texto = ""
     @State private var categoria: String?
@@ -460,11 +461,7 @@ struct BuscarView: View {
                             recientes = []
                         }
                     }
-                    GrupoBT(filas: recientes.map { (reciente: String) -> DatosFila in
-                        DatosFila(titulo: reciente, icono: "clock.arrow.circlepath", chevron: false, accion: {
-                            enviar(reciente)
-                        })
-                    })
+                    frasesTocables(recientes, icono: "clock.arrow.circlepath", color: nil)
                 }
             }
             VStack(alignment: .leading, spacing: Esp.s) {
@@ -472,12 +469,7 @@ struct BuscarView: View {
                     .font(Tipo.cuerpoSemi)
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
-                GrupoBT(filas: BuscarLogica.ejemplosDeFrase.map { (ejemplo: String) -> DatosFila in
-                    DatosFila(
-                        titulo: ejemplo, icono: "sparkles", chevron: false, colorIcono: ColorModulo.morado,
-                        accion: { enviar(ejemplo) }
-                    )
-                })
+                frasesTocables(BuscarLogica.ejemplosDeFrase, icono: "sparkles", color: ColorModulo.morado)
             }
             VStack(alignment: .leading, spacing: Esp.s) {
                 Text("Búsquedas populares")
@@ -501,6 +493,21 @@ struct BuscarView: View {
             }
         }
         .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
+    }
+
+    /// Frases que se tocan para buscar (ejemplos y recientes). Con letra grande se escriben enteras, sin «…» al final
+    /// (COMP-R4-08 / R5-02): `GrupoBT` corta el título a 2 renglones.
+    @ViewBuilder
+    private func frasesTocables(_ frases: [String], icono: String, color: Color?) -> some View {
+        if Adaptable.esLetraGrande(tamanoLetra) {
+            GrupoFrasesCompletasBT(frases: frases, icono: icono, colorIcono: color) { (frase: String) in
+                enviar(frase)
+            }
+        } else {
+            GrupoBT(filas: frases.map { (frase: String) -> DatosFila in
+                DatosFila(titulo: frase, icono: icono, chevron: false, colorIcono: color, accion: { enviar(frase) })
+            })
+        }
     }
 
     /// Título y cuántos hay en una línea; si la letra es grande y no caben, uno debajo del otro (nada se corta).

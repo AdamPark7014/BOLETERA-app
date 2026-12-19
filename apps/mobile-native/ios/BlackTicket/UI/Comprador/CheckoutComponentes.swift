@@ -641,6 +641,8 @@ struct CheckoutPagado: View {
     @Environment(CompradorNavegacion.self) private var nav: CompradorNavegacion?
     @Environment(\.cerrarHojaCompra) private var cerrarHoja
     @Environment(\.piel) private var piel
+    // En una hoja (lista de espera) no llega `medidasComprador` y vale un iPhone vertical: el margen sale en 0.
+    @Environment(\.medidasComprador) private var medidas
     let modelo: CheckoutModelo
     let alTerminar: () -> Void
 
@@ -681,6 +683,8 @@ struct CheckoutPagado: View {
             .accessibilityIdentifier("checkout.seguir-explorando")
         }
         .padding(.vertical, 8)
+        // iPad: la confirmación baja hacia el centro óptico en vez de quedar pegada arriba con el resto en negro (COMP-R7-06).
+        .padding(.top, PagoRonda8.margenSuperiorConfirmacion(ancho: medidas.ancho, alto: medidas.alto))
         .frame(maxWidth: .infinity)
     }
 }

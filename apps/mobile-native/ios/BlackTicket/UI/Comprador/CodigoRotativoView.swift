@@ -145,9 +145,14 @@ struct CodigoRotativoView: View {
             ProgressView(value: avance)
                 .tint(modelo.segundosRestantes <= 3 ? piel.aviso : piel.acento)
                 .frame(width: lado)
+            // Con letra máxima (AX5) la frase no cabe en una línea: puede ocupar dos o tres, nunca se corta con «…»
+            // (COMP-R7-01). `fixedSize` vertical hace que la página mida su alto completo.
             Text("Se renueva en \(modelo.segundosRestantes) s")
                 .font(Tipografia.cifra(14, .semibold))
                 .foregroundStyle(piel.tintaSuave)
+                .lineLimit(nil)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }

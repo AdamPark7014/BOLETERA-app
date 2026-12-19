@@ -276,6 +276,52 @@ final class CompradorR8AbonosTests: XCTestCase {
         XCTAssertTrue(AbonosRonda8.eventos(de: AbonoComprado(id: "c2", nombre: "  "), catalogo: catalogo).isEmpty)
         XCTAssertTrue(AbonosRonda8.eventos(de: AbonoComprado(id: "c3", nombre: "Abono Pumas"), catalogo: []).isEmpty)
     }
+
+    // COMP-R7-02: con un solo abono, «Mis abonos» no se parte en dos columnas (tarjeta a media pantalla, resto vacío).
+    func testConUnSoloAbonoLaListaEsDeUnaColumnaAunqueElPanelSeaAncho() {
+        XCTAssertEqual(AbonosRonda8.columnas(abonos: 1, dosColumnas: true), 1)
+        XCTAssertEqual(AbonosRonda8.columnas(abonos: 0, dosColumnas: true), 1)
+    }
+
+    func testConDosOMasAbonosYPanelAnchoSonDosColumnas() {
+        XCTAssertEqual(AbonosRonda8.columnas(abonos: 2, dosColumnas: true), 2)
+        XCTAssertEqual(AbonosRonda8.columnas(abonos: 5, dosColumnas: true), 2)
+    }
+
+    func testEnTelefonoSiempreEsUnaColumna() {
+        XCTAssertEqual(AbonosRonda8.columnas(abonos: 1, dosColumnas: false), 1)
+        XCTAssertEqual(AbonosRonda8.columnas(abonos: 4, dosColumnas: false), 1)
+    }
+
+    func testLaColumnaUnicaDeUnPanelAnchoTieneTopeDeAnchoYLasDemasNo() {
+        XCTAssertEqual(AbonosRonda8.anchoMaximoDeLista(abonos: 1, dosColumnas: true), Adaptable.anchoPanel)
+        XCTAssertNil(AbonosRonda8.anchoMaximoDeLista(abonos: 2, dosColumnas: true))
+        XCTAssertNil(AbonosRonda8.anchoMaximoDeLista(abonos: 1, dosColumnas: false))
+    }
+}
+
+// MARK: Pago confirmado en iPad
+
+final class CompradorR8PagoConfirmadoTests: XCTestCase {
+
+    // COMP-R7-06: en iPad la confirmación baja hacia el centro; en teléfono sigue arriba.
+    func testEnIpadVerticalLaConfirmacionBajaUnaFraccionDelAlto() {
+        let margen: CGFloat = PagoRonda8.margenSuperiorConfirmacion(ancho: 746, alto: 1194)
+        XCTAssertGreaterThan(margen, 200)
+        XCTAssertLessThan(margen, 400)
+    }
+
+    func testEnIpadHorizontalTambienBajaPeroMenos() {
+        let horizontal: CGFloat = PagoRonda8.margenSuperiorConfirmacion(ancho: 1106, alto: 834)
+        let vertical: CGFloat = PagoRonda8.margenSuperiorConfirmacion(ancho: 746, alto: 1194)
+        XCTAssertGreaterThan(horizontal, 0)
+        XCTAssertLessThan(horizontal, vertical)
+    }
+
+    func testEnTelefonoLaConfirmacionNoSeMueve() {
+        XCTAssertEqual(PagoRonda8.margenSuperiorConfirmacion(ancho: 390, alto: 844), 0, "iPhone vertical")
+        XCTAssertEqual(PagoRonda8.margenSuperiorConfirmacion(ancho: 874, alto: 402), 0, "iPhone acostado: poco alto")
+    }
 }
 
 // MARK: Boleto sin códigos crudos
@@ -298,6 +344,14 @@ final class CompradorR8BoletoTests: XCTestCase {
         let normal: CGFloat = BoletoRonda8.tamanoTituloEvento(letraGrande: false)
         let grande: CGFloat = BoletoRonda8.tamanoTituloEvento(letraGrande: true)
         XCTAssertLessThan(TamanoTipo.masCercano(a: grande).rawValue, TamanoTipo.masCercano(a: normal).rawValue)
+    }
+
+    // COMP-R7-07: los puntos del carrusel llevan más aire que los 26 pt de antes; con un solo boleto no hay puntos.
+    func testLosPuntosDelCarruselDejanAireSoloConVariosBoletos() {
+        XCTAssertEqual(BoletoRonda8.espacioInferiorDePuntos(paginas: 1), 0)
+        XCTAssertEqual(BoletoRonda8.espacioInferiorDePuntos(paginas: 0), 0)
+        XCTAssertGreaterThan(BoletoRonda8.espacioInferiorDePuntos(paginas: 2), 26)
+        XCTAssertEqual(BoletoRonda8.espacioInferiorDePuntos(paginas: 5), BoletoRonda8.espacioPuntos)
     }
 }
 

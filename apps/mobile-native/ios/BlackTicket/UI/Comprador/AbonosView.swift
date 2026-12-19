@@ -662,8 +662,14 @@ struct AbonosMisAbonos: View {
     let dosColumnas: Bool
     let recargar: () -> Void
 
+    private var cuantosAbonos: Int {
+        modelo.misAbonos?.count ?? 0
+    }
+
+    /// Un solo abono en un panel ancho: una columna (COMP-R7-02), no la tarjeta a media pantalla.
     private var columnas: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: Esp.m, alignment: .top), count: dosColumnas ? 2 : 1)
+        let cuantas: Int = AbonosRonda8.columnas(abonos: cuantosAbonos, dosColumnas: dosColumnas)
+        return Array(repeating: GridItem(.flexible(), spacing: Esp.m, alignment: .top), count: cuantas)
     }
 
     /// «Ver cartelera» de cada abono: deja Inicio abierto. `nil` si no hay `CompradorNavegacion` en el entorno.
@@ -702,6 +708,10 @@ struct AbonosMisAbonos: View {
                             )
                         }
                     }
+                    .frame(
+                        maxWidth: AbonosRonda8.anchoMaximoDeLista(abonos: lista.count, dosColumnas: dosColumnas),
+                        alignment: .leading
+                    )
                 }
             }
         } else if let error = modelo.errorMis {

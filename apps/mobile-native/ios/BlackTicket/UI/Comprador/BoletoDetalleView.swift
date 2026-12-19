@@ -189,7 +189,7 @@ struct BoletoDetalleView: View {
                     eventId: cartera.event.id,
                     numero: posicion + 1,
                     total: total,
-                    espacioInferior: total > 1 ? 26 : 0,
+                    espacioInferior: BoletoRonda8.espacioInferiorDePuntos(paginas: total),
                     lado: ladoDelCodigo
                 )
                 .background(

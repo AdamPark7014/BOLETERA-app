@@ -185,6 +185,18 @@ enum AbonosRonda8 {
 
     /// Cuántos eventos se enseñan dentro de la tarjeta antes de «y N más».
     static let eventosVisibles = 4
+
+    /// Columnas de «Mis abonos»: dos solo con un panel ancho Y al menos dos abonos. Con un solo abono, dos columnas dejaban
+    /// la tarjeta en media pantalla y el resto en blanco (COMP-R7-02): una sola columna, a lo ancho.
+    static func columnas(abonos: Int, dosColumnas: Bool) -> Int {
+        (dosColumnas && abonos >= 2) ? 2 : 1
+    }
+
+    /// Tope de ancho de la columna única de «Mis abonos» en un panel ancho (un renglón de 1,000 pt no se lee). `nil` = sin
+    /// tope: teléfono, o dos columnas.
+    static func anchoMaximoDeLista(abonos: Int, dosColumnas: Bool) -> CGFloat? {
+        (dosColumnas && abonos < 2) ? Adaptable.anchoPanel : nil
+    }
 }
 
 // MARK: Pago de prueba (solo compilaciones DEBUG contra una API en modo demo)
@@ -221,6 +233,22 @@ enum CompraDemoRonda8 {
     }
 }
 
+// MARK: Pago confirmado en iPad
+
+enum PagoRonda8 {
+
+    /// Debajo de este alto de panel (teléfono, iPhone acostado) la confirmación queda arriba, como siempre.
+    static let altoMinimoParaBajar: CGFloat = 700
+    /// Fracción del alto del panel que baja la confirmación (punto óptico un poco arriba del centro).
+    static let fraccionDeBajada: CGFloat = 0.22
+
+    /// Aire extra arriba de «¡Pago confirmado!»: solo con un panel ancho Y alto (iPad). 0 en cualquier otro caso.
+    static func margenSuperiorConfirmacion(ancho: CGFloat, alto: CGFloat) -> CGFloat {
+        guard TabletaRonda8.esAmplio(ancho: ancho), alto >= altoMinimoParaBajar else { return 0 }
+        return (alto * fraccionDeBajada).rounded()
+    }
+}
+
 // MARK: Boleto: nada de códigos crudos a la vista (COMP-R3-02)
 
 enum BoletoRonda8 {
@@ -230,6 +258,14 @@ enum BoletoRonda8 {
     static let ayudaCodigoBoleto = "Cópialo para soporte o para la puerta"
     static let tituloCodigoOrden = "Código de orden"
     static let ayudaCodigoOrden = "Cópialo para recuperar tu compra o escribir a soporte"
+
+    /// Aire al pie de la tarjeta del boleto para que la píldora de puntos del carrusel no toque «Admisión general» (COMP-R7-07:
+    /// con 26 pt quedaban ≈ 3 pt de hueco en horizontal). Con un solo boleto no hay puntos y no hace falta aire.
+    static let espacioPuntos: CGFloat = 40
+
+    static func espacioInferiorDePuntos(paginas: Int) -> CGFloat {
+        paginas > 1 ? espacioPuntos : 0
+    }
 
     /// Tamaño del título del evento sobre el boleto: con letra grande baja un punto para que no se parta en 3 renglones.
     static func tamanoTituloEvento(letraGrande: Bool) -> CGFloat {
