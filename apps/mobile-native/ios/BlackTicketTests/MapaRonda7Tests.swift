@@ -59,6 +59,40 @@ final class MapaR7PrecioTests: XCTestCase {
 
 final class MapaR7VistaAsientosTests: XCTestCase {
 
+    // «Elegir asientos» tiene que dejar los asientos dibujados y tocables en cualquier tamaño de mapa (r6: en iPad vertical
+    // el botón no movía el mapa porque el recinto completo ya traía asientos a más de 22 pt).
+    func testElegirAsientosDejaLosAsientosTocablesEnUnMapaGrande() {
+        // iPad vertical: encuadre con paso de 28 pt (más que los 22 «cómodos»).
+        let paso: Double = 10
+        let encuadre: Double = 2.8
+        let escala = CamaraMapa.escalaParaElegirAsientos(pasoAsiento: paso, densidad: 1, escalaEncuadre: encuadre)
+        XCTAssertGreaterThan(escala, encuadre, "debe acercar, no quedarse en el recinto completo")
+        let zoom = VistaAsientos.zoomRelativo(escala: escala, escalaEncuadre: encuadre)
+        XCTAssertTrue(VistaAsientos.asientosTocables(pasoPx: escala * paso, zoomRelativo: zoom))
+        let p = VistaAsientos.avance(pasoPx: escala * paso, zoomRelativo: zoom)
+        XCTAssertEqual(VistaAsientos.alfaAsientos(avance: p), 1, accuracy: 0.0001)
+        XCTAssertEqual(VistaAsientos.alfaLetreroConAsientos(avance: p), 0, accuracy: 0.0001)
+    }
+
+    func testElegirAsientosEnUnTelefonoSigueDandoElPasoComodo() {
+        // iPhone: el encuadre deja los asientos a 4 pt; el paso cómodo (22 pt) manda y ya pasa de 1.6×.
+        let paso: Double = 10
+        let encuadre: Double = 0.4
+        let escala = CamaraMapa.escalaParaElegirAsientos(pasoAsiento: paso, densidad: 1, escalaEncuadre: encuadre)
+        XCTAssertEqual(escala * paso, ReglasCamara.asientoComodo, accuracy: 0.0001)
+        let zoom = VistaAsientos.zoomRelativo(escala: escala, escalaEncuadre: encuadre)
+        XCTAssertTrue(VistaAsientos.asientosTocables(pasoPx: escala * paso, zoomRelativo: zoom))
+    }
+
+    func testElegirAsientosNuncaQuedaMenosCercaQueElRecintoCompleto() {
+        for encuadre in [0.2, 0.5, 1.0, 2.0, 3.5, 6.0] {
+            for paso in [4.0, 8.0, 14.0, 30.0] {
+                let escala = CamaraMapa.escalaParaElegirAsientos(pasoAsiento: paso, densidad: 1, escalaEncuadre: encuadre)
+                XCTAssertGreaterThanOrEqual(escala, encuadre * (1 + VistaAsientos.zoomRecorrido) - 0.000001, "encuadre \(encuadre) paso \(paso)")
+            }
+        }
+    }
+
     func testConElRecintoCompletoNuncaSeDibujanAsientosAunqueMidanMucho() {
         for paso in [3.0, 10.0, 14.0, 22.0, 48.0] {
             let p = VistaAsientos.avance(pasoPx: paso, zoomRelativo: 1)

@@ -81,6 +81,16 @@ enum CamaraMapa {
         pasoAsiento > 0 ? pt * densidad / pasoAsiento : 0
     }
 
+    /// Escala a la que «Elegir asientos» deja el mapa: la que da el paso cómodo para el dedo, pero NUNCA menos que el
+    /// acercamiento con el que los asientos terminan de dibujarse (`VistaAsientos.zoomRecorrido`, 1.6× el recinto completo).
+    /// Solo con el paso, en un mapa grande (iPad vertical) el recinto completo ya trae asientos a 22 pt o más: el destino
+    /// salía igual a la cámara de «Ver todo», el mapa no se movía y los asientos no se dibujaban (MAPA-R5-02, visto en r6).
+    static func escalaParaElegirAsientos(pasoAsiento: Double, densidad: Double, escalaEncuadre: Double) -> Double {
+        let porPaso: Double = escalaParaAsientos(ReglasCamara.asientoComodo, pasoAsiento: pasoAsiento, densidad: densidad)
+        let porZoom: Double = escalaEncuadre * (1 + VistaAsientos.zoomRecorrido)
+        return max(porPaso, porZoom)
+    }
+
     static func mundoAPantallaX(_ c: Camara, _ x: Double, ancho: Double) -> Double { ancho / 2 + (x - c.cx) * c.escala }
     static func mundoAPantallaY(_ c: Camara, _ y: Double, alto: Double) -> Double { alto / 2 + (y - c.cy) * c.escala }
     static func pantallaAMundoX(_ c: Camara, _ px: Double, ancho: Double) -> Double { c.cx + (px - ancho / 2) / c.escala }

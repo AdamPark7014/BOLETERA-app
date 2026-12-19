@@ -235,7 +235,9 @@ final class ControlMapa {
 
     /// Acerca hasta que los asientos de la zona queden cómodos para el dedo, centrado en ella.
     func volarAAsientos(_ z: ZonaMapa) {
-        let bruta = CamaraMapa.escalaParaAsientos(ReglasCamara.asientoComodo, pasoAsiento: mapa.pasoAsiento, densidad: densidad)
+        let bruta = CamaraMapa.escalaParaElegirAsientos(
+            pasoAsiento: mapa.pasoAsiento, densidad: densidad, escalaEncuadre: encuadreCam?.escala ?? escMin
+        )
         let escala = min(max(bruta, escMin), max(escMin, escMax))
         volarA(Camara(escala: escala, cx: z.seccion.cx, cy: z.seccion.cy))
     }
