@@ -443,6 +443,9 @@ struct TopBarBT: View {
             .textCase(.uppercase)
             .foregroundStyle(piel.tinta)
             .lineLimit(lineas)
+            // En el renglón compacto (teléfono acostado, teclado abierto) el título va en UNA línea: si no cabe se
+            // encoge hasta 60 % en vez de cortarse con «…» («PROTEGE TU CU…», AUTH-R6).
+            .minimumScaleFactor(lineas == 1 ? 0.6 : 1)
             .accessibilityAddTraits(.isHeader)
     }
 
