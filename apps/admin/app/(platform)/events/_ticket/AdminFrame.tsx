@@ -522,7 +522,11 @@ export function AdminFrame({ children }: { children: ReactNode }) {
 
 function LiveStatus() {
   const status = useConnectionStatus();
-  if (status.tone !== 'online' && status.tone !== 'offline') return null;
+  // Mientras se conecta queda el hueco (vacío) con su margen automático: así los botones de la derecha no brincan
+  // del centro a la orilla al llegar el estado (CLS en monitores anchos, capataz 19-12).
+  if (status.tone !== 'online' && status.tone !== 'offline') {
+    return <span className={styles.live} aria-hidden="true" />;
+  }
   const live = status.tone === 'online';
   const text = live ? 'En vivo' : 'Sin conexión';
   const tone = live ? styles.liveOk : styles.liveWait;

@@ -3533,3 +3533,11 @@ button.kpi:focus-visible {
   transform: scale(0.97);
   background: rgba(255, 255, 255, 0.12);
 }
+
+/* Tableta al tacto (capataz 19-12): en las tablas con control (rol del equipo, estado) el control ya da los 47 px;
+   sin relleno extra la fila queda en 48 px, el canon de tabla. */
+@media (pointer: coarse) and (min-width: 641px) {
+  .root.root tbody td:has(> button, > select, > div > button) {
+    padding-block: 0;
+  }
+}

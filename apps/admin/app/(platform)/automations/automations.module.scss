@@ -727,3 +727,11 @@
 .desc {
   display: none;
 }
+
+/* Tableta al tacto: el botón del nombre ya mide 44 px; la fila no suma más de 48 (capataz 19-12). */
+@media (pointer: coarse) and (min-width: 641px) {
+  .row.row.row {
+    min-height: 47px;
+    padding-block: 1px;
+  }
+}

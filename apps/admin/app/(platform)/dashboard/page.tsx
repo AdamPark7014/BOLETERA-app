@@ -246,14 +246,7 @@ function Indicadores({
             </div>
           ))}
         </div>
-        <div className={styles.kpisSecondary} aria-hidden="true">
-          {[0, 1].map((i) => (
-            <div key={i} className={styles.kpiSmall}>
-              <p className={styles.kpiLabel}>&nbsp;</p>
-              <p className={styles.kpiSmallValue}>&nbsp;</p>
-            </div>
-          ))}
-        </div>
+        {/* Sin renglón secundario de espera: el tablero ya no lo trae y al quitarlo todo brincaba (CLS, capataz 19-12). */}
       </>
     );
   }
@@ -624,7 +617,7 @@ function Ritmo({ data }: { data: DashboardData }) {
         </Link>
       </div>
       {data.salesPace.isPending && !payload ? (
-        <div className={styles.skeleton} style={{ height: 200 }} aria-label="Cargando ritmo" />
+        <div className={styles.skeleton} style={{ height: 440 }} aria-label="Cargando ritmo" />
       ) : null}
       {payload && summary.rows.length === 0 ? (
         <p className={styles.quiet}>No hay eventos próximos en este periodo.</p>
