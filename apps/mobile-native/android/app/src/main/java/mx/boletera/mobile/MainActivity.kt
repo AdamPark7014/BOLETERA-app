@@ -163,7 +163,7 @@ private fun RaizApp(initialIntent: Intent?) {
     if (!sesion.logueado) {
         // Si venció la sesión de una persona del equipo, Entrar usa la piel sobria de su interfaz y dice «Tu sesión venció».
         TemaDePerfil(vencida?.perfil ?: Perfil.COMPRADOR) {
-            if (registrando && vencida == null) {
+            if (registrando && (vencida == null || vencida?.perfil == Perfil.COMPRADOR)) {
                 BackHandler { registrando = false }
                 RegistroScreen(
                     ui = authUi,
@@ -273,6 +273,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     eventos = tarjetas,
                     cargando = catalogo.cargando,
                     error = catalogo.error,
+                    sinSenal = catalogo.causa == CausaDeFalla.SIN_SENAL,
                     ciudad = ciudad,
                     ahora = ahora,
                     onCiudad = vm::elegirCiudad,
@@ -745,6 +746,8 @@ data class CatalogState(
     val query: String = "",
     val cargando: Boolean = false,
     val error: String? = null,
+    /** Por qué falló la cartelera: «Sin señal» y «el servidor no responde» no se dicen igual (COMP-A4-01 y 03). */
+    val causa: CausaDeFalla? = null,
 )
 
 data class DetailState(
@@ -973,7 +976,8 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             } catch (e: Exception) {
                 _buscar.value = _buscar.value.copy(
                     cargando = false,
-                    error = (e as? ApiException)?.message ?: "Sin señal. Intenta de nuevo.",
+                    error = textoDeFalla(e, "buscar"),
+                    causa = causaDeFalla(e),
                 )
             }
         }
@@ -989,7 +993,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         if (q.isEmpty()) return
         recordarBusqueda(q)
         buscarJob?.cancel()
-        _buscar.value = _buscar.value.copy(consulta = q, cargando = true, error = null)
+        _buscar.value = _buscar.value.copy(consulta = q, cargando = true, error = null, causa = null)
         buscarJob = viewModelScope.launch {
             val precios = _catalogo.value.events.associate { it.id to it.minPriceAllIn }.filterValues { it > 0 }
             var respuesta: RespuestaInteligente? = null
@@ -1027,7 +1031,8 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             } catch (e: Exception) {
                 _buscar.value = _buscar.value.copy(
                     cargando = false,
-                    error = (e as? ApiException)?.message ?: "Sin señal. Intenta de nuevo.",
+                    error = textoDeFalla(e, "buscar"),
+                    causa = causaDeFalla(e),
                 )
             }
         }
@@ -1250,7 +1255,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             } catch (e: Exception) {
                 _puntos.value.copy(
                     cargando = false,
-                    error = (e as? ApiException)?.message ?: "Sin señal. Intenta de nuevo.",
+                    error = textoDeFalla(e, "cargar los puntos de venta"),
                 )
             }
         }
@@ -1267,31 +1272,54 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         viewModelScope.launch {
             _cartera.value = _cartera.value.copy(cargando = true, error = null)
             try {
-                val mine = runCatching { walletRepo.cargarMine(session.accessToken()) }.getOrNull()
+                // La causa de la primera falla decide qué se dice: sin señal y error del servidor no son lo mismo.
+                var falla: Throwable? = null
+                val mine = try {
+                    walletRepo.cargarMine(session.accessToken())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    falla = e
+                    null
+                }
+                var causa: CausaDeFalla? = mine?.causa
                 val ids = walletRepo.ordenesGuardadas().filter { !it.startsWith("mine:") }
                 val porOrden = mutableListOf<Wallet>()
-                var sync = mine?.sincronizada != false
+                var sync = mine?.sincronizada != false && falla == null
                 for (id in ids) {
                     try {
                         val r = walletRepo.cargar(id, session.accessToken())
                         porOrden += r.wallet
                         if (!r.sincronizada) sync = false
-                    } catch (_: Exception) {
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
                         sync = false
+                        if (falla == null) falla = e
                     }
                 }
+                if (!sync && causa == null) causa = causaDeFalla(falla)
                 val todas = ((mine?.carteras ?: emptyList()) + porOrden)
                     .sortedBy { it.event.startsAt ?: "9999" }
-                _cartera.value = EstadoCartera(
-                    carteras = todas,
-                    cargando = false,
-                    sincronizada = sync,
-                    aviso = mine?.aviso ?: if (sync) null else "Sin conexión · copias guardadas",
-                )
+                _cartera.value = if (todas.isEmpty() && falla != null) {
+                    // Nada que enseñar y el servidor no contestó: un solo mensaje claro con «Reintentar» (nunca «Sin boletos»).
+                    EstadoCartera(
+                        cargando = false,
+                        sincronizada = false,
+                        causa = causaDeFalla(falla),
+                        error = textoDeFalla(falla, "cargar tus boletos"),
+                    )
+                } else {
+                    // Con copias guardadas se muestran con UN aviso (el de la causa), no con dos.
+                    EstadoCartera(carteras = todas, cargando = false, sincronizada = sync, causa = if (sync) null else causa)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _cartera.value = _cartera.value.copy(
                     cargando = false,
-                    error = e.message ?: "No se pudo cargar la cartera",
+                    error = textoDeFalla(e, "cargar tus boletos"),
+                    causa = causaDeFalla(e),
                 )
             }
         }
@@ -1358,14 +1386,15 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
 
     fun buscarEventos() {
         viewModelScope.launch {
-            _catalogo.value = _catalogo.value.copy(cargando = true, error = null)
+            _catalogo.value = _catalogo.value.copy(cargando = true, error = null, causa = null)
             try {
                 val list = buyer.listEvents(_catalogo.value.query.ifBlank { null })
                 _catalogo.value = _catalogo.value.copy(events = list, cargando = false)
             } catch (e: Exception) {
                 _catalogo.value = _catalogo.value.copy(
                     cargando = false,
-                    error = (e as? ApiException)?.message ?: "Sin señal. Intenta de nuevo.",
+                    error = textoDeFalla(e, "cargar los eventos"),
+                    causa = causaDeFalla(e),
                 )
             }
         }
@@ -1843,10 +1872,12 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
 
     /** 401 en una compra: el token ya no vale. Se dice con palabras claras y se vuelve a Entrar. */
     fun sesionVencidaDelComprador() {
+        // Se anota quién era ANTES de cerrar: Entrar dice «Tu sesión venció» con su correo ya escrito (AUTH-A4-02).
+        session.marcarSesionVencida()
         session.logout()
         abonos.limpiar()
         _cuenta.value = AccountState()
-        _authUi.value = AuthUi(aviso = "Tu sesión venció. Entra de nuevo para seguir.")
+        _authUi.value = AuthUi()
         publicarSesion()
     }
 

@@ -90,7 +90,7 @@ class WalletRepository(context: Context) {
             }.build()
             http.newCall(req).execute().use { res ->
                 val cuerpo = res.body?.string().orEmpty()
-                if (!res.isSuccessful) throw WalletException(mensajeDeError(res.code, cuerpo))
+                if (!res.isSuccessful) throw WalletException(mensajeDeError(res.code, cuerpo), res.code)
                 parseOrderWallet(JSONObject(cuerpo))
             }
         }
@@ -107,7 +107,11 @@ class WalletRepository(context: Context) {
                 .build()
             http.newCall(req).execute().use { res ->
                 val cuerpo = res.body?.string().orEmpty()
-                if (!res.isSuccessful) throw WalletException(mensajeDeError(res.code, cuerpo))
+                if (!res.isSuccessful) {
+                    // En «mis boletos» un 401 es la sesión, no «este boleto no es de esta cuenta».
+                    val texto = if (res.code == 401) "Tu sesión venció. Vuelve a entrar." else mensajeDeError(res.code, cuerpo)
+                    throw WalletException(texto, res.code)
+                }
                 val o = JSONObject(cuerpo)
                 val rotation = o.optInt("rotationSeconds", 15)
                 val events = o.getJSONArray("events")
@@ -143,16 +147,17 @@ class WalletRepository(context: Context) {
             val fresca = descargarMine(accessToken)
             guardarMine(fresca)
             ResultadoLista(fresca, sincronizada = true, aviso = null)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
+            // Sin señal y error del servidor NO son lo mismo (COMP-A4-02): cada causa dice lo suyo.
+            val causa = causaDeFalla(e)
             if (local.isNotEmpty()) {
-                ResultadoLista(
-                    local,
-                    sincronizada = false,
-                    aviso = "Sin conexión · se muestran tus copias guardadas",
-                )
+                ResultadoLista(local, sincronizada = false, aviso = avisoDeCopias(causa), causa = causa)
             } else {
                 throw if (e is WalletException) e else WalletException(
                     "No se pudieron obtener tus boletos y no hay copia guardada.",
+                    codigo = (e as? ApiException)?.code ?: 0,
                 )
             }
         }
@@ -176,7 +181,7 @@ class WalletRepository(context: Context) {
     }
 
     data class Resultado(val wallet: Wallet, val sincronizada: Boolean, val aviso: String?)
-    data class ResultadoLista(val carteras: List<Wallet>, val sincronizada: Boolean, val aviso: String?)
+    data class ResultadoLista(val carteras: List<Wallet>, val sincronizada: Boolean, val aviso: String?, val causa: CausaDeFalla? = null)
 
     private fun parseOrderWallet(o: JSONObject): Wallet {
         val e = o.getJSONObject("event")
@@ -215,4 +220,11 @@ class WalletRepository(context: Context) {
     }
 }
 
-class WalletException(message: String) : Exception(message)
+class WalletException(message: String, val codigo: Int = 0) : Exception(message)
+
+/** Una sola frase para cuando se muestran las copias guardadas, según por qué no se pudo actualizar. */
+fun avisoDeCopias(causa: CausaDeFalla): String = when (causa) {
+    CausaDeFalla.SIN_SENAL -> "Sin señal · tus boletos siguen funcionando"
+    CausaDeFalla.SESION -> "Tu sesión venció · se muestran tus copias guardadas"
+    CausaDeFalla.SERVIDOR, CausaDeFalla.OTRA -> "No pudimos actualizar tus boletos · los guardados siguen funcionando"
+}

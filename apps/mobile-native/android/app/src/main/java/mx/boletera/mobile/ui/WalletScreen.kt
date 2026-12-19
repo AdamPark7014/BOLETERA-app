@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.QrCode2
@@ -41,7 +42,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.drawscope.inset
 import kotlinx.coroutines.delay
+import mx.boletera.mobile.data.CausaDeFalla
 import mx.boletera.mobile.data.Wallet
+import mx.boletera.mobile.data.avisoDeCopias
+import mx.boletera.mobile.data.conPunto
 import mx.boletera.mobile.data.WalletTicket
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.BarraTitulo
@@ -111,7 +115,7 @@ fun WalletScreen(
         val pantallaBaja = maxHeight < 480.dp
         Column(Modifier.widthIn(max = Adaptable.AnchoContenido).fillMaxSize()) {
             BarraTitulo("Boletos", compacto = pantallaBaja)
-            if (!estado.sincronizada && hayBoletos) BannerSinSenal()
+            if (!estado.sincronizada && hayBoletos) AvisoDeCopias(estado.causa, onRefrescar)
             if (hayBoletos) {
                 Segmentado(
                     listOf("Próximos", "Pasados"),
@@ -133,8 +137,13 @@ fun WalletScreen(
                     estado.error?.let {
                         item(key = "error") {
                             MensajeEstado(
-                                titulo = if (hayBoletos) "No pudimos actualizar" else "No pudimos cargar tus boletos",
-                                detalle = it + if (hayBoletos) " Tus boletos guardados siguen funcionando." else "",
+                                titulo = when {
+                                    estado.causa == CausaDeFalla.SIN_SENAL -> "Sin señal"
+                                    estado.causa == CausaDeFalla.SESION -> "Tu sesión venció"
+                                    hayBoletos -> "No pudimos actualizar"
+                                    else -> "No pudimos cargar tus boletos"
+                                },
+                                detalle = conPunto(it) + if (hayBoletos) " Tus boletos guardados siguen funcionando." else "",
                                 boton = "Reintentar",
                                 onBoton = onRefrescar,
                             )
@@ -193,9 +202,29 @@ fun WalletScreen(
     }
 }
 
-/** «Sin señal · tus boletos siguen funcionando»: la copia guardada abre la puerta igual. */
+/**
+ * UN solo aviso cuando se muestran las copias guardadas (COMP-A4-02): «Sin señal · tus boletos siguen funcionando» si no hay
+ * conexión y «No pudimos actualizar tus boletos» (con «Reintentar») si el servidor falló. Antes un error 500 decía «Sin
+ * señal» y repetía el aviso debajo.
+ */
 @Composable
-private fun BannerSinSenal() {
+private fun AvisoDeCopias(causa: CausaDeFalla?, onReintentar: () -> Unit) {
+    val c = causa ?: CausaDeFalla.SIN_SENAL
+    if (c == CausaDeFalla.SIN_SENAL) {
+        BannerSinSenal(avisoDeCopias(c))
+    } else {
+        BannerSinSenal(avisoDeCopias(c), icono = Icons.Outlined.ErrorOutline, accion = "Reintentar", onAccion = onReintentar)
+    }
+}
+
+/** El aviso de copias guardadas: la copia guardada abre la puerta igual. */
+@Composable
+private fun BannerSinSenal(
+    texto: String,
+    icono: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.CloudOff,
+    accion: String? = null,
+    onAccion: () -> Unit = {},
+) {
     Row(
         Modifier
             .padding(horizontal = Adaptable.Margen, vertical = Esp.S)
@@ -205,9 +234,18 @@ private fun BannerSinSenal() {
             .padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S + Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = Marca.Aviso, modifier = Modifier.size(20.dp))
+        Icon(icono, contentDescription = null, tint = Marca.Aviso, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(Esp.S + Esp.Mini))
-        Text("Sin señal · tus boletos siguen funcionando", color = Marca.Tinta, style = Tipo.Secundario)
+        Text(texto, color = Marca.Tinta, style = Tipo.Secundario, modifier = Modifier.weight(1f, fill = false))
+        if (accion != null) {
+            Spacer(Modifier.width(Esp.S))
+            Text(
+                accion,
+                color = Marca.DoradoSuave,
+                style = Tipo.Secundario.seminegrita(),
+                modifier = Modifier.heightIn(min = Alto.Toque).clickable(role = Role.Button, onClick = onAccion).wrapContentHeight(Alignment.CenterVertically),
+            )
+        }
     }
 }
 
@@ -534,4 +572,6 @@ data class EstadoCartera(
     val error: String? = null,
     val aviso: String? = null,
     val sincronizada: Boolean = true,
+    /** Por qué no se pudo actualizar (para decir «Sin señal» o «No pudimos actualizar», nunca lo uno por lo otro). */
+    val causa: CausaDeFalla? = null,
 )

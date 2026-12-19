@@ -37,4 +37,12 @@ class SesionVencidaTest {
             assertFalse(texto, texto.contains("token") || texto.contains("401") || texto.contains("jwt"))
         }
     }
+
+    // AUTH-A4-02: el comprador también lo sabe; antes Entrar era idéntica a la pantalla vacía.
+    @Test
+    fun elCompradorSabeQueSusBoletosGuardadosSiguenEnElTelefono() {
+        val texto = textoDeSesionVencida(Perfil.COMPRADOR)
+        assertTrue(texto, texto.contains("boletos"))
+        assertTrue(texto, texto.contains("teléfono"))
+    }
 }

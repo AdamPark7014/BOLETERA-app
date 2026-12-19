@@ -152,19 +152,10 @@ class ApiClient(private val session: SessionStore) {
     companion object {
         fun parseError(code: Int, raw: String, retryAfterSeconds: Int? = null): ApiException {
             val o = runCatching { JSONObject(raw) }.getOrNull()
-            val message = o?.optString("message")?.takeIf { it.isNotBlank() }
-                ?: when (code) {
-                    0 -> "Sin conexión. Revisa tu señal e inténtalo de nuevo."
-                    401 -> "Tu sesión venció. Vuelve a entrar."
-                    403 -> "No tienes permiso para esto."
-                    404 -> "No encontramos eso."
-                    409 -> "Eso ya no está disponible."
-                    428 -> "Confirma que eres una persona para continuar."
-                    429 -> "Demasiados intentos. Espera un momento."
-                    503 -> "Hay mucha demanda. Espera un momento e inténtalo de nuevo."
-                    in 500..599 -> "El servidor no responde. Inténtalo en un momento."
-                    else -> "No se pudo completar (error $code)."
-                }
+            // Un 5xx NUNCA enseña el cuerpo del servidor («Internal server error»): siempre el texto en español de la app
+            // (COMP-A4-03). En los demás códigos se usa el mensaje propio del servidor salvo que sea uno técnico.
+            val propio = o?.optString("message")?.takeIf { !esTextoTecnico(it) }
+            val message = if (code in 500..599) mensajePorCodigo(code) else propio ?: mensajePorCodigo(code)
             val errorCode = o?.optString("error")?.takeIf { it.isNotBlank() }
                 ?: o?.optString("errorCode")?.takeIf { it.isNotBlank() }
                 ?: o?.optString("code")?.takeIf { it.isNotBlank() }

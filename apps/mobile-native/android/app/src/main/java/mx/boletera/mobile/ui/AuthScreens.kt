@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.data.SesionVencidaInfo
 import mx.boletera.mobile.data.textoDeSesionVencida
 import mx.boletera.mobile.ui.comprador.Adaptable
@@ -395,7 +396,7 @@ fun LoginScreen(
 
     val campos: @Composable () -> Unit = {
         // El equipo que entra con contraseña no ve el botón de Google; el que entró con Google, sí.
-        if (googleDisponible && !compacto && (vencida == null || vencida.conGoogle)) {
+        if (googleDisponible && !compacto && (vencida == null || vencida.conGoogle || vencida.perfil == Perfil.COMPRADOR)) {
             BloqueGoogle(ui) { foco.clearFocus(); uiOculto = null; avisoOlvide = null; onGoogle() }
         }
         CampoBT(
@@ -447,7 +448,7 @@ fun LoginScreen(
         BotonBT("Entrar", onClick = { intentar() }, cargando = ui.busy)
         // Con el teclado arriba y el botón fijo, el enlace se esconde: ya no hay lugar y la persona está escribiendo.
         // Una persona del equipo con la sesión vencida ya tiene cuenta: no se le ofrece crear otra.
-        if (!(compacto && botonFijo) && vencida == null) {
+        if (!(compacto && botonFijo) && (vencida == null || vencida.perfil == Perfil.COMPRADOR)) {
             Spacer(Modifier.height(Esp.S))
             EnlaceCrearCuenta(onCrearCuenta)
         }

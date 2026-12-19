@@ -20,6 +20,7 @@ data class SesionVencidaInfo(
 fun textoDeSesionVencida(perfil: Perfil): String = when (perfil) {
     Perfil.TAQUILLA -> "Entra de nuevo para seguir. Tu turno y tus ventas siguen guardados en este teléfono."
     Perfil.PUERTA -> "Entra de nuevo para seguir. Lo que escaneaste sin señal sigue guardado y se envía al entrar."
+    Perfil.COMPRADOR -> "Entra de nuevo para ver tus boletos. Los que guardaste siguen en este teléfono."
     else -> "Entra de nuevo para seguir donde te quedaste."
 }
 
@@ -82,11 +83,12 @@ class SessionStore(context: Context) {
      * El servidor dijo que la sesión ya no vale (401). Si era del equipo (taquilla, puerta, promotor, admin) se anota quién
      * era (correo y perfil, nada secreto) ANTES de cerrar la sesión, para que la pantalla de Entrar diga «Tu sesión
      * venció» y no «Cerraste sesión». El turno y la cola sin señal NO se tocan: viven aparte y siguen en el teléfono.
-     * Una sesión de comprador no se anota: su pantalla de Entrar es la de siempre.
+     * La del comprador también se anota (AUTH-A4-02): antes lo regresaba a Entrar sin decir por qué, idéntica a la pantalla
+     * vacía, mientras el resto de los perfiles sí decía «Tu sesión venció».
      */
     fun marcarSesionVencida() {
         val perfil = perfilActivo()
-        if (perfil == Perfil.COMPRADOR || !isLoggedIn()) return
+        if (!isLoggedIn()) return
         prefs.edit()
             .putString(KEY_VENCIDA_PERFIL, perfil.name)
             .putString(KEY_VENCIDA_CORREO, userEmail().orEmpty())

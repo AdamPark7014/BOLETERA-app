@@ -67,6 +67,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import mx.boletera.mobile.data.CausaDeFalla
+import mx.boletera.mobile.data.conPunto
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.Alto
@@ -89,6 +91,8 @@ data class BuscarState(
     val resultados: List<EventoCard> = emptyList(),
     val parecidos: List<EventoCard> = emptyList(),
     val error: String? = null,
+    /** Por qué falló: sin señal y error del servidor tienen título propio, cada uno con «Reintentar» (COMP-A4-01). */
+    val causa: CausaDeFalla? = null,
 )
 
 private val FondoCampo = MedidasComprador.FondoTarjeta
@@ -223,8 +227,12 @@ fun BuscarScreen(
                     estado.error != null && estado.resultados.isEmpty() && estado.parecidos.isEmpty() -> item {
                         Box(Modifier.padding(horizontal = Adaptable.Margen)) {
                             MensajeEstado(
-                                titulo = "No pudimos buscar",
-                                detalle = estado.error,
+                                titulo = when (estado.causa) {
+                                    CausaDeFalla.SIN_SENAL -> "Sin señal"
+                                    CausaDeFalla.SESION -> "Tu sesión venció"
+                                    else -> "No pudimos buscar"
+                                },
+                                detalle = conPunto(estado.error),
                                 boton = "Reintentar",
                                 onBoton = onReintentar,
                             )

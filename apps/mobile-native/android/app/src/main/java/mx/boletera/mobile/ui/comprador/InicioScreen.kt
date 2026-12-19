@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mx.boletera.mobile.data.conPunto
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.Alto
@@ -85,6 +86,8 @@ fun InicioScreen(
     onVerBoletos: () -> Unit = {},
     /** Eventos que la persona guardó con el corazón de la ficha. */
     guardados: Set<String> = emptySet(),
+    /** El error fue falta de señal (y no un error del servidor): el título lo dice. */
+    sinSenal: Boolean = false,
 ) {
     val ctx = LocalContext.current
     // null = Todos; «semana»; o una categoría (MUSIC…). Un solo chip activo a la vez.
@@ -124,8 +127,9 @@ fun InicioScreen(
             }
             error != null && eventos.isEmpty() -> item {
                 MensajeEstado(
-                    titulo = "No pudimos cargar la cartelera",
-                    detalle = error + if (tieneBoletos) " Tus boletos guardados siguen funcionando." else "",
+                    titulo = if (sinSenal) "Sin señal" else "No pudimos cargar la cartelera",
+                    // Una frase completa con su punto; nunca el cuerpo crudo del servidor pegado a la siguiente frase.
+                    detalle = conPunto(error) + if (tieneBoletos) " Tus boletos guardados siguen funcionando." else "",
                     modifier = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
                     boton = "Reintentar",
                     onBoton = onReintentar,
