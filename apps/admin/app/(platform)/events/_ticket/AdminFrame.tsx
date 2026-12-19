@@ -29,6 +29,7 @@ import {
   type IndexItem,
 } from './catalog';
 import { NoAccess } from './NoAccess';
+import { NotificationBell } from './NotificationBell';
 import { useGlobalSearch, type SearchHit } from './useGlobalSearch';
 import styles from './frame.module.scss';
 
@@ -432,6 +433,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
                 ) : null}
               </div>
               <LiveStatus />
+              <NotificationBell token={session.token} role={role} />
               {canExport ? (
                 <Link href="/reports" className={styles.ghostButton}>
                   Exportar

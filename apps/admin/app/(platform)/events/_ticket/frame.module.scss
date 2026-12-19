@@ -3242,3 +3242,118 @@ button.kpi:focus-visible {
   outline: none;
   box-shadow: none;
 }
+
+/* Campana de avisos: solo lo que pide acción, cada aviso abre su pantalla. */
+.bellBox {
+  position: relative;
+}
+
+.bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.bell:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.bell:active {
+  transform: scale(0.97);
+}
+
+.bell:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.bellBadge,
+.bellBadgeDanger {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.bellBadge {
+  background: var(--gold);
+  color: var(--bt-pro-on-gold);
+}
+
+.bellBadgeDanger {
+  background: var(--danger);
+  color: var(--bt-pro-text);
+}
+
+.bellPanel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: min(360px, calc(100vw - 32px));
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: rgba(17, 17, 20, 0.96);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+}
+
+.bellPanel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bellItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bellDotDanger,
+.bellDotWarn {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.bellDotDanger {
+  background: var(--danger);
+}
+
+.bellDotWarn {
+  background: var(--warning, var(--gold));
+}
+
+.bellEmpty {
+  margin: 0;
+  padding: 8px 12px 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+@media (pointer: coarse) {
+  .bell {
+    width: 44px;
+    height: 44px;
+  }
+}

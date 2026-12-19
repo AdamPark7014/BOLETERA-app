@@ -1,0 +1,187 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { adminApi } from '@/lib/api';
+import { hasCapability } from '@/lib/permissions';
+import { readOrderRows } from '../../orders/_bt/read';
+import styles from './frame.module.scss';
+
+type Alert = { key: string; label: string; count: number; href: string; tone: 'danger' | 'warn' };
+
+const REFRESH_MS = 60_000;
+
+async function countOrders(token: string, status: string): Promise<number> {
+  const page = readOrderRows(
+    await adminApi<unknown>(`/admin/orders?status=${status}&limit=1`, token)
+  );
+  return page.total ?? page.rows.length;
+}
+
+async function automationAlerts(token: string): Promise<Alert[]> {
+  const data = await adminApi<{
+    summary?: { failing?: number; late?: number };
+    notifications?: { outbox?: { failed?: number } };
+  }>('/admin/automations', token);
+  const out: Alert[] = [];
+  const failing = data.summary?.failing ?? 0;
+  const late = data.summary?.late ?? 0;
+  const failed = data.notifications?.outbox?.failed ?? 0;
+  if (failing > 0)
+    out.push({
+      key: 'fallas',
+      label: 'Procesos con falla',
+      count: failing,
+      href: '/automations',
+      tone: 'danger',
+    });
+  if (late > 0)
+    out.push({
+      key: 'atrasados',
+      label: 'Procesos atrasados',
+      count: late,
+      href: '/automations',
+      tone: 'warn',
+    });
+  if (failed > 0)
+    out.push({
+      key: 'avisos',
+      label: 'Avisos a compradores sin entregar',
+      count: failed,
+      href: '/automations',
+      tone: 'warn',
+    });
+  return out;
+}
+
+/**
+ * Campana de avisos: solo lo que pide una acción, cada uno con su pantalla. Se consulta al abrir
+ * el panel y cada minuto; un fallo de red no borra lo último que se supo.
+ */
+export function NotificationBell({ token, role }: { token: string | null; role: string | null }) {
+  const pathname = usePathname();
+  const [alerts, setAlerts] = useState<Alert[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const canOrders = hasCapability(role, 'orders.view');
+  const canAutomations = hasCapability(role, 'marketing.manage');
+
+  useEffect(() => {
+    if (!token || (!canOrders && !canAutomations)) return;
+    let alive = true;
+    const load = async () => {
+      const next: Alert[] = [];
+      const tasks: Promise<void>[] = [];
+      if (canOrders) {
+        tasks.push(
+          countOrders(token, 'PENDING_REFUND').then((n) => {
+            if (n > 0)
+              next.push({
+                key: 'reembolsos',
+                label: n === 1 ? 'Reembolso obligado' : 'Reembolsos obligados',
+                count: n,
+                href: '/orders/refunds',
+                tone: 'danger',
+              });
+          })
+        );
+      }
+      if (canAutomations)
+        tasks.push(automationAlerts(token).then((list) => void next.push(...list)));
+      const results = await Promise.allSettled(tasks);
+      if (!alive) return;
+      if (results.every((r) => r.status === 'rejected')) return;
+      next.sort((a, b) => (a.tone === b.tone ? b.count - a.count : a.tone === 'danger' ? -1 : 1));
+      setAlerts(next);
+    };
+    void load();
+    const id = window.setInterval(() => void load(), REFRESH_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [token, canOrders, canAutomations]);
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      if (!boxRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (!token || (!canOrders && !canAutomations)) return null;
+  const total = alerts?.reduce((sum, a) => sum + a.count, 0) ?? 0;
+  const urgent = alerts?.some((a) => a.tone === 'danger') ?? false;
+
+  return (
+    <div className={styles.bellBox} ref={boxRef}>
+      <button
+        type="button"
+        className={styles.bell}
+        aria-label={total > 0 ? `Avisos: ${total} piden acción` : 'Avisos: nada pendiente'}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <svg
+          aria-hidden="true"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
+        {total > 0 ? (
+          <span className={urgent ? styles.bellBadgeDanger : styles.bellBadge} aria-hidden="true">
+            {total > 99 ? '99+' : total}
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <div className={styles.bellPanel} role="dialog" aria-label="Avisos">
+          <p className={styles.searchGroupLabel}>Piden acción</p>
+          {alerts && alerts.length > 0 ? (
+            <ul>
+              {alerts.map((a) => (
+                <li key={a.key}>
+                  <Link href={a.href} className={styles.searchHit}>
+                    <span className={styles.bellItem}>
+                      <span
+                        className={a.tone === 'danger' ? styles.bellDotDanger : styles.bellDotWarn}
+                        aria-hidden="true"
+                      />
+                      <span className={styles.searchLabel}>{a.label}</span>
+                    </span>
+                    <span className={styles.searchSection}>{a.count}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.bellEmpty}>
+              {alerts ? 'Todo en orden. Nada pide acción.' : 'Revisando…'}
+            </p>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
