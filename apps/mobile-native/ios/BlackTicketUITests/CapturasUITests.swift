@@ -51,36 +51,17 @@ extension XCUIElement {
             if marcoDueno.isEmpty || marcoDueno.isNull || marcoDueno.isInfinite { continue }
             if !marcoDueno.insetBy(dx: -1, dy: -1).contains(centro) { return false }
         }
-        // Lo mismo sin depender del árbol: cualquier ScrollView que se traslapa con el elemento, que no abarca casi toda la
-        // ventana (una columna, una lista o un carrusel) y que NO contiene su centro lo está recortando. El árbol de la
-        // accesibilidad no siempre pone al elemento dentro del ScrollView que lo recorta (MAPA-R5-05, iPhone horizontal).
-        let areaVentana = ventana.width * ventana.height
-        let zona = marco.insetBy(dx: 0.5, dy: 0.5)
-        var recortes: [String] = []
-        for vista in app.scrollViews.allElementsBoundByIndex where vista.exists {
-            let m = vista.frame
-            if m.isEmpty || m.isNull || m.isInfinite { continue }
-            if m.width * m.height >= areaVentana * 0.9 { continue }
-            // Un ScrollView que está DENTRO del elemento (un contenedor que lo envuelve) no lo recorta.
-            if marco.insetBy(dx: -1, dy: -1).contains(m) { continue }
-            if !m.insetBy(dx: 0.5, dy: 0.5).intersects(zona) { continue }
-            if m.insetBy(dx: -1, dy: -1).contains(centro) { continue }
-            // Un ScrollView solo RECORTA a quien tiene dentro: si apenas se traslapa con una esquina del elemento (el pie fijo
-            // «Cancelar» de una hoja o «Cerrar sesión» del Perfil, que miden más que la columna que se desplaza a su lado) no
-            // lo recorta. En r6 esta regla daba falsos positivos en horizontal y la hoja de la orden «no se podía cerrar».
-            let cruce = m.intersection(marco)
-            if cruce.isNull || cruce.width * cruce.height < marco.width * marco.height * 0.5 { continue }
-            recortes.append(NSCoder.string(for: m))
+        // El resto depende de si el marco cabe ENTERO en la ventana:
+        //  · Entero adentro: se pregunta `isHittable`, que es lo que descubre lo tapado por una hoja o un velo (con la barra de
+        //    pestañas bajo una hoja, «Perfil» parecía tocable y el recorrido nunca cerraba la hoja de la orden: r6).
+        //  · Asoma por un borde (la tarjeta «Concierto de Prueba…» de Inicio en horizontal, con el marco {{567, -3.5}, {320, 303.5}}):
+        //    ahí XCTest no contesta «no» a `isHittable`, registra «Activation point invalid» y detiene la prueba entera (MAPA-R5-05),
+        //    y tampoco sirve el predicado `hittable == true` de las consultas («Invalid key path hittable»). Se pide que se vea
+        //    al menos la mitad y `tocar` lo pulsa por coordenada (`tocarVisible`).
+        if ventana.insetBy(dx: -1, dy: -1).contains(marco) {
+            DiagnosticoTocable.anotar("PREGUNTA isHittable «\(nombre)» [\(ident)] marco \(NSCoder.string(for: marco)) ventana \(NSCoder.string(for: ventana))")
+            return isHittable
         }
-        if !recortes.isEmpty {
-            DiagnosticoTocable.anotar("RECORTADO «\(nombre)» marco \(NSCoder.string(for: marco)) centro \(centro) por \(recortes.joined(separator: " | "))")
-            return false
-        }
-        // `isHittable` NO se pregunta nunca: con un elemento cuyo punto de activación no vale (en la corrida de r6 fue la tarjeta
-        // «Concierto de Prueba…» de Inicio en horizontal, con el marco {{567, -3.5}, {320, 303.5}}, dentro de la ventana y de
-        // su columna) XCTest no contesta «no»: registra un fallo y detiene la prueba entera. Tampoco sirve el predicado
-        // `hittable == true` de las consultas (XCTest lo rechaza: «Invalid key path hittable»). Pasadas las comprobaciones de
-        // arriba solo queda pedir que se vea al menos la mitad del elemento.
         let visible = ventana.intersection(marco)
         guard !visible.isNull, visible.width * visible.height >= marco.width * marco.height * 0.5 else {
             DiagnosticoTocable.anotar("POCO VISIBLE «\(nombre)» [\(ident)] marco \(NSCoder.string(for: marco)) ventana \(NSCoder.string(for: ventana))")
@@ -968,9 +949,13 @@ final class CapturasUITests: XCTestCase {
         // Una hoja que no se cerró taparía el perfil y la captura saldría con su nombre pero de otra pantalla: se cierra
         // y, si aun así sigue, no se guarda nada y se anota.
         func hayHojaAbierta() -> Bool {
-            // Basta con que el botón «Cerrar» EXISTA: en el Perfil no hay ninguno, y con letra grande el de una hoja
-            // desplazada hasta el final queda fuera de la pantalla (existe, pero no se puede tocar).
-            app.buttons.matching(NSPredicate(format: "label == %@", "Cerrar")).firstMatch.exists
+            // Basta con que haya un botón «Cerrar» sobre la pantalla (visible o tapado, no importa): en el Perfil no hay
+            // ninguno. Los que quedaron fuera de la ventana (contenido desplazado, otra hoja ya cerrada) no cuentan.
+            let ventana = app.windows.firstMatch.frame
+            let cerrar = app.buttons.matching(NSPredicate(format: "label == %@", "Cerrar"))
+            return cerrar.allElementsBoundByIndex.contains { (boton: XCUIElement) -> Bool in
+                boton.exists && !boton.frame.isEmpty && ventana.intersects(boton.frame)
+            }
         }
         if hayHojaAbierta() {
             cerrarHoja()
