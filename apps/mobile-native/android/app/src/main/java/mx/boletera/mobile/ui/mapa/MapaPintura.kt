@@ -392,9 +392,12 @@ internal class PinturaMapa(
 
             if (verNumeros && z.elegible) numerosDeSeccion(z, a, cam, w, h, margen, datos)
             if (verFilas) {
+                // La letra va pegada al borde del primer asiento: su radio más lo que mide ella, no un paso entero (MAPA-A4-14).
+                val separacion = diametro * 0.5f + 11f * d
                 for (f in a.letrerosDeFila) {
-                    val px = sx(cam, f.x, w)
-                    val py = sy(cam, f.y, h)
+                    val enPantalla = f.ux != 0f || f.uy != 0f
+                    val px = if (enPantalla) sx(cam, f.ax, w) + f.ux * separacion else sx(cam, f.x, w)
+                    val py = if (enPantalla) sy(cam, f.ay, h) + f.uy * separacion else sy(cam, f.y, h)
                     if (px < 0f || px > w || py < 0f || py > h) continue
                     val capa = medirCacheado(f.etiqueta, estiloFila)
                     drawText(capa, Color(0xFFB8B0A4), Offset(px - capa.size.width / 2f, py - capa.size.height / 2f))
@@ -497,7 +500,8 @@ internal class PinturaMapa(
                 drawText(etiquetaEscenario, Color(0xFFF1E2C6), Offset(px + 6f * d, py + 3f * d))
                 reservas += ReservaLetrero(px + ancho / 2f, py + alto / 2f, ancho, alto)
             } else {
-                flechaAlEscenario(cam, w, h, e)
+                // Con los asientos a la vista la pastilla se vuelve tenue: ya no tapa la primera fila (MAPA-A4-14).
+                flechaAlEscenario(cam, w, h, e, alfa = 1f - 0.55f * t)
             }
         }
 
@@ -558,7 +562,7 @@ internal class PinturaMapa(
     }
 
     /** Una flecha en el borde del marco que apunta al escenario cuando no se ve («Escenario»). */
-    private fun DrawScope.flechaAlEscenario(cam: Camara, w: Float, h: Float, e: EscenarioMapa) {
+    private fun DrawScope.flechaAlEscenario(cam: Camara, w: Float, h: Float, e: EscenarioMapa, alfa: Float = 1f) {
         val capa = etiquetaFlecha ?: return
         val ex = sx(cam, e.cx, w)
         val ey = sy(cam, e.cy, h)
@@ -575,9 +579,9 @@ internal class PinturaMapa(
         val k = min(if (abs(dx) < 1e-4f) Float.MAX_VALUE else mx / abs(dx), if (abs(dy) < 1e-4f) Float.MAX_VALUE else my / abs(dy))
         val px = cx + dx * k
         val py = cy + dy * k
-        drawRoundRect(Color.Black.copy(alpha = 0.78f), Offset(px - ancho / 2f, py - alto / 2f), Size(ancho, alto), CornerRadius(alto / 2f))
-        drawRoundRect(Color(0xFFC4A882).copy(alpha = 0.8f), Offset(px - ancho / 2f, py - alto / 2f), Size(ancho, alto), CornerRadius(alto / 2f), style = Stroke(1f * d))
-        drawText(capa, Color(0xFFF1E2C6), Offset(px - ancho / 2f + 20f * d, py - capa.size.height / 2f))
+        drawRoundRect(Color.Black.copy(alpha = 0.78f * alfa), Offset(px - ancho / 2f, py - alto / 2f), Size(ancho, alto), CornerRadius(alto / 2f))
+        drawRoundRect(Color(0xFFC4A882).copy(alpha = 0.8f * alfa), Offset(px - ancho / 2f, py - alto / 2f), Size(ancho, alto), CornerRadius(alto / 2f), style = Stroke(1f * d))
+        drawText(capa, Color(0xFFF1E2C6).copy(alpha = alfa), Offset(px - ancho / 2f + 20f * d, py - capa.size.height / 2f))
         // Triángulo que apunta hacia el escenario.
         val tx = px - ancho / 2f + 11f * d
         val punta = Path().apply {
@@ -587,7 +591,7 @@ internal class PinturaMapa(
             lineTo(tx + dy * r * 0.8f - dx * r * 0.5f, py - dx * r * 0.8f - dy * r * 0.5f)
             close()
         }
-        drawPath(punta, Color(0xFFC4A882))
+        drawPath(punta, Color(0xFFC4A882).copy(alpha = alfa))
     }
 
     /** Punto de la pantalla donde se ancla la pastilla de una zona: su centro, o el centro de lo que se ve de ella. */

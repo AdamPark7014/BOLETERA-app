@@ -31,8 +31,20 @@ class EscenarioMapa(val x: Float, val y: Float, val ancho: Float, val fondo: Flo
 
 class NivelMapa(val id: String, val nombre: String, val orden: Int)
 
-/** Dónde va el letrero de una fila («A», «B»…): junto al primer asiento, hacia afuera. */
-class FilaMapa(val etiqueta: String, val x: Float, val y: Float)
+/**
+ * Dónde va el letrero de una fila («A», «B»…): junto al primer asiento, hacia afuera. `x, y` es la posición de siempre (un paso
+ * más allá del asiento); `ax, ay` es el primer asiento y `ux, uy` la dirección hacia afuera (unitaria), para que la pintura
+ * pegue la letra a su fila a cualquier zoom, midiendo en pantalla (MAPA-A4-14).
+ */
+class FilaMapa(
+    val etiqueta: String,
+    val x: Float,
+    val y: Float,
+    val ax: Float = x,
+    val ay: Float = y,
+    val ux: Float = 0f,
+    val uy: Float = 0f,
+)
 
 class AsientosMapa(
     val ids: Array<String>,
@@ -314,7 +326,7 @@ private fun letrerosDeFila(filas: Array<String>, xs: FloatArray, ys: FloatArray,
             val dx = xs[i] - xs[i + 1]
             val dy = ys[i] - ys[i + 1]
             val d = hypot(dx, dy).takeIf { it > 0.0001f } ?: 1f
-            out += FilaMapa(filas[i], xs[i] + dx / d * paso * 1.05f, ys[i] + dy / d * paso * 1.05f)
+            out += FilaMapa(filas[i], xs[i] + dx / d * paso * 1.05f, ys[i] + dy / d * paso * 1.05f, xs[i], ys[i], dx / d, dy / d)
         }
         i = j + 1
     }
