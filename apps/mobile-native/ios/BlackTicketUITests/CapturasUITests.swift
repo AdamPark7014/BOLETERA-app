@@ -1159,28 +1159,68 @@ final class CapturasUITests: XCTestCase {
         // Con letra grande la ficha es más larga y, al acercar, la página puede quedar desplazada con el centro del mapa fuera de
         // la pantalla: tocar «a 11 pt del centro» caía arriba, en el encabezado (ningún toque cayó en un asiento). Se desplaza
         // la ficha, por el borde, hasta que el centro del mapa quede entre el encabezado y el pie de compra.
-        for _ in 0..<5 {
-            let centro = mapa.frame.midY
-            let techo = techoDelPieDeCompra() - 40
-            if centro < 170 {
-                deslizarAbajo(0.25)
-            } else if centro > techo {
-                deslizarArriba(0.25)
-            } else {
-                break
+        func tocarAsientosDelMapa() -> Int {
+            for _ in 0..<5 {
+                let centro = mapa.frame.midY
+                let techo = techoDelPieDeCompra() - 40
+                if centro < 170 {
+                    deslizarAbajo(0.25)
+                } else if centro > techo {
+                    deslizarArriba(0.25)
+                } else {
+                    break
+                }
+                pausa(0.7)
             }
-            pausa(0.7)
+            var elegidos = 0
+            for (dx, dy) in puntos where elegidos < 2 {
+                let coordenada = puntoDesdeElCentro(mapa, dx: dx, dy: dy)
+                // Un punto que cae en el pie de compra (total o «Comprar») no es un asiento: se salta.
+                if coordenada.screenPoint.y > techoDelPieDeCompra() { continue }
+                coordenada.tap()
+                pausa(0.9)
+                if cerrarDesglose() { continue }
+                let fichas = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Quitar Fila"))
+                elegidos = fichas.count
+            }
+            return elegidos
         }
-        var elegidos = 0
-        for (dx, dy) in puntos where elegidos < 2 {
-            let coordenada = puntoDesdeElCentro(mapa, dx: dx, dy: dy)
-            // Un punto que cae en el pie de compra (total o «Comprar») no es un asiento: se salta.
-            if coordenada.screenPoint.y > techoDelPieDeCompra() { continue }
-            coordenada.tap()
-            pausa(0.9)
-            if cerrarDesglose() { continue }
-            let fichas = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Quitar Fila"))
-            elegidos = fichas.count
+        var elegidos = tocarAsientosDelMapa()
+        // iPad vertical (r6): ni «Elegir asientos» ni «+» acercaban el mapa y la captura se perdía. Si el primer intento no dio
+        // asientos se prueba, uno por uno, otro modo de acercar; cada uno deja su volcado y, si algo cambió, su captura, para
+        // saber si falla el toque del capturador o el mapa de la app.
+        if elegidos == 0 {
+            let porId: (String) -> XCUIElement = { (id: String) -> XCUIElement in
+                self.app.descendants(matching: .any).matching(identifier: id).firstMatch
+            }
+            let intentos: [(String, () -> Void)] = [
+                ("tarjeta-por-coordenada", {
+                    let b = porId("mapa.zona.elegirAsientos")
+                    if b.exists { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+                }),
+                ("lista-por-coordenada", {
+                    let b = porId("ficha.elegirAsientos")
+                    if b.exists { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+                }),
+                ("mas-tres-veces", {
+                    let b = self.botonPorEtiqueta("Acercar el mapa")
+                    for _ in 0..<3 where b.exists {
+                        b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                        self.pausa(0.8)
+                    }
+                }),
+                ("pellizco", { mapa.pinch(withScale: 3, velocity: 1.5) }),
+                ("doble-toque", { self.puntoDesdeElCentro(mapa, dx: 0, dy: 0).doubleTap() })
+            ]
+            for (indice, intento) in intentos.enumerated() where elegidos == 0 {
+                let numero = indice + 1
+                volcar("antes-acercar-\(numero)-\(intento.0)")
+                intento.1()
+                pausa(2.5)
+                cerrarDesglose()
+                _ = capturarSiCambio("mapa-acercado-intento-\(numero)-\(intento.0)", motivo: "el intento «\(intento.0)» no cambió la pantalla")
+                elegidos = tocarAsientosDelMapa()
+            }
         }
         if elegidos >= 1 {
             pausa(1)
