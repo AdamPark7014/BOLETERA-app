@@ -112,6 +112,9 @@ struct BarraFuncionPuerta: View {
                         .foregroundStyle(piel.tinta)
                         .lineLimit(ReglasFuncion.lineasDeNombre(escalaDeLetra: escalaDeLetra))
                         .truncationMode(.tail)
+                        // Sin esto, en una pantalla con más contenido del que cabe, la pila le quitaba un renglón al nombre
+                        // («Función de…», letra máxima): el nombre pide su alto completo y lo que se achica es el visor.
+                        .fixedSize(horizontal: false, vertical: true)
                     if !detalle.isEmpty {
                         // Hasta tres renglones: la fecha y la sede se leen completas, sin «Aren…» (PU-21). En la columna
                         // angosta del iPad el detalle ocupa tres y con dos salía «Arena Ci…».
@@ -652,6 +655,7 @@ private struct FilaHistorialPuertaView: View {
     /// «Ahora» de la lista: una fila de otro día lleva la fecha además de la hora.
     let ahoraMs: Int64
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     private var renglon: RenglonHistorial { registro.renglon }
     private var color: Color { ColoresPuerta.color(renglon.tono) }
@@ -659,7 +663,8 @@ private struct FilaHistorialPuertaView: View {
     /// La hora del teléfono; con fecha si fue otro día.
     private var hora: String { ReglasPuerta.horaDeHistorial(registro.ms, ahoraMs: ahoraMs) }
 
-    var body: some View {
+    /// Con letra normal: el punto de color, los datos a la izquierda y «Entrada/Salida» con la hora a la derecha.
+    private var filaEnColumnas: some View {
         HStack(spacing: Esp.m - 4) {
             Circle()
                 .fill(color)
@@ -696,6 +701,67 @@ private struct FilaHistorialPuertaView: View {
                     .foregroundStyle(piel.tintaSuave)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
+            }
+        }
+    }
+
+    /// Con letra grande la fila se APILA: el resultado, el nombre, el código y el lugar, y al final «Salida» y la hora, cada dato en su
+    /// renglón y a todo el ancho. Nada se parte letra por letra ni se corta con «…».
+    private var filaApilada: some View {
+        let lineas: [HistorialPuertaR8.LineaApilada] = HistorialPuertaR8.lineasApiladas(
+            titulo: renglon.titulo, principal: renglon.principal, apoyo: renglon.apoyo,
+            modo: registro.etiquetaDeModo, hora: hora
+        )
+        return HStack(alignment: .top, spacing: Esp.m - 4) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(color)
+                .frame(width: 5)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Esp.mini) {
+                ForEach(lineas.indices, id: \.self) { (i: Int) in
+                    lineaApilada(lineas[i])
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private func lineaApilada(_ linea: HistorialPuertaR8.LineaApilada) -> some View {
+        switch linea.papel {
+        case .resultado:
+            Text(linea.texto)
+                .font(Tipo.cuerpoNegrita)
+                .foregroundStyle(color)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        case .nombre:
+            Text(linea.texto)
+                .font(Tipo.cuerpoNegrita)
+                .foregroundStyle(piel.tinta)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        case .apoyo:
+            Text(linea.texto)
+                .font(Tipo.cuerpo)
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        case .momento:
+            Text(linea.texto)
+                .font(Tipo.cuerpoSemi)
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    var body: some View {
+        Group {
+            if HistorialPuertaR8.filaApilada(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) {
+                filaApilada
+            } else {
+                filaEnColumnas
             }
         }
         .frame(minHeight: Alto.fila)

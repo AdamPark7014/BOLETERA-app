@@ -424,6 +424,56 @@ enum TextosPuertaR8 {
 // MARK: PU4-03 / PU3-08 · cada fila del historial dice Entrada o Salida
 
 enum HistorialPuertaR8 {
+    /// Una línea de una fila apilada del historial y su papel (de él depende la letra y el color).
+    struct LineaApilada: Equatable {
+        enum Papel: Equatable {
+            /// «PASE», «SIN SEÑAL», «YA ENTRÓ»: el resultado, en el color del veredicto.
+            case resultado
+            /// El nombre del titular (o su lugar si no hay nombre).
+            case nombre
+            /// El código completo, la sección, la fila y el asiento: uno por línea.
+            case apoyo
+            /// «Salida» y la hora.
+            case momento
+        }
+
+        let papel: Papel
+        let texto: String
+    }
+
+    /// ¿La fila del historial se APILA (un dato por renglón, a todo el ancho)? Con letra grande (1.3× o más; incluye todos los
+    /// tamaños de accesibilidad) sí: en columnas angostas «SALIDA» salía «SALID/A» y la hora «9:17 a./m.». Con letra normal la fila
+    /// queda como siempre.
+    static func filaApilada(escalaDeLetra: CGFloat) -> Bool {
+        escalaDeLetra >= Adaptable.letraGrande
+    }
+
+    /// Las líneas de una fila apilada, en este orden: el resultado (un dato por línea: «PASE» y «SIN SEÑAL» no comparten renglón),
+    /// el nombre, el código y el lugar (uno por línea) y, al final, «Salida» y la hora. Ningún «·» queda suelto y la hora lleva
+    /// «a. m.»/«p. m.» que no se parten.
+    static func lineasApiladas(
+        titulo: String, principal: String, apoyo: String?, modo: String?, hora: String
+    ) -> [LineaApilada] {
+        var lineas: [LineaApilada] = []
+        for dato in PuertaFormatos.partes(titulo) {
+            lineas.append(LineaApilada(papel: .resultado, texto: dato))
+        }
+        let nombre: String = PuertaFormatos.unificarHoras(principal).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !nombre.isEmpty { lineas.append(LineaApilada(papel: .nombre, texto: nombre)) }
+        if let detalle = apoyo {
+            for dato in PuertaFormatos.partes(PuertaFormatos.unificarHoras(detalle)) {
+                lineas.append(LineaApilada(papel: .apoyo, texto: dato))
+            }
+        }
+        if let accion = modo?.trimmingCharacters(in: .whitespacesAndNewlines), !accion.isEmpty {
+            lineas.append(LineaApilada(papel: .momento, texto: accion))
+        }
+        for dato in PuertaFormatos.partes(PuertaFormatos.unificarHoras(hora)) {
+            lineas.append(LineaApilada(papel: .momento, texto: dato))
+        }
+        return lineas
+    }
+
     /// «Entrada» o «Salida» de un renglón: de la acción del servidor si pasó; si no, del modo con que se escaneó. `nil` si no se
     /// sabe (un historial viejo).
     static func etiquetaDeModo(resultado: ResultadoPuerta, modo: ModoPuerta?) -> String? {
@@ -546,5 +596,19 @@ enum ControlesDeEscanerPuerta {
         if !esIpad { salida.append(.historial) }
         salida.append(.sonido)
         return salida
+    }
+}
+
+// MARK: PU7 · rótulos de las pestañas de la puerta
+
+enum PestanasPuertaR8 {
+    /// Cuánto puede achicarse el rótulo de una pestaña antes de cortarse. La barra acota la letra a 1.3× (xxxLarge = 1.35): con la
+    /// letra mínima de la puerta (16 pt) el rótulo mide hasta 21.6 pt y, al 0.75, nunca baja de 16.2 pt.
+    static let escalaMinimaDeRotulo: CGFloat = 0.75
+
+    /// El tamaño más chico al que puede llegar un rótulo, en puntos.
+    static func tamanoMinimoDeRotulo(letraBase: CGFloat, escalaDelSistema: CGFloat) -> CGFloat {
+        let tope: CGFloat = Adaptable.escalaDeLetra(MedidasEquipo.letraTopeDinamica)
+        return letraBase * min(escalaDelSistema, tope) * escalaMinimaDeRotulo
     }
 }

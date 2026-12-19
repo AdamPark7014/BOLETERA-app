@@ -315,3 +315,103 @@ final class PuertaR8bControlesTests: XCTestCase {
         }
     }
 }
+
+// MARK: Historial con letra máxima: la fila se apila
+
+final class PuertaR8bHistorialApiladoTests: XCTestCase {
+
+    func testConLetraNormalLaFilaSigueEnColumnas() {
+        let tamanos: [DynamicTypeSize] = [.small, .large, .xLarge, .xxLarge]
+        for tamano in tamanos {
+            XCTAssertFalse(HistorialPuertaR8.filaApilada(escalaDeLetra: Adaptable.escalaDeLetra(tamano)), "\(tamano)")
+        }
+    }
+
+    /// La captura del capataz: con la letra máxima «SALIDA» salía «SALID/A» y la hora «9:17 a./m.» en columnas angostas.
+    func testConLetraGrandeOMaximaLaFilaSeApila() {
+        let tamanos: [DynamicTypeSize] = [.xxxLarge, .accessibility1, .accessibility3, .accessibility5]
+        for tamano in tamanos {
+            XCTAssertTrue(HistorialPuertaR8.filaApilada(escalaDeLetra: Adaptable.escalaDeLetra(tamano)), "\(tamano)")
+        }
+    }
+
+    func testLasLineasVanEnOrdenResultadoNombreCodigoLugarYMomento() {
+        let lineas: [HistorialPuertaR8.LineaApilada] = HistorialPuertaR8.lineasApiladas(
+            titulo: "PASE · SIN SEÑAL",
+            principal: "Ana López Pérez",
+            apoyo: "BT-7K2M9 · Sección Cielo 301 · Fila C · Asiento 14",
+            modo: "Salida",
+            hora: "9:17 a. m."
+        )
+        let hora: String = PuertaFormatos.unificarHoras("9:17 a. m.")
+        XCTAssertEqual(
+            lineas,
+            [
+                HistorialPuertaR8.LineaApilada(papel: .resultado, texto: "PASE"),
+                HistorialPuertaR8.LineaApilada(papel: .resultado, texto: "SIN SEÑAL"),
+                HistorialPuertaR8.LineaApilada(papel: .nombre, texto: "Ana López Pérez"),
+                HistorialPuertaR8.LineaApilada(papel: .apoyo, texto: "BT-7K2M9"),
+                HistorialPuertaR8.LineaApilada(papel: .apoyo, texto: "Sección Cielo 301"),
+                HistorialPuertaR8.LineaApilada(papel: .apoyo, texto: "Fila C"),
+                HistorialPuertaR8.LineaApilada(papel: .apoyo, texto: "Asiento 14"),
+                HistorialPuertaR8.LineaApilada(papel: .momento, texto: "Salida"),
+                HistorialPuertaR8.LineaApilada(papel: .momento, texto: hora),
+            ]
+        )
+    }
+
+    func testSinApoyoNiModoSoloQuedanResultadoNombreYHora() {
+        let lineas: [HistorialPuertaR8.LineaApilada] = HistorialPuertaR8.lineasApiladas(
+            titulo: "YA ENTRÓ", principal: "Entrada general", apoyo: nil, modo: nil, hora: "9:17 a. m."
+        )
+        XCTAssertEqual(lineas.map { (l: HistorialPuertaR8.LineaApilada) -> HistorialPuertaR8.LineaApilada.Papel in l.papel },
+                       [.resultado, .nombre, .momento])
+    }
+
+    func testUnaFilaDeOtroDiaPoneLaFechaYLaHoraEnLineasSeparadas() {
+        let lineas: [HistorialPuertaR8.LineaApilada] = HistorialPuertaR8.lineasApiladas(
+            titulo: "PASE", principal: "Ana", apoyo: nil, modo: "Entrada", hora: "12 dic · 9:17 a. m."
+        )
+        let momentos: [String] = lineas
+            .filter { (l: HistorialPuertaR8.LineaApilada) -> Bool in l.papel == .momento }
+            .map { (l: HistorialPuertaR8.LineaApilada) -> String in l.texto }
+        XCTAssertEqual(momentos, ["Entrada", "12 dic", PuertaFormatos.unificarHoras("9:17 a. m.")])
+    }
+
+    func testNingunaLineaQuedaVaciaNiConPuntoMedioSuelto() {
+        let lineas: [HistorialPuertaR8.LineaApilada] = HistorialPuertaR8.lineasApiladas(
+            titulo: " · PASE · ", principal: "  ", apoyo: "BT-1 ·  · Fila C", modo: "  ", hora: "9:17 p.m."
+        )
+        for linea in lineas {
+            XCTAssertFalse(linea.texto.isEmpty)
+            XCTAssertFalse(linea.texto.contains("·"), linea.texto)
+        }
+        XCTAssertEqual(lineas.first?.texto, "PASE")
+    }
+
+    func testLaHoraSiempreSaleConElFormatoUnicoQueNoSeParte() {
+        let lineas: [HistorialPuertaR8.LineaApilada] = HistorialPuertaR8.lineasApiladas(
+            titulo: "PASE", principal: "Ana", apoyo: nil, modo: nil, hora: "9:17 p.m."
+        )
+        XCTAssertEqual(lineas.last?.texto, "9:17\u{00A0}p.\u{00A0}m.")
+    }
+}
+
+// MARK: Pestañas con letra máxima: una sola línea, sin bajar de 16 pt
+
+final class PuertaR8bPestanasTests: XCTestCase {
+
+    func testElRotuloNuncaBajaDe16PuntosConLaLetraAcotadaDeLaBarra() {
+        // La barra acota la letra a xxxLarge (1.35): con cualquier letra del sistema el rótulo más chico es el mismo.
+        let escalas: [CGFloat] = [1.35, 1.65, 3.12]
+        for escala in escalas {
+            let tamano: CGFloat = PestanasPuertaR8.tamanoMinimoDeRotulo(letraBase: 16, escalaDelSistema: escala)
+            XCTAssertGreaterThanOrEqual(tamano, 16, "escala \(escala)")
+        }
+    }
+
+    func testLaEscalaMinimaEstaEntreCeroYUno() {
+        XCTAssertGreaterThan(PestanasPuertaR8.escalaMinimaDeRotulo, 0.5)
+        XCTAssertLessThan(PestanasPuertaR8.escalaMinimaDeRotulo, 1.0)
+    }
+}

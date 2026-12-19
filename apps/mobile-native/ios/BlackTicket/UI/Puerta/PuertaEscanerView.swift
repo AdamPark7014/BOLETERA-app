@@ -367,7 +367,21 @@ struct PuertaEscanerView: View {
             // vista y tocable (PU3-02).
             ViewThatFits(in: .vertical) {
                 tarjetaSinCamara.frame(maxHeight: .infinity)
-                ScrollView { tarjetaSinCamara }.scrollBounceBehavior(.basedOnSize)
+                // Si no cabe, se desplaza y lo dice: indicador visible y un desvanecido abajo (el mismo de las hojas con scroll)
+                // para que no parezca cortada a media frase. El aire de abajo deja leer lo último sin que lo tape el degradado.
+                ScrollView { tarjetaSinCamara.padding(.bottom, Esp.l) }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.visible)
+                    .overlay(alignment: .bottom) {
+                        LinearGradient(
+                            colors: [piel.fondo.opacity(0), piel.fondo],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: 32)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
             }
             #if DEBUG
             if demoVisible {
@@ -896,6 +910,8 @@ private struct SinCamaraPuertaView: View {
             }
             Text("No se pudo abrir la cámara")
                 .font(Tipo.grande)
+                // El título crece con el sistema solo hasta el tope de las barras (1.3×): a letra máxima ocupaba media tarjeta.
+                .letraAcotada()
                 .foregroundStyle(piel.tinta)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

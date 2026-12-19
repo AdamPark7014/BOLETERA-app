@@ -63,8 +63,16 @@ struct PuertaContenedorView: View {
         MarcoConBarra(
             items: Self.items, seleccion: $seleccion, alto: 64, tamanoTexto: QuioscoPuerta.letraMinima, tamanoIcono: 24
         ) {
+            // El contenido vuelve a los valores normales de texto: el tope de abajo es solo para los rótulos de la barra.
             destinoActual
+                .lineLimit(nil)
+                .minimumScaleFactor(1)
         }
+        // Los rótulos de las pestañas (y del riel) van en UNA línea: con letra enorme «Escanear» se partía en «Escanea/r». Se
+        // achican hasta 0.75 (con el tope de 1.3× de la barra, 16 pt × 1.35 × 0.75 ≈ 16 pt: nunca por debajo del mínimo).
+        // `lineLimit` y `minimumScaleFactor` se heredan por el entorno; la barra vive en `MarcoConBarra` (Comun), que no se toca.
+        .lineLimit(1)
+        .minimumScaleFactor(PestanasPuertaR8.escalaMinimaDeRotulo)
         .overlay { DestelloPuertaView(veredicto: modelo.veredicto) }
         .overlay(alignment: .bottom) { capaVeredicto }
         .animation(.easeOut(duration: 0.22), value: modelo.veredicto?.id)
