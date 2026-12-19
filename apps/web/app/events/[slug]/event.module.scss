@@ -2026,3 +2026,10 @@ button.textLink {
     }
   }
 }
+
+/* Un solo dorado por pantalla (capataz 19-12): la vista elegida del recinto va en blanco, como los niveles;
+   el dorado queda para «Comprar boletos». */
+.viewSwitch button[aria-pressed='true'] {
+  background: var(--bt-pro-text, #f5f5f7);
+  color: var(--bt-pro-on-light, #0a0a0c);
+}

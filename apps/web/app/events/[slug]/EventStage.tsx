@@ -437,7 +437,8 @@ export function EventStage({
                   Total desde {priceLabel(announced)} · elige zona y cantidad en el siguiente paso
                 </p>
               ) : null}
-              <button type="button" className={styles.primary} onClick={() => setStage('zona')}>
+              {/* El botón dorado de la página es «Comprar boletos» de la portada; aquí, secundario. */}
+              <button type="button" className={styles.secondary} onClick={() => setStage('zona')}>
                 Continuar
               </button>
             </aside>

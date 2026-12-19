@@ -270,7 +270,8 @@
 // —— Recintos como tarjetas con imagen (o luces de escenario) ——
 .venueGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  // Cuatro columnas como máximo: las tarjetas no se encogen a tiras y el último renglón no queda con una sola.
+  grid-template-columns: repeat(auto-fill, minmax(max(280px, calc((100% - 60px) / 4)), 1fr));
   gap: 20px;
 
   @include bt.phone {
@@ -342,12 +343,7 @@
   }
 }
 
-// Monitores 2K y ultrawide: la columna crece con la pantalla en vez de quedarse en un tercio.
-@media (min-width: 2200px) {
-  .page {
-    max-width: 1640px;
-  }
-}
+// Monitores 2K y ultrawide: la tienda entera crece con `zoom` en globals.css.
 
 .cityGrid {
   display: grid;

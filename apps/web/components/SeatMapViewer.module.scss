@@ -740,3 +740,9 @@
     color: rgba(10, 10, 12, 0.6);
   }
 }
+
+/* El nivel elegido también responde al pasar el mouse (capataz 19-12: «al pasar no cambia nada»). */
+.secActive:hover {
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
+}

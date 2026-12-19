@@ -187,3 +187,11 @@ main:focus-visible {
   --gold-wash: rgba(214, 178, 122, 0.12);
   --gold-fill: var(--bt-pro-gold-fill);
 }
+
+/* Monitores 2K y ultrawide (capataz 19-12): toda la tienda se ve 25 % más grande en vez de quedarse como una
+   columna chica en medio de la pantalla; el ancho máximo sigue centrado. */
+@media (min-width: 2200px) {
+  html {
+    zoom: 1.25;
+  }
+}
