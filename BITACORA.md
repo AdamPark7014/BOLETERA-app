@@ -3,6 +3,60 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 04:55 (México) · claude-code · app iOS ronda 6 del capataz (BLOQUEO/GRAVE/MEDIO de la ronda 5)
+
+- **Encargo:** «Ronda 6 de arreglos del capataz» para la app nativa de iOS (`apps/mobile-native/ios`), meta 10/10. No se
+  construyó MAPA-R5-08 (vista desde el asiento: por instrucción) ni COMP-R3-01 (Apple Wallet: necesita el certificado de Adam).
+  Sin Mac: todo se compiló y se probó en GitHub Actions. Capturas en `C:\dev\datos\capataz\boletera-app\2026-12-19-r6-ios`
+  (527 PNG, con `INDICE.md` y `_procedencia.json`: cada PNG dice de qué corrida y commit sale).
+- **Commits de la app (todos en `main`):** `48dc096` mapa (letreros sin tapar asientos, precio único con centavos, ocupado/
+  apartado/elegido con forma y contraste) · `f40b004` admin («Ventas por día» en letra grande, contrastes) · `cda5ce7`
+  entrar y comprador (celular sin perder dígitos, pie fijo en horizontal, chips) · `b8a8d79` promotor, puerta y comunes (un
+  solo «Cerrar sesión», bordes ≥3:1, iPad en columnas, campo demo oculto) · `daeb899` TQ5-01 (la cotización lleva canal y
+  forma de pago; la cifra de tarjeta/mixto solo se ve confirmada por el servidor y vigente) · `03248e6` taquilla en iPad como
+  mostrador · `d890ac2` precio con centavos y hora «a. m./p. m.» · `6671cd1`, `adfceff`, `b65f40d` (TQ5-03), `366d8ab`
+  (revisión fría de TQ5-01), `b3c228a` (iPad: «Boletos» sin partirse), `9891a43` (título compacto se encoge), `13adace`
+  (la placa de letra de fila ya no tapa el primer asiento del Balcón), `2617274` (campo de contraseña con el esquema de la
+  piel), **`2845c6e` («Elegir asientos» no movía el mapa en iPad vertical; ahora acerca al menos 1.6×, con pruebas)**.
+  Solo capturador (`BlackTicketUITests/CapturasUITests.swift`): `4fe4ba3` … `fb4ffaa` (≈22 commits; el motivo de cada uno
+  está en su mensaje).
+- **Hallazgo propio de la ronda (por las capturas):** en iPad vertical «Elegir asientos» (tarjeta de la zona y lista) no
+  cambiaba nada; con «+» sí. Causa: `MapaControl.volarAAsientos` pedía solo el paso «cómodo» de 22 pt y, en un mapa grande,
+  el recinto completo ya lo traía; los asientos se dibujan desde 1.33× (`VistaAsientos`, MAPA-R4-03), así que el comprador de
+  iPad no podía llegar a los asientos con ese botón. Lo vio el capturador (`50471141904`: dos taps por coordenada sin
+  efecto, «+» tres veces sí); corregido en `2845c6e` y verificado en `50474588575` (`comprador-mapa-acercado-` y
+  `-mapa-asientos-elegidos-ipad-pro-11-inch-m5-16gb-vertical`).
+- **Verificación:** compilar y probar en CI, **8 ejecuciones de `ios-build`** (2 rojas por un `import SwiftUI` que faltaba en
+  un archivo de pruebas, 1 cancelada por mí, 5 verdes; la ronda calculaba ~6: la 7.ª fue la comprobación del estado final
+  y la 8.ª, la de la corrección de «Elegir asientos»). La última verde es `50474586067` @`2845c6e`: **1825 pruebas, 0
+  fallas**. Capturas: una corrida completa (`50448247659` @`8042fc7`, 516 PNG) y corridas dirigidas para lo que el
+  capturador dejó atrás (auth, puerta, comprador; ids en `INDICE.md`). `2617274` (modificador de color en `AuthMarco.swift`)
+  se compiló en las corridas de capturas y en la `ios-build` final. Cada hallazgo con su captura en el INDICE.
+- **Qué decidió Adam:** sin decisiones nuevas en esta ronda; la meta que fijó es 10/10 en todo. Instrucciones del
+  encargo: MAPA-R5-08 no se construye y Apple Wallet espera su certificado.
+- **Qué quedó abierto (detalle en `INDICE.md`, «Hallazgos… para la ronda 7»):** la contraseña escrita no muestra puntos en
+  la captura del registro (¿simulador o defecto?; `2617274` no lo cambió), mapa en iPhone horizontal (al pulsar «Elegir
+  asientos» el mapa queda recortado por la barra de arriba y no se capturó la elección de asientos), en letra grande la
+  página se desplaza y esconde el mapa, el aviso «Acerca el mapa…» sigue puesto con el mapa ya acercado, minimapa
+  (MAPA-R4-05), color de barra de zona = color del mapa (falta campo en `PromotorZona`), `LogoMarca` sin imageset,
+  taquilla iOS sin apartados (otra caja puede vender el mismo asiento), COMP-R5-03 en iPad (letra +1 paso), mitad de abajo
+  vacía en Vender (taquilla iPad vertical). Apple Wallet espera el certificado.
+- **MAPA-R5-08, lo que ya trae el snapshot** (`venue-layout.service.ts:431 layoutToMapData`, servido por
+  `discovery.service.ts:273`): por asiento `coord3d{x,y,z,pitch,roll}`, `elevation`, `rotation3d`, `visibility`
+  (blocked/restrictedView/premiumView), `levelId`; por sección `rake`, `seatPitch`, `rowPitch`, `curvature`; recinto
+  `stage{x,y,width,depth}`, `levels[{elevation}]`, `focusPoints`, `scale`. iOS lee hoy solo `id,x,y,row,label,metadata.box,
+  visibility.restrictedView,shape.points,levels(id,name,zIndex),stage`. Primer paso recomendado: calcular distancia al
+  escenario, nivel y centrado desde esos campos y mostrarlo en la ficha del asiento; después, WKWebView con el visor de
+  `packages/venue-3d` (`SeatViewCamera.tsx`) o fotos por zona (campo nuevo en el API). Comprobar que `coord3d` viene lleno en recintos reales.
+- **Para otros dueños:** API (`taquilla-pos.service.ts:329-332`, `pricing-rates.ts:235`): `chargesFor` cotiza sin los cargos
+  de la orden; en mixto, si el total de la orden difiere de la cotización, el cobro se rechaza con 400 después de que la
+  terminal ya cobró. Android: igualar `Formato.precio` con centavos y la hora «a. m./p. m.», Entrada teal, copy de baja de
+  cuenta, rótulos del promotor, placa de letra de fila, título compacto, colores del
+  campo seguro y el acercamiento mínimo de «Elegir asientos» (revisar que en tabletas grandes no pase lo mismo).
+- **Paridad:** Web no aplica · API pendiente (los dos puntos de arriba) · Android pendiente (lista de arriba) · iOS hecho/parcial (ver abiertos).
+- **Pendiente:** ver «abiertos». Nada desplegado (las apps no se publican sin 10/10 del capataz y la regla de GitHub Actions).
+  Disco C: con ~35 GB libres al cerrar (umbral del hook: 150 GB); se borraron los temporales de las capturas.
+
 ## 19-12-2026, 01:50 (México) · claude-code · hiperpulida de diseño del panel y la tienda (piel «Pro»)
 
 - **Pedido de Adam (19-12):** «hiperpulida de diseño para que se vea super premium… limpio como tipo Apple… con la
