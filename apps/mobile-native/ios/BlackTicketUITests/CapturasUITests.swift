@@ -15,6 +15,16 @@ enum DiagnosticoTocable {
 }
 
 extension XCUIElement {
+    /// El predicado que ubica a un elemento dentro de sus contenedores por etiqueta y/o identificador (nil si no tiene ninguno).
+    private func predicadoDeIdentidad(nombre: String, ident: String) -> NSPredicate? {
+        if !nombre.isEmpty && !ident.isEmpty {
+            return NSPredicate(format: "label == %@ AND identifier == %@", nombre, ident)
+        }
+        if !nombre.isEmpty { return NSPredicate(format: "label == %@", nombre) }
+        if !ident.isEmpty { return NSPredicate(format: "identifier == %@", ident) }
+        return nil
+    }
+
     /// `isHittable` sin su trampa: cuando el elemento EXISTE pero queda recortado fuera de lo visible (una tarjeta de la lista de
     /// Inicio por debajo del borde de su ScrollView, ahora que todas se dibujan), XCTest no responde «no» sino que REGISTRA un fallo
     /// («Failed to determine hittability… Activation point invalid») y detiene la prueba entera aunque se declare esperado
@@ -72,6 +82,33 @@ extension XCUIElement {
         //    y tampoco sirve el predicado `hittable == true` de las consultas («Invalid key path hittable»). Se pide que se vea
         //    al menos la mitad y `tocar` lo pulsa por coordenada (`tocarVisible`).
         if ventana.insetBy(dx: -1, dy: -1).contains(marco) {
+            // R7 (run 50512495312, iPhone horizontal, «Festivales, Festival de Verano…»): con el marco DENTRO de la ventana pero recortado
+            // por el carrusel (o la lista) que lo contiene, el centro puede caer dentro del contenedor y aun así `isHittable` registra
+            // «Activation point invalid» y detiene la prueba entera. Ante la duda NO se pregunta: si CUALQUIER contenedor desplazable
+            // (ScrollView, colección —las List y los carruseles paginados lo son— o tabla) que toca el marco no lo contiene entero,
+            // el elemento no es tocable por ahora (`desplazarHasta` lo trae a la vista; `tocar` lo pulsa por coordenada).
+            for dueno in responsables where dueno.exists {
+                let marcoDueno = dueno.frame
+                if marcoDueno.isEmpty || marcoDueno.isNull || marcoDueno.isInfinite { continue }
+                if !marcoDueno.insetBy(dx: -2, dy: -2).contains(marco) {
+                    DiagnosticoTocable.anotar("RECORTADO por su ScrollView «\(nombre)» [\(ident)] marco \(NSCoder.string(for: marco)) contenedor \(NSCoder.string(for: marcoDueno))")
+                    return false
+                }
+            }
+            if let predicadoDeContenedor = predicadoDeIdentidad(nombre: nombre, ident: ident) {
+                let otrosContenedores: [XCUIElementQuery] = [app.collectionViews, app.tables]
+                for consulta in otrosContenedores {
+                    for dueno in consulta.containing(predicadoDeContenedor).allElementsBoundByIndex where dueno.exists {
+                        let marcoDueno = dueno.frame
+                        if marcoDueno.isEmpty || marcoDueno.isNull || marcoDueno.isInfinite { continue }
+                        if !marcoDueno.intersects(marco) { continue }
+                        if !marcoDueno.insetBy(dx: -2, dy: -2).contains(marco) {
+                            DiagnosticoTocable.anotar("RECORTADO por su colección/tabla «\(nombre)» [\(ident)] marco \(NSCoder.string(for: marco)) contenedor \(NSCoder.string(for: marcoDueno))")
+                            return false
+                        }
+                    }
+                }
+            }
             DiagnosticoTocable.anotar("PREGUNTA isHittable «\(nombre)» [\(ident)] marco \(NSCoder.string(for: marco)) ventana \(NSCoder.string(for: ventana))")
             return isHittable
         }
@@ -233,7 +270,14 @@ final class CapturasUITests: XCTestCase {
         // busca con scroll y, después de tocarlo, se vuelve arriba para que los errores salgan en la captura.
         if tocarIdOTexto("auth-entrar-boton", "Entrar", exacto: true) {
             if esperarErroresDeCampo() {
-                subirAlInicio(3)
+                // R7b (AUTH-R7-03): con letra grande/máxima la app lleva sola el primer error a la vista; subir al inicio lo
+                // desharía. Se captura tal cual queda (tras una pausa para que termine el desplazamiento) y solo con letra normal
+                // se sube al inicio.
+                if letraMaxima || letraGrande {
+                    pausa(1.2)
+                } else {
+                    subirAlInicio(3)
+                }
                 capturar("entrar-errores")
             } else {
                 omitir("entrar-errores: tras tocar «Entrar» no apareció ningún error de campo")
@@ -454,7 +498,10 @@ final class CapturasUITests: XCTestCase {
         // evento de Inicio hasta dar con el que trae el aviso (en horizontal la lista abre en otro orden).
         var vistoSinMapa = false
         var primeraFicha: String?
-        for titulo in ["Concierto de Prueba", "Noche Indie", "Función de hoy", "Stand-up", "Festival de Verano"] {
+        // R7 (run 50512495312): en horizontal Inicio es un carrusel con las tarjetas recortadas y tocarlas tumbó la prueba entera:
+        // no se recorre, se va directo a Buscar («concierto» → «Concierto de Prueba»), abajo.
+        let titulosDeInicio: [String] = horizontal ? [] : ["Concierto de Prueba", "Noche Indie", "Función de hoy", "Stand-up", "Festival de Verano"]
+        for titulo in titulosDeInicio {
             guard abrirEvento([titulo]) else { continue }
             if primeraFicha == nil { primeraFicha = titulo }
             let aviso = porEtiqueta("no tiene mapa")
@@ -964,6 +1011,10 @@ final class CapturasUITests: XCTestCase {
         if irAPestana("En vivo") {
             pausa(2)
             capturar("en-vivo")
+            // R7 (run 50512495312): con letra grande y máxima En vivo no cabe y «Faltan», «Salieron», «Envío» y «Por puerta» quedan
+            // abajo: se baja hasta el final real y se captura; luego se vuelve al inicio.
+            capturarAlFinal("en-vivo-abajo", maximo: 10, avisar: false)
+            subirAlInicio(5)
         } else {
             omitir("en-vivo: no se encontró la pestaña En vivo")
         }
@@ -1546,7 +1597,7 @@ final class CapturasUITests: XCTestCase {
     /// «Avisarme» (el botón que APUNTA a la persona en la lista) NO se toca: `tocar` lo niega y aquí no se busca.
     func eventoAgotadoYListaDeEspera() {
         var abierto = false
-        if irAPestana("Inicio") {
+        if !horizontal, irAPestana("Inicio") {
             subirAlInicio(2)
             abierto = tocarTextoConDesplazamiento("Clásico de prueba", intentos: 6)
         }
@@ -2955,18 +3006,50 @@ final class CapturasUITests: XCTestCase {
         return candidatos.first { $0.exists }
     }
 
+    /// R7 (run 50512495312, iPhone horizontal, `taquilla.cobro.tarjeta.referencia`): al abrirse el teclado el formulario se reacomoda y
+    /// el campo sale un instante del árbol; consultarlo entonces (`frame`, `label`, `tap`, `typeText`) registra «Failed to get matching
+    /// snapshot» y detiene la prueba. Espera hasta `segundos` a que el elemento esté en el árbol DOS veces seguidas (que ya no esté
+    /// moviéndose) y devuelve si lo logró; nunca toca el elemento.
+    func esperarPresente(_ elemento: XCUIElement, segundos: TimeInterval = 3) -> Bool {
+        let limite = Date().addingTimeInterval(segundos)
+        var seguidas = 0
+        while Date() < limite {
+            if elemento.exists {
+                seguidas += 1
+                if seguidas >= 2 { return true }
+            } else {
+                seguidas = 0
+            }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return elemento.exists
+    }
+
     /// Escribe en un campo asegurando antes que tenga el foco (a veces el primer toque no lo toma). Si no lo logra,
-    /// lo anota y sigue, para que una falla de foco no tumbe el recorrido entero.
+    /// lo anota y sigue, para que una falla de foco no tumbe el recorrido entero. Antes de CADA consulta al campo comprueba que siga en
+    /// el árbol (espera hasta 3 s a que reaparezca); si no reaparece, lo anota y sigue sin tocarlo.
     func escribir(_ campo: XCUIElement, _ texto: String) {
-        for _ in 0..<3 where !tieneFoco(campo) {
+        let resumen: String = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        for _ in 0..<3 {
+            guard esperarPresente(campo, segundos: 3) else {
+                omitir("no se pudo escribir «\(resumen)»: el campo salió del árbol y no volvió en 3 s")
+                volcar("campo-desaparecido")
+                return
+            }
+            if tieneFoco(campo) { break }
             tocar(campo)
             pausa(0.9)
         }
-        if tieneFoco(campo) {
+        guard esperarPresente(campo, segundos: 3), tieneFoco(campo) else {
+            omitir("no se pudo dar foco al campo para escribir «\(resumen)»")
+            volcar("sin-foco")
+            return
+        }
+        if campo.exists {
             campo.typeText(texto)
         } else {
-            omitir("no se pudo dar foco al campo para escribir «\(texto.trimmingCharacters(in: .whitespacesAndNewlines))»")
-            volcar("sin-foco")
+            // El campo tiene el foco pero salió del árbol justo ahora: se escribe en lo que tenga el teclado, sin consultarlo.
+            app.typeText(texto)
         }
     }
 
@@ -3066,18 +3149,27 @@ final class CapturasUITests: XCTestCase {
     /// arriba). Devuelve si quedó tocable.
     @discardableResult
     func desplazarHasta(_ elemento: XCUIElement, maximo: Int = 8) -> Bool {
-        if elemento.exists && elemento.tocable { return true }
+        if tocableEstable(elemento) { return true }
         for _ in 0..<maximo {
             deslizarArriba(0.40)
             pausa(0.6)
-            if elemento.exists && elemento.tocable { return true }
+            if tocableEstable(elemento) { return true }
         }
         for _ in 0..<maximo {
             deslizarAbajo(0.40)
             pausa(0.6)
-            if elemento.exists && elemento.tocable { return true }
+            if tocableEstable(elemento) { return true }
         }
-        return elemento.exists && elemento.tocable
+        return tocableEstable(elemento)
+    }
+
+    /// R7: `exists && tocable` pero con el elemento visto en el árbol dos veces (0,15 s de por medio): un campo que sale del árbol
+    /// mientras el formulario se reacomoda no llega a `tocable` (que consulta su marco y su etiqueta y registraría un fallo).
+    func tocableEstable(_ elemento: XCUIElement) -> Bool {
+        guard elemento.exists else { return false }
+        Thread.sleep(forTimeInterval: 0.15)
+        guard elemento.exists else { return false }
+        return elemento.tocable
     }
 
     /// Desliza hasta que la pantalla ya no cambia (o hasta `maximo` gestos). Devuelve cuántos gestos movieron algo.
@@ -3125,6 +3217,12 @@ final class CapturasUITests: XCTestCase {
     /// entrega, transferencia, cierre de turno o caja, alta de cuenta o admisión (ver `prohibidos`).
     @discardableResult
     func tocar(_ elemento: XCUIElement) -> Bool {
+        // R7: un elemento que ya salió del árbol (el formulario se reacomodó con el teclado) no se consulta: `label`, `frame` y `tap`
+        // registran «Failed to get matching snapshot» y detienen la prueba entera.
+        guard elemento.exists else {
+            omitir("TOQUE OMITIDO: el elemento ya no estaba en pantalla")
+            return false
+        }
         let etiqueta = elemento.label.lowercased()
             .folding(options: .diacriticInsensitive, locale: Locale(identifier: "es_MX"))
         if let motivo = Self.prohibidos.first(where: { etiqueta.contains($0) }) {
@@ -3164,8 +3262,13 @@ final class CapturasUITests: XCTestCase {
                     omitir("NO SE PUDO TOCAR «\(elemento.label)»: queda tapado por la barra de pestañas (defecto de la app)")
                     return false
                 }
+                guard elemento.exists else { return false }
                 elemento.coordinate(withNormalizedOffset: punto).tap()
                 return true
+            }
+            guard elemento.exists else {
+                omitir("TOQUE OMITIDO: «\(etiquetaLimpia)» salió de la pantalla justo antes de tocarlo")
+                return false
             }
             elemento.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
@@ -3176,6 +3279,7 @@ final class CapturasUITests: XCTestCase {
     /// en horizontal, con el marco en y = −3.5) `tap()` no puede calcular el punto de activación («Activation point invalid and
     /// no suggested hit point»), registra un fallo y detiene la prueba: se pulsa por coordenada, en el centro de lo que se ve.
     func tocarVisible(_ elemento: XCUIElement) {
+        guard elemento.exists else { return }
         let ventana = app.windows.firstMatch.frame
         let marco = elemento.frame
         let visible = ventana.intersection(marco)
