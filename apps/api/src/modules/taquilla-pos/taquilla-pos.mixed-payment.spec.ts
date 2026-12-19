@@ -8,6 +8,11 @@ describe('TaquillaPosService · pago mixto', () => {
   function buildCheckout() {
     const prisma = {
       posTerminal: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
+      posCashierSession: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'ses', terminalId: 'term', cashierId: 'c1', status: 'ACTIVE' }),
+      },
       event: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
       seatHold: { findMany: jest.fn() },
       order: { update: jest.fn().mockResolvedValue({}) },
@@ -158,6 +163,11 @@ describe('TaquillaPosService · pago mixto', () => {
   it('rechaza partes mixtas que no suman el total y aborta la orden', async () => {
     const prisma = {
       posTerminal: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
+      posCashierSession: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'ses', terminalId: 'term', cashierId: 'c1', status: 'ACTIVE' }),
+      },
       event: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
       seatHold: { findMany: jest.fn() },
       order: {
@@ -226,6 +236,11 @@ describe('TaquillaPosService · pago mixto', () => {
   it('corrige una sola parte si el importe no coincide con el total', async () => {
     const prisma = {
       posTerminal: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
+      posCashierSession: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'ses', terminalId: 'term', cashierId: 'c1', status: 'ACTIVE' }),
+      },
       event: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
       seatHold: { findMany: jest.fn() },
       order: { update: jest.fn().mockResolvedValue({}) },

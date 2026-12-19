@@ -41,6 +41,7 @@ export class OrganizationController {
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
   update(
     @Param('orgId') orgId: string,
+    @Request() req: { user: { sub: string; role?: string } },
     @Body()
     body: Partial<{
       name: string;
@@ -53,7 +54,7 @@ export class OrganizationController {
       resaleCommission: number;
     }>
   ) {
-    return this.orgService.updateOrganization(orgId, body);
+    return this.orgService.updateOrganization(orgId, body ?? {}, req.user.sub, req.user.role);
   }
 
   @Get(':orgId/team')

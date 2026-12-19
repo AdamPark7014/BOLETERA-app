@@ -12,6 +12,55 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { NotificationService } from '../notification/notification.service';
 import { PaymentService, SETTLEMENT_TOLERANCE } from '../payment/payment.service';
 
+/** Subdominios que nunca puede tomar una organización (son de la plataforma). */
+const RESERVED_SUBDOMAINS = new Set([
+  'www',
+  'admin',
+  'api',
+  'app',
+  'apps',
+  'taquilla',
+  'boletos',
+  'tienda',
+  'panel',
+  'portero',
+  'acceso',
+  'puerta',
+  'auth',
+  'login',
+  'cuenta',
+  'cuentas',
+  'mail',
+  'correo',
+  'smtp',
+  'static',
+  'cdn',
+  'assets',
+  'media',
+  'docs',
+  'status',
+  'monitor',
+  'soporte',
+  'ayuda',
+  'help',
+  'blog',
+  'pagos',
+  'pago',
+  'checkout',
+  'staging',
+  'dev',
+  'test',
+  'demo',
+  'ia',
+  'blackticket',
+  'black-ticket',
+  'root',
+  'administrador',
+  'superadmin',
+  'webhook',
+  'webhooks',
+]);
+
 /** Ventana por omisión de la búsqueda por nombre (no tiene índice). */
 const VENTANA_NOMBRE_MS = 90 * 24 * 60 * 60 * 1000;
 
@@ -342,11 +391,52 @@ export class AdminService {
     orgId: string,
     data: { primaryColor?: string; logoUrl?: string; subdomain?: string }
   ) {
-    return await this.prisma.tenantTheme.upsert({
-      where: { organizationId: orgId },
-      create: { organizationId: orgId, ...data },
-      update: data,
-    });
+    // Auditoría 19-12-2026: el cuerpo iba crudo al upsert. Un ADMIN podía fijarse un
+    // `customDomain` o un subdominio como `admin`/`api` y quedarse con esa tienda
+    // (el tenant se resuelve por el tema antes que por el slug). Solo pasan tres campos
+    // validados; el dominio propio lo configura Black Ticket.
+    const raw = (data ?? {}) as Record<string, unknown>;
+    const clean: { primaryColor?: string; logoUrl?: string | null; subdomain?: string | null } = {};
+    if (raw.primaryColor !== undefined) {
+      const color = typeof raw.primaryColor === 'string' ? raw.primaryColor.trim() : '';
+      if (!/^#[0-9a-fA-F]{6}$/.test(color)) {
+        throw new BadRequestException('El color va como #RRGGBB.');
+      }
+      clean.primaryColor = color;
+    }
+    if (raw.logoUrl !== undefined) {
+      const logo = typeof raw.logoUrl === 'string' ? raw.logoUrl.trim() : '';
+      if (logo === '') clean.logoUrl = null;
+      else if (
+        logo.length <= 1000 &&
+        (/^https:\/\/[^\s"'<>]+$/.test(logo) || /^\/[^/\s"'<>][^\s"'<>]*$/.test(logo))
+      ) {
+        clean.logoUrl = logo;
+      } else {
+        throw new BadRequestException('El logo va como enlace https.');
+      }
+    }
+    if (raw.subdomain !== undefined) {
+      const sub = typeof raw.subdomain === 'string' ? raw.subdomain.trim().toLowerCase() : '';
+      if (sub === '') clean.subdomain = null;
+      else if (!/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(sub) || RESERVED_SUBDOMAINS.has(sub)) {
+        throw new BadRequestException('Ese subdominio no está disponible.');
+      } else {
+        clean.subdomain = sub;
+      }
+    }
+    try {
+      return await this.prisma.tenantTheme.upsert({
+        where: { organizationId: orgId },
+        create: { organizationId: orgId, ...clean },
+        update: clean,
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Ese subdominio ya lo usa otra organización.');
+      }
+      throw error;
+    }
   }
 
   // ==================== ORDER MANAGEMENT ====================

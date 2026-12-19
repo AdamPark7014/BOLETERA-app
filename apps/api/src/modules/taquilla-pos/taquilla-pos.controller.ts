@@ -62,6 +62,11 @@ export const GATE_ROLES = [
   'SCANNER',
 ] as const;
 
+/** Quien vende: el turno usado debe ser suyo. SUPER_ADMIN puede operar cualquiera. */
+function actorOf(user: JwtUser): string | undefined {
+  return user?.role === 'SUPER_ADMIN' ? undefined : user?.sub;
+}
+
 @ApiTags('Taquilla / POS')
 @ApiBearerAuth()
 @Controller('taquilla')
@@ -88,6 +93,7 @@ export class TaquillaPosController {
     // El turno es del cajero autenticado; el body no puede suplantar a otro.
     const cashierId =
       req.user.role === 'SUPER_ADMIN' && data.cashierId ? data.cashierId : req.user.sub;
+    await this.posService.assertTerminalInOrg(data.terminalId, posOrgScope(req.user));
     return await this.posService.startCashierSession(
       data.terminalId,
       cashierId,
@@ -100,14 +106,15 @@ export class TaquillaPosController {
   async createHold(@Request() req: { user: JwtUser }, @Body() data: CreateHoldDto) {
     return await this.posService.createPosHold({
       ...data,
+      cashierId: req.user.sub,
       organizationId: posOrgScope(req.user),
     });
   }
 
   @Post('holds/release')
   @ApiOperation({ summary: 'Release active holds' })
-  async releaseHolds(@Body() data: ReleaseHoldsDto) {
-    return await this.posService.releaseHolds(data.holdIds);
+  async releaseHolds(@Request() req: { user: JwtUser }, @Body() data: ReleaseHoldsDto) {
+    return await this.posService.releaseHolds(data.holdIds, posOrgScope(req.user));
   }
 
   @Get('events')
@@ -124,7 +131,8 @@ export class TaquillaPosController {
       data.terminalId,
       data.sessionId,
       data.checkoutData,
-      posOrgScope(req.user)
+      posOrgScope(req.user),
+      { actorId: actorOf(req.user) }
     );
   }
 
@@ -146,7 +154,8 @@ export class TaquillaPosController {
 
   @Post('payment')
   @ApiOperation({ summary: 'Legacy payment stub — prefer checkout', deprecated: true })
-  async processPayment(@Body() data: ProcessPaymentDto) {
+  async processPayment(@Request() req: { user: JwtUser }, @Body() data: ProcessPaymentDto) {
+    await this.posService.assertOrderInOrg(data.orderId, posOrgScope(req.user));
     return await this.posService.processPayment(data.orderId, data.paymentData);
   }
 
@@ -184,8 +193,13 @@ export class TaquillaPosController {
     'SUPER_ADMIN'
   )
   @ApiOperation({ summary: 'Void a taquilla sale (requires manager PIN)' })
-  async voidOrder(@Body() data: VoidOrderDto) {
-    return await this.posService.voidOrder(data);
+  async voidOrder(@Request() req: { user: JwtUser }, @Body() data: VoidOrderDto) {
+    await this.posService.assertOrderInOrg(data.orderId, posOrgScope(req.user));
+    if (data.sessionId)
+      await this.posService.assertSessionInOrg(data.sessionId, posOrgScope(req.user));
+    // Un cajero solo anula lo suyo; supervisores y gerentes, cualquier venta de su org.
+    const cashierId = req.user.role === 'TAQUILLA' ? req.user.sub : undefined;
+    return await this.posService.voidOrder({ ...data, cashierId });
   }
 
   @Post('willcall/lookup')
@@ -199,7 +213,7 @@ export class TaquillaPosController {
   async willcallFulfill(@Request() req: { user: JwtUser }, @Body() data: WillcallFulfillDto) {
     return await this.posService.willcallFulfill(
       data.orderId,
-      data.cashierId,
+      req.user.sub,
       data.terminalId,
       posOrgScope(req.user)
     );
@@ -207,17 +221,22 @@ export class TaquillaPosController {
 
   @Post('exchange')
   @ApiOperation({ summary: 'Exchange / upgrade seats (void + new sale)' })
-  async exchange(@Body() data: ExchangeDto) {
-    return await this.posService.exchange(data);
+  async exchange(@Request() req: { user: JwtUser }, @Body() data: ExchangeDto) {
+    const scope = posOrgScope(req.user);
+    await this.posService.assertOrderInOrg(data.orderId, scope);
+    await this.posService.assertSessionInOrg(data.sessionId, scope);
+    await this.posService.assertTerminalInOrg(data.terminalId, scope);
+    return await this.posService.exchange({ ...data, cashierId: req.user.sub });
   }
 
   @Post('session/cash-drop')
   @ApiOperation({ summary: 'Record mid-shift cash drawer drop' })
-  async cashDrop(@Body() data: CashDropDto) {
+  async cashDrop(@Request() req: { user: JwtUser }, @Body() data: CashDropDto) {
+    await this.posService.assertSessionInOrg(data.sessionId, posOrgScope(req.user));
     return await this.posService.addCashDrop(
       data.sessionId,
       data.amount,
-      data.cashierId,
+      req.user.sub,
       data.note,
       data.managerPin
     );
@@ -225,7 +244,8 @@ export class TaquillaPosController {
 
   @Post('session/handoff')
   @ApiOperation({ summary: 'Close current shift and open for another cashier' })
-  async handoff(@Body() data: HandoffDto) {
+  async handoff(@Request() req: { user: JwtUser }, @Body() data: HandoffDto) {
+    await this.posService.assertSessionInOrg(data.sessionId, posOrgScope(req.user));
     return await this.posService.handoff(data);
   }
 
@@ -263,13 +283,22 @@ export class TaquillaPosController {
 
   @Post('sync-inventory')
   @ApiOperation({ summary: 'Sync inventory with terminal' })
-  async syncInventory(@Body() data: { terminalId: string; eventId: string }) {
+  async syncInventory(
+    @Request() req: { user: JwtUser },
+    @Body() data: { terminalId: string; eventId: string }
+  ) {
+    const terminal = await this.posService.assertTerminalInOrg(
+      data.terminalId,
+      posOrgScope(req.user)
+    );
+    await this.posService.assertEventInOrg(data.eventId, terminal.organizationId);
     return await this.posService.syncInventory(data.terminalId, data.eventId);
   }
 
   @Post('offline/enable/:terminalId')
   @ApiOperation({ summary: 'Enable offline mode' })
-  async enableOffline(@Param('terminalId') terminalId: string) {
+  async enableOffline(@Request() req: { user: JwtUser }, @Param('terminalId') terminalId: string) {
+    await this.posService.assertTerminalInOrg(terminalId, posOrgScope(req.user));
     return await this.posService.enableOfflineMode(terminalId);
   }
 
@@ -283,13 +312,15 @@ export class TaquillaPosController {
     return await this.posService.syncOfflineTransactions(
       terminalId,
       data.transactions,
-      posOrgScope(req.user)
+      posOrgScope(req.user),
+      actorOf(req.user)
     );
   }
 
   @Post('session/end')
   @ApiOperation({ summary: 'End cashier session with cash count (Z-report)' })
   async endSession(@Request() req: { user: JwtUser }, @Body() data: EndSessionDto) {
+    await this.posService.assertSessionInOrg(data.sessionId, posOrgScope(req.user));
     const cashierId =
       req.user.role === 'SUPER_ADMIN' && data.cashierId ? data.cashierId : req.user.sub;
     return await this.posService.endCashierSession(
@@ -337,9 +368,11 @@ export class TaquillaPosController {
   @Get('analytics/:terminalId/:period')
   @ApiOperation({ summary: 'Terminal analytics' })
   async getAnalytics(
+    @Request() req: { user: JwtUser },
     @Param('terminalId') terminalId: string,
     @Param('period') period: 'TODAY' | 'WEEK' | 'MONTH'
   ) {
+    await this.posService.assertTerminalInOrg(terminalId, posOrgScope(req.user));
     return await this.posService.getTerminalAnalytics(terminalId, period);
   }
 }

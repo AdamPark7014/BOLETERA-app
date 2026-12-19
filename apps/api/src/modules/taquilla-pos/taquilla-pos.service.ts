@@ -167,6 +167,58 @@ export class TaquillaPosService {
    * La venta sólo puede salir de una terminal de la organización del cajero y
    * para una función de esa misma organización.
    */
+  /**
+   * Auditoría 19-12-2026: las operaciones por id (anular, cambiar, retiro de caja,
+   * relevo, cierre, modo sin red, analítica) no cotejaban la organización: un cajero
+   * de una empresa operaba terminales, turnos y órdenes de otra. `organizationId`
+   * vacío = SUPER_ADMIN.
+   */
+  async assertTerminalInOrg(terminalId: string, organizationId?: string) {
+    const terminal = await this.prisma.posTerminal.findUnique({
+      where: { id: String(terminalId ?? '') },
+      select: { id: true, organizationId: true },
+    });
+    if (!terminal) throw new BadRequestException('Terminal no encontrada');
+    if (organizationId && terminal.organizationId !== organizationId) {
+      throw new BadRequestException('Terminal no encontrada');
+    }
+    return terminal;
+  }
+
+  async assertSessionInOrg(sessionId: string, organizationId?: string) {
+    const session = await this.prisma.posCashierSession.findUnique({
+      where: { id: String(sessionId ?? '') },
+      include: { terminal: { select: { organizationId: true } } },
+    });
+    if (!session) throw new BadRequestException('Turno no encontrado');
+    if (organizationId && session.terminal?.organizationId !== organizationId) {
+      throw new BadRequestException('Turno no encontrado');
+    }
+    return session;
+  }
+
+  async assertOrderInOrg(orderId: string, organizationId?: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: String(orderId ?? '') },
+      select: { id: true, organizationId: true },
+    });
+    if (!order || (organizationId && order.organizationId !== organizationId)) {
+      throw new BadRequestException('Order not found');
+    }
+    return order;
+  }
+
+  async assertEventInOrg(eventId: string, organizationId: string) {
+    const event = await this.prisma.event.findUnique({
+      where: { id: String(eventId ?? '') },
+      select: { id: true, organizationId: true },
+    });
+    if (!event || event.organizationId !== organizationId) {
+      throw new BadRequestException('Función no encontrada');
+    }
+    return event;
+  }
+
   private async assertSaleScope(terminalId: string, eventId: string, organizationId?: string) {
     const [terminal, event] = await Promise.all([
       this.prisma.posTerminal.findUnique({
@@ -212,12 +264,32 @@ export class TaquillaPosService {
       /** Tipos de comprador de la venta; la zona es la de la venta (`offerId`). */
       buyerTypes?: Array<{ buyerTypeId: string; quantity: number }>;
     },
-    organizationId?: string
+    organizationId?: string,
+    opts: { actorId?: string; allowClosedSession?: boolean } = {}
   ) {
     const startTime = Date.now();
     const isComp = data.isComp || data.paymentMethod === 'COMP';
 
     await this.assertSaleScope(terminalId, data.eventId, organizationId);
+
+    // Auditoría 19-12-2026: la venta salía sin turno abierto y con el cajero que
+    // dijera el cuerpo. Ahora el turno debe existir en esta terminal, estar abierto
+    // (las ventas sin red se aceptan al sincronizar aunque ya se haya cerrado) y ser
+    // de quien vende; el cajero de la orden es siempre el del turno.
+    const saleSession = await this.prisma.posCashierSession.findUnique({
+      where: { id: String(sessionId ?? '') },
+      select: { id: true, terminalId: true, cashierId: true, status: true },
+    });
+    if (!saleSession || saleSession.terminalId !== terminalId) {
+      throw new BadRequestException('Abre tu turno en esta terminal antes de vender.');
+    }
+    if (saleSession.status !== 'ACTIVE' && !opts.allowClosedSession) {
+      throw new BadRequestException('El turno está cerrado. Abre uno nuevo para vender.');
+    }
+    if (opts.actorId && saleSession.cashierId !== opts.actorId) {
+      throw new ForbiddenException('Ese turno es de otro cajero.');
+    }
+    data = { ...data, cashierId: saleSession.cashierId };
 
     if (isComp) {
       const terminal = await this.prisma.posTerminal.findUnique({ where: { id: terminalId } });
@@ -448,7 +520,17 @@ export class TaquillaPosService {
     };
   }
 
-  async releaseHolds(holdIds: string[]) {
+  async releaseHolds(holdIds: string[], organizationId?: string) {
+    if (!Array.isArray(holdIds) || holdIds.length > 200) {
+      throw new BadRequestException('Manda de 1 a 200 apartados');
+    }
+    if (organizationId) {
+      const own = await this.prisma.seatHold.findMany({
+        where: { id: { in: holdIds }, event: { organizationId } },
+        select: { id: true },
+      });
+      holdIds = own.map((h) => h.id);
+    }
     for (const id of holdIds) {
       try {
         await this.inventory.releaseHold(id);
@@ -709,7 +791,8 @@ export class TaquillaPosService {
   async syncOfflineTransactions(
     terminalId: string,
     transactions: Array<{ checkoutData: unknown; sessionId: string; clientSaleId?: string }>,
-    organizationId?: string
+    organizationId?: string,
+    actorId?: string
   ) {
     const terminal = await this.prisma.posTerminal.findUnique({ where: { id: terminalId } });
     if (!terminal) throw new BadRequestException('Terminal not found');
@@ -761,7 +844,8 @@ export class TaquillaPosService {
             ...data,
             clientSaleId,
           },
-          organizationId
+          organizationId,
+          { actorId, allowClosedSession: true }
         );
         synced++;
       } catch (e) {
@@ -925,12 +1009,24 @@ export class TaquillaPosService {
       include: { terminal: true },
     });
     if (!session) throw new BadRequestException('Session not found');
+    if (session.status !== 'ACTIVE') {
+      throw new BadRequestException('Ese turno ya está cerrado.');
+    }
+    // Auditoría 19-12-2026: sin conteo se cerraba con lo esperado y el corte Z nunca
+    // mostraba faltante. Ahora el efectivo contado es obligatorio.
+    if (
+      closingCashCounted === undefined ||
+      closingCashCounted === null ||
+      !Number.isFinite(Number(closingCashCounted)) ||
+      Number(closingCashCounted) < 0
+    ) {
+      throw new BadRequestException('Cuenta el efectivo de la caja para cerrar el turno.');
+    }
+    // El turno es de quien lo abrió, aunque lo cierre un supervisor.
+    cashierId = session.cashierId;
 
     const summary = await this.getSessionSummary(sessionId);
-    const counted =
-      closingCashCounted !== undefined && Number.isFinite(closingCashCounted)
-        ? closingCashCounted
-        : summary.expectedCash;
+    const counted = Number(closingCashCounted);
     const variance = counted - summary.expectedCash;
 
     const orgForPin = await this.prisma.organization.findUnique({
@@ -1228,7 +1324,7 @@ export class TaquillaPosService {
 
     const closed = await this.endCashierSession(
       data.sessionId,
-      data.fromCashierId,
+      session.cashierId,
       data.closingCashCounted,
       data.managerPin
     );

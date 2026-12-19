@@ -1,9 +1,27 @@
-import { Controller, Post, Get, Header, Param, Body, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Header,
+  Param,
+  Body,
+  UseGuards,
+  ForbiddenException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { OrgAccessGuard } from '../auth/org-access.guard';
+import { EventOrgAccessGuard } from '../auth/event-org-access.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
+
+/** Organización a la que se limita la búsqueda; SUPER_ADMIN cruza (null). */
+function scopeOf(user: { role?: string; organizationId?: string | null }): string | null {
+  if (user?.role === 'SUPER_ADMIN') return null;
+  if (!user?.organizationId) throw new ForbiddenException('Organization access denied');
+  return user.organizationId;
+}
 import { CampaignExecutionService } from './campaign-execution.service';
 import type { ApplyDiscountDto, CreateCampaignDto } from './campaign.dto';
 import { assertApplyDiscount, assertCreateCampaign } from './campaign-validate';
@@ -27,7 +45,7 @@ export class CampaignExecutionController {
   }
 
   @Get('list/:eventId')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, EventOrgAccessGuard)
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List campaigns for event' })
@@ -40,8 +58,11 @@ export class CampaignExecutionController {
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Publish campaign' })
-  async publishCampaign(@Param('campaignId') campaignId: string) {
-    return await this.campaignService.publishCampaign(campaignId);
+  async publishCampaign(
+    @CurrentUser() user: { role?: string; organizationId?: string | null },
+    @Param('campaignId') campaignId: string
+  ) {
+    return await this.campaignService.publishCampaign(campaignId, scopeOf(user));
   }
 
   /** Public — checkout validates promo codes without staff JWT */
@@ -65,8 +86,11 @@ export class CampaignExecutionController {
   @ApiBearerAuth()
   @Header('Content-Type', 'text/csv')
   @ApiOperation({ summary: 'Export presale codes CSV' })
-  async exportCodes(@Param('campaignId') campaignId: string) {
-    const result = await this.campaignService.exportPresaleCodesCsv(campaignId);
+  async exportCodes(
+    @CurrentUser() user: { role?: string; organizationId?: string | null },
+    @Param('campaignId') campaignId: string
+  ) {
+    const result = await this.campaignService.exportPresaleCodesCsv(campaignId, scopeOf(user));
     return result.csv;
   }
 
@@ -75,8 +99,11 @@ export class CampaignExecutionController {
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get campaign analytics' })
-  async getAnalytics(@Param('campaignId') campaignId: string) {
-    return await this.campaignService.getCampaignAnalytics(campaignId);
+  async getAnalytics(
+    @CurrentUser() user: { role?: string; organizationId?: string | null },
+    @Param('campaignId') campaignId: string
+  ) {
+    return await this.campaignService.getCampaignAnalytics(campaignId, scopeOf(user));
   }
 
   @Post(':campaignId/pause')
@@ -84,8 +111,11 @@ export class CampaignExecutionController {
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Pause campaign' })
-  async pauseCampaign(@Param('campaignId') campaignId: string) {
-    return await this.campaignService.pauseCampaign(campaignId);
+  async pauseCampaign(
+    @CurrentUser() user: { role?: string; organizationId?: string | null },
+    @Param('campaignId') campaignId: string
+  ) {
+    return await this.campaignService.pauseCampaign(campaignId, scopeOf(user));
   }
 
   @Post(':campaignId/resume')
@@ -93,8 +123,11 @@ export class CampaignExecutionController {
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Resume campaign' })
-  async resumeCampaign(@Param('campaignId') campaignId: string) {
-    return await this.campaignService.resumeCampaign(campaignId);
+  async resumeCampaign(
+    @CurrentUser() user: { role?: string; organizationId?: string | null },
+    @Param('campaignId') campaignId: string
+  ) {
+    return await this.campaignService.resumeCampaign(campaignId, scopeOf(user));
   }
 
   @Post(':campaignId/end')
@@ -102,8 +135,11 @@ export class CampaignExecutionController {
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'End campaign' })
-  async endCampaign(@Param('campaignId') campaignId: string) {
-    return await this.campaignService.endCampaign(campaignId);
+  async endCampaign(
+    @CurrentUser() user: { role?: string; organizationId?: string | null },
+    @Param('campaignId') campaignId: string
+  ) {
+    return await this.campaignService.endCampaign(campaignId, scopeOf(user));
   }
 
   /** Public — storefront may list active promos */
@@ -113,9 +149,10 @@ export class CampaignExecutionController {
     return await this.campaignService.getActiveCampaigns(eventId);
   }
 
+  // Auditoría 19-12-2026: un ADMIN de cualquier organización regalaba puntos a cualquiera.
   @Post(':userId/loyalty/award')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Roles('SUPER_ADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Award loyalty points' })
   async awardPoints(
@@ -130,7 +167,14 @@ export class CampaignExecutionController {
   @Roles('ADMIN', 'SUPER_ADMIN', 'CUSTOMER', 'PROMOTER')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get loyalty balance' })
-  async getLoyaltyBalance(@Param('userId') userId: string) {
+  async getLoyaltyBalance(
+    @CurrentUser() user: { sub?: string; role?: string },
+    @Param('userId') userId: string
+  ) {
+    // Cada quien ve sus puntos; solo SUPER_ADMIN ve los de otros.
+    if (user?.role !== 'SUPER_ADMIN' && user?.sub !== userId) {
+      throw new ForbiddenException('Solo puedes ver tus puntos');
+    }
     return await this.campaignService.getLoyaltyBalance(userId);
   }
 }

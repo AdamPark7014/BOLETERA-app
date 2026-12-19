@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -71,7 +72,7 @@ export class CampaignExecutionService {
 
     const campaigns = await this.getEventCampaigns(eventId);
     const campaign: EventCampaign = {
-      id: `camp_${Date.now()}`,
+      id: `camp_${Date.now()}${randomBytes(3).toString('hex')}`,
       eventId,
       name: data.name,
       type: data.type,
@@ -87,13 +88,13 @@ export class CampaignExecutionService {
         data.type === 'presale'
           ? Array.from(
               { length: Math.min(data.allocation, 500) },
-              () => `PS${Math.random().toString(36).substring(2, 8).toUpperCase()}`
+              () => `PS${randomBytes(5).toString('hex').toUpperCase()}`
             )
           : undefined,
     };
 
     if (data.type === 'early_bird' || data.type === 'presale') {
-      const code = `CAMP-${campaign.id.slice(-6).toUpperCase()}`;
+      const code = `CAMP-${campaign.id.slice(-10).toUpperCase()}`;
       await this.prisma.promotion.upsert({
         where: { code },
         create: {
@@ -147,58 +148,65 @@ export class CampaignExecutionService {
     return campaign;
   }
 
-  async listCampaigns(eventId: string) {
-    return this.getEventCampaigns(eventId);
-  }
-
-  async publishCampaign(campaignId: string) {
+  /**
+   * Busca la campaña dentro de los eventos de `orgId` (null = SUPER_ADMIN, todos).
+   * Auditoría 19-12-2026: antes se buscaba en todos los eventos y cualquier staff
+   * publicaba, pausaba o exportaba los códigos de preventa de otra organización.
+   */
+  private async findCampaign(campaignId: string, orgId: string | null | undefined) {
+    if (orgId === undefined) throw new BadRequestException('Campaign not found');
     const events = await this.prisma.event.findMany({
-      where: { metadata: { not: undefined } },
+      where: orgId === null ? {} : { organizationId: orgId },
       select: { id: true, metadata: true },
     });
     for (const event of events) {
       const campaigns = (event.metadata as { campaigns?: EventCampaign[] })?.campaigns ?? [];
       const idx = campaigns.findIndex((c) => c.id === campaignId);
-      if (idx >= 0) {
-        campaigns[idx].status = 'ACTIVE';
-        await this.saveCampaigns(event.id, campaigns);
-        return campaigns[idx];
-      }
+      if (idx >= 0) return { event, campaigns, idx };
     }
-    throw new BadRequestException('Campaign not found');
+    return null;
   }
 
-  async pauseCampaign(campaignId: string) {
-    return this.setStatus(campaignId, 'PAUSED');
+  async listCampaigns(eventId: string) {
+    return this.getEventCampaigns(eventId);
   }
 
-  async resumeCampaign(campaignId: string) {
-    return this.setStatus(campaignId, 'ACTIVE');
+  async publishCampaign(campaignId: string, orgId?: string | null) {
+    return this.setStatus(campaignId, 'ACTIVE', orgId);
   }
 
-  async endCampaign(campaignId: string) {
-    return this.setStatus(campaignId, 'ENDED');
+  async pauseCampaign(campaignId: string, orgId?: string | null) {
+    return this.setStatus(campaignId, 'PAUSED', orgId);
   }
 
-  private async setStatus(campaignId: string, status: EventCampaign['status']) {
-    const events = await this.prisma.event.findMany({ select: { id: true, metadata: true } });
-    for (const event of events) {
-      const campaigns = (event.metadata as { campaigns?: EventCampaign[] })?.campaigns ?? [];
-      const idx = campaigns.findIndex((c) => c.id === campaignId);
-      if (idx >= 0) {
-        campaigns[idx].status = status;
-        await this.saveCampaigns(event.id, campaigns);
-        return campaigns[idx];
-      }
-    }
-    throw new BadRequestException('Campaign not found');
+  async resumeCampaign(campaignId: string, orgId?: string | null) {
+    return this.setStatus(campaignId, 'ACTIVE', orgId);
+  }
+
+  async endCampaign(campaignId: string, orgId?: string | null) {
+    return this.setStatus(campaignId, 'ENDED', orgId);
+  }
+
+  private async setStatus(
+    campaignId: string,
+    status: EventCampaign['status'],
+    orgId: string | null | undefined
+  ) {
+    const hit = await this.findCampaign(campaignId, orgId);
+    if (!hit) throw new BadRequestException('Campaign not found');
+    hit.campaigns[hit.idx].status = status;
+    await this.saveCampaigns(hit.event.id, hit.campaigns);
+    return hit.campaigns[hit.idx];
   }
 
   async getActiveCampaigns(eventId: string) {
     const now = new Date();
-    return (await this.getEventCampaigns(eventId)).filter(
-      (c) => c.status === 'ACTIVE' && new Date(c.startsAt) <= now && new Date(c.endsAt) >= now
-    );
+    // Ruta pública: nunca devuelve los códigos de preventa (se filtraban enteros).
+    return (await this.getEventCampaigns(eventId))
+      .filter(
+        (c) => c.status === 'ACTIVE' && new Date(c.startsAt) <= now && new Date(c.endsAt) >= now
+      )
+      .map(({ codes: _codes, ...rest }) => ({ ...rest, hasCodes: Boolean(_codes?.length) }));
   }
 
   async validatePresaleCode(code: string, eventId: string, _userId: string) {
@@ -249,29 +257,24 @@ export class CampaignExecutionService {
     throw new BadRequestException('Campaign not found or not active');
   }
 
-  async getCampaignAnalytics(campaignId: string) {
-    const events = await this.prisma.event.findMany({ select: { id: true, metadata: true } });
-    for (const event of events) {
-      const campaigns = (event.metadata as { campaigns?: EventCampaign[] })?.campaigns ?? [];
-      const c = campaigns.find((x) => x.id === campaignId);
-      if (c) {
-        const redeemed = c.redeemed ?? 0;
-        return {
-          campaignId: c.id,
-          name: c.name,
-          type: c.type,
-          status: c.status,
-          stats: {
-            allocation: c.allocation,
-            redeemed,
-            remaining: c.allocation - redeemed,
-            redemptionRate: c.allocation ? (redeemed / c.allocation) * 100 : 0,
-          },
-          period: { startDate: c.startsAt, endDate: c.endsAt },
-        };
-      }
-    }
-    throw new BadRequestException('Campaign not found');
+  async getCampaignAnalytics(campaignId: string, orgId?: string | null) {
+    const hit = await this.findCampaign(campaignId, orgId);
+    if (!hit) throw new BadRequestException('Campaign not found');
+    const c = hit.campaigns[hit.idx];
+    const redeemed = c.redeemed ?? 0;
+    return {
+      campaignId: c.id,
+      name: c.name,
+      type: c.type,
+      status: c.status,
+      stats: {
+        allocation: c.allocation,
+        redeemed,
+        remaining: c.allocation - redeemed,
+        redemptionRate: c.allocation ? (redeemed / c.allocation) * 100 : 0,
+      },
+      period: { startDate: c.startsAt, endDate: c.endsAt },
+    };
   }
 
   async awardLoyaltyPoints(userId: string, eventId: string, points: number) {
@@ -388,12 +391,13 @@ export class CampaignExecutionService {
     if (changed) await this.saveCampaigns(eventId, campaigns);
   }
 
-  async exportPresaleCodesCsv(campaignId: string) {
-    const events = await this.prisma.event.findMany({ select: { id: true, metadata: true } });
-    for (const event of events) {
-      const campaigns = (event.metadata as { campaigns?: EventCampaign[] })?.campaigns ?? [];
-      const c = campaigns.find((x) => x.id === campaignId);
-      if (!c?.codes?.length) continue;
+  async exportPresaleCodesCsv(campaignId: string, orgId?: string | null) {
+    const hit = await this.findCampaign(campaignId, orgId);
+    if (hit) {
+      const event = hit.event;
+      const c = hit.campaigns[hit.idx];
+      if (!c?.codes?.length)
+        throw new BadRequestException('Campaign not found or no presale codes');
       const header = 'code,campaign,eventId,status';
       const rows = c.codes.map((code) => `${code},${c.name},${event.id},${c.status}`);
       return {

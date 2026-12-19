@@ -83,6 +83,11 @@ describe('TaquillaPosService · venta entre organizaciones', () => {
   function build(terminalOrg: string, eventOrg: string) {
     const prisma = {
       posTerminal: { findUnique: jest.fn().mockResolvedValue({ organizationId: terminalOrg }) },
+      posCashierSession: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'ses', terminalId: 'term', cashierId: 'c1', status: 'ACTIVE' }),
+      },
       event: { findUnique: jest.fn().mockResolvedValue({ organizationId: eventOrg }) },
     };
     const inventory = { createHold: jest.fn() };
@@ -202,5 +207,99 @@ describe('TaquillaPosService · cortesías en el corte', () => {
     expect(summary.compCount).toBe(1);
     expect(summary.cashVariancePinThreshold).toBe(50);
     expect(summary.cashSales).toBe(0);
+  });
+});
+
+/** Auditoría 19-12-2026: sin turno abierto o con turno ajeno no se vende. */
+describe('TaquillaPosService · turno obligatorio para vender', () => {
+  function build(session: Record<string, unknown> | null) {
+    const prisma = {
+      posTerminal: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
+      event: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
+      posCashierSession: { findUnique: jest.fn().mockResolvedValue(session) },
+    };
+    const inventory = { createHold: jest.fn().mockRejectedValue(new Error('stop-after-session')) };
+    const service = new TaquillaPosService(prisma as never, inventory as never, {} as never);
+    const sell = (opts?: { actorId?: string; allowClosedSession?: boolean }) =>
+      service.quickCheckout(
+        'term',
+        'ses',
+        { eventId: 'ev', offerId: 'of', quantity: 1, paymentMethod: 'CASH', cashierId: 'otro' },
+        'org-demo',
+        opts
+      );
+    return { sell, inventory };
+  }
+
+  it('sin turno: 400 y no aparta lugares', async () => {
+    const { sell, inventory } = build(null);
+    await expect(sell({ actorId: 'c1' })).rejects.toThrow(/Abre tu turno/);
+    expect(inventory.createHold).not.toHaveBeenCalled();
+  });
+
+  it('turno de otra terminal: 400', async () => {
+    const { sell } = build({ id: 'ses', terminalId: 'otra', cashierId: 'c1', status: 'ACTIVE' });
+    await expect(sell({ actorId: 'c1' })).rejects.toThrow(/Abre tu turno/);
+  });
+
+  it('turno cerrado: 400, salvo al sincronizar ventas sin red', async () => {
+    const closed = { id: 'ses', terminalId: 'term', cashierId: 'c1', status: 'CLOSED' };
+    await expect(build(closed).sell({ actorId: 'c1' })).rejects.toThrow(/cerrado/);
+    await expect(build(closed).sell({ actorId: 'c1', allowClosedSession: true })).rejects.toThrow(
+      'stop-after-session'
+    );
+  });
+
+  it('turno de otro cajero: 403', async () => {
+    const { sell } = build({ id: 'ses', terminalId: 'term', cashierId: 'c2', status: 'ACTIVE' });
+    await expect(sell({ actorId: 'c1' })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('el cajero de la venta es el del turno, no el del cuerpo', async () => {
+    const { sell, inventory } = build({
+      id: 'ses',
+      terminalId: 'term',
+      cashierId: 'c1',
+      status: 'ACTIVE',
+    });
+    await expect(sell({ actorId: 'c1' })).rejects.toThrow('stop-after-session');
+    expect(inventory.createHold.mock.calls[0][0].cashierId).toBe('c1');
+  });
+});
+
+describe('TaquillaPosService · corte Z y operaciones por organización', () => {
+  it('cerrar turno sin conteo de efectivo: 400', async () => {
+    const prisma = {
+      posCashierSession: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'ses',
+          status: 'ACTIVE',
+          cashierId: 'c1',
+          terminal: { organizationId: 'org-demo' },
+        }),
+      },
+    };
+    const service = new TaquillaPosService(prisma as never, {} as never, {} as never);
+    await expect(service.endCashierSession('ses', 'c1', undefined)).rejects.toThrow(
+      /Cuenta el efectivo/
+    );
+  });
+
+  it('turno, terminal u orden de otra organización: no se encuentra', async () => {
+    const prisma = {
+      posCashierSession: {
+        findUnique: jest.fn().mockResolvedValue({ id: 's', terminal: { organizationId: 'org-b' } }),
+      },
+      posTerminal: {
+        findUnique: jest.fn().mockResolvedValue({ id: 't', organizationId: 'org-b' }),
+      },
+      order: { findUnique: jest.fn().mockResolvedValue({ id: 'o', organizationId: 'org-b' }) },
+    };
+    const service = new TaquillaPosService(prisma as never, {} as never, {} as never);
+    await expect(service.assertSessionInOrg('s', 'org-a')).rejects.toThrow(/no encontrado/);
+    await expect(service.assertTerminalInOrg('t', 'org-a')).rejects.toThrow(/no encontrada/);
+    await expect(service.assertOrderInOrg('o', 'org-a')).rejects.toThrow(/not found/);
+    await expect(service.assertOrderInOrg('o', 'org-b')).resolves.toMatchObject({ id: 'o' });
+    await expect(service.assertOrderInOrg('o', undefined)).resolves.toMatchObject({ id: 'o' });
   });
 });

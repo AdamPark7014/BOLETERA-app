@@ -6,10 +6,13 @@ import { assertChannelConfig } from './channel-validate';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { EventOrgAccessGuard } from '../auth/event-org-access.guard';
 
 @ApiTags('Channel Management')
 @Controller('channels')
-@UseGuards(JwtAuthGuard, RolesGuard)
+// Auditoría 19-12-2026: todas las rutas son por evento; sin esto se configuraban canales,
+// socios API y taquillas de eventos de otra organización y se leía su metadata.
+@UseGuards(JwtAuthGuard, RolesGuard, EventOrgAccessGuard)
 @ApiBearerAuth()
 export class ChannelManagementController {
   constructor(private channelService: ChannelManagementService) {}

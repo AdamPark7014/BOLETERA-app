@@ -22,6 +22,7 @@ import { SalesChannel } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { EventOrgAccessGuard } from '../auth/event-org-access.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { BuyerTypesService } from './buyer-types.service';
 import { ArtistsService } from './artists.service';
@@ -121,6 +122,7 @@ export class EventManagementController {
 
   @Put(':eventId/offers/:offerId')
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @UseGuards(EventOrgAccessGuard)
   @ApiOperation({ summary: 'Update offer price or name' })
   async updateOffer(
     @Param('eventId') eventId: string,
@@ -132,6 +134,7 @@ export class EventManagementController {
 
   @Put(':eventId/pricing')
   @Roles('PROMOTER', 'ADMIN')
+  @UseGuards(EventOrgAccessGuard)
   @ApiOperation({ summary: 'Configure pricing rules' })
   async setPricingRules(
     @Param('eventId') eventId: string,
@@ -152,6 +155,7 @@ export class EventManagementController {
 
   @Put(':eventId/channels')
   @Roles('PROMOTER', 'ADMIN')
+  @UseGuards(EventOrgAccessGuard)
   @ApiOperation({ summary: 'Allocate inventory across channels' })
   async allocateChannels(
     @Param('eventId') eventId: string,
@@ -170,6 +174,7 @@ export class EventManagementController {
 
   @Post(':eventId/campaigns')
   @Roles('PROMOTER', 'ADMIN')
+  @UseGuards(EventOrgAccessGuard)
   @ApiOperation({ summary: 'Create campaign (presale, early bird, VIP)' })
   async createCampaign(
     @Param('eventId') eventId: string,
@@ -348,8 +353,11 @@ export class EventManagementController {
   @Put('bulk/pricing')
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Bulk update pricing for multiple events' })
-  async bulkUpdatePricing(@Body() data: { eventIds: string[]; priceMultiplier: number }) {
-    return await this.eventService.bulkUpdatePricing(data.eventIds, data.priceMultiplier);
+  async bulkUpdatePricing(
+    @CurrentUser('organizationId') orgId: string,
+    @Body() data: { eventIds: string[]; priceMultiplier: number }
+  ) {
+    return await this.eventService.bulkUpdatePricing(data.eventIds, data.priceMultiplier, orgId);
   }
 
   // ==================== ADVANCED SEARCH ====================

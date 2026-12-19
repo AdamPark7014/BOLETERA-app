@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -55,13 +56,38 @@ export class OrganizationService {
       feesInclusive: boolean;
       resaleCommission: number;
     }>,
-    actorId?: string
+    actorId?: string,
+    actorRole?: string
   ) {
-    this.assertRate('commissionRate', data.commissionRate);
-    this.assertRate('resaleCommission', data.resaleCommission);
+    // Auditoría 19-12-2026: el cuerpo iba crudo a `organization.update`. Un ADMIN se
+    // aprobaba el KYC, cambiaba la cuenta bancaria, el slug o `settings` (PIN de gerente,
+    // cargos). Solo pasan los campos de la ficha; las comisiones, solo SUPER_ADMIN.
+    const raw = (data ?? {}) as Record<string, unknown>;
+    const allowed: Record<string, unknown> = {};
+    for (const key of ['name', 'description', 'website', 'email', 'phone'] as const) {
+      if (raw[key] === undefined) continue;
+      if (raw[key] !== null && typeof raw[key] !== 'string') {
+        throw new BadRequestException(`${key} debe ser texto`);
+      }
+      allowed[key] =
+        typeof raw[key] === 'string' ? (raw[key] as string).trim().slice(0, 500) : null;
+    }
+    for (const key of ['allowResale', 'feesInclusive'] as const) {
+      if (raw[key] === undefined) continue;
+      if (typeof raw[key] !== 'boolean') throw new BadRequestException(`${key} debe ser sí o no`);
+      allowed[key] = raw[key];
+    }
+    for (const key of ['commissionRate', 'resaleCommission'] as const) {
+      if (raw[key] === undefined) continue;
+      if (actorRole !== 'SUPER_ADMIN') {
+        throw new ForbiddenException('Las comisiones las fija Black Ticket.');
+      }
+      this.assertRate(key, raw[key] as number);
+      allowed[key] = raw[key];
+    }
     const org = await this.prisma.organization.update({
       where: { id: orgId },
-      data,
+      data: allowed,
     });
     await this.audit.log({
       action: 'ORG_UPDATED',
@@ -69,7 +95,7 @@ export class OrganizationService {
       entityId: orgId,
       organizationId: orgId,
       userId: actorId,
-      metadata: data as Record<string, unknown>,
+      metadata: allowed,
     });
     return org;
   }

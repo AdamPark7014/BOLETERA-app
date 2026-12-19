@@ -8,6 +8,11 @@ describe('TaquillaPosService · cambio en efectivo', () => {
   function build(totalAmount: number) {
     const prisma = {
       posTerminal: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
+      posCashierSession: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'ses', terminalId: 'term', cashierId: 'c1', status: 'ACTIVE' }),
+      },
       event: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
       seatHold: { findMany: jest.fn() },
       order: { update: jest.fn().mockResolvedValue({}) },

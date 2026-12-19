@@ -616,10 +616,21 @@ export class EventManagementService {
     return { month, year, calendar, totalEvents: total };
   }
 
-  async bulkUpdatePricing(eventIds: string[], priceMultiplier: number) {
+  async bulkUpdatePricing(eventIds: string[], priceMultiplier: number, orgId?: string) {
+    // Auditoría 19-12-2026: sin organización, un ADMIN repreciaba eventos de otros.
+    if (!orgId) throw new BadRequestException('Falta la organización');
+    if (!Array.isArray(eventIds) || eventIds.length > 200) {
+      throw new BadRequestException('Manda de 1 a 200 eventos');
+    }
+    if (!Number.isFinite(priceMultiplier) || priceMultiplier <= 0 || priceMultiplier > 10) {
+      throw new BadRequestException('El multiplicador va de 0 a 10');
+    }
+    let updated = 0;
     for (const id of eventIds) {
-      const event = await this.prisma.event.findUnique({ where: { id } });
+      if (typeof id !== 'string') continue;
+      const event = await this.prisma.event.findFirst({ where: { id, organizationId: orgId } });
       if (!event) continue;
+      updated += 1;
       const base = Number(event.minPrice) * priceMultiplier;
       await this.prisma.event.update({
         where: { id },
@@ -633,7 +644,7 @@ export class EventManagementService {
         },
       });
     }
-    return { updated: eventIds.length };
+    return { updated };
   }
 
   async searchEvents(
