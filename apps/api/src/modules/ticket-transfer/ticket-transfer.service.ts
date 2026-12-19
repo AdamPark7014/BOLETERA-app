@@ -6,10 +6,37 @@ import {
 } from '@nestjs/common';
 import { TicketStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
+import { generateTicketCode } from '@boletera/crypto';
 import { deadlinesFromSettings } from '../notification/refund-policy';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
 import { NotificationService } from '../notification/notification.service';
+
+/**
+ * Titular actual del boleto: quien recibió la última transferencia aceptada o, si
+ * nunca se transfirió, el dueño de la orden. `null` si no hay ninguno.
+ */
+export async function currentHolderId(
+  prisma: {
+    ticketTransfer: {
+      findFirst: (args: {
+        where: { ticketId: string; status: 'ACCEPTED' };
+        orderBy: { acceptedAt: 'desc' };
+        select: { toUserId: true };
+      }) => Promise<{ toUserId: string | null } | null>;
+    };
+  },
+  ticketId: string,
+  orderUserId: string | null | undefined
+): Promise<string | null> {
+  const last = await prisma.ticketTransfer.findFirst({
+    where: { ticketId, status: 'ACCEPTED' },
+    orderBy: { acceptedAt: 'desc' },
+    select: { toUserId: true },
+  });
+  if (last) return last.toUserId ?? null;
+  return orderUserId ?? null;
+}
 
 @Injectable()
 export class TicketTransferService {
@@ -32,7 +59,15 @@ export class TicketTransferService {
     const ticket = await this.prisma.ticket.findUnique({
       where: { id: data.ticketId },
       include: {
-        event: { select: { id: true, title: true, transferAllowed: true, organizationId: true } },
+        event: {
+          select: {
+            id: true,
+            title: true,
+            transferAllowed: true,
+            nonTransferable: true,
+            organizationId: true,
+          },
+        },
         orderItem: { include: { order: { select: { userId: true } } } },
       },
     });
@@ -41,12 +76,22 @@ export class TicketTransferService {
     if (ticket.status !== TicketStatus.SOLD) {
       throw new BadRequestException('Solo se pueden transferir boletos activos');
     }
-    if (!ticket.event.transferAllowed) {
+    if (!ticket.event.transferAllowed || ticket.event.nonTransferable) {
       throw new BadRequestException('Este evento no permite transferencias');
     }
+    const toEmail = typeof data.toEmail === 'string' ? data.toEmail.trim().toLowerCase() : '';
+    if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(toEmail)) {
+      throw new BadRequestException('Correo de destino inválido');
+    }
+    if (data.message != null && (typeof data.message !== 'string' || data.message.length > 300)) {
+      throw new BadRequestException('El mensaje va en máximo 300 caracteres');
+    }
 
-    const ownerId = ticket.orderItem?.order?.userId;
-    if (ownerId && ownerId !== data.fromUserId) {
+    // Auditoría 19-12-2026: el dueño se leía de la orden original, así que quien ya
+    // había regalado el boleto lo podía volver a regalar o revender. El titular es
+    // quien recibió la última transferencia aceptada; sin dueño conocido, no se transfiere.
+    const ownerId = await currentHolderId(this.prisma, ticket.id, ticket.orderItem?.order?.userId);
+    if (!ownerId || ownerId !== data.fromUserId) {
       throw new UnauthorizedException('No eres el dueño de este boleto');
     }
 
@@ -82,7 +127,7 @@ export class TicketTransferService {
       data: {
         ticketId: data.ticketId,
         fromUserId: data.fromUserId,
-        toEmail: data.toEmail.toLowerCase(),
+        toEmail,
         transferCode: this.generateCode(),
         message: data.message,
         expiresAt,
@@ -91,7 +136,7 @@ export class TicketTransferService {
 
     const webUrl = process.env.WEB_URL || 'http://localhost:3000';
     await this.notifications.enqueueEmail({
-      to: data.toEmail,
+      to: toEmail,
       subject: `Te transfirieron un boleto — ${ticket.event.title}`,
       template: 'ticket-transfer',
       data: {
@@ -137,30 +182,60 @@ export class TicketTransferService {
       throw new UnauthorizedException('El email de tu cuenta no coincide con la transferencia');
     }
 
-    await this.prisma.$transaction([
-      this.prisma.ticketTransfer.update({
-        where: { id: transfer.id },
+    // Auditoría 19-12-2026: aceptar ponía el boleto en SOLD sin mirar su estado, así que
+    // revivía boletos ya usados, reembolsados o revendidos (entrada doble, boleto gratis).
+    // Ahora solo pasa si el boleto sigue SOLD, sigue siendo de quien lo ofreció y la
+    // transferencia sigue pendiente; todo o nada.
+    const fromHolder = await currentHolderId(
+      this.prisma,
+      transfer.ticketId,
+      (
+        await this.prisma.ticket.findUnique({
+          where: { id: transfer.ticketId },
+          select: { orderItem: { select: { order: { select: { userId: true } } } } },
+        })
+      )?.orderItem?.order?.userId
+    );
+    if (!fromHolder || fromHolder !== transfer.fromUserId) {
+      await this.prisma.ticketTransfer.updateMany({
+        where: { id: transfer.id, status: 'PENDING' },
+        data: { status: 'CANCELLED' },
+      });
+      throw new BadRequestException('Este boleto ya no es de quien te lo envió');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.ticketTransfer.updateMany({
+        where: { id: transfer.id, status: 'PENDING' },
         data: { status: 'ACCEPTED', acceptedAt: new Date(), toUserId },
-      }),
-      this.prisma.ticket.update({
-        where: { id: transfer.ticketId },
+      });
+      if (claimed.count !== 1) {
+        throw new BadRequestException('Esta transferencia ya fue procesada');
+      }
+      const moved = await tx.ticket.updateMany({
+        where: { id: transfer.ticketId, status: TicketStatus.SOLD },
         data: {
-          status: TicketStatus.SOLD,
           buyerEmail: user.email,
           buyerName: `${user.firstName} ${user.lastName}`,
           // Invalida la clave que el telefono de quien lo regalo ya tiene
           // descargada. Sin esto el QR sigue siendo valido para el, entran los
           // dos, y el segundo se queda fuera sin entender por que.
           keyEpoch: { increment: 1 },
+          // Y el código impreso: con el viejo, quien lo regaló entraba por ventanilla.
+          code: generateTicketCode(),
         },
-      }),
+      });
+      if (moved.count !== 1) {
+        throw new BadRequestException(
+          'Este boleto ya no se puede transferir (usado, reembolsado o en reventa)'
+        );
+      }
       // Cualquier otra oferta viva de ESTE boleto queda sin efecto: quien lo
       // recibio ya es el dueño y nadie mas debe poder reclamarlo.
-      this.prisma.ticketTransfer.updateMany({
+      await tx.ticketTransfer.updateMany({
         where: { ticketId: transfer.ticketId, status: 'PENDING', id: { not: transfer.id } },
         data: { status: 'CANCELLED' },
-      }),
-    ]);
+      });
+    });
 
     await this.audit.log({
       action: 'TICKET_TRANSFER_ACCEPTED',

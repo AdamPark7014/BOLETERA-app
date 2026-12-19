@@ -22,7 +22,11 @@ describe('AuthService.login', () => {
     };
     const update = jest.fn().mockResolvedValue(user);
     const prisma = {
-      user: { findUnique: jest.fn().mockResolvedValue(user), update },
+      user: {
+        findUnique: jest.fn().mockResolvedValue(user),
+        findFirst: jest.fn().mockResolvedValue(user),
+        update,
+      },
       organization: { findUnique: jest.fn().mockResolvedValue(null) },
     };
     const jwt = { sign: jest.fn().mockReturnValue('token') };

@@ -3,6 +3,8 @@ import { ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { OrgAccessGuard } from '../auth/org-access.guard';
+import { EventOrgAccessGuard } from '../auth/event-org-access.guard';
 import { WaitlistService } from './waitlist.service';
 
 @ApiTags('Waitlist')
@@ -27,28 +29,34 @@ export class WaitlistController {
   }
 
   @Get('event/:eventId')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  // Auditoría 19-12-2026: sin esto se leían colas (correo, teléfono, enlace de
+  // reclamo) y se mandaban correos en eventos de otra organización.
+  @UseGuards(JwtAuthGuard, RolesGuard, EventOrgAccessGuard)
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   listEvent(@Param('eventId') eventId: string, @Query('status') status?: string) {
     return this.waitlist.listByEvent(eventId, status);
   }
 
   @Get('organization/:orgId')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   listOrg(@Param('orgId') orgId: string) {
     return this.waitlist.listByOrganization(orgId);
   }
 
   @Get('event/:eventId/stats')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  // Auditoría 19-12-2026: sin esto se leían colas (correo, teléfono, enlace de
+  // reclamo) y se mandaban correos en eventos de otra organización.
+  @UseGuards(JwtAuthGuard, RolesGuard, EventOrgAccessGuard)
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   stats(@Param('eventId') eventId: string) {
     return this.waitlist.stats(eventId);
   }
 
   @Post('event/:eventId/notify')
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  // Auditoría 19-12-2026: sin esto se leían colas (correo, teléfono, enlace de
+  // reclamo) y se mandaban correos en eventos de otra organización.
+  @UseGuards(JwtAuthGuard, RolesGuard, EventOrgAccessGuard)
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
   notify(@Param('eventId') eventId: string, @Query('limit') limit?: string) {
     return this.waitlist.notifyBatch(eventId, limit ? parseInt(limit, 10) : 50);

@@ -18,6 +18,7 @@ import {
   maxPercentFromSettings,
 } from '../../common/resale-limits';
 import { WaitlistService } from '../waitlist/waitlist.service';
+import { currentHolderId } from '../ticket-transfer/ticket-transfer.service';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { resolveChargeRules } from '../../common/charges/compute-charges';
 import { resaleSellerFee } from '../../common/charges/resale-cap';
@@ -75,6 +76,17 @@ export class ResaleService {
     sellerEmail?: string;
     sellerName?: string;
   }) {
+    // Auditoría 19-12-2026: `ticketCode`/`ticketId` iban tal cual a Prisma; un objeto
+    // {"startsWith":…} servía de oráculo para adivinar códigos ajenos.
+    for (const key of ['ticketId', 'ticketCode'] as const) {
+      const v = data[key];
+      if (v !== undefined && (typeof v !== 'string' || v.length === 0 || v.length > 64)) {
+        throw new BadRequestException('Boleto inválido');
+      }
+    }
+    if (!Number.isFinite(Number(data.askingPrice)) || Number(data.askingPrice) <= 0) {
+      throw new BadRequestException('Precio inválido');
+    }
     const ticketInclude = {
       offer: true,
       orderItem: { select: { order: { select: { userId: true } } } },
@@ -95,21 +107,27 @@ export class ResaleService {
         });
 
     if (!ticket) throw new NotFoundException('Boleto no encontrado');
-    // Solo el dueño publica: antes bastaba conocer el código de un boleto ajeno.
-    const ownerId = ticket.orderItem?.order?.userId ?? null;
+    // Solo el titular actual publica: antes bastaba conocer el código de un boleto ajeno,
+    // y quien ya lo había regalado lo seguía revendiendo (el dueño salía de la orden).
+    const ownerId = await currentHolderId(this.prisma, ticket.id, ticket.orderItem?.order?.userId);
     const sameEmail =
+      !ownerId &&
       !!data.sellerEmail &&
       !!ticket.buyerEmail &&
       ticket.buyerEmail.trim().toLowerCase() === data.sellerEmail.trim().toLowerCase();
     if (ownerId !== data.sellerId && !sameEmail) {
       throw new ForbiddenException('Solo el dueño del boleto puede publicarlo en reventa');
     }
+    if (ticket.event.nonTransferable) {
+      throw new BadRequestException('Este boleto es nominal y no se puede revender');
+    }
 
     return this.createListingForTicket(ticket, {
       askingPrice: data.askingPrice,
       // La moneda del anuncio es la del boleto: con 'USD' por omisión los
       // anuncios de eventos en pesos quedaban en dólares.
-      currency: data.currency ?? ticket.offer.currency ?? 'MXN',
+      // Siempre la del boleto: con otra moneda el tope del 120 % se brincaba.
+      currency: ticket.offer.currency ?? 'MXN',
       sellerId: data.sellerId,
       sellerName: data.sellerName ?? 'Seller',
     });
@@ -191,10 +209,19 @@ export class ResaleService {
       },
     });
 
-    await this.prisma.ticket.update({
-      where: { id: ticket.id },
+    // Solo si el boleto sigue vendido y sin usar: si en medio entró, se reembolsó o se
+    // transfirió, el anuncio se retira y no se pone en venta.
+    const moved = await this.prisma.ticket.updateMany({
+      where: { id: ticket.id, status: 'SOLD' },
       data: { status: 'RESOLD', resalePrice: new Decimal(data.askingPrice) },
     });
+    if (moved.count !== 1) {
+      await this.prisma.resaleListing.update({
+        where: { id: listing.id },
+        data: { status: ResaleStatus.CANCELLED },
+      });
+      throw new ConflictException('El boleto cambió mientras lo publicabas. Revisa tus boletos.');
+    }
 
     this.logger.log(`Resale listing created: ${listing.id} for ticket ${ticket.id}`);
 
@@ -275,6 +302,14 @@ export class ResaleService {
     }
     if (offer.listing.status !== ResaleStatus.ACTIVE) {
       throw new ConflictException('El anuncio ya no está activo');
+    }
+    // Auditoría 19-12-2026: aceptar una oferta entregaba el boleto y creaba una orden
+    // COMPLETED sin cobrarle nada al comprador. Ninguna app lo usa; queda cerrado hasta
+    // que la oferta aceptada pase por el cobro de la compra de reventa.
+    if (process.env.RESALE_OFFERS_ENABLED !== '1') {
+      throw new ForbiddenException(
+        'Las ofertas todavía no se pueden aceptar. El comprador puede comprar al precio publicado.'
+      );
     }
 
     return await this.prisma.$transaction(async (tx) => {
@@ -407,17 +442,49 @@ export class ResaleService {
       where.ticket = { ...where.ticket, offerId: params.offerId };
     }
 
+    // Auditoría 19-12-2026: la lista es pública y devolvía el boleto entero (código que
+    // abre la puerta, correo y nombre del dueño), la metadata del evento y los correos de
+    // quienes ofertaron. Ahora solo lo que un comprador necesita ver.
+    const take = Math.min(Math.max(Number(params.limit) || 50, 1), 100);
+    const skip = Math.min(Math.max(Number(params.offset) || 0, 0), 10_000);
     const listings = await this.prisma.resaleListing.findMany({
       where,
-      include: {
+      select: {
+        id: true,
+        askingPrice: true,
+        currency: true,
+        fee: true,
+        status: true,
+        listedAt: true,
+        sellerName: true,
         ticket: {
-          include: { offer: true, event: true },
+          select: {
+            id: true,
+            section: true,
+            row: true,
+            seatNumber: true,
+            eventId: true,
+            offerId: true,
+            offer: {
+              select: { id: true, name: true, zone: true, basePrice: true, currency: true },
+            },
+            event: {
+              select: {
+                id: true,
+                title: true,
+                slug: true,
+                startsAt: true,
+                image: true,
+                venue: { select: { name: true, city: true } },
+              },
+            },
+          },
         },
-        offers: { where: { status: ResaleOfferStatus.PENDING } },
+        _count: { select: { offers: { where: { status: ResaleOfferStatus.PENDING } } } },
       },
       orderBy: { listedAt: 'desc' },
-      take: params.limit ?? 50,
-      skip: params.offset ?? 0,
+      take,
+      skip,
     });
 
     return listings.map((listing) => ({
@@ -430,7 +497,7 @@ export class ResaleService {
           100
         ).toFixed(1),
       },
-      pendingOffers: listing.offers.length,
+      pendingOffers: listing._count.offers,
     }));
   }
 

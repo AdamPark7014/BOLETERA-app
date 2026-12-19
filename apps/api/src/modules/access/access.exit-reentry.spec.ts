@@ -20,7 +20,7 @@ describe('AccessService · salida, reingreso y puerta', () => {
       row: 'A',
       seatNumber: '2',
       buyerName: 'Ana Ruiz',
-      event: { title: 'Ballet', metadata: opts.metadata ?? {} },
+      event: { title: 'Ballet', metadata: opts.metadata ?? {}, organizationId: 'org-a' },
       offer: { name: 'General', zone: 'General' },
     };
     const prisma = {

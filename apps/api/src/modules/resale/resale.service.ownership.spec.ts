@@ -36,6 +36,7 @@ describe('ResaleService · dueño del boleto y del anuncio', () => {
         findUnique: jest.fn().mockResolvedValue(ticket),
         findFirst: jest.fn().mockResolvedValue(ticket),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       resaleListing: {
         create: jest.fn().mockResolvedValue({ id: 'l1' }),
@@ -81,9 +82,23 @@ describe('ResaleService · dueño del boleto y del anuncio', () => {
     expect(prisma.resaleListing.create).not.toHaveBeenCalled();
   });
 
-  it('la dueña publica (por cuenta o por correo sin importar mayúsculas)', async () => {
+  it('la dueña publica por su cuenta; por correo solo si la compra fue de invitada', async () => {
     const { service, prisma } = build();
     await service.createListing({ ticketId: 't1', askingPrice: 500, sellerId: 'u-duena' });
+    // La orden tiene dueña: otra cuenta con el mismo correo (en otras mayúsculas) no publica.
+    await expect(
+      service.createListing({
+        ticketId: 't1',
+        askingPrice: 500,
+        sellerId: 'u-invitada',
+        sellerEmail: 'duena@ejemplo.mx',
+      })
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    // Compra de invitada (sin cuenta en la orden): publica quien tenga ese correo.
+    prisma.ticket.findUnique.mockResolvedValueOnce({
+      ...ticket,
+      orderItem: { order: { userId: null } },
+    });
     await service.createListing({
       ticketId: 't1',
       askingPrice: 500,
@@ -93,15 +108,43 @@ describe('ResaleService · dueño del boleto y del anuncio', () => {
     expect(prisma.resaleListing.create).toHaveBeenCalledTimes(2);
   });
 
-  it('solo el vendedor acepta; al aceptar el QR anterior deja de valer', async () => {
+  it('quien ya regaló el boleto no lo puede revender', async () => {
+    const { service, prisma } = build();
+    prisma.ticketTransfer.findFirst.mockResolvedValueOnce({ toUserId: 'u-nuevo' });
+    await expect(
+      service.createListing({ ticketId: 't1', askingPrice: 500, sellerId: 'u-duena' })
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('código como objeto de Prisma: 400', async () => {
+    const { service, prisma } = build();
+    await expect(
+      service.createListing({
+        ticketCode: { startsWith: 'BLT-' } as never,
+        askingPrice: 500,
+        sellerId: 'u-otro',
+      })
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.ticket.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('si el boleto cambió al publicar, el anuncio se retira', async () => {
+    const { service, prisma } = build();
+    prisma.ticket.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      service.createListing({ ticketId: 't1', askingPrice: 500, sellerId: 'u-duena' })
+    ).rejects.toThrow(/cambió/);
+    expect(prisma.resaleListing.update).toHaveBeenCalledWith({
+      where: { id: 'l1' },
+      data: { status: ResaleStatus.CANCELLED },
+    });
+  });
+
+  it('solo el vendedor acepta; aceptar sin cobro está cerrado', async () => {
     const { service, ticketUpdate } = build();
     await expect(service.acceptOffer('of1', 'u-otro')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.acceptOffer('of1', 'u-duena')).rejects.toBeInstanceOf(ForbiddenException);
     expect(ticketUpdate).not.toHaveBeenCalled();
-
-    await service.acceptOffer('of1', 'u-duena');
-    const data = ticketUpdate.mock.calls[0][0].data;
-    expect(data.keyEpoch).toEqual({ increment: 1 });
-    expect(typeof data.code).toBe('string');
   });
 
   it('solo el vendedor rechaza o cancela, y nadie oferta por lo suyo', async () => {

@@ -25,7 +25,7 @@ describe('AccessService · boleto de otra función y otra organización', () => 
           seatNumber: '2',
           status: 'SOLD',
           buyerName: 'Ana',
-          event: { title: 'Ballet', metadata: {} },
+          event: { title: 'Ballet', metadata: {}, organizationId: 'org-a' },
           offer: { name: 'General', zone: 'General' },
         }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -105,5 +105,21 @@ describe('AccessService · boleto de otra función y otra organización', () => 
     const { service } = build({ ticketEventId: 'ev-otro' });
     const res = await service.scanTicket({ ...base });
     expect(res.success).toBe(true);
+  });
+
+  it('sin eventId, un boleto de otra organización no se encuentra ni se quema', async () => {
+    const { service, prisma } = build();
+    await expect(service.scanTicket({ ...base, scannerOrganizationId: 'org-b' })).rejects.toThrow(
+      'Ticket not found'
+    );
+    expect(prisma.ticket.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('ticketCode como objeto de Prisma: 400 sin consultar', async () => {
+    const { service, prisma } = build();
+    await expect(
+      service.scanTicket({ ...base, ticketCode: { startsWith: 'BLT-' } as never })
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.ticket.findFirst).not.toHaveBeenCalled();
   });
 });

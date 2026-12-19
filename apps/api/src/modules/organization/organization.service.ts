@@ -142,13 +142,19 @@ export class OrganizationService {
     }
     // Un PROMOTER no da de alta a un ADMIN: mismo tope que las invitaciones.
     assertCanGrant(actor, data.role);
-    const exists = await this.prisma.user.findUnique({ where: { email: data.email } });
+    const email = String(data.email ?? '')
+      .trim()
+      .toLowerCase();
+    const exists = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      select: { id: true },
+    });
     if (exists) throw new ConflictException('Email already registered');
 
     const hash = await bcrypt.hash(data.password, 10);
     const user = await this.prisma.user.create({
       data: {
-        email: data.email,
+        email,
         password: hash,
         firstName: data.firstName,
         lastName: data.lastName,

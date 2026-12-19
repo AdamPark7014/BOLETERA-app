@@ -38,6 +38,7 @@ export type Requester = {
   sub: string;
   email?: string;
   role?: string;
+  organizationId?: string | null;
 };
 
 /**
@@ -114,6 +115,20 @@ export class AccessService {
     /** ENTRY (omisión) o EXIT para registrar una salida. */
     mode?: 'ENTRY' | 'EXIT';
   }) {
+    // Auditoría 19-12-2026: `ticketCode` llegaba tal cual a Prisma; un objeto como
+    // {"startsWith":"BLT-"} sacaba boletos ajenos. Solo texto corto.
+    if (
+      params.ticketCode !== undefined &&
+      (typeof params.ticketCode !== 'string' || params.ticketCode.length > 64)
+    ) {
+      throw new BadRequestException('ticketCode inválido');
+    }
+    if (
+      params.qrPayload !== undefined &&
+      (typeof params.qrPayload !== 'string' || params.qrPayload.length > 2048)
+    ) {
+      throw new BadRequestException('qrPayload inválido');
+    }
     if (params.eventId) {
       await this.assertGateEvent(params.eventId, params.scannerOrganizationId, params.scannerRole);
     }
@@ -171,7 +186,7 @@ export class AccessService {
     const ticket = await this.prisma.ticket.findFirst({
       where: ticketId ? { id: ticketId } : { code: params.ticketCode },
       include: {
-        event: { select: { title: true, metadata: true } },
+        event: { select: { title: true, metadata: true, organizationId: true } },
         offer: { select: { name: true, zone: true } },
         orderItem: { select: { buyerTypeName: true, buyerTypeDoorNote: true } },
       },
@@ -179,6 +194,16 @@ export class AccessService {
 
     if (!ticket) {
       await this.recordScan(ticketId ?? '', context, false, 'Ticket not found', scannedAt);
+      throw new NotFoundException('Ticket not found');
+    }
+
+    // Auditoría 19-12-2026: sin `eventId` cualquier escáner de cualquier organización
+    // quemaba boletos de otra. La puerta solo ve boletos de su propia organización.
+    if (
+      params.scannerRole !== 'SUPER_ADMIN' &&
+      ticket.event.organizationId !== params.scannerOrganizationId
+    ) {
+      await this.recordScan(ticket.id, context, false, 'Other organization', scannedAt);
       throw new NotFoundException('Ticket not found');
     }
 
@@ -418,6 +443,7 @@ export class AccessService {
         orderItem: {
           select: { order: { select: { userId: true, buyerEmail: true } } },
         },
+        event: { select: { organizationId: true } },
       },
     });
     if (!ticket) throw new NotFoundException('Ticket not found');
@@ -433,6 +459,13 @@ export class AccessService {
       if (!QR_REISSUE_ROLES.has(requester.role ?? '')) {
         // Mismo mensaje que un boleto inexistente daría pistas de enumeración;
         // aquí el boleto sí existe, así que se responde 403 sin más detalle.
+        throw new ForbiddenException('You are not the holder of this ticket');
+      }
+      // Auditoría 19-12-2026: la reimpresión de ventanilla no cotejaba organización.
+      if (
+        requester.role !== 'SUPER_ADMIN' &&
+        ticket.event?.organizationId !== requester.organizationId
+      ) {
         throw new ForbiddenException('You are not the holder of this ticket');
       }
 
@@ -452,7 +485,13 @@ export class AccessService {
     }
 
     return {
-      payload: buildQrPayload(ticket.id, ticket.eventId, requireTicketQrSecret()),
+      // Con la época del boleto: sin ella, el QR de un boleto transferido nunca validaba.
+      payload: buildQrPayload(
+        ticket.id,
+        ticket.eventId,
+        requireTicketQrSecret(),
+        ticket.keyEpoch ?? 0
+      ),
       reissuedByStaff: !isOwner,
     };
   }
@@ -601,6 +640,8 @@ export class AccessService {
   async syncOfflineScans(params: {
     scannedBy: string;
     channel: string;
+    scannerOrganizationId?: string | null;
+    scannerRole?: string;
     scans: { ticketId: string; scannedAt?: string | Date; zoneId?: string; mode?: string }[];
   }) {
     const scans = params.scans;
@@ -670,6 +711,8 @@ export class AccessService {
           channel: params.channel,
           scannedAt,
           mode,
+          scannerOrganizationId: params.scannerOrganizationId ?? null,
+          scannerRole: params.scannerRole,
         });
         accepted.push({ ticketId, scannedAt: scannedAt.toISOString() });
       } catch (err) {

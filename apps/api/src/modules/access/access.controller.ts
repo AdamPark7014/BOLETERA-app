@@ -173,6 +173,8 @@ export class AccessController {
       scannedBy: req.user.sub,
       channel: body.channel ?? 'TAQUILLA',
       scans: body.scans,
+      scannerOrganizationId: req.user.organizationId ?? null,
+      scannerRole: req.user.role,
     });
   }
 }

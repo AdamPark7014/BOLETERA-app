@@ -272,11 +272,18 @@ export class OrdersService {
       if (!linked) userId = undefined;
     }
     if (!userId) {
-      let user = await this.prisma.user.findUnique({ where: { email: dto.buyerEmail } });
+      // Sin distinguir mayúsculas: si no, «Victima@x.com» creaba una segunda cuenta.
+      const guestEmail = String(dto.buyerEmail ?? '')
+        .trim()
+        .toLowerCase();
+      let user = await this.prisma.user.findFirst({
+        where: { email: { equals: guestEmail, mode: 'insensitive' } },
+        orderBy: { createdAt: 'asc' },
+      });
       if (!user) {
         user = await this.prisma.user.create({
           data: {
-            email: dto.buyerEmail,
+            email: guestEmail,
             firstName: buyerName.split(' ')[0] ?? 'Guest',
             lastName: buyerName.split(' ').slice(1).join(' ') || 'Buyer',
           },

@@ -72,6 +72,8 @@ export class WaitlistService {
         eventId,
         ...(status ? { status: status as 'PENDING' | 'NOTIFIED' | 'CONVERTED' } : {}),
       },
+      // Sin `claimToken`: con él cualquiera del staff quemaba el turno de otra persona.
+      omit: { claimToken: true },
       orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
     });
   }
@@ -82,6 +84,7 @@ export class WaitlistService {
       include: {
         event: { select: { id: true, title: true, slug: true, startsAt: true } },
       },
+      omit: { claimToken: true },
       orderBy: { createdAt: 'desc' },
       take: 200,
     });

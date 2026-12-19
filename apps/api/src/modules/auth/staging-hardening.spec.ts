@@ -22,6 +22,12 @@ describe('olvidé mi contraseña en el servidor', () => {
           password: 'hash',
           firstName: 'A',
         })),
+        findFirst: jest.fn(async () => ({
+          id: 'admin',
+          email: 'admin@x.mx',
+          password: 'hash',
+          firstName: 'A',
+        })),
         update: jest.fn(async () => ({})),
       },
     };

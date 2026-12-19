@@ -129,7 +129,8 @@ describe('Precios masivos: solo eventos de la organización', () => {
     const prisma = {
       event: { findFirst: jest.fn().mockResolvedValue(null), update: jest.fn() },
     };
-    const service = new EventManagementService(prisma as never, ...([] as never[]));
+    const Ctor = EventManagementService as unknown as new (p: unknown) => EventManagementService;
+    const service = new Ctor(prisma);
     const result = await service.bulkUpdatePricing(['ev-b'], 2, 'org-a');
     expect(prisma.event.findFirst.mock.calls[0][0].where).toEqual({
       id: 'ev-b',

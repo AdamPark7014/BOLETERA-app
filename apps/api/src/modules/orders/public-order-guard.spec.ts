@@ -43,6 +43,7 @@ function makeService(opts: { centumAccount?: object | null } = {}) {
       findUnique: jest.fn(async ({ where }: { where: { id?: string; email?: string } }) =>
         where.id ? (users[where.id] ?? null) : { id: 'buyer', email: where.email }
       ),
+      findFirst: jest.fn(async () => ({ id: 'buyer', email: 'buyer@x.mx' })),
       create: jest.fn(),
     },
     promotion: { findUnique: jest.fn(async () => null) },

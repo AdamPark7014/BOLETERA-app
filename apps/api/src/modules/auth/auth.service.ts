@@ -35,7 +35,12 @@ export function validateRegistration(data: {
   phone?: string;
   acceptTerms?: boolean;
 }) {
-  const email = String(data.email ?? '').trim();
+  // Auditoría 19-12-2026: el correo se guardaba con sus mayúsculas y el índice único
+  // distingue mayúsculas; «Victima@x.com» abría una cuenta nueva que heredaba boletos,
+  // transferencias y reventas de «victima@x.com» (todo lo demás compara en minúsculas).
+  const email = String(data.email ?? '')
+    .trim()
+    .toLowerCase();
   const firstName = String(data.firstName ?? '').trim();
   const lastName = String(data.lastName ?? '').trim();
   const password = String(data.password ?? '');
@@ -76,7 +81,10 @@ export class AuthService {
   ) {}
 
   async validateUser(email: string, password: string) {
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: String(email ?? '').trim(), mode: 'insensitive' } },
+      orderBy: { createdAt: 'asc' },
+    });
     if (!user?.password || !user.active) throw new UnauthorizedException('Invalid credentials');
     const ok = await bcrypt.compare(password, user.password);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
@@ -149,7 +157,10 @@ export class AuthService {
     acceptTerms?: boolean;
   }) {
     const input = validateRegistration(data);
-    const exists = await this.prisma.user.findUnique({ where: { email: input.email } });
+    const exists = await this.prisma.user.findFirst({
+      where: { email: { equals: input.email, mode: 'insensitive' } },
+      select: { id: true },
+    });
     if (exists) throw new ConflictException('Ese correo ya tiene cuenta. Entra con tu contraseña.');
     const hash = await bcrypt.hash(input.password, 10);
     await this.prisma.user.create({
@@ -265,7 +276,10 @@ export class AuthService {
         ? await this.exchangeGoogle(code, redirectUri)
         : await this.exchangeMicrosoft(code, redirectUri);
 
-    let user = await this.prisma.user.findUnique({ where: { email: profile.email } });
+    let user = await this.prisma.user.findFirst({
+      where: { email: { equals: profile.email.trim(), mode: 'insensitive' } },
+      orderBy: { createdAt: 'asc' },
+    });
     if (!user) {
       user = await this.prisma.user.create({
         data: {
@@ -398,7 +412,10 @@ export class AuthService {
   }
 
   async forgotPassword(email: string) {
-    const user = await this.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: String(email ?? '').trim(), mode: 'insensitive' } },
+      orderBy: { createdAt: 'asc' },
+    });
     // Always return ok to avoid email enumeration
     if (!user?.password) {
       return { ok: true, message: 'Si el correo existe, enviamos instrucciones.' };
@@ -440,7 +457,7 @@ export class AuthService {
     const hash = createHash('sha256').update(token).digest('hex');
     const user = await this.prisma.user.findFirst({
       where: {
-        email: email.toLowerCase(),
+        email: { equals: String(email ?? '').trim(), mode: 'insensitive' },
         passwordResetToken: hash,
         passwordResetAt: { gt: new Date() },
       },
