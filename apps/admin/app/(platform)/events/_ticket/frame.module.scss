@@ -3517,3 +3517,11 @@ button.kpi:focus-visible {
     min-height: 44px;
   }
 }
+
+/* Monitores 2K y ultrawide (capataz 19-12): el panel se ve 20 % más grande, como en una laptop, en vez de
+   llenar la primera pantalla con 20 renglones de letra chica. */
+@media (min-width: 2200px) {
+  .root.root {
+    zoom: 1.2;
+  }
+}
