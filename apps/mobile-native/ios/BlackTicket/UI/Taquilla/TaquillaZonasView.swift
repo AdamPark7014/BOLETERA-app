@@ -14,6 +14,9 @@ struct TaquillaZonasView: View {
     /// La última cotización sumó cargos o IVA al precio de lista (TQ5-01). En taquilla casi nunca: sin ese dato las
     /// tarjetas dicen el precio y nada más, para no prometer un cargo que no se cobra.
     var conCargosAparte: Bool = false
+    /// Mostrador de iPad (TQ3-12): tarjetas más altas y letra más grande, para que la pantalla no quede medio vacía y se
+    /// lea de pie. Con `false` es el tamaño de siempre.
+    var grande: Bool = false
     let elegir: (String) -> Void
 
     @State private var consulta = ""
@@ -69,24 +72,25 @@ struct TaquillaZonasView: View {
             disposicion {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(oferta.nombre)
-                        .font(Tipografia.texto(21, .bold))
+                        .font(Tipografia.texto(grande ? 26 : 21, .bold))
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
+                    // TQ5-11: «Quedan 36» y «Agotado» a 20 pt (antes 16: se leían apenas de pie).
                     if oferta.agotada {
                         Text("Agotado")
-                            .font(Tipografia.texto(17, .semibold))
+                            .font(Tipografia.texto(19, .semibold))
                             .foregroundStyle(piel.peligro)
                     } else if let libres = oferta.libres {
                         Text("Quedan \(libres)")
-                            .font(Tipografia.texto(17))
+                            .font(Tipografia.texto(19))
                             .foregroundStyle(piel.tintaSuave)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(TaquillaTextos.precioDeZona(oferta.precio))
-                        .font(Tipografia.cifra(26))
+                        .font(Tipografia.cifra(grande ? 38 : 26))
                         .foregroundStyle(piel.tinta)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -106,7 +110,7 @@ struct TaquillaZonasView: View {
                 }
             }
             .taquillaSeleccion(piel, activo: activa)
-            .frame(minHeight: 64)
+            .frame(minHeight: grande ? 104 : 64)
             .opacity(oferta.agotada ? 0.5 : 1)
         }
         .buttonStyle(EstiloPresionado())
@@ -218,11 +222,11 @@ struct TaquillaZonasView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if nivel.agotado {
                     Text("Agotado")
-                        .font(Tipografia.texto(14, .semibold))
+                        .font(Tipografia.texto(17, .semibold))
                         .foregroundStyle(activo ? piel.sobreAcento : piel.peligro)
                 } else if let libres = nivel.libres {
                     Text("Quedan \(Formato.entero(libres))")
-                        .font(Tipografia.texto(14))
+                        .font(Tipografia.texto(17))
                         .foregroundStyle(activo ? piel.sobreAcento : piel.tintaSuave)
                 }
             }
@@ -273,12 +277,16 @@ struct TaquillaZonasView: View {
                     .minimumScaleFactor(0.8)
                 if oferta.agotada {
                     Text("Agotado")
-                        .font(Tipografia.texto(14, .semibold))
+                        .font(Tipografia.texto(17, .semibold))
                         .foregroundStyle(piel.peligro)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 } else {
                     Text(TaquillaTextos.precioDeZona(oferta.precio))
-                        .font(Tipografia.texto(14))
+                        .font(Tipografia.texto(17))
                         .foregroundStyle(piel.tintaSuave)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
             .padding(.horizontal, 8)

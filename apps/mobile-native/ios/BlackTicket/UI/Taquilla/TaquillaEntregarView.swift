@@ -10,6 +10,7 @@ import SwiftUI
 struct TaquillaEntregarView: View {
     @Environment(\.piel) private var piel
     @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let caja: TaquillaCaja
     let modelo: TaquillaEntregarModelo
     /// Título de la función que se está vendiendo; con él se ofrece el filtro «Solo esta función».
@@ -18,21 +19,53 @@ struct TaquillaEntregarView: View {
     /// Se tocó «Buscar» con menos de 2 letras: el campo lo dice (el botón no se apaga).
     @State private var faltaTexto = false
 
+    /// De pie (una columna con la barra «Buscar» abajo), teléfono acostado (dos paneles de 320 pt a la izquierda) y
+    /// mostrador de iPad (TQ3-12: a la izquierda el buscador, a la derecha la lista de órdenes).
+    private enum Acomodo {
+        case columna
+        case telefonoApaisado
+        case mostrador
+    }
+
+    private func acomodo(ancho: CGFloat) -> Acomodo {
+        if claseVertical == .compact { return .telefonoApaisado }
+        let grande: Bool = Adaptable.esLetraGrande(tamanoLetra)
+        if TaquillaMostrador.dosPaneles(ancho: ancho, letraGrande: grande) { return .mostrador }
+        return .columna
+    }
+
     var body: some View {
         NavigationStack {
-            Group {
-                if claseVertical == .compact { apaisado } else { enColumna }
+            GeometryReader { (geo: GeometryProxy) in
+                let modo: Acomodo = acomodo(ancho: geo.size.width)
+                cuerpo(modo, ancho: geo.size.width)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        // Con dos paneles el botón va en el panel del buscador: una barra de ancho completo se comía
+                        // el cuarto del alto (teléfono acostado) o quedaba lejos de la mano (iPad).
+                        if modo == .columna { barraBuscar }
+                    }
             }
             .background(piel.fondo.ignoresSafeArea())
             // TQ3-07: lo que se desplaza no pasa por debajo del reloj sin un fondo que lo tape.
             .scrimBarraEstado()
             .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                // Acostado el botón va en el panel del buscador: una barra de ancho completo se comía el cuarto del alto.
-                if claseVertical != .compact { barraBuscar }
-            }
         }
         .sheet(isPresented: confirmando) { hojaEntrega }
+    }
+
+    @ViewBuilder
+    private func cuerpo(_ modo: Acomodo, ancho: CGFloat) -> some View {
+        switch modo {
+        case .columna:
+            enColumna
+        case .telefonoApaisado:
+            dosPaneles(anchoBusqueda: 320, resultadosMax: CGFloat.infinity)
+        case .mostrador:
+            dosPaneles(
+                anchoBusqueda: TaquillaMostrador.anchoPanelDeBusqueda(ancho: ancho),
+                resultadosMax: MedidasEquipo.perfilMax
+            )
+        }
     }
 
     /// De pie y en iPad: una sola columna que se desplaza (cabecera, buscador y resultados).
@@ -54,9 +87,11 @@ struct TaquillaEntregarView: View {
         .refreshable { await modelo.actualizar() }
     }
 
-    /// Teléfono acostado: a la izquierda la cabecera, el buscador y «Buscar»; a la derecha los resultados, que antes
-    /// quedaban debajo del pliegue y tapados por la barra (en una pantalla de 390 pt de alto no se veía ni una orden).
-    private var apaisado: some View {
+    /// Dos paneles: a la izquierda la cabecera, el buscador y «Buscar»; a la derecha los resultados. En el teléfono
+    /// acostado antes quedaban debajo del pliegue y tapados por la barra (en una pantalla de 390 pt de alto no se veía ni
+    /// una orden); en el iPad la columna única dejaba la mitad de la pantalla vacía (TQ3-12).
+    /// `resultadosMax`: lo que mide como máximo la lista (en el iPad no pasa de 640 pt: una orden no es una tabla).
+    private func dosPaneles(anchoBusqueda: CGFloat, resultadosMax: CGFloat) -> some View {
         HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(spacing: 14) {
@@ -71,10 +106,13 @@ struct TaquillaEntregarView: View {
                 .padding(Esp.margen)
             }
             .scrollDismissesKeyboard(.interactively)
-            .frame(width: 320)
+            .frame(width: anchoBusqueda)
             Rectangle().fill(piel.borde).frame(width: 1)
             ScrollView {
-                resultados.padding(Esp.margen)
+                resultados
+                    .padding(Esp.margen)
+                    .frame(maxWidth: resultadosMax, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await modelo.actualizar() }
@@ -238,26 +276,33 @@ struct TaquillaEntregarView: View {
         .accessibilityIdentifier(TaquillaIds.entregarResultados)
     }
 
-    /// «Solo X · Ver todas»: por omisión se ven las órdenes de la función que se está vendiendo.
+    /// El filtro de función (TQ5-07): arriba dice CUÁL está puesto («Mostrando solo: Función de hoy» o «Mostrando todas las
+    /// funciones») y abajo, aparte y con borde, el botón que lo cambia («Ver todas» / «Solo esta»). Antes la etiqueta de
+    /// estado y la acción iban pegadas y no se sabía si el filtro ya estaba puesto. Por omisión se ven las órdenes de la
+    /// función que se está vendiendo.
     @ViewBuilder
     private var filtroDeFuncion: some View {
         if let titulo = funcionDelFiltro {
-            HStack(spacing: 10) {
-                Image(systemName: modelo.soloFuncion ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(piel.acento)
-                    .accessibilityHidden(true)
-                Text(modelo.soloFuncion ? "Solo \(titulo)" : "Todas las funciones")
-                    .font(Tipografia.texto(17, .semibold))
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button(modelo.soloFuncion ? "Ver todas" : "Solo esta") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: modelo.soloFuncion ? "line.3.horizontal.decrease.circle.fill" : "list.bullet.circle.fill")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(piel.acento)
+                        .accessibilityHidden(true)
+                    Text(TaquillaTextos.estadoDelFiltro(soloFuncion: modelo.soloFuncion, titulo: titulo))
+                        .font(Tipografia.texto(17, .semibold))
+                        .foregroundStyle(piel.tinta)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .accessibilityElement(children: .combine)
+                BotonSecundario(
+                    titulo: TaquillaTextos.accionDelFiltro(soloFuncion: modelo.soloFuncion),
+                    alto: Alto.toque,
+                    tamano: 17
+                ) {
                     modelo.soloFuncion.toggle()
                 }
-                .font(Tipografia.texto(17, .bold))
-                .foregroundStyle(piel.acento)
-                .frame(minHeight: 44)
                 .accessibilityIdentifier(TaquillaIds.entregarFiltro)
             }
             .tarjeta(piel, relleno: 12)
@@ -273,9 +318,11 @@ struct TaquillaEntregarView: View {
                     .fixedSize(horizontal: false, vertical: true)
             } valor: {
                 if !orden.folio.isEmpty {
-                    Text(orden.folio)
+                    // TQ5-08: monoespaciado, sin guion bajo y en bloques de 4 (se lee en voz alta).
+                    Text(TaquillaFolio.legible(orden.folio))
                         .font(Tipografia.codigo(17))
                         .foregroundStyle(piel.tintaSuave)
+                        .accessibilityLabel("Folio " + TaquillaFolio.paraVoz(orden.folio))
                 }
             }
             if !orden.funcion.isEmpty {
@@ -302,9 +349,11 @@ struct TaquillaEntregarView: View {
                 BannerAviso(texto: texto, tipo: .exito, tamano: 17)
                     .accessibilityIdentifier(TaquillaIds.entregarHecho)
             } else {
+                // TQ3-08: en un iPad el botón no se estira por toda la tarjeta (queda a la izquierda, junto al comprador).
                 BotonPrincipal(titulo: "Entregar boletos", icono: "shippingbox.fill", alto: 64, tamano: 19) {
                     modelo.pedirEntrega(orden)
                 }
+                .frame(maxWidth: TaquillaMostrador.anchoBoton, alignment: .leading)
                 .accessibilityIdentifier(TaquillaIds.botonEntregar(orden.id))
             }
         }
@@ -360,8 +409,21 @@ struct TaquillaEntregarView: View {
 @MainActor
 struct TaquillaEntregaHoja: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    @Environment(\.horizontalSizeClass) private var claseHorizontal
     let modelo: TaquillaEntregarModelo
     let orden: TaquillaOrden
+
+    /// TQ4-10: con letra grande o en un iPad la hoja va a pantalla casi completa; en media hoja la tarjeta del folio
+    /// quedaba tapada por el botón «Entregar». Un teléfono con letra normal puede quedarse en media hoja.
+    private var detentes: Set<PresentationDetent> {
+        let grande: Bool = TaquillaMostrador.hojaDeEntregaGrande(
+            letraGrande: Adaptable.esLetraGrande(tamanoLetra),
+            anchoRegular: claseHorizontal == .regular
+        )
+        if grande { return [.large] }
+        return [.medium, .large]
+    }
 
     var body: some View {
         ScrollView {
@@ -383,9 +445,12 @@ struct TaquillaEntregaHoja: View {
                         .font(Tipografia.cifra(40))
                         .foregroundStyle(piel.acento)
                     if !orden.folio.isEmpty {
-                        Text("Folio \(orden.folio)")
+                        // TQ5-08: «Folio» y el código en bloques de 4, monoespaciado y sin guion bajo.
+                        Text("Folio " + TaquillaFolio.legible(orden.folio))
                             .font(Tipografia.codigo(19))
                             .foregroundStyle(piel.tintaSuave)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel("Folio " + TaquillaFolio.paraVoz(orden.folio))
                     }
                 }
                 .tarjeta(piel)
@@ -410,15 +475,18 @@ struct TaquillaEntregaHoja: View {
                 ) {
                     Task { await modelo.confirmarEntrega() }
                 }
+                .frame(maxWidth: TaquillaMostrador.anchoBoton)
                 .accessibilityIdentifier(TaquillaIds.entregarConfirmar)
-                BotonTexto(titulo: "Cancelar", color: piel.tintaSuave, tamano: 17) {
+                // TQ5-06: «Cancelar» es siempre un botón con borde y zona táctil visible (antes, texto suelto).
+                BotonSecundario(titulo: "Cancelar", alto: Alto.boton, tamano: 17) {
                     modelo.cancelarEntrega()
                 }
+                .frame(maxWidth: TaquillaMostrador.anchoBoton)
                 .disabled(modelo.entregando != nil)
                 .accessibilityIdentifier(TaquillaIds.entregarCancelar)
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(detentes)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(modelo.entregando != nil)
     }

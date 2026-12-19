@@ -11,6 +11,8 @@ struct TaquillaRaizView: View {
     @Environment(\.piel) private var piel
     /// Teléfono horizontal: la barra de pestañas baja de alto para dejar sitio a la venta.
     @Environment(\.verticalSizeClass) private var claseVertical
+    /// Con letra grande el Perfil se queda en una columna (cada columna de dos quedaría muy angosta).
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     @State private var seleccion = "vender"
     @State private var caja = TaquillaCaja()
@@ -78,26 +80,33 @@ struct TaquillaRaizView: View {
     /// Perfil de la taquilla: quién es, las cifras del turno (ventas, vendido y efectivo en caja) y los ajustes
     /// de sonido y vibración.
     ///
-    /// TQ-09: el Perfil comparte con Vender, Entregar y Corte el ancho máximo (640 pt) y la x de título: la columna va
-    /// pegada a la izquierda del área de contenido. TQ-19: «¿Cerrar sesión?» avisa que hay una caja abierta y cuánto
-    /// efectivo debe haber. TQ-20: con el teléfono acostado el título baja un poco del borde.
+    /// TQ-09: el Perfil comparte con Vender, Entregar y Corte la x de título: la columna va pegada a la izquierda del área
+    /// de contenido. TQ3-12: el ancho máximo es el de las demás pestañas (`TaquillaMostrador.anchoDeColumna`): 640 pt en
+    /// una columna y 1040 pt en un iPad, donde el Perfil pasa solo a dos columnas (antes un tope fijo de 640 lo dejaba en
+    /// la mitad de la pantalla). TQ-19: «¿Cerrar sesión?» avisa que hay una caja abierta y cuánto efectivo debe haber.
+    /// TQ-20: con el teléfono acostado el título baja un poco del borde.
     private var perfil: some View {
         NavigationStack {
-            PerfilEquipoView(
-                escala: 1.15,
-                cifras: TaquillaPerfilLogica.cifras(
-                    resumen: corte.estado.valor,
-                    inicio: caja.inicioDelTurno,
-                    hayTurno: caja.abierta
-                ),
-                avisoCierre: TaquillaTextos.avisoCajaAbierta(
-                    hayTurno: caja.abierta,
-                    efectivoEsperado: corte.estado.valor?.efectivoEsperado
-                ),
-                extra: { AjustesEquipoView() }
-            )
-            .frame(maxWidth: MedidasEquipo.perfilMax)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            GeometryReader { (geo: GeometryProxy) in
+                let dosPaneles: Bool = TaquillaMostrador.dosPaneles(
+                    ancho: geo.size.width, letraGrande: Adaptable.esLetraGrande(tamanoLetra)
+                )
+                PerfilEquipoView(
+                    escala: 1.15,
+                    cifras: TaquillaPerfilLogica.cifras(
+                        resumen: corte.estado.valor,
+                        inicio: caja.inicioDelTurno,
+                        hayTurno: caja.abierta
+                    ),
+                    avisoCierre: TaquillaTextos.avisoCajaAbierta(
+                        hayTurno: caja.abierta,
+                        efectivoEsperado: corte.estado.valor?.efectivoEsperado
+                    ),
+                    extra: { AjustesEquipoView() }
+                )
+                .frame(maxWidth: TaquillaMostrador.anchoDeColumna(dosPaneles: dosPaneles))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
             .padding(.top, compacto ? Esp.m : 0)
             .background(piel.fondo.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)

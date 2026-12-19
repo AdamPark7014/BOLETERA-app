@@ -1,8 +1,14 @@
 import SwiftUI
+import UIKit
 
 // Piezas de las hojas de dinero de la taquilla (Otro monto, Cobro mixto, Retirar efectivo, Cerrar caja). Salen del
 // acomodo de «Abrir caja» (el que sí se veía bien en las capturas): el teclado COMPLETO a la vista, sin desplazar, y el
 // botón de abajo como inset real de la hoja. Las reglas de reparto están en `TaquillaMedidaHoja` (Data/TaquillaRonda5).
+
+/// Identificador del bloque de campos (nota, PIN, referencia): al abrirse el teclado del sistema la hoja se desplaza hasta
+/// él, así el campo que se escribe y el botón de abajo quedan a la vista (TQ5-03, TQ5-04). Fuera del tipo genérico porque
+/// un tipo genérico no puede tener propiedades estáticas guardadas.
+private let idCamposHojaDinero: String = "taquilla.hoja.campos"
 
 // MARK: Medidas
 
@@ -91,7 +97,7 @@ struct TaquillaHojaDinero<Encabezado: View, Campos: View, Alterno: View>: View {
                 altoCampos: conCampos ? Double(altoCampos) : 0,
                 tecladoVisible: tecladoVisible
             )
-            cuerpo(acomodo: acomodo, compacto: compacto)
+            cuerpo(acomodo: acomodo, compacto: compacto, alto: geo.size.height)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                 .onChange(of: geo.size.height, initial: true) { (_: CGFloat, nuevo: CGFloat) in
                     if nuevo > altoMaximo { altoMaximo = nuevo }
@@ -117,11 +123,23 @@ struct TaquillaHojaDinero<Encabezado: View, Campos: View, Alterno: View>: View {
     /// para «cabe» y para «se desplaza» (solo cambia el alto de la tecla) evita que un campo (PIN, nota) se recree y pierda
     /// el foco cuando el reparto cambia.
     @ViewBuilder
-    private func cuerpo(acomodo: TaquillaMedidaHoja.Acomodo, compacto: Bool) -> some View {
+    private func cuerpo(acomodo: TaquillaMedidaHoja.Acomodo, compacto: Bool, alto: CGFloat) -> some View {
         if acomodo.enPaneles {
-            paneles(tecla: CGFloat(acomodo.tecla), compacto: compacto)
+            paneles(tecla: CGFloat(acomodo.tecla), compacto: compacto, alto: alto)
         } else {
             columna(tecla: CGFloat(acomodo.tecla), compacto: compacto)
+        }
+    }
+
+    /// Cuando se abre el teclado del sistema (se tocó la nota, el PIN o la referencia) la hoja baja hasta los campos: el
+    /// campo enfocado y el botón de abajo quedan a la vista. Se espera un momento a que el teclado termine de subir.
+    private func bajarALosCampos(_ proxy: ScrollViewProxy) {
+        if !conCampos { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 180_000_000)
+            withAnimation(.easeOut(duration: 0.25)) {
+                proxy.scrollTo(idCamposHojaDinero, anchor: .bottom)
+            }
         }
     }
 
@@ -129,40 +147,70 @@ struct TaquillaHojaDinero<Encabezado: View, Campos: View, Alterno: View>: View {
     /// cuando no (`desplazable`, teclas al mínimo) la hoja se desplaza con la barra de desplazamiento a la vista y el
     /// teclado justo debajo del importe. Con el teclado del sistema abierto, el campo enfocado queda a la vista.
     private func columna(tecla: CGFloat, compacto: Bool) -> some View {
-        ScrollView {
-            VStack(spacing: separacion) {
-                encabezadoMedido(compacto: compacto)
-                if tecladoVisible {
-                    TaquillaTeclado(texto: $texto, alturaTecla: tecla)
-                } else {
-                    alterno()
-                }
-                if conCampos {
-                    camposMedidos
-                }
-            }
-            .padding(margen)
-            .columnaCentrada(maximo: MedidasEquipo.perfilMax)
-        }
-        .scrollIndicators(.visible)
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
-    }
-
-    /// Acostado o iPad: a la izquierda lo que se escribe y los campos (se desplaza si hace falta); a la derecha el teclado.
-    private func paneles(tecla: CGFloat, compacto: Bool) -> some View {
-        HStack(alignment: .center, spacing: Esp.l) {
+        ScrollViewReader { (proxy: ScrollViewProxy) in
             ScrollView {
                 VStack(spacing: separacion) {
                     encabezadoMedido(compacto: compacto)
+                    if tecladoVisible {
+                        TaquillaTeclado(texto: $texto, alturaTecla: tecla)
+                    } else {
+                        alterno()
+                    }
                     if conCampos {
                         camposMedidos
                     }
                 }
                 .padding(margen)
+                .columnaCentrada(maximo: MedidasEquipo.perfilMax)
             }
             .scrollIndicators(.visible)
+            .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { (_: Notification) in
+                bajarALosCampos(proxy)
+            }
+        }
+    }
+
+    /// ¿Lo de la izquierda es más alto que la hoja? Entonces hay algo debajo del borde que se ve cortado (TQ5-03/04): se
+    /// dibuja un degradado abajo que lo dice, y al abrirse el teclado la hoja baja hasta los campos.
+    private func desborda(alto: CGFloat) -> Bool {
+        let campos: CGFloat = conCampos ? altoCampos + separacion : 0
+        let contenido: CGFloat = altoEncabezado + campos + 2 * margen
+        return altoEncabezado > 0 && contenido > alto + 1
+    }
+
+    /// Acostado o iPad: a la izquierda lo que se escribe y los campos (se desplaza si hace falta); a la derecha el teclado.
+    private func paneles(tecla: CGFloat, compacto: Bool, alto: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: Esp.l) {
+            ScrollViewReader { (proxy: ScrollViewProxy) in
+                ScrollView {
+                    VStack(spacing: separacion) {
+                        encabezadoMedido(compacto: compacto)
+                        if conCampos {
+                            camposMedidos
+                        }
+                    }
+                    .padding(margen)
+                }
+                .scrollIndicators(.visible)
+                .scrollDismissesKeyboard(.interactively)
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { (_: Notification) in
+                    bajarALosCampos(proxy)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if desborda(alto: alto) {
+                    LinearGradient(
+                        colors: [piel.fondo.opacity(0), piel.fondo],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 20)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
             .frame(maxWidth: .infinity)
             if tecladoVisible {
                 TaquillaTeclado(texto: $texto, alturaTecla: tecla)
@@ -197,6 +245,7 @@ struct TaquillaHojaDinero<Encabezado: View, Campos: View, Alterno: View>: View {
                     Color.clear.preference(key: AltoCamposDineroClave.self, value: g.size.height)
                 }
             )
+            .id(idCamposHojaDinero)
     }
 }
 
@@ -242,9 +291,41 @@ struct TaquillaTituloHoja: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            BotonTexto(titulo: textoCancelar, color: piel.tintaSuave, tamano: 17, accion: cancelar)
+            TaquillaBotonCancelar(titulo: textoCancelar, accion: cancelar)
                 .disabled(deshabilitado)
         }
+    }
+}
+
+// MARK: Cancelar
+
+/// «Cancelar» de las hojas de la taquilla (TQ5-06): un botón con borde y zona táctil de 48 pt a la vista, el mismo
+/// tratamiento que el «Cancelar» de abajo de la confirmación de entrega (`BotonSecundario`). Antes era texto suelto.
+@MainActor
+struct TaquillaBotonCancelar: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.isEnabled) private var habilitado
+    var titulo = "Cancelar"
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            Text(titulo)
+                .font(Tipografia.texto(17, .bold))
+                .foregroundStyle(piel.tinta)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, Esp.m)
+                .frame(minHeight: Alto.toque)
+                .background(
+                    RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
+                        .stroke(piel.bordeControl, lineWidth: 1.5)
+                )
+                .contentShape(Rectangle())
+                .opacity(habilitado ? 1 : 0.55)
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel(titulo)
     }
 }
 

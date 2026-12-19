@@ -16,10 +16,13 @@ extension View {
     /// TQ-09: las cuatro pestañas de la taquilla (Vender, Entregar, Corte y Perfil) comparten un solo ancho máximo
     /// (640 pt, el del Perfil) y una sola x de título: la columna va pegada a la izquierda del área de contenido, con el
     /// margen de siempre. En un teléfono el ancho no llega al tope y no cambia nada.
-    func taquillaColumna() -> some View {
+    ///
+    /// TQ3-12: en un iPad con dos paneles (Corte, Entregar) el tope sube a `TaquillaMostrador.anchoMaximo` (1040 pt); la
+    /// columna sigue pegada a la izquierda con el mismo margen, así el título empieza en la misma x que en las demás pestañas.
+    func taquillaColumna(maximo: CGFloat = MedidasEquipo.perfilMax) -> some View {
         self
             .padding(Esp.margen)
-            .frame(maxWidth: MedidasEquipo.perfilMax, alignment: .leading)
+            .frame(maxWidth: maximo, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -206,6 +209,8 @@ struct TaquillaFilaDato: View {
     var resaltar = false
     /// Para llamar la atención sobre una cifra (los retiros van en ámbar); `nil` usa la tinta de la piel.
     var color: Color? = nil
+    /// El valor es un código que se lee en voz alta o se compara con el boleto (el folio): letra monoespaciada.
+    var codigo = false
 
     var body: some View {
         // Con letra grande la etiqueta y el valor se apilan: ninguna palabra se parte a media palabra.
@@ -216,10 +221,10 @@ struct TaquillaFilaDato: View {
                 .fixedSize(horizontal: false, vertical: true)
         } valor: {
             Text(valor)
-                .font(Tipografia.cifra(resaltar ? 24 : 20, .semibold))
+                .font(codigo ? Tipografia.codigo(resaltar ? 24 : 20) : Tipografia.cifra(resaltar ? 24 : 20, .semibold))
                 .foregroundStyle(color ?? piel.tinta)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(codigo ? 0.8 : 0.7)
         }
         .accessibilityElement(children: .combine)
     }
@@ -402,6 +407,8 @@ struct TaquillaSelectorMetodo: View {
     let opciones: [TaquillaMetodoPago]
     let seleccion: TaquillaMetodoPago
     var bloqueado = false
+    /// Alto de cada opción: 56 pt de siempre; 72 pt en el mostrador de iPad (TQ3-12).
+    var alto: CGFloat = 56
     let elegir: (TaquillaMetodoPago) -> Void
 
     var body: some View {
@@ -433,7 +440,7 @@ struct TaquillaSelectorMetodo: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .padding(.horizontal, 6)
-                .frame(maxWidth: .infinity, minHeight: 56)
+                .frame(maxWidth: .infinity, minHeight: alto)
                 .background(
                     activo ? piel.acento : Color.clear,
                     in: RoundedRectangle(cornerRadius: 12, style: .continuous)

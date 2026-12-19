@@ -95,13 +95,15 @@ struct TaquillaVenderView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { barraCobro }
     }
 
+    /// `enLinea` es el panel alto de un iPad: ahí las tarjetas, las cifras y los botones van más grandes (`grande`) para
+    /// que la venta ocupe la pantalla de un mostrador y no la mitad de arriba (TQ3-12).
     private func dosPaneles(_ lista: [TaquillaFuncion], ancho: Double, enLinea: Bool) -> some View {
         HStack(spacing: 0) {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: enLinea ? 18 : 14) {
                     TaquillaCabecera(titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal)
                     avisos
-                    contenidoVenta(lista, conBoletos: false)
+                    contenidoVenta(lista, conBoletos: false, grande: enLinea)
                 }
                 .taquillaColumna()
             }
@@ -127,7 +129,8 @@ struct TaquillaVenderView: View {
                         resumenDeVenta(
                             conBoletos: true,
                             conPago: enLinea || pagoEnDesplazamiento,
-                            conCobro: enLinea && cobroVisible
+                            conCobro: enLinea && cobroVisible,
+                            grande: enLinea
                         )
                     } else {
                         TaquillaMensaje(
@@ -207,13 +210,13 @@ struct TaquillaVenderView: View {
     /// La función, las zonas y, bajo ellas, la cantidad (solo con una columna: en dos paneles la cantidad vive en el
     /// panel de la venta), los descuentos y el comprador.
     @ViewBuilder
-    private func contenidoVenta(_ lista: [TaquillaFuncion], conBoletos: Bool) -> some View {
-        selectorFuncion(cantidadDeFunciones: lista.count)
+    private func contenidoVenta(_ lista: [TaquillaFuncion], conBoletos: Bool, grande: Bool = false) -> some View {
+        selectorFuncion(cantidadDeFunciones: lista.count, grande: grande)
         if let f = modelo.funcion {
-            seccionZonas(f)
+            seccionZonas(f, grande: grande)
             if modelo.oferta != nil {
                 if conBoletos {
-                    filaBoletos.tarjeta(piel)
+                    filaBoletos().tarjeta(piel)
                 }
                 seccionTipos
                 filaComprador
@@ -224,7 +227,7 @@ struct TaquillaVenderView: View {
     // MARK: Función
 
     /// La tarjeta de la función: el nombre del evento es el título y, debajo, cuándo y dónde, una sola vez (TQ-03).
-    private func selectorFuncion(cantidadDeFunciones: Int) -> some View {
+    private func selectorFuncion(cantidadDeFunciones: Int, grande: Bool = false) -> some View {
         let momento: TaquillaMomento = TaquillaFunciones.momento(modelo.funcion?.inicio)
         return Button {
             if cantidadDeFunciones > 1 { mostrarFunciones = true }
@@ -232,10 +235,11 @@ struct TaquillaVenderView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     if let etiqueta = momento.etiqueta, modelo.funcion != nil {
-                        Insignia(texto: etiqueta, color: momento == .enCurso ? piel.exito : piel.acento, tamano: 14)
+                        // TQ5-11: la insignia («Hoy», «En curso») a 16 pt, no 14.
+                        Insignia(texto: etiqueta, color: momento == .enCurso ? piel.exito : piel.acento, tamano: 17)
                     }
                     Text(modelo.funcion?.titulo ?? "Elige una función")
-                        .font(Tipografia.texto(22, .bold))
+                        .font(Tipografia.texto(grande ? 28 : 22, .bold))
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -264,7 +268,7 @@ struct TaquillaVenderView: View {
     // MARK: Zonas
 
     @ViewBuilder
-    private func seccionZonas(_ f: TaquillaFuncion) -> some View {
+    private func seccionZonas(_ f: TaquillaFuncion, grande: Bool = false) -> some View {
         if f.ofertas.isEmpty {
             TaquillaMensaje(
                 icono: "ticket",
@@ -272,7 +276,12 @@ struct TaquillaVenderView: View {
                 detalle: "Esta función no tiene zonas disponibles ahora."
             )
         } else {
-            TaquillaZonasView(ofertas: f.ofertas, elegida: modelo.ofertaId, conCargosAparte: modelo.cotizacionTraeCargos) { id in
+            TaquillaZonasView(
+                ofertas: f.ofertas,
+                elegida: modelo.ofertaId,
+                conCargosAparte: modelo.cotizacionTraeCargos,
+                grande: grande
+            ) { id in
                 modelo.elegirOferta(id)
             }
             .id(f.id)
@@ -341,9 +350,10 @@ struct TaquillaVenderView: View {
             mostrarComprador = true
         } label: {
             HStack(spacing: 12) {
+                // TQ5-09: el ícono lleva el acento de la piel de la taquilla, no un azul suelto.
                 Image(systemName: "person.crop.circle.fill")
                     .font(.system(size: 26))
-                    .foregroundStyle(ColorModulo.azul)
+                    .foregroundStyle(piel.acento)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Datos del comprador")
                         .font(Tipografia.texto(19, .semibold))
@@ -381,18 +391,18 @@ struct TaquillaVenderView: View {
         }
     }
 
-    /// `[− N +]` con botones de 56 pt: cuántos boletos lleva esta venta.
-    private var filaBoletos: some View {
+    /// `[− N +]` con botones de 56 pt (72 pt en el mostrador de iPad): cuántos boletos lleva esta venta.
+    private func filaBoletos(grande: Bool = false) -> some View {
         renglonConControl("Boletos") {
             TaquillaContador(
                 valor: modelo.cantidad,
                 minimo: 1,
                 maximo: max(1, modelo.maxCantidad),
-                lado: 56,
-                tamanoCifra: 32,
+                lado: grande ? 72 : 56,
+                tamanoCifra: grande ? 48 : 32,
                 nombre: "Boletos",
                 espacio: 8,
-                anchoCifra: 44
+                anchoCifra: grande ? 64 : 44
             ) { nueva in
                 modelo.cambiarCantidad(nueva)
             }
@@ -401,18 +411,19 @@ struct TaquillaVenderView: View {
 
     /// `[Efectivo | Tarjeta | Mixto]`, o «Sin cobro: cortesía» si la venta es una cortesía.
     @ViewBuilder
-    private var selectorDePago: some View {
+    private func selectorDePago(grande: Bool = false) -> some View {
         if modelo.esCortesia {
             Text("Sin cobro: cortesía")
                 .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.tinta)
-                .frame(maxWidth: .infinity, minHeight: 56)
+                .frame(maxWidth: .infinity, minHeight: grande ? 72 : 56)
                 .background(piel.destacado, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         } else {
             TaquillaSelectorMetodo(
                 opciones: TaquillaMetodoPago.deCobro,
                 seleccion: modelo.metodo,
-                bloqueado: modelo.hayCobroSinConfirmar || modelo.cobrando
+                bloqueado: modelo.hayCobroSinConfirmar || modelo.cobrando,
+                alto: grande ? 72 : 56
             ) { metodo in
                 modelo.elegirMetodo(metodo)
             }
@@ -424,23 +435,31 @@ struct TaquillaVenderView: View {
     /// La venta: qué se vende, de dónde sale el total (UN solo desglose por pantalla: el de aquí), la cantidad y la forma
     /// de pago cuando no van en la barra de abajo, el botón de cobrar cuando va pegado al total, el descuento y las dos
     /// autorizaciones del gerente.
-    private func resumenDeVenta(conBoletos: Bool, conPago: Bool, conCobro: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+    ///
+    /// `grande` (panel alto de iPad, TQ3-12): el total pasa a 48 pt y los controles y el botón de cobrar crecen, para que
+    /// la tarjeta llene el panel y se lea de pie, sin cambiar qué se muestra ni el orden.
+    private func resumenDeVenta(conBoletos: Bool, conPago: Bool, conCobro: Bool, grande: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: grande ? 20 : 12) {
             if modelo.oferta != nil {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Venta")
                         .font(Tipografia.texto(17, .semibold))
                         .foregroundStyle(piel.tintaSuave)
                     // «1 boleto · General»: la zona se nombra una sola vez.
-                    TaquillaLineaDePartes(texto: modelo.resumenVenta, tamano: 21, peso: .bold, color: piel.tinta)
+                    TaquillaLineaDePartes(
+                        texto: modelo.resumenVenta,
+                        tamano: grande ? 26 : 21,
+                        peso: .bold,
+                        color: piel.tinta
+                    )
                 }
             }
             if conBoletos {
-                filaBoletos
+                filaBoletos(grande: grande)
             }
             if let c = modelo.cotizacion {
                 VStack(alignment: .leading, spacing: 6) {
-                    TaquillaFilaDato(titulo: "Total", valor: Formato.moneda(c.total), resaltar: true)
+                    totalDeLaVenta(c.total, grande: grande)
                     Text(c.desglose)
                         .font(Tipografia.texto(17))
                         .foregroundStyle(piel.tintaSuave)
@@ -448,10 +467,10 @@ struct TaquillaVenderView: View {
                 }
             }
             if conPago && cobroVisible && modelo.errorCotizacion == nil {
-                selectorDePago
+                selectorDePago(grande: grande)
             }
             if conCobro {
-                botonDeCobro
+                botonDeCobro(grande: grande)
             }
             if !modelo.codigoPromo.isEmpty {
                 filaCodigoAplicado
@@ -463,6 +482,29 @@ struct TaquillaVenderView: View {
             opcionesDelGerente
         }
         .tarjeta(piel)
+    }
+
+    /// «Total $X». En el mostrador de iPad la cifra va a 48 pt (la que el cliente lee al otro lado); en las demás
+    /// pantallas es la fila de siempre. El total sale del servidor (la cotización), no se calcula aquí.
+    @ViewBuilder
+    private func totalDeLaVenta(_ total: Double, grande: Bool) -> some View {
+        if grande {
+            EtiquetaValorBT(espacio: 12) {
+                Text("Total")
+                    .font(Tipografia.texto(19, .bold))
+                    .foregroundStyle(piel.tinta)
+                    .fixedSize(horizontal: false, vertical: true)
+            } valor: {
+                Text(Formato.moneda(total))
+                    .font(Tipografia.cifra(56))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            TaquillaFilaDato(titulo: "Total", valor: Formato.moneda(total), resaltar: true)
+        }
     }
 
     private var filaCodigoAplicado: some View {
@@ -505,7 +547,7 @@ struct TaquillaVenderView: View {
             : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
         return VStack(alignment: .leading, spacing: 8) {
             Text("Con el PIN del gerente: cortesía (sin cobro) o código de descuento.")
-                .font(Tipografia.texto(15))
+                .font(Tipografia.texto(17))
                 .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
             disposicion {
@@ -570,19 +612,25 @@ struct TaquillaVenderView: View {
         if cobroVisible {
             TaquillaBarraInferior {
                 if !pagoEnDesplazamiento && modelo.errorCotizacion == nil {
-                    selectorDePago
+                    selectorDePago()
                 }
-                botonDeCobro
+                botonDeCobro()
             }
         }
     }
 
-    /// El botón «Cobrar $X» (o, si falló la cotización, el aviso y «Calcular el total otra vez»). 64 pt de alto.
+    /// El botón «Cobrar $X» (o, si falló la cotización, el aviso y «Calcular el total otra vez»). 64 pt de alto
+    /// (80 pt en el mostrador de iPad).
     @ViewBuilder
-    private var botonDeCobro: some View {
+    private func botonDeCobro(grande: Bool = false) -> some View {
         if let error = modelo.errorCotizacion {
             BannerAviso(texto: error, tipo: .error, tamano: 17)
-            BotonPrincipal(titulo: "Calcular el total otra vez", icono: "arrow.clockwise", alto: 64, tamano: 19) {
+            BotonPrincipal(
+                titulo: "Calcular el total otra vez",
+                icono: "arrow.clockwise",
+                alto: grande ? 80 : 64,
+                tamano: 19
+            ) {
                 modelo.reintentarCotizacion()
             }
         } else {
@@ -590,8 +638,8 @@ struct TaquillaVenderView: View {
                 titulo: tituloDeCobrar,
                 icono: modelo.esCortesia ? "gift.fill" : "creditcard.fill",
                 cargando: modelo.cotizando,
-                alto: 64,
-                tamano: 20
+                alto: grande ? 80 : 64,
+                tamano: grande ? 22 : 20
             ) {
                 mostrarCobro = true
             }

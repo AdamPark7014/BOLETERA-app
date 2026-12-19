@@ -382,7 +382,7 @@ struct TaquillaAbrirCajaView: View {
         let tamanoCifra: CGFloat = compacto ? 40 : 48
         return VStack(alignment: .leading, spacing: 2) {
             Text("Fondo de caja")
-                .font(Tipo.secundarioSemi)
+                .font(Tipo.cuerpoSemi)
                 .foregroundStyle(piel.tintaSuave)
             if usarCampo {
                 HStack(spacing: 2) {

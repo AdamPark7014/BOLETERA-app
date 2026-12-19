@@ -36,7 +36,7 @@ struct TaquillaFuncionesHoja: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 if let etiqueta = momento.etiqueta {
-                    Insignia(texto: etiqueta, color: momento == .enCurso ? piel.exito : piel.acento, tamano: 14)
+                    Insignia(texto: etiqueta, color: momento == .enCurso ? piel.exito : piel.acento, tamano: 17)
                 }
                 Text(funcion.titulo)
                     .font(Tipografia.texto(21, .bold))

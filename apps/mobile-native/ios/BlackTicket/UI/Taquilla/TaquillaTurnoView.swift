@@ -42,7 +42,8 @@ struct TaquillaRetomadoHoja: View {
                     .foregroundStyle(piel.tinta)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(TaquillaTextos.cajaRetomada(fondo: retomado.fondo, efectivoEsperado: esperado))
+                tarjetaDeCaja
+                Text(TaquillaTextos.ventasSeSuman)
                     .font(Tipografia.texto(19))
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
@@ -53,8 +54,10 @@ struct TaquillaRetomadoHoja: View {
                         tamano: 17
                     )
                 }
+                zonaDePeligro
             }
             .padding(20)
+            .padding(.bottom, TaquillaMostrador.separacionDeDestructivo)
             .columnaCentrada(maximo: MedidasEquipo.perfilMax)
         }
         .background(piel.fondo.ignoresSafeArea())
@@ -71,12 +74,42 @@ struct TaquillaRetomadoHoja: View {
         }
     }
 
-    private var barra: some View {
-        TaquillaBarraInferior(enFilaApaisado: true) {
-            BotonPrincipal(titulo: TaquillaTextos.seguirConTurno, icono: "checkmark", alto: 64, tamano: 19) {
-                caja.seguirConTurnoRetomado()
+    /// TQ5-05: lo que dice la hoja es cuánto dinero hay en la caja y desde cuándo. El efectivo que debe haber sale del corte
+    /// del servidor (si todavía no llega, no se escribe ninguna cifra inventada); el fondo y la hora salen del turno.
+    private var tarjetaDeCaja: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let esperado {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(TaquillaTextos.etiquetaEnCaja)
+                        .font(Tipografia.texto(19, .semibold))
+                        .foregroundStyle(piel.tintaSuave)
+                    Text(Formato.moneda(esperado))
+                        .font(Tipografia.cifra(56))
+                        .foregroundStyle(piel.acento)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                }
             }
-            .accessibilityIdentifier("taquilla.retomado.seguir")
+            TaquillaFilaDato(titulo: TaquillaTextos.etiquetaFondo, valor: Formato.moneda(retomado.fondo))
+            Text(TaquillaTextos.desdeDelTurnoRetomado(inicio: retomado.inicio))
+                .font(Tipografia.texto(17))
+                .foregroundStyle(piel.tintaSuave)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .tarjeta(piel)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// «Cerrar ese turno y abrir uno nuevo» va al final del cuerpo, lejos de «Seguir con este turno» (que es lo único de la
+    /// barra de abajo): cerrar un turno con dinero adentro no debe quedar a un dedazo del botón que se toca por reflejo.
+    /// Está separado por una línea, un aviso y al menos 32 pt, y es secundario y rojo (contorno), no principal.
+    private var zonaDePeligro: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Divider().overlay(piel.borde)
+            Text(TaquillaTextos.zonaDePeligroRetomado)
+                .font(Tipografia.texto(17))
+                .foregroundStyle(piel.tintaSuave)
+                .fixedSize(horizontal: false, vertical: true)
             BotonSecundario(
                 titulo: TaquillaTextos.cerrarTurnoRetomado,
                 icono: "lock.fill",
@@ -87,6 +120,17 @@ struct TaquillaRetomadoHoja: View {
                 confirmandoCierre = true
             }
             .accessibilityIdentifier("taquilla.retomado.cerrar")
+        }
+        .padding(.top, TaquillaMostrador.separacionDeDestructivo)
+    }
+
+    private var barra: some View {
+        TaquillaBarraInferior(enFilaApaisado: true) {
+            BotonPrincipal(titulo: TaquillaTextos.seguirConTurno, icono: "checkmark", alto: 64, tamano: 19) {
+                caja.seguirConTurnoRetomado()
+            }
+            .frame(maxWidth: TaquillaMostrador.anchoBoton)
+            .accessibilityIdentifier("taquilla.retomado.seguir")
         }
     }
 }

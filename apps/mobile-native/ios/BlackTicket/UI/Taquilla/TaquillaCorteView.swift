@@ -21,22 +21,31 @@ struct TaquillaCorteView: View {
         return "\(caja.generacion)|" + sesion
     }
 
+    /// TQ3-12: en un iPad (700 pt o más de ancho libre y sin letra grande) el corte va en dos paneles: a la izquierda el
+    /// efectivo que debe haber y el dinero del turno; a la derecha «Retirar efectivo» y las últimas ventas.
+    private func dosPaneles(ancho: CGFloat) -> Bool {
+        return TaquillaMostrador.dosPaneles(ancho: ancho, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
+    }
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    TaquillaCabecera(titulo: "Corte", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal)
-                    contenido
+            GeometryReader { (geo: GeometryProxy) in
+                let dos: Bool = dosPaneles(ancho: geo.size.width)
+                ScrollView {
+                    VStack(spacing: 14) {
+                        TaquillaCabecera(titulo: "Corte", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal)
+                        contenido(dosPaneles: dos)
+                    }
+                    // La misma x de título que Vender, Entregar y Perfil (TQ-09); 1040 pt en dos paneles.
+                    .taquillaColumna(maximo: TaquillaMostrador.anchoDeColumna(dosPaneles: dos))
                 }
-                // El mismo ancho máximo y la misma x de título que Vender, Entregar y Perfil (TQ-09).
-                .taquillaColumna()
+                .refreshable { await modelo.cargar() }
+                .safeAreaInset(edge: .bottom, spacing: 0) { barraCerrar(dosPaneles: dos) }
             }
-            .refreshable { await modelo.cargar() }
             .background(piel.fondo.ignoresSafeArea())
             // TQ3-07: lo que se desplaza no pasa por debajo del reloj sin un fondo que lo tape.
             .scrimBarraEstado()
             .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom, spacing: 0) { barraCerrar }
         }
         .task(id: claveTarea) { await refrescar() }
         .sheet(item: cierrePedido, onDismiss: { modelo.descartarCierre() }) { (base: TaquillaBaseCierre) in
@@ -88,7 +97,7 @@ struct TaquillaCorteView: View {
     // MARK: Contenido
 
     @ViewBuilder
-    private var contenido: some View {
+    private func contenido(dosPaneles: Bool) -> some View {
         if caja.abierta {
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestran los datos de la última vez.", tipo: .aviso, tamano: 17)
@@ -106,7 +115,7 @@ struct TaquillaCorteView: View {
                     accion: { Task { await modelo.cargar() } }
                 )
             case .listo(let resumen):
-                resumenDelTurno(resumen)
+                resumenDelTurno(resumen, dosPaneles: dosPaneles)
             }
         } else {
             cajaCerrada
@@ -135,14 +144,33 @@ struct TaquillaCorteView: View {
 
     // MARK: Resumen
 
-    private func resumenDelTurno(_ r: TaquillaResumen) -> some View {
+    /// De pie: todo en una columna (lo del dinero, «Retirar efectivo» y las últimas ventas). En un iPad: dos paneles.
+    @ViewBuilder
+    private func resumenDelTurno(_ r: TaquillaResumen, dosPaneles: Bool) -> some View {
+        if dosPaneles {
+            HStack(alignment: .top, spacing: Esp.l) {
+                panelDelDinero(r, dosPaneles: true)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                panelDeAcciones(r, dosPaneles: true)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        } else {
+            VStack(spacing: 14) {
+                panelDelDinero(r, dosPaneles: false)
+                panelDeAcciones(r, dosPaneles: false)
+            }
+        }
+    }
+
+    /// Lo que ya se juntó: el efectivo que debe haber, el dinero del turno, los conteos y el aviso de turno largo.
+    private func panelDelDinero(_ r: TaquillaResumen, dosPaneles: Bool) -> some View {
         VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Efectivo que debe haber en caja")
                     .font(Tipografia.texto(19, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 Text(Formato.moneda(r.efectivoEsperado))
-                    .font(Tipografia.cifra(56))
+                    .font(dosPaneles ? Tipografia.fijo(64).monospacedDigit() : Tipografia.cifra(56))
                     .foregroundStyle(piel.acento)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -185,7 +213,12 @@ struct TaquillaCorteView: View {
                     tamano: 17
                 )
             }
+        }
+    }
 
+    /// Lo que se hace con la caja: «Retirar efectivo» (de 420 pt como máximo en un iPad) y las últimas ventas.
+    private func panelDeAcciones(_ r: TaquillaResumen, dosPaneles: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
             // TQ3-11: con letra grande el texto baja a dos renglones y necesita más alto para no tocar el borde.
             BotonSecundario(
                 titulo: "Retirar efectivo de la caja",
@@ -196,6 +229,7 @@ struct TaquillaCorteView: View {
                 modelo.empezarRetiro()
                 mostrarRetiro = true
             }
+            .frame(maxWidth: dosPaneles ? TaquillaMostrador.anchoBoton : CGFloat.infinity)
 
             recientes(r.recientes)
         }
@@ -253,15 +287,20 @@ struct TaquillaCorteView: View {
     // MARK: Cerrar
 
     /// «Cerrar caja»: botón de peligro (contorno y letra rojos), del ancho de la columna y con menos peso que «Cobrar».
+    /// En un iPad el botón mide 420 pt como máximo y queda pegado a la izquierda, bajo «Efectivo que debe haber en caja»
+    /// (lo que se cuenta antes de cerrar); de pie sigue siendo del ancho de la columna.
     @ViewBuilder
-    private var barraCerrar: some View {
+    private func barraCerrar(dosPaneles: Bool) -> some View {
         if caja.abierta, let resumen = modelo.estado.valor {
+            let columna: CGFloat = TaquillaMostrador.anchoDeColumna(dosPaneles: dosPaneles) - 2 * Esp.margen
+            let ancho: CGFloat = dosPaneles ? TaquillaMostrador.anchoBoton : columna
             TaquillaBarraInferior {
                 BotonSecundario(titulo: "Cerrar caja", icono: "lock.fill", color: piel.peligroTexto, alto: 64, tamano: 19) {
                     empezarCierre(con: resumen)
                 }
                 .accessibilityIdentifier("taquilla.corte.cerrar-caja")
-                .frame(maxWidth: MedidasEquipo.perfilMax - 2 * Esp.margen)
+                .frame(maxWidth: ancho)
+                .frame(maxWidth: columna, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -500,7 +539,7 @@ struct TaquillaCierreHoja: View {
     private var campoPin: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("La diferencia pasa de \(Formato.moneda(umbral)): pide el PIN al gerente para cerrar.")
-                .font(Tipografia.texto(15, .semibold))
+                .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.aviso)
                 .fixedSize(horizontal: false, vertical: true)
             CampoBT(
@@ -686,15 +725,11 @@ struct TaquillaRetiroHoja: View {
         }
     }
 
+    /// TQ5-04: el PIN (obligatorio) va primero y la nota (opcional) después. Con el teléfono acostado lo que cabe sobre la
+    /// barra de abajo es el primer campo: antes quedaba la nota a la vista y el PIN, sin el que no se registra el retiro,
+    /// escondido bajo el botón. Con el teclado del sistema abierto la hoja baja hasta los campos.
     private var campos: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CampoBT(
-                titulo: "Nota (opcional)",
-                texto: $nota,
-                marcador: "A dónde va el efectivo",
-                tamano: 19,
-                formato: { String($0.prefix(80)) }
-            )
             CampoBT(
                 titulo: "PIN de gerente",
                 texto: $pin,
@@ -704,6 +739,13 @@ struct TaquillaRetiroHoja: View {
                 corregir: false,
                 segura: true,
                 tamano: 19
+            )
+            CampoBT(
+                titulo: "Nota (opcional)",
+                texto: $nota,
+                marcador: "A dónde va el efectivo",
+                tamano: 19,
+                formato: { String($0.prefix(80)) }
             )
         }
     }
