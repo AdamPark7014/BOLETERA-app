@@ -65,6 +65,11 @@ extension XCUIElement {
             if marco.insetBy(dx: -1, dy: -1).contains(m) { continue }
             if !m.insetBy(dx: 0.5, dy: 0.5).intersects(zona) { continue }
             if m.insetBy(dx: -1, dy: -1).contains(centro) { continue }
+            // Un ScrollView solo RECORTA a quien tiene dentro: si apenas se traslapa con una esquina del elemento (el pie fijo
+            // «Cancelar» de una hoja o «Cerrar sesión» del Perfil, que miden más que la columna que se desplaza a su lado) no
+            // lo recorta. En r6 esta regla daba falsos positivos en horizontal y la hoja de la orden «no se podía cerrar».
+            let cruce = m.intersection(marco)
+            if cruce.isNull || cruce.width * cruce.height < marco.width * marco.height * 0.5 { continue }
             recortes.append(NSCoder.string(for: m))
         }
         if !recortes.isEmpty {
@@ -2739,15 +2744,7 @@ final class CapturasUITests: XCTestCase {
             // Un elemento que asoma por un borde de la ventana (la tarjeta de Inicio en horizontal, con el marco en y = −3.5) no
             // tiene punto de activación válido: `tap()` registraría el mismo fallo que `isHittable` y detendría la prueba. Se
             // toca por coordenada, en el centro de lo que se ve (`tocable` ya comprobó que ese centro cae dentro).
-            let ventana = app.windows.firstMatch.frame
-            let marco = elemento.frame
-            if ventana.insetBy(dx: -1, dy: -1).contains(marco) {
-                elemento.tap()
-            } else {
-                let visible = ventana.intersection(marco)
-                let origen = elemento.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-                origen.withOffset(CGVector(dx: visible.midX - marco.minX, dy: visible.midY - marco.minY)).tap()
-            }
+            tocarVisible(elemento)
         } else {
             // Una fila que existe en la lista pero quedó fuera de la pantalla (arriba o abajo) no se toca «a ciegas»:
             // se desplaza hasta traerla a la vista.
@@ -2755,7 +2752,7 @@ final class CapturasUITests: XCTestCase {
             let marco = elemento.frame
             if marco.height > 0, marco.midY < 0 || marco.midY > ventana.height {
                 if traerAVista(elemento) {
-                    elemento.tap()
+                    tocarVisible(elemento)
                     return true
                 }
             }
@@ -2763,7 +2760,7 @@ final class CapturasUITests: XCTestCase {
                 // La app ya no deja que la barra tape contenido (el contenido termina sobre ella): un elemento en esa
                 // franja está recortado, más abajo del borde visible. Primero se desplaza hasta traerlo a la vista.
                 if traerAVista(elemento) {
-                    elemento.tap()
+                    tocarVisible(elemento)
                     return true
                 }
                 // Si solo una parte queda bajo la barra, se toca la parte que sí se ve (nunca el centro: caería en la barra).
@@ -2777,6 +2774,21 @@ final class CapturasUITests: XCTestCase {
             elemento.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         return true
+    }
+
+    /// Pulsa un elemento que `tocable` ya dio por visible. Si su marco asoma por un borde de la ventana (la tarjeta de Inicio
+    /// en horizontal, con el marco en y = −3.5) `tap()` no puede calcular el punto de activación («Activation point invalid and
+    /// no suggested hit point»), registra un fallo y detiene la prueba: se pulsa por coordenada, en el centro de lo que se ve.
+    private func tocarVisible(_ elemento: XCUIElement) {
+        let ventana = app.windows.firstMatch.frame
+        let marco = elemento.frame
+        let visible = ventana.intersection(marco)
+        if ventana.insetBy(dx: -1, dy: -1).contains(marco) || visible.isNull || visible.isEmpty {
+            elemento.tap()
+            return
+        }
+        let origen = elemento.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        origen.withOffset(CGVector(dx: visible.midX - marco.minX, dy: visible.midY - marco.minY)).tap()
     }
 
     /// Un elemento que no es «hittable» y cuyo centro cae en la franja de la barra de pestañas (la de «Perfil», que
