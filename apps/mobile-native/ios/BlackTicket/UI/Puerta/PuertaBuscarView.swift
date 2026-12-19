@@ -277,9 +277,13 @@ struct FilaBoletoPuerta: View {
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
+                    // PU8-01: el código crece con la letra (hasta el tope de las barras); antes se quedaba en 16 pt fijos junto a
+                    // un nombre enorme. Un código largo baja de renglón en vez de salirse de la fila.
                     Text(boleto.codigo)
-                        .font(Tipografia.codigo(16))
+                        .font(Tipografia.codigo(CodigoDeBoletoPuerta.puntos(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra))))
                         .foregroundStyle(piel.tintaSuave)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(boleto.lugar)
                         .font(Tipografia.texto(16))
                         .foregroundStyle(piel.tintaSuave)
@@ -614,8 +618,9 @@ struct HojaAdmisionPuertaView: View {
     }
 
     private var codigoDelBoleto: some View {
+        // PU8-01: crece con la letra hasta el tope de las barras (`CodigoDeBoletoPuerta`), igual que en la fila de la lista.
         Text(boleto.codigo)
-            .font(Tipografia.codigo(16))
+            .font(Tipografia.codigo(CodigoDeBoletoPuerta.puntos(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra))))
             .foregroundStyle(piel.tintaSuave)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)

@@ -252,6 +252,8 @@ struct VeredictoPuertaView: View {
                 }
                 contenido(medidas: medidas, conIcono: conIcono)
             }
+            // PU7-01 (7c): lo que no pide un tope propio (el modo y el chip sí, de un renglón) no hereda uno del entorno.
+            .lineLimit(nil)
             .frame(maxWidth: medidas.anchoTexto)
             Spacer(minLength: 0)
         }
@@ -330,6 +332,8 @@ private struct PalabraGrandeView: View {
                 .font(Tipografia.fijo(puntos, .heavy, condensada: true))
                 .lineLimit(3)
                 .minimumScaleFactor(0.5)
+                // PU7-01 (7c): nunca se comprime a menos renglones de los que necesita; si no cabe, se achica la palabra.
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(Color.white)
         .multilineTextAlignment(.center)
@@ -424,9 +428,12 @@ private struct LugarDeBoletoView: View {
                     Text(partes.dropFirst().joined(separator: " · ")).font(letra(puntos)).lineLimit(1)
                 }
             }
+            // Último recurso: un dato por renglón y, si uno solo no cabe, baja de renglón sin comprimirse (PU7-01, 7c).
             VStack(spacing: 2) {
                 ForEach(partes, id: \.self) { (parte: String) in
-                    Text(parte).font(letra(puntos))
+                    Text(parte)
+                        .font(letra(puntos))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -486,10 +493,18 @@ private struct ContenidoPasePuerta: View {
     let sinRed: Bool
     let m: MedidasVeredicto
     let conIcono: Bool
+    /// La letra con que de verdad se dibuja la hoja (ya acotada por la hoja y por el nivel de apretado).
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     private var nombre: String {
         if let titular = boleto.titular, !titular.isEmpty { return titular }
         return sinRed ? "Sin datos del titular" : "Sin nombre en el boleto"
+    }
+
+    /// Renglones del nombre, del tipo de boleto y de la función: con letra normal los de siempre; con letra grande, sin tope
+    /// (PU7-01, 7c): el nombre de quien está en la puerta nunca se corta con «…».
+    private func renglones(_ normal: Int) -> Int? {
+        TextosDelVeredictoR9.renglones(conLetraNormal: normal, escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra))
     }
 
     var body: some View {
@@ -513,9 +528,11 @@ private struct ContenidoPasePuerta: View {
                     VStack(spacing: m.compacta ? 2 : 4) {
                         Text("Revisa antes de dejar pasar")
                             .font(letra(16))
+                            .fixedSize(horizontal: false, vertical: true)
                         Text(nota)
                             .font(letra(m.detalle * 0.95, .bold))
                             .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(Color.white)
                 }
@@ -525,7 +542,8 @@ private struct ContenidoPasePuerta: View {
                 .font(letra(m.titular, .bold))
                 .foregroundStyle(Color.white)
                 .multilineTextAlignment(.center)
-                .lineLimit(2)
+                .lineLimit(renglones(2))
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, m.compacta ? 6 : 10)
             if !sinRed {
                 VStack(spacing: 2) {
@@ -534,13 +552,15 @@ private struct ContenidoPasePuerta: View {
                         Text(tipo)
                             .font(letra(m.detalle * 0.9))
                             .multilineTextAlignment(.center)
-                            .lineLimit(2)
+                            .lineLimit(renglones(2))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     if let funcion = boleto.funcion {
                         Text(funcion)
                             .font(letra(17))
                             .multilineTextAlignment(.center)
-                            .lineLimit(1)
+                            .lineLimit(renglones(1))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .foregroundStyle(Color.white)
@@ -551,6 +571,7 @@ private struct ContenidoPasePuerta: View {
                     .font(letra(m.detalle * 0.9))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
             }
             // Sin señal: qué se hizo y qué sigue, con palabras de la puerta (sin «firma del QR»).
@@ -560,6 +581,7 @@ private struct ContenidoPasePuerta: View {
                         .font(letra(max(m.detalle * 0.85, 17), .semibold))
                         .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 12)
             }
@@ -579,16 +601,19 @@ private struct ContenidoRechazoPuerta: View {
     var body: some View {
         VStack(spacing: 0) {
             CabezaDeVeredicto(icono: "xmark.octagon.fill", palabra: rechazo.titulo, puntos: m.palabra, conIcono: conIcono)
+            // PU7-01 (7c): todo texto de aquí baja de renglón y NUNCA se comprime a menos renglones de los que pide (sin «…»).
             Text(PuertaFormatos.unificarHoras(rechazo.detalle))
                 .font(letra(m.titular * 0.9, .bold))
                 .foregroundStyle(Color.white)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
             if let consejo = rechazo.consejo {
                 Text(PuertaFormatos.unificarHoras(consejo))
                     .font(letra(max(m.detalle * 0.85, 17)))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10)
             }
             if let codigo = rechazo.codigoBoleto, !ReglasPuerta.codigoLegible(codigo).isEmpty {
@@ -596,6 +621,7 @@ private struct ContenidoRechazoPuerta: View {
                     .font(letra(17))
                     .foregroundStyle(Color.white)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
             }
             if rechazo.sinRed {
@@ -604,6 +630,7 @@ private struct ContenidoRechazoPuerta: View {
                         .font(letra(17))
                         .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 10)
             }
@@ -639,6 +666,7 @@ private struct ContenidoAvisoPuerta: View {
                         .font(letra(m.titular, .bold))
                         .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 12)
             }
@@ -646,6 +674,7 @@ private struct ContenidoAvisoPuerta: View {
                 .font(letra(m.detalle * 0.95, .semibold))
                 .foregroundStyle(Color.white)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
         }
         .frame(maxWidth: .infinity)

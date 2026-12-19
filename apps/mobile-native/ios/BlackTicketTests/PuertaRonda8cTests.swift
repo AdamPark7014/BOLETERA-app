@@ -196,3 +196,73 @@ final class PuertaR8cSinCamaraTests: XCTestCase {
         XCTAssertEqual(EscanerSinCamaraR9.relleno(escalaDeLetra: 3.12), Esp.m)
     }
 }
+
+// MARK: PU7-01 (7c) · ningún texto del veredicto termina en «…» con letra grande
+
+final class PuertaR8cTextosDelVeredictoTests: XCTestCase {
+
+    func testConLetraNormalQuedaElTopeDeSiempre() {
+        let dos: Int? = 2
+        let uno: Int? = 1
+        XCTAssertEqual(TextosDelVeredictoR9.renglones(conLetraNormal: 2, escalaDeLetra: 1.0), dos, "El nombre y el tipo: 2 renglones")
+        XCTAssertEqual(TextosDelVeredictoR9.renglones(conLetraNormal: 1, escalaDeLetra: 1.0), uno, "La función: 1 renglón")
+        XCTAssertEqual(TextosDelVeredictoR9.renglones(conLetraNormal: 2, escalaDeLetra: 0.82), dos, "Con letra chica, igual")
+        XCTAssertEqual(TextosDelVeredictoR9.renglones(conLetraNormal: 2, escalaDeLetra: 1.12), dos, "xLarge: el tope de siempre")
+        XCTAssertEqual(TextosDelVeredictoR9.renglones(conLetraNormal: 2, escalaDeLetra: 1.29), dos, "Justo debajo de la letra grande")
+    }
+
+    func testDesdeLaLetraGrandeYaNoHayTopeDeRenglones() {
+        XCTAssertNil(TextosDelVeredictoR9.renglones(conLetraNormal: 2, escalaDeLetra: Adaptable.letraGrande))
+        XCTAssertNil(TextosDelVeredictoR9.renglones(conLetraNormal: 1, escalaDeLetra: 1.35), "xxxLarge: sin tope")
+        XCTAssertNil(TextosDelVeredictoR9.renglones(conLetraNormal: 2, escalaDeLetra: 3.12), "Letra máxima: sin tope")
+        let tope: CGFloat = Adaptable.escalaDeLetra(MedidasEquipo.letraTopeDinamica)
+        XCTAssertNil(
+            TextosDelVeredictoR9.renglones(conLetraNormal: 2, escalaDeLetra: tope),
+            "La letra con que se dibuja la hoja (tope de las barras) ya es letra grande"
+        )
+    }
+
+    func testElNivelDosDelVeredictoVuelveAlTopeDeSiempreSoloPorqueLaLetraBajaAXLarge() {
+        // En el nivel 2 la hoja acota la letra a `xLarge` (1.12×): ahí el nombre ya no está en letra grande.
+        let escalaNivelDos: CGFloat = Adaptable.escalaDeLetra(VeredictoApretado.topeDeLetra(nivel: 2))
+        XCTAssertLessThan(escalaNivelDos, Adaptable.letraGrande)
+        let dos: Int? = 2
+        XCTAssertEqual(TextosDelVeredictoR9.renglones(conLetraNormal: 2, escalaDeLetra: escalaNivelDos), dos)
+    }
+}
+
+// MARK: PU8-01 · el código del boleto crece con la letra
+
+final class PuertaR8cCodigoDeBoletoTests: XCTestCase {
+
+    func testConLetraNormalMideLoDeSiempre() {
+        XCTAssertEqual(CodigoDeBoletoPuerta.puntos(escalaDeLetra: 1.0), 16, accuracy: 0.0001)
+        XCTAssertEqual(CodigoDeBoletoPuerta.puntos(escalaDeLetra: 0.82), 16, accuracy: 0.0001, "Con letra chica no se encoge")
+        XCTAssertEqual(CodigoDeBoletoPuerta.puntosBase, QuioscoPuerta.letraMinima, accuracy: 0.0001, "16 pt: el mínimo del quiosco")
+    }
+
+    func testCreceConLaLetraHastaElTopeDeLasBarras() {
+        let tope: CGFloat = Adaptable.escalaDeLetra(MedidasEquipo.letraTopeDinamica)
+        XCTAssertEqual(CodigoDeBoletoPuerta.puntos(escalaDeLetra: 1.2), 16 * 1.2, accuracy: 0.0001)
+        XCTAssertEqual(CodigoDeBoletoPuerta.puntos(escalaDeLetra: 3.12), 16 * tope, accuracy: 0.0001)
+        XCTAssertEqual(
+            CodigoDeBoletoPuerta.puntos(escalaDeLetra: 3.12), CodigoDeBoletoPuerta.puntos(escalaDeLetra: tope), accuracy: 0.0001
+        )
+        XCTAssertGreaterThan(CodigoDeBoletoPuerta.puntos(escalaDeLetra: 3.12), CodigoDeBoletoPuerta.puntos(escalaDeLetra: 1.0))
+    }
+
+    func testNuncaBajaDelMinimoDelQuiosco() {
+        let escalas: [CGFloat] = [0.5, 0.82, 1.0, 1.12, 1.35, 3.12]
+        for escala in escalas {
+            XCTAssertGreaterThanOrEqual(CodigoDeBoletoPuerta.puntos(escalaDeLetra: escala), QuioscoPuerta.letraMinima)
+        }
+    }
+
+    func testUnCodigoDeVeintitresCaracteresSigueCabiendoEnUnRenglonConLaLetraMaxima() {
+        // Por eso el tope: un monoespaciado mide ≈0.6 em por carácter y «CI-FUNCIONDEHOY-VIP-003» (23) debe caber en lo que deja
+        // una fila de iPhone (402 pt − 32 de la lista − 32 de la fila − 26 del chevron y su aire ≈ 312 pt).
+        let puntos: CGFloat = CodigoDeBoletoPuerta.puntos(escalaDeLetra: 3.12)
+        let ancho: CGFloat = 23 * 0.6 * puntos
+        XCTAssertLessThanOrEqual(ancho, 312)
+    }
+}

@@ -130,3 +130,31 @@ enum EscanerSinCamaraR9 {
         escalaDeLetra >= Adaptable.letraGrande ? Esp.m : Esp.l
     }
 }
+
+// MARK: PU7-01 (7c) · ningún texto del veredicto termina en «…» con letra grande
+
+enum TextosDelVeredictoR9 {
+    /// Renglones que puede ocupar un texto del veredicto que antes llevaba un tope fijo (el nombre del titular, el tipo de boleto,
+    /// la función). Con letra normal queda el tope de siempre (`conLetraNormal`); desde la letra grande (1.3×, que incluye todos
+    /// los tamaños de accesibilidad) NO hay tope (`nil`): el texto baja de renglón y la hoja se aprieta o se desplaza
+    /// (`VeredictoApretado`), pero lo que lee la puerta no se corta con «…».
+    static func renglones(conLetraNormal normal: Int, escalaDeLetra: CGFloat) -> Int? {
+        escalaDeLetra >= Adaptable.letraGrande ? nil : normal
+    }
+}
+
+// MARK: PU8-01 · el código del boleto crece con la letra
+
+enum CodigoDeBoletoPuerta {
+    /// Tamaño del código (monoespaciado) con letra normal: el mínimo del quiosco.
+    static let puntosBase: CGFloat = 16
+
+    /// El código crece con la letra del sistema, igual que el texto que tiene al lado (antes se quedaba en 16 pt fijos junto a
+    /// un nombre de 40 pt o más), pero sin pasar del tope de las barras (`xxxLarge`, 1.35× = 21.6 pt): un código de 23 caracteres
+    /// («CI-FUNCIONDEHOY-VIP-003») sigue cabiendo en un renglón del teléfono; uno más largo baja de renglón en vez de salirse.
+    /// Con letra chica no se encoge: 16 pt es el piso.
+    static func puntos(escalaDeLetra: CGFloat) -> CGFloat {
+        let tope: CGFloat = Adaptable.escalaDeLetra(MedidasEquipo.letraTopeDinamica)
+        return puntosBase * min(max(escalaDeLetra, 1), tope)
+    }
+}
