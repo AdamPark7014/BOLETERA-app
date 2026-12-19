@@ -297,6 +297,9 @@ correr_fase() {
         "${ONLY[@]}" \
         -parallel-testing-enabled NO \
         -enableCodeCoverage NO \
+        -test-timeouts-enabled YES \
+        -default-test-execution-time-allowance 3000 \
+        -maximum-test-execution-time-allowance 3600 \
         "${FIRMA[@]}" 2>&1 | tee "$LOGS_DIR/$nombre-pruebas.log" | $PRETTY
       exit "${PIPESTATUS[0]}"
     )
