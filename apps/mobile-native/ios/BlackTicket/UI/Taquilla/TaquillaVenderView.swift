@@ -279,7 +279,7 @@ struct TaquillaVenderView: View {
             TaquillaZonasView(
                 ofertas: f.ofertas,
                 elegida: modelo.ofertaId,
-                conCargosAparte: modelo.cotizacionTraeCargos,
+                cargosPorOferta: modelo.cargosPorOferta,
                 grande: grande
             ) { id in
                 modelo.elegirOferta(id)

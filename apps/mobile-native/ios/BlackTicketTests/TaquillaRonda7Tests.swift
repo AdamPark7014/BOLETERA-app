@@ -101,15 +101,27 @@ final class TaqR7CargosAparteTests: XCTestCase {
         XCTAssertTrue(c.sumaAparte)
     }
 
-    /// Un IVA que ya viene dentro del precio de lista no es «más IVA».
+    /// Un IVA que ya viene dentro del precio de lista (se reporta pero el total no lo suma) no es «más IVA».
     func testUnIvaIncluidoNoCuentaComoAparte() {
         let c = TaquillaCotizacion(subtotal: 500, cargos: 0, impuestos: 69, total: 500, descuento: 0)
         XCTAssertFalse(c.sumaAparte)
     }
 
+    /// Solo IVA que el total sí suma: es «más IVA».
+    func testUnIvaQueSeSumaSiCuentaComoAparte() {
+        let c = TaquillaCotizacion(subtotal: 500, cargos: 0, impuestos: 80, total: 580, descuento: 0)
+        XCTAssertTrue(c.sumaAparte)
+    }
+
     func testUnDescuentoNoEsUnCargo() {
         let c = TaquillaCotizacion(subtotal: 500, cargos: 0, impuestos: 0, total: 400, descuento: 100)
         XCTAssertFalse(c.sumaAparte)
+    }
+
+    /// El servidor entrega el subtotal ya sin el descuento: $500 con $100 de descuento = subtotal $400, y sus cargos suben el total.
+    func testUnDescuentoConCargosSigueDiciendoQueHayCargos() {
+        let c = TaquillaCotizacion(subtotal: 400, cargos: 40, impuestos: 6.4, total: 446.4, descuento: 100)
+        XCTAssertTrue(c.sumaAparte)
     }
 }
 
@@ -118,10 +130,18 @@ final class TaqR7CargosAparteTests: XCTestCase {
 final class TaqR7TotalVerificadoTests: XCTestCase {
 
     func testElAvisoDeCambioDiceLaCifraQueHayQueCobrar() {
-        let texto = TaquillaTotalVerificado.avisoDeCambio(antes: 558, ahora: 500)
+        let texto = TaquillaTotalVerificado.avisoDeCambio(antes: 558, ahora: 500, enTerminal: 500)
         XCTAssertTrue(texto.contains(Formato.moneda(500)))
         XCTAssertTrue(texto.contains(Formato.moneda(558)))
         XCTAssertTrue(texto.contains("Cobra " + Formato.moneda(500)))
+    }
+
+    /// En pago mixto a la terminal solo le toca la parte de tarjeta: nunca se le pide cobrar el total completo.
+    func testEnMixtoElAvisoPideSoloLaParteDeTarjeta() {
+        let texto = TaquillaTotalVerificado.avisoDeCambio(antes: 1000, ahora: 1050, enTerminal: 750, esParteDeTarjeta: true)
+        XCTAssertTrue(texto.contains(Formato.moneda(1050)), texto)
+        XCTAssertTrue(texto.contains("solo la parte de tarjeta: " + Formato.moneda(750)), texto)
+        XCTAssertFalse(texto.contains("Cobra " + Formato.moneda(1050)), texto)
     }
 
     func testElTotalConfirmadoDiceDeDondeSale() {
@@ -134,6 +154,71 @@ final class TaqR7TotalVerificadoTests: XCTestCase {
     func testMientrasNoSeConfirmaNoSeDiceCuantoCobrarEnLaTerminal() {
         XCTAssertFalse(TaquillaTotalVerificado.esperaAntesDeCobrar.contains("$"))
         XCTAssertTrue(TaquillaTotalVerificado.esperaAntesDeCobrar.lowercased().contains("espera"))
+    }
+
+    func testSiElTotalCambiaEntreConfirmarYEnviarSeDiceLaNuevaCifra() {
+        let texto = TaquillaTotalVerificado.cambioMientrasConfirmaba(esperado: 500, ahora: 558)
+        XCTAssertTrue(texto.contains(Formato.moneda(558)), texto)
+        XCTAssertTrue(texto.contains(Formato.moneda(500)), texto)
+        XCTAssertTrue(texto.contains("No se registró nada"), texto)
+    }
+
+    /// El botón de confirmar no enseña ninguna cifra mientras se confirma.
+    func testElBotonMientrasSeConfirmaNoLlevaCifra() {
+        XCTAssertFalse(TaquillaTotalVerificado.botonConfirmando.contains("$"))
+    }
+}
+
+// MARK: TQ5-01 · el modelo exige la confirmación con tarjeta y mixto
+
+@MainActor
+final class TaqR7ModeloTests: XCTestCase {
+
+    func testEfectivoYCortesiaNoPidenConfirmacion() {
+        let modelo = TaquillaVenderModelo()
+        XCTAssertFalse(modelo.exigeTotalVerificado)
+        XCTAssertTrue(modelo.totalVerificado)
+    }
+
+    func testTarjetaYMixtoPidenConfirmacionYSinVentaNoLaTienen() {
+        let modelo = TaquillaVenderModelo()
+        modelo.elegirMetodo(.tarjeta)
+        XCTAssertTrue(modelo.exigeTotalVerificado)
+        XCTAssertFalse(modelo.totalVerificado)
+        modelo.elegirMetodo(.mixto)
+        XCTAssertTrue(modelo.exigeTotalVerificado)
+        XCTAssertFalse(modelo.totalVerificado)
+    }
+
+    /// Sin venta armada no hay nada que confirmar: se dice, no se queda en «Espera…» sin salida.
+    func testSinVentaLaConfirmacionFallaConUnMensaje() async {
+        let modelo = TaquillaVenderModelo()
+        modelo.elegirMetodo(.tarjeta)
+        let bien = await modelo.verificarTotalParaTerminal()
+        XCTAssertFalse(bien)
+        XCTAssertEqual(modelo.errorVerificacion, TaquillaTotalVerificado.sinVenta)
+        XCTAssertFalse(modelo.totalVerificado)
+    }
+
+    /// Al cancelar el cobro la confirmación se descarta: al reabrir la hoja se pide otra.
+    func testCancelarElCobroDescartaLaConfirmacionYSuError() async {
+        let modelo = TaquillaVenderModelo()
+        modelo.elegirMetodo(.tarjeta)
+        _ = await modelo.verificarTotalParaTerminal()
+        XCTAssertNotNil(modelo.errorVerificacion)
+        modelo.cancelarCobro()
+        XCTAssertNil(modelo.errorVerificacion)
+        XCTAssertFalse(modelo.totalVerificado)
+    }
+
+    func testUnaConfirmacionVencePronto() {
+        XCTAssertGreaterThan(TaquillaVenderModelo.vigenciaDelTotal, TaquillaVenderModelo.cadaCuantoSeConfirma)
+        XCTAssertLessThanOrEqual(TaquillaVenderModelo.vigenciaDelTotal, 180)
+    }
+
+    func testNingunaZonaDiceCargosHastaQueSuCotizacionLosTraiga() {
+        let modelo = TaquillaVenderModelo()
+        XCTAssertTrue(modelo.cargosPorOferta.isEmpty)
     }
 }
 

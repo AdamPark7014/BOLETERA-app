@@ -26,10 +26,17 @@ struct TaquillaCobroHoja: View {
     @State private var otroMonto = false
     @State private var confirmarSalida = false
     @State private var confirmarMonto = false
+    /// La cifra que la persona tenía en pantalla al tocar «Confirmar» con tarjeta o mixto: si el servidor da otra antes del
+    /// envío, `cobrar` no registra nada (TQ5-01).
+    @State private var totalAlConfirmar: Double?
 
     private var compacto: Bool { return claseVertical == .compact }
 
     private var metodo: TaquillaMetodoPago { return modelo.metodoEfectivo }
+    /// Con tarjeta o mixto la cifra no se enseña hasta que el servidor la confirma (TQ5-01): antes sería una cotización sin
+    /// verificar, y esa es la que el cajero teclearía en la terminal. Efectivo y cortesía: siempre.
+    private var cifraLista: Bool { return !modelo.exigeTotalVerificado || modelo.totalVerificado || modelo.hayCobroSinConfirmar }
+    private var textoDelTotal: String { return cifraLista ? Formato.moneda(total) : "—" }
     /// Lo que se cobra: cero en cortesía.
     private var total: Double { return modelo.totalACobrar ?? 0 }
     /// Lo que valen los boletos, aunque sean cortesía.
@@ -62,7 +69,8 @@ struct TaquillaCobroHoja: View {
         .taquillaHojaAlta()
         .interactiveDismissDisabled(modelo.cobrando || modelo.cobrado != nil)
         // TQ5-01: con tarjeta o mixto, la cifra de la terminal se confirma con el servidor al abrir la hoja.
-        .task { await modelo.verificarTotalParaTerminal() }
+        // Y se renueva sola mientras la hoja sigue abierta (`mantenerTotalVerificado`): una confirmación vieja no vale.
+        .task { await modelo.mantenerTotalVerificado() }
         .confirmationDialog(
             "¿Salir con el cobro sin confirmar?",
             isPresented: $confirmarSalida,
@@ -204,13 +212,13 @@ struct TaquillaCobroHoja: View {
                     botonVolver
                 }
             }
-            Text(Formato.moneda(total))
+            Text(textoDelTotal)
                 .font(Tipografia.cifra(bajo ? 44 : 60))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             if !bajo {
-                if let c = modelo.cotizacion {
+                if let c = modelo.cotizacion, cifraLista {
                     Text(c.desglose)
                         .font(Tipografia.texto(17))
                         .foregroundStyle(piel.tintaSuave)
@@ -266,7 +274,7 @@ struct TaquillaCobroHoja: View {
                     .accessibilityLabel("Efectivo: \(modelo.efectivoMixtoTexto.isEmpty ? "cero" : modelo.efectivoMixtoTexto) pesos")
             }
             .tarjeta(piel, relleno: bajo ? 12 : 16)
-            TaquillaFilaDato(titulo: "Tarjeta (el resto)", valor: Formato.moneda(tarjeta))
+            TaquillaFilaDato(titulo: "Tarjeta (el resto)", valor: cifraLista ? Formato.moneda(tarjeta) : "—")
                 .tarjeta(piel, relleno: bajo ? 10 : 16)
             if let falta = modelo.faltaParaCobrar {
                 Text(falta)
@@ -343,7 +351,7 @@ struct TaquillaCobroHoja: View {
             Text(metodo == .cortesia ? "Valor de los boletos" : "Total a cobrar")
                 .font(Tipografia.texto(19, .semibold))
                 .foregroundStyle(piel.tintaSuave)
-            Text(Formato.moneda(metodo == .cortesia ? valorDeLosBoletos : total))
+            Text(metodo == .cortesia ? Formato.moneda(valorDeLosBoletos) : textoDelTotal)
                 .font(Tipografia.cifra(compacto ? 44 : 60))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
@@ -352,7 +360,7 @@ struct TaquillaCobroHoja: View {
                 Text("Se cobra \(Formato.moneda(0))")
                     .font(Tipografia.texto(21, .bold))
                     .foregroundStyle(piel.exito)
-            } else if let c = modelo.cotizacion {
+            } else if let c = modelo.cotizacion, cifraLista {
                 Text(c.desglose)
                     .font(Tipografia.texto(17))
                     .foregroundStyle(piel.tintaSuave)
@@ -502,7 +510,7 @@ struct TaquillaCobroHoja: View {
     private var seccionTarjeta: some View {
         VStack(alignment: .leading, spacing: 12) {
             BannerAviso(
-                texto: modelo.totalVerificado
+                texto: cifraLista
                     ? TaquillaTextos.avisoTarjeta(total: total)
                     : TaquillaTotalVerificado.esperaAntesDeCobrar,
                 tipo: .info,
@@ -540,7 +548,7 @@ struct TaquillaCobroHoja: View {
 
     private var puedeConfirmar: Bool {
         if modelo.cobrando || modelo.cotizacion == nil { return false }
-        if !modelo.totalVerificado { return false }
+        if !modelo.totalVerificado && !modelo.hayCobroSinConfirmar { return false }
         switch metodo {
         case .efectivo:
             return TaquillaEfectivo.puedeConfirmar(total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto)
@@ -555,6 +563,9 @@ struct TaquillaCobroHoja: View {
 
     private var tituloConfirmar: String {
         if modelo.hayCobroSinConfirmar { return "Reintentar cobro" }
+        if !cifraLista {
+            return modelo.errorVerificacion == nil ? TaquillaTotalVerificado.botonConfirmando : TaquillaTotalVerificado.botonSinConfirmar
+        }
         switch metodo {
         case .efectivo: return "Confirmar cobro \(Formato.moneda(total))"
         case .tarjeta: return TaquillaTextos.cobroTarjeta(total: total)
@@ -600,6 +611,7 @@ struct TaquillaCobroHoja: View {
         }
         switch metodo {
         case .tarjeta, .mixto:
+            totalAlConfirmar = total
             confirmarMonto = true
         case .efectivo, .cortesia:
             enviar()
@@ -608,8 +620,10 @@ struct TaquillaCobroHoja: View {
 
     private func enviar() {
         let recibido = recibidoTexto
+        let esperado = totalAlConfirmar
+        totalAlConfirmar = nil
         Task {
-            await modelo.cobrar(recibidoTexto: recibido)
+            await modelo.cobrar(recibidoTexto: recibido, totalEsperado: esperado)
         }
     }
 

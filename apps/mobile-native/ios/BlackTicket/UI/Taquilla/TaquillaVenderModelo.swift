@@ -57,14 +57,21 @@ final class TaquillaVenderModelo {
     private(set) var cotizacion: TaquillaCotizacion?
     private(set) var cotizando = false
     private(set) var errorCotizacion: String?
-    /// La última cotización sumaba cargos o IVA por encima del precio de lista (en taquilla, normalmente no): solo
-    /// entonces las tarjetas de zona dicen «+ cargos e IVA» (TQ5-01: no prometer un cargo que no se cobra).
-    private(set) var cotizacionTraeCargos = false
+    /// Por zona: la última cotización de ESA zona sumó cargos o IVA por encima del precio de lista (en taquilla,
+    /// normalmente no). Solo entonces su tarjeta dice «+ cargos e IVA» (TQ5-01: no prometer un cargo que no se cobra); de una
+    /// zona que no se ha cotizado no se sabe y no se dice nada.
+    private(set) var cargosPorOferta: [String: Bool] = [:]
 
     // Total confirmado para la terminal del banco (TQ5-01)
     private(set) var verificandoTotal = false
     private(set) var errorVerificacion: String?
     @ObservationIgnored private var claveVerificada: String?
+    @ObservationIgnored private var momentoVerificado: Date?
+    /// Cuánto vale una confirmación del servidor. La hoja abierta la renueva sola (`mantenerTotalVerificado`) y el precio de
+    /// una zona puede cambiar con la ocupación: pasado este tiempo la cifra deja de ser «confirmada».
+    static let vigenciaDelTotal: TimeInterval = 120
+    /// Cada cuánto se vuelve a confirmar con la hoja abierta (menos que la vigencia).
+    static let cadaCuantoSeConfirma: TimeInterval = 45
 
     // Cobro
     private(set) var cobrando = false
@@ -415,7 +422,7 @@ final class TaquillaVenderModelo {
             serieCotizacion += 1
             codigoPromo = codigo
             cotizacion = c
-            cotizacionTraeCargos = c.sumaAparte
+            cargosPorOferta[o.id] = c.sumaAparte
             cotizando = false
             errorCotizacion = nil
             claveCotizada = ventaParaCotizar?.firmaCotizacion
@@ -473,7 +480,7 @@ final class TaquillaVenderModelo {
             )
             if serie != serieCotizacion { return }
             cotizacion = c
-            cotizacionTraeCargos = c.sumaAparte
+            cargosPorOferta[v.offerId] = c.sumaAparte
             claveCotizada = v.firmaCotizacion
             cotizando = false
             caja?.notarSenal(sinSenal: false)
@@ -495,20 +502,67 @@ final class TaquillaVenderModelo {
         return cortesia == nil && (metodo == .tarjeta || metodo == .mixto)
     }
 
-    /// `true` si la cifra de la hoja ya se confirmó con el servidor (siempre `true` en efectivo y cortesía).
+    /// `true` si la cifra de la hoja la confirmó el servidor para ESTA venta y hace menos de `vigenciaDelTotal` (siempre `true`
+    /// en efectivo y cortesía).
     var totalVerificado: Bool {
         guard exigeTotalVerificado else { return true }
         guard let v = ventaParaCotizar, cotizacion != nil, !cotizando else { return false }
-        return claveVerificada == v.firmaCotizacion
+        guard claveVerificada == v.firmaCotizacion, let momento = momentoVerificado else { return false }
+        return Date().timeIntervalSince(momento) < Self.vigenciaDelTotal
+    }
+
+    private func olvidarVerificacion() {
+        claveVerificada = nil
+        momentoVerificado = nil
+    }
+
+    /// Mientras la hoja de tarjeta o mixto está abierta, la cifra se confirma al abrir y se vuelve a confirmar cada
+    /// `cadaCuantoSeConfirma` segundos (y enseguida si no se pudo). Se cancela sola al cerrarse la hoja.
+    ///
+    /// Revisa cada segundo, así que un cambio de forma de pago con la hoja abierta se confirma enseguida; si una confirmación
+    /// falla, espera 4 s antes de volver a intentar.
+    func mantenerTotalVerificado() async {
+        var proximo = Date.distantPast
+        while !Task.isCancelled && cobrado == nil {
+            if exigeTotalVerificado && Date() >= proximo {
+                let edad = momentoVerificado.map { Date().timeIntervalSince($0) } ?? .infinity
+                if !totalVerificado || edad >= Self.cadaCuantoSeConfirma {
+                    let bien = await verificarTotalParaTerminal()
+                    if !bien { proximo = Date().addingTimeInterval(4) }
+                }
+            }
+            do {
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+            } catch {
+                return
+            }
+        }
     }
 
     /// Pide una cotización fresca al abrir la hoja de tarjeta o mixto. Si el total cambió respecto del que se mostraba,
-    /// la hoja se actualiza y el aviso dice la cifra que hay que cobrar. Si no hay señal, queda `errorVerificacion` y
-    /// el cobro no se puede registrar hasta confirmar.
-    func verificarTotalParaTerminal() async {
-        guard exigeTotalVerificado, !verificandoTotal, !cobrando, cobrado == nil else { return }
-        guard let v = ventaParaCotizar, avisoTipos == nil, let servicio = caja?.servicio else { return }
-        if claveVerificada == v.firmaCotizacion && cotizacion != nil && !cotizando { return }
+    /// la hoja se actualiza y el aviso dice la cifra que hay que cobrar. Si no se puede confirmar queda `errorVerificacion`,
+    /// la confirmación anterior se descarta y el cobro no se puede registrar hasta confirmar. Devuelve si quedó confirmado.
+    @discardableResult
+    func verificarTotalParaTerminal() async -> Bool {
+        guard exigeTotalVerificado, !cobrando, cobrado == nil else { return true }
+        // Un cobro que se envió y no se sabe si llegó se repite con SU cifra: no se vuelve a cotizar debajo de él.
+        if hayCobroSinConfirmar { return true }
+        if verificandoTotal { return false }
+        guard let v = ventaParaCotizar, avisoTipos == nil else {
+            olvidarVerificacion()
+            errorVerificacion = TaquillaTotalVerificado.sinVenta
+            return false
+        }
+        guard let servicio = caja?.servicio else {
+            olvidarVerificacion()
+            errorVerificacion = TaquillaTotalVerificado.sinSesion
+            return false
+        }
+        // Recién confirmada (menos de la mitad del ciclo): no se repite.
+        if claveVerificada == v.firmaCotizacion, cotizacion != nil, !cotizando, let momento = momentoVerificado,
+           Date().timeIntervalSince(momento) < Self.cadaCuantoSeConfirma / 2 {
+            return true
+        }
         verificandoTotal = true
         errorVerificacion = nil
         defer { verificandoTotal = false }
@@ -519,30 +573,44 @@ final class TaquillaVenderModelo {
                 metodo: v.metodo
             )
             // La venta cambió mientras se confirmaba: esa cifra ya no es la de esta venta.
-            guard let ahora = ventaParaCotizar, ahora.firmaCotizacion == v.firmaCotizacion else { return }
+            guard let ahora = ventaParaCotizar, ahora.firmaCotizacion == v.firmaCotizacion else {
+                olvidarVerificacion()
+                return false
+            }
             tareaCotizar?.cancel()
             serieCotizacion += 1
             cotizando = false
             errorCotizacion = nil
             cotizacion = c
-            cotizacionTraeCargos = c.sumaAparte
+            cargosPorOferta[v.offerId] = c.sumaAparte
             claveCotizada = v.firmaCotizacion
             claveVerificada = v.firmaCotizacion
+            momentoVerificado = Date()
             caja?.notarSenal(sinSenal: false)
             if let anterior, abs(anterior - c.total) > 0.009 {
-                avisoCobro = TaquillaTotalVerificado.avisoDeCambio(antes: anterior, ahora: c.total)
+                let enTerminal: Double = v.metodo == .mixto
+                    ? TaquillaMixto.tarjeta(total: c.total, efectivoTexto: efectivoMixtoTexto)
+                    : c.total
+                avisoCobro = TaquillaTotalVerificado.avisoDeCambio(
+                    antes: anterior, ahora: c.total, enTerminal: enTerminal, esParteDeTarjeta: v.metodo == .mixto
+                )
             }
+            return true
         } catch {
-            if esCancelacion(error) { return }
+            olvidarVerificacion()
+            if esCancelacion(error) { return false }
             caja?.notarSenal(sinSenal: TaquillaErrores.esSinSenal(error))
             errorVerificacion = TaquillaErrores.aviso(error, porOmision: TaquillaTotalVerificado.noSePudo)
+            return false
         }
     }
 
     // MARK: Cobrar
 
     /// Envía el cobro. El PIN y el motivo de una cortesía salen de la cortesía ya autorizada.
-    func cobrar(recibidoTexto: String) async {
+    /// `totalEsperado`: la cifra que la persona confirmó en pantalla (la que va a teclear en la terminal). Si entre la
+    /// confirmación y el envío el servidor dio otra, no se cobra: se avisa y se vuelve a confirmar.
+    func cobrar(recibidoTexto: String, totalEsperado: Double? = nil) async {
         if cobrando || cobrado != nil { return }
         guard let caja = self.caja, let servicio = caja.servicio, let uid = caja.usuarioId,
               let terminal = caja.terminal, let turno = caja.turno,
@@ -558,10 +626,18 @@ final class TaquillaVenderModelo {
             avisoCobro = aviso
             return
         }
-        // Con tarjeta o mixto no se registra una cifra que el servidor no haya confirmado para ESTA venta (TQ5-01).
-        if !totalVerificado {
-            avisoCobro = TaquillaTotalVerificado.faltaConfirmar
-            return
+        // Con tarjeta o mixto no se registra una cifra que el servidor no haya confirmado para ESTA venta (TQ5-01). El reintento
+        // de un cobro que ya se envió usa su propia cifra y no se cotiza de nuevo.
+        if !hayCobroSinConfirmar {
+            if !totalVerificado {
+                avisoCobro = TaquillaTotalVerificado.faltaConfirmar
+                Task { await verificarTotalParaTerminal() }
+                return
+            }
+            if let esperado = totalEsperado, abs(esperado - cotizada.total) > 0.009 {
+                avisoCobro = TaquillaTotalVerificado.cambioMientrasConfirmaba(esperado: esperado, ahora: cotizada.total)
+                return
+            }
         }
         var recibido: Double? = nil
         var cambio: Double? = nil
@@ -702,6 +778,9 @@ final class TaquillaVenderModelo {
     /// La persona canceló antes de cobrar. Si el último envío quedó sin confirmar, el identificador
     /// se conserva: repetir la misma venta no cobra doble.
     func cancelarCobro() {
+        // La confirmación del total era de esta hoja: al reabrirla se pide otra (el precio de la zona pudo cambiar).
+        olvidarVerificacion()
+        errorVerificacion = nil
         intento.cancelar()
         guardarIntento()
         avisoCobro = nil
@@ -718,7 +797,7 @@ final class TaquillaVenderModelo {
     }
 
     func nuevaVenta() {
-        claveVerificada = nil
+        olvidarVerificacion()
         errorVerificacion = nil
         cobrado = nil
         cambioEntregado = nil

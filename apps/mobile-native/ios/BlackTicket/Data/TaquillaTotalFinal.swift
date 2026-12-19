@@ -87,6 +87,10 @@ enum TaquillaTotalVerificado {
     static let confirmando = "Confirmando el total con el servidor…"
     static let noSePudo = "No pudimos confirmar el total con el servidor."
     static let reintentar = "Reintentar"
+    /// El título del botón de confirmar mientras la cifra no está confirmada.
+    static let botonConfirmando = "Confirmando el total…"
+    /// El título cuando no se pudo confirmar: el botón sigue apagado hasta que el servidor conteste.
+    static let botonSinConfirmar = "Total sin confirmar"
     static let faltaConfirmar = "Confirma el total con el servidor antes de registrar el cobro."
     static let esperaAntesDeCobrar = "Espera a que se confirme el total antes de cobrar en la terminal del banco."
 
@@ -95,17 +99,37 @@ enum TaquillaTotalVerificado {
         return "Total confirmado por el servidor: " + Formato.moneda(total)
     }
 
-    /// Lo que dice la hoja cuando el servidor confirmó una cifra distinta de la que se enseñaba.
-    static func avisoDeCambio(antes: Double, ahora: Double) -> String {
-        return "El servidor confirmó otro total: " + Formato.moneda(ahora) + " y no " + Formato.moneda(antes)
-            + ". Cobra " + Formato.moneda(ahora) + " en la terminal."
+    static let sinVenta = "No hay una venta lista para confirmar su total. Vuelve a la venta."
+    static let sinSesion = "La sesión de la caja venció. Vuelve a entrar para confirmar el total."
+
+    /// Lo que dice la hoja cuando el servidor confirmó una cifra distinta de la que se enseñaba. `enTerminal` es lo que se
+    /// teclea en la terminal del banco: con tarjeta, el total; en pago mixto, solo la parte de tarjeta (el efectivo se cobra
+    /// aparte).
+    static func avisoDeCambio(antes: Double, ahora: Double, enTerminal: Double, esParteDeTarjeta: Bool = false) -> String {
+        let cambio = "El servidor confirmó otro total: " + Formato.moneda(ahora) + " y no " + Formato.moneda(antes) + ". "
+        if esParteDeTarjeta {
+            return cambio + "En la terminal cobra solo la parte de tarjeta: " + Formato.moneda(enTerminal) + "."
+        }
+        return cambio + "Cobra " + Formato.moneda(enTerminal) + " en la terminal."
+    }
+
+    /// El total cambió entre que la persona lo confirmó en pantalla y el envío: no se registra nada.
+    static func cambioMientrasConfirmaba(esperado: Double, ahora: Double) -> String {
+        return "El total cambió a " + Formato.moneda(ahora) + " (confirmaste " + Formato.moneda(esperado)
+            + "). No se registró nada: revisa la cifra y confirma otra vez."
     }
 }
 
 extension TaquillaCotizacion {
-    /// El total suma algo (cargos o IVA) por encima del precio de lista menos el descuento.
+    /// El total suma algo (cargos o IVA) POR ENCIMA del precio. El servidor entrega `subtotal` ya sin el descuento y
+    /// `total = subtotal + cargos + IVA`; un IVA que viene incluido en el precio se reporta pero no se suma, y un descuento
+    /// no es un cargo.
     var sumaAparte: Bool {
-        guard (cargos + impuestos) > 0.004 else { return false }
-        return total > (subtotal - descuento) + 0.004
+        let aparte = cargos + impuestos
+        guard aparte > 0.004 else { return false }
+        if cargos > 0.004 { return true }
+        let sumado = abs(total - (subtotal + aparte)) < 0.02
+        let sumadoConDescuento = abs(total - (subtotal - descuento + aparte)) < 0.02
+        return sumado || sumadoConDescuento
     }
 }

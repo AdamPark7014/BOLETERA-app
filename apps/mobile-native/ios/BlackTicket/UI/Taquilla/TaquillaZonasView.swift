@@ -11,9 +11,9 @@ struct TaquillaZonasView: View {
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let ofertas: [TaquillaOferta]
     let elegida: String?
-    /// La última cotización sumó cargos o IVA al precio de lista (TQ5-01). En taquilla casi nunca: sin ese dato las
+    /// Por zona: su última cotización sumó cargos o IVA al precio de lista (TQ5-01). En taquilla casi nunca: sin ese dato las
     /// tarjetas dicen el precio y nada más, para no prometer un cargo que no se cobra.
-    var conCargosAparte: Bool = false
+    var cargosPorOferta: [String: Bool] = [:]
     /// Mostrador de iPad (TQ3-12): tarjetas más altas y letra más grande, para que la pantalla no quede medio vacía y se
     /// lea de pie. Con `false` es el tamaño de siempre.
     var grande: Bool = false
@@ -94,7 +94,7 @@ struct TaquillaZonasView: View {
                         .foregroundStyle(piel.tinta)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    if conCargosAparte {
+                    if cargosPorOferta[oferta.id] == true {
                         Text(TaquillaTextos.cargosDeZona)
                             .font(Tipografia.texto(16))
                             .foregroundStyle(piel.tintaSuave)
@@ -121,7 +121,7 @@ struct TaquillaZonasView: View {
 
     private func etiquetaAccesible(_ oferta: TaquillaOferta) -> String {
         var texto = oferta.nombre + ", " + TaquillaTextos.precioDeZona(oferta.precio)
-        if conCargosAparte { texto += " más cargos e IVA" }
+        if cargosPorOferta[oferta.id] == true { texto += " más cargos e IVA" }
         if oferta.agotada { texto += ", agotado" }
         if oferta.id == elegida { texto += ", elegida" }
         return texto
