@@ -61,12 +61,11 @@ fun TopBarBT(
             } else {
                 Spacer(Modifier.width(sangriaFlecha))
             }
-            Text(
+            // Si el título no cabe se encoge hasta 60 % antes de cortarse con «…» (paridad iOS 9891a43).
+            TextoQueSeEncoge(
                 titulo,
                 style = Tipo.Titulo,
                 color = piel.tinta,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             acciones()
