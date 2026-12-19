@@ -88,7 +88,9 @@ struct InicioView: View {
 
     /// Eventos de la cartelera cuando ya hay lista y el panel pide dos paneles; si no, `nil` (una sola columna).
     private var eventosEnDosPaneles: [EventoCatalogo]? {
-        guard medidas.dosPaneles else { return nil }
+        // Dos paneles solo en un teléfono acostado: en iPad apaisado el cartel a toda la altura era un póster vertical
+        // gigante (COMP-R6-01); ahí va el cartel ancho arriba y las listas en tres columnas.
+        guard InicioDisposicionRonda8.usaDosPaneles(ancho: medidas.ancho, alto: medidas.alto) else { return nil }
         guard case .listo(let eventos) = modelo.estado, !eventos.isEmpty else { return nil }
         return eventos
     }

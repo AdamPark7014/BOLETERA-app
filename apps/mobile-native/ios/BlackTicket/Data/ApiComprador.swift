@@ -327,7 +327,7 @@ struct ApiComprador {
             if !local.isEmpty {
                 return ResultadoCartera(
                     carteras: local, sincronizada: false,
-                    aviso: "Sin conexión · se muestran tus copias guardadas"
+                    aviso: EstadosRonda8.avisoDeCopia(error: error)
                 )
             }
             if error is ApiError { throw error }
@@ -356,7 +356,7 @@ struct ApiComprador {
             if esCancelacion(error) { throw error }
             if (error as? ApiError)?.esNoAutorizado == true && accessToken == nil { throw error }
             if let local {
-                return ResultadoOrden(wallet: local, sincronizada: false, aviso: "Sin conexión · mostrando tu copia guardada")
+                return ResultadoOrden(wallet: local, sincronizada: false, aviso: EstadosRonda8.avisoDeCopiaDeOrden(error: error))
             }
             if error is ApiError { throw error }
             throw ApiError(

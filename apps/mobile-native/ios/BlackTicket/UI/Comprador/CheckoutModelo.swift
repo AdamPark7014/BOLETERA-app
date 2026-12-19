@@ -276,7 +276,11 @@ final class CheckoutModelo {
         case .abrirBanco(let url):
             urlBanco = url
             fase = .pendiente
-            mostrarBanco = true
+            // Con el API en modo demo y una compilación de pruebas, la liga del banco apunta a una web local que no
+            // existe en el simulador: no se abre sola. «Volver al banco» sigue ahí y «Simular pago» confirma la orden.
+            mostrarBanco = !CompraDemoRonda8.omiteElBanco(
+                esDebug: CompraDemoRonda8.esCompilacionDebug, demoDelApi: apartado.config.demo
+            )
         case .mostrarReferencia:
             fase = .referencia
         case .confirmar:
@@ -294,6 +298,31 @@ final class CheckoutModelo {
         guard urlBanco != nil else { return }
         mostrarBanco = true
     }
+
+    /// «Simular pago»: solo en compilaciones de pruebas, con el API en modo demo y la orden esperando el pago.
+    var puedeSimularPago: Bool {
+        CompraDemoRonda8.puedeSimular(
+            esDebug: CompraDemoRonda8.esCompilacionDebug, demoDelApi: apartado.config.demo, fase: fase
+        )
+    }
+
+    #if DEBUG
+    /// Confirma el pago de la orden en el API demo y vuelve a preguntar su estado: si queda pagada, pasa a «Pago confirmado».
+    func simularPagoDemo(api: ApiComprador) async {
+        guard let creada = orden, puedeSimularPago else { return }
+        errorPago = nil
+        do {
+            try await api.confirmarPagoDemo(publicId: creada.publicId, accessToken: creada.accessToken)
+        } catch {
+            if esCancelacion(error) { return }
+            errorPago = mensajeDe(error)
+            Haptica.error()
+            return
+        }
+        mostrarBanco = false
+        await verificar(api: api, intentos: CheckoutLogica.intentosVerificacion, silencioso: false)
+    }
+    #endif
 
     /// Consulta `GET orders/{id}/status` hasta `intentos` veces, cada 2 s, mientras siga pendiente.
     func verificar(api: ApiComprador, intentos: Int, silencioso: Bool) async {

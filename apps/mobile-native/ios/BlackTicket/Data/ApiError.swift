@@ -76,7 +76,9 @@ struct ApiError: Error, LocalizedError, Equatable {
         case 403: return "Tu cuenta no tiene permiso para esto."
         default: break
         }
-        if let servidor, !servidor.isEmpty {
+        // Un mensaje genérico de Nest («Internal server error», «Bad Gateway»…) no le dice nada a la persona: se
+        // cae a la frase en español del código (COMP-R6: nunca «Internal server error» en pantalla).
+        if let servidor, !servidor.isEmpty, !esMensajeGenerico(servidor) {
             return traducir(servidor)
         }
         switch codigo {
@@ -88,6 +90,17 @@ struct ApiError: Error, LocalizedError, Equatable {
         case 500...599: return "El servidor no responde. Inténtalo en un momento."
         default: return "No se pudo completar (error \(codigo))."
         }
+    }
+
+    /// Los textos genéricos en inglés que pone el servidor cuando no hay un mensaje propio (el nombre del código HTTP).
+    private static let mensajesGenericos: Set<String> = [
+        "internal server error", "bad gateway", "service unavailable", "gateway timeout", "not found",
+        "bad request", "too many requests", "conflict", "request timeout", "unprocessable entity",
+    ]
+
+    /// `true` si el mensaje es solo el nombre del código HTTP en inglés («Internal server error»).
+    static func esMensajeGenerico(_ mensaje: String) -> Bool {
+        mensajesGenericos.contains(mensaje.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
     }
 
     /// Algunos mensajes del API salen en inglés. Los que la app puede provocar se traducen.

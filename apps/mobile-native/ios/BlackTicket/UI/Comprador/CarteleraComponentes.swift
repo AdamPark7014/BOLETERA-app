@@ -125,6 +125,7 @@ struct CarteleraDato: View {
 struct CarteleraTarjeta: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
+    @Environment(\.medidasComprador) private var medidas
     let evento: EventoCatalogo
 
     var body: some View {
@@ -165,16 +166,23 @@ struct CarteleraTarjeta: View {
                     InsigniaLegible(texto: urgencia, hex: HexModulo.ambar, tamano: 12)
                 }
             }
+            // En un panel ancho (iPad) el texto sube de escalón: título 20 y datos a 16 pt, no 16 y 14 (COMP-R6-01).
             Text(evento.title)
-                .font(Tipografia.texto(17, .bold))
+                .font(Tipografia.texto(TabletaRonda8.tituloTarjeta(ancho: medidas.ancho), .bold))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
-            CarteleraDato(icono: "calendar", color: ColorModulo.azul, texto: fechaTexto)
+            CarteleraDato(
+                icono: "calendar", color: ColorModulo.azul, texto: fechaTexto,
+                tamano: TabletaRonda8.fecha(ancho: medidas.ancho)
+            )
             let lugar: String = CarteleraLogica.lugar(evento)
             if !lugar.isEmpty {
-                CarteleraDato(icono: "mappin.and.ellipse", color: ColorModulo.coral, texto: lugar)
+                CarteleraDato(
+                    icono: "mappin.and.ellipse", color: ColorModulo.coral, texto: lugar,
+                    tamano: TabletaRonda8.apoyo(ancho: medidas.ancho)
+                )
             }
             Spacer(minLength: 0)
             precio
@@ -224,10 +232,12 @@ struct CarteleraTarjetaCompacta: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).stroke(piel.borde, lineWidth: 1)
                 )
+            // El título reserva sus renglones: así el precio cae en la misma línea en todas las tarjetas del carril, tenga
+            // el título uno o dos renglones (COMP-R4).
             Text(evento.title)
                 .font(Tipo.cuerpoNegrita)
                 .foregroundStyle(piel.tinta)
-                .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 4 : 2)
+                .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 4 : 2, reservesSpace: true)
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
                 .frame(width: ancho, alignment: .leading)

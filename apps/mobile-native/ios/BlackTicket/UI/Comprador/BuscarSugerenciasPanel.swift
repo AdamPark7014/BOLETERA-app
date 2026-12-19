@@ -11,6 +11,7 @@ import SwiftUI
 /// escribir y buscar siempre funciona.
 struct BuscarSugerenciasPanel: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let escrito: String
     let sugerencias: SugerenciasBusqueda
@@ -25,15 +26,20 @@ struct BuscarSugerenciasPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.l) {
-            GrupoBT(filas: [
-                DatosFila(
-                    titulo: BuscarInteligenteLogica.textoDeBuscar(escrito),
-                    icono: "sparkles",
-                    subtitulo: "Entiende fecha, ciudad, precio y género",
-                    colorIcono: ColorModulo.morado,
-                    accion: alBuscar
-                )
-            ])
+            if Adaptable.esLetraGrande(tamanoLetra) {
+                // Con letra grande la frase se lee entera, en varios renglones, sin terminar en elipsis (COMP-R5-02).
+                filaBuscarCompleta
+            } else {
+                GrupoBT(filas: [
+                    DatosFila(
+                        titulo: BuscarInteligenteLogica.textoDeBuscar(escrito),
+                        icono: "sparkles",
+                        subtitulo: "Entiende fecha, ciudad, precio y género",
+                        colorIcono: ColorModulo.morado,
+                        accion: alBuscar
+                    )
+                ])
+            }
             if hayEscrito {
                 if cargando && sugerencias.estaVacia {
                     EsqueletoLista(filas: 2, alto: 64)
@@ -48,6 +54,35 @@ struct BuscarSugerenciasPanel: View {
             }
         }
         .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
+    }
+
+    /// La fila «Buscar «…»» para letra grande: el texto baja de renglón en vez de cortarse.
+    private var filaBuscarCompleta: some View {
+        Button(action: alBuscar) {
+            HStack(alignment: .top, spacing: Esp.m) {
+                IconoCuadro(sistema: "sparkles", color: ColorModulo.morado, lado: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(BuscarInteligenteLogica.textoDeBuscar(escrito))
+                        .font(Tipo.cuerpoSemi)
+                        .foregroundStyle(piel.tinta)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Entiende fecha, ciudad, precio y género")
+                        .font(Tipo.secundario)
+                        .foregroundStyle(piel.tintaSuave)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(Esp.m)
+            .frame(maxWidth: .infinity, minHeight: Alto.fila, alignment: .leading)
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).stroke(piel.borde, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder

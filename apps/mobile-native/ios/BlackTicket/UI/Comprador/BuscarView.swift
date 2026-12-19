@@ -147,6 +147,25 @@ final class BuscarModelo {
     private func registrarCartelera(_ lista: [EventoCatalogo]) {
         if ciudades.isEmpty { ciudades = CompradorLogica.ciudadesPresentes(lista) }
         for evento in lista { catalogo[evento.id] = evento }
+        carteleraRegistrada += 1
+    }
+
+    /// Cuántas veces se registró la cartelera: la pantalla lo lee para volver a dibujar «Más en cartelera» al llegar.
+    private(set) var carteleraRegistrada = 0
+
+    /// Eventos de la cartelera que NO están en `lista`, por fecha: llenan el espacio de iPad cuando hay pocos resultados.
+    func sugerenciasDeCartelera(excluyendo lista: [EventoCatalogo]) -> [EventoCatalogo] {
+        _ = carteleraRegistrada
+        let ordenados: [EventoCatalogo] = catalogo.values.sorted { (a: EventoCatalogo, b: EventoCatalogo) -> Bool in
+            let fechaA: String = a.startsAt ?? ""
+            let fechaB: String = b.startsAt ?? ""
+            return fechaA == fechaB ? a.title < b.title : fechaA < fechaB
+        }
+        return SugerenciasRonda8.de(
+            catalogo: ordenados,
+            excluyendoIds: Set(lista.map { (e: EventoCatalogo) -> String in e.id }),
+            excluyendoTitulos: Set(lista.map { (e: EventoCatalogo) -> String in e.title })
+        )
     }
 }
 
@@ -536,7 +555,22 @@ struct BuscarView: View {
                     cuantos: BuscarLogica.textoResultados(lista.count)
                 )
                 CarteleraLista(eventos: lista, columnas: CompradorMedidas.columnas(panel: medidas.ancho))
+                masEnCartelera(excluyendo: lista)
             }
+        }
+    }
+
+    /// En iPad, con pocos resultados, el resto de la pantalla no queda negro: más eventos de la cartelera (COMP-R6-01).
+    @ViewBuilder
+    private func masEnCartelera(excluyendo lista: [EventoCatalogo]) -> some View {
+        let sugeridos: [EventoCatalogo] = modelo.sugerenciasDeCartelera(excluyendo: lista)
+        if SugerenciasRonda8.seMuestran(anchoPanel: medidas.ancho, propios: lista.count, sugerencias: sugeridos.count) {
+            Text("MÁS EN CARTELERA")
+                .font(Tipografia.texto(TabletaRonda8.apoyo(ancho: medidas.ancho), .bold))
+                .foregroundStyle(piel.tintaSuave)
+                .padding(.top, Esp.m)
+                .accessibilityAddTraits(.isHeader)
+            CarteleraLista(eventos: sugeridos, columnas: CompradorMedidas.columnas(panel: medidas.ancho))
         }
     }
 
@@ -556,6 +590,7 @@ struct BuscarView: View {
                     cuantos: BuscarLogica.textoResultados(filtradas.count)
                 )
                 CarteleraLista(eventos: filtradas, columnas: CompradorMedidas.columnas(panel: medidas.ancho))
+                masEnCartelera(excluyendo: filtradas)
             } else {
                 let soloParecidos: Bool = busqueda.resultados.isEmpty && !busqueda.alternativas.isEmpty
                 EstadoVacioView(

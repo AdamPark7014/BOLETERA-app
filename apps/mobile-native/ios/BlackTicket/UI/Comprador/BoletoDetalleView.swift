@@ -160,8 +160,9 @@ struct BoletoDetalleView: View {
 
     private func cabecera(_ evento: WalletEvent) -> some View {
         VStack(alignment: .leading, spacing: 4) {
+            // Con letra grande el título baja un escalón para no partirse en 3 renglones (COMP-R3-02).
             Text(evento.title.uppercased())
-                .font(Tipografia.titulo(26))
+                .font(Tipografia.titulo(BoletoRonda8.tamanoTituloEvento(letraGrande: Adaptable.esLetraGrande(tamano))))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 3)
                 .minimumScaleFactor(Adaptable.esLetraGrande(tamano) ? 1 : 0.7)
@@ -303,14 +304,15 @@ struct BoletoDetalleView: View {
             disposicion {
                 // Dato de apoyo (para recuperar la compra o escribir a soporte): chico y sin protagonismo; «Copiar» lo lleva
                 // al portapapeles (COMP-R3-02).
+                // El código crudo («CI-ORD-0001») ya no se enseña: se copia con el botón (COMP-R3-02).
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Código de orden")
-                        .font(Tipografia.texto(13, .semibold))
+                    Text(BoletoRonda8.tituloCodigoOrden)
+                        .font(Tipografia.texto(14, .semibold))
+                        .foregroundStyle(piel.tinta)
+                    Text(BoletoRonda8.ayudaCodigoOrden)
+                        .font(Tipo.secundario)
                         .foregroundStyle(piel.tintaSuave)
-                    Text(folio)
-                        .font(Tipografia.codigo(15))
-                        .foregroundStyle(piel.tintaSuave)
-                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if !Adaptable.esLetraGrande(tamano) { Spacer(minLength: 8) }
                 Button {
@@ -327,7 +329,8 @@ struct BoletoDetalleView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(EstiloPresionado())
-                .accessibilityLabel("Copiar el código de orden \(folio)")
+                .accessibilityLabel("Copiar el código de orden")
+                .accessibilityIdentifier("boleto.copiar-codigo-orden")
             }
             .tarjeta(piel)
         }
@@ -536,16 +539,18 @@ struct DatosDelBoleto: View {
     /// copia con el botón o con una pulsación larga, para soporte.
     @ViewBuilder
     private var codigo: some View {
-        if let numero = BoletoLegible.numero(codigo: boleto.code) {
+        // Ya no se enseña «N.º 001» ni ningún fragmento del código: era un dato crudo sin uso para quien lo mira
+        // (COMP-R3-02). El código completo se copia con el botón, para soporte o la puerta.
+        if !boleto.code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             HStack(spacing: 12) {
                 IconoCuadro(sistema: "qrcode", color: Marca.dorado, lado: 34)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Número de boleto")
-                        .font(Tipografia.texto(13, .semibold))
-                        .foregroundStyle(piel.tintaSuave)
-                    Text(numero)
-                        .font(Tipografia.cifra(16, .semibold))
+                    Text(BoletoRonda8.tituloCodigoBoleto)
+                        .font(Tipografia.texto(14, .semibold))
                         .foregroundStyle(piel.tinta)
+                    Text(BoletoRonda8.ayudaCodigoBoleto)
+                        .font(Tipo.secundario)
+                        .foregroundStyle(piel.tintaSuave)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

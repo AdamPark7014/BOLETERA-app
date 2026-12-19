@@ -20,6 +20,8 @@ struct BoletosView: View {
     @State private var modelo = BoletosModelo()
     @State private var ruta: [RutaBoletos] = []
     @State private var agregandoCodigo = false
+    /// Un evento de «También en cartelera»: la ruta de la pila es de `RutaBoletos`, así que este va aparte.
+    @State private var destinoSugerido: CarteleraDestino?
 
     init() {}
 
@@ -50,6 +52,9 @@ struct BoletosView: View {
                 case .reventa:
                     ReventaView()
                 }
+            }
+            .navigationDestination(item: $destinoSugerido) { (destino: CarteleraDestino) in
+                CarteleraDestinoVista(destino: destino)
             }
         }
         .task(id: nav.versionBoletos) {
@@ -200,7 +205,7 @@ struct BoletosView: View {
             }
             if !partes.anteriores.isEmpty {
                 Text("ANTERIORES")
-                    .font(Tipografia.texto(12, .bold))
+                    .font(Tipografia.texto(TabletaRonda8.apoyo(ancho: medidas.ancho), .bold))
                     .foregroundStyle(piel.tintaSuave)
                     .padding(.top, Esp.s)
                     .accessibilityAddTraits(.isHeader)
@@ -208,8 +213,32 @@ struct BoletosView: View {
                     tarjetaDe(cartera, pasado: true)
                 }
             }
+            masEnCartelera(propios: carteras.count, columnas: columnas, separacion: separacion)
             CompradorSinCuentaTarjeta { agregandoCodigo = true }
                 .padding(.top, Esp.s)
+        }
+    }
+
+    /// En iPad, con pocos eventos propios, el resto de la pantalla no queda vacío: la cartelera de Inicio, sin repetir
+    /// los eventos que la persona ya tiene aquí (COMP-R6-01).
+    @ViewBuilder
+    private func masEnCartelera(propios: Int, columnas: Int, separacion: CGFloat) -> some View {
+        let sugeridos: [EventoCatalogo] = modelo.sugerencias()
+        if SugerenciasRonda8.seMuestran(anchoPanel: medidas.ancho, propios: propios, sugerencias: sugeridos.count) {
+            Text("TAMBIÉN EN CARTELERA")
+                .font(Tipografia.texto(TabletaRonda8.apoyo(ancho: medidas.ancho), .bold))
+                .foregroundStyle(piel.tintaSuave)
+                .padding(.top, Esp.m)
+                .accessibilityAddTraits(.isHeader)
+            CompradorRejilla(elementos: sugeridos, columnas: columnas, separacion: separacion) { (evento: EventoCatalogo) in
+                Button {
+                    Haptica.toque(.light)
+                    destinoSugerido = .evento(evento.slug)
+                } label: {
+                    CarteleraTarjeta(evento: evento)
+                }
+                .buttonStyle(EstiloPresionado())
+            }
         }
     }
 
@@ -240,8 +269,11 @@ struct BoletosTarjetaEvento: View {
             cartel
             VStack(alignment: .leading, spacing: 5) {
                 // Con letra grande el título, la fecha y el recinto crecen hacia abajo: la fila no corta nada.
+                // En un panel ancho (iPad) el texto sube de escalón y la fecha puede bajar de renglón: «sáb 16 ene · 2:0…»
+                // cortado era COMP-R6-01. En teléfono vertical todo sigue como antes.
+                let amplio: Bool = TabletaRonda8.esAmplio(ancho: medidas.ancho)
                 Text(cartera.event.title)
-                    .font(Tipografia.texto(17, .bold))
+                    .font(Tipografia.texto(TabletaRonda8.tituloTarjeta(ancho: medidas.ancho), .bold))
                     .foregroundStyle(piel.tinta)
                     .multilineTextAlignment(.leading)
                     .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
@@ -249,18 +281,18 @@ struct BoletosTarjetaEvento: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "calendar").foregroundStyle(ColorModulo.azul)
                     Text(Formato.fechaHora(cartera.event.startsAt))
-                        .font(Tipografia.cifra(13, .regular))
+                        .font(Tipografia.cifra(TabletaRonda8.fecha(ancho: medidas.ancho), .regular))
                         .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 1)
+                        .lineLimit(Adaptable.esLetraGrande(tamano) || amplio ? nil : 1)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let recinto = cartera.event.venue, !recinto.isEmpty {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: "mappin.and.ellipse").foregroundStyle(ColorModulo.coral)
                         Text(recinto)
-                            .font(Tipografia.texto(13))
+                            .font(Tipografia.texto(TabletaRonda8.apoyo(ancho: medidas.ancho)))
                             .foregroundStyle(piel.tintaSuave)
-                            .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 1)
+                            .lineLimit(Adaptable.esLetraGrande(tamano) || amplio ? nil : 1)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

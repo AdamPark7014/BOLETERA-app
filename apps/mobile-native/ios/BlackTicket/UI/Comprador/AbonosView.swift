@@ -655,6 +655,8 @@ struct AbonosBarraPago: View {
 /// La pestaña «Mis abonos»: los abonos que ya se pagaron.
 struct AbonosMisAbonos: View {
     @Environment(\.piel) private var piel
+    // Opcional: sin `CompradorNavegacion` (hojas, vistas previas) el botón «Ver cartelera» simplemente no sale.
+    @Environment(CompradorNavegacion.self) private var nav: CompradorNavegacion?
 
     let modelo: AbonosModelo
     let dosColumnas: Bool
@@ -662,6 +664,12 @@ struct AbonosMisAbonos: View {
 
     private var columnas: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: Esp.m, alignment: .top), count: dosColumnas ? 2 : 1)
+    }
+
+    /// «Ver cartelera» de cada abono: deja Inicio abierto. `nil` si no hay `CompradorNavegacion` en el entorno.
+    private var irACartelera: (() -> Void)? {
+        guard let nav else { return nil }
+        return { nav.pestana = .inicio }
     }
 
     @ViewBuilder
@@ -687,7 +695,11 @@ struct AbonosMisAbonos: View {
                     }
                     LazyVGrid(columns: columnas, alignment: .leading, spacing: Esp.m) {
                         ForEach(lista) { (compra: AbonoComprado) in
-                            AbonoCompradoTarjeta(compra: compra)
+                            AbonoCompradoTarjeta(
+                                compra: compra,
+                                eventos: AbonosRonda8.eventos(de: compra, catalogo: modelo.abonos),
+                                verCartelera: irACartelera
+                            )
                         }
                     }
                 }
@@ -709,6 +721,10 @@ struct AbonoCompradoTarjeta: View {
     @Environment(\.piel) private var piel
 
     let compra: AbonoComprado
+    /// Los eventos que cubre el abono (salen del catálogo a la venta; «Mis abonos» del API no los trae). Vacío = no se enseña.
+    var eventos: [AbonoEvento] = []
+    /// «Ver cartelera»: lleva a Inicio. `nil` = no hay botón.
+    var verCartelera: (() -> Void)? = nil
 
     private var cantidadYTemporada: String {
         var texto: String = Abonos.textoCantidad(compra.cantidad)
@@ -748,11 +764,45 @@ struct AbonoCompradoTarjeta: View {
             }
             if let fecha = Abonos.fechaDeCompra(compra.comprado) {
                 Text("Comprado el \(fecha)")
-                    .font(Tipo.etiqueta)
+                    .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
+            }
+            if !eventos.isEmpty { listaDeEventos }
+            if let verCartelera {
+                BotonSecundario(titulo: "Ver cartelera", icono: "ticket.fill") { verCartelera() }
+                    .accessibilityIdentifier("abonos.ver-cartelera")
             }
         }
         .tarjeta(piel)
-        .accessibilityElement(children: .combine)
+    }
+
+    /// Los eventos del abono con su fecha: la tarjeta deja de ser solo un recibo (COMP-R4-06).
+    private var listaDeEventos: some View {
+        let visibles: Int = min(eventos.count, AbonosRonda8.eventosVisibles)
+        return VStack(alignment: .leading, spacing: 10) {
+            Rectangle().fill(piel.borde).frame(height: 1)
+            EtiquetaDeSeccionAbono(texto: "Eventos del abono")
+            ForEach(0..<visibles, id: \.self) { (i: Int) in
+                let evento: AbonoEvento = eventos[i]
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(evento.titulo)
+                        .font(Tipo.cuerpoSemi)
+                        .foregroundStyle(piel.tinta)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if evento.empieza != nil {
+                        Text(Formato.fechaEvento(evento.empieza))
+                            .font(Tipo.secundario)
+                            .foregroundStyle(piel.tintaSuave)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+            if eventos.count > visibles {
+                Text("y \(eventos.count - visibles) más")
+                    .font(Tipo.secundarioSemi)
+                    .foregroundStyle(piel.tintaSuave)
+            }
+        }
     }
 }

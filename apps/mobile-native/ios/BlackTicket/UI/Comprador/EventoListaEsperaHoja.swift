@@ -49,10 +49,14 @@ struct EventoListaEsperaHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @State private var modelo = EsperaModelo()
+    /// Lo que mide de ancho el contenido ahora: en iPad la hoja es ancha y el texto de apoyo sube a 16 pt.
+    @State private var anchoMedido: CGFloat = 0
 
     let evento: EventoCatalogo
     let oferta: Oferta?
     let cantidad: Int
+
+    private var apoyo: Font { Tipografia.texto(TabletaRonda8.apoyo(ancho: anchoMedido)) }
 
     var body: some View {
         NavigationStack {
@@ -70,6 +74,9 @@ struct EventoListaEsperaHoja: View {
                     }
                 }
                 .padding(20)
+                // En iPad el contenido es una columna centrada de 560 pt, no una tira de lado a lado (COMP-R6-01).
+                .compradorAnchoLegible(TabletaRonda8.anchoHoja)
+                .midiAncho { (ancho: CGFloat) in anchoMedido = ancho }
             }
             .scrollDismissesKeyboard(.interactively)
             .background(piel.fondo.ignoresSafeArea())
@@ -96,7 +103,7 @@ struct EventoListaEsperaHoja: View {
                     .font(Tipografia.texto(18, .bold))
                     .foregroundStyle(piel.tinta)
                 Text(detalleZona)
-                    .font(Tipografia.texto(14))
+                    .font(apoyo)
                     .foregroundStyle(piel.tintaSuave)
             }
         }
@@ -127,7 +134,7 @@ struct EventoListaEsperaHoja: View {
             }
             .disabled(!modelo.correoValido)
             Text("Solo usamos tu correo para avisarte de este evento.")
-                .font(Tipografia.texto(13))
+                .font(apoyo)
                 .foregroundStyle(piel.tintaSuave)
         }
     }

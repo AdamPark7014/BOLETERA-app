@@ -107,6 +107,7 @@ struct CheckoutView: View {
                         Task { await modelo.pagar(api: sesion.comprador) }
                     }
                     .disabled(!modelo.puedePagar)
+                    .accessibilityIdentifier("checkout.pagar")
                     if let motivo = motivoBloqueo {
                         Text(motivo)
                             .font(Tipografia.texto(13))
@@ -188,6 +189,7 @@ struct CheckoutBancoHoja: View {
                     .font(Tipografia.texto(16, .semibold))
                     .foregroundStyle(piel.acento)
                     .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityIdentifier("checkout.banco-cerrar")
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)

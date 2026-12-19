@@ -486,6 +486,19 @@ struct CheckoutPendiente: View {
                     )
                 }
             }
+            .accessibilityIdentifier("checkout.ya-pague")
+            #if DEBUG
+            if modelo.puedeSimularPago {
+                // Solo pruebas (compilación DEBUG + API en modo demo): confirma el pago de la orden sin banco.
+                if let error = modelo.errorPago {
+                    BannerAviso(texto: error, tipo: .error)
+                }
+                BotonSecundario(titulo: "Simular pago (solo pruebas)", icono: "testtube.2", color: ColorModulo.morado) {
+                    Task { await modelo.simularPagoDemo(api: sesion.comprador) }
+                }
+                .accessibilityIdentifier("checkout.simular-pago")
+            }
+            #endif
             if modelo.urlBanco != nil {
                 BotonSecundario(titulo: "Volver al banco", icono: "building.columns.fill", color: ColorModulo.azul) {
                     modelo.reabrirBanco()
@@ -541,9 +554,23 @@ struct CheckoutReferencia: View {
             BotonPrincipal(titulo: "Revisar si ya se pagó", icono: "arrow.clockwise") {
                 Task { await modelo.verificar(api: sesion.comprador, intentos: 1, silencioso: false) }
             }
+            .accessibilityIdentifier("checkout.revisar-pago")
+            #if DEBUG
+            if modelo.puedeSimularPago {
+                // Solo pruebas: SPEI y OXXO no tienen cómo pagarse en una API demo; esto confirma la orden.
+                if let error = modelo.errorPago {
+                    BannerAviso(texto: error, tipo: .error)
+                }
+                BotonSecundario(titulo: "Simular pago (solo pruebas)", icono: "testtube.2", color: ColorModulo.morado) {
+                    Task { await modelo.simularPagoDemo(api: sesion.comprador) }
+                }
+                .accessibilityIdentifier("checkout.simular-pago")
+            }
+            #endif
             BotonSecundario(titulo: "Cerrar y pagar después", icono: "xmark") {
                 alTerminar()
             }
+            .accessibilityIdentifier("checkout.cerrar-pagar-despues")
         }
         .tarjeta(piel)
     }
@@ -628,6 +655,7 @@ struct CheckoutPagado: View {
                 .font(Tipografia.titulo(30))
                 .foregroundStyle(piel.tinta)
                 .multilineTextAlignment(.center)
+                .accessibilityIdentifier("checkout.pagado")
             Text("Tus boletos de «\(modelo.apartado.evento.title)» ya están listos.")
                 .font(Tipografia.texto(16))
                 .foregroundStyle(piel.tintaSuave)
@@ -644,11 +672,13 @@ struct CheckoutPagado: View {
                     nav?.irABoletos(abrirOrden: folio)
                     cerrarHoja?()
                 }
+                .accessibilityIdentifier("checkout.ver-mis-boletos")
             }
             BotonSecundario(titulo: "Seguir explorando") {
                 alTerminar()
                 cerrarHoja?()
             }
+            .accessibilityIdentifier("checkout.seguir-explorando")
         }
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)

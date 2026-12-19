@@ -131,6 +131,9 @@ final class ApiClient: @unchecked Sendable {
             let tarea = Task {
                 do {
                     let url = try self.armarURL(ruta, [:])
+                    #if DEBUG
+                    try await self.simularRedSiHaceFalta(ruta: ruta, auth: false, bearer: nil)
+                    #endif
                     var peticion = URLRequest(url: url)
                     peticion.httpMethod = "POST"
                     peticion.setValue("text/event-stream", forHTTPHeaderField: "Accept")
@@ -210,6 +213,10 @@ final class ApiClient: @unchecked Sendable {
         reintentar503: Bool = true
     ) async throws -> Data {
         let url = try armarURL(ruta, consulta)
+        #if DEBUG
+        // Red simulada para las capturas (`-BT_SIMULAR_RED <modo>`, ver CompradorRonda8Red.swift). Solo en DEBUG.
+        try await simularRedSiHaceFalta(ruta: ruta, auth: auth, bearer: bearer)
+        #endif
         var ultimo503: ApiError?
         for intento in 1...4 {
             var peticion = URLRequest(url: url)

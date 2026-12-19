@@ -225,9 +225,12 @@ struct ReclamoContenido: View {
     let verCartelera: () -> Void
     /// `true` cuando quien la usa pone el botón fijo abajo (`ReclamoAccion`): aquí no se repite.
     var botonAnclado = false
+    /// Lo que mide de ancho el contenido ahora: en iPad la hoja es ancha y el texto de apoyo sube a 16 pt (COMP-R4-05).
+    @State private var anchoMedido: CGFloat = 0
 
     private var vencida: Bool { CompraReloj.haVencido(segundos) }
     private var destino: String? { EsperaComprador.destino(reclamo) }
+    private var apoyo: Font { Tipografia.texto(TabletaRonda8.apoyo(ancho: anchoMedido)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
@@ -239,7 +242,7 @@ struct ReclamoContenido: View {
                 }
             } else {
                 Text("Al pagar eliges quiénes van: adultos, niños u otros tipos de boleto, y ves el precio de cada uno antes de pagar.")
-                    .font(Tipo.secundario)
+                    .font(apoyo)
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
                 if destino == nil {
@@ -255,6 +258,7 @@ struct ReclamoContenido: View {
                 }
             }
         }
+        .midiAncho { (ancho: CGFloat) in anchoMedido = ancho }
     }
 
     private var datos: some View {
@@ -278,28 +282,53 @@ struct ReclamoContenido: View {
                     let cuando = Formato.fechaEvento(reclamo.inicioEvento)
                     if !cuando.isEmpty {
                         Text(cuando)
-                            .font(Tipo.secundario)
+                            .font(apoyo)
                             .foregroundStyle(piel.tintaSuave)
                     }
                     Text(CompraTextos.boletos(EsperaComprador.cantidad(reclamo.cantidad)))
-                        .font(Tipo.secundarioSemi)
+                        .font(Tipo.cuerpoSemi)
                         .foregroundStyle(piel.acento)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text(precioOriginal)
-                .font(Tipo.cuerpo)
-                .foregroundStyle(piel.tinta)
-                .tnum()
+            precio
             if let correo = reclamo.correoOculto, !correo.isEmpty {
-                CarteleraDato(icono: "envelope.fill", color: ColorModulo.azul, texto: "Reservado para " + correo)
+                CarteleraDato(
+                    icono: "envelope.fill", color: ColorModulo.azul, texto: "Reservado para " + correo,
+                    tamano: TabletaRonda8.apoyo(ancho: anchoMedido)
+                )
             }
         }
     }
 
-    private var precioOriginal: String {
-        if let precio = reclamo.precio { return "Precio original " + Formato.precio(precio) }
-        return "Al precio original del evento"
+    /// Cuánto se paga: el precio de cada boleto y, con precio, el TOTAL a pagar (boletos × precio). El API manda el precio
+    /// original de un boleto (`facePrice`); sin precio solo se dice que es el original del evento (COMP-R4-05).
+    private var precio: some View {
+        let cantidad: Int = EsperaComprador.cantidad(reclamo.cantidad)
+        return VStack(alignment: .leading, spacing: Esp.mini) {
+            Text(EsperaRonda8.precioPorBoleto(reclamo.precio))
+                .font(Tipo.cuerpo)
+                .foregroundStyle(piel.tinta)
+                .tnum()
+                .fixedSize(horizontal: false, vertical: true)
+            if let total = EsperaRonda8.totalAPagar(precio: reclamo.precio, cantidad: cantidad) {
+                Text(total)
+                    .font(Tipografia.cifra(24))
+                    .foregroundStyle(piel.acento)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let cuenta = EsperaRonda8.detalleDelTotal(precio: reclamo.precio, cantidad: cantidad) {
+                    Text(cuenta)
+                        .font(apoyo)
+                        .foregroundStyle(piel.tintaSuave)
+                        .tnum()
+                }
+                Text(EsperaRonda8.notaTotal)
+                    .font(apoyo)
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     /// «Tiempo para comprar» con el reloj grande; en rojo con menos de 2 minutos o ya vencido. Si el API no manda la hora,
@@ -320,7 +349,7 @@ struct ReclamoContenido: View {
                     ? "El tiempo se acabó. El lugar pasó al siguiente."
                     : "Si no compras, el lugar pasa al siguiente de la lista."
             )
-            .font(Tipo.secundario)
+            .font(apoyo)
             .foregroundStyle(piel.tintaSuave)
             .fixedSize(horizontal: false, vertical: true)
         }

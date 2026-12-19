@@ -54,23 +54,37 @@ struct BoletoPaginaView: View {
 
     /// «Boleto 2 de 3» y su estado en una fila; con letra grande, uno debajo del otro para que ninguno se corte.
     private var encabezado: some View {
-        let disposicion: AnyLayout = CompradorMedidas.filaOColumna(
-            apilar: grande, horizontal: .leading, vertical: .center, espacio: Esp.s
-        )
-        return disposicion {
-            Text(titulo)
-                .font(Tipografia.cifra(14, .bold))
-                .foregroundStyle(piel.tinta)
-                .fixedSize(horizontal: false, vertical: true)
-            if !grande { Spacer(minLength: Esp.s) }
-            if boleto.esUtilizable {
-                Insignia(texto: "Vigente", color: piel.exito)
-            } else {
-                Insignia(texto: CompradorBoletosLogica.estadoInactivo(boleto).titulo, color: BoletoInactivoView.color(de: boleto, piel: piel))
+        // En un renglón mientras quepan los dos (también con letra ampliada); solo si no caben, el estado baja debajo
+        // del título (antes bajaba siempre con letra grande, COMP-R3-02).
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: Esp.s) {
+                tituloDelBoleto
+                Spacer(minLength: Esp.s)
+                estadoDelBoleto
+            }
+            VStack(alignment: .leading, spacing: Esp.s) {
+                tituloDelBoleto
+                estadoDelBoleto
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Esp.mini)
+    }
+
+    private var tituloDelBoleto: some View {
+        Text(titulo)
+            .font(Tipografia.cifra(14, .bold))
+            .foregroundStyle(piel.tinta)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var estadoDelBoleto: some View {
+        if boleto.esUtilizable {
+            Insignia(texto: "Vigente", color: piel.exito)
+        } else {
+            Insignia(texto: CompradorBoletosLogica.estadoInactivo(boleto).titulo, color: BoletoInactivoView.color(de: boleto, piel: piel))
+        }
     }
 }
 

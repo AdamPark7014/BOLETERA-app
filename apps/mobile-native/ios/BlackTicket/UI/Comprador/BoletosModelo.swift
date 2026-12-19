@@ -22,6 +22,8 @@ final class BoletosModelo {
 
     /// Carteles de los eventos (id y título → ruta de la imagen). El API de la cartera no los trae: salen de la cartelera.
     private(set) var carteles: [String: String] = [:]
+    /// La cartelera completa que ya se pidió para los carteles: en iPad llena el espacio con «También en cartelera».
+    private(set) var catalogo: [EventoCatalogo] = []
 
     @ObservationIgnored private var generacion = 0
     /// Folios que la persona agregó con su código de orden: se vuelven a pedir en cada recarga.
@@ -115,6 +117,7 @@ final class BoletosModelo {
     /// Pide la cartelera para ponerle cartel a cada tarjeta. Un fallo no molesta: la tarjeta lleva su cartel de tinta.
     func cargarCarteles(comprador: ApiComprador) async {
         guard let lista = try? await comprador.eventos(limite: 40) else { return }
+        catalogo = lista
         var pares: [(id: String, titulo: String, imagen: String?)] = []
         for evento in lista {
             pares.append((id: evento.id, titulo: evento.title, imagen: evento.image))
@@ -125,6 +128,16 @@ final class BoletosModelo {
     /// La ruta de la imagen del evento de una cartera, si la cartelera la trae.
     func imagen(de evento: WalletEvent) -> String? {
         BoletosCartelLogica.imagen(id: evento.id, titulo: evento.title, en: carteles)
+    }
+
+    /// Eventos de la cartelera que la persona todavía no tiene en Boletos (para llenar el espacio en iPad).
+    func sugerencias() -> [EventoCatalogo] {
+        let propios: [WalletEvent] = carteras.map { (c: Wallet) -> WalletEvent in c.event }
+        return SugerenciasRonda8.de(
+            catalogo: catalogo,
+            excluyendoIds: Set(propios.map { (e: WalletEvent) -> String in e.id }),
+            excluyendoTitulos: Set(propios.map { (e: WalletEvent) -> String in e.title })
+        )
     }
 
     // MARK: ¿Compraste sin cuenta?
