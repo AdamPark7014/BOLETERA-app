@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Zonas del evento agrupadas por nivel, del más barato al más caro, con cantidad, código de preventa y modo de lugar.
+/// Zonas del evento agrupadas por nivel, del más barato al más caro, con cantidad, código de preventa y el camino a los
+/// asientos («Elegir asientos» o «Mejor lugar disponible»).
 /// Las claves internas del API («vl-n300-301») nunca se ven: la fila dice «Zona 301» y, si aplica, «Visibilidad limitada».
 /// El precio que se ve ya trae cargos e IVA (viene del API); el total exacto lo calcula el servidor al pagar.
 @MainActor
@@ -176,10 +177,10 @@ struct EventoZonasView: View {
         VStack(alignment: .leading, spacing: Esp.m) {
             if modelo.asientosElegidos.isEmpty {
                 cantidad
-                // «Mejor lugar | Admisión general» solo tiene sentido si hay asientos numerados que asignar; sin ellos
-                // confunde (MAPA-R3-09).
-                if modelo.hayAsientosEnMapa { modo }
-                pistaDeAsientos
+                // Un solo camino a los lugares (MAPA-R5-02): el botón «Elegir asientos» y, aparte, el enlace «Mejor lugar
+                // disponible». Antes salían a la vez «Elegir asientos», «Mejor lugar | Admisión general» y una pista.
+                // Solo si la zona elegida tiene asientos numerados; en una zona sin ellos solo va la cantidad (MAPA-R3-09).
+                if modelo.zonaElegidaTieneAsientos { caminoDeAsientos }
             } else {
                 EventoAsientosElegidos(
                     asientos: modelo.asientosElegidos,
@@ -192,15 +193,24 @@ struct EventoZonasView: View {
         }
     }
 
-    /// Invita a elegir asientos en el mapa cuando alguna zona los tiene numerados.
-    @ViewBuilder
-    private var pistaDeAsientos: some View {
-        if modelo.hayAsientosEnMapa {
-            Text("¿Prefieres elegir tus asientos? Acerca el mapa y tócalos.")
+    /// «Elegir asientos» (lleva el mapa a los asientos de la zona) y el enlace «Mejor lugar disponible» (sin tocar el mapa).
+    private var caminoDeAsientos: some View {
+        VStack(spacing: Esp.s) {
+            BotonBT(titulo: "Elegir asientos", estilo: .primario, alto: Alto.toque, tamano: 16) {
+                modelo.pedirAsientosEnElMapa()
+            }
+            .accessibilityIdentifier("ficha.elegirAsientos")
+            BotonTexto(titulo: "Mejor lugar disponible", color: Marca.doradoSuave, tamano: 15) {
+                modelo.mejorLugar = true
+            }
+            .accessibilityIdentifier("ficha.mejorLugar")
+            Text("Si no eliges asientos, te damos los mejores lugares juntos que haya.")
                 .font(Tipo.secundario)
-                .foregroundStyle(Marca.doradoSuave)
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
@@ -257,54 +267,6 @@ struct EventoZonasView: View {
         .accessibilityLabel(etiqueta)
     }
 
-    /// Los dos modos lado a lado; con letra grande, uno debajo del otro para que «Admisión general» no se encoja.
-    private var disposicionModo: AnyLayout {
-        CompradorMedidas.filaOColumna(
-            apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: Esp.mini
-        )
-    }
-
-    private var modo: some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            disposicionModo {
-                segmento("Mejor lugar", activo: modelo.mejorLugar) { modelo.mejorLugar = true }
-                segmento("Admisión general", activo: !modelo.mejorLugar) { modelo.mejorLugar = false }
-            }
-            .padding(Esp.mini)
-            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.boton + 4, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Radio.boton + 4, style: .continuous).stroke(piel.borde, lineWidth: 1)
-            )
-            Text(
-                modelo.mejorLugar
-                    ? "Elegimos los mejores lugares juntos que haya."
-                    : "Entras a la zona que elegiste, sin lugar fijo."
-            )
-            .font(Tipo.secundario)
-            .foregroundStyle(piel.tintaSuave)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func segmento(_ titulo: String, activo: Bool, accion: @escaping () -> Void) -> some View {
-        Button(action: accion) {
-            Text(titulo)
-                .font(Tipo.secundarioSemi)
-                .foregroundStyle(activo ? piel.sobreAcento : piel.tinta)
-                .lineLimit(Adaptable.esLetraGrande(tamano) ? 2 : 1)
-                .minimumScaleFactor(Adaptable.esLetraGrande(tamano) ? 1 : 0.85)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: Alto.toque - 4)
-                .background(
-                    activo ? piel.acento : Color.clear,
-                    in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(EstiloPresionado())
-        .accessibilityAddTraits(activo ? AccessibilityTraits.isSelected : AccessibilityTraits())
-    }
-
     @ViewBuilder
     private var codigoPreventa: some View {
         let abierto: Bool = verCodigo || !modelo.codigo.isEmpty
@@ -355,7 +317,7 @@ struct EventoNivelGrupo<Contenido: View>: View {
     @ViewBuilder let contenido: () -> Contenido
 
     /// «20 secciones · desde $982.80», «1 sección · $982.80» o «Agotado»: el nivel se entiende sin abrirlo.
-    private var resumen: String { CompradorLogica.resumenNivel(nivel) }
+    private var resumen: String { PrecioFicha.resumenNivel(nivel) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -427,15 +389,20 @@ struct EventoZonaFila: View {
 
     var body: some View {
         if oferta.agotada {
+            // El MISMO botón que la tarjeta de la zona agotada en el mapa (MAPA-R5-04): con forma de botón, no texto dorado
+            // suelto; con letra grande baja a dos renglones sin cortarse. Solo el dato de la zona va atenuado, no el botón.
             VStack(alignment: .leading, spacing: Esp.s) {
-                contenido
-                BotonTexto(titulo: "Agotado · avisarme si se libera", color: ColorModulo.ambar, accion: avisarme)
+                contenido.opacity(0.7)
+                BotonBT(
+                    titulo: "Avisarme si se libera", estilo: .secundario, icono: "bell.badge.fill",
+                    color: ColorModulo.ambar, alto: Alto.toque, tamano: 16, accion: avisarme
+                )
+                .accessibilityIdentifier("zona.avisarme")
             }
             .padding(Esp.m)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(base, in: RoundedRectangle(cornerRadius: radio, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radio, style: .continuous).stroke(piel.borde, lineWidth: 1))
-            .opacity(0.7)
         } else {
             Button(action: elegir) {
                 contenido
@@ -466,7 +433,7 @@ struct EventoZonaFila: View {
     private var etiquetaAccesible: String {
         var partes: [String] = [titulo]
         if zona.visibilidadLimitada { partes.append("visibilidad limitada") }
-        partes.append(Formato.precio(oferta.allInPrice) + " por boleto")
+        partes.append(PrecioFicha.texto(oferta.allInPrice) + " por boleto")
         if let disponibilidad = CompradorLogica.etiquetaDisponibilidad(oferta) { partes.append(disponibilidad) }
         return partes.joined(separator: ", ")
     }
@@ -547,7 +514,7 @@ struct EventoZonaFila: View {
 
     private var precio: some View {
         VStack(alignment: grande ? .leading : .trailing, spacing: 2) {
-            Text(Formato.precio(oferta.allInPrice))
+            Text(PrecioFicha.texto(oferta.allInPrice))
                 .font(Tipografia.cifra(20))
                 .foregroundStyle(piel.acento)
             Text("por boleto")
@@ -570,7 +537,7 @@ struct EventoRejillaSecciones: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
-            Text("Todas cuestan " + Formato.precio(nivel.desde) + ". Elige tu sección:")
+            Text("Todas cuestan " + PrecioFicha.texto(nivel.desde) + ". Elige tu sección:")
                 .font(Tipografia.cifra(14, .regular))
                 .foregroundStyle(piel.tintaSuave)
                 .multilineTextAlignment(.leading)

@@ -100,13 +100,13 @@ func rectanguloDentro(
 // MARK: Cuándo se ven los letreros de zona
 
 enum LetrerosMapa {
-    /// Los letreros de zona (nombre y precio en una píldora oscura) se ven con el recinto completo y al acercar poco. Solo se
-    /// quitan cuando el mapa está realmente acercado (1.6 veces el encuadre) y los asientos ya están al alcance del dedo:
-    /// ahí los dice la hoja de la zona. Con el recinto completo en teléfono vertical o iPad los puntos ya miden más de 14 pt
-    /// y aun así los letreros se quedan (capataz r3, MAPA-R3-04: «solo puntos y colores, sin nombres»).
+    /// ¿Se ve el letrero de una zona? Sin asientos, siempre. Con asientos, solo mientras NO se dibujan los asientos: con el
+    /// recinto completo y al acercar poco las zonas son bloques con su letrero adentro; al acercar más el letrero se
+    /// desvanece y entonces aparecen los asientos (capataz r5, MAPA-R4-03: los letreros tapaban de 3 a 19 asientos por
+    /// zona). La regla vive en `VistaAsientos` (`MapaRonda7.swift`); antes los letreros se quedaban hasta 1.6 veces el
+    /// encuadre, encima de los puntos.
     static func visibles(conAsientos: Bool, pasoPx: Double, escala: Double, escalaEncuadre: Double) -> Bool {
         if !conAsientos { return true }
-        if pasoPx < ReglasCamara.asientoTocable { return true }
-        return escala < escalaEncuadre * 1.6
+        return visiblesConAvance(pasoPx: pasoPx, escala: escala, escalaEncuadre: escalaEncuadre)
     }
 }

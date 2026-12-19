@@ -241,12 +241,17 @@ final class NombresYDisponiblesTests: XCTestCase {
     // MARK: Letreros de zona
 
     func testConElRecintoCompletoLosLetrerosSeQuedanAunqueLosPuntosYaSeanGrandes() {
-        // Teléfono vertical: los asientos miden 14.5 pt con el recinto completo y los nombres de zona se ven.
+        // Teléfono vertical: los asientos miden 14.5 pt con el recinto completo y los nombres de zona se ven (en bloques:
+        // los asientos NO se dibujan con el recinto completo, ronda 6 MAPA-R4-03).
         XCTAssertTrue(LetrerosMapa.visibles(conAsientos: true, pasoPx: 14.5, escala: 1.0, escalaEncuadre: 1.0))
-        XCTAssertTrue(LetrerosMapa.visibles(conAsientos: true, pasoPx: 20, escala: 1.5, escalaEncuadre: 1.0))
+        XCTAssertTrue(LetrerosMapa.visibles(conAsientos: true, pasoPx: 20, escala: 1.0, escalaEncuadre: 1.0))
+        XCTAssertTrue(LetrerosMapa.visibles(conAsientos: true, pasoPx: 30, escala: 1.0, escalaEncuadre: 1.0))
     }
 
-    func testAlAcercarDeVerdadLosLetrerosDejanElLugarALosAsientos() {
+    func testAlAcercarLosLetrerosDejanElLugarALosAsientos() {
+        // Ronda 6: ya no se quedan hasta 1.6 veces el encuadre encima de los puntos; se quitan antes de que aparezcan
+        // los asientos (1.5 veces con paso 20 ya no hay letrero de una zona con asientos).
+        XCTAssertFalse(LetrerosMapa.visibles(conAsientos: true, pasoPx: 20, escala: 1.5, escalaEncuadre: 1.0))
         XCTAssertFalse(LetrerosMapa.visibles(conAsientos: true, pasoPx: 30, escala: 1.6, escalaEncuadre: 1.0))
         XCTAssertFalse(LetrerosMapa.visibles(conAsientos: true, pasoPx: 40, escala: 3.0, escalaEncuadre: 1.0))
     }

@@ -201,20 +201,24 @@ struct EventoContenido: View {
             unaColumnaConDesplazamiento
                 .onChange(of: modelo.aperturasDeHoja) { _, _ in
                     // La hoja de la zona queda bajo el mapa: al tocar una zona (también una agotada) se trae a la vista.
-                    if mapaALaVista { traerLaHoja(lector) }
+                    if mapaALaVista { traerLaHoja(lector, altoMapa: altoMapaFicha) }
                 }
         }
     }
 
-    /// Desplaza la ficha hasta la hoja de la zona, encima de la barra de compra.
-    private func traerLaHoja(_ lector: ScrollViewProxy) {
+    /// Desplaza la ficha al mapa y su tarjeta sin dejar el cartel del evento cortado a la mitad (MAPA-R5-03): si caben juntos,
+    /// el mapa queda pegado arriba; si no, el fondo de la tarjeta queda encima de la barra de compra (`FichaConMapa`).
+    private func traerLaHoja(_ lector: ScrollViewProxy, altoMapa: CGFloat) {
         let animar: Bool = !sinMovimiento
+        let ancla: AnclaDeLaHoja = FichaConMapa.ancla(altoMapa: Double(altoMapa), altoVisible: Double(medida.height))
+        let destino: String = ancla == .mapaArriba ? MapaDeFicha.idDelMapa : MapaDeFicha.idDeLaHoja
+        let punto: UnitPoint = ancla == .mapaArriba ? .top : .bottom
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 140_000_000)
             if animar {
-                withAnimation(.easeOut(duration: 0.25)) { lector.scrollTo(MapaDeFicha.idDeLaHoja, anchor: .bottom) }
+                withAnimation(.easeOut(duration: 0.25)) { lector.scrollTo(destino, anchor: punto) }
             } else {
-                lector.scrollTo(MapaDeFicha.idDeLaHoja, anchor: .bottom)
+                lector.scrollTo(destino, anchor: punto)
             }
         }
     }
@@ -282,7 +286,9 @@ struct EventoContenido: View {
                 ScrollView {
                     MapaDeFicha(modelo: modelo, alto: max(medida.height - 2 * Esp.s, 200), pedirEspera: pedirEsperaDelMapa)
                 }
-                .onChange(of: modelo.aperturasDeHoja) { _, _ in traerLaHoja(lector) }
+                .onChange(of: modelo.aperturasDeHoja) { _, _ in
+                    traerLaHoja(lector, altoMapa: max(medida.height - 2 * Esp.s, 200))
+                }
             }
         } else {
             MapaDeFicha(modelo: modelo, pedirEspera: pedirEsperaDelMapa)

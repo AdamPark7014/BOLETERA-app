@@ -24,6 +24,8 @@ final class PinturaMapa: @unchecked Sendable {
     private let rutas: [Path]
     private let rellenos: [Color]
     private let bordes: [Color]
+    /// Contorno de cada zona con al menos 3:1 contra su propio bloque (`ContornoMapa`); `bordes` queda para los asientos libres.
+    private let contornos: [Color]
     private let colorFondo = Color(hex: PaletaMapa.fondo)
     private let oro = Color(hex: PaletaMapa.elegida)
     private let oroMarca = Color(hex: 0xC4A882)
@@ -40,7 +42,6 @@ final class PinturaMapa: @unchecked Sendable {
     private var variantes: [[VarianteMedida]?]
     private var textos: [String: GraphicsContext.ResolvedText] = [:]
     private var etiquetaEscenario: GraphicsContext.ResolvedText?
-    private var etiquetaFlecha: GraphicsContext.ResolvedText?
 
     struct VarianteMedida {
         let capas: [GraphicsContext.ResolvedText]
@@ -54,6 +55,9 @@ final class PinturaMapa: @unchecked Sendable {
         self.rutas = mapa.secciones.map { (s: SeccionMapa) -> Path in PinturaMapa.ruta(s.poligono) }
         self.rellenos = zonas.zonas.map { (z: ZonaMapa) -> Color in Color(hex: z.relleno) }
         self.bordes = zonas.zonas.map { (z: ZonaMapa) -> Color in Color(hex: z.borde) }
+        self.contornos = zonas.zonas.map { (z: ZonaMapa) -> Color in
+            Color(hex: ContornoMapa.contorno(borde: z.borde, relleno: z.relleno))
+        }
         self.variantes = [[VarianteMedida]?](repeating: nil, count: zonas.zonas.count)
         self.escenario = mapa.escenario
 
@@ -144,7 +148,6 @@ final class PinturaMapa: @unchecked Sendable {
         variantes = [[VarianteMedida]?](repeating: nil, count: zonas.zonas.count)
         textos.removeAll(keepingCapacity: true)
         etiquetaEscenario = nil
-        etiquetaFlecha = nil
     }
 
     private func resolver(_ contexto: GraphicsContext, _ texto: Text) -> GraphicsContext.ResolvedText {
@@ -191,7 +194,7 @@ final class PinturaMapa: @unchecked Sendable {
         if z.agotada {
             precioTxt = "Agotada"
         } else if let o = z.oferta {
-            precioTxt = CompradorLogica.precio(o.allInPrice)
+            precioTxt = PrecioFicha.texto(o.allInPrice)
         }
         func forma(_ nombre: String, _ conPrecio: Bool) -> VarianteMedida {
             var capas: [GraphicsContext.ResolvedText] = [contexto.resolve(textoNombre(nombre, escala))]
@@ -246,7 +249,14 @@ final class PinturaMapa: @unchecked Sendable {
             maxX: visible.maxX + margenMundo, maxY: visible.maxY + margenMundo
         )
         let pasoPx = mapa.pasoAsiento * s
-        let t: Double = mapa.tieneAsientos ? suavizar((pasoPx - ReglasCamara.asientoVisible) / 9) : 0
+        // Con el recinto completo las zonas son bloques con su letrero; los asientos solo salen al acercar y entonces los
+        // letreros de las zonas con asientos ya no están (`VistaAsientos`, MAPA-R4-03).
+        let encuadre: Camara = CamaraMapa.encuadre(mapa.limites, ancho: w, alto: h)
+        let zoom: Double = VistaAsientos.zoomRelativo(escala: s, escalaEncuadre: encuadre.escala)
+        let avance: Double = mapa.tieneAsientos ? VistaAsientos.avance(pasoPx: pasoPx, zoomRelativo: zoom) : 0
+        let alfaAsientos: Double = VistaAsientos.alfaAsientos(avance: avance)
+        let alfaLetrero: Double = VistaAsientos.alfaLetreroConAsientos(avance: avance)
+        let t: Double = alfaAsientos
         let hayElegida = datos.zonaElegida >= 0 || datos.zonaPastilla >= 0
 
         // Fondo: un resplandor suave en el centro para que el recinto «flote» y no se pierda en el negro.
@@ -267,14 +277,16 @@ final class PinturaMapa: @unchecked Sendable {
         pintarMundo(&mundo, s: s, ventana: ventana, t: t, hayElegida: hayElegida, datos: datos)
 
         // Asientos (en pantalla, para que midan lo mismo con cualquier zoom).
-        if mapa.tieneAsientos && pasoPx >= ReglasCamara.asientoVisible {
-            pintarAsientos(&contexto, cam: cam, w: w, h: h, pasoPx: pasoPx, ventana: ventana, datos: datos)
+        if mapa.tieneAsientos && alfaAsientos > 0.01 && pasoPx >= ReglasCamara.asientoVisible {
+            var capaAsientos: GraphicsContext = contexto
+            capaAsientos.opacity = alfaAsientos
+            pintarAsientos(&capaAsientos, cam: cam, w: w, h: h, pasoPx: pasoPx, ventana: ventana, datos: datos)
         }
         // Los asientos elegidos se ven siempre, aunque el mapa esté alejado.
         pintarElegidos(&contexto, cam: cam, w: w, h: h, pasoPx: pasoPx, datos: datos)
 
         // Letreros.
-        pintarLetreros(&contexto, cam: cam, w: w, h: h, t: t, datos: datos)
+        pintarLetreros(&contexto, cam: cam, w: w, h: h, alfaLetrero: alfaLetrero, alfaAsientos: alfaAsientos, datos: datos)
     }
 
     private func pintarMundo(_ mundo: inout GraphicsContext, s: Double, ventana: LimitesMapa, t: Double, hayElegida: Bool, datos: DatosDeCuadro) {
@@ -322,8 +334,8 @@ final class PinturaMapa: @unchecked Sendable {
             let alfa = z.elegible ? 0.95 : 0.8
             let conAsientos = z.seccion.tieneAsientos ? 1 - 0.35 * t : 1.0
             mundo.stroke(
-                rutas[i], with: .color(bordes[i].opacity(alfa * conAsientos)),
-                style: StrokeStyle(lineWidth: 1.1 / s, lineJoin: .round)
+                rutas[i], with: .color(contornos[i].opacity(alfa * conAsientos)),
+                style: StrokeStyle(lineWidth: 1.3 / s, lineJoin: .round)
             )
         }
         // La zona elegida, encima de todo: relleno entero, halo y contorno dorado.
@@ -383,11 +395,20 @@ final class PinturaMapa: @unchecked Sendable {
     // MARK: Asientos
 
     private func pintarAsientos(_ ctx: inout GraphicsContext, cam: Camara, w: Double, h: Double, pasoPx: Double, ventana: LimitesMapa, datos: DatosDeCuadro) {
-        let diametro = max(pasoPx * 0.74, 2.4)
-        let margen = diametro
+        // Cada estado tiene su FORMA además de su color (MAPA-R5-01, `EstiloAsiento`): libre = disco lleno; ocupado = solo
+        // contorno gris con una raya; apartado = contorno de rayitas con un reloj; elegido = disco blanco con aro dorado.
+        let diametro: Double = EstiloAsiento.diametro(pasoPx: pasoPx)
+        let radio: Double = diametro / 2
+        let margen: Double = diametro
+        let grosor: Double = EstiloAsiento.grosorDeContorno(diametro: diametro)
+        let radioAro: Double = max(radio - grosor / 2, 1)
+        let conMarca: Bool = diametro >= EstiloAsiento.diametroDeMarca
         let estiloPunto = StrokeStyle(lineWidth: CGFloat(diametro), lineCap: .round)
-        let ocupado = Color(hex: 0x2E2E2E)
-        let apartado = Color(hex: 0xE6C07B, opacidad: 0.5)
+        let estiloAro = StrokeStyle(lineWidth: CGFloat(grosor), lineCap: .round, lineJoin: .round)
+        let rayita: CGFloat = CGFloat(max(diametro * 0.2, 1.6))
+        let estiloAroApartado = StrokeStyle(lineWidth: CGFloat(grosor), lineCap: .butt, dash: [rayita, rayita * 0.8])
+        let colorOcupado = Color(hex: EstiloAsiento.ocupado)
+        let colorApartado = Color(hex: EstiloAsiento.apartado)
         let verNumeros = pasoPx >= 26
         let verFilas = pasoPx >= ReglasCamara.asientoTocable
         let listos = datos.estados != nil
@@ -402,6 +423,7 @@ final class PinturaMapa: @unchecked Sendable {
             var libres = Path()
             var ocupados = Path()
             var apartados = Path()
+            var manecillas = Path()
             var desconocidos = Path()
             var hayLibres = false, hayOcupados = false, hayApartados = false, hayDesconocidos = false
             let codigos: [UInt8]? = (datos.estados != nil && i < datos.estados!.porSeccion.count) ? datos.estados!.porSeccion[i] : nil
@@ -413,23 +435,44 @@ final class PinturaMapa: @unchecked Sendable {
                 if hayElegidos && datos.idsElegidos.contains(a.ids[k]) { continue } // se dibujan aparte, encima
                 let punto = CGPoint(x: px, y: py)
                 let fin = CGPoint(x: px + 0.01, y: py)
-                if !z.elegible {
-                    ocupados.move(to: punto); ocupados.addLine(to: fin); hayOcupados = true
-                    continue
-                }
-                if listos {
-                    let codigo: UInt8 = (codigos != nil && k < codigos!.count) ? codigos![k] : 3
-                    switch codigo {
-                    case 1: libres.move(to: punto); libres.addLine(to: fin); hayLibres = true
-                    case 2: apartados.move(to: punto); apartados.addLine(to: fin); hayApartados = true
-                    default: ocupados.move(to: punto); ocupados.addLine(to: fin); hayOcupados = true
+                // 0 = sin saber todavía, 1 = libre, 2 = apartado, 3 = ocupado (una zona que no se vende cuenta como ocupada).
+                var codigo: UInt8 = 3
+                if z.elegible {
+                    if listos {
+                        codigo = (codigos != nil && k < codigos!.count) ? codigos![k] : 3
+                    } else {
+                        codigo = 0
                     }
-                } else {
+                }
+                let caja = CGRect(x: px - radioAro, y: py - radioAro, width: 2 * radioAro, height: 2 * radioAro)
+                switch codigo {
+                case 0:
                     desconocidos.move(to: punto); desconocidos.addLine(to: fin); hayDesconocidos = true
+                case 1:
+                    libres.move(to: punto); libres.addLine(to: fin); hayLibres = true
+                case 2:
+                    apartados.addEllipse(in: caja)
+                    if conMarca {
+                        manecillas.move(to: CGPoint(x: px, y: py - radioAro * 0.55))
+                        manecillas.addLine(to: punto)
+                        manecillas.addLine(to: CGPoint(x: px + radioAro * 0.42, y: py))
+                    }
+                    hayApartados = true
+                default:
+                    ocupados.addEllipse(in: caja)
+                    if conMarca {
+                        let d: Double = radioAro * 0.7
+                        ocupados.move(to: CGPoint(x: px - d, y: py + d))
+                        ocupados.addLine(to: CGPoint(x: px + d, y: py - d))
+                    }
+                    hayOcupados = true
                 }
             }
-            if hayOcupados { ctx.stroke(ocupados, with: .color(ocupado), style: estiloPunto) }
-            if hayApartados { ctx.stroke(apartados, with: .color(apartado), style: estiloPunto) }
+            if hayOcupados { ctx.stroke(ocupados, with: .color(colorOcupado), style: estiloAro) }
+            if hayApartados {
+                ctx.stroke(apartados, with: .color(colorApartado), style: estiloAroApartado)
+                if conMarca { ctx.stroke(manecillas, with: .color(colorApartado), style: estiloAro) }
+            }
             if hayDesconocidos { ctx.stroke(desconocidos, with: .color(bordes[i].opacity(0.45)), style: estiloPunto) }
             if hayLibres { ctx.stroke(libres, with: .color(bordes[i]), style: estiloPunto) }
 
@@ -437,16 +480,40 @@ final class PinturaMapa: @unchecked Sendable {
                 numerosDeSeccion(&ctx, i, z, a, cam: cam, w: w, h: h, margen: margen, datos: datos)
             }
             if verFilas {
-                for f in a.letrerosDeFila {
-                    let px = centroX + s * f.x
-                    let py = centroY + s * f.y
-                    if px < 0 || px > w || py < 0 || py > h { continue }
-                    let capa = guardado(ctx, "f|\(f.etiqueta)") { textoFila(f.etiqueta, datos.escalaLetra) }
-                    var dibujo = capa
-                    dibujo.shading = .color(Color(hex: 0xB8B0A4))
-                    ctx.draw(dibujo, at: CGPoint(x: px, y: py), anchor: .center)
-                }
+                letrasDeFila(&ctx, a, centroX: centroX, centroY: centroY, s: s, w: w, h: h, pasoPx: pasoPx, datos: datos)
             }
+        }
+    }
+
+    /// Las letras de fila: junto al primer asiento y, al acercar, fijas al margen del marco mientras la fila siga a la vista
+    /// (MAPA-R4-05). Fijas, van sobre una placa oscura para leerse encima de los asientos que pasan por debajo.
+    private func letrasDeFila(
+        _ ctx: inout GraphicsContext, _ a: AsientosMapa, centroX: Double, centroY: Double, s: Double,
+        w: Double, h: Double, pasoPx: Double, datos: DatosDeCuadro
+    ) {
+        for f in a.letrerosDeFila {
+            var lugar: PuestoLetraFila? = nil
+            if f.ux == 0 && f.uy == 0 {
+                let px: Double = centroX + s * f.x
+                let py: Double = centroY + s * f.y
+                if px >= 0 && px <= w && py >= 0 && py <= h { lugar = PuestoLetraFila(x: px, y: py, fija: false) }
+            } else {
+                var fin: Double? = nil
+                if let u = f.ultimoX { fin = centroX + s * u }
+                lugar = LetrasFila.puesto(
+                    asientoX: centroX + s * f.primeroX, asientoY: centroY + s * f.primeroY, ux: f.ux, uy: f.uy,
+                    finX: fin, pasoPx: pasoPx, marcoAncho: w, marcoAlto: h
+                )
+            }
+            guard let sitio = lugar else { continue }
+            if sitio.fija {
+                let placa = Path(roundedRect: CGRect(x: sitio.x - 10, y: sitio.y - 10, width: 20, height: 20), cornerRadius: 10)
+                ctx.fill(placa, with: .color(Color.black.opacity(0.8)))
+            }
+            let capa = guardado(ctx, "f|\(f.etiqueta)") { textoFila(f.etiqueta, datos.escalaLetra) }
+            var dibujo = capa
+            dibujo.shading = .color(Color(hex: 0xC9C1B4))
+            ctx.draw(dibujo, at: CGPoint(x: sitio.x, y: sitio.y), anchor: .center)
         }
     }
 
@@ -504,22 +571,25 @@ final class PinturaMapa: @unchecked Sendable {
 
     // MARK: Letreros
 
-    /// Letreros de zona y del escenario, más la flecha hacia el escenario cuando se salió del marco.
-    private func pintarLetreros(_ ctx: inout GraphicsContext, cam: Camara, w: Double, h: Double, t: Double, datos: DatosDeCuadro) {
+    /// Letreros de zona y del escenario. Reglas (capataz r5, MAPA-R4-03 y MAPA-R4-05):
+    ///  - Un letrero de una zona CON asientos solo existe mientras los asientos no se dibujan (`VistaAsientos`): con el recinto
+    ///    completo cada zona es un bloque y su letrero va adentro; al acercar se desvanece y salen los asientos.
+    ///  - Un letrero nunca va encima de un asiento elegido (se reserva su lugar).
+    ///  - Las zonas sin asientos (Pista general) conservan su letrero a cualquier zoom, porque no hay asientos que tapar.
+    ///  - La placa del escenario, con asientos a la vista, solo se pone si cabe entera sobre el dibujo del escenario.
+    private func pintarLetreros(
+        _ ctx: inout GraphicsContext, cam: Camara, w: Double, h: Double, alfaLetrero: Double, alfaAsientos: Double, datos: DatosDeCuadro
+    ) {
         var reservas: [ReservaLetrero] = []
         let escala = datos.escalaLetra
 
         // Escenario: su nombre va encima del escenario, con una placa oscura para leerse sobre cualquier cosa.
         if let e = escenario {
             let nombre = e.tipo == .cancha ? "CANCHA" : "ESCENARIO"
-            let corto = e.tipo == .cancha ? "Cancha" : "Escenario"
             if etiquetaEscenario == nil {
                 etiquetaEscenario = ctx.resolve(Text(nombre).font(fuente(12, .bold, escala)).tracking(1.2))
             }
-            if etiquetaFlecha == nil {
-                etiquetaFlecha = ctx.resolve(textoNombre(corto, escala))
-            }
-            if let capa = etiquetaEscenario, let flecha = etiquetaFlecha {
+            if let capa = etiquetaEscenario {
                 let x0 = CamaraMapa.mundoAPantallaX(cam, e.x, ancho: w)
                 let x1 = CamaraMapa.mundoAPantallaX(cam, e.x + e.ancho, ancho: w)
                 let y0 = CamaraMapa.mundoAPantallaY(cam, e.y, alto: h)
@@ -527,37 +597,43 @@ final class PinturaMapa: @unchecked Sendable {
                 let dentro = x1 >= 0 && x0 <= w && y1 >= 0 && y0 <= h
                 if dentro {
                     let tam = medida(capa)
-                    let cx = min(max((x0 + x1) / 2, 0), w)
-                    let cy = min(max((y0 + y1) / 2, 0), h)
                     let ancho = Double(tam.width) + 12
                     let alto = Double(tam.height) + 6
-                    let px = min(max(cx - ancho / 2, 2), max(2, w - ancho - 2))
-                    let py = min(max(cy - alto / 2, 2), max(2, h - alto - 2))
-                    let placa = Path(roundedRect: CGRect(x: px, y: py, width: ancho, height: alto), cornerRadius: alto / 2)
-                    ctx.fill(placa, with: .color(Color.black.opacity(0.72)))
-                    ctx.stroke(placa, with: .color(Color(hex: 0xC4A882, opacidad: 0.7)), lineWidth: 1)
-                    var dibujo = capa
-                    dibujo.shading = .color(Color(hex: 0xF1E2C6))
-                    ctx.draw(dibujo, at: CGPoint(x: px + ancho / 2, y: py + alto / 2), anchor: .center)
-                    reservas.append(ReservaLetrero(x: px + ancho / 2, y: py + alto / 2, ancho: ancho, alto: alto))
-                } else {
-                    flechaAlEscenario(&ctx, cam: cam, w: w, h: h, e: e, capa: flecha)
+                    let vx0 = max(x0, 0), vx1 = min(x1, w)
+                    let vy0 = max(y0, 0), vy1 = min(y1, h)
+                    // Con asientos a la vista la placa cabe entera sobre el escenario o no se pone: nunca cae sobre asientos.
+                    let cabeEnElEscenario = ancho <= vx1 - vx0 && alto <= vy1 - vy0
+                    if alfaAsientos <= 0 || cabeEnElEscenario {
+                        let cx = min(max((x0 + x1) / 2, 0), w)
+                        let cy = min(max((y0 + y1) / 2, 0), h)
+                        let px = min(max(cx - ancho / 2, 2), max(2, w - ancho - 2))
+                        let py = min(max(cy - alto / 2, 2), max(2, h - alto - 2))
+                        let placa = Path(roundedRect: CGRect(x: px, y: py, width: ancho, height: alto), cornerRadius: alto / 2)
+                        ctx.fill(placa, with: .color(Color.black.opacity(0.72)))
+                        ctx.stroke(placa, with: .color(Color(hex: 0xC4A882, opacidad: 0.7)), lineWidth: 1)
+                        var dibujo = capa
+                        dibujo.shading = .color(Color(hex: 0xF1E2C6))
+                        ctx.draw(dibujo, at: CGPoint(x: px + ancho / 2, y: py + alto / 2), anchor: .center)
+                        reservas.append(ReservaLetrero(x: px + ancho / 2, y: py + alto / 2, ancho: ancho, alto: alto))
+                    }
                 }
             }
         }
 
-        // Con los asientos al alcance del dedo (mapa acercado) los nombres de zona estorban: los dice la hoja de la zona.
-        // Antes de eso, aunque ya se vean los puntos de los asientos, cada zona lleva su letrero en una píldora oscura
-        // (capataz r3, MAPA-R3-04: «solo puntos y colores, sin nombres»). Antes se ocultaban en cuanto había asientos.
-        let encuadre: Camara = CamaraMapa.encuadre(mapa.limites, ancho: w, alto: h)
-        if !LetrerosMapa.visibles(
-            conAsientos: mapa.tieneAsientos, pasoPx: mapa.pasoAsiento * cam.escala,
-            escala: cam.escala, escalaEncuadre: encuadre.escala
-        ) { return }
+        // Los asientos elegidos se ven siempre: ningún letrero se pone encima de ellos.
+        let pasoPx: Double = mapa.pasoAsiento * cam.escala
+        let radioElegido: Double = max(pasoPx * 0.46, 5) + 6
+        for e in datos.elegidos {
+            let ex = CamaraMapa.mundoAPantallaX(cam, e.x, ancho: w)
+            let ey = CamaraMapa.mundoAPantallaY(cam, e.y, alto: h)
+            reservas.append(ReservaLetrero(x: ex, y: ey, ancho: 2 * radioElegido, alto: 2 * radioElegido))
+        }
 
         var candidatos: [CandidatoLetrero] = []
         candidatos.reserveCapacity(zonas.zonas.count)
         for (i, z) in zonas.zonas.enumerated() {
+            // Una zona con asientos a la vista no lleva letrero: lo dice la tarjeta de la zona (y VoiceOver).
+            if z.seccion.tieneAsientos && alfaLetrero <= 0.004 { continue }
             let l = z.seccion.limites
             let x0 = CamaraMapa.mundoAPantallaX(cam, l.minX, ancho: w)
             let x1 = CamaraMapa.mundoAPantallaX(cam, l.maxX, ancho: w)
@@ -607,59 +683,25 @@ final class PinturaMapa: @unchecked Sendable {
             let hechas = variantesDe(i, ctx, escala)
             if p.variante >= hechas.count { continue }
             let v = hechas[p.variante]
-            // Píldora oscura detrás del texto: se lee sobre cualquier relleno y sobre los puntos de asiento.
+            // Se desvanece al acercar (solo las zonas con asientos); las demás se quedan a plena opacidad.
+            var capaLetrero: GraphicsContext = ctx
+            capaLetrero.opacity = z.seccion.tieneAsientos ? alfaLetrero : 1
+            // Píldora oscura detrás del texto: se lee sobre cualquier relleno.
             let caja = CGRect(
                 x: p.x - v.medida.ancho / 2, y: p.y - v.medida.alto / 2, width: v.medida.ancho, height: v.medida.alto
             )
             let placa = Path(roundedRect: caja, cornerRadius: min(v.medida.alto / 2, 12))
-            ctx.fill(placa, with: .color(Color.black.opacity(0.82)))
-            ctx.stroke(placa, with: .color(bordes[i].opacity(z.elegible ? 0.95 : 0.6)), lineWidth: 1)
+            capaLetrero.fill(placa, with: .color(Color.black.opacity(0.82)))
+            capaLetrero.stroke(placa, with: .color(bordes[i].opacity(z.elegible ? 0.95 : 0.6)), lineWidth: 1)
             var y = caja.minY + 4
             let color = Color(hex: PaletaMapa.tintaClara).opacity(z.elegible ? 1 : 0.85)
             for (k, capa) in v.capas.enumerated() {
                 var dibujo = capa
                 dibujo.shading = .color(color)
-                ctx.draw(dibujo, at: CGPoint(x: p.x, y: y), anchor: .top)
+                capaLetrero.draw(dibujo, at: CGPoint(x: p.x, y: y), anchor: .top)
                 y += Double(v.tamanos[k].height)
             }
         }
-    }
-
-    /// Una flecha en el borde del marco que apunta al escenario cuando no se ve («Escenario»).
-    private func flechaAlEscenario(_ ctx: inout GraphicsContext, cam: Camara, w: Double, h: Double, e: EscenarioMapa, capa: GraphicsContext.ResolvedText) {
-        let ex = CamaraMapa.mundoAPantallaX(cam, e.cx, ancho: w)
-        let ey = CamaraMapa.mundoAPantallaY(cam, e.cy, alto: h)
-        let cx = w / 2
-        let cy = h / 2
-        let ang = atan2(ey - cy, ex - cx)
-        let tam = medida(capa)
-        let ancho = Double(tam.width) + 28
-        let alto = Double(tam.height) + 10
-        // Punto del borde del marco en esa dirección, con el rótulo adentro.
-        let mx = w / 2 - ancho / 2 - 6
-        let my = h / 2 - alto / 2 - 6
-        let dx = cos(ang)
-        let dy = sin(ang)
-        let kx = abs(dx) < 1e-4 ? Double.greatestFiniteMagnitude : mx / abs(dx)
-        let ky = abs(dy) < 1e-4 ? Double.greatestFiniteMagnitude : my / abs(dy)
-        let k = min(kx, ky)
-        let px = cx + dx * k
-        let py = cy + dy * k
-        let placa = Path(roundedRect: CGRect(x: px - ancho / 2, y: py - alto / 2, width: ancho, height: alto), cornerRadius: alto / 2)
-        ctx.fill(placa, with: .color(Color.black.opacity(0.78)))
-        ctx.stroke(placa, with: .color(Color(hex: 0xC4A882, opacidad: 0.8)), lineWidth: 1)
-        var dibujo = capa
-        dibujo.shading = .color(Color(hex: 0xF1E2C6))
-        ctx.draw(dibujo, at: CGPoint(x: px - ancho / 2 + 20, y: py), anchor: .leading)
-        // Triángulo que apunta hacia el escenario.
-        let tx = px - ancho / 2 + 11
-        let r = 5.0
-        var punta = Path()
-        punta.move(to: CGPoint(x: tx + dx * r, y: py + dy * r))
-        punta.addLine(to: CGPoint(x: tx - dy * r * 0.8 - dx * r * 0.5, y: py + dx * r * 0.8 - dy * r * 0.5))
-        punta.addLine(to: CGPoint(x: tx + dy * r * 0.8 - dx * r * 0.5, y: py - dx * r * 0.8 - dy * r * 0.5))
-        punta.closeSubpath()
-        ctx.fill(punta, with: .color(oroMarca))
     }
 
     /// Punto de la pantalla donde se ancla la pastilla de una zona: su centro, o el centro de lo que se ve de ella.

@@ -32,10 +32,9 @@ struct TramoPrecio {
     let hasta: Double
     let color: UInt32
 
+    /// Siempre con centavos y el mismo formato que el letrero, la tarjeta, la lista y la barra (`PrecioFicha`).
     var etiqueta: String {
-        abs(hasta - desde) < 0.005
-            ? CompradorLogica.precio(desde)
-            : "\(CompradorLogica.precio(desde)) – \(CompradorLogica.precio(hasta))"
+        PrecioFicha.rango(desde: desde, hasta: hasta)
     }
 }
 
@@ -291,7 +290,7 @@ enum ZonasMapa {
     static func resumenDePastilla(_ z: ZonaMapa) -> String {
         guard let o = z.oferta else { return "Sin boletos a la venta" }
         if z.agotada { return "Agotada" }
-        var partes: [String] = [CompradorLogica.precio(o.allInPrice)]
+        var partes: [String] = [PrecioFicha.texto(o.allInPrice)]
         if let resta = o.remainingQuantity { partes.append(textoDisponibles(resta)) }
         return partes.joined(separator: " · ")
     }

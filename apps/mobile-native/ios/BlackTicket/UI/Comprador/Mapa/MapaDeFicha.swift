@@ -12,6 +12,8 @@ struct MapaDeFicha: View {
 
     /// Identificador de la hoja de la zona dentro del scroll de la ficha: se usa para traerla a la vista al tocar una zona.
     static let idDeLaHoja: String = "mapa-hoja-de-zona"
+    /// Identificador del mapa entero (plano, controles, leyenda y tarjeta): la ficha lo pega arriba al tocar una zona.
+    static let idDelMapa: String = "mapa-del-recinto"
 
     var body: some View {
         MapaSeccion(
@@ -33,5 +35,6 @@ struct MapaDeFicha: View {
             alTocarAgotada: { (zona: ZonaMapa) in modelo.soltarPorAgotada(zona) },
             alAvisarme: pedirEspera == nil ? nil : { (oferta: Oferta) in pedirEspera?(oferta) }
         )
+        .id(Self.idDelMapa)
     }
 }

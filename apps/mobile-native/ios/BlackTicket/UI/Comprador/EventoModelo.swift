@@ -104,6 +104,13 @@ final class EventoModelo {
         CompraZonas.maximoCantidad(ofertaElegida)
     }
 
+    /// La zona elegida tiene asientos numerados que se pueden tocar en el mapa.
+    var zonaElegidaTieneAsientos: Bool {
+        guard let id = ofertaId, let zonas = zonasMapa, let i = zonas.indiceDeOferta(id), i < zonas.zonas.count else { return false }
+        let z: ZonaMapa = zonas.zonas[i]
+        return z.elegible && z.seccion.tieneAsientos
+    }
+
     /// Hay zonas con asientos numerados que se pueden elegir: la ficha lo avisa.
     var hayAsientosEnMapa: Bool {
         guard let zonas = zonasMapa else { return false }
@@ -176,6 +183,15 @@ final class EventoModelo {
         pedidosDeEnfoque += 1
         enfoque = EnfoqueMapa(ofertaId: id, n: pedidosDeEnfoque)
         errorApartar = nil
+    }
+
+    /// «Elegir asientos» desde la lista (MAPA-R5-02): el mapa se acerca a los asientos de la zona elegida y la ficha lo trae a
+    /// la vista. Es el mismo camino que el botón «Elegir asientos» de la tarjeta de la zona en el mapa.
+    func pedirAsientosEnElMapa() {
+        guard let id = ofertaId else { return }
+        pedidosDeEnfoque += 1
+        enfoque = EnfoqueMapa(ofertaId: id, n: pedidosDeEnfoque, asientos: true)
+        aperturasDeHoja += 1
     }
 
     /// La zona se tocó en el mapa: ya está centrada, solo se elige (la lista abre su nivel).

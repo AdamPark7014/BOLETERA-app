@@ -71,4 +71,6 @@ struct MapaUi {
 struct EnfoqueMapa: Equatable {
     let ofertaId: String
     let n: Int
+    /// `true`: «Elegir asientos» de la lista; el mapa se acerca hasta los asientos de la zona (no solo la centra).
+    var asientos: Bool = false
 }

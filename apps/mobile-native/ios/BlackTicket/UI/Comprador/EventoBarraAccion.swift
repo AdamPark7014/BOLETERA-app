@@ -62,9 +62,10 @@ struct EventoBarraAccion: View {
         let cantidad: Int = modelo.cantidadEfectiva
         let total: Double = CompradorLogica.totalVisible(oferta, cantidad: cantidad)
         let lugares: String? = modelo.asientosElegidos.isEmpty ? nil : SeleccionAsientos.resumen(modelo.asientosElegidos)
-        let apoyo: String = CompradorLogica.apoyoDeCompra(
-            cantidad: cantidad, zona: CompradorLogica.interpretarZona(oferta).rotulo, asientos: lugares
-        )
+        let zonaRotulo: String = CompradorLogica.interpretarZona(oferta).rotulo
+        let apoyo: String = CompradorLogica.apoyoDeCompra(cantidad: cantidad, zona: zonaRotulo, asientos: lugares)
+        // UNA línea, con o sin asientos: «2 boletos · Platea · C7, D7» (MAPA-R4-06). VoiceOver conserva la frase larga.
+        let lineaApoyo: String = TextoBarraMapa.linea(cantidad: cantidad, zona: zonaRotulo, asientos: modelo.asientosElegidos)
         let apilar: Bool = Adaptable.esLetraGrande(tamano)
         disposicion {
             Button {
@@ -72,7 +73,7 @@ struct EventoBarraAccion: View {
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: Esp.mini) {
-                        Text(Formato.precio(total))
+                        Text(PrecioFicha.texto(total))
                             .font(Tipografia.cifra(24, .bold))
                             .foregroundStyle(piel.tinta)
                             .lineLimit(1)
@@ -82,26 +83,12 @@ struct EventoBarraAccion: View {
                             .foregroundStyle(piel.acento)
                             .accessibilityHidden(true)
                     }
-                    if lugares == nil {
-                        Text(apoyo)
-                            .font(Tipo.secundario)
-                            .foregroundStyle(piel.tintaSuave)
-                            .lineLimit(apilar ? nil : 1)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        // MAPA-R4-06: «2 boletos · Platea» y, debajo, cada fila en su renglón. Antes todo iba en una frase que
-                        // partía en «· Fila D: 7» con el punto colgado al inicio del segundo renglón.
-                        Text(CompradorLogica.apoyoSinLugares(cantidad: cantidad, zona: CompradorLogica.interpretarZona(oferta).rotulo))
-                            .font(Tipo.secundario)
-                            .foregroundStyle(piel.tintaSuave)
-                            .fixedSize(horizontal: false, vertical: true)
-                        ForEach(SeleccionAsientos.grupos(modelo.asientosElegidos), id: \.self) { (grupo: String) in
-                            Text(grupo)
-                                .font(Tipo.secundario)
-                                .foregroundStyle(piel.tintaSuave)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+                    // Una sola línea: con la letra grande o con muchos asientos baja a otro renglón, pero nunca se corta.
+                    Text(lineaApoyo)
+                        .font(Tipo.secundario)
+                        .foregroundStyle(piel.tintaSuave)
+                        .lineLimit(apilar || lugares != nil ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, minHeight: Alto.toque, alignment: .leading)
                 .contentShape(Rectangle())
@@ -145,16 +132,15 @@ struct EventoBarraAccion: View {
     }
 
     /// Mientras no hay zona elegida (la ficha ya no elige una de antemano): una línea con el botón APAGADO pero legible,
-    /// no transparente: fondo liso y letra clara (≥ 7:1). Android: «Elige una zona».
+    /// no transparente: relleno gris liso (3:1 contra la barra) y letra clara (4.5:1), MAPA-R5-04. Android: «Elige una zona».
     private var elegirZona: some View {
         Text("Elige una zona")
             .font(Tipografia.texto(16, .bold))
-            .foregroundStyle(piel.tinta)
+            .foregroundStyle(Color(hex: BotonApagado.tinta))
             .lineLimit(2)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: Alto.boton)
-            .background(piel.destacado, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).stroke(piel.borde, lineWidth: 1))
+            .background(Color(hex: BotonApagado.relleno), in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Elige una zona para comprar")
             .accessibilityHint("Toca una zona del mapa o de la lista")

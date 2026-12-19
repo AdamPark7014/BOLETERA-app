@@ -88,6 +88,11 @@ final class ControlMapa {
 
     var pasoPx: Double { (camara?.escala ?? 0) * mapa.pasoAsiento }
 
+    /// Cuánto se acercó el mapa respecto al recinto completo (1 = completo). Con él se decide si ya se ven los asientos.
+    var zoomRelativo: Double {
+        VistaAsientos.zoomRelativo(escala: camara?.escala ?? 0, escalaEncuadre: encuadreCam?.escala ?? 0)
+    }
+
     // MARK: Medir y limitar
 
     func medir(_ tamano: CGSize) {
@@ -127,7 +132,8 @@ final class ControlMapa {
         let paso = c.escala * mapa.pasoAsiento
         let cerca = paso >= ReglasCamara.asientoVisible * densidad
         if cerca != cercaDeAsientos { cercaDeAsientos = cerca }
-        let tocables = paso >= ReglasCamara.asientoTocable * densidad
+        let zoom: Double = VistaAsientos.zoomRelativo(escala: c.escala, escalaEncuadre: encuadreCam?.escala ?? 0)
+        let tocables = VistaAsientos.asientosTocables(pasoPx: paso / densidad, zoomRelativo: zoom)
         if tocables != asientosTocables { asientosTocables = tocables }
     }
 
@@ -219,6 +225,12 @@ final class ControlMapa {
     /// Centra una zona y la deja ocupando algo más de la mitad del marco.
     func volarAZona(_ z: ZonaMapa) {
         volarA(CamaraMapa.camaraParaRect(z.seccion.limites, ancho: ancho, alto: alto, fraccion: 0.62, escalaMin: escMin, escalaMax: escMax))
+    }
+
+    /// Centra el escenario (o la cancha) en el marco sin cambiar el zoom: el chip «Escenario» de la barra de controles.
+    func volarAlEscenario() {
+        guard let e = mapa.escenario, let actual = camara else { return }
+        volarA(Camara(escala: actual.escala, cx: e.cx, cy: e.cy))
     }
 
     /// Acerca hasta que los asientos de la zona queden cómodos para el dedo, centrado en ella.

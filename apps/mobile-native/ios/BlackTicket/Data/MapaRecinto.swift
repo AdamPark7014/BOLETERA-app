@@ -35,6 +35,13 @@ struct FilaMapa {
     let etiqueta: String
     let x: Double
     let y: Double
+    /// Hacia afuera de la fila (vector unitario) y el primer y último asiento: con ellos la letra se queda fija al margen
+    /// al acercar el mapa (`LetrasFila`). En 0 y `nil` (valores de antes) la letra va siempre en (x, y).
+    var ux: Double = 0
+    var uy: Double = 0
+    var primeroX: Double = 0
+    var primeroY: Double = 0
+    var ultimoX: Double? = nil
 }
 
 struct AsientosMapa {
@@ -412,7 +419,10 @@ private func letrerosDeFila(filas: [String], xs: [Double], ys: [Double], paso: D
             let dy = ys[i] - ys[i + 1]
             let h = (dx * dx + dy * dy).squareRoot()
             let d = h > 0.0001 ? h : 1
-            salida.append(FilaMapa(etiqueta: filas[i], x: xs[i] + dx / d * paso * 1.05, y: ys[i] + dy / d * paso * 1.05))
+            salida.append(FilaMapa(
+                etiqueta: filas[i], x: xs[i] + dx / d * paso * 1.05, y: ys[i] + dy / d * paso * 1.05,
+                ux: dx / d, uy: dy / d, primeroX: xs[i], primeroY: ys[i], ultimoX: xs[j]
+            ))
         }
         i = j + 1
     }
@@ -556,9 +566,51 @@ func areaConSigno(_ p: [Double]) -> Double {
     return s / 2
 }
 
-/// Aleja cada vértice del centro del polígono `pad` unidades.
-private func inflar(_ p: [Double], pad: Double) -> [Double] {
+/// Agranda el polígono `pad` unidades hacia afuera de cada lado (esquinas a inglete). Sirve cualquiera que sea el sentido
+/// en que se recorre. No es privada: `MapaR7ContornoTests` la prueba.
+func inflar(_ p: [Double], pad: Double) -> [Double] {
     let n = p.count / 2
+    if n < 3 { return inflarDesdeElCentro(p, pad: pad) }
+    // Hacia afuera de cada lado, no del centro: así los asientos de las filas de arriba y de abajo (y los de las puntas) quedan
+    // DENTRO del contorno aunque la zona sea larga y baja (capataz r5, MAPA-R4-04: antes se empujaba cada vértice desde el
+    // centro y las filas de los extremos sobresalían). Cada vértice se mueve por la bisectriz de sus dos lados (esquina a
+    // inglete) con un tope para que una punta aguda no se dispare.
+    let giro: Double = areaConSigno(p) >= 0 ? 1 : -1
+    var salida = [Double](repeating: 0, count: p.count)
+    for i in 0..<n {
+        let a = (i + n - 1) % n
+        let b = (i + 1) % n
+        var d1x = p[2 * i] - p[2 * a]
+        var d1y = p[2 * i + 1] - p[2 * a + 1]
+        var d2x = p[2 * b] - p[2 * i]
+        var d2y = p[2 * b + 1] - p[2 * i + 1]
+        let l1 = (d1x * d1x + d1y * d1y).squareRoot()
+        let l2 = (d2x * d2x + d2y * d2y).squareRoot()
+        if l1 < 1e-9 && l2 < 1e-9 {
+            salida[2 * i] = p[2 * i]
+            salida[2 * i + 1] = p[2 * i + 1]
+            continue
+        }
+        // Un lado sin largo (puntos repetidos) usa la dirección del otro.
+        if l1 < 1e-9 { d1x = d2x; d1y = d2y } else { d1x /= l1; d1y /= l1 }
+        if l2 < 1e-9 { d2x = d1x; d2y = d1y } else { d2x /= l2; d2y /= l2 }
+        // Normal hacia afuera: a la derecha del recorrido si el polígono va con área positiva, a la izquierda si no.
+        let n1x = d1y * giro
+        let n1y = -d1x * giro
+        let n2x = d2y * giro
+        let n2y = -d2x * giro
+        let coseno = n1x * n2x + n1y * n2y
+        let denominador = max(1 + coseno, 0.3)
+        salida[2 * i] = p[2 * i] + (n1x + n2x) / denominador * pad
+        salida[2 * i + 1] = p[2 * i + 1] + (n1y + n2y) / denominador * pad
+    }
+    return salida
+}
+
+/// El inflado de antes, desde el centro: solo para figuras de menos de tres puntos (no tienen lados).
+private func inflarDesdeElCentro(_ p: [Double], pad: Double) -> [Double] {
+    let n = p.count / 2
+    if n == 0 { return p }
     var cx = 0.0
     var cy = 0.0
     for i in 0..<n { cx += p[2 * i]; cy += p[2 * i + 1] }

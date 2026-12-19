@@ -55,12 +55,15 @@ struct MapaSeccion: View {
                     ui: ui, mapa: mapa, zonas: zonas, pintura: pintura,
                     ofertaElegidaId: ofertaElegidaId, elegidos: asientosElegidos, enfoque: enfoque,
                     maxAsientos: maxAsientos, alto: alto,
+                    leyenda: LeyendaMapa(
+                        tramos: zonas.tramos, hayAgotadas: zonas.hayAgotadas, conAsientos: mapa.tieneAsientos,
+                        hayEleccion: !asientosElegidos.isEmpty
+                    ),
                     alElegirZona: alElegirZona, alElegirAsientos: alElegirAsientos,
                     alNecesitarAsientos: alNecesitarAsientos, alReintentarAsientos: alReintentarAsientos,
                     alAbrirHoja: alAbrirHoja, alTocarAgotada: alTocarAgotada, alAvisarme: alAvisarme
                 )
                 .id(ObjectIdentifier(pintura))
-                LeyendaMapa(tramos: zonas.tramos, hayAgotadas: zonas.hayAgotadas, conAsientos: mapa.tieneAsientos)
             }
             // Nada del mapa impone su ancho a la columna: ocupa lo que le dan y no más (MAPA-R3-01).
             .frame(maxWidth: .infinity)
@@ -74,6 +77,7 @@ private struct MapaLienzo: View {
     @Environment(\.piel) private var piel
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     @ScaledMetric(relativeTo: .caption) private var letraBase: CGFloat = 12
 
     let ui: MapaUi
@@ -86,6 +90,9 @@ private struct MapaLienzo: View {
     let maxAsientos: Int
     /// Alto del plano (una columna, dentro del scroll); `nil`: el plano llena el espacio que le den (dos paneles).
     let alto: CGFloat?
+    /// La leyenda va pegada al plano y sus controles, ANTES de la tarjeta de la zona: así no queda separada de él por el
+    /// lugar reservado de la tarjeta en iPad (MAPA-R4-09).
+    let leyenda: LeyendaMapa
     let alElegirZona: (ZonaMapa) -> Void
     let alElegirAsientos: ([AsientoElegido], ZonaMapa) -> Void
     let alNecesitarAsientos: () -> Void
@@ -101,6 +108,7 @@ private struct MapaLienzo: View {
     init(
         ui: MapaUi, mapa: MapaRecinto, zonas: MapaZonas, pintura: PinturaMapa,
         ofertaElegidaId: String?, elegidos: [AsientoElegido], enfoque: EnfoqueMapa?, maxAsientos: Int, alto: CGFloat?,
+        leyenda: LeyendaMapa,
         alElegirZona: @escaping (ZonaMapa) -> Void,
         alElegirAsientos: @escaping ([AsientoElegido], ZonaMapa) -> Void,
         alNecesitarAsientos: @escaping () -> Void,
@@ -118,6 +126,7 @@ private struct MapaLienzo: View {
         self.enfoque = enfoque
         self.maxAsientos = maxAsientos
         self.alto = alto
+        self.leyenda = leyenda
         self.alElegirZona = alElegirZona
         self.alElegirAsientos = alElegirAsientos
         self.alNecesitarAsientos = alNecesitarAsientos
@@ -147,6 +156,11 @@ private struct MapaLienzo: View {
     /// reserva su lugar (el plano se acomoda cuando aparece); así el recinto sigue a la vista (capataz r4, horizontal).
     private var pantallaBaja: Bool { claseVertical == .compact }
 
+    /// Cuántos grados hay que girar una flecha que apunta hacia arriba para que apunte al escenario (arriba = 0).
+    private var giroHaciaElEscenario: Double {
+        (direccionDelEscenario(mapa) ?? 270) - 270
+    }
+
     var body: some View {
         VStack(spacing: Esp.s) {
             if pantallaBaja {
@@ -160,6 +174,7 @@ private struct MapaLienzo: View {
                     .layoutPriority(1)
                 barraDeControles
             }
+            leyenda
             hojaDeZona
         }
         .onChange(of: sinMovimiento, initial: true) { _, v in control.reducido = v }
@@ -219,6 +234,15 @@ private struct MapaLienzo: View {
                 pastilla = nil
                 control.verTodo()
             }
+            if mapa.escenario != nil {
+                ChipEscenario(
+                    nombre: mapa.escenario?.tipo == .cancha ? "Cancha" : "Escenario",
+                    giro: giroHaciaElEscenario,
+                    soloIcono: Adaptable.esLetraGrande(tamanoLetra)
+                ) {
+                    control.volarAlEscenario()
+                }
+            }
             Spacer(minLength: Esp.s)
             BotonMapa(icono: "minus", descripcion: "Alejar el mapa") { control.acercar(1 / 1.8) }
             BotonMapa(icono: "plus", descripcion: "Acercar el mapa") { control.acercar(1.8) }
@@ -232,6 +256,15 @@ private struct MapaLienzo: View {
             BotonMapa(icono: "arrow.up.left.and.arrow.down.right", descripcion: "Ver todo el recinto") {
                 pastilla = nil
                 control.verTodo()
+            }
+            if mapa.escenario != nil {
+                BotonMapa(
+                    icono: "arrow.up",
+                    descripcion: mapa.escenario?.tipo == .cancha ? "Ir a la cancha" : "Ir al escenario",
+                    giro: giroHaciaElEscenario
+                ) {
+                    control.volarAlEscenario()
+                }
             }
             BotonMapa(icono: "plus", descripcion: "Acercar el mapa") { control.acercar(1.8) }
             BotonMapa(icono: "minus", descripcion: "Alejar el mapa") { control.acercar(1 / 1.8) }
@@ -290,7 +323,13 @@ private struct MapaLienzo: View {
     private func enfocar(_ nuevo: EnfoqueMapa?) {
         guard let e = nuevo else { return }
         guard let i = zonas.indiceDeOferta(e.ofertaId), control.camara != nil else { return }
-        control.volarAZona(zonas.zonas[i])
+        if e.asientos && zonas.zonas[i].seccion.tieneAsientos {
+            // «Elegir asientos» de la lista: el mismo recorrido que el botón de la tarjeta de la zona.
+            alNecesitarAsientos()
+            control.volarAAsientos(zonas.zonas[i])
+        } else {
+            control.volarAZona(zonas.zonas[i])
+        }
         pastilla = EstadoPastilla(zona: i)
     }
 
@@ -363,7 +402,8 @@ private struct MapaLienzo: View {
         let h = control.alto
         let paso = mapa.pasoAsiento * cam.escala
         let zs = zonas.zonas
-        if mapa.tieneAsientos && paso >= ReglasCamara.asientoTocable {
+        // Solo se tocan asientos cuando se dibujan: con el recinto completo las zonas son bloques y un toque elige la zona.
+        if mapa.tieneAsientos && VistaAsientos.asientosTocables(pasoPx: paso, zoomRelativo: control.zoomRelativo) {
             let radio = ZonasMapa.radioDeToqueAsiento(pasoPx: paso, densidad: control.densidad)
             if let a = ZonasMapa.asientoEnPunto(zs, camara: cam, ancho: w, alto: h, px: Double(p.x), py: Double(p.y), radioPx: radio) {
                 tocarAsiento(a.zona, a.asiento)
@@ -476,11 +516,16 @@ private struct HojaDeZona: View {
                 ? ui.estados?.estado(seccion: zonaIdx, indice: estado.asiento)
                 : nil
             var partes: [String] = [nombre]
-            if let o = zona.oferta { partes.append(CompradorLogica.precio(o.allInPrice)) }
+            if let o = zona.oferta { partes.append(PrecioFicha.texto(o.allInPrice)) }
+            // Con varios asientos elegidos la tarjeta dice todos, no solo el último que se tocó (MAPA-R4-06).
+            var estadoTexto: String = SeleccionAsientos.textoDeEstado(estadoAsiento, elegido: elegido)
+            if elegido && elegidos.count > 1 {
+                estadoTexto = "Elegido · tus asientos: " + TextoBarraMapa.asientosCompactos(elegidos)
+            }
             return (
                 a.descripcion(estado.asiento),
                 partes.joined(separator: " · "),
-                estado.mensaje ?? SeleccionAsientos.textoDeEstado(estadoAsiento, elegido: elegido),
+                estado.mensaje ?? estadoTexto,
                 true
             )
         }

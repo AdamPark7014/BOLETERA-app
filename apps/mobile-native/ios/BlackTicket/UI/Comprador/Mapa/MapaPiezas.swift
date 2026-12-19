@@ -9,6 +9,8 @@ struct BotonMapa: View {
     @Environment(\.piel) private var piel
     let icono: String
     let descripcion: String
+    /// Grados que se gira el ícono (la flecha del escenario apunta hacia donde está); 0 = sin girar.
+    var giro: Double = 0
     let accion: () -> Void
 
     var body: some View {
@@ -16,6 +18,7 @@ struct BotonMapa: View {
             Image(systemName: icono)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Marca.doradoSuave)
+                .rotationEffect(.degrees(giro))
                 .frame(width: 44, height: 44)
                 .background(Color(hex: 0x0F0F0F, opacidad: 0.9), in: Circle())
                 .overlay(Circle().stroke(piel.borde, lineWidth: 1))
@@ -57,6 +60,44 @@ struct ChipVerTodo: View {
     }
 }
 
+/// «Escenario»: lleva el escenario al centro del marco. Vive en la barra de controles, FUERA del plano, para no tapar nunca los
+/// asientos (antes era una píldora dentro del plano pegada al borde, MAPA-R4-05). La flecha gira hacia donde está.
+struct ChipEscenario: View {
+    @Environment(\.piel) private var piel
+    let nombre: String
+    /// Grados que se gira la flecha que apunta hacia arriba.
+    let giro: Double
+    /// Con letra muy grande solo el ícono (el nombre sigue en la etiqueta de accesibilidad).
+    let soloIcono: Bool
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            HStack(spacing: Esp.mini + 2) {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Marca.doradoSuave)
+                    .rotationEffect(.degrees(giro))
+                if !soloIcono {
+                    Text(nombre)
+                        .font(Tipo.secundarioSemi)
+                        .foregroundStyle(piel.tinta)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, Esp.s + Esp.mini)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(Color(hex: 0x0F0F0F, opacidad: 0.9), in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radio.chip, style: .continuous).stroke(piel.borde, lineWidth: 1))
+            .frame(minWidth: Alto.toque, minHeight: Alto.toque)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel("Ir al \(nombre.lowercased())")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
 /// La leyenda de colores: un cuadro por tramo de precio, más la trama de «Agotada». El color nunca va solo: lleva su precio.
 struct LeyendaMapa: View {
     @Environment(\.piel) private var piel
@@ -64,6 +105,8 @@ struct LeyendaMapa: View {
     let tramos: [TramoPrecio]
     let hayAgotadas: Bool
     let conAsientos: Bool
+    /// Ya hay asientos elegidos: la instrucción de acercar el mapa deja de ser verdad y se quita (MAPA-R4-06).
+    var hayEleccion: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.mini) {
@@ -93,16 +136,15 @@ struct LeyendaMapa: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Rayado: agotada")
                 }
-                // Cada color del mapa acercado se explica: ocupado, apartado por otra persona y lo que tú elegiste.
+                // Cada estado del mapa acercado se explica con LA MISMA FORMA que lleva en el mapa (no solo el color):
+                // ocupado = contorno con raya, apartado = contorno de rayitas con reloj, tu elección = disco con aro.
                 if conAsientos {
-                    puntoDeLeyenda(relleno: Color(hex: 0x2E2E2E), contorno: Color(hex: 0x6A6A6A), texto: "Ocupado")
-                    puntoDeLeyenda(relleno: Color(hex: 0xE6C07B, opacidad: 0.5), contorno: nil, texto: "Apartado")
-                    puntoDeLeyenda(
-                        relleno: Color(hex: PaletaMapa.tintaClara), contorno: Color(hex: PaletaMapa.elegida), texto: "Tu elección"
-                    )
+                    muestraDeLeyenda(estado: .ocupado, texto: "Ocupado")
+                    muestraDeLeyenda(estado: .apartado, texto: "Apartado")
+                    muestraDeLeyenda(estado: .elegido, texto: "Tu elección")
                 }
             }
-            if conAsientos && claseVertical != .compact {
+            if conAsientos && !hayEleccion && claseVertical != .compact {
                 Text("Acerca el mapa para ver y elegir tus asientos.")
                     .font(Tipo.etiqueta)
                     .foregroundStyle(piel.tintaSuave)
@@ -116,13 +158,11 @@ struct LeyendaMapa: View {
 }
 
 extension LeyendaMapa {
-    /// Un punto de asiento (redondo) con su palabra: lo que significa cada color de los asientos.
-    fileprivate func puntoDeLeyenda(relleno: Color, contorno: Color?, texto: String) -> some View {
+    /// Un asiento dibujado como en el mapa, con su palabra: lo que significa cada forma de los asientos.
+    fileprivate func muestraDeLeyenda(estado: EstadoVisualAsiento, texto: String) -> some View {
         HStack(spacing: 6) {
-            Circle()
-                .fill(relleno)
-                .frame(width: 12, height: 12)
-                .overlay(Circle().stroke(contorno ?? Color.clear, lineWidth: contorno == nil ? 0 : 1.5))
+            MuestraAsiento(estado: estado)
+                .frame(width: 18, height: 18)
             Text(texto)
                 .font(Tipo.etiqueta)
                 .foregroundStyle(piel.tintaSuave)
@@ -130,6 +170,58 @@ extension LeyendaMapa {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(texto)
+    }
+}
+
+/// Un asiento de la leyenda, con la misma forma que en el mapa (`EstiloAsiento`): el estado se entiende sin mirar el color.
+private struct MuestraAsiento: View {
+    let estado: EstadoVisualAsiento
+
+    var body: some View {
+        Canvas { contexto, tamano in
+            let lado: Double = Double(min(tamano.width, tamano.height))
+            let cx: Double = Double(tamano.width) / 2
+            let cy: Double = Double(tamano.height) / 2
+            let grosor: Double = 1.7
+            let r: Double = lado * 0.36
+            let aro = Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: 2 * r, height: 2 * r))
+            let forma: FormaAsiento = EstiloAsiento.forma(estado, diametro: lado)
+            switch estado {
+            case .libre:
+                contexto.fill(aro, with: .color(Color(hex: PaletaMapa.tintaClara)))
+            case .ocupado:
+                let c = Color(hex: EstiloAsiento.ocupado)
+                contexto.stroke(aro, with: .color(c), style: StrokeStyle(lineWidth: CGFloat(grosor), lineCap: .round))
+                if forma.marca == .tacha {
+                    var raya = Path()
+                    let d: Double = r * 0.7
+                    raya.move(to: CGPoint(x: cx - d, y: cy + d))
+                    raya.addLine(to: CGPoint(x: cx + d, y: cy - d))
+                    contexto.stroke(raya, with: .color(c), style: StrokeStyle(lineWidth: CGFloat(grosor), lineCap: .round))
+                }
+            case .apartado:
+                let c = Color(hex: EstiloAsiento.apartado)
+                contexto.stroke(
+                    aro, with: .color(c),
+                    style: StrokeStyle(lineWidth: CGFloat(grosor), lineCap: .butt, dash: [CGFloat(3), CGFloat(2.4)])
+                )
+                if forma.marca == .reloj {
+                    var manos = Path()
+                    manos.move(to: CGPoint(x: cx, y: cy - r * 0.55))
+                    manos.addLine(to: CGPoint(x: cx, y: cy))
+                    manos.addLine(to: CGPoint(x: cx + r * 0.42, y: cy))
+                    contexto.stroke(manos, with: .color(c), style: StrokeStyle(lineWidth: CGFloat(grosor), lineCap: .round, lineJoin: .round))
+                }
+            case .elegido:
+                let rAro: Double = r + 1.6
+                contexto.stroke(
+                    Path(ellipseIn: CGRect(x: cx - rAro, y: cy - rAro, width: 2 * rAro, height: 2 * rAro)),
+                    with: .color(Color(hex: PaletaMapa.elegida)), lineWidth: 2.4
+                )
+                contexto.fill(aro, with: .color(Color(hex: PaletaMapa.tintaClara)))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
