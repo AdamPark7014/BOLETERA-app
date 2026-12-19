@@ -210,6 +210,34 @@ describe('Promotor por evento · servicio', () => {
     expect(JSON.stringify(r)).not.toMatch(/commission|serviceFees|ourMargin|collected/);
   });
 
+  it('Resumen, Zonas y Días salen de las mismas partidas (Concierto Demo: $18,620 contra $11,700)', async () => {
+    const m = prismaMock({ revokedAt: null });
+    m.orderItem.groupBy.mockResolvedValue([
+      { offerId: 'o1', _sum: { subtotal: 11700, quantity: 6 } },
+    ]);
+    m.order.aggregate.mockResolvedValue({
+      _count: { _all: 7 },
+      _sum: {
+        subtotal: 18620,
+        discountAmount: 0,
+        fees: 0,
+        commissionAmount: 0,
+        taxAmount: 0,
+        totalAmount: 18620,
+      },
+    });
+    m.$queryRaw.mockResolvedValueOnce([
+      { day: new Date('2026-12-01T00:00:00Z'), orders: 6n, tickets: 6n, revenue: 11700 },
+    ]);
+    const svc = new PromoterPortalService(m as never, audit as never);
+    const r = await svc.summary({ sub: 'u1', role: 'PROMOTER', organizationId: 'org1' }, 'ev1');
+    const zonas = r.zones.reduce((n, z) => n + z.revenue, 0);
+    const dias = r.daily.reduce((n, d) => n + d.revenue, 0);
+    expect(r.totals.ticketRevenue).toBe(11700);
+    expect(zonas).toBe(11700);
+    expect(dias).toBe(11700);
+  });
+
   it('el admin de la boletera ve además el margen', async () => {
     const svc = new PromoterPortalService(prismaMock(null) as never, audit as never);
     const r = await svc.summary({ sub: 'a1', role: 'ADMIN', organizationId: 'org1' }, 'ev1');

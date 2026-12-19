@@ -64,6 +64,18 @@ const RESERVED_SUBDOMAINS = new Set([
 /** Ventana por omisión de la búsqueda por nombre (no tiene índice). */
 const VENTANA_NOMBRE_MS = 90 * 24 * 60 * 60 * 1000;
 
+/** Vocales con acento, diéresis y eñe, y su letra sin marca (misma longitud, para `translate`). */
+const ACCENTED = 'áàâäãéèêëíìîïóòôöõúùûüñç';
+const UNACCENTED = 'aaaaaeeeeiiiiooooouuuunc';
+
+/** «García Núñez» → «garcia nunez». */
+export function foldAccents(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
 /** Filtros del buscador de órdenes del panel de soporte. */
 export interface AdminOrderListParams {
   /** Folio (`publicId`), id interno, correo del comprador o nombre. */
@@ -512,11 +524,21 @@ export class AdminService {
         }
         // El nombre no tiene índice: sin `?from=` se acota a 90 días, y la
         // ventana vive DENTRO de esta rama para que no recorte la búsqueda por folio.
+        // 19-12-2026: sin distinguir acentos («Garcia» encuentra «García»). Prisma no
+        // tiene `unaccent`; se buscan los ids con `translate` en SQL y se filtran aquí.
+        const since = createdAt.gte ?? new Date(Date.now() - VENTANA_NOMBRE_MS);
+        const until = createdAt.lte ?? new Date('9999-12-31T00:00:00Z');
+        const plain = `%${foldAccents(term).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+        const nameHits = await this.prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM "Order"
+          WHERE "organizationId" = ${orgId}
+            AND "createdAt" >= ${since} AND "createdAt" <= ${until}
+            AND translate(lower("buyerName"), ${ACCENTED}, ${UNACCENTED}) LIKE ${plain}
+          LIMIT 1000`;
         const porNombre: Prisma.OrderWhereInput = {
-          buyerName: { contains: term, mode: 'insensitive' },
+          id: { in: nameHits.map((r) => r.id) },
         };
         if (!createdAt.gte) {
-          porNombre.createdAt = { gte: new Date(Date.now() - VENTANA_NOMBRE_MS) };
           warnings.push(
             'La búsqueda por nombre no tiene índice: se limitó a los últimos 90 días. ' +
               'Usa ?from= para ampliar el periodo, o busca por folio/correo para una consulta exacta.'

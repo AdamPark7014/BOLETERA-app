@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 18:30 (México) · claude-code · limitador por comprador y cuentas del panel (sin desplegar)
+
+- **`4ef67f89`:** la tienda (SSR) reenvía la IP real (`x-bt-client-ip` + `x-bt-ssr-key`) y el limitador del API cuenta por
+  comprador (`common/client-ip.ts`, `getTracker`). Variable nueva `SSR_FORWARD_SECRET`, ya agregada a
+  `C:\dev\secrets\boletera\servidor\.env` y pasada al contenedor web en el compose. Sin ella, todo queda como antes.
+- **Siguiente commit:** el Resumen del promotor/admin suma las partidas (igual que Zonas y Días; Días ya no corta a 60 días
+  ni pierde órdenes sin `completedAt`); la orden ya no guarda IVA en 0 con el total completo (tope de cotización entero
+  o cálculo entero) y el detalle de orden del panel muestra «IVA» aunque la orden vieja lo traiga en 0; la búsqueda de
+  órdenes por nombre no distingue acentos (`translate` en SQL). Cotización de taquilla: cotiza y cobra con canal
+  TAQUILLA por la misma calculadora (desde `54399dc`); los $502.20 eran de la dist vieja.
+- 979 pruebas en verde. Falta el sí de Adam para desplegar.
+
 ## 19-12-2026, 16:30 (México) · claude-code · capataz en los 11 tamaños: tienda y panel (rondas 2 a 5)
 
 - **Pedido de Adam:** «Se ve mejor, pero no me convence… autocalifícate como si esto fuera un 2 de 10»; el coordinador:

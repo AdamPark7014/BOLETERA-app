@@ -173,14 +173,13 @@ export class PromoterPortalService {
         this.prisma.$queryRaw<
           Array<{ day: Date; orders: bigint; tickets: bigint; revenue: unknown }>
         >`
-          SELECT date_trunc('day', o."completedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${TZ}) AS day,
+          SELECT date_trunc('day', COALESCE(o."completedAt", o."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${TZ}) AS day,
                  COUNT(DISTINCT o.id) AS orders,
                  COALESCE(SUM(i.quantity), 0) AS tickets,
                  COALESCE(SUM(i.subtotal), 0) AS revenue
           FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id
-          WHERE o."eventId" = ${eventId} AND o.status = 'COMPLETED' AND o."completedAt" IS NOT NULL
+          WHERE o."eventId" = ${eventId} AND o.status = 'COMPLETED'
             AND o.channel <> 'COURTESY'
-            AND o."completedAt" > now() - interval '60 days'
           GROUP BY 1 ORDER BY 1`,
         this.prisma.ticket.count({ where: { eventId, checkedInAt: { not: null } } }),
         this.prisma.ticket.count({
@@ -231,9 +230,12 @@ export class PromoterPortalService {
     const capacity = zones.reduce((n, z) => n + z.capacity, 0);
     const sold = zones.reduce((n, z) => n + z.sold, 0);
     const held = zones.reduce((n, z) => n + z.held, 0);
-    const ticketRevenue = money(
-      Number(orderAgg._sum.subtotal ?? 0) - Number(orderAgg._sum.discountAmount ?? 0)
-    );
+    // 19-12-2026: el Resumen sumaba `order.subtotal` ($18,620 en Concierto Demo) y Días y Zonas
+    // sumaban las partidas ($11,700): órdenes viejas guardaron cargos dentro del subtotal. Ahora
+    // las tres vistas salen de las mismas partidas, y Días incluye todas las fechas (antes solo
+    // 60 días y solo órdenes con `completedAt`).
+    const itemsRevenue = itemGroups.reduce((n, g) => n + Number(g._sum.subtotal ?? 0), 0);
+    const ticketRevenue = money(itemsRevenue - Number(orderAgg._sum.discountAmount ?? 0));
 
     const result = {
       event: {

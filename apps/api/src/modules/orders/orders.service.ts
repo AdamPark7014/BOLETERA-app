@@ -391,11 +391,18 @@ export class OrdersService {
       let lineTaxes = Number(pricingResult.taxes);
       let lineTotal = Number(pricingResult.total);
       const lineDiscount = Number(pricingResult.discount);
-      if (allQuoted && quotedParts.ok) {
-        lineTotal = Math.min(lineTotal, roundMoney(quotedParts.total));
-        lineSubtotal = Math.min(lineSubtotal, roundMoney(quotedParts.subtotal));
-        lineFees = Math.min(lineFees, roundMoney(quotedParts.fees));
-        lineTaxes = Math.min(lineTaxes, roundMoney(quotedParts.taxes));
+      // 19-12-2026: el tope se aplicaba concepto por concepto (mínimo de cada uno). Con una
+      // cotización vieja sin IVA desglosado, la orden guardaba IVA 0 pero el total sí lo traía
+      // (corporativa: $1,920,000 + $192,000 = $2,419,200, sin la línea de $307,200). Ahora se
+      // toma la cotización completa o el cálculo completo, y el IVA cierra la cuenta del total.
+      if (allQuoted && quotedParts.ok && roundMoney(quotedParts.total) < lineTotal - 0.009) {
+        lineTotal = roundMoney(quotedParts.total);
+        lineSubtotal = roundMoney(quotedParts.subtotal);
+        lineFees = roundMoney(quotedParts.fees);
+        lineTaxes = roundMoney(quotedParts.taxes);
+        // Sin descuento, total = boletos + cargos + IVA: lo que falte es IVA no desglosado.
+        const gap = roundMoney(lineTotal - (lineSubtotal + lineFees + lineTaxes));
+        if (lineDiscount === 0 && gap > 0.009) lineTaxes = roundMoney(lineTaxes + gap);
       }
       const qty = group.holds.length;
       // La línea ya respeta el tope cotizado; el tipo solo descuenta sobre ella.

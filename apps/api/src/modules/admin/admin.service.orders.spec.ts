@@ -7,8 +7,9 @@ import { AdminService } from './admin.service';
  */
 describe('AdminService.listOrders: filtros de la app', () => {
   const findMany = jest.fn();
+  const queryRaw = jest.fn();
   const servicio = new AdminService(
-    { order: { findMany } } as never,
+    { order: { findMany }, $queryRaw: queryRaw } as never,
     {} as never,
     {} as never,
     {} as never
@@ -17,6 +18,8 @@ describe('AdminService.listOrders: filtros de la app', () => {
   beforeEach(() => {
     findMany.mockReset();
     findMany.mockResolvedValue([]);
+    queryRaw.mockReset();
+    queryRaw.mockResolvedValue([{ id: 'o-nombre' }]);
   });
 
   const whereUsado = () => (findMany.mock.calls[0]![0] as { where: Record<string, unknown> }).where;
@@ -65,13 +68,17 @@ describe('AdminService.listOrders: filtros de la app', () => {
 
   describe('búsqueda de texto', () => {
     const ors = () => whereUsado().OR as Array<Record<string, unknown>>;
-    const clausulaNombre = () => ors().find((c) => 'buyerName' in c) as Record<string, unknown>;
+    const clausulaNombre = () =>
+      ors().find((c) => 'id' in c && typeof c.id === 'object' && c.id !== null && 'in' in c.id) as
+        | Record<string, unknown>
+        | undefined;
+    /** Valores que recibió la consulta SQL del nombre (orgId, desde, hasta, patrón). */
+    const sqlNombre = () => queryRaw.mock.calls[0]!.slice(1) as unknown[];
 
     it('B1: una sola palabra de 4+ letras ("demo") busca en el nombre ADEMÁS del folio', async () => {
       const r = await servicio.listOrders('org1', { search: 'demo' });
-      expect(clausulaNombre()).toMatchObject({
-        buyerName: { contains: 'demo', mode: 'insensitive' },
-      });
+      expect(clausulaNombre()).toEqual({ id: { in: ['o-nombre'] } });
+      expect(sqlNombre()).toContain('%demo%');
       // Y el folio sigue funcionando.
       expect(ors()).toContainEqual({ publicId: { equals: 'DEMO' } });
       expect(ors()).toContainEqual({ publicId: { startsWith: 'DEMO' } });
@@ -89,9 +96,8 @@ describe('AdminService.listOrders: filtros de la app', () => {
     it('dos palabras ("Comprador Demo") buscan solo por nombre', async () => {
       await servicio.listOrders('org1', { search: 'Comprador Demo' });
       expect(ors()).toHaveLength(1);
-      expect(clausulaNombre()).toMatchObject({
-        buyerName: { contains: 'Comprador Demo', mode: 'insensitive' },
-      });
+      expect(clausulaNombre()).toBeDefined();
+      expect(sqlNombre()).toContain('%comprador demo%');
     });
 
     it('un folio completo sigue encontrándose por igualdad', async () => {
@@ -116,7 +122,7 @@ describe('AdminService.listOrders: filtros de la app', () => {
 
     it('la ventana de 90 días vive solo en la rama del nombre (no recorta el folio)', async () => {
       const r = await servicio.listOrders('org1', { search: 'demo' });
-      const ventana = (clausulaNombre().createdAt as { gte: Date }).gte;
+      const ventana = sqlNombre()[1] as Date;
       const dias = (Date.now() - ventana.getTime()) / 86_400_000;
       expect(dias).toBeGreaterThan(89.9);
       expect(dias).toBeLessThan(90.1);
@@ -129,11 +135,20 @@ describe('AdminService.listOrders: filtros de la app', () => {
         search: 'demo',
         from: '2026-01-01T00:00:00.000Z',
       });
-      expect(clausulaNombre().createdAt).toBeUndefined();
+      expect((sqlNombre()[1] as Date).toISOString()).toBe('2026-01-01T00:00:00.000Z');
       expect((whereUsado().createdAt as { gte: Date }).gte.toISOString()).toBe(
         '2026-01-01T00:00:00.000Z'
       );
       expect(r.warnings).toHaveLength(0);
+    });
+
+    it('sin distinguir acentos: «García» y «Garcia» buscan lo mismo', async () => {
+      await servicio.listOrders('org1', { search: 'García' });
+      expect(sqlNombre()).toContain('%garcia%');
+      queryRaw.mockClear();
+      findMany.mockClear();
+      await servicio.listOrders('org1', { search: 'garcia' });
+      expect(sqlNombre()).toContain('%garcia%');
     });
 
     it('texto vacío o de espacios no agrega condiciones', async () => {

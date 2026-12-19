@@ -359,15 +359,21 @@ function OrderView({
       '—'
     : null;
 
+  // Órdenes guardadas antes del 19-12-2026 podían traer el IVA dentro del total con
+  // `taxAmount` en 0: se muestra lo que cierra la cuenta para que la suma cuadre.
+  const taxStored = toNumber(order.taxAmount);
+  const taxGap =
+    toNumber(order.totalAmount) -
+    (toNumber(order.subtotal) + toNumber(order.fees) - toNumber(order.discountAmount) + taxStored);
+  const taxShown = taxStored + (taxGap > 0.009 ? taxGap : 0);
+
   const moneyLines = [
     { label: 'Subtotal', amount: toNumber(order.subtotal) },
     { label: 'Cargos por servicio', amount: toNumber(order.fees) },
     ...(toNumber(order.discountAmount) > 0
       ? [{ label: 'Descuento', amount: -toNumber(order.discountAmount) }]
       : []),
-    ...(toNumber(order.taxAmount) > 0
-      ? [{ label: 'Impuestos', amount: toNumber(order.taxAmount) }]
-      : []),
+    ...(taxShown > 0.009 ? [{ label: 'IVA', amount: taxShown }] : []),
   ];
 
   return (
