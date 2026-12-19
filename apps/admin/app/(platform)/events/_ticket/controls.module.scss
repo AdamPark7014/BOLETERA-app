@@ -379,3 +379,16 @@
   border-color: var(--bt-pro-control-line);
   border-radius: 10px;
 }
+
+/* Dentro de una tabla el selector es una celda editable, no un campo de formulario: relleno
+   suave y sin marco hasta pasar el cursor (Linear/Stripe). Trece marcos seguidos hacían ruido. */
+:global(table) .trigger {
+  max-width: 260px;
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+:global(table) .trigger:hover {
+  border-color: var(--bt-pro-control-line);
+  background: rgba(255, 255, 255, 0.08);
+}
