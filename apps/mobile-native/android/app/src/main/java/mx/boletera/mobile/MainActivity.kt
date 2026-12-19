@@ -9,6 +9,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import mx.boletera.mobile.ui.comun.Apariencia
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.ventana
+import mx.boletera.mobile.ui.comun.DosPaneles
 import mx.boletera.mobile.ui.comun.AvisoBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import androidx.compose.material.icons.Icons
@@ -20,6 +24,9 @@ import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.cifrasComprador
 import mx.boletera.mobile.ui.comprador.ventasActivas
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -60,6 +67,7 @@ import mx.boletera.mobile.ui.comprador.RespuestaInteligente
 import mx.boletera.mobile.ui.comprador.VisualEvento
 import mx.boletera.mobile.ui.comprador.aCard
 import mx.boletera.mobile.ui.comprador.busquedaInteligente
+import mx.boletera.mobile.ui.comprador.diaYHora
 import mx.boletera.mobile.ui.comprador.eventoYaPaso
 import mx.boletera.mobile.ui.comprador.itemsBarra
 import mx.boletera.mobile.ui.comprador.boletosProximos
@@ -321,76 +329,80 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             }
             composable(Tab.Boletos.route) {
                 LaunchedEffect(Unit) { vm.cargarCartera() }
-                WalletScreen(
-                    estado = cartera,
-                    visual = visual,
-                    ahora = ahora,
-                    onAgregarOrden = vm::agregarOrden,
-                    onAbrirBoleto = { _, t -> nav.navigate("boleto/${Uri.encode(t.id)}") },
-                    onRefrescar = vm::cargarCartera,
-                    onOlvidar = vm::olvidar,
-                    onReenviar = vm::reenviar,
-                    onVerCartelera = { irATab(Tab.Inicio.route) },
-                )
+                // Tableta acostada: la lista de eventos a la izquierda y el boleto elegido a la derecha, sin salir de la
+                // pantalla (COMP-A4-06). En teléfono y tableta vertical, el boleto abre a pantalla completa como siempre.
+                val dosPaneles = ventana().dosPaneles
+                var elegido by rememberSaveable { mutableStateOf<String?>(null) }
+                val cartelera: @Composable () -> Unit = {
+                    WalletScreen(
+                        estado = cartera,
+                        visual = visual,
+                        ahora = ahora,
+                        onAgregarOrden = vm::agregarOrden,
+                        onAbrirBoleto = { _, t ->
+                            if (dosPaneles) elegido = t.id else nav.navigate("boleto/${Uri.encode(t.id)}")
+                        },
+                        onRefrescar = vm::cargarCartera,
+                        onOlvidar = vm::olvidar,
+                        onReenviar = vm::reenviar,
+                        onVerCartelera = { irATab(Tab.Inicio.route) },
+                    )
+                }
+                if (dosPaneles) {
+                    DosPaneles(
+                        anchoMaestro = 440.dp,
+                        maestro = cartelera,
+                        detalle = {
+                            val id = elegido
+                            if (id == null) {
+                                Box(Modifier.fillMaxSize().background(Marca.Fondo), contentAlignment = Alignment.Center) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(Esp.S),
+                                        modifier = Modifier.padding(Esp.XL),
+                                    ) {
+                                        Text("Elige un boleto", style = Tipo.Subtitulo, color = Marca.Tinta)
+                                        Text(
+                                            "Toca uno de la lista para ver su código QR y poder entrar al evento.",
+                                            style = Tipo.Cuerpo,
+                                            color = Marca.TintaSuave,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        )
+                                    }
+                                }
+                            } else {
+                                DetalleDeBoleto(
+                                    ticketId = id,
+                                    vm = vm,
+                                    cartera = cartera,
+                                    visual = visual,
+                                    onVolver = { elegido = null; vm.cargarCartera() },
+                                    onNoEncontrado = { elegido = null },
+                                    onVender = { nav.navigate("reventa?ticket=${Uri.encode(it)}") },
+                                )
+                            }
+                        },
+                    )
+                } else {
+                    cartelera()
+                }
             }
             composable(
                 "boleto/{ticketId}",
                 arguments = listOf(navArgument("ticketId") { type = NavType.StringType }),
             ) { entry ->
                 val ticketId = entry.arguments?.getString("ticketId").orEmpty()
-                val ticketUi by vm.ticketUi.collectAsState()
-                var transfer by remember { mutableStateOf<WalletTicket?>(null) }
-                val hallado = remember(cartera.carteras, ticketId) {
-                    cartera.carteras.firstNotNullOfOrNull { w ->
-                        w.tickets.firstOrNull { it.id == ticketId }?.let { w to it }
-                    }
-                }
-                DisposableEffect(Unit) { onDispose { vm.limpiarTicketUi() } }
-                if (hallado == null) {
-                    // La cartera aún carga, o el boleto ya no está en ella (transferido, quitado).
-                    if (cartera.cargando) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = Marca.Dorado)
-                        }
-                    } else {
-                        LaunchedEffect(Unit) { nav.popBackStack() }
-                    }
-                } else {
-                    val (wallet, boleto) = hallado
-                    // Los boletos de la misma compra se pasan con el dedo (pager): el de la ruta es solo el primero que se ve.
-                    val hermanos = remember(wallet, boleto.id) { wallet.tickets.filter { it.esUtilizable || it.id == boleto.id } }
-                    val i = hermanos.indexOfFirst { it.id == boleto.id }.coerceAtLeast(0)
-                    TicketScreen(
-                        evento = wallet.event,
-                        boletos = hermanos,
-                        indiceInicial = i,
-                        sincronizada = cartera.sincronizada,
-                        titularFallback = boleto.holderName ?: vm.session.userName(),
-                        visual = visual(wallet.event.id),
-                        pdfBusy = ticketUi.pdfBusy,
-                        resendBusy = ticketUi.resendBusy,
-                        aviso = ticketUi.aviso,
-                        error = ticketUi.error,
-                        onVolver = {
-                            nav.popBackStack()
-                            vm.cargarCartera()
-                        },
-                        onTransferir = { transfer = it },
-                        onVender = { nav.navigate("reventa?ticket=${Uri.encode(it.id)}") },
-                        onDescargarPdf = { vm.descargarPdf(wallet, it) },
-                        onReenviar = { vm.reenviarDesdeBoleto(wallet) },
-                    )
-                }
-                TransferDialog(
-                    open = transfer != null,
-                    ticketLabel = transfer?.ubicacion.orEmpty(),
-                    busy = cartera.cargando,
-                    error = cartera.error,
-                    onDismiss = { transfer = null },
-                    onConfirm = { email, msg ->
-                        val t = transfer ?: return@TransferDialog
-                        vm.transferir(t.id, email, msg) { transfer = null }
+                DetalleDeBoleto(
+                    ticketId = ticketId,
+                    vm = vm,
+                    cartera = cartera,
+                    visual = visual,
+                    onVolver = {
+                        nav.popBackStack()
+                        vm.cargarCartera()
                     },
+                    onNoEncontrado = { nav.popBackStack() },
+                    onVender = { nav.navigate("reventa?ticket=${Uri.encode(it)}") },
                 )
             }
             composable(
@@ -500,6 +512,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val chk by vm.checkout.collectAsState()
                 CheckoutScreen(
                     eventTitle = chk.eventTitle,
+                    eventDetail = chk.eventDetail,
                     seatSummary = chk.seatSummary,
                     estimatedTotal = chk.estimatedTotal,
                     expiresAt = chk.expiresAt,
@@ -731,6 +744,73 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     }
 }
 
+/**
+ * El boleto con su QR: el mismo en pantalla completa (teléfono) que en el panel derecho de la tableta acostada. Los boletos
+ * de la misma compra se pasan con el dedo; transferir y vender salen de aquí.
+ */
+@Composable
+private fun DetalleDeBoleto(
+    ticketId: String,
+    vm: AppViewModel,
+    cartera: EstadoCartera,
+    visual: (String) -> VisualEvento,
+    onVolver: () -> Unit,
+    onNoEncontrado: () -> Unit,
+    onVender: (String) -> Unit,
+) {
+    val ticketUi by vm.ticketUi.collectAsState()
+    var transfer by remember { mutableStateOf<WalletTicket?>(null) }
+    val hallado = remember(cartera.carteras, ticketId) {
+        cartera.carteras.firstNotNullOfOrNull { w ->
+            w.tickets.firstOrNull { it.id == ticketId }?.let { w to it }
+        }
+    }
+    DisposableEffect(Unit) { onDispose { vm.limpiarTicketUi() } }
+    if (hallado == null) {
+        // La cartera aún carga, o el boleto ya no está en ella (transferido, quitado).
+        if (cartera.cargando) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Marca.Dorado)
+            }
+        } else {
+            LaunchedEffect(Unit) { onNoEncontrado() }
+        }
+    } else {
+        val (wallet, boleto) = hallado
+        // Los boletos de la misma compra se pasan con el dedo (pager): el de la ruta es solo el primero que se ve.
+        val hermanos = remember(wallet, boleto.id) { wallet.tickets.filter { it.esUtilizable || it.id == boleto.id } }
+        val i = hermanos.indexOfFirst { it.id == boleto.id }.coerceAtLeast(0)
+        TicketScreen(
+            evento = wallet.event,
+            boletos = hermanos,
+            indiceInicial = i,
+            sincronizada = cartera.sincronizada,
+            titularFallback = boleto.holderName ?: vm.session.userName(),
+            visual = visual(wallet.event.id),
+            pdfBusy = ticketUi.pdfBusy,
+            resendBusy = ticketUi.resendBusy,
+            aviso = ticketUi.aviso,
+            error = ticketUi.error,
+            onVolver = onVolver,
+            onTransferir = { transfer = it },
+            onVender = { onVender(it.id) },
+            onDescargarPdf = { vm.descargarPdf(wallet, it) },
+            onReenviar = { vm.reenviarDesdeBoleto(wallet) },
+        )
+    }
+    TransferDialog(
+        open = transfer != null,
+        ticketLabel = transfer?.ubicacion.orEmpty(),
+        busy = cartera.cargando,
+        error = cartera.error,
+        onDismiss = { transfer = null },
+        onConfirm = { email, msg ->
+            val t = transfer ?: return@TransferDialog
+            vm.transferir(t.id, email, msg) { transfer = null }
+        },
+    )
+}
+
 private fun deepLinkEspera(uri: Uri?): String? {
     if (uri == null) return null
     val path = uri.path.orEmpty()
@@ -773,6 +853,8 @@ data class DetailState(
 data class CheckoutState(
     val eventId: String = "",
     val eventTitle: String = "",
+    /** «Sáb 20 dic · 8:30 p. m. · Arena CDMX» para el resumen del pago. */
+    val eventDetail: String = "",
     val offerId: String? = null,
     val holdIds: List<String> = emptyList(),
     val seatSummary: String = "",
@@ -1498,6 +1580,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 _checkout.value = CheckoutState(
                     eventId = event.id,
                     eventTitle = event.title,
+                    eventDetail = listOf(diaYHora(event.startsAt), event.venueName.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
                     offerId = offer.id,
                     holdIds = hold.holdIds,
                     seatSummary = hold.resumen(),

@@ -316,10 +316,13 @@ fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
             val recinto = lugarDeTarjeta(e)
             // «desde $983» lleva espacio duro: si no cabe en el renglón baja entero, nunca se parte ni se pierde.
             val precioTxt = if (e.agotado) "Agotado" else e.precioDesde?.let { "desde ${precio(it)}" }
+            // Con letra grande el lugar y el precio van en renglones propios: ya no queda un «·» colgando al final de
+            // «Arena CDMX ·» (COMP-A4-12).
+            val separar = grande
             Text(
                 buildAnnotatedString {
                     if (recinto != null) append(recinto)
-                    if (recinto != null && precioTxt != null) append(" · ")
+                    if (recinto != null && precioTxt != null) append(if (separar) "\n" else " · ")
                     if (precioTxt != null) {
                         withStyle(SpanStyle(color = if (e.agotado) Marca.Aviso else Marca.DoradoSuave, fontWeight = FontWeight.SemiBold)) {
                             append(precioTxt)

@@ -62,6 +62,7 @@ import mx.boletera.mobile.ui.comprador.etiquetaBoleto
 import mx.boletera.mobile.ui.comprador.recintoCorto
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.negrita
 import mx.boletera.mobile.ui.comun.seminegrita
@@ -265,7 +266,9 @@ private fun PaginaRetrato(
 ) {
     // Con letra grande las partes de texto crecen y el QR cede: nunca baja de 160 dp (se lee en la puerta).
     val escala = maxOf(1f, LocalDensity.current.fontScale)
-    val qrPrimero = enPagina != null && boleto.esUtilizable
+    // El boleto es UNO solo con el mismo orden con cualquier letra: evento → zona → QR (COMP-A4-08). Con letra grande el QR
+    // queda más abajo y la página se desplaza, pero ya no se desarma en dos tarjetas distintas al vertical.
+    val qrPrimero = false
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val reservado = (RESERVADO_RETRATO * escala).dp
         val lado = if (qrPrimero) {
@@ -612,7 +615,8 @@ private fun Accion(
     ) {
         Icon(icono, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
-        Text(texto, style = Tipo.Secundario.seminegrita(), color = Marca.Tinta, textAlign = TextAlign.Center)
+        // Una sola palabra que nunca se parte a media palabra («Transferi / r», COMP-A4-08): si no cabe, se encoge.
+        TextoQueSeEncoge(texto, style = Tipo.Secundario.seminegrita(), color = Marca.Tinta, modifier = Modifier.weight(1f, fill = false))
     }
 }
 

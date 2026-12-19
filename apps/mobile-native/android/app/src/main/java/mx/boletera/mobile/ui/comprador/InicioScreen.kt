@@ -269,7 +269,7 @@ private fun Cabecera(
     onCiudad: () -> Unit,
     onPerfil: () -> Unit,
     iniciales: String,
-) {
+) = ConLetraAcotada {
     Row(
         // El avatar mide 48 dp con el círculo de 44 dp al centro: el círculo cae justo en el margen del buscador.
         Modifier.fillMaxWidth().padding(start = Adaptable.Margen, end = Adaptable.Margen - 2.dp, top = Esp.S + Esp.Mini),
@@ -316,7 +316,7 @@ private fun Cabecera(
 }
 
 @Composable
-private fun BarraBusqueda(onBuscar: () -> Unit, onMicrofono: () -> Unit) {
+private fun BarraBusqueda(onBuscar: () -> Unit, onMicrofono: () -> Unit) = ConLetraAcotada {
     Row(
         Modifier
             .padding(horizontal = Adaptable.Margen, vertical = Esp.S)
@@ -335,7 +335,7 @@ private fun BarraBusqueda(onBuscar: () -> Unit, onMicrofono: () -> Unit) {
             "Artista, evento o ciudad",
             color = Marca.TintaSuave,
             style = Tipo.Cuerpo,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -502,7 +502,8 @@ private fun PaginaHero(evento: EventoCard, ahora: Long, compacto: Boolean, onCli
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(diaLargo(evento.inicio).takeIf { it.isNotEmpty() }, lugarDeTarjeta(evento)).joinToString(" · "),
+                // Con letra grande, un dato por renglón: sin «·» colgando al final (COMP-A4-12).
+                listOfNotNull(diaLargo(evento.inicio).takeIf { it.isNotEmpty() }, lugarDeTarjeta(evento)).joinToString(if (grande) "\n" else " · "),
                 color = Color(0xFFE6DFD2),
                 style = Tipo.Secundario.tnum(),
                 maxLines = if (grande) 3 else 2,

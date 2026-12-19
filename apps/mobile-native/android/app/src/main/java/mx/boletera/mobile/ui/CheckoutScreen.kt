@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,6 +86,8 @@ fun CheckoutScreen(
     errorCotizacion: String? = null,
     onElegirTipo: (typeId: String, cantidad: Int) -> Unit = { _, _ -> },
     onRecotizar: () -> Unit = {},
+    /** «Sáb 20 dic · 8:30 p. m. · Arena CDMX»: fecha y recinto bajo el nombre del evento (COMP-A4-13). */
+    eventDetail: String = "",
 ) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(defaultName) }
@@ -121,18 +124,14 @@ fun CheckoutScreen(
     }
 
     val grande = letraGrande()
-    Box(Modifier.fillMaxSize().background(Marca.Fondo)) {
-    // En tableta el formulario se centra con tope de 640 dp: un campo de 1000 dp no se lee.
-    ContenidoCentrado(maximo = Adaptable.AnchoForma) {
-    Column(Modifier.fillMaxSize().imePadding()) {
-    BarraTitulo("Pago", subtitulo = eventTitle, onVolver = onVolver)
-    Column(
-        Modifier
-            .weight(1f)
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
-    ) {
+    val configuracion = LocalConfiguration.current
+    // Teléfono acostado y tableta horizontal: resumen y botón de pagar a la izquierda, formulario a la derecha (COMP-A4-07).
+    val dosColumnas = Adaptable.dosPaneles(configuracion.screenWidthDp.toFloat(), configuracion.screenHeightDp.toFloat())
+    val resumen: @Composable () -> Unit = {
+        if (eventDetail.isNotBlank()) {
+            Text(eventDetail, color = Marca.Tinta, style = Tipo.Cuerpo)
+            Spacer(Modifier.height(Esp.Mini))
+        }
         Text(seatSummary, color = Marca.Tinta, style = Tipo.Secundario)
         Spacer(Modifier.height(Esp.S))
         val temporizador: @Composable () -> Unit = {
@@ -281,6 +280,8 @@ fun CheckoutScreen(
             }
         }
 
+    }
+    val formulario: @Composable () -> Unit = {
         Spacer(Modifier.height(Esp.M))
         // Campos de la base común (Archivo, 56 dp, borde de la piel); cada uno con su teclado.
         CampoBT(valor = name, onCambio = { name = it }, etiqueta = "Nombre", teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
@@ -290,7 +291,7 @@ fun CheckoutScreen(
         CampoBT(valor = phone, onCambio = { phone = it }, etiqueta = "Teléfono (opcional)", teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done))
 
         Spacer(Modifier.height(Esp.M))
-        Text("Método", style = Tipo.Cuerpo.seminegrita(), color = Marca.Tinta)
+        Text("Método", style = Tipo.Subtitulo, color = Marca.Tinta)
         Spacer(Modifier.height(Esp.S))
         methods.forEach { m ->
             val label = when (m) {
@@ -398,6 +399,7 @@ fun CheckoutScreen(
         Spacer(Modifier.height(Esp.M))
     }
     // El botón de pagar va en un pie fijo con su margen: ya no queda pegado al borde ni bajo el pliegue (capataz r3, B-05).
+    val pie: @Composable () -> Unit = {
     Column(Modifier.fillMaxWidth().background(MedidasComprador.FondoBarra)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(MedidasComprador.BordeBarra))
         Box(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S + Esp.Mini)) {
@@ -428,7 +430,29 @@ fun CheckoutScreen(
         }
     }
     }
-    }
+    Box(Modifier.fillMaxSize().background(Marca.Fondo)) {
+        // En tableta el formulario se centra con tope: un campo de 1000 dp no se lee; acostado va en dos columnas.
+        ContenidoCentrado(maximo = if (dosColumnas) Adaptable.AnchoForma * 2 else Adaptable.AnchoForma) {
+            Column(Modifier.fillMaxSize().imePadding()) {
+                BarraTitulo("Pago", subtitulo = eventTitle, onVolver = onVolver)
+                val relleno = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini)
+                if (dosColumnas) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).then(relleno)) { resumen() }
+                            pie()
+                        }
+                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).then(relleno)) { formulario() }
+                    }
+                } else {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).then(relleno)) {
+                        resumen()
+                        formulario()
+                    }
+                    pie()
+                }
+            }
+        }
     }
 }
 
