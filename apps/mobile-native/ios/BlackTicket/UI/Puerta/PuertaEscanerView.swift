@@ -99,7 +99,11 @@ struct PuertaEscanerView: View {
             case .negado:
                 SinPermisoCamaraPuertaView(modelo: modelo, irABuscar: irABuscar)
             case .permitido:
+                // PU8: el visor no se reacomoda con el teclado. Los dos atoros de la corrida 1187203 (iPhone vertical y
+                // horizontal) empezaron en un evento del teclado sobre esta pantalla (campo de demostración); el único campo
+                // de Escanear es ese (solo DEBUG), así que en producción esto no cambia nada. El campo sigue tomando foco.
                 pantallaCamara
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
             }
         }
     }
