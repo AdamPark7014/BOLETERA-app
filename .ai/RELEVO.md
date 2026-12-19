@@ -1,5 +1,7 @@
 # RELEVO
 
+> 19-12 11:55 · claude-code · app Android ronda 6 del capataz en main sin desplegar: regla común de ventana (tableta = letra +15 %, dos paneles solo acostada), Entrar/Crear cuenta y Pago en dos columnas acostado, Boletos maestro-detalle en tableta, admin con pestañas reales, taquilla a letra 2.0, mapa y En vivo de la puerta con una sola base de cifras (paridad iOS); 695 pruebas verdes y `assembleDebug` ✓; sin captura ni emulador; abiertos y lo de API/Adam en `BITACORA.md`.
+
 > 19-12 11:15 · claude-code · app Android ronda 5 del capataz en main sin desplegar: taquilla (total confirmado por el servidor, quiosco, dos paneles), mapa, comprador (estados honestos), puerta (veredictos con matriz de pruebas, motivo junto al botón, demo solo en debug), promotor y admin; 653 pruebas verdes y `assembleDebug` ✓; lo de API y decisiones de Adam está en `BITACORA.md`.
 
 > 19-12 04:55 · claude-code · app iOS ronda 6 del capataz en main sin desplegar: TQ5-01 (total de tarjeta/mixto confirmado por el servidor), TQ3-12 (taquilla iPad como mostrador), mapa (letreros, precio con centavos, ocupado/apartado, «Elegir asientos» en iPad vertical corregido en 2845c6e) y el resto de la ronda 5; compilar ✓ en CI (1825 pruebas) y capturas en `2026-12-19-r6-ios` con INDICE; abiertos: contraseña sin puntos en la captura, mapa en iPhone horizontal/letra grande, Wallet y vista desde el asiento sin hacer; ver `BITACORA.md`.

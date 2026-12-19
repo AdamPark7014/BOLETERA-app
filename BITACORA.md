@@ -3,6 +3,55 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 11:55 (México) · claude-code · app Android ronda 6 del capataz (tabletas, teléfono acostado, letra 2.0)
+
+- **Encargo:** «Ronda 6» de arreglos para la app nativa Android (`apps/mobile-native/android`), meta de Adam 10/10 en todos
+  los perfiles (sin BLOQUEO, GRAVE ni MEDIO abiertos). Solo se tocó `apps/mobile-native/android/**`. Informes de partida:
+  `C:\dev\datos\capataz\boletera-app\2026-12-14-r4\REVISION-*.md`. Paridad con la ronda 7 de iOS revisada en el código
+  (iOS todavía no la había subido a `main`: sus cambios estaban sin commitear en el disco).
+- **Commits (todos en `main`):** `d723d0c` regla común de ventana + valores largos con «…» · `04681fe` Entrar/Crear cuenta ·
+  `8928832` comprador · `96874b8` admin · `5114a5b` promotor · `381d466` taquilla · `ca3bd81` mapa (letra de fila y pastilla
+  del escenario) · `f766572` puerta (En vivo con una sola base de cifras) · `d8213b8` mapa (aviso «Acerca el mapa» y tarjeta única).
+- **La regla común (`ui/comun/Ventana.kt`, la pedía Adam: «tabletas que no sean un teléfono estirado»):** tableta = lado menor
+  de 600 dp o más; en tableta la letra crece 15 % (tope 1.3; quien ya subió la letra la conserva) **sin tocar la densidad**,
+  para que todas las decisiones por dp sigan midiendo la pantalla real; dos paneles solo en tableta acostada de 840 dp o más;
+  el teléfono acostado (844 × 390) NO es tableta. Se aplica en `Temas.kt` a los cinco perfiles; la taquilla perdió su
+  `ConLetraDeTableta` propio. Con `VentanaTest`.
+- **Cerrados en código (falta verlos en capturas):** AUTH-A4-03/04/05 (Entrar y Crear cuenta en dos columnas acostado, la barra
+  fija ya no tapa el error y el correo largo se ve con «…»), COMP-A4-06 (Boletos en tableta acostada: lista + boleto a la
+  derecha; forma de 520 dp en tableta), COMP-A4-07 (Pago en dos columnas), COMP-A4-08 («Transferir» ya no se parte),
+  COMP-A4-12 (Inicio/Buscar a letra 2.0: lugar y precio en renglones propios, cabecera y buscador a 1.3 como máximo),
+  COMP-A4-13 (fecha y sede en el resumen del pago), ADM-A4-05 (chip «Atrasado» en su renglón), ADM-A4-08 (Órdenes acostado:
+  el buscador se desplaza), ADM-A4-09 (tableta con columna de lectura de 560 dp), ADM-A4-10 (póster mientras carga), ADM-A4-14
+  (sede sin ciudad repetida), ADM-A4-16 (logo alineado con letra grande), ADM-A4-17 (esqueleto ligero), ADM-A4-18 (pestañas
+  reales del evento: solo se ve la sección elegida), PR-A4-09/11/14/15/16 (Perfil en la misma columna que Ventas, el Perfil
+  usa el componente compartido que ya se desplaza, selector de eventos en dos renglones, «Ver las N zonas» como botón y zonas
+  sin ventas en un renglón, ventas por día en el mismo sentido que las barras), TQ-A4-07/09/11/14/15/16/17/18/19/21/24
+  (taquilla a letra 2.0 sin cortes, aviso «Sin señal» bajo el título, campo Referencia siempre a la vista, Corte con importes
+  apilados, folio en monoespaciada, aire bajo el teclado de Abrir turno, «Entregar boletos de esta orden» desde el éxito),
+  MAPA-A4-14 (letra de fila pegada a su fila; pastilla «Escenario» tenue con asientos a la vista), PU-A4-16 y MAPA-A4-15
+  (letra de apoyo de tableta: los textos de 12–14 sp pasan a ≥13.8–16 sp por la regla común).
+- **Paridad con iOS ronda 7/8 (revisada, Android):** En vivo de la puerta ahora tiene UNA base (`cifrasEnVivo`): dentro =
+  entraron − salieron con lo de este teléfono sumado y dicho («Incluye N sin confirmar»); el encabezado usa la misma al
+  refrescar; «Por puerta» dice «Entraron · Salieron · Dentro» con rótulos y una fila «Este aparato · sin confirmar» (igual
+  en teléfono y tableta: es la misma pantalla). «Todo enviado» ya salía solo sin pendientes (`estadoDeSincronizacion`). El
+  aviso «Acerca el mapa para ver y elegir…» desaparece al acercar; con 2+ asientos la tarjeta los lista todos, aunque sean de
+  varias zonas. No aplica en Android: el precio no va en el plano desde la ronda 3 (el VIP lo dice la hoja y la leyenda).
+- **Verificado:** `./gradlew :app:testDebugUnitTest :app:assembleDebug` en verde, 695 pruebas, 0 fallas (nuevas:
+  `VentanaTest`, `CampoElipsisTest`, `AdminRonda6Test`, `TaquillaRonda6Test`, `CompradorRonda6Test`,
+  `PuertaCifrasEnVivoTest`, `SeleccionVariasZonasTest`). **No se corrió la captura completa ni se vieron pantallas en el
+  emulador** (no se encendió): todo lo de arriba está cerrado por código y pruebas, y el capataz debe confirmarlo a ojo.
+- **Abiertos o parciales:** AUTH-A4-07 (en tableta horizontal el título de Registro sigue en la barra), TQ-A4-10 (el panel
+  derecho vacío en apaisado se dejó), TQ-A4-20 (los objetivos ya miden 56 dp; sin cambio), ADM-A4-07 (las filas sin ventas
+  siguen con chip), ADM-A4-19 (panel derecho de tableta con el chip «Fecha»: sin verificar), COMP-A4-12 (la barra fija de
+  Buscar aún puede cortar chips a 2.0). Datos de demostración, no de la app: MAPA-A4-03/10/11, TQ-A4-25.
+- **Necesita API o decisión de Adam (sin cambios desde la ronda 5):** hora y puerta de «Ya entró» en `lookup`; importes de
+  ADM-A4-01/PR-A4-02 que no cuadran entre pantallas; folios `ORD--L_XOUV1UGKO` (ADM-A4-13, generador del API); total de la
+  taquilla solo se puede verificar con `calculate-cart`; «Referencia» de tarjeta no se guarda en el API (TQ-A4-15). Adam
+  decide: vista desde el asiento (MAPA-A4-05), selector de apariencia (COMP-A4-10), un mapa por recinto o por evento
+  (COMP-A4-05) y el conteo de la búsqueda (COMP-A4-09).
+- **No desplegado ni publicado.** Sin Wallet.
+
 ## 19-12-2026, 11:15 (México) · claude-code · app Android ronda 5 del capataz (BLOQUEO/GRAVE/MEDIO de la ronda 4)
 
 - **Encargo:** «Ronda 5 de arreglos del capataz» para la app nativa Android (`apps/mobile-native/android`), meta 10/10. Solo
