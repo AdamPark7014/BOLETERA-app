@@ -31,8 +31,17 @@ object ReglasCamara {
     /** Un asiento se puede elegir con el dedo desde esta separación (dp): menos que esto se confunden con el vecino. */
     const val ASIENTO_TOCABLE_DP = 14f
 
-    /** Separación (dp) a la que «Elegir asientos» deja el mapa: cómoda para el dedo. */
-    const val ASIENTO_COMODO_DP = 22f
+    /**
+     * Separación (dp) a la que «Elegir asientos» y la «lupa» dejan el mapa: cada asiento tiene 40 dp de pantalla para
+     * el dedo (MAPA-A4-04: antes 22 dp, la mitad del objetivo táctil mínimo).
+     */
+    const val ASIENTO_COMODO_DP = 40f
+
+    /**
+     * Desde esta separación (dp) un toque ELIGE el asiento (objetivo de 43 dp o más). Con menos, el toque acerca el mapa («lupa») hasta
+     * `ASIENTO_COMODO_DP` y el siguiente toque elige: nadie elige un asiento con un objetivo de 16 dp.
+     */
+    const val ASIENTO_ELEGIR_DP = 36f
 
     /** Separación máxima de asientos (dp) que permite el pellizco: pasar de aquí no ayuda a nadie. */
     const val ASIENTO_TOPE_DP = 48f
@@ -162,3 +171,6 @@ fun rectVisible(c: Camara, ancho: Float, alto: Float): LimitesMapa =
 /** Dos rectángulos del mapa se tocan. */
 fun seCruzan(a: LimitesMapa, b: LimitesMapa): Boolean =
     a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY
+
+/** ¿El toque sobre un asiento debe acercar el mapa en vez de elegirlo? (la separación en pantalla es menor a 40 dp) */
+fun debeAcercarAntesDeElegir(pasoPx: Float, densidad: Float): Boolean = pasoPx < ReglasCamara.ASIENTO_ELEGIR_DP * densidad

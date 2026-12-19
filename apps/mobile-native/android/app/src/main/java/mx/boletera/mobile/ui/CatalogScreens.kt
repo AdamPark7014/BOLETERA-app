@@ -302,7 +302,8 @@ fun EventDetailScreen(
             BarraElegirZona()
         } else if (!agotado && offer != null) {
             BarraCompra(
-                texto = if (cargando) "Apartando…" else textoComprar(cantidad, totalPagar),
+                // Con letra grande el botón dice «Comprar · $1,339.20» (el resumen de arriba ya trae cuántos boletos).
+                texto = if (cargando) "Apartando…" else if (letraGrande()) "Comprar · " + precio(totalPagar) else textoComprar(cantidad, totalPagar),
                 resumen = (if (porAsiento) resumenDeAsientos(asientos) else FormatoEquipo.boletos(qty)) + " · " + resumenZona(niveles, offer),
                 lineasResumen = if (porAsiento) 4 else 2,
                 lineas = lineasDesglose(offer, cantidad),
@@ -327,13 +328,16 @@ fun EventDetailScreen(
         val factor = escala.coerceIn(1f, 1.6f)
         // Con mapa en dos paneles: el mapa a la izquierda, a pantalla completa, y el cartel compacto, la
         // información, la lista de zonas y la compra a la derecha. Sin mapa del recinto queda el reparto de siempre.
-        val panelMapa = dosColumnas && !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
+        // Tableta vertical (MAPA-A4-12): un panel angosto y alto dejaba el mapa flotando con 35 % de negro arriba y abajo.
+        // Ahí el mapa va ARRIBA, a todo lo ancho, y la lista debajo; el panel lateral solo es para pantallas apaisadas.
+        val tabletaVertical = maxWidth.value >= Adaptable.CORTE_MEDIA && maxHeight.value > maxWidth.value
+        val panelMapa = dosColumnas && !tabletaVertical && !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
         // Tableta: el mapa ocupa el 60 % del ancho; en un teléfono acostado, la mitad (M-05).
         val pesoMapa = if (maxWidth.value >= Adaptable.CORTE_MEDIA && maxHeight.value >= Adaptable.CORTE_MEDIA) 0.6f else 0.5f
         // Con mapa, el cartel se encoge y el mapa queda a la vista al entrar, sin desplazar (M-01).
         val mapaALaVista = !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
         // En una columna el mapa ocupa media pantalla (entre 300 y 480 dp): se ve el recinto entero y queda lista debajo.
-        val altoMapa = (maxHeight.value * 0.5f).coerceIn(300f, 480f).dp
+        val altoMapa = (maxHeight.value * 0.5f).coerceIn(300f, if (tabletaVertical) 680f else 480f).dp
         ContenidoCentrado {
             if (panelMapa) {
                 Row(Modifier.fillMaxSize()) {
@@ -367,7 +371,7 @@ fun EventDetailScreen(
                         barra()
                     }
                 }
-            } else if (dosColumnas) {
+            } else if (dosColumnas && !(mapaALaVista && tabletaVertical)) {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(0.46f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         FichaCartel(event, tinta, (220f * factor).dp, guardado, onVolver, onGuardar, compartir)
@@ -1102,6 +1106,9 @@ private fun BarraCompra(
 ) {
     var verDesglose by remember { mutableStateOf(false) }
     val grande = letraGrande()
+    // Con letra de 1.6 o más la barra solo trae el enlace del desglose y el botón: el resumen pasa al desglose. Así la barra
+    // no se come un tercio de la pantalla y el mapa queda a la vista (MAPA-A4-01 y 08).
+    val muyGrande = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f
     val altoPantalla = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
     val topeDesglose = (altoPantalla * 0.25f).dp.coerceAtLeast(96.dp)
     val enlace: @Composable () -> Unit = {
@@ -1124,7 +1131,7 @@ private fun BarraCompra(
                 verticalArrangement = Arrangement.Center,
             ) {
                 if (grande) {
-                    Text(resumen, color = Marca.Tinta, style = Tipo.Secundario, maxLines = maxOf(3, lineasResumen), overflow = TextOverflow.Ellipsis)
+                    if (!muyGrande) Text(resumen, color = Marca.Tinta, style = Tipo.Secundario, maxLines = maxOf(3, lineasResumen), overflow = TextOverflow.Ellipsis)
                     Row(Modifier.heightIn(min = Alto.Toque), verticalAlignment = Alignment.CenterVertically) { enlace() }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1139,6 +1146,7 @@ private fun BarraCompra(
                     Modifier.padding(bottom = Esp.S).heightIn(max = topeDesglose).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Esp.Mini),
                 ) {
+                    if (muyGrande) Text(resumen, color = Marca.Tinta, style = Tipo.Secundario)
                     lineas.forEachIndexed { i, (rotulo, valor) ->
                         val ultima = i == lineas.lastIndex && lineas.size > 1
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {

@@ -81,13 +81,13 @@ internal class PinturaMapa(
     private val estiloNombre = TextStyle(
         fontFamily = Fuentes.Texto,
         fontWeight = FontWeight.SemiBold,
-        fontSize = (12f * escalaLetra / densidad.fontScale).sp,
-        lineHeight = (14f * escalaLetra / densidad.fontScale).sp,
+        fontSize = (13f * escalaLetra / densidad.fontScale).sp,
+        lineHeight = (15f * escalaLetra / densidad.fontScale).sp,
     )
     private val estiloPrecio = estiloNombre.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
     private val estiloEscenario = estiloNombre.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-    private val estiloNumero = estiloNombre.copy(fontWeight = FontWeight.Bold, fontSize = (11f * escalaLetra / densidad.fontScale).sp, lineHeight = (12f * escalaLetra / densidad.fontScale).sp, fontFeatureSettings = "tnum")
-    private val estiloFila = estiloNombre.copy(fontWeight = FontWeight.Bold, fontSize = (11f * escalaLetra / densidad.fontScale).sp, lineHeight = (12f * escalaLetra / densidad.fontScale).sp)
+    private val estiloNumero = estiloNombre.copy(fontWeight = FontWeight.Bold, fontSize = (12f * escalaLetra / densidad.fontScale).sp, lineHeight = (13f * escalaLetra / densidad.fontScale).sp, fontFeatureSettings = "tnum")
+    private val estiloFila = estiloNombre.copy(fontWeight = FontWeight.Bold, fontSize = (12f * escalaLetra / densidad.fontScale).sp, lineHeight = (13f * escalaLetra / densidad.fontScale).sp)
 
     private fun medir(texto: String, estilo: TextStyle): TextLayoutResult =
         medidor.measure(texto, estilo, maxLines = 1, constraints = Constraints(), density = densidad)
@@ -374,8 +374,16 @@ internal class PinturaMapa(
                     }
                 }
             }
-            if (no > 0) { pincelPuntos.color = ocupado; nativo.drawPoints(bufOcupados, 0, no, pincelPuntos) }
-            if (na > 0) { pincelPuntos.color = apartado; nativo.drawPoints(bufApartados, 0, na, pincelPuntos) }
+            if (no > 0) {
+                pincelPuntos.color = ocupado; nativo.drawPoints(bufOcupados, 0, no, pincelPuntos)
+                // El estado no depende solo del color (MAPA-A4-03): con asientos de buen tamaño, el ocupado lleva una ✕.
+                if (diametro >= 9f * d && no <= 1200) marcarOcupados(bufOcupados, no, diametro)
+            }
+            if (na > 0) {
+                pincelPuntos.color = apartado; nativo.drawPoints(bufApartados, 0, na, pincelPuntos)
+                // El apartado lleva un aro punteado dorado: se distingue del ocupado y del libre sin mirar el tono.
+                if (diametro >= 7f * d && na <= 1200) marcarApartados(bufApartados, na, diametro)
+            }
             if (nd > 0) {
                 pincelPuntos.color = Color(z.borde).copy(alpha = 0.45f).toArgb()
                 nativo.drawPoints(bufDesconocidos, 0, nd, pincelPuntos)
@@ -392,6 +400,30 @@ internal class PinturaMapa(
                     drawText(capa, Color(0xFFB8B0A4), Offset(px - capa.size.width / 2f, py - capa.size.height / 2f))
                 }
             }
+        }
+    }
+
+    private fun DrawScope.marcarOcupados(buf: FloatArray, n: Int, diametro: Float) {
+        val k = diametro * 0.2f
+        val color = Color(0xFFA8A8A8)
+        val trazo = max(1.2f * d, diametro * 0.07f)
+        var i = 0
+        while (i < n) {
+            val x = buf[i]; val y = buf[i + 1]
+            drawLine(color, Offset(x - k, y - k), Offset(x + k, y + k), strokeWidth = trazo, cap = StrokeCap.Round)
+            drawLine(color, Offset(x - k, y + k), Offset(x + k, y - k), strokeWidth = trazo, cap = StrokeCap.Round)
+            i += 2
+        }
+    }
+
+    private fun DrawScope.marcarApartados(buf: FloatArray, n: Int, diametro: Float) {
+        val color = Color(0xFFE6C07B)
+        val punteado = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3f * d, 2f * d))
+        val estilo = Stroke(width = max(1.2f * d, diametro * 0.07f), pathEffect = punteado)
+        var i = 0
+        while (i < n) {
+            drawCircle(color, diametro * 0.5f, Offset(buf[i], buf[i + 1]), style = estilo)
+            i += 2
         }
     }
 
@@ -415,16 +447,20 @@ internal class PinturaMapa(
 
     private fun DrawScope.asientosElegidos(cam: Camara, w: Float, h: Float, pasoPx: Float, datos: DatosDeCuadro) {
         if (datos.elegidos.isEmpty()) return
-        val radio = max(pasoPx * 0.46f, 5f * d)
+        // El marcador nunca es más grande que la separación entre asientos: tres asientos juntos ya no se ven como
+        // anillos encimados (MAPA-A4-05). Con asientos grandes lleva sombra; con chicos, solo el aro fino.
+        val aro = 1.6f * d
+        val radio = max(pasoPx * 0.5f - aro, 4.5f * d)
         val oro = Color(PaletaMapa.ELEGIDA)
+        val conSombra = pasoPx >= 30f * d
         for (e in datos.elegidos) {
             val px = sx(cam, e.x, w)
             val py = sy(cam, e.y, h)
             if (px < -radio * 2 || px > w + radio * 2 || py < -radio * 2 || py > h + radio * 2) continue
-            drawCircle(Color.Black.copy(alpha = 0.6f), radio + 3.5f * d, Offset(px, py + 1.5f * d))
-            drawCircle(oro, radio + 2.5f * d, Offset(px, py), style = Stroke(width = 2f * d))
+            if (conSombra) drawCircle(Color.Black.copy(alpha = 0.5f), radio + aro + 1.5f * d, Offset(px, py + 1.5f * d))
             drawCircle(Color(0xFFC4A882), radio, Offset(px, py))
-            if (radio >= 9f * d) {
+            drawCircle(oro, radio + aro / 2f, Offset(px, py), style = Stroke(width = aro))
+            if (radio >= 7.5f * d) {
                 val capa = medirCacheado(e.numero, estiloNumero)
                 drawText(capa, Color(PaletaMapa.TINTA_OSCURA), Offset(px - capa.size.width / 2f, py - capa.size.height / 2f))
             }

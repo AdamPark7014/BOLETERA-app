@@ -340,3 +340,20 @@ fun ubicacionDelEscenario(mapa: mx.boletera.mobile.data.MapaRecinto): String? {
         else -> "a la derecha"
     }
 }
+
+/**
+ * Para la leyenda: los niveles de las zonas de cada tramo de precio («Galería», «Luneta · Oro»), sin repetir y como
+ * mucho tres (el resto se resume en «+2»). Un tramo sin zonas a la venta queda vacío (solo se enseña su precio).
+ */
+fun nombresDeTramos(zonas: MapaZonas): List<String> = zonas.tramos.map { t ->
+    val niveles = zonas.zonas
+        .filter { it.tramo == t.indice && it.oferta != null }
+        .map { interpretarZona(it.oferta!!).nivel }
+        .filter { it.isNotBlank() }
+        .distinct()
+    when {
+        niveles.isEmpty() -> ""
+        niveles.size <= 3 -> niveles.joinToString(" · ")
+        else -> niveles.take(2).joinToString(" · ") + " +${niveles.size - 2}"
+    }
+}

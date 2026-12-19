@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -208,6 +209,17 @@ internal class ControlMapa(
         volarA(camaraParaRect(z.seccion.limites, ancho, alto, 0.62f, escMin, escMax))
     }
 
+    /**
+     * «Lupa»: un toque sobre asientos todavía chicos acerca el mapa alrededor del dedo hasta que cada asiento tenga 40 dp
+     * de pantalla (MAPA-A4-04). El siguiente toque ya elige.
+     */
+    fun acercarConLupa(p: Offset) {
+        val c = camara ?: return
+        val meta = escalaParaAsientos(ReglasCamara.ASIENTO_COMODO_DP, mapa.pasoAsiento, densidad).coerceIn(escMin, escMax)
+        if (meta <= c.escala * 1.05f) return
+        volarA(zoomAlrededor(c, meta / c.escala, p.x, p.y, ancho, alto, escMin, escMax))
+    }
+
     /** Acerca hasta que los asientos de la zona queden cómodos para el dedo, centrado en ella. */
     fun volarAAsientos(z: ZonaMapa) {
         val escala = escalaParaAsientos(ReglasCamara.ASIENTO_COMODO_DP, mapa.pasoAsiento, densidad).coerceIn(escMin, escMax)
@@ -255,7 +267,11 @@ fun MapaSeccion(
                 onReintentarAsientos = onReintentarAsientos,
                 alto = alto,
             )
-            LeyendaMapa(zonas.tramos, zonas.hayAgotadas, ui.mapa.tieneAsientos)
+            LeyendaMapa(
+                zonas.tramos, zonas.hayAgotadas, ui.mapa.tieneAsientos,
+                nombresPorTramo = nombresDeTramos(zonas),
+                mostrarPista = asientosElegidos.isEmpty(),
+            )
         }
     }
 }
@@ -360,7 +376,16 @@ private fun ColumnScope.MapaLienzo(
         val paso = mapa.pasoAsiento * cam.escala
         if (mapa.tieneAsientos && paso >= ReglasCamara.ASIENTO_TOCABLE_DP * d) {
             val a = asientoEnPunto(zs, cam, w, h, p.x, p.y, radioDeToqueAsiento(paso, d))
-            if (a != null) { tocarAsiento(a.zona, a.indice); return }
+            if (a != null) {
+                // Asientos de menos de 36 dp: el primer toque acerca (lupa) y el segundo elige.
+                if (debeAcercarAntesDeElegir(paso, d) && a.zona.elegible && a.zona.oferta != null) {
+                    pastilla = EstadoPastilla(zs.indexOf(a.zona), mensaje = "Acercamos el mapa: toca el asiento que quieres.")
+                    control.acercarConLupa(p)
+                    return
+                }
+                tocarAsiento(a.zona, a.indice)
+                return
+            }
         }
         val z = zonaEnPunto(zs, cam, w, h, p.x, p.y, ReglasCamara.TOQUE_MIN_DP / 2f * d)
         if (z == null) { pastilla = null; return }
@@ -436,18 +461,28 @@ private fun ColumnScope.MapaLienzo(
         }
 
         if (ui.faseAsientos == FaseAsientos.SIN_SENAL && mapa.tieneAsientos && cercaDeAsientos) {
-            AvisoSinSenalAsientos(onReintentarAsientos, Modifier.align(Alignment.BottomStart).padding(Esp.Mini).widthIn(max = 280.dp))
+            // A todo el ancho del plano (MAPA-A4-06): con letra grande el texto ya no queda en una palabra por línea.
+            AvisoSinSenalAsientos(onReintentarAsientos, Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(Esp.Mini))
+        }
+
+        // Los controles flotan dentro del plano (MAPA-A4-01): la barra de compra de la página ya no los tapa. Acercar y
+        // alejar, en la esquina de arriba a la derecha; «Ver todo» solo cuando hay algo que volver a ver (con zoom).
+        Column(Modifier.align(Alignment.TopEnd).padding(Esp.Mini), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+            BotonMapa(Icons.Filled.Add, "Acercar el mapa", { control.acercar(1.8f) })
+            BotonMapa(Icons.Filled.Remove, "Alejar el mapa", { control.acercar(1f / 1.8f) })
+        }
+        if (!control.enEncuadre) {
+            ChipVerTodo(
+                Icons.Filled.ZoomOutMap,
+                onClick = { pastilla = null; control.verTodo() },
+                modifier = Modifier.align(Alignment.TopStart).padding(Esp.Mini),
+            )
         }
 
         if (ui.faseAsientos == FaseAsientos.CARGANDO && mapa.tieneAsientos && cercaDeAsientos) {
             AvisoCargandoAsientos(Modifier.align(Alignment.BottomStart).padding(Esp.Mini))
         }
     }
-    BarraControlesMapa(
-        onVerTodo = { pastilla = null; control.verTodo() },
-        onAcercar = { control.acercar(1.8f) },
-        onAlejar = { control.acercar(1f / 1.8f) },
-    )
     }
 
     // La hoja de la zona tocada: opaca, debajo del plano (el recinto queda visible por completo) y con el botón de 48 dp o más.
@@ -575,6 +610,16 @@ internal fun textoDeHoja(zona: ZonaMapa, estado: EstadoPastilla, ui: MapaUi, ele
         val id = a!!.ids[estado.asiento]
         val elegido = elegidos.any { it.id == id }
         val est = textoDeEstadoAsiento(ui.asientos[id].takeIf { ui.faseAsientos == FaseAsientos.LISTA }, elegido)
+        // Con varios asientos elegidos en esta zona la tarjeta los nombra a todos como lista («Fila K · 8, 9, 10»), no solo
+        // el último tocado (MAPA-A4-05).
+        val deEstaZona = elegidos.filter { it.ofertaId == zona.oferta?.id }
+        if (elegido && deEstaZona.size >= 2) {
+            return TextoHoja(
+                titulo = listaDeAsientos(deEstaZona),
+                linea2 = listOfNotNull(nombreDeNegocio(zona), zona.oferta?.let { mx.boletera.mobile.ui.comprador.precio(it.allInPrice) + " c/u" }).joinToString(" · "),
+                linea3 = estado.mensaje ?: "${deEstaZona.size} asientos elegidos",
+            )
+        }
         return TextoHoja(
             titulo = a.descripcion(estado.asiento),
             linea2 = listOfNotNull(nombreDeNegocio(zona), zona.oferta?.let { mx.boletera.mobile.ui.comprador.precio(it.allInPrice) }).joinToString(" · "),
@@ -588,6 +633,7 @@ internal fun textoDeHoja(zona: ZonaMapa, estado: EstadoPastilla, ui: MapaUi, ele
     )
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun HojaDeZona(
     zona: ZonaMapa,
@@ -606,9 +652,14 @@ private fun HojaDeZona(
     val lejos by remember(control) { derivedStateOf { control.pasoPx() < ReglasCamara.ASIENTO_TOCABLE_DP * control.densidad } }
     val verAsientos = !delAsiento && zona.elegible && zona.seccion.tieneAsientos && lejos
     val forma = RoundedCornerShape(Radio.Tarjeta)
+    // La tarjeta de la zona (también la de «Agotada») siempre queda a la vista: si está bajo la barra de compra, la página
+    // se desplaza hasta ella (MAPA-A4-13).
+    val aLaVista = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(estado.zona, estado.asiento, estado.mensaje) { aLaVista.bringIntoView() }
     Column(
         modifier
             .fillMaxWidth()
+            .bringIntoViewRequester(aLaVista)
             .background(Color(0xFF1A1A1A), forma)
             .border(1.dp, Color(0xFF3A3A3A), forma)
             .semantics { liveRegion = LiveRegionMode.Polite }
@@ -646,22 +697,6 @@ private fun HojaDeZona(
     }
 }
 
-/** Los controles del mapa: debajo del plano, de 48 dp, sin tapar ninguna zona. */
-@Composable
-private fun BarraControlesMapa(onVerTodo: () -> Unit, onAcercar: () -> Unit, onAlejar: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(MedidasComprador.BordeTarjeta))
-    Row(
-        Modifier.fillMaxWidth().background(Color(0xFF0C0C0C)).padding(horizontal = Esp.Mini),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Esp.Mini),
-    ) {
-        ChipVerTodo(Icons.Filled.ZoomOutMap, onClick = onVerTodo)
-        Spacer(Modifier.weight(1f))
-        BotonMapa(Icons.Filled.Remove, "Alejar el mapa", onAlejar)
-        BotonMapa(Icons.Filled.Add, "Acercar el mapa", onAcercar)
-    }
-}
-
 /* ── Texto del mapa para el lector de pantalla ── */
 
 internal fun textoDelMapa(mapa: MapaRecinto): String {
@@ -671,6 +706,6 @@ internal fun textoDelMapa(mapa: MapaRecinto): String {
     return buildString {
         append("Mapa del recinto. ")
         if (donde != null) append("$que está $donde. ")
-        append("Cada zona se puede elegir. Hay botones para acercar, alejar y ver todo.")
+        append("Cada zona se puede elegir. Hay botones para acercar, alejar y, con el mapa acercado, ver todo.")
     }
 }

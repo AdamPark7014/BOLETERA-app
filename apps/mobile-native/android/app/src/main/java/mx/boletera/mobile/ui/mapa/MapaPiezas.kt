@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -137,25 +138,40 @@ internal fun ChipVerTodo(icono: ImageVector, onClick: () -> Unit, modifier: Modi
     }
 }
 
-/** La leyenda de colores: un punto por tramo de precio, más la trama de «Agotada». El color nunca va solo: lleva su precio. */
+/**
+ * La leyenda: un cuadro por tramo de precio con el NOMBRE de las zonas y su precio («Galería · $424»), la trama de
+ * «Agotada» y, con asientos, qué significa cada marca de un asiento: libre, ocupado, apartado y elegido. El color nunca
+ * va solo: cada estado lleva su forma (círculo, ✕, anillo punteado, círculo con aro) y su palabra (MAPA-A4-02 y 03).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LeyendaMapa(tramos: List<TramoPrecio>, hayAgotadas: Boolean, conAsientos: Boolean, modifier: Modifier = Modifier) {
+internal fun LeyendaMapa(
+    tramos: List<TramoPrecio>,
+    hayAgotadas: Boolean,
+    conAsientos: Boolean,
+    modifier: Modifier = Modifier,
+    /** Nombre de las zonas de cada tramo (mismo orden que `tramos`); vacío = solo el precio. */
+    nombresPorTramo: List<String> = emptyList(),
+    /** La pista de acercar solo sirve mientras no se ha elegido ningún asiento (MAPA-A4-09). */
+    mostrarPista: Boolean = true,
+) {
     Column(modifier.fillMaxWidth().padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
-            tramos.forEach { t ->
+            tramos.forEachIndexed { i, t ->
+                val nombres = nombresPorTramo.getOrNull(i).orEmpty()
+                val texto = if (nombres.isBlank()) t.etiqueta else "$nombres · ${t.etiqueta}"
                 Row(
-                    Modifier.semantics(mergeDescendants = true) { contentDescription = "Color de ${t.etiqueta}" },
+                    Modifier.semantics(mergeDescendants = true) { contentDescription = "Color de $texto" },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(12.dp).background(Color(t.color), RoundedCornerShape(3.dp)))
+                    Box(Modifier.size(14.dp).background(Color(t.color), RoundedCornerShape(3.dp)))
                     Spacer(Modifier.width(6.dp))
-                    Text(t.etiqueta, color = Marca.TintaSuave, style = Tipo.Etiqueta.tnum(), maxLines = 1)
+                    Text(texto, color = Marca.TintaSuave, style = Tipo.Etiqueta.tnum(), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
                 }
             }
             if (hayAgotadas) {
                 Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Rayado: agotada" }, verticalAlignment = Alignment.CenterVertically) {
-                    Canvas(Modifier.size(12.dp)) {
+                    Canvas(Modifier.size(14.dp)) {
                         drawRoundRect(Color(PaletaMapa.AGOTADA), cornerRadius = CornerRadius(3.dp.toPx()))
                         clipRect {
                             var x = -size.height
@@ -171,13 +187,57 @@ internal fun LeyendaMapa(tramos: List<TramoPrecio>, hayAgotadas: Boolean, conAsi
             }
         }
         if (conAsientos) {
-            Text(
-                "Acerca el mapa para ver y elegir tus asientos.",
-                color = Marca.TintaSuave,
-                style = Tipo.Etiqueta,
-                modifier = Modifier.padding(top = Esp.Mini),
-            )
+            Spacer(Modifier.height(Esp.S))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+                MarcaDeAsiento(EstadoDeMarca.LIBRE, "Libre")
+                MarcaDeAsiento(EstadoDeMarca.OCUPADO, "Ocupado")
+                MarcaDeAsiento(EstadoDeMarca.APARTADO, "Apartado")
+                MarcaDeAsiento(EstadoDeMarca.ELEGIDO, "Tu elección")
+            }
+            if (mostrarPista) {
+                Text(
+                    "Acerca el mapa para ver y elegir tus asientos.",
+                    color = Marca.TintaSuave,
+                    style = Tipo.Etiqueta,
+                    modifier = Modifier.padding(top = Esp.Mini),
+                )
+            }
         }
+    }
+}
+
+internal enum class EstadoDeMarca { LIBRE, OCUPADO, APARTADO, ELEGIDO }
+
+/** Un asiento de muestra con su palabra: las mismas formas que dibuja el plano. */
+@Composable
+private fun MarcaDeAsiento(estado: EstadoDeMarca, palabra: String) {
+    Row(
+        Modifier.semantics(mergeDescendants = true) { contentDescription = "Asiento: $palabra" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(16.dp)) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val r = size.minDimension * 0.38f
+            when (estado) {
+                EstadoDeMarca.LIBRE -> drawCircle(Color(0xFFD9C9A8), r, c)
+                EstadoDeMarca.OCUPADO -> {
+                    drawCircle(Color(0xFF2E2E2E), r, c)
+                    val k = r * 0.55f
+                    drawLine(Color(0xFFA8A8A8), Offset(c.x - k, c.y - k), Offset(c.x + k, c.y + k), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(Color(0xFFA8A8A8), Offset(c.x - k, c.y + k), Offset(c.x + k, c.y - k), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
+                }
+                EstadoDeMarca.APARTADO -> drawCircle(
+                    Color(0xFFE6C07B), r, c,
+                    style = Stroke(width = 1.8.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))),
+                )
+                EstadoDeMarca.ELEGIDO -> {
+                    drawCircle(Color(PaletaMapa.ELEGIDA), r + 1.dp.toPx(), c, style = Stroke(width = 1.5.dp.toPx()))
+                    drawCircle(Color(0xFFC4A882), r - 0.5.dp.toPx(), c)
+                }
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(palabra, color = Marca.TintaSuave, style = Tipo.Etiqueta, maxLines = 1)
     }
 }
 
@@ -219,19 +279,23 @@ internal fun AvisoCargandoAsientos(modifier: Modifier = Modifier) {
     }
 }
 
-/** Aviso de que no se pudieron leer los asientos: el mapa de zonas sigue funcionando. */
+/**
+ * Aviso de que no se pudieron leer los asientos: el mapa de zonas sigue funcionando. El texto va a todo el ancho del plano
+ * y «Reintentar» debajo (MAPA-A4-06: con letra 2.0 el aviso quedaba en una palabra por línea).
+ */
 @Composable
 internal fun AvisoSinSenalAsientos(onReintentar: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
+    Column(
         modifier
-            .background(Color(0xF0141414), RoundedCornerShape(Radio.Chip))
-            .border(1.dp, MedidasComprador.BordeChip, RoundedCornerShape(Radio.Chip))
-            .padding(start = Esp.M, end = Esp.Mini),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(Color(0xF0141414), RoundedCornerShape(Radio.Tarjeta))
+            .border(1.dp, MedidasComprador.BordeChip, RoundedCornerShape(Radio.Tarjeta))
+            .padding(start = Esp.M, end = Esp.Mini, top = Esp.S),
     ) {
-        Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = Marca.Aviso, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(Esp.S))
-        Text("Sin señal. No vimos los asientos.", color = Marca.Tinta, style = Tipo.Secundario, modifier = Modifier.weight(1f, fill = false))
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = Marca.Aviso, modifier = Modifier.padding(top = 2.dp).size(20.dp))
+            Spacer(Modifier.width(Esp.S))
+            Text("Sin señal. No vimos los asientos.", color = Marca.Tinta, style = Tipo.Secundario, modifier = Modifier.weight(1f))
+        }
         TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = Alto.Toque)) {
             Text("Reintentar", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita())
         }

@@ -84,3 +84,17 @@ fun textoDeEstadoAsiento(estado: EstadoAsiento?, elegido: Boolean): String = whe
     estado == EstadoAsiento.APARTADO -> "Apartado por otra persona"
     else -> "Ocupado"
 }
+
+/** «Fila K · 8, 9, 10»: los asientos elegidos como lista, uno por uno (con varias filas: «Fila K · 8, 9 · Fila L · 3»). */
+fun listaDeAsientos(asientos: List<AsientoElegido>): String {
+    if (asientos.isEmpty()) return ""
+    return asientos.groupBy { it.palco to it.fila }.entries.joinToString(" · ") { (clave, lista) ->
+        val (palco, fila) = clave
+        val cabeza = listOfNotNull(
+            palco.takeIf { it > 0 }?.let { "Palco $it" },
+            fila.takeIf { it.isNotBlank() }?.let { "Fila $it" },
+        ).joinToString(" · ")
+        val numeros = lista.map { it.numero }.sortedWith(compareBy({ it.toIntOrNull() ?: Int.MAX_VALUE }, { it })).joinToString(", ")
+        if (cabeza.isBlank()) numeros else "$cabeza · $numeros"
+    }
+}

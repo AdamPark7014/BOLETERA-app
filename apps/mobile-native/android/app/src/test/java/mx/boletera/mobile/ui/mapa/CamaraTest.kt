@@ -87,9 +87,14 @@ class CamaraTest {
     }
 
     @Test
-    fun `los asientos quedan comodos para el dedo a 22 dp`() {
+    fun `los asientos quedan comodos para el dedo a 40 dp`() {
         val e = escalaParaAsientos(ReglasCamara.ASIENTO_COMODO_DP, 22f, densidad)
-        assertEquals(22f, 22f * e / densidad, 0.001f)
+        assertEquals(40f, 22f * e / densidad, 0.001f)
+        // Un toque sobre asientos a menos de 36 dp acerca; desde 36 dp elige (MAPA-A4-04).
+        assertTrue(debeAcercarAntesDeElegir(16f * densidad, densidad))
+        assertTrue(debeAcercarAntesDeElegir(35f * densidad, densidad))
+        assertTrue(!debeAcercarAntesDeElegir(36f * densidad, densidad))
+        assertTrue(!debeAcercarAntesDeElegir(40f * densidad, densidad))
     }
 
     @Test
