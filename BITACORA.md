@@ -3,6 +3,24 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 14:45 (México) · claude-code · correo de boletos conectado a Brevo (en main, sin desplegar)
+
+- **Adam:** «Ya tengo brevo en el servidor búscalo y conéctate porfa».
+- **Cuenta:** la única cuenta de Brevo es la de «Nexara» (plan de suscripción, ~9,600 créditos). La llave API vive en el
+  servidor (`/var/www/udlagora-app/deploy/.env`, la de Ágora; no hay llave SMTP en ningún lado). La API de Brevo solo
+  acepta IPv4 del servidor: la IPv6 da 401 «unrecognised IP» (los contenedores salen por IPv4, sin problema).
+- **Dominio:** `blackticketapp.com` dado de alta y **autenticado** en Brevo; en Cloudflare se agregaron `brevo1/brevo2._domainkey`
+  (CNAME, sin proxy), `brevo-code` y SPF `v=spf1 include:spf.brevo.com ~all` (TXT en la raíz) y DMARC `p=none` con rua de
+  Brevo. Remitente creado: «Black Ticket <noreply@blackticketapp.com>» (id 9). Sin MX: nadie recibe respuestas en ese dominio.
+- **Código:** `MailService` manda por la API de Brevo (`POST /v3/smtp/email`, PDF en base64) cuando hay `BREVO_API_KEY`; si no,
+  sigue el SMTP. Errores de Brevo se relanzan para que la cola reintente. Prueba nueva `mail.service.brevo.spec.ts`; 94 pruebas
+  de notification/admin en verde.
+- **Prueba real:** solo a `contacto@` de Adam: entregado y abierto con PDF adjunto. (Un primer intento con un PDF falso lo
+  bloqueó Gmail por «contenido», era el adjunto de prueba mal formado.)
+- **Para publicar (espera sí de Adam):** en `/opt/blackticket/.env` agregar `BREVO_API_KEY` (copiar la de Ágora) y
+  `MAIL_FROM="Black Ticket <noreply@blackticketapp.com>"`, desplegar main con `infra/servidor/desplegar.sh` y ver en el log
+  «Correo por la API de Brevo». Ojo: disco del servidor al 97 %, liberar antes (ver entrada de 14:25).
+
 ## 19-12-2026, 14:25 (México) · claude-code · desplegada la auditoría de seguridad (rondas 1 a 4)
 
 - **Adam:** «Publica» (19-12, 13:56), en respuesta a si se subían las entregas de seguridad.

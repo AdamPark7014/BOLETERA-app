@@ -16,8 +16,8 @@ import type { RenderedEmail } from './email-layout';
 export class MailTransportNotConfiguredError extends Error {
   constructor(to: string, subject: string) {
     super(
-      `SMTP no está configurado (falta SMTP_HOST) y hay que entregar "${subject}" a ${to}. ` +
-        `Configura SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASSWORD.`
+      `El correo no está configurado (falta BREVO_API_KEY o SMTP_HOST) y hay que entregar "${subject}" a ${to}. ` +
+        `Configura BREVO_API_KEY o SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASSWORD.`
     );
     this.name = 'MailTransportNotConfiguredError';
   }
@@ -27,10 +27,17 @@ export class MailTransportNotConfiguredError extends Error {
 export class MailService implements OnModuleInit {
   private readonly logger = new Logger(MailService.name);
   private transporter: Transporter | null = null;
+  /**
+   * Llave de la API HTTP de Brevo. Si está, manda Brevo por HTTPS y el SMTP
+   * se ignora: la cuenta de Brevo no tiene llave SMTP y la API acepta los
+   * mismos adjuntos (PDF de boletos) en base64.
+   */
+  private readonly brevoApiKey: string | null;
 
   constructor(private readonly config: ConfigService) {
+    this.brevoApiKey = this.config.get<string>('BREVO_API_KEY')?.trim() || null;
     const host = this.config.get<string>('SMTP_HOST');
-    if (host) {
+    if (host && !this.brevoApiKey) {
       const port = Number(this.config.get('SMTP_PORT') ?? 587);
       this.transporter = nodemailer.createTransport({
         host,
@@ -55,9 +62,13 @@ export class MailService implements OnModuleInit {
    * No tumba el proceso — la API debe poder vender aunque el correo falle.
    */
   onModuleInit() {
+    if (this.brevoApiKey) {
+      this.logger.log(`Correo por la API de Brevo (remitente ${this.from()})`);
+      return;
+    }
     if (!this.transporter) {
       const message =
-        'SMTP_HOST no está configurado: los correos NO se envían, solo se registran en el log. ' +
+        'Ni BREVO_API_KEY ni SMTP_HOST están configurados: los correos NO se envían, solo se registran en el log. ' +
         'Confirmaciones de compra, boletos en PDF y avisos de pago no llegarán a los compradores.';
       if (this.isProduction()) this.logger.error(message);
       else this.logger.warn(message);
@@ -79,7 +90,7 @@ export class MailService implements OnModuleInit {
 
   /** ¿Hay transporte real? Lo usa el procesador para decidir cómo registrar. */
   isConfigured(): boolean {
-    return this.transporter !== null;
+    return this.brevoApiKey !== null || this.transporter !== null;
   }
 
   private isProduction(): boolean {
@@ -141,6 +152,8 @@ ${body}
       opts.wrap === false || isFullDocument ? opts.html : this.wrapHtml(opts.html, opts.subject);
     const text = opts.text ?? htmlToText(html);
 
+    if (this.brevoApiKey) return this.sendViaBrevo({ ...opts, html, text });
+
     if (!this.transporter) {
       // Sin transporte no hay entrega. Se deja rastro completo (destinatario,
       // asunto y cuerpo en texto) para poder depurar en local, y en producción
@@ -173,6 +186,72 @@ ${body}
       throw error;
     }
   }
+
+  /**
+   * Envío por la API transaccional de Brevo (`POST /v3/smtp/email`).
+   * Un error de Brevo se relanza para que la cola reintente, igual que el SMTP.
+   */
+  private async sendViaBrevo(opts: {
+    to: string;
+    subject: string;
+    html: string;
+    text: string;
+    attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  }) {
+    const sender = parseAddress(this.from());
+    const replyTo = this.config.get<string>('MAIL_REPLY_TO');
+    const body = {
+      sender,
+      to: [{ email: opts.to }],
+      ...(replyTo ? { replyTo: parseAddress(replyTo) } : {}),
+      subject: opts.subject,
+      htmlContent: opts.html,
+      textContent: opts.text,
+      ...(opts.attachments?.length
+        ? {
+            attachment: opts.attachments.map((a) => ({
+              name: a.filename,
+              content: a.content.toString('base64'),
+            })),
+          }
+        : {}),
+    };
+    const url = this.config.get<string>('BREVO_API_URL') ?? 'https://api.brevo.com/v3/smtp/email';
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'api-key': this.brevoApiKey as string,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (error) {
+      this.logger.error(
+        `Brevo inalcanzable al enviar "${opts.subject}" a ${opts.to}: ${error instanceof Error ? error.message : String(error)}`
+      );
+      throw error;
+    }
+    const raw = await response.text();
+    if (!response.ok) {
+      const message = `Brevo respondió ${response.status} al enviar "${opts.subject}" a ${opts.to}: ${raw.slice(0, 300)}`;
+      this.logger.error(message);
+      throw new Error(message);
+    }
+    let messageId: string | undefined;
+    try {
+      messageId = (JSON.parse(raw) as { messageId?: string }).messageId;
+    } catch {
+      messageId = undefined;
+    }
+    this.logger.log(
+      `Correo enviado por Brevo → ${opts.to} · "${opts.subject}" (${messageId ?? 's/id'})`
+    );
+    return { sent: true, messageId };
+  }
 }
 
 /** Degradado a texto plano cuando quien llama no trae su propia versión. */
@@ -191,4 +270,14 @@ function htmlToText(html: string): string {
     .replace(/&#39;/g, "'")
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/** «Nombre <correo@dominio>» o «correo@dominio» → remitente de Brevo. */
+export function parseAddress(value: string): { email: string; name?: string } {
+  const match = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(value);
+  if (match) {
+    const name = match[1].trim();
+    return name ? { email: match[2].trim(), name } : { email: match[2].trim() };
+  }
+  return { email: value.trim() };
 }
