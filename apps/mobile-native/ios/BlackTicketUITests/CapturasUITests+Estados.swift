@@ -61,13 +61,35 @@ extension CapturasUITests {
         }
     }
 
-    /// Para cada modo de red: cierra la app, la abre con la sesión guardada y el gancho puesto, y fotografía cada pantalla de
-    /// `pantallas` solo si de verdad muestra ese estado. La primera pantalla lleva el nombre base (`estado-sin-senal`); las
-    /// demás, `estado-sin-senal-<pantalla>`. `pestana` nil = la pantalla en que abre la app.
-    func estadosDeRed(perfilDeLaApp: String, pantallas: [(pestana: String?, nombre: String)]) {
+    /// Cierra la app y la abre de nuevo con el gancho de red `red` y SIN `-BT_REINICIAR_SESION`.
+    /// R7 (run 50491299821): en las compilaciones de CI (sin firma) la sesión NO sobrevive a cerrar la app: en las cinco pruebas de
+    /// estados la app abrió en «Entrar» (`*-sin-estado-sin-senal-*.txt` muestra `auth-entrar-*`), por eso no había pestañas ni estados.
+    /// Si pide entrar, se entra otra vez con la cuenta de la prueba: las rutas `auth/*` no se simulan, y a partir de ahí cada petición
+    /// de la pantalla principal falla como pide el gancho. `esperarSalida` false (sesión vencida): no se espera a que se vaya Entrar.
+    /// Devuelve true si no hubo que entrar o si se entró.
+    @discardableResult
+    func reabrirConRed(_ perfilDeLaApp: String, red: String, cuenta: String, esperarSalida: Bool = true) -> Bool {
+        app.terminate()
+        lanzar(perfilDeLaApp, conservarSesion: true, red: red)
+        let correo = porId("auth-entrar-correo")
+        if correo.waitForExistence(timeout: 6) {
+            if !entrar(rol: cuenta, esperarSalida: esperarSalida) { return false }
+            pausa(esperarSalida ? 2.5 : 1)
+            despejarAlertas()
+        }
+        return true
+    }
+
+    /// Para cada modo de red: cierra la app, la abre con el gancho puesto (volviendo a entrar si la sesión no sobrevivió) y
+    /// fotografía cada pantalla de `pantallas` solo si de verdad muestra ese estado. La primera pantalla lleva el nombre base
+    /// (`estado-sin-senal`); las demás, `estado-sin-senal-<pantalla>`. `pestana` nil = la pantalla en que abre la app.
+    /// `cuenta`: la cuenta de la prueba (por omisión, la del perfil de la app).
+    func estadosDeRed(perfilDeLaApp: String, cuenta: String? = nil, pantallas: [(pestana: String?, nombre: String)]) {
         for modo in Self.modosDeRed {
-            app.terminate()
-            lanzar(perfilDeLaApp, conservarSesion: true, red: modo.red)
+            guard reabrirConRed(perfilDeLaApp, red: modo.red, cuenta: cuenta ?? perfilDeLaApp) else {
+                omitir("\(modo.captura): no se pudo volver a entrar con el gancho de red \(modo.red)")
+                continue
+            }
             pausa(modo.red == "lento" ? 2 : 3)
             despejarArranqueConSesion()
             for (indice, pantalla) in pantallas.enumerated() {
@@ -85,21 +107,23 @@ extension CapturasUITests {
         }
     }
 
-    /// Sesión vencida: el servidor contesta 401 y la app vuelve a Entrar.
+    /// Sesión vencida: el servidor contesta 401 y la app vuelve a Entrar CON su aviso «Tu sesión venció». Solo se guarda si el aviso
+    /// aparece (una pantalla Entrar sin aviso es el login normal y no cuenta). Como en CI la sesión no sobrevive a cerrar la app, se
+    /// entra de nuevo con el gancho puesto y es la primera petición de datos la que da el 401.
     /// `pestanaDeRespaldo`: una pestaña que sí pide datos con sesión, por si la primera pantalla no llama al API (Inicio del comprador).
-    func estadoDeSesionVencida(perfilDeLaApp: String, pestanaDeRespaldo: String) {
-        app.terminate()
-        lanzar(perfilDeLaApp, conservarSesion: true, red: "vencida")
-        pausa(3)
-        let entrar = app.textFields.firstMatch
-        let boton = porId("auth-entrar-boton")
-        let aviso = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "sesión")).firstMatch
-        // Si la sesión vence en la primera pantalla, la app ya quedó en Entrar; si no, alguna pestaña la hace pedir el API.
-        if buscar([entrar, boton], timeout: 12) == nil {
+    func estadoDeSesionVencida(perfilDeLaApp: String, cuenta: String? = nil, pestanaDeRespaldo: String) {
+        let aviso = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "sesión venció")).firstMatch
+        guard reabrirConRed(perfilDeLaApp, red: "vencida", cuenta: cuenta ?? perfilDeLaApp, esperarSalida: false) else {
+            omitir("estado-sesion-vencida: no se pudo volver a entrar para provocar el 401")
+            return
+        }
+        // Si la sesión vence en la primera pantalla, la app ya vuelve a Entrar con el aviso; si no, alguna pestaña hace pedir el API.
+        if !aviso.waitForExistence(timeout: 12) {
+            despejarArranqueConSesion()
             _ = irAPestana(pestanaDeRespaldo)
             pausa(2)
         }
-        capturarPantalla("estado-sesion-vencida", esperando: [entrar, boton, aviso], timeout: 15, nota: "con -BT_SIMULAR_RED vencida (401)")
+        capturarPantalla("estado-sesion-vencida", esperando: [aviso], timeout: 15, nota: "con -BT_SIMULAR_RED vencida (401): Entrar con «Tu sesión venció»")
     }
 
     // MARK: - Una prueba por perfil
@@ -119,7 +143,12 @@ extension CapturasUITests {
         if irAPestana("Buscar") {
             if buscarEnComprador("zzzzqqxx") {
                 cerrarTeclado()
-                capturarPantalla("estado-vacio-buscar", esperando: [porEtiqueta("Prueba con otra palabra")], timeout: 15)
+                // R7: la pantalla dice ahora «Sin coincidencias exactas para «…»» y «Mira los eventos parecidos de abajo» (run 50491299821).
+                capturarPantalla(
+                    "estado-vacio-buscar",
+                    esperando: [porEtiqueta("Sin coincidencias"), porEtiqueta("Prueba con otra palabra")],
+                    timeout: 15
+                )
             } else {
                 omitir("estado-vacio-buscar: no se pudo escribir en el buscador")
             }
@@ -129,8 +158,8 @@ extension CapturasUITests {
             omitir("estado-vacio-buscar: no se encontró la pestaña Buscar")
         }
         _ = irAPestana("Inicio")
-        estadosDeRed(perfilDeLaApp: "comprador", pantallas: [(nil, "inicio"), ("Buscar", "buscar"), ("Boletos", "boletos")])
-        estadoDeSesionVencida(perfilDeLaApp: "comprador", pestanaDeRespaldo: "Boletos")
+        estadosDeRed(perfilDeLaApp: "comprador", cuenta: "vacio", pantallas: [(nil, "inicio"), ("Buscar", "buscar"), ("Boletos", "boletos")])
+        estadoDeSesionVencida(perfilDeLaApp: "comprador", cuenta: "vacio", pestanaDeRespaldo: "Boletos")
     }
 
     @objc func testEstadosAdmin() {
@@ -199,21 +228,14 @@ extension CapturasUITests {
 
     // MARK: - Caja de la taquilla (para las pruebas reducidas)
 
-    /// Abre la caja con $0 si pide abrirla (base desechable) o sigue con el turno que ya hay. Sin vender nada.
+    /// Abre la caja con $0 si pide abrirla (base desechable) o sigue con el turno que ya hay. Sin vender nada. En las pruebas de estados
+    /// no se fotografía la hoja ni «Retomaste el turno…»: esos nombres son de la prueba principal y no se deben pisar.
     func abrirCajaOSeguirTurno() {
+        let soloEstados: Bool = sufijoResumen == "-estados"
         if buscar([app.staticTexts["ABRIR CAJA"], app.staticTexts["Abrir caja"]], timeout: 20) != nil {
-            capturar("abrir-caja")
+            if !soloEstados { capturar("abrir-caja") }
             _ = tocarTexto("$0", exacto: true)
-            if tocarIdOTexto("taquilla.abrir-caja.abrir", "Abrir caja", exacto: true) {
-                pausa(4)
-            } else {
-                omitir("abrir-caja: no se encontró el botón «Abrir caja»")
-                volcar("sin-boton-abrir-caja")
-            }
         }
-        let retomar = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Retomaste el turno")).firstMatch
-        if retomar.waitForExistence(timeout: 5) {
-            capturarRetomarTurno()
-        }
+        cajaAbiertaOAbrir(capturarRetomar: !soloEstados)
     }
 }

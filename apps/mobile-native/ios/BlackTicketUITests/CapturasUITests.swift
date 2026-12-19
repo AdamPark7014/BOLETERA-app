@@ -147,6 +147,8 @@ final class CapturasUITests: XCTestCase {
     /// Va después del perfil en `resumen-<perfil><sufijo>-<variante>.txt`: las pruebas extra del mismo perfil (estados, compra,
     /// letra máxima) no pisan el resumen de la prueba principal.
     var sufijoResumen = ""
+    /// R7: ya se volcó el árbol de la ventana flotante de iPadOS (una vez por prueba basta).
+    var avisoVentanaFlotante = false
 
     static let entorno = ProcessInfo.processInfo.environment
 
@@ -614,7 +616,7 @@ final class CapturasUITests: XCTestCase {
                 cerrarTeclado()
                 capturar("ordenes-resultados")
                 // Con letra grande las filas son altas y la orden queda más abajo (o aún sin dibujar): se baja buscándola.
-                if tocarTexto("CI-ORD-0001", espera: 4) || tocarTexto("Comprador de Prueba", espera: 3)
+                if abrirPrimeraOrdenDeLaLista() || tocarTexto("CI-ORD-0001", espera: 4) || tocarTexto("Comprador de Prueba", espera: 3)
                     || tocarTextoConDesplazamiento("CI-ORD-0001", intentos: 6)
                     || tocarTextoConDesplazamiento("Comprador de Prueba", intentos: 4) {
                     let acciones = NSPredicate(format: "identifier BEGINSWITH %@", "admin-orden-accion-")
@@ -643,6 +645,41 @@ final class CapturasUITests: XCTestCase {
         }
 
         perfilYCierreDeSesion()
+    }
+
+    /// R7 (run 50491299821, iPhone horizontal: «orden-detalle: al tocar la orden no se abrió su detalle»): con el teclado abierto en
+    /// horizontal la lista queda corta (entre el campo de búsqueda y el teclado, ~95 pt) y desplazada: «Comprador de Prueba» estaba a
+    /// y≈34, DETRÁS de la barra de búsqueda (el contenido se recorta en y≈98), y el toque caía en el campo (volvía a abrir el teclado).
+    /// Aquí se sube la lista al inicio y se toca la primera fila de orden («Nombre, $total, Evento, Estado, N boletos, fecha») por un
+    /// punto de su parte que de verdad se ve: debajo de la barra de búsqueda y encima del teclado (si sigue abierto).
+    func abrirPrimeraOrdenDeLaLista() -> Bool {
+        subirAlInicio(4)
+        pausa(0.8)
+        let ventana: CGRect = app.windows.firstMatch.frame
+        let teclado: XCUIElement = app.keyboards.firstMatch
+        let abajo: CGFloat = (teclado.exists && teclado.frame.minY > 0) ? teclado.frame.minY : ventana.maxY
+        var arriba: CGFloat = 100
+        if let campo = campoDeBusqueda(), campo.exists { arriba = max(arriba, campo.frame.maxY + 20) }
+        // Primero las filas de «Comprador de Prueba» (la orden CI-ORD-0001 de siempre); si ninguna se ve, cualquier fila de orden.
+        let predicados: [NSPredicate] = [
+            NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Comprador de Prueba", ", $"),
+            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS[c] %@", ", $", " boleto")
+        ]
+        for predicado in predicados {
+            let filas = app.buttons.matching(predicado)
+            for fila in filas.allElementsBoundByIndex where fila.exists {
+                let marco: CGRect = fila.frame
+                if marco.isNull || marco.isInfinite || marco.isEmpty { continue }
+                let desde: CGFloat = max(marco.minY, arriba)
+                let hasta: CGFloat = min(marco.maxY, abajo)
+                if hasta - desde < 24 { continue }
+                let punto: CGVector = CGVector(dx: marco.midX, dy: (desde + hasta) / 2)
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(punto).tap()
+                pausa(1.2)
+                return true
+            }
+        }
+        return false
     }
 
     func testPromotor() throws {
@@ -739,6 +776,8 @@ final class CapturasUITests: XCTestCase {
             retomarTurnoPorReingreso()
         }
 
+        // R7: sin caja abierta Vender no muestra funciones ni zonas (todas las ventas fallaban): se comprueba antes de fotografiar.
+        cajaAbiertaOAbrir(esperar: 2)
         capturar("vender-inicio")
         // Cada zona dice «Quedan N»: se elige la primera que se encuentre.
         if tocarTextoConDesplazamiento("Quedan", intentos: 3) {
@@ -814,10 +853,11 @@ final class CapturasUITests: XCTestCase {
         cerrarHojasAbiertas()
         if irAPestana("Corte") {
             pausa(1.5)
-            if buscar([porEtiqueta("Efectivo que debe haber"), porEtiqueta("Caja cerrada")], timeout: 10) != nil {
+            // R7: con la caja cerrada el Corte no trae nada que ver (ni «Retirar efectivo» ni «Cerrar caja»): no se guarda como «corte».
+            if buscar([porEtiqueta("Efectivo que debe haber")], timeout: 10) != nil {
                 capturar("corte")
             } else {
-                omitir("corte: no apareció la pantalla del corte")
+                omitir("corte: no apareció «Efectivo que debe haber en caja» (¿la caja quedó cerrada o el corte no cargó?)")
                 volcar("sin-corte")
             }
             if !capturarAlFinal("corte-abajo", maximo: 6, avisar: false) {
@@ -862,11 +902,12 @@ final class CapturasUITests: XCTestCase {
         guard entrar(rol: "taquilla") else { return }
         pausa(2.5)
         despejarAlertas()
-        let retomar = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Retomaste el turno")).firstMatch
-        if retomar.waitForExistence(timeout: 12) {
-            capturarRetomarTurno()
-        } else {
-            omitir("retomar-turno: al volver a entrar no apareció «Retomaste el turno…» (¿la caja de este servidor ya estaba cerrada?)")
+        // R7: tras reingresar la app muestra «ABRIR CAJA» (no recuerda el turno); `cajaAbiertaOAbrir` la abre con $0, espera «Retomaste
+        // el turno…», lo fotografía y sigue con ese turno.
+        if !cajaAbiertaOAbrir() {
+            volcar("sin-retomar-reingreso")
+        } else if !capturadas.contains(where: { (c: String) -> Bool in c.hasPrefix("\(perfil)-retomar-turno-") }) {
+            omitir("retomar-turno: la caja quedó abierta tras reingresar pero la app no mostró «Retomaste el turno…»")
             volcar("sin-retomar-reingreso")
         }
     }
@@ -981,6 +1022,12 @@ final class CapturasUITests: XCTestCase {
         } else if esIpad, buscar([porEtiqueta("Esta sesión")], timeout: 3) != nil {
             // iPad: el historial es la columna «Esta sesión» a la derecha del escáner (no hay hoja): se fotografía tal cual.
             capturar("historial-columna", nota: "iPad: columna «Esta sesión» (no hay hoja de historial)")
+        } else if porId("puerta.sinCamara").exists {
+            // R7 (run 50491299821): sin cámara (simulador) el escáner del teléfono en vertical solo pinta el selector Entrada/Salida
+            // (`selectorSinCamara`) y NO la botonera (linterna, Historial, sonido), que vive en `controlesInferiores` y solo sale con
+            // cámara (PuertaEscanerView.swift:199-203). La hoja «Últimos escaneos» no se puede abrir desde esta prueba: es de la APP.
+            omitir("historial-hoja: sin cámara el escáner del teléfono vertical no pinta el botón «Ver los últimos escaneos» (PuertaEscanerView.swift:199-203, solo sale con cámara); no hay otra forma de abrir la hoja")
+            volcar("sin-historial")
         } else {
             omitir("historial-hoja: no se encontró el botón «Ver los últimos escaneos» ni la columna «Esta sesión»")
             volcar("sin-historial")
@@ -1354,7 +1401,7 @@ final class CapturasUITests: XCTestCase {
         var techo = app.windows.firstMatch.frame.height
         let total = app.buttons.matching(NSPredicate(format: "label ENDSWITH[c] %@", "Ver desglose")).firstMatch
         if total.exists && total.frame.height > 0 { techo = min(techo, total.frame.minY) }
-        let comprar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Comprar")).firstMatch
+        let comprar = botonComprarDelPie
         if comprar.exists && comprar.frame.height > 0 { techo = min(techo, comprar.frame.minY) }
         if let barra = perfilDeLaBarraInferior() { techo = min(techo, barra.frame.minY) }
         return techo - 10
@@ -1515,7 +1562,14 @@ final class CapturasUITests: XCTestCase {
         }
         let avisarme = botonPorEtiqueta("Avisarme si se libera", exacto: false)
         guard buscar([avisarme, porEtiqueta("Únete a la lista de espera")], timeout: 14) != nil else {
-            omitir("evento-agotado: la ficha de «Clásico de prueba» no trae la invitación a la lista de espera")
+            if porEtiqueta("Aún no hay boletos a la venta").exists {
+                // R7 (run 50491299821): la ficha dice «Aún no hay boletos a la venta» (EventoZonasView.swift:171-178) porque el API devolvió
+                // `offers` vacío: `discovery.service.ts:272` solo manda las ofertas `isAvailable: true` y el seed de CI apaga esa bandera
+                // en el evento agotado (`seed-ci.ts:134` `isAvailable: !o.agotado`); en producción la oferta sigue encendida con 0 disponibles.
+                omitir("evento-agotado: la ficha de «Clásico de prueba» dice «Aún no hay boletos a la venta» (el API no manda la zona agotada: seed-ci.ts:134 apaga isAvailable; no es del capturador)")
+            } else {
+                omitir("evento-agotado: la ficha de «Clásico de prueba» no trae la invitación a la lista de espera")
+            }
             volcar("sin-invitacion-espera")
             volver()
             volverAInicioDeComprador()
@@ -2184,11 +2238,22 @@ final class CapturasUITests: XCTestCase {
         XCUIDevice.shared.orientation = horizontal ? .landscapeLeft : .portrait
         pausa(1.5)
         despejarAlertas()
+        // R7: en iPad se comprueba al arrancar cada prueba que la app ocupa toda la pantalla (si el simulador quedó con la app en una
+        // ventana flotante de iPadOS 26, todo lo que sigue saldría sobre el fondo de pantalla): queda dicho en el resumen.
+        if esIpad, ventanaFlotante() {
+            omitir("\(nombrePerfil): la app arrancó en una VENTANA FLOTANTE de iPadOS (no ocupa toda la pantalla); las capturas de esta prueba se omiten mientras siga así")
+            if !avisoVentanaFlotante {
+                avisoVentanaFlotante = true
+                volcar("ventana-flotante")
+            }
+        }
     }
 
     /// Escribe la cuenta de prueba y la contraseña (Return en la contraseña manda el formulario) y espera a que se vaya
     /// la pantalla Entrar. La contraseña llega por `BT_CLAVE`; nunca vive en este archivo.
-    func entrar(rol: String) -> Bool {
+    /// `esperarSalida` en false (R7, sesión vencida): se vuelve en cuanto se manda el formulario, sin esperar a que se vaya la pantalla
+    /// Entrar (con el gancho `vencida` la app vuelve a Entrar a los pocos milisegundos y la espera no vería el hueco).
+    func entrar(rol: String, esperarSalida: Bool = true) -> Bool {
         let clave = Self.entorno["BT_CLAVE"] ?? ""
         guard !clave.isEmpty else {
             XCTFail("Falta BT_CLAVE (la contraseña de las cuentas de prueba la pasa el flujo)")
@@ -2240,6 +2305,7 @@ final class CapturasUITests: XCTestCase {
             return false
         }
         campoClave.typeText(clave + "\n")
+        if !esperarSalida { return true }
 
         // La pantalla Entrar se va cuando el API contesta; si se queda, la entrada falló.
         let limite = Date().addingTimeInterval(60)
@@ -2263,6 +2329,16 @@ final class CapturasUITests: XCTestCase {
         // sería de OTRA pantalla con el nombre de esta: no se guarda y queda dicho en el resumen.
         if app.state != .runningForeground {
             omitir("\(nombre): la app no estaba en primer plano (estado \(app.state.rawValue)); no se guardó")
+            return
+        }
+        // R7: en iPad la app puede quedar en una ventana flotante de iPadOS 26 (marco redondeado sobre el fondo de pantalla): esa
+        // captura no es la pantalla de la app a tamaño real, así que no se guarda con el nombre de la pantalla.
+        if esIpad, ventanaFlotante() {
+            omitir("\(nombre): la app está en una VENTANA FLOTANTE de iPadOS (no ocupa toda la pantalla); no se guardó")
+            if !avisoVentanaFlotante {
+                avisoVentanaFlotante = true
+                volcar("ventana-flotante")
+            }
             return
         }
         esperarSinCarga()
@@ -2793,11 +2869,16 @@ final class CapturasUITests: XCTestCase {
     /// Cierra la ficha: «Cerrar» (el más bajo) y, si sigue, arrastra su encabezado hacia abajo (hasta 3 veces: grande → medio → fuera).
     func cerrarFichaDeEvento() {
         volver()
+        // R7 (iPad vertical, run 50491299821): en iPad la ficha va INCRUSTADA en el panel derecho (no es una hoja: no hay nada que
+        // arrastrar) y este arrastre arrancaba en y = 60, en el borde superior de la ventana: en iPadOS 26 eso AGARRA LA VENTANA y la
+        // convierte en una ventana flotante que ya no vuelve a pantalla completa (todas las capturas siguientes salían con fondo de
+        // escritorio). En iPad no se arrastra nunca y en iPhone nunca se arranca en los primeros 120 pt.
+        if esIpad { return }
         for _ in 0..<3 {
             let chip = porId("admin-seccion-resumen").exists ? porId("admin-seccion-resumen") : chipResumen
             guard chip.exists else { return }
             let desde = app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: app.frame.width / 2, dy: max(chip.frame.minY - 70, 60)))
+                .withOffset(CGVector(dx: app.frame.width / 2, dy: max(chip.frame.minY - 70, 120)))
             let hasta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97))
             desde.press(forDuration: 0.1, thenDragTo: hasta)
             pausa(1.3)

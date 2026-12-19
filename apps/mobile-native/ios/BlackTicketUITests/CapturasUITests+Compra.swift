@@ -15,6 +15,15 @@ import XCTest
 /// entre variantes: tarjeta, SPEI u OXXO.
 extension CapturasUITests {
 
+    /// El «Comprar» del pie de la ficha. R7 (run 50491299821, iPhone vertical): `BEGINSWITH «Comprar»` también casaba con la tarjeta
+    /// «Comprar en reventa, Boletos de otros compradores…», que sale ANTES en el árbol: se tocaba esa y se abría REVENTA en vez del Pago.
+    var botonComprarDelPie: XCUIElement {
+        let predicado = NSPredicate(
+            format: "label BEGINSWITH[c] %@ AND NOT (label BEGINSWITH[c] %@)", "Comprar", "Comprar en reventa"
+        )
+        return app.buttons.matching(predicado).firstMatch
+    }
+
     /// Pulsa un botón de la compra que `tocar` negaría por su etiqueta («Comprar», «Pagar $…», «Simular pago»). Solo con `BT_COMPRA=1`.
     @discardableResult
     func pulsarDeCompra(_ elemento: XCUIElement) -> Bool {
@@ -62,7 +71,7 @@ extension CapturasUITests {
         pausa(1.5)
 
         // 3. «Comprar» (el botón principal del pie de la ficha; apagado mientras no hay zona).
-        let comprar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Comprar")).firstMatch
+        let comprar = botonComprarDelPie
         let limiteComprar = Date().addingTimeInterval(15)
         while !(comprar.exists && comprar.isEnabled) && Date() < limiteComprar { pausa(0.5) }
         guard comprar.exists, comprar.isEnabled, pulsarDeCompra(comprar) else {

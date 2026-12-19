@@ -13,6 +13,25 @@ extension CapturasUITests {
 
     var esIpad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
+    /// ¿La app está en una ventana flotante de iPadOS 26 (no ocupa toda la pantalla)? Compara el área de la ventana con la de la pantalla
+    /// (el área no depende de la orientación). Una ventana a pantalla completa mide el 100 %; la flotante de r7 medía ~75 %.
+    func ventanaFlotante() -> Bool {
+        var areaMayor: CGFloat = 0
+        for ventana in app.windows.allElementsBoundByIndex where ventana.exists {
+            let marco: CGRect = ventana.frame
+            if !marco.isNull, !marco.isInfinite, !marco.isEmpty {
+                areaMayor = max(areaMayor, marco.width * marco.height)
+            }
+        }
+        guard areaMayor > 0 else { return false }
+        // La pantalla en puntos (como el marco de la ventana): `UIScreen.main` del ejecutor de pruebas; si no da nada, el tamaño de la
+        // captura. Con la orientación girada el área es la misma, así que no hace falta saber hacia dónde está.
+        var pantalla: CGSize = UIScreen.main.bounds.size
+        if pantalla.width <= 0 || pantalla.height <= 0 { pantalla = XCUIScreen.main.screenshot().image.size }
+        guard pantalla.width > 0, pantalla.height > 0 else { return false }
+        return areaMayor < (pantalla.width * pantalla.height) * 0.9
+    }
+
     // MARK: - Retomar turno
 
     /// «Retomaste el turno de las …»: se fotografía arriba y, si «Cerrar ese turno…» queda bajo el pliegue (letra grande), también
@@ -27,6 +46,64 @@ extension CapturasUITests {
             volcar("sin-seguir-turno")
         }
         pausa(1.5)
+    }
+
+    // MARK: - Caja abierta (R7)
+
+    /// Deja la caja ABIERTA y atiende «Retomaste el turno…». Tras reingresar con la sesión reiniciada la app no recuerda el turno: muestra la
+    /// hoja «ABRIR CAJA» (o, si se cerró, «Caja cerrada»); al abrirla con $0 el servidor contesta que ese turno ya existía y, al cerrarse la
+    /// hoja, sale «Retomaste el turno de las …» (`TaquillaCaja.mostrarRetomadoSiHay`). Run 50491299821: sin este paso la hoja se quedaba abierta
+    /// y ninguna venta, ni «Retirar efectivo» ni «Cerrar caja» se pudieron ver. «Seguir con este turno» NO cierra el turno.
+    /// `capturarRetomar` en false para las pruebas extra que no deben pisar `retomar-turno` de la prueba principal.
+    /// Devuelve true si al final no hay hoja de abrir caja ni aviso «Caja cerrada».
+    @discardableResult
+    func cajaAbiertaOAbrir(capturarRetomar: Bool = true, esperar: TimeInterval = 12) -> Bool {
+        let abrir = porId("taquilla.abrir-caja.abrir")
+        let cerrada = app.staticTexts.matching(NSPredicate(format: "label == %@", "Caja cerrada")).firstMatch
+        let retomaste = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Retomaste el turno")).firstMatch
+        _ = buscar([abrir, cerrada, retomaste], timeout: esperar)
+
+        func atenderRetomaste() {
+            let yaCapturada: Bool = capturadas.contains(where: { (c: String) -> Bool in c.hasPrefix("\(perfil)-retomar-turno-") })
+            if capturarRetomar && !yaCapturada {
+                capturarRetomarTurno()
+            } else {
+                _ = tocarIdOTexto("taquilla.retomado.seguir", "Seguir con este turno", exacto: true)
+                pausa(1.5)
+            }
+        }
+
+        for intento in 1...3 {
+            if retomaste.exists { atenderRetomaste() }
+            if abrir.exists {
+                guard tocarIdOTexto("taquilla.abrir-caja.abrir", "Abrir caja", exacto: true) else {
+                    omitir("caja: la hoja «Abrir caja» no dejó tocar el botón de abrir")
+                    volcar("caja-sin-boton-abrir")
+                    return false
+                }
+                pausa(3)
+                if retomaste.waitForExistence(timeout: 7) { atenderRetomaste() }
+                // El aviso «Caja cerrada» tarda un instante en irse tras abrirse la caja: se le da hasta 5 s antes de decidir.
+                let limite = Date().addingTimeInterval(5)
+                while (cerrada.exists || abrir.exists) && Date() < limite { pausa(0.5) }
+                if abrir.exists {
+                    // La hoja sigue abierta: el servidor rechazó la apertura (`errorAbrir` se pinta dentro de la hoja).
+                    capturar("abrir-caja-error", nota: "la hoja sigue abierta tras «Abrir caja» (intento \(intento))")
+                    volcar("caja-no-abre")
+                }
+            } else if cerrada.exists {
+                // La hoja ya no está pero la caja sigue cerrada: se vuelve a abrir desde el botón de la pantalla.
+                if !tocarTexto("Abrir caja", exacto: true, espera: 4) { break }
+                pausa(2)
+                continue
+            }
+            if !abrir.exists && !cerrada.exists { return true }
+        }
+        let abierta: Bool = !abrir.exists && !cerrada.exists
+        if !abierta {
+            omitir("caja: no quedó abierta tras volver a entrar (sigue la hoja «Abrir caja» o el aviso «Caja cerrada»); lo de vender y el Corte saldrá sin turno")
+        }
+        return abierta
     }
 
     // MARK: - Las ventas

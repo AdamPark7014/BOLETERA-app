@@ -153,23 +153,31 @@ NOMBRE_TIPO="${SALIDA_SIM#*$'\t'}"
 SLUG="$(echo "$NOMBRE_TIPO" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
 echo "Simulador: $NOMBRE_TIPO ($UDID) -> sufijo de las capturas: $SLUG"
 
+# Todo lo que se le configura al simulador recién arrancado (o recién borrado con `erase`): barra de estado de anuncio, teclado
+# sin avisos de primera vez, permisos concedidos y ubicación. Es una función porque en los grupos de iPad se repite antes de
+# cada fase (ver `reiniciar_simulador_limpio`).
+preparar_simulador() {
+  # Barra de estado de anuncio: 9:41, batería llena, WiFi y cobertura completas (todas las capturas iguales).
+  xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+    --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 \
+    || echo "::warning::status_bar override falló"
+  # Sin el aviso de «deslizar para escribir» de la primera vez que sale el teclado: cubría media pantalla en las capturas
+  # de los formularios (ronda 4, auth horizontal).
+  local LLAVE SERVICIO
+  for LLAVE in DidShowContinuousPathIntroduction DidShowGestureKeyboardIntroduction; do
+    xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences "$LLAVE" -bool true || true
+  done
+  xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences KeyboardContinuousPathEnabled -bool false || true
+  # Sin cámara que pida permiso: lo demás se concede de antemano.
+  for SERVICIO in location photos microphone; do
+    xcrun simctl privacy "$UDID" grant "$SERVICIO" mx.boletera.mobile || true
+  done
+  xcrun simctl location "$UDID" set 19.4326,-99.1332 || true
+}
+
 xcrun simctl boot "$UDID" || true
 xcrun simctl bootstatus "$UDID" -b
-# Barra de estado de anuncio: 9:41, batería llena, WiFi y cobertura completas (todas las capturas iguales).
-xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
-  --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 \
-  || echo "::warning::status_bar override falló"
-# Sin el aviso de «deslizar para escribir» de la primera vez que sale el teclado: cubría media pantalla en las capturas
-# de los formularios (ronda 4, auth horizontal).
-for LLAVE in DidShowContinuousPathIntroduction DidShowGestureKeyboardIntroduction; do
-  xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences "$LLAVE" -bool true || true
-done
-xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences KeyboardContinuousPathEnabled -bool false || true
-# Sin cámara que pida permiso: lo demás se concede de antemano.
-for SERVICIO in location photos microphone; do
-  xcrun simctl privacy "$UDID" grant "$SERVICIO" mx.boletera.mobile || true
-done
-xcrun simctl location "$UDID" set 19.4326,-99.1332 || true
+preparar_simulador
 echo "::endgroup::"
 
 # --- Vigía de enlaces -----------------------------------------------------------------------------------------
@@ -202,12 +210,28 @@ INICIO_GRUPO=$INICIO_SCRIPT
 TIEMPO_OMITIDO="$OUT_DIR/resumen-tiempo-$GRUPO.txt"
 : > "$TIEMPO_OMITIDO"
 
-# Barra de estado de anuncio y ubicación (se repite tras reiniciar el simulador).
+# Se repite tras reiniciar el simulador (sin borrarlo): barra de estado y ubicación.
 fijar_barra_y_ubicacion() {
   xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
     --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 \
     || echo "::warning::status_bar override falló"
   xcrun simctl location "$UDID" set 19.4326,-99.1332 || true
+}
+
+# R7 (iPad, run 50491299821): un gesto en el borde de arriba convirtió la app en una VENTANA FLOTANTE de iPadOS 26 y ese estado
+# sobrevive a terminar y relanzar la app (todas las capturas de después salieron sobre el fondo de pantalla). Antes de cada fase de un
+# grupo de iPad se borra el simulador (`erase`: vuelve a pantalla completa) y se le repite la preparación. `test-without-building`
+# vuelve a instalar la app y el ejecutor de pruebas; el API y la base del runner no se tocan. En iPhone no hace falta.
+reiniciar_simulador_limpio() {
+  echo "::group::[$VARIANTE] simulador limpio (erase) antes de la fase $1"
+  xcrun simctl shutdown "$UDID" || true
+  sleep 3
+  xcrun simctl erase "$UDID" || echo "::warning::simctl erase falló"
+  xcrun simctl boot "$UDID" || true
+  xcrun simctl bootstatus "$UDID" -b || true
+  preparar_simulador
+  xcrun simctl ui "$UDID" appearance "$APARIENCIA" || echo "::warning::no se pudo fijar la apariencia $APARIENCIA"
+  echo "::endgroup::"
 }
 
 # «Reducir movimiento» del sistema: se escribe la preferencia de accesibilidad del simulador y se reinicia para que la tome.
@@ -348,6 +372,7 @@ for ENTRADA in "${VARIANTES[@]}"; do
       continue
     fi
     if [ "$FASE" -eq 2 ]; then export TEST_RUNNER_BT_COMPRA=1; else export TEST_RUNNER_BT_COMPRA=0; fi
+    if [ "$FAMILIA" = "ipad" ]; then reiniciar_simulador_limpio "$FASE"; fi
     INICIO_FASE=$SECONDS
     echo "::group::[$VARIANTE] fase $FASE: $DE_LA_FASE"
     correr_fase "$FASE" "$DE_LA_FASE"
