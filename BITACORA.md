@@ -3,6 +3,28 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 16:30 (México) · claude-code · capataz en los 11 tamaños: tienda y panel (rondas 2 a 5)
+
+- **Pedido de Adam:** «Se ve mejor, pero no me convence… autocalifícate como si esto fuera un 2 de 10»; el coordinador:
+  «revisión en los 11 tamaños hasta el 10, sin publicar».
+- **Commits (main):** `5d54636` un solo botón dorado en la ficha (Continuar en contorno, «Plano» en blanco), recintos y
+  artistas a 4 columnas máx., nivel del mapa con hover; `8d55e070` columna de 1640 px en monitores ≥2200 px
+  (`--bt-container` en globals.css + mixin `container`), portada alineada y «Ver boletos» en las fichas de artista;
+  `43ca548f` títulos a 700 (4 pesos de letra); `dc617046` foto de la ficha con `sizes` de 1640 px en 2K y «Salir» con
+  hover/active; `3c17399d` órdenes de 12 en 12, fecha sin año en curso, pesos sin «MXN» por renglón, sin `zoom` en el
+  panel (inflaba botones y filas) y `NEXT_DIST_DIR` en `apps/web/next.config.ts` para compilar aparte.
+- **Producción:** el despliegue de seguridad (`blackticket:dc617046`) ya llevó todo lo anterior a `dc617046`; `3c17399d`
+  no está desplegado.
+- **Capataz (fuera del repo, `C:\dev\scripts\capataz`):** dos falsos positivos corregidos con comentario: la compra por
+  pasos en la misma URL («Elige tus lugares», `lib/recorridos.mjs`) y el enlace «Saltar al contenido» que «estiraba» la
+  cabecera a 2076 px (`lib/medidor.js`). `prueba/prueba.mjs` ya fallaba antes por `texto-truncado` en `limpia.html`
+  (no es de estos cambios).
+- **Notas:** panel 6.4 → 8.4 → 8.0; la tienda dio cifras falsas (0.4–2.3) porque `next dev` se caía con la PC cargada:
+  ahora se audita compilada (`NEXT_DIST_DIR=.next-capataz next build` y `next start --port 3041`, config
+  `capataz.pro3041.json` en `C:\dev\datos\proyectos-claude\black-ticket\hiperpulida`). La web de producción pide
+  portero (401): no se puede auditar sin la cuenta de Adam.
+- **Pendiente:** ronda 5 completa; dashboard CLS en 2560; filas de tabla de 63 px en tableta; revisión a ojo con revisores.
+
 ## 19-12-2026, 15:30 (México) · claude-code · correos, PDF y QR dinámico con la marca Black Ticket (en main, sin desplegar)
 
 - **Adam:** «Ve como hacerlo más profesional visualmente y profesional y en los correos» (tras la maqueta de temas del QR).
