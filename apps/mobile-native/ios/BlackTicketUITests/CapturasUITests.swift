@@ -305,12 +305,18 @@ final class CapturasUITests: XCTestCase {
         // se comprueba lo que quedó escrito y, si faltan dígitos, se borra y se vuelve a escribir.
         asegurarDigitos(celular, "2221234567")
         subirAlInicio(3)
-        capturar("crear-cuenta-paso1-lleno")
-        guard tocarIdOTexto("auth-registro-continuar", "Continuar", exacto: true) else {
-            omitir("crear-cuenta-paso2: no se pudo pulsar «Continuar» con el paso 1 lleno")
-            return
-        }
         let encabezadoPaso2 = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Paso 2 de 2")).firstMatch
+        // Con letra grande, la tecla «Ir» del último campo (el celular) ya manda el formulario al cerrar el teclado: la pantalla
+        // que sigue es el paso 2 y la captura «paso1-lleno» saldría con otro contenido (r6 la guardó con el paso 2 adentro).
+        if encabezadoPaso2.waitForExistence(timeout: 1.5) {
+            omitir("crear-cuenta-paso1-lleno: al cerrar el teclado del celular la tecla «Ir» ya pasó al paso 2 (se sigue desde ahí)")
+        } else {
+            capturar("crear-cuenta-paso1-lleno")
+            guard tocarIdOTexto("auth-registro-continuar", "Continuar", exacto: true) else {
+                omitir("crear-cuenta-paso2: no se pudo pulsar «Continuar» con el paso 1 lleno")
+                return
+            }
+        }
         guard buscar([encabezadoPaso2, app.secureTextFields.firstMatch], timeout: 12) != nil else {
             // AUTH-R4-01: antes no había forma de saber por qué «Continuar» no pasó. Se anota lo que quedó escrito en cada campo
             // y el texto de cada error a la vista, para distinguir un defecto de la app de un guion que escribió mal.
