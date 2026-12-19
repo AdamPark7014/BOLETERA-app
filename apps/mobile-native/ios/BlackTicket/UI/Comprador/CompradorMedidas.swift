@@ -24,6 +24,8 @@ enum CompradorMedidas {
 
     /// Ancho del riel con letra normal; crece un poco con la letra grande para que «Boletos» entre entero.
     static let anchoRielBase: CGFloat = 88
+    /// Aire entre el borde de arriba del riel y el primer botón (los botones van anclados arriba, no centrados).
+    static let margenSuperiorRiel: CGFloat = Esp.m
     /// Cuánto del ancho se lleva el héroe de Inicio cuando la pantalla se reparte en dos paneles.
     static let fraccionHeroe: CGFloat = 0.46
 
@@ -93,7 +95,8 @@ struct CompradorRiel: View {
     @Binding var seleccion: CompradorPestana
     /// Boletos vigentes de eventos que no han pasado: el número que lleva Boletos.
     let proximos: Int
-    /// Alto de la ventana: con él los cuatro botones quedan centrados; si no caben, el riel se desliza.
+    /// Alto de la ventana: el riel ocupa todo el alto, con los cuatro botones ANCLADOS ARRIBA (como el riel del admin,
+    /// COMP-R3-08: centrados quedaban flotando a media altura en iPad vertical); si no caben, el riel se desliza.
     let alto: CGFloat
 
     var body: some View {
@@ -104,7 +107,8 @@ struct CompradorRiel: View {
                 }
             }
             .padding(.horizontal, Esp.s)
-            .frame(maxWidth: .infinity, minHeight: alto)
+            .padding(.top, CompradorMedidas.margenSuperiorRiel)
+            .frame(maxWidth: .infinity, minHeight: alto, alignment: .top)
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: CompradorMedidas.anchoRiel(tamano))

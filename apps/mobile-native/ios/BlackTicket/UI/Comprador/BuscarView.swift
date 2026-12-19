@@ -167,6 +167,8 @@ struct BuscarView: View {
     @State private var fraseEnviada: String?
     /// Sube con cada envío: reinicia la tarea de búsqueda aunque la frase sea la misma.
     @State private var envio = 0
+    /// El campo tiene el teclado (para «Cancelar» y el borde de foco).
+    @FocusState private var campoEnfocado: Bool
 
     init() {}
 
@@ -183,6 +185,15 @@ struct BuscarView: View {
     /// Hay texto que todavía no se manda: se enseñan las sugerencias en lugar de los resultados.
     private var escribiendo: Bool {
         !escrito.isEmpty && escrito != (fraseEnviada ?? "")
+    }
+
+    /// El campo, fijo arriba, con el mismo ancho legible que el resto de la pestaña.
+    private var campoDeBusqueda: some View {
+        BuscarCampoView(texto: $texto, enfocado: $campoEnfocado) { enviar(texto) }
+            .padding(.horizontal, Esp.margen)
+            .padding(.vertical, Esp.s)
+            .compradorAnchoLegible()
+            .background(piel.fondo)
     }
 
     var body: some View {
@@ -207,14 +218,11 @@ struct BuscarView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(piel.fondo.ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(piel.fondo, for: .navigationBar)
-            .searchable(
-                text: $texto,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Busca eventos, artistas o frases"
-            )
-            .onSubmit(of: .search) { enviar(texto) }
+            // Campo propio arriba (una sola equis, «Cancelar» como texto: COMP-R3-05 y COMP-R5-02). Sin barra de navegación,
+            // como Inicio y Boletos: lo que se desplaza no pasa por debajo del reloj.
+            .safeAreaInset(edge: .top, spacing: 0) { campoDeBusqueda }
+            .scrimBarraEstado()
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
                 CarteleraDestinoVista(destino: destino)
             }

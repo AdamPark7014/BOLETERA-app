@@ -181,7 +181,6 @@ struct BoletoDetalleView: View {
     private func carrusel(_ cartera: Wallet) -> some View {
         let lista: [WalletTicket] = boletos
         let total: Int = lista.count
-        let numeros: [String] = CompradorLogica.numerosDeBoleto(lista.map { (b: WalletTicket) -> String in b.code })
         return TabView(selection: $seleccion) {
             ForEach(Array(lista.enumerated()), id: \.element.id) { posicion, boleto in
                 BoletoPaginaView(
@@ -190,8 +189,7 @@ struct BoletoDetalleView: View {
                     numero: posicion + 1,
                     total: total,
                     espacioInferior: total > 1 ? 26 : 0,
-                    lado: ladoDelCodigo,
-                    etiqueta: posicion < numeros.count ? numeros[posicion] : nil
+                    lado: ladoDelCodigo
                 )
                 .background(
                     GeometryReader { (geo: GeometryProxy) in
@@ -303,13 +301,15 @@ struct BoletoDetalleView: View {
                 apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: Esp.m
             )
             disposicion {
+                // Dato de apoyo (para recuperar la compra o escribir a soporte): chico y sin protagonismo; «Copiar» lo lleva
+                // al portapapeles (COMP-R3-02).
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Código de orden")
                         .font(Tipografia.texto(13, .semibold))
                         .foregroundStyle(piel.tintaSuave)
                     Text(folio)
-                        .font(Tipografia.codigo(18))
-                        .foregroundStyle(piel.tinta)
+                        .font(Tipografia.codigo(15))
+                        .foregroundStyle(piel.tintaSuave)
                         .textSelection(.enabled)
                 }
                 if !Adaptable.esLetraGrande(tamano) { Spacer(minLength: 8) }
@@ -436,6 +436,8 @@ struct DatosDelBoleto: View {
     let titular: String
     let sincronizada: Bool
 
+    @State private var codigoCopiado = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if !CompradorBoletosLogica.celdas(de: boleto).isEmpty {
@@ -530,22 +532,51 @@ struct DatosDelBoleto: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// «Número de boleto»: un número corto y legible («N.º 001»). El código técnico completo NO se enseña (COMP-R3-02): se
+    /// copia con el botón o con una pulsación larga, para soporte.
+    @ViewBuilder
     private var codigo: some View {
-        HStack(spacing: 12) {
-            IconoCuadro(sistema: "qrcode", color: Marca.dorado, lado: 34)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Código")
-                    .font(Tipografia.texto(12, .semibold))
-                    .foregroundStyle(piel.tintaSuave)
-                Text(boleto.code)
-                    .font(Tipografia.codigo(15))
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(2)
-                    .textSelection(.enabled)
+        if let numero = BoletoLegible.numero(codigo: boleto.code) {
+            HStack(spacing: 12) {
+                IconoCuadro(sistema: "qrcode", color: Marca.dorado, lado: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Número de boleto")
+                        .font(Tipografia.texto(13, .semibold))
+                        .foregroundStyle(piel.tintaSuave)
+                    Text(numero)
+                        .font(Tipografia.cifra(16, .semibold))
+                        .foregroundStyle(piel.tinta)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    copiarCodigo()
+                } label: {
+                    Image(systemName: codigoCopiado ? "checkmark.circle.fill" : "doc.on.doc")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(codigoCopiado ? piel.exito : piel.tintaSuave)
+                        .frame(width: Alto.toque, height: Alto.toque)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(EstiloPresionado())
+                .accessibilityLabel(codigoCopiado ? "Código copiado" : "Copiar el código completo del boleto")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .contextMenu {
+                Button("Copiar código completo") { copiarCodigo() }
+            }
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private func copiarCodigo() {
+        let completo: String = boleto.code
+        // Todo en el actor principal (portapapeles, vibración y el estado de la pantalla), sin depender de dónde se llame.
+        Task { @MainActor in
+            UIPasteboard.general.string = completo
+            Haptica.toque(.light)
+            codigoCopiado = true
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            codigoCopiado = false
+        }
     }
 
     private var nota: some View {

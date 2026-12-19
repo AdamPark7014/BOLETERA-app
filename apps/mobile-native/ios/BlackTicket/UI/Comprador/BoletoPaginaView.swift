@@ -14,15 +14,13 @@ struct BoletoPaginaView: View {
     var espacioInferior: CGFloat = 0
     /// Lado del QR. En horizontal en teléfono se achica para que quepa sin tener que deslizar.
     var lado: CGFloat = 240
-    /// Número corto del boleto («#D899»): distingue un boleto de otro cuando hay varios.
-    var etiqueta: String? = nil
 
     private var grande: Bool { Adaptable.esLetraGrande(tamano) }
 
+    /// «Boleto 2 de 3» o «Tu boleto». Ya no lleva un fragmento del código («#CONCIERTODEP»): el lugar de cada boleto (zona,
+    /// fila, asiento) va bajo el QR y el número legible en los datos (COMP-R3-02).
     private var titulo: String {
-        let base: String = CompradorLogica.etiquetaBoleto(numero, de: total)
-        if total > 1, let etiqueta, !etiqueta.isEmpty { return base + " · " + etiqueta }
-        return base
+        BoletoLegible.titulo(numero: numero, de: total)
     }
 
     var body: some View {

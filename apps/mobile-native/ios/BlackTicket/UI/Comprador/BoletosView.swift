@@ -55,6 +55,7 @@ struct BoletosView: View {
         .task(id: nav.versionBoletos) {
             await cargar(abrirOrden: true)
         }
+        .task { await modelo.cargarCarteles(comprador: sesion.comprador) }
         .sheet(isPresented: $agregandoCodigo) {
             CompradorHojaCodigoOrden { (codigo: String) -> String? in
                 await agregarConCodigo(codigo)
@@ -217,7 +218,7 @@ struct BoletosView: View {
             Haptica.toque(.light)
             ruta.append(.evento(cartera.event.id))
         } label: {
-            BoletosTarjetaEvento(cartera: cartera, pasado: pasado)
+            BoletosTarjetaEvento(cartera: cartera, pasado: pasado, imagen: modelo.imagen(de: cartera.event))
         }
         .buttonStyle(EstiloPresionado())
     }
@@ -227,9 +228,12 @@ struct BoletosView: View {
 struct BoletosTarjetaEvento: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamano
+    @Environment(\.medidasComprador) private var medidas
 
     let cartera: Wallet
     var pasado = false
+    /// La ruta del cartel del evento (de la cartelera); `nil` = cartel de tinta.
+    var imagen: String? = nil
 
     var body: some View {
         HStack(spacing: 14) {
@@ -282,35 +286,43 @@ struct BoletosTarjetaEvento: View {
         .accessibilityHint("Abre tus boletos de este evento")
     }
 
+    /// El cartel del evento (o su tinta si la cartelera no trae imagen) con la fecha en una franja oscura abajo: el texto
+    /// blanco queda a más de 4.5:1 sobre cualquier foto. Mide más en un panel ancho (iPad), donde la tarjeta es más ancha.
     private var cartel: some View {
         let fecha: (dia: String, mes: String)? = CompradorBoletosLogica.diaYMes(cartera.event.startsAt)
-        // La wallet del API no trae el cartel del evento: cada evento lleva su propia tinta (siempre la misma, por id)
-        // para que dos tarjetas seguidas no sean dos rectángulos dorados iguales.
-        let tinta: CarteleraTinta = CarteleraLogica.tinta(categoria: nil, id: cartera.event.id)
-        return VStack(spacing: 0) {
+        let medidasCartel: (ancho: CGFloat, alto: CGFloat) = BoletosCartelLogica.medidasCartel(anchoPanel: medidas.ancho)
+        // Cada evento lleva su propia tinta, siempre la misma por título (no por id: el id cambia entre ambientes).
+        let claveTinta: String = BoletosCartelLogica.claveDeTinta(titulo: cartera.event.title, id: cartera.event.id)
+        return CarteleraCartel(url: Configuracion.urlImagen(imagen), categoria: nil, id: claveTinta)
+            .frame(width: medidasCartel.ancho, height: medidasCartel.alto)
+            .overlay(alignment: .bottom) { franjaDeFecha(fecha) }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(piel.borde, lineWidth: 1))
+            .layoutPriority(1)
+            .accessibilityHidden(true)
+    }
+
+    private func franjaDeFecha(_ fecha: (dia: String, mes: String)?) -> some View {
+        VStack(spacing: 0) {
             if let fecha {
                 Text(fecha.dia)
-                    .font(Tipografia.cifra(26, .heavy))
+                    .font(Tipografia.cifra(22, .heavy))
                     .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 Text(fecha.mes)
                     .font(Tipografia.texto(12, .bold))
-                    .foregroundStyle(Color.white.opacity(0.9))
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             } else {
                 Image(systemName: "ticket.fill")
-                    .font(.system(size: 24, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Color.white)
             }
         }
-        .frame(minWidth: 62, minHeight: 72)
-        .layoutPriority(1)
-        .background(
-            LinearGradient(
-                colors: [Color(hex: tinta.claro), Color(hex: tinta.oscuro)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
-        .accessibilityHidden(true)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(Color.black.opacity(0.82))
     }
 }

@@ -105,38 +105,19 @@ struct AbonosView: View {
 
     // MARK: Selector
 
-    /// «A la venta» y «Mis abonos»; con letra grande, una debajo de otra para que no se corten.
+    /// «A la venta» y «Mis abonos»: en un solo renglón mientras quepan (también con letra ampliada); solo con letra muy
+    /// grande, una debajo de otra para que no se corten (COMP-R4-06).
     private var selector: some View {
-        let disposicionSelector: AnyLayout = CompradorMedidas.filaOColumna(
-            apilar: Adaptable.esLetraGrande(tamano),
-            horizontal: .leading,
-            vertical: .center,
-            espacio: Esp.mini
-        )
-        return disposicionSelector {
-            ForEach(AbonosPestana.allCases, id: \.self) { (opcion: AbonosPestana) in
-                let activa: Bool = opcion == modelo.pestana
-                Button {
-                    if !activa {
-                        Haptica.toque(.light)
-                        modelo.pestana = opcion
-                    }
-                } label: {
-                    Text(opcion.titulo)
-                        .font(Tipografia.texto(14, activa ? .bold : .semibold))
-                        .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
-                        .lineLimit(Adaptable.esLetraGrande(tamano) ? 2 : 1)
-                        .minimumScaleFactor(Adaptable.esLetraGrande(tamano) ? 1 : 0.8)
-                        .frame(maxWidth: .infinity, minHeight: Alto.toque)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(activa ? piel.acento : Color.clear)
-                        )
-                        .contentShape(Rectangle())
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Esp.mini) {
+                ForEach(AbonosPestana.allCases, id: \.self) { (opcion: AbonosPestana) in
+                    opcionDelSelector(opcion, enFila: true)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(opcion.titulo)
-                .accessibilityAddTraits(activa ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
+            }
+            VStack(alignment: .leading, spacing: Esp.mini) {
+                ForEach(AbonosPestana.allCases, id: \.self) { (opcion: AbonosPestana) in
+                    opcionDelSelector(opcion, enFila: false)
+                }
             }
         }
         .padding(Esp.mini)
@@ -144,6 +125,33 @@ struct AbonosView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(piel.borde, lineWidth: 1)
         )
+    }
+
+    private func opcionDelSelector(_ opcion: AbonosPestana, enFila: Bool) -> some View {
+        let activa: Bool = opcion == modelo.pestana
+        return Button {
+            if !activa {
+                Haptica.toque(.light)
+                modelo.pestana = opcion
+            }
+        } label: {
+            Text(opcion.titulo)
+                .font(Tipografia.texto(14, activa ? .bold : .semibold))
+                .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
+                .lineLimit(enFila ? 1 : 2)
+                .fixedSize(horizontal: enFila, vertical: !enFila)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Esp.s)
+                .frame(maxWidth: .infinity, minHeight: Alto.toque)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(activa ? piel.acento : Color.clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(opcion.titulo)
+        .accessibilityAddTraits(activa ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
     }
 
     // MARK: Contenido por pestaña
@@ -299,7 +307,7 @@ struct AbonoTarjeta: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(abono.nombre)
                         .font(Tipo.cuerpoNegrita)
-                        .foregroundStyle(piel.tinta)
+                        .foregroundStyle(abono.agotado ? piel.tintaSuave : piel.tinta)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
                     if let temporada = abono.temporada {
@@ -323,14 +331,17 @@ struct AbonoTarjeta: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(Formato.precio(abono.precio))
                             .font(Tipografia.cifra(22))
-                            .foregroundStyle(piel.tinta)
+                            .foregroundStyle(abono.agotado ? piel.tintaSuave : piel.tinta)
                         Text("por abono")
                             .font(Tipo.etiqueta)
                             .foregroundStyle(piel.tintaSuave)
                     }
-                    Text(Abonos.textoEventos(abono.numEventos))
-                        .font(Tipo.etiqueta)
-                        .foregroundStyle(piel.tintaSuave)
+                    // Sin «Incluye 0 eventos»: si el API no trae cuántos eventos son, no se dice (COMP-R4-06).
+                    if let eventos = Abonos.textoEventosSiHay(abono.numEventos) {
+                        Text(eventos)
+                            .font(Tipo.etiqueta)
+                            .foregroundStyle(piel.tintaSuave)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 indicador
@@ -344,7 +355,8 @@ struct AbonoTarjeta: View {
         }
         .buttonStyle(EstiloPresionado())
         .disabled(abono.agotado)
-        .opacity(abono.agotado ? 0.6 : 1)
+        // Agotado se apaga con el color del texto y su etiqueta, no bajando la opacidad de toda la tarjeta (el texto y la
+        // etiqueta «Agotado» no llegaban a 4.5:1, COMP-R5-01).
         .accessibilityElement(children: .combine)
         .accessibilityLabel(etiquetaHablada)
         .accessibilityHint(abono.agotado ? "" : "Toca para elegir este abono")
@@ -354,7 +366,7 @@ struct AbonoTarjeta: View {
     @ViewBuilder
     private var indicador: some View {
         if abono.agotado {
-            Insignia(texto: "Agotado", color: piel.peligroTexto)
+            InsigniaLegible(texto: "Agotado", hex: piel.hex.peligro, tamano: 12)
         } else {
             Image(systemName: seleccionado ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 24, weight: .semibold))
@@ -368,7 +380,7 @@ struct AbonoTarjeta: View {
         var partes: [String] = [abono.nombre]
         if let temporada = abono.temporada { partes.append(temporada) }
         partes.append("\(Formato.precio(abono.precio)) por abono")
-        partes.append(Abonos.textoEventos(abono.numEventos))
+        if let eventos = Abonos.textoEventosSiHay(abono.numEventos) { partes.append(eventos) }
         if abono.agotado { partes.append("Agotado") } else if seleccionado { partes.append("Elegido") }
         return partes.joined(separator: ". ")
     }

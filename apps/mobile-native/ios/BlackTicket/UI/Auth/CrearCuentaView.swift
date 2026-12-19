@@ -12,6 +12,7 @@ struct CrearCuentaView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     @State private var modelo = AuthModelo()
     @State private var datos = DatosRegistro()
@@ -131,20 +132,24 @@ struct CrearCuentaView: View {
         }
     }
 
-    /// Los cuatro campos del paso 1. De pie, en una columna (Nombre y Apellido juntos si caben); en un teléfono acostado, en
-    /// dos columnas iguales: Nombre y Apellido | Correo y Celular (AUTH-R3-02).
+    /// Los cuatro campos del paso 1. De pie, en una columna (Nombre y Apellido juntos si caben); en un teléfono acostado,
+    /// Nombre y Apellido en un renglón y el Correo y el Celular cada uno en el suyo, a todo el ancho de la columna: ningún
+    /// texto escrito se corta (AUTH-R5-02).
     @ViewBuilder
     private func paso1(_ forma: FormaAuth) -> some View {
         if AuthDisposicion.camposEnDosColumnas(forma: forma) {
             VStack(alignment: .leading, spacing: Esp.m) {
-                HStack(alignment: .top, spacing: Esp.m) {
-                    campoNombre.frame(maxWidth: .infinity, alignment: .topLeading)
-                    campoApellido.frame(maxWidth: .infinity, alignment: .topLeading)
+                if AuthDisposicion.nombreYApellidoJuntos(forma: forma, letraGrande: Adaptable.esLetraGrande(tamanoLetra)) {
+                    HStack(alignment: .top, spacing: Esp.m) {
+                        campoNombre.frame(maxWidth: .infinity, alignment: .topLeading)
+                        campoApellido.frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                } else {
+                    campoNombre
+                    campoApellido
                 }
-                HStack(alignment: .top, spacing: Esp.m) {
-                    campoCorreo.frame(maxWidth: .infinity, alignment: .topLeading)
-                    campoCelular.frame(maxWidth: .infinity, alignment: .topLeading)
-                }
+                campoCorreo
+                campoCelular
             }
         } else {
             VStack(alignment: .leading, spacing: Esp.m) {
@@ -175,7 +180,9 @@ struct CrearCuentaView: View {
             titulo: "Celular", texto: $datos.celular, marcador: "222 123 4567",
             teclado: .numberPad, contenido: .telephoneNumber, mayusculas: .never,
             error: errCelular, ayuda: "Para avisarte de cambios en tu evento.", prefijo: "+52",
-            formato: { ValidadorRegistro.celularConFormato($0) },
+            // Mientras se escribe solo dígitos (no se reacomoda en vivo: AUTH-R4-01); «222 123 4567» al salir del campo.
+            formato: { (texto: String) -> String in ValidadorRegistro.celularMientrasSeEscribe(texto) },
+            formatoAlSalir: { (texto: String) -> String in ValidadorRegistro.celularAlSalir(texto) },
             alPerderEnfoque: { if !datos.celular.isEmpty { tocoCelular = true } }
         )
     }
@@ -214,17 +221,18 @@ struct CrearCuentaView: View {
                 if errClave == nil {
                     reglaDeLargo.padding(.bottom, Esp.s)
                 }
-                CasillaBT(
+                CasillaAcceso(
                     marcada: $datos.aceptaTerminos,
                     texto: textoTerminos,
                     etiquetaAccesible: "Acepto los términos y el aviso de privacidad",
                     error: errTerminos,
-                    alAbrirEnlace: { url in legal = PaginaLegal.de(url) },
-                    alineadaAlBorde: true
+                    alAbrirEnlace: { (url: URL) in legal = PaginaLegal.de(url) }
                 )
-                CasillaBT(
-                    marcada: $datos.aceptaPreventas, texto: AttributedString("Avísame de preventas de mis artistas."),
-                    etiquetaAccesible: "Avísame de preventas de mis artistas.", alineadaAlBorde: true
+                // Opcional y así lo dice (AUTH-R3-07): no hace falta marcarla para crear la cuenta.
+                CasillaAcceso(
+                    marcada: $datos.aceptaPreventas,
+                    texto: AttributedString("Avísame de preventas de mis artistas (opcional)."),
+                    etiquetaAccesible: "Avísame de preventas de mis artistas, opcional"
                 )
             }
         }

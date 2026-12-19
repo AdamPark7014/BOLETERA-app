@@ -65,16 +65,18 @@ struct BotonGoogle: View {
                         .frame(width: 20, height: 20)
                         .accessibilityHidden(true)
                 }
-                // Mismo cuerpo de texto que el botón de Apple (≈ 20 pt a 56 pt de alto): AUTH-R3-06.
+                // Igual que el botón de Apple (UIKit): letra fija de ≈ 19 pt, un solo renglón y 56 pt de alto. Con letra grande
+                // del sistema el texto ya no parte en dos renglones ni el botón queda más alto que el de Apple (AUTH-R3-06).
                 Text(titulo)
-                    .font(Tipo.subtitulo)
+                    .font(Tipografia.fijo(19, .semibold))
                     .foregroundStyle(texto)
-                    .lineLimit(2)
+                    .lineLimit(1)
                     .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.7)
             }
             .padding(.horizontal, Esp.m)
-            .frame(maxWidth: .infinity, minHeight: Alto.boton)
+            .frame(maxWidth: .infinity)
+            .frame(height: Alto.boton)
             .background(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).fill(relleno))
             .overlay(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).stroke(borde, lineWidth: 1))
             .contentShape(Rectangle())

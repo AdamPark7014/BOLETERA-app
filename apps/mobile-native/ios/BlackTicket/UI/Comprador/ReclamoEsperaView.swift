@@ -98,6 +98,8 @@ struct ReclamoEsperaView: View {
             }
             .refreshable { await modelo.cargar(token: token, api: sesion.comprador) }
             .background(piel.fondo.ignoresSafeArea())
+            // «Comprar ahora» queda fijo abajo: con letra grande o con el teléfono acostado ya no baja del pliegue (COMP-R4-05).
+            .safeAreaInset(edge: .bottom, spacing: 0) { accionAnclada }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(piel.fondo, for: .navigationBar)
             .toolbar {
@@ -135,8 +137,27 @@ struct ReclamoEsperaView: View {
                 reclamo: reclamo,
                 segundos: modelo.segundos,
                 comprar: { (destino: String) in destinoElegido = destino },
+                verCartelera: { irACartelera() },
+                botonAnclado: true
+            )
+        }
+    }
+
+    /// El botón de la pantalla (comprar o ver la cartelera), fijo abajo sobre una franja con el fondo de la pantalla.
+    @ViewBuilder
+    private var accionAnclada: some View {
+        if let reclamo = modelo.estado.valor {
+            ReclamoAccion(
+                reclamo: reclamo,
+                segundos: modelo.segundos,
+                comprar: { (destino: String) in destinoElegido = destino },
                 verCartelera: { irACartelera() }
             )
+            .padding(.horizontal, Esp.margen)
+            .padding(.vertical, Esp.s)
+            .compradorAnchoLegible(Adaptable.anchoForma)
+            .background(piel.fondo.ignoresSafeArea(edges: .bottom))
+            .overlay(alignment: .top) { Rectangle().fill(piel.borde).frame(height: 1) }
         }
     }
 
@@ -202,6 +223,8 @@ struct ReclamoContenido: View {
     let segundos: Int?
     let comprar: (String) -> Void
     let verCartelera: () -> Void
+    /// `true` cuando quien la usa pone el botón fijo abajo (`ReclamoAccion`): aquí no se repite.
+    var botonAnclado = false
 
     private var vencida: Bool { CompraReloj.haVencido(segundos) }
     private var destino: String? { EsperaComprador.destino(reclamo) }
@@ -211,20 +234,24 @@ struct ReclamoContenido: View {
             datos
             if segundos != nil { reloj }
             if vencida {
-                BotonPrincipal(titulo: "Ver cartelera", icono: "ticket.fill") { verCartelera() }
+                if !botonAnclado {
+                    BotonPrincipal(titulo: "Ver cartelera", icono: "ticket.fill") { verCartelera() }
+                }
             } else {
                 Text("Al pagar eliges quiénes van: adultos, niños u otros tipos de boleto, y ves el precio de cada uno antes de pagar.")
                     .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
-                if let destino {
-                    BotonPrincipal(titulo: "Comprar ahora", icono: "ticket.fill") { comprar(destino) }
-                } else {
+                if destino == nil {
                     BannerAviso(
                         texto: "No pudimos abrir el evento desde este aviso. Búscalo en la cartelera.",
                         tipo: .aviso
                     )
-                    BotonSecundario(titulo: "Ver cartelera") { verCartelera() }
+                }
+                if !botonAnclado {
+                    ReclamoAccion(
+                        reclamo: reclamo, segundos: segundos, comprar: comprar, verCartelera: verCartelera
+                    )
                 }
             }
         }
@@ -242,9 +269,7 @@ struct ReclamoContenido: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Esp.mini) {
-                    Text("LISTA DE ESPERA")
-                        .font(Tipo.etiquetaNegrita)
-                        .foregroundStyle(piel.tintaSuave)
+                    // Sin la etiqueta «LISTA DE ESPERA»: ya es el título de la pantalla (COMP-R4-05).
                     Text(reclamo.tituloEvento)
                         .font(Tipo.subtitulo)
                         .foregroundStyle(piel.tinta)
@@ -304,5 +329,24 @@ struct ReclamoContenido: View {
         .accessibilityLabel("Tiempo para comprar")
         .accessibilityValue(EsperaComprador.tiempoHablado(segundos ?? 0))
         .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// El botón de la pantalla del aviso: «Comprar ahora» mientras hay tiempo, «Ver cartelera» si se acabó o si el aviso no
+/// trae a dónde ir. Va fijo abajo en `ReclamoEsperaView` (o dentro del contenido si no se ancla).
+struct ReclamoAccion: View {
+    let reclamo: CompraReclamo
+    let segundos: Int?
+    let comprar: (String) -> Void
+    let verCartelera: () -> Void
+
+    var body: some View {
+        if CompraReloj.haVencido(segundos) {
+            BotonPrincipal(titulo: "Ver cartelera", icono: "ticket.fill") { verCartelera() }
+        } else if let destino = EsperaComprador.destino(reclamo) {
+            BotonPrincipal(titulo: "Comprar ahora", icono: "ticket.fill") { comprar(destino) }
+        } else {
+            BotonSecundario(titulo: "Ver cartelera") { verCartelera() }
+        }
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Todo lo que se ve sin sesión: Entrar y Crear cuenta. Fondo negro con brillo dorado, la marca de siempre.
 struct AuthFlujoView: View {
@@ -41,17 +42,29 @@ struct FondoAcceso: View {
     }
 }
 
-/// Cuadro dorado con la «B» de la marca.
+/// El logo de la marca. Si la compilación trae la imagen `LogoMarca` (el ícono de la app, de frente y sin fondo) se usa esa;
+/// mientras no esté, cuadro dorado con la «B» (AUTH-R3-08: el logo canon es el del ícono, no una «B» plana).
 struct LogoMarca: View {
     var lado: CGFloat = 56
 
+    /// La imagen se busca una sola vez.
+    private static let imagenCanon: UIImage? = UIImage(named: "LogoMarca")
+
     var body: some View {
-        Text("B")
-            .font(.custom(Tipografia.Familia.condExtrabold, fixedSize: lado * 0.62))
-            .foregroundStyle(Color.black)
-            .frame(width: lado, height: lado)
-            .background(Marca.dorado, in: RoundedRectangle(cornerRadius: lado * 0.25, style: .continuous))
-            .accessibilityHidden(true)
+        if let imagen = Self.imagenCanon {
+            Image(uiImage: imagen)
+                .resizable()
+                .scaledToFit()
+                .frame(width: lado, height: lado)
+                .accessibilityHidden(true)
+        } else {
+            Text("B")
+                .font(.custom(Tipografia.Familia.condExtrabold, fixedSize: lado * 0.62))
+                .foregroundStyle(Color.black)
+                .frame(width: lado, height: lado)
+                .background(Marca.dorado, in: RoundedRectangle(cornerRadius: lado * 0.25, style: .continuous))
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -86,7 +99,7 @@ struct ZonaMensaje: View {
 ///
 /// El acomodo lo decide `MarcoAcceso`: en teléfono el botón «Entrar» queda fijo abajo (nunca tapado por el teclado) y
 /// «¿Olvidaste tu contraseña?» y el enlace de alta van en línea, a la vista; acostado, la marca con Apple y Google a un lado y
-/// los campos con el botón al otro, sin pie fijo; en iPad, una columna de ancho fijo.
+/// los campos al otro, con el botón fijo al pie de esa columna; en iPad, una columna de ancho fijo sobre un panel.
 @MainActor
 struct EntrarView: View {
     @Environment(SessionStore.self) private var sesion
@@ -187,6 +200,7 @@ struct EntrarView: View {
                 teclado: .emailAddress, contenido: .username, mayusculas: .never,
                 error: errCorreo,
                 ayuda: ayudaOlvide ? "Escribe tu correo y toca «¿Olvidaste tu contraseña?» otra vez." : nil,
+                ayudaEsencial: true,
                 siguiente: .contrasena,
                 alPerderEnfoque: { if !correo.isEmpty { tocoCorreo = true } }
             )

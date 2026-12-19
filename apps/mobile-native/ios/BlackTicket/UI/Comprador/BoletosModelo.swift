@@ -20,6 +20,9 @@ final class BoletosModelo {
     /// Qué boletos son de órdenes de la cuenta y de qué folio (para reenviar, PDF y transferir).
     private(set) var propiedad: PropiedadBoletos = .vacia
 
+    /// Carteles de los eventos (id y título → ruta de la imagen). El API de la cartera no los trae: salen de la cartelera.
+    private(set) var carteles: [String: String] = [:]
+
     @ObservationIgnored private var generacion = 0
     /// Folios que la persona agregó con su código de orden: se vuelven a pedir en cada recarga.
     @ObservationIgnored private var foliosAgregados: [String] = []
@@ -105,6 +108,23 @@ final class BoletosModelo {
             }
             return nil
         }
+    }
+
+    // MARK: Carteles
+
+    /// Pide la cartelera para ponerle cartel a cada tarjeta. Un fallo no molesta: la tarjeta lleva su cartel de tinta.
+    func cargarCarteles(comprador: ApiComprador) async {
+        guard let lista = try? await comprador.eventos(limite: 40) else { return }
+        var pares: [(id: String, titulo: String, imagen: String?)] = []
+        for evento in lista {
+            pares.append((id: evento.id, titulo: evento.title, imagen: evento.image))
+        }
+        carteles = BoletosCartelLogica.mapa(de: pares)
+    }
+
+    /// La ruta de la imagen del evento de una cartera, si la cartelera la trae.
+    func imagen(de evento: WalletEvent) -> String? {
+        BoletosCartelLogica.imagen(id: evento.id, titulo: evento.title, en: carteles)
     }
 
     // MARK: ¿Compraste sin cuenta?

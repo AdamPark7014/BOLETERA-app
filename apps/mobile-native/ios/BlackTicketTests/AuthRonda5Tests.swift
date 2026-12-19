@@ -10,9 +10,11 @@ final class AuthRonda5Tests: XCTestCase {
 
     // MARK: Pie fijo
 
-    func testSoloUnTelefonoDePieTienePieFijoYLlevaSoloElBoton() {
+    /// Ronda 7 (AUTH-R5-01): el teléfono acostado también lleva el botón en un pie fijo (al pie de la columna del formulario),
+    /// porque en línea quedaba bajo el teclado. Las tabletas siguen sin pie.
+    func testSoloLosTelefonosTienenPieFijoYLlevaSoloElBoton() {
         XCTAssertEqual(AuthDisposicion.accionesEnPie(forma: .telefono), ParteAcciones.boton)
-        XCTAssertNil(AuthDisposicion.accionesEnPie(forma: .telefonoAcostado))
+        XCTAssertEqual(AuthDisposicion.accionesEnPie(forma: .telefonoAcostado), ParteAcciones.boton)
         XCTAssertNil(AuthDisposicion.accionesEnPie(forma: .tabletaVertical))
         XCTAssertNil(AuthDisposicion.accionesEnPie(forma: .tabletaHorizontal))
     }
@@ -22,9 +24,10 @@ final class AuthRonda5Tests: XCTestCase {
         XCTAssertNil(AuthDisposicion.accionesEnLinea(forma: .telefono, tecladoVisible: true))
     }
 
-    func testAcostadoElBotonVaEnLineaYElEnlaceSeApartaConElTeclado() {
-        XCTAssertEqual(AuthDisposicion.accionesEnLinea(forma: .telefonoAcostado, tecladoVisible: false), ParteAcciones.todo)
-        XCTAssertEqual(AuthDisposicion.accionesEnLinea(forma: .telefonoAcostado, tecladoVisible: true), ParteAcciones.boton)
+    /// Ronda 7: acostado, el botón va en el pie fijo; en línea queda solo el enlace de alta, y con el teclado se aparta.
+    func testAcostadoElBotonVaAlPieYElEnlaceSeApartaConElTeclado() {
+        XCTAssertEqual(AuthDisposicion.accionesEnLinea(forma: .telefonoAcostado, tecladoVisible: false), ParteAcciones.enlace)
+        XCTAssertNil(AuthDisposicion.accionesEnLinea(forma: .telefonoAcostado, tecladoVisible: true))
     }
 
     func testEnIpadElBotonYElEnlaceVanPegadosAlFormularioConOSinTeclado() {

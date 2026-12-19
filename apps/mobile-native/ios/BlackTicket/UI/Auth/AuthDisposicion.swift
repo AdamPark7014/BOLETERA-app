@@ -18,7 +18,8 @@ enum AuthCampo: Hashable {
 enum FormaAuth: Equatable {
     /// iPhone de pie o ventana angosta: una columna, botón principal anclado abajo.
     case telefono
-    /// iPhone acostado: la marca a un lado y el formulario (con su propio scroll) al otro, botón anclado en esa columna.
+    /// iPhone acostado: la marca (angosta) a un lado y el formulario (con su propio scroll) al otro, con el botón principal
+    /// anclado al pie de esa columna.
     case telefonoAcostado
     /// iPad de pie: una columna de ancho fijo, centrada, con el botón y el enlace de alta pegados bajo el formulario.
     case tabletaVertical
@@ -38,9 +39,9 @@ enum CabeceraAuth: Equatable {
 /// Qué parte de las acciones se pide al dibujarlas: el botón principal, el enlace de alta o las dos juntas. Así el marco
 /// puede dejar fijo solo el botón y poner el enlace en línea, al final del formulario, sin tapar campos.
 enum ParteAcciones: Equatable {
-    /// El botón principal y el enlace de alta (iPad, o un teléfono acostado sin teclado).
+    /// El botón principal y el enlace de alta (iPad).
     case todo
-    /// Solo el botón principal (el pie fijo de un teléfono de pie, o con el teclado abierto).
+    /// Solo el botón principal (el pie fijo de un teléfono, de pie o acostado).
     case boton
     /// Solo el enlace de alta (en línea, bajo el formulario).
     case enlace
@@ -56,6 +57,9 @@ enum BordeCampo: Equatable {
 enum AuthDisposicion {
     /// Ancho de la columna del formulario en iPad (entre 420 y 480 pt).
     static let anchoColumna: CGFloat = 460
+    /// Ancho máximo de la columna de la marca en un teléfono acostado: lo que sobra es del formulario (AUTH-R5-02: con las
+    /// dos columnas iguales, el correo y el celular quedaban cortados).
+    static let anchoMarcaAcostado: CGFloat = 250
     /// Desde este lado corto (en pt) la pantalla se trata como tableta.
     static let tabletaMinima: CGFloat = 600
     /// Cuánto se espera antes de centrar el campo enfocado: lo que tarda el teclado en subir.
@@ -81,28 +85,26 @@ enum AuthDisposicion {
         return .completa
     }
 
-    /// El botón principal de un teléfono nunca se busca ni queda bajo el pliegue: fijo abajo en un teléfono de pie; en uno
-    /// acostado, en línea al final de su columna (que ya cabe sin desplazar, ver `socialLateral`). En tableta va pegado bajo
-    /// el formulario.
+    /// El botón principal de un teléfono nunca se busca ni queda bajo el pliegue ni bajo el teclado: fijo abajo, en un
+    /// teléfono de pie y en uno acostado (en este último, al pie de la columna del formulario; AUTH-R5-01: en línea quedaba
+    /// debajo del teclado). En tableta va pegado bajo el formulario.
     static func accionesAncladas(forma: FormaAuth) -> Bool {
         forma == .telefono || forma == .telefonoAcostado
     }
 
-    /// Lo que va en el pie fijo: en un teléfono de pie, solo el botón principal (el enlace de alta va en línea, para que el
-    /// pie mida lo justo y no tape «¿Olvidaste tu contraseña?»). En el resto no hay pie fijo.
+    /// Lo que va en el pie fijo: en un teléfono (de pie o acostado), solo el botón principal (el enlace de alta va en línea,
+    /// para que el pie mida lo justo y no tape «¿Olvidaste tu contraseña?»). En tableta no hay pie fijo.
     static func accionesEnPie(forma: FormaAuth) -> ParteAcciones? {
-        forma == .telefono ? .boton : nil
+        accionesAncladas(forma: forma) ? .boton : nil
     }
 
-    /// Lo que va en línea, al final del formulario. Con el teclado abierto en un teléfono el enlace de alta se aparta; en un
-    /// teléfono acostado el botón también va en línea (sin pie fijo que se coma la altura).
+    /// Lo que va en línea, al final del formulario. En un teléfono es solo el enlace de alta, y con el teclado abierto se
+    /// aparta; en tableta, el botón y el enlace pegados al formulario.
     static func accionesEnLinea(forma: FormaAuth, tecladoVisible: Bool) -> ParteAcciones? {
         let conEnlace: Bool = mostrarEnlaceAlta(forma: forma, tecladoVisible: tecladoVisible)
         switch forma {
-        case .telefono:
+        case .telefono, .telefonoAcostado:
             return conEnlace ? .enlace : nil
-        case .telefonoAcostado:
-            return conEnlace ? .todo : .boton
         case .tabletaVertical, .tabletaHorizontal:
             return .todo
         }
@@ -114,10 +116,24 @@ enum AuthDisposicion {
         forma == .telefonoAcostado
     }
 
-    /// En un teléfono acostado los campos del paso 1 de «Crear cuenta» van en dos columnas iguales (Nombre y Apellido, Correo
-    /// y Celular): los cuatro caben sin desplazar.
+    /// En un teléfono acostado, en el paso 1 de «Crear cuenta», Nombre y Apellido comparten renglón; el Correo y el Celular
+    /// van cada uno en el suyo, a todo el ancho (AUTH-R5-02: de a dos, el correo y el celular se cortaban). Con letra grande
+    /// Nombre y Apellido también se apilan (`nombreYApellidoJuntos`).
     static func camposEnDosColumnas(forma: FormaAuth) -> Bool {
         forma == .telefonoAcostado
+    }
+
+    /// Nombre y Apellido en un mismo renglón, forzado, solo en un teléfono acostado con letra normal. Con letra grande cada
+    /// uno va en su renglón: el texto escrito no se corta.
+    static func nombreYApellidoJuntos(forma: FormaAuth, letraGrande: Bool) -> Bool {
+        camposEnDosColumnas(forma: forma) && !letraGrande
+    }
+
+    /// La línea de ayuda bajo el campo («Ahí te llegan tus boletos…») se aparta en un teléfono acostado: cada renglón cuenta
+    /// para que los campos quepan sin desplazar. Un error siempre sale, y también una ayuda `esencial` (la respuesta a algo que
+    /// la persona acaba de tocar, como «¿Olvidaste tu contraseña?» sin correo).
+    static func mostrarAyuda(forma: FormaAuth, esencial: Bool = false) -> Bool {
+        esencial || forma != .telefonoAcostado
     }
 
     /// Si se dibuja el texto de apoyo de la cabecera. Un mensaje del servidor o un aviso siempre sale. Sin mensaje, el apoyo
@@ -149,8 +165,8 @@ enum AuthDisposicion {
     }
 
     /// Dónde queda el campo enfocado dentro del área visible de la columna del formulario. En un teléfono acostado el teclado
-    /// y el botón «Entrar» anclado dejan unos 130 pt: el campo se pega ARRIBA (campo, etiqueta y error caben); en el resto
-    /// se centra.
+    /// (unos 200 pt de 402) y el pie con el botón dejan unos 120 pt: el campo se pega ARRIBA, para que la etiqueta, el campo y
+    /// su error (≈ 112 pt) queden a la vista; en el resto se centra.
     static func ancla(forma: FormaAuth) -> UnitPoint {
         forma == .telefonoAcostado ? .top : .center
     }
@@ -158,6 +174,14 @@ enum AuthDisposicion {
     /// El gris del marcador, aclarado lo justo para llegar a 4.5:1 sobre el fondo del campo.
     static func marcadorLegible(sobre fondo: UInt32) -> UInt32 {
         colorLegible(base: marcadorBase, sobre: fondo, minimo: contrasteMarcador)
+    }
+
+    /// Lado del logo según cuánto de la cabecera cabe y la forma: en iPad, con la cabecera completa, el logo es más grande
+    /// (72 pt) para que la marca pese en una pantalla de ese tamaño.
+    static func ladoLogo(_ cabecera: CabeceraAuth, forma: FormaAuth) -> CGFloat {
+        let esTableta: Bool = forma == .tabletaVertical || forma == .tabletaHorizontal
+        if esTableta && cabecera == .completa { return 72 }
+        return ladoLogo(cabecera)
     }
 
     /// Lado del logo según cuánto de la cabecera cabe.

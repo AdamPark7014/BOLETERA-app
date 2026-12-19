@@ -1,11 +1,11 @@
 import SwiftUI
 
 // El marco común de Entrar y Crear cuenta (ronda 3 del capataz, AUTH-01 a AUTH-10; ronda 4, AUTH-R3-01 a -07): decide
-// cómo se reparte la pantalla según la ventana real, ancla SOLO el botón principal abajo en un teléfono de pie (el pie mide
-// lo justo y el enlace de alta va en línea, así no tapa «¿Olvidaste tu contraseña?»), en un teléfono acostado no hay pie
-// fijo (todo va en línea dentro de la columna del formulario y Apple y Google pasan a la columna de la marca), esconde el
-// enlace de alta con el teclado, achica la cabecera con el teclado o la letra grande y centra el campo enfocado sobre el
-// teclado. Todo lo que decide está en `AuthDisposicion` (funciones puras).
+// cómo se reparte la pantalla según la ventana real, ancla SOLO el botón principal abajo en un teléfono (el pie mide lo
+// justo y el enlace de alta va en línea, así no tapa «¿Olvidaste tu contraseña?»; acostado, el pie queda al pie de la
+// columna del formulario y Apple y Google pasan a la columna de la marca), esconde el enlace de alta con el teclado, achica
+// la cabecera con el teclado o la letra grande y centra el campo enfocado sobre el teclado. Todo lo que decide está en
+// `AuthDisposicion` (funciones puras).
 
 // MARK: Centrar el campo enfocado
 
@@ -62,11 +62,12 @@ private struct VentanaAccesoClave: PreferenceKey {
 /// El logo con el nombre «Black Ticket» al lado, en un renglón.
 struct MarcaAcceso: View {
     @Environment(\.piel) private var piel
+    @Environment(\.formaAuth) private var forma
     let cabecera: CabeceraAuth
 
     var body: some View {
         HStack(spacing: Esp.s) {
-            LogoMarca(lado: AuthDisposicion.ladoLogo(cabecera))
+            LogoMarca(lado: AuthDisposicion.ladoLogo(cabecera, forma: forma))
             Text("Black Ticket")
                 .font(cabecera == .completa ? Tipografia.titulo(.grande) : Tipografia.titulo(.subtitulo))
                 .foregroundStyle(piel.tinta)
@@ -111,6 +112,7 @@ struct MensajeAcceso: View {
 struct CampoAcceso: View {
     @Environment(\.piel) private var piel
     @Environment(\.centrarCampo) private var centrar
+    @Environment(\.formaAuth) private var forma
 
     let id: AuthCampo
     let identificador: String
@@ -123,9 +125,15 @@ struct CampoAcceso: View {
     var mayusculas: TextInputAutocapitalization = .sentences
     var error: String? = nil
     var ayuda: String? = nil
+    /// La ayuda responde a algo que la persona acaba de tocar: sale también en un teléfono acostado.
+    var ayudaEsencial = false
     var prefijo: String? = nil
     var segura = false
+    /// Limpia lo escrito (por ejemplo, dejar solo dígitos). Debe devolver el MISMO texto cuando ya está limpio: si el campo se
+    /// reescribe a media captura, los dígitos que siguen se pierden (AUTH-R4-01).
     var formato: ((String) -> String)? = nil
+    /// Cómo se ve lo escrito al salir del campo (el celular: «222 123 4567»). Al volver a entrar se deja otra vez sin formato.
+    var formatoAlSalir: ((String) -> String)? = nil
     /// El campo al que pasa el foco con la tecla «Siguiente».
     var siguiente: AuthCampo? = nil
     var alPerderEnfoque: (() -> Void)? = nil
@@ -190,21 +198,42 @@ struct CampoAcceso: View {
                 }
                 .foregroundStyle(piel.peligro)
                 .accessibilityLabel("Error: \(error)")
-            } else if let ayuda {
+            } else if let ayuda, AuthDisposicion.mostrarAyuda(forma: forma, esencial: ayudaEsencial) {
                 Text(ayuda).font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
             }
         }
         .id(id)
         .onChange(of: texto) { (_: String, nuevo: String) in
-            if let formato {
+            // Solo con el campo en uso: el formato de salida (con espacios) no se deshace al aplicarlo.
+            if let formato, enfocado {
                 let f: String = formato(nuevo)
                 if f != nuevo { texto = f }
             }
         }
         .onChange(of: enfoque.wrappedValue) { (anterior: AuthCampo?, nuevo: AuthCampo?) in
-            if nuevo == id { centrar(id) }
-            if anterior == id && nuevo != id { alPerderEnfoque?() }
+            if nuevo == id {
+                limpiarAlEntrar()
+                centrar(id)
+            }
+            if anterior == id && nuevo != id {
+                acomodarAlSalir()
+                alPerderEnfoque?()
+            }
         }
+    }
+
+    /// Al entrar al campo se quita el formato de salida: así lo que se escribe después no se reacomoda en vivo.
+    private func limpiarAlEntrar() {
+        guard let formato else { return }
+        let limpio: String = formato(texto)
+        if limpio != texto { texto = limpio }
+    }
+
+    /// Al salir del campo se le da su formato de lectura («222 123 4567»).
+    private func acomodarAlSalir() {
+        guard let formatoAlSalir else { return }
+        let acomodado: String = formatoAlSalir(texto)
+        if acomodado != texto { texto = acomodado }
     }
 
     @ViewBuilder
@@ -339,30 +368,36 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         }
     }
 
-    /// Teléfono acostado: la marca (con Apple y Google) a la izquierda y el formulario, con su propio desplazamiento, a la
-    /// derecha. Sin pie fijo: el botón y el enlace de alta van en línea al final de la columna (un pie fijo se comía casi toda
-    /// la altura y tapaba campos, AUTH-R3-01 y -02).
+    /// Teléfono acostado: la marca (con Apple y Google), angosta, a la izquierda y el formulario, con su propio
+    /// desplazamiento, a la derecha. El botón principal va FIJO al pie de la columna del formulario: con el teclado abierto
+    /// (la mitad de la altura) ya no queda debajo de él (AUTH-R5-01). El enlace de alta va en línea y se aparta con el teclado.
+    /// La marca mide como mucho `anchoMarcaAcostado`: el resto es del formulario, y el correo y el celular no se cortan
+    /// (AUTH-R5-02).
     private func acostado(forma: FormaAuth, cabecera: CabeceraAuth) -> some View {
         HStack(alignment: .top, spacing: Esp.xl) {
             ScrollView {
+                // Aire arriba (AUTH-R4-02): acostado no hay barra de estado y el logo quedaba pegado al borde.
                 marca(cabecera)
-                    .padding(.top, Esp.s)
+                    .padding(.top, Esp.m)
                     .padding(.bottom, Esp.m)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: AuthDisposicion.anchoMarcaAcostado)
             ScrollView {
                 VStack(alignment: .leading, spacing: Esp.m) {
                     formulario()
                     accionesEnLinea(forma: forma)
                 }
-                .padding(.top, Esp.s)
+                .padding(.top, Esp.m)
                 .padding(.bottom, Esp.m)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                barraAnclada(forma: forma, horizontal: 0)
+            }
             .frame(maxWidth: AuthDisposicion.anchoColumna)
         }
         .padding(.horizontal, Esp.margenForma)
@@ -395,16 +430,27 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         .scrollBounceBehavior(.basedOnSize)
     }
 
+    /// El formulario de iPad sobre un panel propio (un tono más claro que el fondo y filo fino): ya no es una columna suelta
+    /// sobre negro, y los campos se despegan del panel (AUTH-R3-08).
     private var columnaTableta: some View {
         VStack(alignment: .leading, spacing: Esp.l) {
             formulario()
             acciones(.todo)
         }
+        .padding(Esp.l)
         .frame(maxWidth: AuthDisposicion.anchoColumna)
+        .background(
+            piel.tinta.opacity(0.04),
+            in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
+                .stroke(piel.borde, lineWidth: 1)
+        )
     }
 
-    /// Lo que va en línea al final del formulario según la forma y el teclado (el enlace de alta; en un teléfono acostado,
-    /// también el botón principal).
+    /// Lo que va en línea al final del formulario según la forma y el teclado (el enlace de alta; en iPad, también el botón
+    /// principal).
     @ViewBuilder
     private func accionesEnLinea(forma: FormaAuth) -> some View {
         if let parte = AuthDisposicion.accionesEnLinea(forma: forma, tecladoVisible: teclado) {

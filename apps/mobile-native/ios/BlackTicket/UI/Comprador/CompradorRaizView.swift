@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Interfaz del comprador: Inicio, Buscar, Boletos y Perfil. Con menos de 600 pt de ancho (iPhone vertical) va una barra
 /// de abajo PROPIA y opaca (`CompradorBarraPestanas`); desde 600 pt (iPad, iPhone acostado) las mismas cuatro secciones
@@ -12,7 +13,7 @@ import SwiftUI
 @MainActor
 struct CompradorRaizView: View {
     @Environment(\.piel) private var piel
-    @Environment(\.dynamicTypeSize) private var tamano
+    @Environment(\.dynamicTypeSize) private var tamanoUsuario
     @Environment(\.horizontalSizeClass) private var claseHorizontal
     @Environment(SessionStore.self) private var sesion
     /// Lo inyecta `RootView`: así la hoja de la lista de espera comparte la misma navegación.
@@ -20,6 +21,12 @@ struct CompradorRaizView: View {
 
     private var pestanaElegida: Binding<CompradorPestana> {
         Binding(get: { nav.pestana }, set: { nav.pestana = $0 })
+    }
+
+    /// El tamaño de letra con el que se dibuja todo el comprador: en iPad, un paso más que el del sistema (letra de
+    /// lectura de 13 pt o más, COMP-R5-03); en iPhone, el del sistema.
+    private var tamano: DynamicTypeSize {
+        CompradorLetraTableta.tamano(tamanoUsuario, esTableta: UIDevice.current.userInterfaceIdiom == .pad)
     }
 
     var body: some View {
@@ -43,6 +50,7 @@ struct CompradorRaizView: View {
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .dynamicTypeSize(tamano)
         }
         .background(piel.fondo.ignoresSafeArea())
         .task(id: nav.versionBoletos) { await nav.refrescarCuenta(api: sesion.comprador) }

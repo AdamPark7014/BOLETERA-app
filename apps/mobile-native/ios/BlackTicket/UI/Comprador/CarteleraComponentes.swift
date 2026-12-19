@@ -49,6 +49,9 @@ struct CarteleraCartel: View {
     let url: URL?
     let categoria: String?
     let id: String
+    /// El ícono de la categoría cuando no hay imagen (o mientras carga). Un evento agotado no lo lleva: «Agotado» ya lo dice
+    /// su etiqueta y el cartel solo se atenúa (COMP-R5-01).
+    var conGlifo = true
 
     var body: some View {
         let tinta: CarteleraTinta = CarteleraLogica.tinta(categoria: categoria, id: id)
@@ -58,20 +61,33 @@ struct CarteleraCartel: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            Image(systemName: CategoriaEvento.icono(categoria))
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(piel.acento.opacity(0.8))
-                .accessibilityHidden(true)
             if let url {
                 AsyncImage(url: url) { (fase: AsyncImagePhase) in
                     switch fase {
                     case .success(let imagen):
                         imagen.resizable().scaledToFill()
                     default:
-                        Color.clear
+                        // Mientras carga o si falla, el ícono de la categoría. Con la imagen puesta ya no se dibuja debajo:
+                        // se transparentaba y quedaba un «boleto fantasma» sobre la foto (COMP-R5-01).
+                        glifo
                     }
                 }
+            } else {
+                glifo
             }
+        }
+    }
+
+    /// El ícono de la categoría, solo para cuando no hay imagen.
+    @ViewBuilder
+    private var glifo: some View {
+        if conGlifo {
+            Image(systemName: CategoriaEvento.icono(categoria))
+                .font(.system(size: 34, weight: .semibold))
+                .foregroundStyle(piel.acento.opacity(0.8))
+                .accessibilityHidden(true)
+        } else {
+            Color.clear
         }
     }
 }
@@ -113,9 +129,7 @@ struct CarteleraTarjeta: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            CarteleraCartel(url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id)
-                .frame(width: 92, height: 124)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            cartel
             textos
         }
         .tarjeta(piel, relleno: 12)
@@ -123,16 +137,32 @@ struct CarteleraTarjeta: View {
         .accessibilityHint("Abre el evento")
     }
 
+    /// El cartel. Si el evento está agotado, SOLO el cartel se atenúa (más oscuro y con menos color): el texto y las etiquetas
+    /// quedan a opacidad plena para leerse a 4.5:1 o más (COMP-R5-01).
+    private var cartel: some View {
+        let agotado: Bool = CarteleraLogica.estaAgotado(evento)
+        return CarteleraCartel(
+            url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id, conGlifo: !agotado
+        )
+        .frame(width: 92, height: 124)
+        .saturation(agotado ? 0.35 : 1)
+        .overlay {
+            if agotado { Color.black.opacity(0.45) }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
     private var textos: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Insignia(
+            // Las etiquetas van en un flujo: si no caben juntas, la segunda baja entera a otro renglón (no se parte en dos).
+            CompradorFlujo {
+                InsigniaLegible(
                     texto: CategoriaEvento.nombre(evento.category),
-                    color: CarteleraEstilo.color(evento.category),
-                    tamano: 11
+                    hex: CarteleraChipLegible.hexCategoria(evento.category),
+                    tamano: 12
                 )
                 if let urgencia = CompradorLogica.etiquetaUrgencia(evento, ahora: Date()), urgencia != "Agotado" {
-                    Insignia(texto: urgencia, color: ColorModulo.ambar, tamano: 11)
+                    InsigniaLegible(texto: urgencia, hex: HexModulo.ambar, tamano: 12)
                 }
             }
             Text(evento.title)
@@ -161,7 +191,7 @@ struct CarteleraTarjeta: View {
     @ViewBuilder
     private var precio: some View {
         if CarteleraLogica.estaAgotado(evento) {
-            Insignia(texto: "Agotado", color: piel.peligro, tamano: 12)
+            InsigniaLegible(texto: "Agotado", hex: piel.hex.peligro, tamano: 12)
         } else if let desde = CarteleraLogica.desdeTexto(evento) {
             Text(desde)
                 .font(Tipografia.cifra(16))
@@ -274,14 +304,14 @@ struct CarteleraDestacado: View {
 
     private var textos: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Insignia(
+            CompradorFlujo {
+                InsigniaLegible(
                     texto: CategoriaEvento.nombre(evento.category),
-                    color: CarteleraEstilo.color(evento.category),
+                    hex: CarteleraChipLegible.hexCategoria(evento.category),
                     tamano: 12
                 )
                 if etiqueta == nil, CarteleraLogica.estaAgotado(evento) {
-                    Insignia(texto: "Agotado", color: piel.peligro, tamano: 12)
+                    InsigniaLegible(texto: "Agotado", hex: piel.hex.peligro, tamano: 12)
                 }
             }
             Text(evento.title.uppercased())
@@ -403,8 +433,9 @@ struct CarteleraLista: View {
     var columnas: Int = 1
 
     var body: some View {
-        // Los eventos con boletos primero y los agotados al final, atenuados (COMP-14): un evento agotado no es lo
-        // primero que alguien quiere ver.
+        // Los eventos con boletos primero y los agotados al final (COMP-14): un evento agotado no es lo primero que alguien
+        // quiere ver. Se atenúa solo su cartel (en `CarteleraTarjeta`); la tarjeta entera NO baja de opacidad, o el texto y
+        // las etiquetas no llegaban a 4.5:1 (COMP-R5-01).
         CompradorRejilla(
             elementos: CompradorLogica.agotadosAlFinal(eventos),
             columnas: columnas,
@@ -412,7 +443,6 @@ struct CarteleraLista: View {
         ) { (evento: EventoCatalogo) in
             NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
                 CarteleraTarjeta(evento: evento)
-                    .opacity(CarteleraLogica.estaAgotado(evento) ? 0.62 : 1)
             }
             .buttonStyle(EstiloPresionado())
         }

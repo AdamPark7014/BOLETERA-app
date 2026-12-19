@@ -448,11 +448,20 @@ struct InicioContenido: View {
                 .foregroundStyle(piel.tinta)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, Esp.margen)
+            let anchoTarjeta: CGFloat = Adaptable.anchoTarjeta(tamano, anchoPantalla: anchoDelPanel)
             if carril.clave == "mas" {
                 CarteleraLista(eventos: carril.eventos, columnas: columnas)
                     .padding(.horizontal, Esp.margen)
+            } else if CompradorCarrilTableta.enRejilla(
+                cantidad: carril.eventos.count, anchoPanel: anchoDelPanel, anchoTarjeta: anchoTarjeta
+            ) {
+                // iPad: con pocos eventos el carril no deja la mitad del panel vacío; llena el ancho en columnas.
+                CarteleraLista(
+                    eventos: carril.eventos,
+                    columnas: CompradorCarrilTableta.columnas(delPanel: columnas, cantidad: carril.eventos.count)
+                )
+                .padding(.horizontal, Esp.margen)
             } else {
-                let anchoTarjeta: CGFloat = Adaptable.anchoTarjeta(tamano, anchoPantalla: anchoDelPanel)
                 ScrollView(.horizontal, showsIndicators: false) {
                     // COMP-R4-01: HStack y no LazyHStack. El carril perezoso mide su alto con las tarjetas que ya dibujó y, si la
                     // primera tenía el título en un renglón, recortaba el precio «desde $…» de la que lo tiene en dos. Con todas

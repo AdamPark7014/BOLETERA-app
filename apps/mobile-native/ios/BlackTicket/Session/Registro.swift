@@ -90,7 +90,23 @@ enum ValidadorRegistro {
         return nacional.count == 10 ? nacional : nil
     }
 
-    /// Para mostrar mientras se escribe: «222 123 4567».
+    /// Lo que el campo guarda MIENTRAS se escribe: solo los dígitos, hasta 10, sin espacios. Si lo escrito ya es así, devuelve
+    /// lo mismo y el campo no se reescribe a media captura: reacomodar «222 1» en vivo hacía que los dígitos siguientes se
+    /// perdieran («222 167» en vez de «2221234567», AUTH-R4-01). Un pegado con «+52», espacios o guiones sí se limpia.
+    static func celularMientrasSeEscribe(_ texto: String) -> String {
+        var digitos: String = texto.filter { $0.isASCII && $0.isNumber }
+        if digitos.count > 10, digitos.hasPrefix("52") { digitos = String(digitos.dropFirst(2)) }
+        return String(digitos.prefix(10))
+    }
+
+    /// Lo que se ve al salir del campo: «222 123 4567» solo si el número está completo; incompleto se deja como se escribió,
+    /// sin espacios.
+    static func celularAlSalir(_ texto: String) -> String {
+        let digitos: String = celularMientrasSeEscribe(texto)
+        return digitos.count == 10 ? celularConFormato(digitos) : digitos
+    }
+
+    /// El formato «222 123 4567» con los dígitos que haya.
     static func celularConFormato(_ texto: String) -> String {
         var digitos = texto.filter { $0.isASCII && $0.isNumber }
         if digitos.count > 10, digitos.hasPrefix("52") { digitos = String(digitos.dropFirst(2)) }
