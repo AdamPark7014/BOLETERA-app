@@ -111,10 +111,10 @@ export function fillBuckets(
     filled.push({ bucket, value: known.get(bucket) ?? 0 });
     known.delete(bucket);
   }
-  // Lo que cayó fuera de la ventana (borde del periodo) no se pierde: va al final, en orden.
-  const rest = [...known.entries()].sort(([a], [b]) => a.localeCompare(b));
-  for (const [bucket, value] of rest) filled.push({ bucket, value });
-  return filled;
+  // Lo que cayó fuera de la ventana (borde del periodo) no se pierde, pero entra en su lugar del calendario:
+  // antes iba al final y el eje leía «19 dic, 9 dic, 10 dic» (hiperpulida 19-12-2026).
+  for (const [bucket, value] of known) filled.push({ bucket, value });
+  return filled.sort((a, b) => a.bucket.localeCompare(b.bucket));
 }
 
 /**

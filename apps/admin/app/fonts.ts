@@ -1,4 +1,12 @@
-import { Archivo, Pinyon_Script, Roboto, Roboto_Mono } from 'next/font/google';
+import { Archivo, Inter, Pinyon_Script, Roboto, Roboto_Mono } from 'next/font/google';
+
+// Hiperpulida 19-12-2026 (Adam: «premium… limpio como tipo Apple»): el panel usa
+// Inter para texto, títulos y cifras; Roboto/Archivo quedan para lo que aún los lea.
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
 
 // Tipografía Black Ticket (maqueta 14-11-2026): Roboto para texto, Archivo
 // condensado para titulares y cifras, Pinyon Script para el «Black» del logo.
@@ -30,6 +38,6 @@ const mono = Roboto_Mono({
   display: 'swap',
 });
 
-export const blackTicketFontVars = [roboto, archivo, script, mono]
+export const blackTicketFontVars = [inter, roboto, archivo, script, mono]
   .map((font) => font.variable)
   .join(' ');

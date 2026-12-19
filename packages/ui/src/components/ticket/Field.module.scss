@@ -143,3 +143,11 @@
   font-size: 18px;
   line-height: 24px;
 }
+
+// Hiperpulida 19-12-2026: campo del panel con esquinas de 10 px, fondo apenas elevado y filete neutro frío
+// (var(--bt-pro-control-line) conserva el 3:1 de WCAG 1.4.11 que tenía el cálido). Compra y taquilla no cambian.
+.admin.control {
+  border-color: var(--bt-pro-control-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}

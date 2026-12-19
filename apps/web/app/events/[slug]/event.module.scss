@@ -141,7 +141,7 @@
 }
 
 .tagGold {
-  background: var(--gold);
+  background: var(--gold-fill, var(--gold));
   color: #000;
 }
 
@@ -176,6 +176,8 @@
 .heroActions {
   display: flex;
   flex-wrap: wrap;
+  /* El «desde» va centrado con el botón, no pegado arriba (hiperpulida 19-12-2026). */
+  align-items: center;
   gap: 14px;
   margin-top: 6px;
 
@@ -423,7 +425,7 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: var(--gold);
+  background: var(--gold-fill, var(--gold));
 }
 
 /* ----------------------------------------------------- compra: filtros */
@@ -587,7 +589,7 @@
   cursor: pointer;
 
   &[aria-pressed='true'] {
-    background: var(--gold);
+    background: var(--gold-fill, var(--gold));
     color: #000;
   }
 }
@@ -1721,7 +1723,7 @@ button.textLink {
     }
 
     &[aria-pressed='true'] {
-      background: var(--gold);
+      background: var(--gold-fill, var(--gold));
       color: #0b0907;
 
       &:hover {
@@ -1827,7 +1829,7 @@ button.textLink {
 
 .proposalPrimary {
   border: 0;
-  background: var(--gold);
+  background: var(--gold-fill, var(--gold));
   color: #0b0907;
 
   &:hover {

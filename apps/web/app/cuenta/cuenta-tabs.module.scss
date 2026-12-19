@@ -21,7 +21,7 @@
 
   &[aria-selected='true'] {
     color: #000;
-    background: var(--gold);
+    background: var(--gold-fill, var(--gold));
     border-color: var(--gold);
   }
 

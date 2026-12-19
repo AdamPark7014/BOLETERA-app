@@ -317,3 +317,65 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Hiperpulida 19-12-2026: control segmentado tipo Apple (un riel con la opción elegida en vidrio claro), en vez
+   de una fila de píldoras sueltas con contorno. Al tacto cada opción conserva sus 44 px. */
+.segment.segment {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.segment.segment button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: 500;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.segment.segment button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+.segment.segment .segmentOn,
+.segment.segment .segmentOn:hover {
+  background: var(--bt-pro-text);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  color: var(--bt-pro-on-light);
+  font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .segment.segment button {
+    min-height: 44px;
+  }
+}
+
+/* Campos: filete neutro frío con el mismo contraste (≥3:1) que el cálido de antes. */
+.trigger,
+.option,
+.stepper button {
+  border-color: var(--bt-pro-control-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.stepField {
+  border-color: var(--bt-pro-control-line);
+  border-radius: 10px;
+}

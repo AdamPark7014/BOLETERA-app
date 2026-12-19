@@ -176,3 +176,14 @@ main:focus-visible {
   min-height: 100vh;
   min-height: 100svh;
 }
+
+/* Hiperpulida 19-12-2026 (Adam: «super premium… tipo Apple, con la identidad de la boletera»): el dorado de la
+   tienda pasa del café apagado de antes a champaña con luz; los rellenos dorados usan `--gold-fill`. El texto
+   sobre él es casi negro (var(--bt-pro-on-gold)): contraste mayor que el negro sobre el dorado viejo. */
+.app-shell[data-black-ticket] {
+  --gold: var(--bt-pro-gold);
+  --gold-soft: var(--bt-pro-gold-soft);
+  --gold-deep: var(--bt-pro-gold-deep);
+  --gold-wash: rgba(214, 178, 122, 0.12);
+  --gold-fill: var(--bt-pro-gold-fill);
+}

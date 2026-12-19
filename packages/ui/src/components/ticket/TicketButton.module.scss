@@ -135,3 +135,85 @@
     background: $bt-ink-raised;
   }
 }
+
+// Hiperpulida 19-12-2026: en el panel (densidad admin) el botón toma la piel «Pro»: esquinas de 10 px,
+// principal en dorado champaña con luz y secundarios de vidrio. Compra y taquilla no cambian.
+.admin {
+  border-radius: 10px;
+  padding-inline: $space-4;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.admin.primary {
+  background: var(--bt-pro-gold-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 8px 20px -10px rgba(214, 178, 122, 0.6);
+  color: var(--bt-pro-on-gold);
+
+  &:hover:not(:disabled) {
+    background: var(--bt-pro-gold-fill-hover);
+  }
+
+  &:active:not(:disabled) {
+    background: var(--bt-pro-gold-press);
+  }
+}
+
+.admin.secondary,
+.admin.ghost {
+  border-color: rgba(255, 255, 255, 0.075);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  font-weight: 500;
+
+  &:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.09);
+  }
+}
+
+.admin.danger {
+  border-color: rgba(229, 72, 77, 0.5);
+  background: rgba(229, 72, 77, 0.08);
+  font-weight: 500;
+}
+
+.admin:disabled {
+  box-shadow: none;
+}
+
+// Hiperpulida 19-12-2026: en la tienda (densidad compra) el botón principal también va en dorado champaña con
+// luz arriba; el secundario se vuelve vidrio. Taquilla conserva su dorado de 7:1 para leerse de lejos.
+.compra.primary {
+  background: var(--bt-pro-gold-fill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 10px 28px -12px rgba(214, 178, 122, 0.65);
+  color: var(--bt-pro-on-gold);
+
+  &:hover:not(:disabled) {
+    background: var(--bt-pro-gold-fill-hover);
+  }
+
+  &:active:not(:disabled) {
+    background: var(--bt-pro-gold-press);
+  }
+}
+
+.compra.secondary {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.11);
+  }
+}
+
+.compra:disabled {
+  box-shadow: none;
+}

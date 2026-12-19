@@ -198,7 +198,7 @@
   span {
     display: block;
     height: 100%;
-    background: var(--gold);
+    background: var(--gold-fill, var(--gold));
     transform-origin: left;
     transition: transform 1s linear;
   }

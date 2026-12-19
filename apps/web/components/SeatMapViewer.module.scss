@@ -714,3 +714,29 @@
     transform: none;
   }
 }
+
+/* Hiperpulida 19-12-2026: atajos de nivel como píldoras de vidrio (antes cajas cuadradas). */
+.sec,
+.secActive {
+  border-color: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  font-weight: 500;
+}
+
+.sec:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.secActive,
+.secActive:hover {
+  border-color: transparent;
+  background: var(--bt-pro-text);
+  color: var(--bt-pro-on-light);
+  font-weight: 600;
+
+  em {
+    color: rgba(10, 10, 12, 0.6);
+  }
+}

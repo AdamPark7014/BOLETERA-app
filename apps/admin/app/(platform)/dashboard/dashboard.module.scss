@@ -569,3 +569,61 @@
     display: none;
   }
 }
+
+/* Hiperpulida 19-12-2026 · capa Pro del Inicio (ver frame.module.scss). */
+.ghostBtn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  font-weight: 500;
+
+  &:hover:not(:disabled) {
+    border-color: var(--line-strong);
+    background: rgba(255, 255, 255, 0.09);
+  }
+}
+
+@media (pointer: coarse) {
+  .ghostBtn {
+    min-height: 44px;
+  }
+}
+
+.bars {
+  gap: 10px;
+  border-bottom-color: var(--line);
+  background-image: repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent 64px,
+    rgba(255, 255, 255, 0.045) 64px,
+    rgba(255, 255, 255, 0.045) 65px
+  );
+}
+
+.barNow,
+.barPrev {
+  border-radius: 6px 6px 2px 2px;
+}
+
+.barNow {
+  background: var(--bt-pro-bar-fill);
+  box-shadow: 0 0 18px -6px rgba(255, 255, 255, 0.35);
+}
+
+.barPrev,
+.swatchPrev {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.barLabel {
+  color: var(--text-tertiary);
+}
+
+.failures {
+  border-color: rgba(229, 72, 77, 0.45);
+  border-radius: 14px;
+}

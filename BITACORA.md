@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 01:50 (México) · claude-code · hiperpulida de diseño del panel y la tienda (piel «Pro»)
+
+- **Pedido de Adam (19-12):** «hiperpulida de diseño para que se vea super premium… limpio como tipo Apple… con la
+  identidad visual de la boletera… muchísimo más profesional». Referencia de limpieza: capturas de Arta.
+- **Qué cambió (sin tocar la app móvil ni la taquilla):** paleta Pro definida una vez en `packages/ui/src/styles/theme.scss`
+  (`--bt-pro-*`: neutros fríos, dorado champaña con degradado de luz, vidrio). Panel: Inter (`apps/admin/app/fonts.ts`),
+  títulos y cifras en tipo oración (adiós cartel condensado en mayúsculas), superficies con borde de luz y sombra,
+  barra superior de vidrio, menú con píldora, tablas sin versalitas, control segmentado tipo Apple, botones de una sola
+  familia (capa al final de `frame.module.scss`, `controls.module.scss`, `dashboard.module.scss`). `TicketButton` y
+  `Field` cambian solo en densidad admin (y el botón también en compra). Tienda: dorado champaña (`.app-shell` en
+  `globals.css`, rellenos con `--gold-fill`), píldoras de nivel del mapa, «desde» centrado con «Comprar boletos».
+  Los títulos de evento de la tienda siguen en cartel condensado (identidad de marca): se le pregunta a Adam.
+- **Bug arreglado:** el eje del tablero ponía «19 dic, 9 dic, 10 dic» (días fuera de la ventana al final);
+  `dashboard/_lib/derive.ts` ahora ordena por fecha.
+- **Verificado:** capturas antes/después a 1440 y 390 en `C:\dev\datos\proyectos-claude\black-ticket\hiperpulida`
+  (láminas en `laminas/`), tsc del admin limpio, prettier. Guardián de color: mis literales pasaron a tokens; el exceso
+  de 121 sobre la línea base ya venía de main (no se selló).
+- **No desplegado.** Falta: sí de Adam a la dirección, capataz `--anchos todos` a 10/10 y limpiar disco del servidor
+  (4.5 GB libres, pide 6) antes de publicar.
 ## 18-12-2026, 18:00 (México) · claude-code · app iOS: ronda 5 del capataz (GRAVE y MEDIO de la ronda 4)
 
 - **Encargo:** corregir en la app nativa de iOS (`apps/mobile-native/ios`) lo que dejó la ronda 4 del capataz, en este orden:
