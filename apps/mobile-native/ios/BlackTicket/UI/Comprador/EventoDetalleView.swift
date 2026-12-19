@@ -443,7 +443,10 @@ struct EventoContenido: View {
                 BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
             }
             EventoFilaView(modelo: modelo)
-            MapaDeFicha(modelo: modelo, alto: altoMapa, pedirEspera: pedirEsperaDelMapa)
+            // MAPA-R7-01: la disposición se pasa SIEMPRE. Sin ella el mapa usaba `.columnaBase` y, con letra grande o de accesibilidad,
+            // la tarjeta seguía después de la leyenda (sin plegar) y «Elegir asientos» quedaba bajo la barra. Con letra normal la
+            // disposición de una columna es igual a `.columnaBase` (banderas en `false`), así que iPhone vertical no cambia.
+            MapaDeFicha(modelo: modelo, alto: altoMapa, disposicion: disposicion, pedirEspera: pedirEsperaDelMapa)
             EventoZonasView(
                 modelo: modelo,
                 evento: evento,

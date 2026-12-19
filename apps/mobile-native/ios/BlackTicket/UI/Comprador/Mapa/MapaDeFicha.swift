@@ -8,7 +8,9 @@ struct MapaDeFicha: View {
     let modelo: EventoModelo
     var alto: CGFloat? = nil
     /// Qué va dentro de la sección del mapa (controles al lado o debajo, leyenda, tarjeta) y qué pone la ficha en otro sitio.
-    var disposicion: DisposicionMapa = .columnaBase
+    /// OBLIGATORIA, sin valor por omisión: con uno, una llamada que la olvidaba (`cuerpoConMapa`) usaba `.columnaBase` y las banderas
+    /// de letra grande nunca llegaban al pie (MAPA-R7-01). Quien no tenga una propia pasa `.columnaBase` a propósito.
+    let disposicion: DisposicionMapa
     /// Abre la lista de espera de una zona agotada («Avisarme si se libera» de la tarjeta de la zona). `nil`: no se ofrece.
     var pedirEspera: ((Oferta?) -> Void)? = nil
 

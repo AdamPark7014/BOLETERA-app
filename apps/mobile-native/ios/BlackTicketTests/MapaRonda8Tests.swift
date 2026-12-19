@@ -494,6 +494,71 @@ final class MapaR8DisposicionTests: XCTestCase {
         XCTAssertFalse(DisposicionMapa.columnaBase.leyendaPlegadaConZona)
     }
 
+    // MARK: MAPA-R7-01 · las banderas llegan al pie del mapa
+
+    /// MAPA-R7-01: en la captura de CI la ficha de una columna con letra grande llamaba a `MapaDeFicha` sin su disposición (usaba
+    /// `.columnaBase`) y la tarjeta seguía después de la leyenda sin plegar. `ajustesDelPie` es lo único que `PieDelMapa` toma de la
+    /// disposición: con letra grande o de accesibilidad sin plano fijo trae la tarjeta primero y la leyenda plegable con zona. La
+    /// llamada de `EventoDetalleView.cuerpoConMapa` ya no puede olvidarla: `MapaDeFicha.disposicion` no tiene valor por omisión.
+    func testConLetraGrandeOAccesibilidadLosAjustesDelPieTraenLaTarjetaPrimeroYLaLeyendaPlegableConZona() {
+        let casos: [(escala: Double, alto: Double)] = [(1.35, 600), (1.65, 852), (2.35, 750), (3.12, 750), (3.12, 932)]
+        for c in casos {
+            let d: DisposicionMapa = DisposicionMapa.calcular(ancho: 393, alto: c.alto, claseCompacta: false, escalaLetra: c.escala)
+            let esperado: AjustesDelPieDelMapa = AjustesDelPieDelMapa(
+                conTarjeta: true, conLeyenda: true, tarjetaPrimero: true, plegarLeyenda: false, plegarLeyendaConZona: true
+            )
+            XCTAssertEqual(d.ajustesDelPie, esperado, "letra \(c.escala), alto \(c.alto)")
+            XCTAssertNotEqual(d.ajustesDelPie, DisposicionMapa.columnaBase.ajustesDelPie, "letra \(c.escala), alto \(c.alto)")
+        }
+    }
+
+    /// Con letra normal el pie queda exactamente como antes (la disposición de siempre): iPhone vertical no cambia.
+    func testConLetraNormalLosAjustesDelPieSonLosDeLaColumnaBase() {
+        let base: AjustesDelPieDelMapa = DisposicionMapa.columnaBase.ajustesDelPie
+        XCTAssertEqual(
+            base,
+            AjustesDelPieDelMapa(
+                conTarjeta: true, conLeyenda: true, tarjetaPrimero: false, plegarLeyenda: false, plegarLeyendaConZona: false
+            )
+        )
+        for escala in [0.82, normal, 1.24] {
+            for alto in [600.0, 852.0] {
+                let d: DisposicionMapa = DisposicionMapa.calcular(ancho: 393, alto: alto, claseCompacta: false, escalaLetra: escala)
+                XCTAssertEqual(d.ajustesDelPie, base, "letra \(escala), alto \(alto)")
+            }
+        }
+    }
+
+    /// iPad, teléfono acostado y plano fijo con letra grande: los ajustes siguen lo que ya hacían (la letra de accesibilidad no los
+    /// cambia en iPad ni en horizontal).
+    func testLosAjustesDelPieEnIPadHorizontalYPlanoFijoNoCambian() {
+        for escala in [normal, letraGrande, letraMasGrande] {
+            let tableta: DisposicionMapa = DisposicionMapa.calcular(ancho: 834, alto: 1194, claseCompacta: false, escalaLetra: escala)
+            XCTAssertEqual(
+                tableta.ajustesDelPie,
+                AjustesDelPieDelMapa(
+                    conTarjeta: false, conLeyenda: true, tarjetaPrimero: false, plegarLeyenda: false, plegarLeyendaConZona: false
+                ),
+                "iPad, letra \(escala)"
+            )
+            let acostado: DisposicionMapa = DisposicionMapa.calcular(ancho: 852, alto: 393, claseCompacta: true, escalaLetra: escala)
+            XCTAssertEqual(
+                acostado.ajustesDelPie,
+                AjustesDelPieDelMapa(
+                    conTarjeta: false, conLeyenda: false, tarjetaPrimero: true, plegarLeyenda: false, plegarLeyendaConZona: false
+                ),
+                "iPhone horizontal, letra \(escala)"
+            )
+        }
+        let fijo: DisposicionMapa = DisposicionMapa.calcular(ancho: 393, alto: 852, claseCompacta: false, escalaLetra: letraGrande)
+        XCTAssertEqual(
+            fijo.ajustesDelPie,
+            AjustesDelPieDelMapa(
+                conTarjeta: false, conLeyenda: false, tarjetaPrimero: true, plegarLeyenda: true, plegarLeyendaConZona: false
+            )
+        )
+    }
+
     /// Para cualquier alto y letra grande sin accesibilidad: el modo fijo solo sale con el 40 % libre, y la disposición coincide con
     /// la función pura.
     func testElModoFijoSoloSaleConElEspacioLibreSuficiente() {

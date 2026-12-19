@@ -51,6 +51,15 @@ struct DisposicionMapa: Equatable {
         plegada || (plegadaConZona && hayZona)
     }
 
+    /// Lo único que `PieDelMapa` lee de la disposición (qué pinta, en qué orden y si pliega la leyenda). La sección del mapa lo
+    /// toma de aquí, así que el cableado de las banderas se prueba sin simulador (MAPA-R7-01).
+    var ajustesDelPie: AjustesDelPieDelMapa {
+        AjustesDelPieDelMapa(
+            conTarjeta: tarjetaDentro, conLeyenda: leyendaDentro, tarjetaPrimero: tarjetaPrimero,
+            plegarLeyenda: leyendaPlegada, plegarLeyendaConZona: leyendaPlegadaConZona
+        )
+    }
+
     /// La disposición de siempre (una columna, todo dentro): la que usan las llamadas que fijan su propio alto.
     static let columnaBase = DisposicionMapa(
         modo: .columna, altoPlano: nil, controlesEnColumna: false, tarjetaDentro: true, leyendaDentro: true, leyendaPlegada: false,
@@ -181,6 +190,15 @@ struct DisposicionMapa: Equatable {
             tarjetaPrimero: false, leyendaPlegadaConZona: false
         )
     }
+}
+
+/// Los parámetros de `PieDelMapa` que salen de la disposición (ver `DisposicionMapa.ajustesDelPie`).
+struct AjustesDelPieDelMapa: Equatable {
+    let conTarjeta: Bool
+    let conLeyenda: Bool
+    let tarjetaPrimero: Bool
+    let plegarLeyenda: Bool
+    let plegarLeyendaConZona: Bool
 }
 
 // MARK: MAPA-R6-04 · un solo aviso, que cambia con el estado

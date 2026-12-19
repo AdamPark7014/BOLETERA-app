@@ -193,13 +193,15 @@ private struct MapaLienzo: View {
 
     /// Aviso, leyenda y tarjeta de la zona bajo el plano (lo que `DisposicionMapa` deja dentro; lo demás lo pone la ficha).
     private var pieDelMapa: some View {
-        PieDelMapa(
+        // Todo lo que el pie lee de la disposición sale de `ajustesDelPie` (se prueba en `MapaR8DisposicionTests`, MAPA-R7-01).
+        let ajustes: AjustesDelPieDelMapa = disposicion.ajustesDelPie
+        return PieDelMapa(
             panel: panel, ui: ui, zonas: zonas, elegidos: elegidos, ofertaElegidaId: ofertaElegidaId,
             conAsientos: mapa.tieneAsientos,
-            conTarjeta: disposicion.tarjetaDentro, conLeyenda: disposicion.leyendaDentro,
-            tarjetaPrimero: disposicion.tarjetaPrimero,
-            plegarLeyenda: disposicion.leyendaPlegada,
-            plegarLeyendaConZona: disposicion.leyendaPlegadaConZona,
+            conTarjeta: ajustes.conTarjeta, conLeyenda: ajustes.conLeyenda,
+            tarjetaPrimero: ajustes.tarjetaPrimero,
+            plegarLeyenda: ajustes.plegarLeyenda,
+            plegarLeyendaConZona: ajustes.plegarLeyendaConZona,
             alVerAsientos: { (i: Int) -> Void in verAsientos(de: i) },
             alAvisarme: alAvisarme
         )
