@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import BlackTicket
 
 /// Comprador, ronda 6 del capataz (revisión R5): etiquetas a 4.5:1 (COMP-R5-01) y el boleto sin códigos crudos (COMP-R3-02).
