@@ -88,6 +88,8 @@ struct TaquillaExitoView: View {
                     .padding(modo == .mostrador ? Esp.l : Esp.m)
                     // En iPad el contenido no se estira de lado a lado: queda centrado y legible.
                     .columnaCentrada(maximo: anchoMaximo(modo))
+                    // En el mostrador de iPad el contenido queda en el centro de la hoja y no pegado arriba con más de la mitad vacía.
+                    .frame(minHeight: modo == .mostrador ? geo.size.height : nil, alignment: .center)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // En el mostrador los botones van junto a los datos, no en una barra de ancho completo.

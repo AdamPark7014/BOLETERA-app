@@ -379,15 +379,31 @@ struct TaquillaVenderView: View {
     /// Un renglón «etiqueta + control»: en un renglón con letra normal; apilados con letra grande (ninguna palabra se
     /// parte y el control no se corta).
     private func renglonConControl<Control: View>(_ etiqueta: String, @ViewBuilder control: () -> Control) -> some View {
-        let disposicion: AnyLayout = letraGrande
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-        return disposicion {
-            Text(etiqueta)
-                .font(Tipografia.texto(17, .semibold))
-                .foregroundStyle(piel.tintaSuave)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            control()
+        let rotulo = Text(etiqueta)
+            .font(Tipografia.texto(17, .semibold))
+            .foregroundStyle(piel.tintaSuave)
+            .lineLimit(1)
+        let mando = control()
+        // El rótulo nunca se parte en letras («B/ol/et/os» en la columna del mostrador de iPad, r6): si no cabe junto al control,
+        // el control baja debajo de él.
+        let apilado = VStack(alignment: .leading, spacing: 8) {
+            rotulo
+            mando
+        }
+        let enRenglon = HStack(alignment: .center, spacing: 12) {
+            rotulo.fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 8)
+            mando
+        }
+        return Group {
+            if letraGrande {
+                apilado
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    enRenglon
+                    apilado
+                }
+            }
         }
     }
 
