@@ -135,9 +135,22 @@ enum ReglasPuerta {
         let limpio = (codigo ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if limpio.isEmpty { return "" }
         if limpio.uppercased().hasPrefix("BT-") { return limpio.uppercased() }
+        // Un folio de orden («ORD-7KQ2-MX9P-4TRB») ya viene legible: se queda entero, no se recorta a «BT-…».
+        if esFolioDeOrden(limpio) { return limpio.uppercased() }
         let alfanumericos = limpio.filter { (c: Character) -> Bool in c.isLetter || c.isNumber }
         if alfanumericos.isEmpty { return "" }
         return "BT-" + String(alfanumericos.suffix(6)).uppercased()
+    }
+
+    /// `ORD-XXXX-XXXX-XXXX`: tres grupos de 4 letras o números (el folio legible de una orden, 19-12-2026).
+    static func esFolioDeOrden(_ texto: String) -> Bool {
+        let partes: [String] = texto.uppercased().components(separatedBy: "-")
+        guard partes.count == 4, partes[0] == "ORD" else { return false }
+        return partes.dropFirst().allSatisfy { (grupo: String) -> Bool in
+            grupo.count == 4 && grupo.allSatisfy { (c: Character) -> Bool in
+                c.isASCII && (c.isLetter || c.isNumber)
+            }
+        }
     }
 
     private static let meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]

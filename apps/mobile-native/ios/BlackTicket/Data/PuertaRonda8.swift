@@ -433,3 +433,59 @@ enum HistorialPuertaR8 {
         return modo?.etiqueta
     }
 }
+
+// MARK: PU7 · lo que el boleto ya hizo en la puerta (lookup del 19-12-2026)
+
+/// El buscador del API trae por boleto la primera entrada (`enteredAt`, `enteredGate`) y su último movimiento (`lastScan`). Aquí
+/// se vuelven frases de la puerta: «Entró a las 8:42 p. m. por Puerta 2», «Salió a las 9:10 p. m. por Puerta 1». Todo es
+/// opcional (un API anterior no lo manda): lo que falta se calla, nunca se inventa una hora ni una puerta.
+enum MovimientosDeBoletoPuerta {
+    /// «a las 8:42 p. m.» (la 1 va en singular: «a la 1:05 p. m.»). La hora sale del formateador común de la app, en la hora de
+    /// la Ciudad de México y en 12 horas con «a. m.» / «p. m.» que no se parten.
+    static func aLaHora(_ instante: Date) -> String {
+        let hora: String = PuertaFormatos.unificarHoras(Formato.hora(instante))
+        let articulo: String = hora.hasPrefix("1:") ? "a la" : "a las"
+        return articulo + " " + hora
+    }
+
+    /// «Entró a las 8:42 p. m. por Puerta 2». Sin hora: «Entró por Puerta 2». Sin puerta: «Entró a las 8:42 p. m.». Sin nada: «Entró».
+    static func frase(verbo: String, cuando: Date?, puerta: String?) -> String {
+        var texto: String = verbo
+        if let instante = cuando { texto += " " + aLaHora(instante) }
+        let nombre: String = (puerta ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !nombre.isEmpty { texto += " por " + nombre }
+        return texto
+    }
+
+    /// Los renglones de lo que pasó con el boleto, del más viejo al más nuevo:
+    /// - la primera entrada, si el servidor dice cuándo o por dónde (un boleto «Ya entró» de un API anterior no la trae: sin renglón);
+    /// - su último movimiento si fue una salida («Salió…») o un reingreso distinto de la primera entrada («Reingresó…»).
+    static func renglones(de boleto: PuertaBoletoBuscado) -> [String] {
+        var salida: [String] = []
+        let hayEntrada: Bool = boleto.entroEn != nil || boleto.entroPorPuerta != nil
+        if hayEntrada {
+            salida.append(frase(verbo: "Entró", cuando: boleto.entroEn, puerta: boleto.entroPorPuerta))
+        }
+        guard let ultimo = boleto.ultimoMovimiento, let tipo = ultimo.tipo else { return salida }
+        switch tipo {
+        case .salida:
+            salida.append(frase(verbo: "Salió", cuando: ultimo.cuando, puerta: ultimo.puerta))
+        case .entrada:
+            let traeDatos: Bool = ultimo.cuando != nil || ultimo.puerta != nil
+            if !traeDatos { break }
+            if !hayEntrada {
+                salida.append(frase(verbo: "Entró", cuando: ultimo.cuando, puerta: ultimo.puerta))
+            } else if ultimo.cuando != boleto.entroEn || ultimo.puerta != boleto.entroPorPuerta {
+                salida.append(frase(verbo: "Reingresó", cuando: ultimo.cuando, puerta: ultimo.puerta))
+            }
+        }
+        return salida
+    }
+
+    /// Los renglones en una sola frase para VoiceOver («Entró a las… Salió a las…»).
+    static func paraVoz(de boleto: PuertaBoletoBuscado) -> String {
+        renglones(de: boleto)
+            .map { (r: String) -> String in r + "." }
+            .joined(separator: " ")
+    }
+}

@@ -304,6 +304,37 @@ struct PuertaEnVivo: Equatable, Decodable {
 
 // MARK: Búsqueda manual
 
+/// `lastScan` de un boleto del lookup: `{ action: "ENTRY" | "EXIT", at, gate }`. Todo opcional: lo que falta se calla, no se inventa.
+struct PuertaMovimientoBoleto: Equatable, Decodable {
+    enum Tipo: Equatable {
+        case entrada
+        case salida
+    }
+
+    let tipo: Tipo?
+    let cuando: Date?
+    let puerta: String?
+
+    enum CodingKeys: String, CodingKey { case action, at, gate }
+
+    init(tipo: Tipo?, cuando: Date?, puerta: String?) {
+        self.tipo = tipo
+        self.cuando = cuando
+        self.puerta = puerta
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        switch (c.texto(.action) ?? "").uppercased() {
+        case "EXIT": self.tipo = .salida
+        case "ENTRY", "REENTRY": self.tipo = .entrada
+        default: self.tipo = nil
+        }
+        self.cuando = Formato.fecha(c.texto(.at))
+        self.puerta = c.texto(.gate)
+    }
+}
+
 /// Un boleto de `GET access/events/:id/lookup` (`AccessService.searchTickets`, `access.service.ts:293`).
 struct PuertaBoletoBuscado: Identifiable, Equatable, Decodable {
     let id: String
@@ -316,10 +347,17 @@ struct PuertaBoletoBuscado: Identifiable, Equatable, Decodable {
     let estado: String
     let tipo: String?
     let nota: String?
+    /// Cuándo y por cuál puerta pasó por primera vez (`enteredAt` y `enteredGate`). OPCIONALES: un API anterior al 19-12-2026
+    /// no los manda, y un boleto que no ha entrado trae `null`.
+    let entroEn: Date?
+    let entroPorPuerta: String?
+    /// Su último movimiento (`lastScan`: `{ action, at, gate }`): una entrada, una salida o un reingreso.
+    let ultimoMovimiento: PuertaMovimientoBoleto?
 
     enum CodingKeys: String, CodingKey {
         case id, code, buyerName, buyerEmail, section, row, seatNumber, status
         case holderName, ticketType, doorNote
+        case enteredAt, enteredGate, lastScan
     }
 
     init(from decoder: Decoder) throws {
@@ -337,6 +375,9 @@ struct PuertaBoletoBuscado: Identifiable, Equatable, Decodable {
         self.estado = c.texto(.status) ?? ""
         self.tipo = c.texto(.ticketType)
         self.nota = c.texto(.doorNote)
+        self.entroEn = Formato.fecha(c.texto(.enteredAt))
+        self.entroPorPuerta = c.texto(.enteredGate)
+        self.ultimoMovimiento = c.objeto(.lastScan, de: PuertaMovimientoBoleto.self)
     }
 
     var lugar: String { PuertaLugar.texto(seccion: seccion, fila: fila, asiento: asiento) }

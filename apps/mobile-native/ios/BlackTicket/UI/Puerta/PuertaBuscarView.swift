@@ -256,6 +256,16 @@ struct FilaBoletoPuerta: View {
 
     private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoDeLetra) }
 
+    /// «Entró a las 8:42 p. m. por Puerta 2» / «Salió a las 9:10 p. m. por Puerta 1»; vacío si el servidor no lo manda.
+    private var movimientos: [String] { MovimientosDeBoletoPuerta.renglones(de: boleto) }
+
+    /// Lo que lee VoiceOver de la fila: nombre, código, lugar, estado y, si el servidor lo manda, cuándo entró o salió.
+    private var etiquetaDeVoz: String {
+        let base: String = "\(boleto.titular ?? "Sin nombre"). Código \(boleto.codigo). \(boleto.lugar). \(boleto.estadoLegible)."
+        if movimientos.isEmpty { return base }
+        return base + " " + MovimientosDeBoletoPuerta.paraVoz(de: boleto)
+    }
+
     var body: some View {
         Button(action: alTocar) {
             HStack(spacing: 12) {
@@ -272,11 +282,16 @@ struct FilaBoletoPuerta: View {
                         .font(Tipografia.texto(16))
                         .foregroundStyle(piel.tintaSuave)
                         .multilineTextAlignment(.leading)
+                    // Lo que ya hizo en la puerta («Entró a las 8:42 p. m. por Puerta 2»): también separa a dos personas con el
+                    // mismo nombre cuando el correo llega enmascarado.
+                    ForEach(movimientos, id: \.self) { (renglon: String) in
+                        Text(renglon)
+                            .font(Tipografia.texto(16, .semibold))
+                            .foregroundStyle(piel.tinta)
+                            .multilineTextAlignment(.leading)
+                    }
                     if let correo = boleto.correo {
-                        Text(correo)
-                            .font(Tipografia.texto(16))
-                            .foregroundStyle(piel.tintaSuave)
-                            .lineLimit(1)
+                        CorreoSinCortarPuerta(correo: correo)
                     }
                     // Con letra grande el estado baja debajo del texto: ninguna palabra se parte.
                     if letraGrande {
@@ -308,9 +323,38 @@ struct FilaBoletoPuerta: View {
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(boleto.titular ?? "Sin nombre"). Código \(boleto.codigo). \(boleto.lugar). \(boleto.estadoLegible).")
+        .accessibilityLabel(etiquetaDeVoz)
         .accessibilityHint("Toca para ver los datos y dejar pasar")
         .accessibilityIdentifier("puerta.buscar.resultado.\(boleto.codigo)")
+    }
+}
+
+/// El correo del buscador, que llega ENMASCARADO («a***@mail.com»): se enseña tal cual y sin cortarlo. En un renglón si cabe;
+/// si no, partido en la «@» (nunca con «…» ni a media palabra) y a 16 pt como mínimo.
+@MainActor
+struct CorreoSinCortarPuerta: View {
+    let correo: String
+    @Environment(\.piel) var piel
+
+    var body: some View {
+        if let partes = PuertaFormatos.partirCorreo(correo) {
+            ViewThatFits(in: .horizontal) {
+                Text(correo)
+                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(partes.local)
+                    Text(partes.dominio)
+                }
+            }
+            .font(Tipografia.texto(16))
+            .foregroundStyle(piel.tintaSuave)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Text(correo)
+                .font(Tipografia.texto(16))
+                .foregroundStyle(piel.tintaSuave)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
@@ -561,6 +605,26 @@ struct HojaAdmisionPuertaView: View {
                     .foregroundStyle(piel.tintaSuave)
                 EstadoBoletoPuerta(boleto: boleto)
             }
+            movimientosDelBoleto
+        }
+    }
+
+    /// Cuándo y por dónde entró o salió («Entró a las 8:42 p. m. por Puerta 2»). Un renglón por movimiento, con la tinta
+    /// principal y 16 pt: el que está en la puerta lo necesita para decidir. Sin esos datos (un API anterior) no hay renglón.
+    @ViewBuilder private var movimientosDelBoleto: some View {
+        let renglones: [String] = MovimientosDeBoletoPuerta.renglones(de: boleto)
+        if !renglones.isEmpty {
+            VStack(alignment: .leading, spacing: Esp.mini) {
+                ForEach(renglones, id: \.self) { (renglon: String) in
+                    Text(renglon)
+                        .font(Tipografia.texto(16, .semibold))
+                        .foregroundStyle(piel.tinta)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("puerta.admision.movimientos")
         }
     }
 
@@ -605,8 +669,8 @@ struct HojaAdmisionPuertaView: View {
                 Text(valor)
                     .lineLimit(1)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(partes.local).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(partes.dominio).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(partes.local)
+                    Text(partes.dominio)
                 }
             }
             .font(Tipografia.texto(16))
