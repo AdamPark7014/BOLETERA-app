@@ -39,7 +39,14 @@ extension XCUIElement {
         let nombre = label
         let ident = identifier
         var duenos: [XCUIElement] = []
-        if !nombre.isEmpty {
+        var identidadExacta = false
+        if !nombre.isEmpty && !ident.isEmpty {
+            // Etiqueta E identificador juntos: dos botones con la misma etiqueta en paneles distintos («Elegir asientos» de la
+            // tarjeta del mapa y el de la lista de zonas en iPad) se distinguen por su identificador.
+            duenos = app.scrollViews.containing(
+                NSPredicate(format: "label == %@ AND identifier == %@", nombre, ident)).allElementsBoundByIndex
+            identidadExacta = true
+        } else if !nombre.isEmpty {
             duenos = app.scrollViews.containing(NSPredicate(format: "label == %@", nombre)).allElementsBoundByIndex
         } else if !ident.isEmpty {
             duenos = app.scrollViews.containing(NSPredicate(format: "identifier == %@", ident)).allElementsBoundByIndex
@@ -51,7 +58,7 @@ extension XCUIElement {
         // tocar (el mapa nunca se acercaba y no había asientos que elegir). Solo cuentan los ScrollView que tocan el marco del
         // elemento; si ninguno lo toca (todo recortado), se conservan todos y el centro decide.
         let cruzan = duenos.filter { $0.exists && $0.frame.intersects(marco) }
-        let responsables = cruzan.isEmpty ? duenos : cruzan
+        let responsables = (identidadExacta || cruzan.isEmpty) ? duenos : cruzan
         for dueno in responsables where dueno.exists {
             let marcoDueno = dueno.frame
             if marcoDueno.isEmpty || marcoDueno.isNull || marcoDueno.isInfinite { continue }
