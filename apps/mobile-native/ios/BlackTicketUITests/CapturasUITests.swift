@@ -330,7 +330,10 @@ final class CapturasUITests: XCTestCase {
             let crear = porId("auth-registro-crear")
             if largo > 0 && largo < 8 && crear.waitForExistence(timeout: 4) {
                 _ = desplazarHasta(crear, maximo: 4)
-                _ = tocar(crear)
+                // `tocar` se niega a todo lo que diga «Crear cuenta» (regla `prohibidos`): por eso el error de la contraseña corta
+                // nunca se capturaba (AUTH-R4-01, omitido en r4 y r5). Excepción única y acotada: solo con la contraseña de
+                // 1 a 7 caracteres comprobada arriba, que la app rechaza en el teléfono sin llamar al servidor.
+                crear.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 pausa(1)
             }
             if esperarErroresDeCampo(segundos: 4) {
