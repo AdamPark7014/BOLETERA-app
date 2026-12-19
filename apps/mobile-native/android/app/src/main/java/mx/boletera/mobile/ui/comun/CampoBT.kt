@@ -32,6 +32,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,6 +44,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.error as errorSemantico
 import androidx.compose.ui.semantics.semantics
@@ -100,6 +104,21 @@ fun CampoBT(
     var yaTuvoEnfoque by remember { mutableStateOf(false) }
     var verClave by remember { mutableStateOf(false) }
 
+    // Sin el foco, un valor más largo que el campo se muestra desde su INICIO y termina en «…» (AUTH-A4-04, COMP-A4-07):
+    // un campo de Compose se queda desplazado al final de lo escrito y dejaba ver solo la cola («dmin@demo…»).
+    val medidor = rememberTextMeasurer()
+    val densidad = LocalDensity.current
+    var anchoCampoPx by remember { mutableIntStateOf(0) }
+    val sePuedeRecortar = !enfocado && !secreto && transformacion === VisualTransformation.None && prefijo == null && valor.isNotEmpty()
+    val visualRecorte: VisualTransformation? = if (sePuedeRecortar && anchoCampoPx > 0) {
+        val reserva = with(densidad) { (Esp.M * 2 + (if (iconoInicial != null) 40.dp else 0.dp) + 4.dp).toPx() }
+        val disponible = anchoCampoPx - reserva
+        val visible = textoConElipsis(valor, disponible) { t ->
+            medidor.measure(AnnotatedString(t), style = Tipo.Cuerpo, softWrap = false, maxLines = 1).size.width.toFloat()
+        }
+        if (visible == valor) null else TransformacionElipsis(visible, valor)
+    } else null
+
     // Un error que aparece en un campo que no tiene el foco (validar al continuar, respuesta del servidor) se trae a la
     // vista: ya no queda bajo el botón ni fuera del área que se desplaza (capataz r3, C-01 y C-04).
     LaunchedEffect(error) {
@@ -115,7 +134,7 @@ fun CampoBT(
         else -> piel.tintaSuave.copy(alpha = 0.4f)
     }
     val grosor = if (error != null || enfocado) 2.dp else 1.dp
-    val visual = if (secreto && !verClave) PasswordVisualTransformation() else transformacion
+    val visual = if (secreto && !verClave) PasswordVisualTransformation() else visualRecorte ?: transformacion
 
     val alCambiarEnfoque = Modifier
         .then(if (enfoque != null) Modifier.focusRequester(enfoque) else Modifier)
@@ -200,6 +219,7 @@ fun CampoBT(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = Alto.Campo)
+                    .onSizeChanged { anchoCampoPx = it.width }
                     .border(BorderStroke(grosor, colorBorde), forma)
                     .semantics { if (error != null) errorSemantico(error) }
                     .then(alCambiarEnfoque),
@@ -243,6 +263,7 @@ fun CampoBT(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = Alto.Campo)
+                    .onSizeChanged { anchoCampoPx = it.width }
                     .semantics { if (error != null) errorSemantico(error) }
                     .then(alCambiarEnfoque),
             )
@@ -269,6 +290,40 @@ fun CampoBT(
                 )
             }
         }
+    }
+}
+
+/* ── Valor largo sin foco: desde el inicio y con «…» ── */
+
+/**
+ * Lo que cabe de `texto` en `anchoPx` con «…» al final. Si entero cabe, lo devuelve igual. Siempre deja al menos un
+ * carácter y los puntos suspensivos. `medir` da el ancho en px de un texto (en la app, el medidor de Compose).
+ */
+fun textoConElipsis(texto: String, anchoPx: Float, medir: (String) -> Float): String {
+    if (texto.isEmpty() || medir(texto) <= anchoPx) return texto
+    var bajo = 1
+    var alto = texto.length - 1
+    var mejor = 1
+    while (bajo <= alto) {
+        val medio = (bajo + alto) / 2
+        if (medir(texto.take(medio).trimEnd() + "…") <= anchoPx) {
+            mejor = medio
+            bajo = medio + 1
+        } else {
+            alto = medio - 1
+        }
+    }
+    return texto.take(mejor).trimEnd() + "…"
+}
+
+/** Muestra `visible` (un recorte con «…») mientras el campo no tiene el foco; al enfocar se quita y vuelve el texto entero. */
+class TransformacionElipsis(private val visible: String, private val original: String) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val mapa = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int = offset.coerceIn(0, visible.length)
+            override fun transformedToOriginal(offset: Int): Int = offset.coerceIn(0, original.length)
+        }
+        return TransformedText(AnnotatedString(visible), mapa)
     }
 }
 

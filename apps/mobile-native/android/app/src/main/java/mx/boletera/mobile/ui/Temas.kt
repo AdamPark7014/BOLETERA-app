@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.ui.comun.Apariencia
+import mx.boletera.mobile.ui.comun.ConVentana
 import mx.boletera.mobile.ui.comun.Tipo
 
 /**
@@ -148,7 +149,10 @@ fun TemaDePerfil(perfil: Perfil, content: @Composable () -> Unit) {
     }
     CompositionLocalProvider(LocalPiel provides p) {
         MaterialTheme(colorScheme = esquema, typography = TipografiaMarca) {
-            Surface(modifier = Modifier.fillMaxSize(), color = p.fondo, contentColor = p.tinta, content = content)
+            // Regla única de tamaño de ventana: en tableta agranda letra y objetivos (ver `comun/Ventana.kt`).
+            ConVentana {
+                Surface(modifier = Modifier.fillMaxSize(), color = p.fondo, contentColor = p.tinta, content = content)
+            }
         }
     }
 }
