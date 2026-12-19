@@ -2193,6 +2193,10 @@ final class CapturasUITests: XCTestCase {
     /// borra lo que tenga y lo escribe otra vez; hasta dos intentos.
     private func asegurarDigitos(_ campo: XCUIElement, _ digitos: String) {
         func actuales() -> String {
+            // Con letra grande el formulario se reacomoda y el campo (buscado por su marcador) sale un momento del árbol: pedirle
+            // el valor entonces registra «Failed to get matching snapshot» y detiene el recorrido del registro (AUTH-R4-01).
+            // Sin campo a la vista no hay nada leído: cuenta como vacío y el ciclo de abajo lo trae a la vista.
+            guard campo.exists else { return "" }
             let valor = (campo.value as? String) ?? ""
             // Vacío, XCUITest devuelve el marcador («222 123 4567»): no cuenta como escrito.
             if valor == campo.placeholderValue { return "" }
@@ -2203,6 +2207,10 @@ final class CapturasUITests: XCTestCase {
         // tocar (en el extremo derecho: el cursor queda al final), se borra y se escribe otra vez.
         for _ in 0..<4 where actuales() != digitos {
             _ = desplazarHasta(campo, maximo: 5)
+            guard campo.exists else {
+                pausa(0.6)
+                continue
+            }
             if !tieneFoco(campo) {
                 if campo.tocable {
                     campo.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
