@@ -167,16 +167,27 @@ struct PromotorMarcoEventos<Contenido: View>: View {
     private var cuerpo: some View {
         switch eventos.estado {
         case .inicial, .cargando:
+            // PR3-07: cada estado de la lista lleva su identificador (ver `PromotorEstadosLista`).
             EstadoCargandoView(texto: "Cargando tus eventos…")
+                .accessibilityIdentifier(PromotorEstadosLista.identificador(.cargando))
             Spacer(minLength: 0)
-        case .fallo(let detalle, _):
+        case .fallo(let detalle, let sinSenal):
             ScrollView {
                 if eventos.sinPermiso {
                     sinAcceso
+                } else if sinSenal {
+                    // Sin señal se distingue de un error del servidor: otro título, otro texto y «Reintentar».
+                    PromotorSinEventosView(
+                        titulo: PromotorEstadosLista.titulo(.sinSenal) ?? "Sin señal",
+                        detalle: PromotorEstadosLista.detalleSinSenal,
+                        estado: .sinSenal,
+                        actualizando: actualizando,
+                        alActualizar: actualizar)
                 } else {
                     PromotorSinEventosView(
-                        titulo: "No pudimos cargar tus eventos",
+                        titulo: PromotorEstadosLista.titulo(.errorServidor) ?? "No pudimos cargar tus eventos",
                         detalle: detalle,
+                        estado: .errorServidor,
                         actualizando: actualizando,
                         alActualizar: actualizar)
                 }
@@ -203,16 +214,18 @@ struct PromotorMarcoEventos<Contenido: View>: View {
 
     private var sinEventos: some View {
         PromotorSinEventosView(
-            titulo: "Aún no tienes eventos",
+            titulo: PromotorEstadosLista.titulo(.sinEventos) ?? "Aún no tienes eventos",
             detalle: "Cuando el equipo de Black Ticket te dé acceso a uno, aquí verás sus ventas y entradas.",
+            estado: .sinEventos,
             actualizando: actualizando,
             alActualizar: actualizar)
     }
 
     private var sinAcceso: some View {
         PromotorSinEventosView(
-            titulo: "Tu cuenta no tiene acceso a esta sección",
+            titulo: PromotorEstadosLista.titulo(.sinPermiso) ?? "Tu cuenta no tiene acceso a esta sección",
             detalle: "El portal del promotor es para cuentas de promotor. Si crees que es un error, escríbele al equipo de Black Ticket.",
+            estado: .sinPermiso,
             actualizando: actualizando,
             alActualizar: actualizar)
     }
@@ -248,6 +261,8 @@ struct PromotorSinEventosView: View {
 
     let titulo: String
     let detalle: String
+    /// Cuál de los estados es (PR3-07): decide el texto del botón («Reintentar» en los errores de carga) y los identificadores.
+    var estado: PromotorEstadoLista = .sinEventos
     var actualizando = false
     let alActualizar: () -> Void
     /// Teléfono acostado: poca altura, así que la ilustración va al lado del texto y no encima.
@@ -283,14 +298,16 @@ struct PromotorSinEventosView: View {
                 .foregroundStyle(piel.tinta)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(PromotorEstadosLista.identificador(estado))
             Text(detalle)
                 .font(Tipografia.texto(15))
                 .foregroundStyle(piel.tintaSuave)
                 .multilineTextAlignment(.center)
             VStack(spacing: 10) {
                 BotonBT(
-                    titulo: "Actualizar", estilo: .primario, icono: "arrow.clockwise",
+                    titulo: PromotorEstadosLista.boton(estado), estilo: .primario, icono: "arrow.clockwise",
                     cargando: actualizando, accion: alActualizar)
+                    .accessibilityIdentifier(PromotorEstadosLista.identificador(estado) + "-boton")
                 BotonBT(
                     titulo: "Escribir a Black Ticket", estilo: .secundario, icono: "envelope",
                     accion: escribir)

@@ -41,15 +41,9 @@ struct CasillaAcceso: View {
             .frame(minHeight: Alto.toque)
             .sensoryFeedback(.selection, trigger: toques)
             if let error {
-                // Con ícono: el error no depende solo del color rojo.
-                Label {
-                    Text(error).font(Tipo.secundario)
-                } icon: {
-                    Image(systemName: "exclamationmark.circle.fill")
-                }
-                .foregroundStyle(piel.peligro)
-                .padding(.leading, Self.anchoZonaTactil)
-                .accessibilityElement(children: .combine)
+                // Con ícono: el error no depende solo del color rojo. El ícono crece con la letra pero con tope (AUTH-R6-02:
+                // con el `Label` de antes salía gigante con la letra grande) y se lee «Error: …».
+                ErrorDeCampo(texto: error, sangria: Self.anchoZonaTactil)
             }
         }
     }

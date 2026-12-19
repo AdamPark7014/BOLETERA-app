@@ -79,8 +79,9 @@ struct MarcaAcceso: View {
     }
 }
 
-/// Franja del mensaje (el del servidor, un aviso o el texto de apoyo). Con el teclado abierto o con letra grande solo sale si
-/// hay un error o un aviso: el texto de apoyo no le quita sitio al formulario (`AuthDisposicion.mostrarApoyo`).
+/// Franja del mensaje (el del servidor, un aviso o el texto de apoyo). Con el teclado abierto en un teléfono solo sale si hay un
+/// error o un aviso: el texto de apoyo no le quita sitio al formulario. Con letra grande el apoyo SÍ se ve (ronda 8, AUTH-R6-03;
+/// `AuthDisposicion.mostrarApoyo`).
 struct MensajeAcceso: View {
     @Environment(\.dynamicTypeSize) private var tamanoLetra
 
@@ -113,6 +114,7 @@ struct CampoAcceso: View {
     @Environment(\.piel) private var piel
     @Environment(\.centrarCampo) private var centrar
     @Environment(\.formaAuth) private var forma
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let id: AuthCampo
     let identificador: String
@@ -182,7 +184,7 @@ struct CampoAcceso: View {
                 }
             }
             .padding(.horizontal, Esp.m)
-            .frame(minHeight: Alto.campo)
+            .frame(minHeight: AuthRonda8.altoCampo(forma: forma))
             .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.campo, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: Radio.campo, style: .continuous)
@@ -191,17 +193,18 @@ struct CampoAcceso: View {
             .contentShape(Rectangle())
             .onTapGesture { enfoque.wrappedValue = id }
             if let error {
-                Label {
-                    Text(error).font(Tipo.secundario)
-                } icon: {
-                    Image(systemName: "exclamationmark.circle.fill").font(.system(size: 14))
-                }
-                .foregroundStyle(piel.peligro)
-                .accessibilityLabel("Error: \(error)")
+                // AUTH-R6-02: el ícono crece con la letra pero con tope; antes, con la letra grande, el «!» salía gigante.
+                ErrorDeCampo(texto: error)
             } else if let ayuda, AuthDisposicion.mostrarAyuda(forma: forma, esencial: ayudaEsencial) {
-                Text(ayuda).font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                Text(ayuda)
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        // AUTH-R5-01: cuando el campo se ancla ARRIBA del área visible (teléfono acostado o letra grande), su etiqueta lleva
+        // aire encima: sin él quedaba pegada y cortada al borde de arriba. Va DENTRO del `id`, así el desplazamiento la respeta.
+        .padding(.top, AuthRonda8.aireSuperiorCampo(forma: forma, letraGrande: Adaptable.esLetraGrande(tamanoLetra)))
         .id(id)
         .onChange(of: texto) { (_: String, nuevo: String) in
             // Solo con el campo en uso: el formato de salida (con espacios) no se deshace al aplicarlo.
@@ -239,6 +242,9 @@ struct CampoAcceso: View {
     @ViewBuilder
     private var entrada: some View {
         let ayudaMarcador: Text = Text(marcador).foregroundStyle(colorMarcador)
+        // AUTH-R6-01: con una contraseña escrita y oculta, el campo seguro lleva el texto transparente y los puntos los dibuja
+        // SwiftUI encima (`PuntosDeClave`). Vacío, el campo se ve como siempre (con su marcador).
+        let puntosPropios: Bool = AuthRonda8.mostrarPuntos(segura: segura, visible: visible, cantidad: texto.count)
         Group {
             if segura && !visible {
                 SecureField("", text: $texto, prompt: ayudaMarcador)
@@ -248,10 +254,10 @@ struct CampoAcceso: View {
         }
         .focused(enfoque, equals: id)
         .font(Tipo.cuerpo)
-        .foregroundStyle(piel.tinta)
+        .foregroundStyle(puntosPropios ? Color.clear : piel.tinta)
         // AUTH-R6: los puntos de la contraseña salían NEGROS sobre el campo casi negro (la captura con la contraseña escrita
         // parecía un campo vacío): el campo seguro los pinta con el esquema del sistema y no con `foregroundStyle`. Se le da
-        // el esquema de la piel (oscuro en el comprador) para que los puntos salgan claros.
+        // el esquema de la piel (oscuro en el comprador) para que el cursor y el teclado salgan del mismo esquema.
         .environment(\.colorScheme, piel.esquema)
         .keyboardType(teclado)
         .textContentType(contenido)
@@ -267,6 +273,11 @@ struct CampoAcceso: View {
         }
         .accessibilityLabel(titulo)
         .accessibilityIdentifier(identificador)
+        .overlay(alignment: .leading) {
+            if puntosPropios {
+                PuntosDeClave(cantidad: texto.count)
+            }
+        }
     }
 }
 
@@ -301,16 +312,20 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         let forma: FormaAuth = AuthDisposicion.forma(ancho: ventana.width, alto: ventana.height)
         let cabecera: CabeceraAuth = AuthDisposicion.cabecera(
             forma: forma, letraGrande: Adaptable.esLetraGrande(tamanoLetra), tecladoVisible: teclado)
+        let letraGrande: Bool = Adaptable.esLetraGrande(tamanoLetra)
         ZStack {
             FondoAcceso()
             ScrollViewReader { (proxy: ScrollViewProxy) in
                 disposicion(forma: forma, cabecera: cabecera)
                     .environment(\.centrarCampo, { (campo: AuthCampo) in
-                        centrar(campo, con: proxy, ancla: AuthDisposicion.ancla(forma: forma))
+                        centrar(campo, con: proxy, ancla: AuthDisposicion.ancla(forma: forma, letraGrande: letraGrande))
                     })
                     .environment(\.formaAuth, forma)
             }
         }
+        // AUTH-R6-04: el marco ocupa SIEMPRE toda la ventana; el pie fijo se apoya en el borde de abajo (o sobre el teclado) y
+        // no a media pantalla con un hueco negro debajo.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Lo que se desplaza no choca con el reloj ni con las señales (AUTH-R3-05).
         .scrimBarraEstado()
         // La ventana se mide SIN el teclado: que se abra no cambia el acomodo (un iPad acostado no pasa a «teléfono»).
@@ -380,9 +395,10 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
     private func acostado(forma: FormaAuth, cabecera: CabeceraAuth) -> some View {
         HStack(alignment: .top, spacing: Esp.xl) {
             ScrollView {
-                // Aire arriba (AUTH-R4-02): acostado no hay barra de estado y el logo quedaba pegado al borde.
+                // Aire arriba (AUTH-R4-02, AUTH-R6): acostado no hay barra de estado y el logo quedaba pegado al borde; ahora
+                // queda a 24 pt como mínimo.
                 marca(cabecera)
-                    .padding(.top, Esp.m)
+                    .padding(.top, AuthRonda8.margenSuperiorLogoAcostado)
                     .padding(.bottom, Esp.m)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
@@ -423,11 +439,14 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
                         marca(cabecera)
                         columnaTableta
                     }
-                    .frame(maxWidth: AuthDisposicion.anchoColumna)
+                    .frame(maxWidth: AuthRonda8.anchoColumnaTableta)
                 }
             }
             .padding(.horizontal, Esp.margenForma)
             .padding(.vertical, Esp.l)
+            // AUTH-R6-06: en iPad la letra sube dos pasos (hasta xxLarge) para que el formulario no parezca un teléfono
+            // estirado; con una letra que ya es grande no cambia nada.
+            .dynamicTypeSize(AuthRonda8.tamanoLetraTableta(tamanoLetra))
             .frame(maxWidth: .infinity, minHeight: ventana.height, alignment: .center)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -441,8 +460,8 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
             formulario()
             acciones(.todo)
         }
-        .padding(Esp.l)
-        .frame(maxWidth: AuthDisposicion.anchoColumna)
+        .padding(Esp.xl)
+        .frame(maxWidth: AuthRonda8.anchoColumnaTableta)
         .background(
             piel.tinta.opacity(0.04),
             in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
@@ -466,14 +485,21 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
     /// alta va en línea, para que el pie mida lo justo.
     private func barraAnclada(forma: FormaAuth, horizontal: CGFloat) -> some View {
         let parte: ParteAcciones = AuthDisposicion.accionesEnPie(forma: forma) ?? .boton
+        let relleno: CGFloat = AuthRonda8.rellenoBarra(forma: forma, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
         return VStack(spacing: Esp.s) {
             acciones(parte)
         }
         .padding(.horizontal, horizontal)
-        .padding(.top, Esp.s)
-        .padding(.bottom, Esp.s)
+        .padding(.top, relleno)
+        .padding(.bottom, relleno)
         .frame(maxWidth: .infinity)
         .background(piel.fondo.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(piel.borde).frame(height: 1) }
+        // AUTH-R6-03: lo que queda tras el pie se desvanece hacia el fondo: se lee como contenido que sigue, no como un corte.
+        .overlay(alignment: .top) {
+            if AuthRonda8.llevaDesvanecido(forma: forma) {
+                DesvanecidoPie().offset(y: -AuthRonda8.altoDesvanecido)
+            }
+        }
     }
 }

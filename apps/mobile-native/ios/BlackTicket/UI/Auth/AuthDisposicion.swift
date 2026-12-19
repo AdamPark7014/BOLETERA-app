@@ -137,13 +137,13 @@ enum AuthDisposicion {
     }
 
     /// Si se dibuja el texto de apoyo de la cabecera. Un mensaje del servidor o un aviso siempre sale. Sin mensaje, el apoyo
-    /// se esconde con el teclado abierto y con letra grande (cada renglón cuenta para que «¿Olvidaste?» quede a la vista),
-    /// salvo que explique algo que hay que saber (`esencial`, la sesión vencida).
+    /// se esconde SOLO con el teclado abierto en un teléfono (cabecera mínima: ahí cada renglón cuenta para que el campo y el
+    /// botón queden sobre el teclado). Con letra grande ya NO se esconde (AUTH-R6-03: la letra grande perdía los subtítulos
+    /// «Entra para ver y mostrar tus boletos.» y «Paso 1: tus datos»: el formulario se desplaza y el pie fijo lleva un
+    /// desvanecido que dice que hay más). `letraGrande` y `esencial` se conservan por las llamadas anteriores.
     static func mostrarApoyo(cabecera: CabeceraAuth, letraGrande: Bool, esencial: Bool, hayMensaje: Bool) -> Bool {
         if hayMensaje { return true }
-        if cabecera == .minima { return false }
-        if letraGrande && !esencial { return false }
-        return true
+        return cabecera != .minima
     }
 
     /// Con el teclado abierto, en un teléfono, el enlace «Crea tu cuenta» se aparta para dejar sitio al formulario; el botón
@@ -169,6 +169,12 @@ enum AuthDisposicion {
     /// su error (≈ 112 pt) queden a la vista; en el resto se centra.
     static func ancla(forma: FormaAuth) -> UnitPoint {
         forma == .telefonoAcostado ? .top : .center
+    }
+
+    /// Lo mismo, sabiendo si la letra es grande (AUTH-R5-01, AUTH-R6-03): con letra grande en un teléfono de pie el campo, su
+    /// etiqueta y su error también se pegan ARRIBA del área visible (`AuthRonda8.anclaArriba`).
+    static func ancla(forma: FormaAuth, letraGrande: Bool) -> UnitPoint {
+        AuthRonda8.anclaArriba(forma: forma, letraGrande: letraGrande) ? .top : .center
     }
 
     /// El gris del marcador, aclarado lo justo para llegar a 4.5:1 sobre el fondo del campo.

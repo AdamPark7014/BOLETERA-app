@@ -199,7 +199,8 @@ struct EntrarView: View {
                 titulo: "Correo", texto: $correo, marcador: "tucorreo@ejemplo.com",
                 teclado: .emailAddress, contenido: .username, mayusculas: .never,
                 error: errCorreo,
-                ayuda: ayudaOlvide ? "Escribe tu correo y toca «¿Olvidaste tu contraseña?» otra vez." : nil,
+                // AUTH-R3-09: una sola frase que dice qué hacer (ver `AuthRonda8.ayudaOlvideSinCorreo`).
+                ayuda: ayudaOlvide ? AuthRonda8.ayudaOlvideSinCorreo : nil,
                 ayudaEsencial: true,
                 siguiente: .contrasena,
                 alPerderEnfoque: { if !correo.isEmpty { tocoCorreo = true } }
@@ -286,7 +287,7 @@ struct EntrarView: View {
     /// Sin un correo válido no hay a dónde mandar las instrucciones: se enfoca el campo del correo (un toque, no tres) y la
     /// contraseña NO se marca con un error que nadie provocó. Con un correo ya escrito pero mal puesto, el campo lo explica.
     private func olvide() {
-        guard ValidadorRegistro.correoValido(correo) else {
+        guard !AuthRonda8.olvidePideCorreo(correoValido: ValidadorRegistro.correoValido(correo)) else {
             tocoClave = false
             tocoCorreo = !correo.isEmpty
             ayudaOlvide = correo.isEmpty

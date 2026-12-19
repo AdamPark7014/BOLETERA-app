@@ -5,6 +5,8 @@ import SwiftUI
 struct PromotorSelectorEvento: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
+    @Environment(\.horizontalSizeClass) private var claseHorizontal
+    @Environment(\.verticalSizeClass) private var claseVertical
 
     let evento: PromotorEvento
     /// «1 de 3 eventos»; `nil` con un solo evento.
@@ -18,6 +20,11 @@ struct PromotorSelectorEvento: View {
 
     private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoLetra) }
 
+    /// iPad en pantalla completa: la letra de apoyo no baja de 14 pt (PR3-02).
+    private var tableta: Bool {
+        PromotorTableta.esTableta(horizontal: claseHorizontal, vertical: claseVertical)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if puedeCambiar {
@@ -26,9 +33,11 @@ struct PromotorSelectorEvento: View {
                 }
                 .buttonStyle(EstiloPresionado())
                 .accessibilityLabel("Evento: \(evento.titulo). \(posicion ?? ""). Toca para cambiar de evento.")
+                .accessibilityIdentifier(PromotorEstadosLista.identificador(.variosEventos))
             } else {
                 contenido
                     .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier(PromotorEstadosLista.identificador(.unEvento))
             }
         }
         // El fondo Y la línea de abajo llegan a las áreas seguras de los lados: con el teléfono acostado no queda una costura
@@ -48,15 +57,28 @@ struct PromotorSelectorEvento: View {
     private var contenido: some View {
         Group {
             if letraGrande {
-                // Letra grande: los textos ocupan todo el ancho y la etiqueta de estado baja con la flecha (PR-04).
-                VStack(alignment: .leading, spacing: Esp.s) {
-                    textos
-                    HStack(spacing: 12) {
-                        etiquetaEstado
-                        Spacer(minLength: 0)
-                        flecha
+                // Letra grande (PR4-03): el selector es una barra, no la pantalla. El estado y la flecha suben al renglón del
+                // encabezado (un renglón menos), el título va hasta en 2 renglones, la fecha en 1 y el lugar se va. La letra
+                // del selector deja de crecer en `PromotorSelectorCompacto.topeLetra`; la pista no se pierde (PR3-05).
+                VStack(alignment: .leading, spacing: Esp.mini) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            encabezadoTexto
+                            Spacer(minLength: 8)
+                            etiquetaEstado
+                            flecha
+                        }
+                        VStack(alignment: .leading, spacing: Esp.mini) {
+                            encabezadoTexto
+                            HStack(spacing: 12) {
+                                etiquetaEstado
+                                Spacer(minLength: 0)
+                                flecha
+                            }
+                        }
                     }
-                    // La pista no se pierde con letra grande: va apilada, en su propio renglón (PR3-05).
+                    tituloTexto
+                    fechaTexto
                     if let pista = PromotorEncabezadoTexto.pistaApilada(puedeCambiar: puedeCambiar, letraGrande: letraGrande) {
                         Text(pista)
                             .font(Tipo.secundario)
@@ -64,6 +86,7 @@ struct PromotorSelectorEvento: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                .dynamicTypeSize(...PromotorSelectorCompacto.topeLetra)
             } else {
                 HStack(spacing: 12) {
                     if let titulo {
@@ -93,27 +116,39 @@ struct PromotorSelectorEvento: View {
         // PR4-03: con letra grande el selector pegado arriba se queda con lo que identifica al evento (ver `PromotorSelectorLineas`).
         let limites: PromotorSelectorLineas.Limites = PromotorSelectorLineas.limites(letraGrande: letraGrande)
         return VStack(alignment: .leading, spacing: 3) {
-            Text(encabezado)
-                .font(Tipografia.texto(12))
-                .foregroundStyle(piel.tintaSuave)
-                .lineLimit(limites.encabezado)
-            Text(evento.titulo)
-                .font(Tipografia.texto(18, .bold))
-                .foregroundStyle(piel.tinta)
-                .lineLimit(limites.titulo)
+            encabezadoTexto
+            tituloTexto
             // La fecha y el lugar van en renglones propios: el lugar no se pierde al cortar la fecha.
-            Text(cuando)
-                .font(Tipografia.texto(13))
-                .foregroundStyle(piel.tintaSuave)
-                .lineLimit(limites.fecha)
+            fechaTexto
             if !lugar.isEmpty && limites.lugar > 0 {
                 Text(lugar)
-                    .font(Tipografia.texto(13))
+                    .font(Tipografia.texto(PromotorTableta.apoyo(base: 13, tableta: tableta)))
                     .foregroundStyle(piel.tintaSuave)
                     .lineLimit(limites.lugar)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var encabezadoTexto: some View {
+        Text(encabezado)
+            .font(Tipografia.texto(PromotorTableta.apoyo(base: 12, tableta: tableta)))
+            .foregroundStyle(piel.tintaSuave)
+            .lineLimit(PromotorSelectorLineas.limites(letraGrande: letraGrande).encabezado)
+    }
+
+    private var tituloTexto: some View {
+        Text(evento.titulo)
+            .font(Tipografia.texto(18, .bold))
+            .foregroundStyle(piel.tinta)
+            .lineLimit(PromotorSelectorLineas.limites(letraGrande: letraGrande).titulo)
+    }
+
+    private var fechaTexto: some View {
+        Text(cuando)
+            .font(Tipografia.texto(PromotorTableta.apoyo(base: 13, tableta: tableta)))
+            .foregroundStyle(piel.tintaSuave)
+            .lineLimit(PromotorSelectorLineas.limites(letraGrande: letraGrande).fecha)
     }
 
     private var etiquetaEstado: some View {
@@ -157,12 +192,19 @@ struct PromotorHojaEventos: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
 
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+
     let lista: [PromotorEvento]
     let actualId: String
     let alElegir: (String) -> Void
 
     var body: some View {
         let grupos = PromotorSeleccion.separar(lista, ahora: Date())
+        // PR6-05: la hoja mide lo que mide su lista (no media pantalla con un hueco debajo) y se puede subir a pantalla
+        // completa; en un iPhone acostado la lista es una columna de lectura centrada, no de borde a borde.
+        let secciones: Int = (grupos.proximos.isEmpty ? 0 : 1) + (grupos.pasados.isEmpty ? 0 : 1)
+        let alto: CGFloat = PromotorHojaMedidas.altoAjustado(
+            secciones: secciones, filas: lista.count, escala: Adaptable.escalaDeLetra(tamanoLetra))
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -170,6 +212,7 @@ struct PromotorHojaEventos: View {
                     seccion("Pasados", grupos.pasados)
                 }
                 .padding(.bottom, 24)
+                .columnaCentrada(maximo: PromotorHojaMedidas.anchoMaximo)
             }
             .background(piel.fondo.ignoresSafeArea())
             .navigationTitle("Elige un evento")
@@ -180,7 +223,7 @@ struct PromotorHojaEventos: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(alto), .large])
         .presentationDragIndicator(.visible)
     }
 

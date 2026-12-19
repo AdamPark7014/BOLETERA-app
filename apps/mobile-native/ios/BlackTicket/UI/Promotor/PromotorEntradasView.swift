@@ -8,6 +8,7 @@ struct PromotorEntradasView: View {
     @Environment(\.piel) private var piel
     @Environment(\.api) private var api
     @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.horizontalSizeClass) private var claseHorizontal
 
     let evento: PromotorEvento
     let eventos: PromotorEventosModelo
@@ -17,6 +18,11 @@ struct PromotorEntradasView: View {
     @State private var ancho: CGFloat = 390
 
     private var telefonoApaisado: Bool { claseVertical == .compact }
+
+    /// iPad en pantalla completa (PR3-02): anillo y letra de apoyo a su tamaño.
+    private var tableta: Bool {
+        PromotorTableta.esTableta(horizontal: claseHorizontal, vertical: claseVertical)
+    }
 
     var body: some View {
         ScrollView {
@@ -60,7 +66,8 @@ struct PromotorEntradasView: View {
                 PromotorEntradasContenido(
                     totales: datos.totales,
                     puerta: datos.puerta,
-                    dosColumnas: PromotorMedidas.entradasEnDosColumnas(ancho: ancho, telefonoApaisado: telefonoApaisado))
+                    dosColumnas: PromotorMedidas.entradasEnDosColumnas(ancho: ancho, telefonoApaisado: telefonoApaisado),
+                    tableta: tableta)
             }
         }
     }
@@ -80,6 +87,8 @@ private struct PromotorEntradasContenido: View {
     let puerta: [PromotorDiaPuerta]
     /// iPad y teléfono acostado: el anillo a un lado y los datos al otro (PR-03).
     let dosColumnas: Bool
+    /// iPad en pantalla completa: anillo más grande y letra de apoyo de al menos 14 pt (PR3-02).
+    var tableta = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -103,7 +112,7 @@ private struct PromotorEntradasContenido: View {
             .tarjeta(piel)
         } else if dosColumnas {
             HStack(alignment: .top, spacing: 16) {
-                PromotorAnilloEntradas(conteo: conteoPuerta)
+                PromotorAnilloEntradas(conteo: conteoPuerta, tableta: tableta)
                     .frame(maxWidth: .infinity)
                 VStack(spacing: 14) {
                     tarjetaAdentro
@@ -166,7 +175,7 @@ private struct PromotorEntradasContenido: View {
 
     private var notaAlPie: some View {
         Text(nota)
-            .font(Tipografia.texto(13))
+            .font(Tipografia.texto(PromotorTableta.apoyo(base: 13, tableta: tableta)))
             .foregroundStyle(piel.tintaSuave)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -234,6 +243,8 @@ struct PromotorAnilloEntradas: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let conteo: PromotorConteoPuerta
+    /// iPad en pantalla completa (PR3-02): el anillo crece y la cifra con él.
+    var tableta = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -245,7 +256,7 @@ struct PromotorAnilloEntradas: View {
             ) {
                 VStack(spacing: 2) {
                     Text(Formato.entero(conteo.entraron))
-                        .font(Tipografia.cifra(48, .heavy))
+                        .font(Tipografia.cifra(tableta ? 64 : 48, .heavy))
                         .foregroundStyle(piel.sobreDestacado)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
@@ -275,6 +286,7 @@ struct PromotorAnilloEntradas: View {
     }
 
     private var lado: CGFloat {
-        PromotorEntradasTexto.ladoDelAnillo(adentro: conteo.entraron, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
+        PromotorTableta.ladoDelAnillo(
+            adentro: conteo.entraron, letraGrande: Adaptable.esLetraGrande(tamanoLetra), tableta: tableta)
     }
 }

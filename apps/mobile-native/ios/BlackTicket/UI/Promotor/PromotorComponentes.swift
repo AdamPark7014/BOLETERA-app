@@ -54,6 +54,8 @@ struct PromotorBarra: View {
     var alto: CGFloat = 8
     /// Color del riel. Sin él, el borde de la piel (sirve sobre tarjetas claras).
     var pista: Color? = nil
+    /// Un filo más oscuro alrededor de lo lleno: con colores claros (los del mapa) la barra se ve contra la tarjeta (PR6-06).
+    var contorno: Color? = nil
 
     private var fraccionSegura: CGFloat {
         CGFloat(min(1, max(0, fraccion)))
@@ -66,6 +68,11 @@ struct PromotorBarra: View {
                 Capsule()
                     .fill(color)
                     .frame(width: geo.size.width * fraccionSegura)
+                    .overlay {
+                        if let contorno, fraccionSegura > 0.02 {
+                            Capsule().strokeBorder(contorno, lineWidth: 1)
+                        }
+                    }
             }
         }
         .frame(height: alto)

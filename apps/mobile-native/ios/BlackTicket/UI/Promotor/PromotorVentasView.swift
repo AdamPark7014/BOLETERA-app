@@ -226,7 +226,8 @@ private struct PromotorVentasContenido: View {
         PromotorRitmoCard(
             dias: datos.dias,
             faltan: max(0, datos.totales.capacidad - datos.totales.vendidos),
-            empieza: datos.evento.empieza)
+            empieza: datos.evento.empieza,
+            vendidos: datos.totales.vendidos)
     }
 }
 
@@ -386,9 +387,11 @@ struct PromotorZonasCard: View {
                 .tarjeta(piel)
         } else {
             let visibles = PromotorZonasOrden.visibles(zonas, verTodas: verTodas)
+            // PR6-06: el color de cada barra sale de TODAS las zonas (no solo de las visibles), con la regla del mapa.
+            let colores: [String: UInt32] = PromotorColoresZona.colores(zonas)
             VStack(spacing: 12) {
                 ForEach(visibles) { (zona: PromotorZona) in
-                    PromotorFilaZona(zona: zona)
+                    PromotorFilaZona(zona: zona, colorHex: colores[zona.id])
                     if zona.id != visibles.last?.id {
                         PromotorSeparador()
                     }
@@ -422,6 +425,8 @@ struct PromotorZonasCard: View {
 struct PromotorFilaZona: View {
     @Environment(\.piel) private var piel
     let zona: PromotorZona
+    /// El color de la barra (el del mapa del comprador); sin él, el verde del promotor.
+    var colorHex: UInt32? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -441,7 +446,15 @@ struct PromotorFilaZona: View {
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
             }
-            PromotorBarra(fraccion: zona.fraccionVendida, color: ColorModulo.verde)
+            if let colorHex {
+                PromotorBarra(
+                    fraccion: zona.fraccionVendida,
+                    color: Color(hex: colorHex),
+                    alto: 10,
+                    contorno: Color(hex: PromotorColoresZona.contorno(de: colorHex)))
+            } else {
+                PromotorBarra(fraccion: zona.fraccionVendida, color: ColorModulo.verde)
+            }
             HStack(spacing: 8) {
                 Text(PromotorTextoLinea.pegarSeparadores("\(Formato.entero(zona.vendidos)) de \(Formato.entero(zona.capacidad)) · \(Formato.pctTexto(zona.porcentajeVendido))"))
                     .font(Tipografia.texto(12))
@@ -474,12 +487,18 @@ struct PromotorRitmoCard: View {
     let dias: [PromotorDia]
     let faltan: Int
     let empieza: String?
+    /// Todos los boletos vendidos del evento: la misma cifra de la tarjeta de arriba (PR6-01).
+    let vendidos: Int
 
     var body: some View {
         let ahora = Date()
-        let ritmo = PromotorRitmoLogica.ritmo(dias: dias, ahora: ahora)
+        // PR6-01: el ritmo y lo que dice la tarjeta salen de `PromotorRitmoUnico`: nunca «no hay ventas» junto a «12 boletos
+        // vendidos». Solo con días anteriores se comparan Ayer y el promedio; con solo ventas de hoy se enseña «Hoy hasta ahora»
+        // y una línea que dice que aún no hay con qué comparar.
+        let ritmo = PromotorRitmoUnico.ritmo(dias: dias, ahora: ahora)
+        let estado = PromotorRitmoUnico.estado(ritmo, vendidos: vendidos)
         VStack(alignment: .leading, spacing: 12) {
-            if ritmo.hayVentas {
+            if PromotorRitmoUnico.mostrarAyerYPromedio(estado) {
                 if Adaptable.esLetraGrande(tamanoLetra) {
                     // Letra grande: una cifra por renglón, sin partir las etiquetas.
                     VStack(alignment: .leading, spacing: 12) {
@@ -494,16 +513,21 @@ struct PromotorRitmoCard: View {
                         dato("Promedio 7 días", PromotorRitmoLogica.textoPromedio(ritmo.promedio7))
                     }
                 }
-                if let frase = PromotorRitmoLogica.frase(
-                    faltan: faltan, promedio: ritmo.promedio7, empieza: empieza, ahora: ahora) {
-                    Text(frase)
-                        .font(Tipografia.texto(14))
-                        .foregroundStyle(piel.tintaSuave)
-                }
-            } else {
-                Text("Todavía no hay ventas en la última semana, así que no se puede calcular el ritmo.")
+            } else if PromotorRitmoUnico.mostrarHoy(estado) {
+                dato("Hoy hasta ahora", Formato.entero(ritmo.hoy))
+            }
+            if let linea = PromotorRitmoUnico.linea(estado) {
+                Text(linea)
                     .font(Tipografia.texto(14))
                     .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("promotor-ritmo-linea")
+            } else if let frase = PromotorRitmoLogica.frase(
+                faltan: faltan, promedio: ritmo.promedio7, empieza: empieza, ahora: ahora) {
+                Text(frase)
+                    .font(Tipografia.texto(14))
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -569,10 +593,14 @@ struct PromotorGraficaDias: View {
 
     private var grafica: some View {
         let conEtiquetas: Bool = PromotorEtiquetasGrafica.mostrar(puntos: puntos.count, metrica: metrica)
+        // PR4-02: con uno a tres días la barra tiene ancho fijo; con el automático, un solo día era un bloque de 2/3 del ancho.
+        let anchoBarra: MarkDimension = PromotorEtiquetasGrafica.anchoDeBarra(puntos: puntos.count)
+            .map { (ancho: CGFloat) -> MarkDimension in .fixed(ancho) } ?? .automatic
         return Chart(puntos) { punto in
             BarMark(
                 x: .value("Día", punto.fecha, unit: .day),
-                y: .value(metrica.titulo, punto.valor)
+                y: .value(metrica.titulo, punto.valor),
+                width: anchoBarra
             )
             .foregroundStyle(piel.acento)
             .annotation(position: .top, alignment: .center, spacing: 2) {
@@ -603,9 +631,14 @@ struct PromotorGraficaDias: View {
 
     /// Los últimos 7 días en renglones: la gráfica no se lee con VoiceOver y los números exactos ayudan a todos.
     private var ultimosDias: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(dias.suffix(7).reversed())) { dia in
+        let lista: [PromotorDia] = Array(dias.suffix(7).reversed())
+        return VStack(spacing: 0) {
+            ForEach(lista) { (dia: PromotorDia) in
                 PromotorFilaDia(dia: dia)
+                // PR6-02: una línea fina entre un día y el siguiente (con letra grande las filas se pegaban sin separador).
+                if dia.id != lista.last?.id {
+                    PromotorSeparador()
+                }
             }
         }
     }
@@ -636,26 +669,52 @@ struct PromotorGraficaDias: View {
 
 struct PromotorFilaDia: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let dia: PromotorDia
 
+    private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoLetra) }
+
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(PromotorFechas.etiquetaDia(dia.dia))
-                    .font(Tipografia.texto(15, .medium))
-                    .foregroundStyle(piel.tinta)
-                Text(PromotorTextoLinea.pegarSeparadores("\(PromotorTexto.boletos(dia.boletos)) · \(PromotorTexto.ordenes(dia.ordenes))"))
-                    .font(Tipografia.texto(12))
-                    .foregroundStyle(piel.tintaSuave)
+        Group {
+            if PromotorFilaDiaMedidas.importeJuntoAlDia(letraGrande: letraGrande) {
+                // PR6-02: con letra grande el importe baja bajo el día, pegado a él, y no queda lejos a la derecha.
+                VStack(alignment: .leading, spacing: 2) {
+                    diaYDetalle(importeArriba: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        diaYDetalle(importeArriba: false)
+                    }
+                    Spacer(minLength: 8)
+                    importe
+                }
             }
-            Spacer(minLength: 8)
-            Text(Formato.pesos(dia.ingreso))
-                .font(Tipografia.cifra(16, .bold))
-                .foregroundStyle(piel.tinta)
-                .lineLimit(1)
         }
-        .frame(minHeight: 44)
+        .padding(.vertical, 6)
+        .frame(minHeight: PromotorFilaDiaMedidas.alturaMinima(letraGrande: letraGrande))
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func diaYDetalle(importeArriba: Bool) -> some View {
+        Text(PromotorFechas.etiquetaDia(dia.dia))
+            .font(Tipografia.texto(15, .medium))
+            .foregroundStyle(piel.tinta)
+        if importeArriba {
+            importe
+        }
+        Text(PromotorTextoLinea.pegarSeparadores("\(PromotorTexto.boletos(dia.boletos)) · \(PromotorTexto.ordenes(dia.ordenes))"))
+            .font(Tipografia.texto(12))
+            .foregroundStyle(piel.tintaSuave)
+    }
+
+    private var importe: some View {
+        Text(Formato.pesos(dia.ingreso))
+            .font(Tipografia.cifra(16, .bold))
+            .foregroundStyle(piel.tinta)
+            .lineLimit(1)
     }
 }
 

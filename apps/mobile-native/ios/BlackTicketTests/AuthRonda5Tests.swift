@@ -99,9 +99,13 @@ final class AuthRonda5Tests: XCTestCase {
         }
     }
 
-    func testConLetraGrandeElApoyoSeEscondeParaQueQuepaOlvideSalvoQueSeaEsencial() {
-        XCTAssertFalse(AuthDisposicion.mostrarApoyo(cabecera: .reducida, letraGrande: true, esencial: false, hayMensaje: false))
+    /// REGLA CAMBIADA A PROPÓSITO (ronda 8, AUTH-R6-03): antes, con letra grande el apoyo se escondía salvo que fuera esencial;
+    /// la capataz lo marcó como «subtítulos perdidos». Ahora con letra grande el apoyo SE MUESTRA (el formulario se desplaza y
+    /// el pie fijo lleva un desvanecido); solo se esconde con el teclado abierto (cabecera mínima).
+    func testConLetraGrandeElApoyoYaNoSeEsconde() {
+        XCTAssertTrue(AuthDisposicion.mostrarApoyo(cabecera: .reducida, letraGrande: true, esencial: false, hayMensaje: false))
         XCTAssertTrue(AuthDisposicion.mostrarApoyo(cabecera: .reducida, letraGrande: true, esencial: true, hayMensaje: false))
+        XCTAssertFalse(AuthDisposicion.mostrarApoyo(cabecera: .minima, letraGrande: true, esencial: false, hayMensaje: false))
     }
 
     func testConElTecladoElApoyoNuncaSeMuestraSinMensaje() {

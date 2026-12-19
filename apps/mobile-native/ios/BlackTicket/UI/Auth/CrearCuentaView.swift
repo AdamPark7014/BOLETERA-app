@@ -103,7 +103,9 @@ struct CrearCuentaView: View {
                 titulo: paso == 1 ? "Crea tu cuenta" : "Protege tu cuenta",
                 subtitulo: "Paso \(paso) de 2",
                 alAtras: atras,
-                compacto: cabecera == .minima,
+                // AUTH-R6-05: «Atrás» y «Paso N de 2» no desaparecen ni con el teclado abierto (en la versión compacta la
+                // flecha se quedaba sin texto y el paso se perdía).
+                compacto: false,
                 margen: 0
             )
             MensajeAcceso(
@@ -241,13 +243,18 @@ struct CrearCuentaView: View {
     /// «8 caracteres o más» con un círculo que se llena al cumplirla.
     private var reglaDeLargo: some View {
         let largoBien: Bool = datos.contrasena.count >= ValidadorRegistro.contrasenaMinima
-        return Label {
-            Text("8 caracteres o más").font(Tipo.secundario)
-        } icon: {
+        return HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
             Image(systemName: largoBien ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: AuthRonda8.ladoIconoErrorBase))
+                .accessibilityHidden(true)
+            Text("8 caracteres o más")
+                .font(Tipo.secundario)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(largoBien ? piel.exito : piel.tintaSuave)
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(largoBien ? "8 caracteres o más, cumplido" : "8 caracteres o más")
     }
 
     /// «Acepto los términos y el aviso de privacidad.» con los dos enlaces subrayados.

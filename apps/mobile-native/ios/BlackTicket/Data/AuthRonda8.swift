@@ -1,0 +1,114 @@
+import CoreGraphics
+import Foundation
+import SwiftUI
+
+// Ronda 8 de ENTRAR y CREAR CUENTA (capataz R6 → ronda 7 de arreglos, AUTH-R6-01 a AUTH-R6-06, AUTH-R5-01, AUTH-R3-09,
+// AUTH-R4-02). Todo lo que decide la pantalla vive aquí como funciones puras para probarlo sin dibujar nada
+// (`AuthRonda8Tests`). Las vistas que las usan están en `UI/Auth/AuthRonda8Vistas.swift`, `AuthMarco.swift` y las dos pantallas.
+
+enum AuthRonda8 {
+
+    // MARK: AUTH-R6-01 · los puntos de la contraseña los dibuja SwiftUI
+
+    /// El carácter de cada punto de la contraseña.
+    static let punto = "\u{2022}"
+
+    /// Cuántos puntos se dibujan como máximo: más de eso, el renglón ya los recorta por la izquierda y no aporta nada.
+    static let maximoPuntos = 64
+
+    /// ¿Se dibujan los puntos propios? Solo en un campo seguro con la contraseña oculta y con algo escrito. Con la contraseña
+    /// visible el campo es de texto normal y se ve sola.
+    static func mostrarPuntos(segura: Bool, visible: Bool, cantidad: Int) -> Bool {
+        segura && !visible && cantidad > 0
+    }
+
+    /// Un punto por carácter escrito (con tope). Un solo «•» por carácter, sin espacios: así el ancho se parece al del campo
+    /// seguro del sistema y el cursor, que sigue siendo el del campo real, queda al final de los puntos.
+    static func puntosClave(cantidad: Int) -> String {
+        String(repeating: punto, count: min(max(cantidad, 0), maximoPuntos))
+    }
+
+    // MARK: AUTH-R6-02 · el ícono del error no se hace gigante con la letra grande
+
+    /// Lado base del ícono del error, en pt, con la letra normal.
+    static let ladoIconoErrorBase: CGFloat = 14
+    /// Lado máximo: con letra grande el ícono crece con el texto pero nunca pasa de aquí.
+    static let ladoIconoErrorMaximo: CGFloat = 22
+
+    /// `escalado` es el lado base ya escalado con Dynamic Type (`ScaledMetric`). Nunca baja de 14 ni pasa de 22.
+    static func ladoIconoError(escalado: CGFloat) -> CGFloat {
+        min(max(escalado, ladoIconoErrorBase), ladoIconoErrorMaximo)
+    }
+
+    // MARK: AUTH-R5-01 / AUTH-R6-03 · el campo enfocado a la vista, con aire arriba
+
+    /// ¿El campo enfocado se pega ARRIBA del área visible? Sí en un teléfono acostado (el teclado deja unos 120 pt) y con letra
+    /// grande en un teléfono de pie (el campo, su etiqueta y su error miden más de la mitad del área libre): centrado, la
+    /// etiqueta o el error quedaban tapados por el pie fijo. En el resto se centra.
+    static func anclaArriba(forma: FormaAuth, letraGrande: Bool) -> Bool {
+        forma == .telefonoAcostado || (forma == .telefono && letraGrande)
+    }
+
+    /// Aire que lleva el campo sobre su etiqueta cuando se ancla arriba: sin él, la etiqueta quedaba pegada (y cortada) al borde
+    /// del área visible.
+    static func aireSuperiorCampo(forma: FormaAuth, letraGrande: Bool) -> CGFloat {
+        anclaArriba(forma: forma, letraGrande: letraGrande) ? Esp.s : 0
+    }
+
+    /// Alto mínimo del campo: 56 pt; en un teléfono acostado 48 (sigue por encima de los 44 pt táctiles) para que el campo, su
+    /// etiqueta y su error quepan sobre el teclado; en iPad 60.
+    static func altoCampo(forma: FormaAuth) -> CGFloat {
+        switch forma {
+        case .telefonoAcostado: return 48
+        case .tabletaVertical, .tabletaHorizontal: return 60
+        case .telefono: return Alto.campo
+        }
+    }
+
+    /// Relleno de arriba y de abajo del pie fijo del botón: más justo en un teléfono acostado (el pie le quita alto a la
+    /// columna del formulario) y con letra grande.
+    static func rellenoBarra(forma: FormaAuth, letraGrande: Bool) -> CGFloat {
+        (forma == .telefonoAcostado || letraGrande) ? Esp.mini : Esp.s
+    }
+
+    /// Alto del desvanecido sobre el pie fijo: lo que queda tras el pie se ve como contenido que sigue, no como un corte.
+    static let altoDesvanecido: CGFloat = 20
+
+    /// ¿Lleva desvanecido el pie fijo? Siempre que haya pie (teléfono de pie o acostado).
+    static func llevaDesvanecido(forma: FormaAuth) -> Bool {
+        AuthDisposicion.accionesAncladas(forma: forma)
+    }
+
+    // MARK: AUTH-R6-06 · diseño de tableta
+
+    /// Ancho de la tarjeta del formulario en iPad: 560 pt (antes 460, de teléfono acostado). El ancho de 460 queda para el
+    /// teléfono acostado (`AuthDisposicion.anchoColumna`).
+    static let anchoColumnaTableta: CGFloat = 560
+
+    /// La letra de iPad sube dos pasos de Dynamic Type (hasta `xxLarge`) para que el formulario no parezca un teléfono
+    /// estirado. Con una letra que ya es `xxLarge` o más (la persona la agrandó a propósito) no cambia nada, y nunca llega a la
+    /// «letra grande» de la app (escala 1.3).
+    static func tamanoLetraTableta(_ actual: DynamicTypeSize) -> DynamicTypeSize {
+        if actual >= .xxLarge { return actual }
+        let todos: [DynamicTypeSize] = DynamicTypeSize.allCases
+        guard let indice: Int = todos.firstIndex(of: actual),
+              let tope: Int = todos.firstIndex(of: .xxLarge) else { return actual }
+        return todos[min(indice + 2, tope)]
+    }
+
+    // MARK: AUTH-R4-02 · el logo no queda pegado al borde acostado
+
+    /// Aire sobre el logo en un teléfono acostado (no hay barra de estado): al menos 24 pt desde el borde de arriba.
+    static let margenSuperiorLogoAcostado: CGFloat = 24
+
+    // MARK: AUTH-R3-09 · «¿Olvidaste tu contraseña?» sin correo
+
+    /// Lo que dice el campo del correo cuando se toca «¿Olvidaste tu contraseña?» sin haberlo escrito: una sola frase que dice
+    /// qué hacer.
+    static let ayudaOlvideSinCorreo = "Escribe tu correo y vuelve a tocar «¿Olvidaste tu contraseña?»."
+
+    /// ¿Hace falta pedir el correo antes de mandar las instrucciones? Sin un correo válido no hay a dónde mandarlas.
+    static func olvidePideCorreo(correoValido: Bool) -> Bool {
+        !correoValido
+    }
+}
