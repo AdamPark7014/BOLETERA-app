@@ -1,5 +1,7 @@
 # RELEVO
 
+> 19-12 08:00 · claude-code · panel y tienda «impresionante»: funciones (sesiones, órdenes paginadas y ordenables, Ctrl+K, campana, eliminar cuenta, esqueletos) y rondas 1–2 del capataz (tienda 8.2, panel 7.1) en main sin desplegar; ver `BITACORA.md`.
+
 > 19-12 11:55 · claude-code · app Android ronda 6 del capataz en main sin desplegar: regla común de ventana (tableta = letra +15 %, dos paneles solo acostada), Entrar/Crear cuenta y Pago en dos columnas acostado, Boletos maestro-detalle en tableta, admin con pestañas reales, taquilla a letra 2.0, mapa y En vivo de la puerta con una sola base de cifras (paridad iOS); 695 pruebas verdes y `assembleDebug` ✓; sin captura ni emulador; abiertos y lo de API/Adam en `BITACORA.md`.
 
 > 19-12 11:15 · claude-code · app Android ronda 5 del capataz en main sin desplegar: taquilla (total confirmado por el servidor, quiosco, dos paneles), mapa, comprador (estados honestos), puerta (veredictos con matriz de pruebas, motivo junto al botón, demo solo en debug), promotor y admin; 653 pruebas verdes y `assembleDebug` ✓; lo de API y decisiones de Adam está en `BITACORA.md`.

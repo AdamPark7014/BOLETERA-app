@@ -3,6 +3,23 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 08:00 (México) · claude-code · «impresionante»: funciones y rondas del capataz en panel y tienda
+
+- **Pedido de Adam:** «Se ve mejor, pero no me convence… autocalifícate como si esto fuera un 2 de 10… cómo hacer algo
+  impresionante». Autocalificación por área (4.6/10) en `C:\dev\datos\proyectos-claude\black-ticket\hiperpulida\AUTOCALIFICACION.md`.
+- **Commits en `main` (sin desplegar):** `2021774` cerrar sesión en todos los equipos, órdenes paginadas en el servidor,
+  pago sin prometer SPEI/OXXO, horas de México · `295fc1d` «Eliminar mi cuenta» en la web · `48fa0f7` comisiones solo
+  SUPER_ADMIN en la UI · `2a87405` Ctrl+K busca eventos y órdenes · `a018e26` campana de avisos · `07491f1` esqueletos
+  en 10 páginas de la tienda · `4a17fc8` Órdenes se ordena por columna (`SortHeader.tsx` reutilizable) · `fe62040` y
+  `8142708` rondas 1–2 del capataz en el panel · `6fde6eb` tienda: una sola acción dorada en el teléfono.
+- **Capataz (rápida 390/1536):** tienda 6.7 → 8.2; panel 1 (barra de guardar tapaba el último abono) → 7.1. Quedan:
+  radios (6 valores), imagen de portada 1.43×, cuerpo 14 px en un lugar, tarjetas altas del tablero en el teléfono.
+  Falta la matriz completa de 11 anchos: no hay 10, no se despliega.
+- **Ojo:** `commit 2021774` arrastró cambios a medias del hilo de seguridad (lo arreglaron en `b581d63`); desde ahí
+  solo se agregan rutas propias. No tocar orders/payment/auth/taquilla-pos/main.ts del API.
+- **Pendiente de Adam:** proveedor de correo y DNS, el cobro real de $1, datos legales (razón social, teléfono, correo
+  de soporte), y el sí para desplegar (el servidor necesita limpieza de disco antes).
+
 ## 19-12-2026, 11:55 (México) · claude-code · app Android ronda 6 del capataz (tabletas, teléfono acostado, letra 2.0)
 
 - **Encargo:** «Ronda 6» de arreglos para la app nativa Android (`apps/mobile-native/android`), meta de Adam 10/10 en todos
