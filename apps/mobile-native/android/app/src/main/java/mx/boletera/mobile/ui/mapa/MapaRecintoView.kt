@@ -222,7 +222,7 @@ internal class ControlMapa(
 
     /** Acerca hasta que los asientos de la zona queden cómodos para el dedo, centrado en ella. */
     fun volarAAsientos(z: ZonaMapa) {
-        val escala = escalaParaAsientos(ReglasCamara.ASIENTO_COMODO_DP, mapa.pasoAsiento, densidad).coerceIn(escMin, escMax)
+        val escala = escalaParaElegirAsientos(mapa.pasoAsiento, densidad, encuadreCam?.escala ?: escMin).coerceIn(escMin, escMax)
         volarA(Camara(escala, z.seccion.cx, z.seccion.cy))
     }
 

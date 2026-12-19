@@ -47,4 +47,21 @@ class MapaRonda5Test {
         assertTrue(!debeAcercarAntesDeElegir(36f * d, d))
         assertTrue(ReglasCamara.ASIENTO_COMODO_DP >= 36f)
     }
+
+    // Paridad con iOS 2845c6e (MAPA-R5-02): en una tableta grande los asientos del recinto completo ya miden más de 40 dp,
+    // el destino de «Elegir asientos» salía igual al encuadre y el mapa no se movía.
+    @Test
+    fun `elegir asientos acerca al menos 1_6 veces el recinto completo`() {
+        val d = 2f
+        val encuadre = 1f
+        // Paso de 60 px en el mapa: a la escala del encuadre ya son 60 px = 30 dp; el paso cómodo (40 dp) pide 1.33×.
+        val chico = escalaParaElegirAsientos(pasoAsiento = 60f, densidad = d, escalaEncuadre = encuadre)
+        assertEquals(1.6f, chico, 0.0001f)
+        // Con asientos de 150 px el paso cómodo pediría 0.53×: acerca igual 1.6× y no se queda quieto.
+        val grande = escalaParaElegirAsientos(pasoAsiento = 150f, densidad = d, escalaEncuadre = encuadre)
+        assertEquals(1.6f, grande, 0.0001f)
+        // Con asientos diminutos manda el paso cómodo.
+        val diminuto = escalaParaElegirAsientos(pasoAsiento = 10f, densidad = d, escalaEncuadre = encuadre)
+        assertEquals(40f * d / 10f, diminuto, 0.0001f)
+    }
 }

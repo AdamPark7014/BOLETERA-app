@@ -141,7 +141,7 @@ internal fun ChipVerTodo(icono: ImageVector, onClick: () -> Unit, modifier: Modi
 /**
  * La leyenda: un cuadro por tramo de precio con el NOMBRE de las zonas y su precio («Galería · $424»), la trama de
  * «Agotada» y, con asientos, qué significa cada marca de un asiento: libre, ocupado, apartado y elegido. El color nunca
- * va solo: cada estado lleva su forma (círculo, ✕, anillo punteado, círculo con aro) y su palabra (MAPA-A4-02 y 03).
+ * va solo: cada estado lleva su forma (círculo, ⊘, anillo punteado, círculo con aro) y su palabra (MAPA-A4-02 y 03).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -221,10 +221,11 @@ private fun MarcaDeAsiento(estado: EstadoDeMarca, palabra: String) {
             when (estado) {
                 EstadoDeMarca.LIBRE -> drawCircle(Color(0xFFD9C9A8), r, c)
                 EstadoDeMarca.OCUPADO -> {
+                    // ⊘: círculo con una raya (la forma del ocupado, igual que en iOS).
                     drawCircle(Color(0xFF2E2E2E), r, c)
-                    val k = r * 0.55f
-                    drawLine(Color(0xFFA8A8A8), Offset(c.x - k, c.y - k), Offset(c.x + k, c.y + k), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(Color(0xFFA8A8A8), Offset(c.x - k, c.y + k), Offset(c.x + k, c.y - k), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(Color(0xFFA8A8A8), r - 0.6.dp.toPx(), c, style = Stroke(width = 1.2.dp.toPx()))
+                    val k = r * 0.7f
+                    drawLine(Color(0xFFA8A8A8), Offset(c.x - k, c.y + k), Offset(c.x + k, c.y - k), strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round)
                 }
                 EstadoDeMarca.APARTADO -> drawCircle(
                     Color(0xFFE6C07B), r, c,
@@ -250,13 +251,13 @@ internal fun SinMapaAviso(modifier: Modifier = Modifier) {
             .background(MedidasComprador.FondoTarjeta, RoundedCornerShape(Radio.Tarjeta))
             .border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(Radio.Tarjeta))
             .padding(Esp.M)
-            .semantics(mergeDescendants = true) { contentDescription = "Este recinto no tiene mapa. Elige tu zona en la lista." },
+            .semantics(mergeDescendants = true) { contentDescription = "Este evento no tiene mapa. Elige tu zona en la lista." },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Map, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(28.dp))
         Spacer(Modifier.width(Esp.S + Esp.Mini))
         Column(Modifier.weight(1f)) {
-            Text("Este recinto no tiene mapa", color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita())
+            Text("Este evento no tiene mapa", color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita())
             Text("Elige tu zona en la lista.", color = Marca.TintaSuave, style = Tipo.Secundario)
         }
     }

@@ -54,6 +54,12 @@ object ReglasCamara {
 
     /** Cuántas veces el encuadre se puede acercar como mínimo aunque no haya asientos. */
     const val ACERCAMIENTO_MIN = 4f
+
+    /**
+     * «Elegir asientos» acerca AL MENOS 1.6 veces el recinto completo (paridad con iOS 2845c6e, MAPA-R5-02): en una tableta
+     * grande los asientos del recinto completo ya miden más de 40 dp, el destino salía igual al encuadre y el mapa no se movía.
+     */
+    const val ACERCAMIENTO_MIN_ELEGIR = 1.6f
 }
 
 /** Cámara que deja todo el recinto centrado y ocupando `fraccion` del marco (por el lado que más ocupa). */
@@ -88,6 +94,16 @@ fun escalaMaxima(encuadre: Camara, pasoAsiento: Float, densidad: Float, conAsien
 /** Escala a la que los asientos quedan a `dp` de separación. */
 fun escalaParaAsientos(dp: Float, pasoAsiento: Float, densidad: Float): Float =
     if (pasoAsiento > 0f) dp * densidad / pasoAsiento else 0f
+
+/**
+ * Escala a la que «Elegir asientos» deja el mapa: la del paso cómodo para el dedo, pero NUNCA menos de 1.6 veces la del
+ * recinto completo (así el mapa siempre se mueve y se nota que se acercó).
+ */
+fun escalaParaElegirAsientos(pasoAsiento: Float, densidad: Float, escalaEncuadre: Float): Float =
+    max(
+        escalaParaAsientos(ReglasCamara.ASIENTO_COMODO_DP, pasoAsiento, densidad),
+        escalaEncuadre * ReglasCamara.ACERCAMIENTO_MIN_ELEGIR,
+    )
 
 fun mundoAPantallaX(c: Camara, x: Float, ancho: Float): Float = ancho / 2f + (x - c.cx) * c.escala
 fun mundoAPantallaY(c: Camara, y: Float, alto: Float): Float = alto / 2f + (y - c.cy) * c.escala

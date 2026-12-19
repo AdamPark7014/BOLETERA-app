@@ -376,7 +376,7 @@ internal class PinturaMapa(
             }
             if (no > 0) {
                 pincelPuntos.color = ocupado; nativo.drawPoints(bufOcupados, 0, no, pincelPuntos)
-                // El estado no depende solo del color (MAPA-A4-03): con asientos de buen tamaño, el ocupado lleva una ✕.
+                // El estado no depende solo del color (MAPA-A4-03): con asientos de buen tamaño, el ocupado lleva ⊘.
                 if (diametro >= 9f * d && no <= 1200) marcarOcupados(bufOcupados, no, diametro)
             }
             if (na > 0) {
@@ -403,14 +403,17 @@ internal class PinturaMapa(
         }
     }
 
+    /** Ocupado: ⊘ (aro con una raya), la misma forma que en iOS y en la leyenda: no depende solo del tono. */
     private fun DrawScope.marcarOcupados(buf: FloatArray, n: Int, diametro: Float) {
-        val k = diametro * 0.2f
         val color = Color(0xFFA8A8A8)
         val trazo = max(1.2f * d, diametro * 0.07f)
+        val r = diametro * 0.5f
+        val k = r * 0.62f
+        val aro = Stroke(width = trazo)
         var i = 0
         while (i < n) {
             val x = buf[i]; val y = buf[i + 1]
-            drawLine(color, Offset(x - k, y - k), Offset(x + k, y + k), strokeWidth = trazo, cap = StrokeCap.Round)
+            drawCircle(color, r - trazo * 0.5f, Offset(x, y), style = aro)
             drawLine(color, Offset(x - k, y + k), Offset(x + k, y - k), strokeWidth = trazo, cap = StrokeCap.Round)
             i += 2
         }
