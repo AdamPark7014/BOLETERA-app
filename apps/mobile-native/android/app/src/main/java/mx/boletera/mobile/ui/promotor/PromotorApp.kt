@@ -177,6 +177,8 @@ private fun PromotorRaiz(
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             if (pestanaActual == PESTANA_PERFIL) {
+                // La misma columna centrada de 720 dp que Ventas y Entradas: el título «Perfil» ya no salta de lugar (PR-A4-09).
+                ColumnaCentrada(Modifier.background(piel.fondo), maximo = ANCHO_MAXIMO_CONTENIDO_DP.dp) {
                 PerfilEquipoScreen(
                     nombre = session.userName(),
                     correo = session.userEmail(),
@@ -197,6 +199,7 @@ private fun PromotorRaiz(
                         ),
                     ),
                 )
+                }
             } else {
                 // El contenido no pasa de 720 dp y va centrado: en tableta ya no son botones y tarjetas de 1,450 px.
                 ColumnaCentrada(Modifier.background(piel.fondo), maximo = ANCHO_MAXIMO_CONTENIDO_DP.dp) {
@@ -455,7 +458,8 @@ private fun ConEvento(
                                     .filter { it.isNotBlank() }.joinToString(" · "),
                                 color = piel.tintaSuave,
                                 tam = 14.sp,
-                                maxLineas = 1,
+                                // Con letra 2.0 la fecha y el «% vendido» pasan a un segundo renglón en vez de cortarse (PR-A4-14).
+                                maxLineas = 2,
                                 tabular = true,
                             )
                         }

@@ -7,6 +7,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
@@ -224,8 +226,9 @@ private fun PorZona(r: ResumenEvento) {
     val visibles = if (todas) ordenadas else ordenadas.take(ZONAS_VISIBLES)
     Carta {
         visibles.forEachIndexed { i, z ->
-            if (i > 0) Divisor(Modifier.padding(vertical = Esp.S + 4.dp))
-            FilaZona(z)
+            if (i > 0) Divisor(Modifier.padding(vertical = if (z.vendidos == 0) Esp.S else Esp.S + 4.dp))
+            // Una zona sin ventas no necesita barra ni dos renglones: con 45 zonas la lista abierta era un muro (PR-A4-15).
+            if (z.vendidos == 0) FilaZonaSinVentas(z) else FilaZona(z)
         }
         avisoZonasSinOrden(r.zonas)?.let {
             Spacer(Modifier.height(Esp.S + Esp.Mini))
@@ -233,12 +236,24 @@ private fun PorZona(r: ResumenEvento) {
         }
         if (ordenadas.size > ZONAS_VISIBLES) {
             Spacer(Modifier.height(Esp.S))
+            // Botón con forma y flecha: antes era un texto suelto que no parecía tocable (PR-A4-15).
             BotonBT(
-                if (todas) "Ver menos" else "Ver las ${ordenadas.size} zonas",
+                if (todas) "Ver menos zonas" else "Ver las ${ordenadas.size} zonas",
                 { todas = !todas },
-                estilo = EstiloBoton.Texto,
+                estilo = EstiloBoton.Secundario,
+                icono = if (todas) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
             )
         }
+    }
+}
+
+/** Una zona que todavía no vende: un solo renglón con el nombre y «Sin ventas». */
+@Composable
+private fun FilaZonaSinVentas(z: ZonaResumen) {
+    val piel = LocalPiel.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+        Texto(z.nombre, Modifier.weight(1f).padding(end = Esp.S), color = piel.tintaSuave, maxLineas = 2)
+        Texto("Sin ventas", color = piel.tintaSuave, tam = 14.sp, maxLineas = 1)
     }
 }
 
