@@ -525,3 +525,26 @@ enum EtiquetasDePuertaR8 {
         esLetraGrande(escalaDeLetra: escalaDeLetra) ? renglonesDeBotonConLetraGrande : renglonesDeBoton
     }
 }
+
+// MARK: PU7 · los botones rápidos del escáner, con y sin cámara
+
+/// Los botones redondos de la puerta (el rótulo visible va debajo del círculo).
+enum BotonRapidoPuerta: Hashable {
+    case linterna
+    case historial
+    case sonido
+}
+
+/// Qué botones rápidos enseña el escáner. Sin cámara (simulador, lector que falla) NO sirve la linterna, pero Historial y Sonido
+/// siguen a la mano: con la cámara caída el portero no pierde los últimos escaneos de la sesión.
+enum ControlesDeEscanerPuerta {
+    /// En orden de pantalla. La linterna: solo con cámara y con linterna en el aparato. El historial: en el iPad no hay botón
+    /// (ahí el historial ES la columna «Esta sesión»). El sonido: siempre.
+    static func botones(hayCamara: Bool, tieneLinterna: Bool, esIpad: Bool) -> [BotonRapidoPuerta] {
+        var salida: [BotonRapidoPuerta] = []
+        if hayCamara && tieneLinterna { salida.append(.linterna) }
+        if !esIpad { salida.append(.historial) }
+        salida.append(.sonido)
+        return salida
+    }
+}

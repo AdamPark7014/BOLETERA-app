@@ -199,7 +199,7 @@ struct PuertaEscanerView: View {
                 if !sinCamara {
                     controlesInferiores
                 } else {
-                    selectorSinCamara
+                    controlesSinCamara
                 }
             }
         case .ipad:
@@ -437,6 +437,19 @@ struct PuertaEscanerView: View {
         )
     }
 
+    /// Sin cámara en el teléfono vertical: Historial y Sonido siguen a la mano, debajo del selector de modo (que solo se ve en la
+    /// versión de pruebas). Sin ellos, con la cámara caída el portero perdía los últimos escaneos de la sesión. La linterna no va:
+    /// sin cámara no sirve (`ControlesDeEscanerPuerta`). Los identificadores y la hoja son los mismos de siempre.
+    private var controlesSinCamara: some View {
+        VStack(spacing: 0) {
+            selectorSinCamara
+            HStack(spacing: Esp.m) { botonesRapidos }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, Esp.margen)
+                .padding(.vertical, Esp.s)
+        }
+    }
+
     /// PU6-12: sin cámara (simulador) el selector Entrada/Salida se queda a la mano en iPhone vertical y con letra grande, SOLO
     /// en la versión de pruebas con el campo de demostración disponible: así se captura cada veredicto de Salida sin cámara. En
     /// una versión de tienda, sin cámara no hay nada que escanear y no se muestra.
@@ -483,8 +496,19 @@ struct PuertaEscanerView: View {
         }
     }
 
+    /// Linterna, historial y sonido: los que decide `ControlesDeEscanerPuerta` (sin cámara, solo historial y sonido).
     @ViewBuilder private var botonesRapidos: some View {
-        if tieneLinterna {
+        ForEach(
+            ControlesDeEscanerPuerta.botones(hayCamara: !sinCamara, tieneLinterna: tieneLinterna, esIpad: esIpad),
+            id: \.self
+        ) { (boton: BotonRapidoPuerta) in
+            botonRapido(boton)
+        }
+    }
+
+    @ViewBuilder private func botonRapido(_ boton: BotonRapidoPuerta) -> some View {
+        switch boton {
+        case .linterna:
             BotonCircularPuerta(
                 icono: linterna ? "flashlight.on.fill" : "flashlight.off.fill",
                 etiqueta: linterna ? "Apagar linterna" : "Encender linterna",
@@ -493,23 +517,23 @@ struct PuertaEscanerView: View {
             ) {
                 linterna.toggle()
             }
-        }
-        // En iPad el historial ES la columna «Esta sesión»: no hay botón ni hoja que lo repita (PU-14).
-        if !esIpad {
+        case .historial:
+            // En iPad el historial ES la columna «Esta sesión»: no hay botón ni hoja que lo repita (PU-14).
             BotonCircularPuerta(
                 icono: "clock.arrow.circlepath", etiqueta: "Ver los últimos escaneos", rotulo: "Historial", activo: false
             ) {
                 modelo.mostrandoHistorial = true
             }
-        }
-        BotonCircularPuerta(
-            icono: ajustes.sonido ? "speaker.wave.2.fill" : "speaker.slash.fill",
-            etiqueta: ajustes.sonido ? "Silenciar los sonidos" : "Activar los sonidos",
-            rotulo: ajustes.sonido ? "Sonido" : "Silencio",
-            activo: false
-        ) {
-            ajustes.cambiarSonido(!ajustes.sonido)
-            if ajustes.sonido { Retroalimentacion.sonar(.toque) }
+        case .sonido:
+            BotonCircularPuerta(
+                icono: ajustes.sonido ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                etiqueta: ajustes.sonido ? "Silenciar los sonidos" : "Activar los sonidos",
+                rotulo: ajustes.sonido ? "Sonido" : "Silencio",
+                activo: false
+            ) {
+                ajustes.cambiarSonido(!ajustes.sonido)
+                if ajustes.sonido { Retroalimentacion.sonar(.toque) }
+            }
         }
     }
 

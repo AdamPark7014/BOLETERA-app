@@ -261,3 +261,57 @@ final class PuertaR8bLetraGrandeTests: XCTestCase {
         XCTAssertGreaterThan(maxima, normal)
     }
 }
+
+// MARK: Botones rápidos del escáner, con y sin cámara
+
+final class PuertaR8bControlesTests: XCTestCase {
+
+    func testConCamaraHayLinternaHistorialYSonido() {
+        XCTAssertEqual(
+            ControlesDeEscanerPuerta.botones(hayCamara: true, tieneLinterna: true, esIpad: false),
+            [.linterna, .historial, .sonido]
+        )
+    }
+
+    /// El hallazgo: sin cámara (simulador o lector caído) el portero perdía el historial de la sesión. La linterna no sirve.
+    func testSinCamaraSiguenHistorialYSonidoYNoLaLinterna() {
+        XCTAssertEqual(
+            ControlesDeEscanerPuerta.botones(hayCamara: false, tieneLinterna: true, esIpad: false),
+            [.historial, .sonido]
+        )
+        XCTAssertEqual(
+            ControlesDeEscanerPuerta.botones(hayCamara: false, tieneLinterna: false, esIpad: false),
+            [.historial, .sonido]
+        )
+    }
+
+    func testSinLinternaEnElAparatoNoSeOfrece() {
+        XCTAssertEqual(
+            ControlesDeEscanerPuerta.botones(hayCamara: true, tieneLinterna: false, esIpad: false),
+            [.historial, .sonido]
+        )
+    }
+
+    func testEnElIpadElHistorialEsLaColumnaYNoHayBoton() {
+        XCTAssertEqual(
+            ControlesDeEscanerPuerta.botones(hayCamara: true, tieneLinterna: true, esIpad: true),
+            [.linterna, .sonido]
+        )
+        XCTAssertEqual(
+            ControlesDeEscanerPuerta.botones(hayCamara: false, tieneLinterna: true, esIpad: true),
+            [.sonido]
+        )
+    }
+
+    func testElSonidoSiempreEstaALaMano() {
+        for hayCamara in [true, false] {
+            for linterna in [true, false] {
+                for ipad in [true, false] {
+                    XCTAssertTrue(
+                        ControlesDeEscanerPuerta.botones(hayCamara: hayCamara, tieneLinterna: linterna, esIpad: ipad).contains(.sonido)
+                    )
+                }
+            }
+        }
+    }
+}
