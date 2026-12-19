@@ -42,6 +42,21 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   del cobro en iPad horizontal en dos renglones, pie fijo de la hoja de la puerta en iPhone horizontal, captura de
   `taquilla-cobro-exito` en letra grande, la causa del límite del capturador y Apple Wallet. Nada se desplegó.
 
+## 18-12-2026, 18:20 (México) · claude-code · taquilla cotizaba con cargos de la web
+
+- **Encargo:** otro trabajo reportó que la taquilla cotiza $558 (cargos de la web) y la orden se crea como taquilla
+  por $500. Comprobado en el código: `/pricing/calculate` y `/pricing/calculate-cart` no recibían el canal.
+- **Arreglo (`54399dc`, sin desplegar):** las dos cotizaciones aceptan `channel` y `paymentMethod` (solo valores del
+  catálogo; lo demás cotiza como la web). La taquilla web y Android mandan `TAQUILLA`; iOS ya lo hacía. El servidor
+  calcula el cambio con el total real (efectivo: recibido − total; mixto: recibido − (total − tarjeta)); si la pantalla
+  mandó otro, queda en `posOps.changeGivenClient`. Un mixto cuyas partes no suman el total se sigue rechazando.
+- **No cambié** `attachHoldQuotes` (tope PROFECO del apartado): con canal de taquilla el tope no conoce la forma de pago
+  y podría quitar un cargo por tarjeta; hoy el tope de la web es mayor y no estorba.
+- **Pruebas:** dos archivos nuevos que fallaban antes (canal y cambio); pricing, inventory, taquilla, charges y orders:
+  25 suites, 195 pruebas en verde. Android no lo compilé (una línea).
+- **Gravedad en producción (solo lectura):** 0 órdenes de taquilla en producción; ninguna afectada.
+- **Pendiente:** publicar espera el sí de Adam.
+
 ## 18-12-2026, 16:45 (México) · claude-code · cupos aplicados y selector de recintos que se encimaba
 
 - **Qué decidió Adam:** en la tarjeta «¿Aplico en producción la corrección de cupos a 231 eventos del historial?»

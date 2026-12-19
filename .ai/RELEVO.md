@@ -22,6 +22,14 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## 18-12-2026 18:20 · claude-code · taquilla: cotización con canal y cambio del servidor
+
+- `54399dc` en main sin desplegar: `pricing.controller.ts` (`quoteScope`), `taquilla-pos.service.ts` (cambio tras
+  crear la orden), taquilla web `venta/page.tsx` y Android `TaquillaApi.cotizar` mandan `channel: TAQUILLA`.
+- Pruebas nuevas: `pricing.controller.channel.spec.ts`, `taquilla-pos.change.spec.ts`.
+- `tsc` de la API marca 8 errores en `sales-history.service.ts`: cliente Prisma local viejo (no es de este cambio).
+- Producción: 0 órdenes de taquilla. Publicar: espera sí de Adam.
+
 ## 18-12-2026 16:45 · claude-code · cupos aplicados en prod; SheetSelect flotante, en producción (10ff4ee)
 
 - Producción: cupos homologados (respaldo `blackticket-20261218-antes-cupos.dump`); imagen sigue en `ea994d4`.
