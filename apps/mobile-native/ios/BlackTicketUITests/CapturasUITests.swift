@@ -2558,7 +2558,11 @@ final class CapturasUITests: XCTestCase {
 
     /// ¿El campo tiene el teclado? (propiedad de accesibilidad de XCUITest que la API pública no expone).
     private func tieneFoco(_ elemento: XCUIElement) -> Bool {
-        (elemento.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
+        // Con letra grande el formulario se reacomoda al abrir el teclado y el campo puede salir un instante del árbol:
+        // pedirle `hasKeyboardFocus` entonces registra «Failed to get matching snapshot» (no se puede capturar) y tumba
+        // el recorrido. Sin existir, simplemente no tiene el foco.
+        guard elemento.exists else { return false }
+        return (elemento.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
     }
 
     /// Pulsa la tecla «siguiente» del teclado (identificador `Next:`; en español la etiqueta sale en minúsculas). No
