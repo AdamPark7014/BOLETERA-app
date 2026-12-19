@@ -643,20 +643,27 @@ function ScannerBody() {
         </div>
 
         <aside className={styles.gateSide}>
-          <div className={styles.counters}>
-            <div className={styles.counter}>
-              <span>Entradas</span>
-              <strong>{okCount.toLocaleString('es-MX')}</strong>
+          {okCount + rejectCount === 0 ? (
+            <p className={styles.countersEmpty}>
+              Aún no hay escaneos en este equipo. Las entradas, el ritmo por minuto y los rechazos
+              aparecen con el primer boleto.
+            </p>
+          ) : (
+            <div className={styles.counters}>
+              <div className={styles.counter}>
+                <span>Entradas</span>
+                <strong>{okCount.toLocaleString('es-MX')}</strong>
+              </div>
+              <div className={styles.counter}>
+                <span>Por minuto</span>
+                <strong>{perMinute.toLocaleString('es-MX')}</strong>
+              </div>
+              <div className={styles.counter}>
+                <span>Rechazos</span>
+                <strong>{rejectCount.toLocaleString('es-MX')}</strong>
+              </div>
             </div>
-            <div className={styles.counter}>
-              <span>Por minuto</span>
-              <strong>{perMinute.toLocaleString('es-MX')}</strong>
-            </div>
-            <div className={styles.counter}>
-              <span>Rechazos</span>
-              <strong>{rejectCount.toLocaleString('es-MX')}</strong>
-            </div>
-          </div>
+          )}
           <p className={styles.counterNote}>Contadores de esta sesión en este equipo.</p>
 
           <div className={styles.sideBlock}>

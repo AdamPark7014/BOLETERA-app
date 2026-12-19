@@ -3399,3 +3399,51 @@ button.kpi:focus-visible {
 .sortOn {
   color: var(--text);
 }
+
+/* Capataz 19-12 (ronda rápida 1). Títulos con identidad: Archivo semiexpandida (tecnológica, propia de la
+   marca desde la maqueta del 14-11) en lugar de Inter en todo; el texto sigue en Inter. */
+.root.root {
+  --font-display: var(--font-archivo, 'Archivo'), var(--font-ui);
+  /* Sin sombra difusa en cada tarjeta: el borde y la luz superior bastan; la sombra queda para lo que flota. */
+  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.sectionTitle,
+.panelTitle,
+.kpiValue {
+  font-family: var(--font-display);
+  font-variation-settings: 'wdth' 112;
+}
+
+.sectionTitle {
+  letter-spacing: -0.02em;
+}
+
+.root h1,
+.root h2,
+.root h3 {
+  text-wrap: balance;
+}
+
+/* Tarjetas a 14 px: una escala corta de radios (6 · 10 · 14 · pastilla). */
+.panel,
+.kpi,
+.tableWrap,
+.stack:has(> [data-param]) {
+  border-radius: 14px;
+}
+
+/* La barra de guardar fija no tapa lo último de la página. */
+.canvas:has(.saveBar) {
+  padding-bottom: 96px;
+}
+
+/* Párrafos a un largo cómodo de lectura. */
+.canvas p {
+  max-width: 75ch;
+}
+
+/* El buscador de arriba se ve como campo: borde a 3:1 contra el fondo (WCAG 1.4.11). */
+.search {
+  border-color: #5f5f68;
+}

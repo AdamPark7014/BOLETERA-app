@@ -392,3 +392,8 @@
   border-color: var(--bt-pro-control-line);
   background: rgba(255, 255, 255, 0.08);
 }
+
+/* Control segmentado sin huecos: una sola pieza, no botones sueltos a 2 px (el dedo no se equivoca). */
+.segment.segment {
+  gap: 0;
+}

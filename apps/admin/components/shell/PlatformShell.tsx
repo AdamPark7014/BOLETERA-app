@@ -157,6 +157,11 @@ function PlatformShellInner({ children }: PlatformShellProps) {
   const openMobile = useCallback(() => setMobileOpen(true), []);
 
   if (status === 'loading') {
+    // Las pantallas Black Ticket son oscuras: mientras se lee la sesión, fondo oscuro liso
+    // (el esqueleto claro del shell viejo destellaba en blanco antes de cada pantalla).
+    if (isTicketSurface(pathname)) {
+      return <div className={styles.bare} aria-busy="true" aria-label="Cargando" />;
+    }
     return <ShellLoading />;
   }
 

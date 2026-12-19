@@ -731,3 +731,44 @@ $border: var(--bl-gray-300);
     padding: 0 20px;
   }
 }
+
+/* Capataz 19-12: título a la escala del panel, campo de 44 px y contadores sin ceros ni tres columnas en el teléfono. */
+.gateTitle {
+  font-size: 30px;
+}
+
+.scanField input {
+  min-height: 32px;
+}
+
+@media (pointer: coarse) {
+  .scanField input {
+    min-height: 44px;
+  }
+}
+
+.countersEmpty {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px dashed var(--line-strong, #34343a);
+  color: var(--text-secondary, #a8a29a);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .counters {
+    grid-template-columns: 1fr;
+  }
+
+  .counter {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+}
+
+.nextBtn:hover {
+  background: #e9e6e1;
+}
