@@ -264,20 +264,15 @@ struct PromotorHeroVentas: View {
             Text("Boletos vendidos")
                 .font(Tipografia.texto(14))
                 .foregroundStyle(piel.sobreDestacado.opacity(0.8))
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(Formato.entero(totales.vendidos))
-                    .font(Tipografia.cifra(44, .heavy))
-                    .foregroundStyle(piel.sobreDestacado)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text("de \(Formato.entero(totales.capacidad))")
-                    .font(Tipografia.cifra(17, .semibold))
-                    .foregroundStyle(piel.sobreDestacado.opacity(0.85))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Text(Formato.pctTexto(totales.porcentajeVendido))
-                    .font(Tipografia.cifra(22, .bold))
-                    .foregroundStyle(PromotorColores.verdeClaro)
+            // PR7-02: con letra grande el porcentaje baja debajo de «12 de 60» (una línea con las dos cifras) y «20 %» nunca se
+            // parte; con letra normal va a la derecha si cabe (`ViewThatFits`) y, si no, también debajo.
+            if PromotorLetraGrande.porcentajeDebajoDeVendidos(letraGrande: Adaptable.esLetraGrande(tamanoLetra)) {
+                vendidosApilados
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    vendidosEnFila
+                    vendidosApilados
+                }
             }
             PromotorBarra(
                 fraccion: totales.fraccionVendida,
@@ -290,6 +285,52 @@ struct PromotorHeroVentas: View {
         .accessibilityLabel(
             "Boletos vendidos: \(totales.vendidos) de \(totales.capacidad), \(totales.porcentajeVendido) por ciento."
         )
+    }
+
+    private var cifraVendidos: some View {
+        Text(Formato.entero(totales.vendidos))
+            .font(Tipografia.cifra(44, .heavy))
+            .foregroundStyle(piel.sobreDestacado)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+    }
+
+    private var deCapacidad: some View {
+        Text("de \(Formato.entero(totales.capacidad))")
+            .font(Tipografia.cifra(17, .semibold))
+            .foregroundStyle(piel.sobreDestacado.opacity(0.85))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var porcentajeVendido: some View {
+        Text(PromotorLetraGrande.sinCorteDeLinea(Formato.pctTexto(totales.porcentajeVendido)))
+            .font(Tipografia.cifra(22, .bold))
+            .foregroundStyle(PromotorColores.verdeClaro)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// «12 de 60» y el porcentaje a la derecha, en un renglón; cada cifra a su ancho natural para que `ViewThatFits` la descarte si no
+    /// cabe.
+    private var vendidosEnFila: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            cifraVendidos.fixedSize(horizontal: true, vertical: false)
+            deCapacidad
+            Spacer(minLength: 0)
+            porcentajeVendido
+        }
+    }
+
+    /// «12 de 60» en una línea y el porcentaje debajo. Si ni así cabe, la cifra grande se encoge (hasta 0.6) y «de 60» no se corta.
+    private var vendidosApilados: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                cifraVendidos
+                deCapacidad
+            }
+            porcentajeVendido
+        }
     }
 
     private var ingreso: some View {
@@ -754,6 +795,8 @@ struct PromotorCompartirVentas: View {
     let archivo: PromotorArchivoListo?
     let alPrepararCsv: () -> Void
 
+    @State private var toquesCsv = 0
+
     private var textoResumen: String {
         let vendidos = "\(Formato.entero(totales.vendidos)) de \(Formato.entero(totales.capacidad)) boletos vendidos"
         return "Ventas de \(titulo): \(vendidos) (\(Formato.pctTexto(totales.porcentajeVendido)))."
@@ -767,7 +810,7 @@ struct PromotorCompartirVentas: View {
                     subject: Text(titulo),
                     message: Text(textoResumen)
                 ) {
-                    etiqueta(texto: "Compartir resumen", icono: "square.and.arrow.up")
+                    PromotorEtiquetaBoton(texto: "Compartir resumen", icono: "square.and.arrow.up")
                 }
                 .buttonStyle(EstiloPresionado())
             }
@@ -807,25 +850,23 @@ struct PromotorCompartirVentas: View {
                 }
                 .buttonStyle(EstiloPresionado())
             }
-            BotonBT(
-                titulo: PromotorArchivoTexto.titulo(hayArchivo: archivo != nil),
-                estilo: .secundario,
-                icono: "tablecells",
-                cargando: preparando,
-                accion: alPrepararCsv)
+            botonCsv
         }
     }
 
-    private func etiqueta(texto: String, icono: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icono)
-                .font(.system(size: 16, weight: .semibold))
-            Text(texto)
-                .font(Tipografia.texto(16, .bold))
+    /// «Descargar ventas» (o «Preparar de nuevo»): contorno, hasta dos renglones y el ícono centrado, con aire arriba y abajo
+    /// (PR7-03). Mientras se prepara muestra el girador y no atiende más toques.
+    private var botonCsv: some View {
+        let textoBoton: String = PromotorArchivoTexto.titulo(hayArchivo: archivo != nil)
+        return Button {
+            guard !preparando else { return }
+            toquesCsv += 1
+            alPrepararCsv()
+        } label: {
+            PromotorEtiquetaBoton(texto: textoBoton, icono: "tablecells", lleno: false, cargando: preparando)
         }
-        .foregroundStyle(piel.sobreAcento)
-        .frame(maxWidth: .infinity, minHeight: Alto.boton)
-        .background(piel.acento, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+        .buttonStyle(EstiloPresionado())
+        .sensoryFeedback(.impact(weight: .light), trigger: toquesCsv)
+        .accessibilityLabel(textoBoton)
     }
 }

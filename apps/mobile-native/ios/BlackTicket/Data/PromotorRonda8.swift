@@ -249,3 +249,37 @@ enum PromotorEstadosLista {
         }
     }
 }
+
+// MARK: PR7-01 · PR7-02 · PR7-03 · con letra de accesibilidad nada parte palabras ni cifras
+
+/// Reglas de acomodo del PROMOTOR con letra grande (escala 1.3 o más: todos los tamaños de accesibilidad). Son puras: la
+/// vista las consulta y las pruebas las fijan.
+enum PromotorLetraGrande {
+
+    /// «Actualizado justo ahora» y «Actualizar»: con letra grande el texto y el botón van uno sobre otro (antes compartían el
+    /// renglón y «Actualizado» se partía a media palabra). Sin botón no hay nada que apilar. Con letra normal se ponen en fila
+    /// solo si caben (la vista mide con `ViewThatFits`).
+    static func actualizadoApilado(letraGrande: Bool, conBoton: Bool) -> Bool {
+        letraGrande && conBoton
+    }
+
+    /// Tarjeta verde de Ventas: con letra grande el porcentaje va DEBAJO de «12 de 60» (una sola línea con las dos cifras); antes
+    /// compartían el renglón y «20 %» se partía en «20 / %» y «de 60» se cortaba.
+    static func porcentajeDebajoDeVendidos(letraGrande: Bool) -> Bool {
+        letraGrande
+    }
+
+    /// Texto que no se parte en renglones: los espacios pasan a ser espacios de no separación (U+00A0). «20 %» queda siempre junto.
+    static func sinCorteDeLinea(_ texto: String) -> String {
+        texto.replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
+
+    /// Cuántos renglones admite el texto de «Compartir resumen» y «Descargar ventas» antes de encogerse.
+    static let lineasBotonLargo = 2
+
+    /// Aire de arriba y de abajo del texto en esos dos botones: con dos renglones el texto no toca el borde.
+    static let rellenoVerticalBotonLargo: CGFloat = 12
+
+    /// Alto mínimo táctil de esos botones: el del botón de la app (56 pt).
+    static var altoMinimoBotonLargo: CGFloat { Alto.boton }
+}

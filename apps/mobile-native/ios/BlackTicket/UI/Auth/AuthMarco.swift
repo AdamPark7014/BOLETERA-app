@@ -250,7 +250,9 @@ struct CampoAcceso: View {
 
     @ViewBuilder
     private var entrada: some View {
-        let ayudaMarcador: Text = Text(marcador).foregroundStyle(colorMarcador)
+        // AUTH-R7-02: con letra de accesibilidad el marcador va en su versión corta y cabe entero (antes: «Crea una contra…»).
+        let textoMarcador: String = AuthRonda8.marcador(marcador, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
+        let ayudaMarcador: Text = Text(textoMarcador).foregroundStyle(colorMarcador)
         // AUTH-R6-01: con una contraseña escrita y oculta, el campo seguro lleva el texto transparente y los puntos los dibuja
         // SwiftUI encima (`PuntosDeClave`). Vacío, el campo se ve como siempre (con su marcador).
         let puntosPropios: Bool = AuthRonda8.mostrarPuntos(segura: segura, visible: visible, cantidad: texto.count)
@@ -302,16 +304,21 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
     let marca: (CabeceraAuth) -> Marca
     let formulario: () -> Formulario
     let acciones: (ParteAcciones) -> Acciones
+    /// AUTH-R7-03: la pantalla pide llevar un campo a la vista (el primer error tras tocar «Entrar» o «Continuar»), aunque el
+    /// foco no cambie. Cada petición lleva un folio nuevo.
+    let peticion: AuthRonda8.PeticionDesplazo?
 
     /// Hasta que se mide, se supone un iPhone de pie: el primer cuadro nunca queda vacío.
     @State private var ventana = CGSize(width: 390, height: 844)
     @State private var teclado = false
 
     init(
+        peticion: AuthRonda8.PeticionDesplazo? = nil,
         @ViewBuilder marca: @escaping (CabeceraAuth) -> Marca,
         @ViewBuilder formulario: @escaping () -> Formulario,
         @ViewBuilder acciones: @escaping (ParteAcciones) -> Acciones
     ) {
+        self.peticion = peticion
         self.marca = marca
         self.formulario = formulario
         self.acciones = acciones
@@ -330,6 +337,12 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
                         centrar(campo, con: proxy, ancla: AuthDisposicion.ancla(forma: forma, letraGrande: letraGrande))
                     })
                     .environment(\.formaAuth, forma)
+                    // AUTH-R7-03: al fallar el envío, el primer campo con error se ancla arriba del área visible (con el aire
+                    // de su etiqueta) y queda por encima del pie fijo: «Escribe tu correo.» se lee completo.
+                    .onChange(of: peticion) { (_: AuthRonda8.PeticionDesplazo?, nueva: AuthRonda8.PeticionDesplazo?) in
+                        guard let nueva else { return }
+                        centrar(nueva.campo, con: proxy, ancla: AuthDisposicion.ancla(forma: forma, letraGrande: letraGrande))
+                    }
             }
         }
         // AUTH-R6-04: el marco ocupa SIEMPRE toda la ventana; el pie fijo se apoya en el borde de abajo (o sobre el teclado) y

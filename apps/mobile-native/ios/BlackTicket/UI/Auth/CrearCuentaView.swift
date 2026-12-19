@@ -24,6 +24,8 @@ struct CrearCuentaView: View {
     @State private var tocoCorreo = false
     @State private var tocoCelular = false
     @State private var legal: PaginaLegal?
+    /// AUTH-R7-03: al fallar «Continuar» o «Crear cuenta», el marco lleva el primer error a la vista.
+    @State private var peticion: AuthRonda8.PeticionDesplazo?
     @FocusState private var enfoque: AuthCampo?
 
     private var errNombre: String? {
@@ -57,13 +59,27 @@ struct CrearCuentaView: View {
         ValidadorRegistro.errorClaveNueva(datos.contrasena) == nil && datos.aceptaTerminos
     }
 
+    /// Los campos del paso 1 que faltan o están mal.
+    private var camposConErrorPaso1: Set<AuthCampo> {
+        var campos = Set<AuthCampo>()
+        if ValidadorRegistro.errorTexto(datos.nombre, falta: "") != nil { campos.insert(.nombre) }
+        if ValidadorRegistro.errorTexto(datos.apellido, falta: "") != nil { campos.insert(.apellido) }
+        if ValidadorRegistro.errorCorreo(datos.correo) != nil { campos.insert(.correo) }
+        if ValidadorRegistro.errorCelular(datos.celular) != nil { campos.insert(.celular) }
+        return campos
+    }
+
     /// El primer campo del paso 1 que falta, en el orden de la pantalla (a él va el foco al tocar «Continuar»).
     private var primerCampoInvalidoPaso1: AuthCampo? {
-        if ValidadorRegistro.errorTexto(datos.nombre, falta: "") != nil { return .nombre }
-        if ValidadorRegistro.errorTexto(datos.apellido, falta: "") != nil { return .apellido }
-        if ValidadorRegistro.errorCorreo(datos.correo) != nil { return .correo }
-        if ValidadorRegistro.errorCelular(datos.celular) != nil { return .celular }
-        return nil
+        AuthRonda8.primerCampoConError(enOrden: AuthRonda8.ordenRegistroPaso1, conError: camposConErrorPaso1)
+    }
+
+    /// Lo que falla en el paso 2: la contraseña y/o la casilla de términos.
+    private var camposConErrorPaso2: Set<AuthCampo> {
+        var campos = Set<AuthCampo>()
+        if ValidadorRegistro.errorClaveNueva(datos.contrasena) != nil { campos.insert(.contrasenaNueva) }
+        if !datos.aceptaTerminos { campos.insert(.terminos) }
+        return campos
     }
 
     var body: some View {
@@ -71,6 +87,7 @@ struct CrearCuentaView: View {
         // (con Apple y Google) a un lado y los campos en dos columnas con el botón al otro, sin pie fijo; en iPad, una columna
         // de ancho fijo con el botón pegado bajo los campos.
         MarcoAcceso(
+            peticion: peticion,
             marca: { (cabecera: CabeceraAuth) in encabezado(cabecera) },
             formulario: { formulario },
             acciones: { (parte: ParteAcciones) in pie(parte) }
@@ -230,6 +247,8 @@ struct CrearCuentaView: View {
                     error: errTerminos,
                     alAbrirEnlace: { (url: URL) in legal = PaginaLegal.de(url) }
                 )
+                // Destino del desplazamiento cuando su error es el primero que hay que ver (AUTH-R7-03).
+                .id(AuthCampo.terminos)
                 // Opcional y así lo dice (AUTH-R3-07): no hace falta marcarla para crear la cuenta.
                 CasillaAcceso(
                     marcada: $datos.aceptaPreventas,
@@ -293,8 +312,11 @@ struct CrearCuentaView: View {
                         paso = 2
                         modelo.error = nil
                     } else {
-                        // El foco va al primer campo que falta: el marco lo desplaza a la vista (AUTH-R3-01 y -02).
-                        enfoque = primerCampoInvalidoPaso1
+                        // El foco va al primer campo que falta: el marco lo desplaza a la vista (AUTH-R3-01 y -02) y, además,
+                        // se pide el desplazamiento aunque el foco ya estuviera ahí (AUTH-R7-03).
+                        let primero: AuthCampo? = primerCampoInvalidoPaso1
+                        if let primero { enfoque = primero }
+                        peticion = AuthRonda8.siguientePeticion(campo: primero, anterior: peticion)
                         Haptica.aviso()
                     }
                 }
@@ -303,9 +325,12 @@ struct CrearCuentaView: View {
                 BotonBT(titulo: "Crear cuenta", cargando: modelo.ocupado) {
                     intentoPaso2 = true
                     guard paso2Valido, !modelo.ocupado else {
-                        if ValidadorRegistro.errorClaveNueva(datos.contrasena) != nil {
-                            enfoque = .contrasenaNueva
-                        }
+                        // El foco solo puede ir a un campo de texto (la contraseña); si lo que falta es la casilla de términos,
+                        // el marco la lleva a la vista y se lee su error (AUTH-R7-03).
+                        let primero: AuthCampo? = AuthRonda8.primerCampoConError(
+                            enOrden: AuthRonda8.ordenRegistroPaso2, conError: camposConErrorPaso2)
+                        if primero == AuthCampo.contrasenaNueva { enfoque = AuthCampo.contrasenaNueva }
+                        peticion = AuthRonda8.siguientePeticion(campo: primero, anterior: peticion)
                         Haptica.aviso()
                         return
                     }

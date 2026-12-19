@@ -222,3 +222,104 @@ final class AuthR8OjoClaveTests: XCTestCase {
         XCTAssertEqual(AuthRonda8.escalaMinimaCampo, 0.7, accuracy: 0.001)
     }
 }
+
+// MARK: AUTH-R7-03 · el primer campo con error
+
+final class AuthR7PrimerErrorTests: XCTestCase {
+
+    func testEnEntrarElCorreoVaAntesQueLaContrasena() {
+        let los2: Set<AuthCampo> = [.contrasena, .correo]
+        XCTAssertEqual(AuthRonda8.primerCampoConError(enOrden: AuthRonda8.ordenEntrar, conError: los2), AuthCampo.correo)
+        let soloClave: Set<AuthCampo> = [.contrasena]
+        XCTAssertEqual(AuthRonda8.primerCampoConError(enOrden: AuthRonda8.ordenEntrar, conError: soloClave), AuthCampo.contrasena)
+    }
+
+    func testSinErroresNoHayPrimerCampo() {
+        let ninguno: Set<AuthCampo> = []
+        XCTAssertNil(AuthRonda8.primerCampoConError(enOrden: AuthRonda8.ordenEntrar, conError: ninguno))
+        XCTAssertNil(AuthRonda8.primerCampoConError(enOrden: AuthRonda8.ordenRegistroPaso1, conError: ninguno))
+    }
+
+    func testEnElRegistroGanaElPrimeroEnElOrdenDeLaPantalla() {
+        let faltan: Set<AuthCampo> = [.celular, .apellido]
+        XCTAssertEqual(AuthRonda8.primerCampoConError(enOrden: AuthRonda8.ordenRegistroPaso1, conError: faltan), AuthCampo.apellido)
+        let todos: Set<AuthCampo> = [.celular, .correo, .apellido, .nombre]
+        XCTAssertEqual(AuthRonda8.primerCampoConError(enOrden: AuthRonda8.ordenRegistroPaso1, conError: todos), AuthCampo.nombre)
+    }
+
+    func testEnElPaso2LaContrasenaVaAntesQueLaCasillaDeTerminos() {
+        let los2: Set<AuthCampo> = [.terminos, .contrasenaNueva]
+        XCTAssertEqual(AuthRonda8.primerCampoConError(enOrden: AuthRonda8.ordenRegistroPaso2, conError: los2), AuthCampo.contrasenaNueva)
+        let soloTerminos: Set<AuthCampo> = [.terminos]
+        XCTAssertEqual(AuthRonda8.primerCampoConError(enOrden: AuthRonda8.ordenRegistroPaso2, conError: soloTerminos), AuthCampo.terminos)
+    }
+
+    func testUnErrorDeUnCampoQueNoEstaEnLaPantallaSeIgnora() {
+        let ajeno: Set<AuthCampo> = [.contrasena]
+        XCTAssertNil(AuthRonda8.primerCampoConError(enOrden: [AuthCampo.correo], conError: ajeno))
+    }
+
+    func testCadaIntentoFallidoLlevaUnFolioNuevoAunqueElCampoSeaElMismo() {
+        let primera: AuthRonda8.PeticionDesplazo? = AuthRonda8.siguientePeticion(campo: .correo, anterior: nil)
+        XCTAssertEqual(primera?.campo, AuthCampo.correo)
+        XCTAssertEqual(primera?.folio, 1)
+        let segunda: AuthRonda8.PeticionDesplazo? = AuthRonda8.siguientePeticion(campo: .correo, anterior: primera)
+        XCTAssertEqual(segunda?.folio, 2)
+        // Distinta: es lo que hace que `onChange` del marco vuelva a desplazar con el mismo primer error.
+        XCTAssertNotEqual(primera, segunda)
+    }
+
+    func testSinCampoConErrorSeConservaLaPeticionAnterior() {
+        let anterior: AuthRonda8.PeticionDesplazo? = AuthRonda8.PeticionDesplazo(campo: .contrasena, folio: 4)
+        XCTAssertEqual(AuthRonda8.siguientePeticion(campo: nil, anterior: anterior), anterior)
+        XCTAssertNil(AuthRonda8.siguientePeticion(campo: nil, anterior: nil))
+    }
+
+    func testLosOrdenesSonLosDeLasPantallas() {
+        XCTAssertEqual(AuthRonda8.ordenEntrar, [.correo, .contrasena])
+        XCTAssertEqual(AuthRonda8.ordenRegistroPaso1, [.nombre, .apellido, .correo, .celular])
+        XCTAssertEqual(AuthRonda8.ordenRegistroPaso2, [.contrasenaNueva, .terminos])
+    }
+
+    func testElDesplazamientoDelErrorSePegaArribaConLetraGrandeYAcostado() {
+        // Es el ancla de siempre del marco: con letra de accesibilidad el campo, su etiqueta y su error quedan arriba del pie fijo.
+        XCTAssertTrue(AuthRonda8.anclaArriba(forma: .telefono, letraGrande: true))
+        XCTAssertTrue(AuthRonda8.anclaArriba(forma: .telefonoAcostado, letraGrande: false))
+        XCTAssertEqual(AuthDisposicion.ancla(forma: .telefono, letraGrande: true), UnitPoint.top)
+    }
+}
+
+// MARK: AUTH-R7-02 · marcadores cortos con letra grande
+
+final class AuthR7MarcadoresTests: XCTestCase {
+
+    func testConLetraNormalElMarcadorEsElCompleto() {
+        XCTAssertEqual(AuthRonda8.marcador("tucorreo@ejemplo.com", letraGrande: false), "tucorreo@ejemplo.com")
+        XCTAssertEqual(AuthRonda8.marcador("Crea una contraseña", letraGrande: false), "Crea una contraseña")
+    }
+
+    func testConLetraGrandeElCorreoYLaContrasenaNuevaUsanSuVersionCorta() {
+        XCTAssertEqual(AuthRonda8.marcador("tucorreo@ejemplo.com", letraGrande: true), "tu@correo.com")
+        XCTAssertEqual(AuthRonda8.marcador("Crea una contraseña", letraGrande: true), "Tu contraseña")
+    }
+
+    func testUnMarcadorSinVersionCortaNoCambia() {
+        for m in ["Tu nombre", "Tu apellido", "222 123 4567", "Tu contraseña", ""] {
+            XCTAssertEqual(AuthRonda8.marcador(m, letraGrande: true), m)
+        }
+    }
+
+    func testCadaVersionCortaEsMasCortaYCabeEnElCampoConLetraMaxima() {
+        XCTAssertFalse(AuthRonda8.marcadoresCortos.isEmpty)
+        for (largo, corto) in AuthRonda8.marcadoresCortos {
+            XCTAssertLessThan(corto.count, largo.count, largo)
+            XCTAssertLessThanOrEqual(corto.count, AuthRonda8.largoMaximoMarcadorCorto, largo)
+        }
+    }
+
+    func testElCorreoCortoSigueSiendoUnEjemploDeCorreo() {
+        let corto: String = AuthRonda8.marcador("tucorreo@ejemplo.com", letraGrande: true)
+        XCTAssertTrue(corto.contains("@"))
+        XCTAssertTrue(corto.contains("."))
+    }
+}

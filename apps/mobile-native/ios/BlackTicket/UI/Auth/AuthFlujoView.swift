@@ -114,6 +114,8 @@ struct EntrarView: View {
     @State private var tocoClave = false
     /// «¿Olvidaste tu contraseña?» con el correo vacío: se enfoca el correo y se explica con un texto de apoyo (no un error).
     @State private var ayudaOlvide = false
+    /// AUTH-R7-03: al fallar «Entrar», el marco lleva el primer campo con error a la vista (aunque el foco ya estuviera ahí).
+    @State private var peticion: AuthRonda8.PeticionDesplazo?
     @FocusState private var enfoque: AuthCampo?
 
     /// La persona del equipo cuya sesión venció; `nil` en la pantalla de siempre.
@@ -129,6 +131,7 @@ struct EntrarView: View {
 
     var body: some View {
         MarcoAcceso(
+            peticion: peticion,
             marca: { (cabecera: CabeceraAuth) in marcaEntrar(cabecera) },
             formulario: { accesos },
             acciones: { (parte: ParteAcciones) in botonesEntrar(parte) }
@@ -270,12 +273,15 @@ struct EntrarView: View {
         tocoClave = true
         ayudaOlvide = false
         guard ValidadorRegistro.errorCorreo(correo) == nil, !contrasena.isEmpty, !modelo.ocupado else {
-            // El foco va al primer campo que falta: el marco lo desplaza a la vista y se lee su error (AUTH-R3-01).
-            if ValidadorRegistro.errorCorreo(correo) != nil {
-                enfoque = .correo
-            } else if contrasena.isEmpty {
-                enfoque = .contrasena
-            }
+            // El foco va al primer campo que falta: el marco lo desplaza a la vista y se lee su error (AUTH-R3-01). Además se
+            // pide el desplazamiento por separado, porque con el foco ya puesto en ese campo el cambio de foco no lo mueve
+            // (AUTH-R7-03).
+            var conError = Set<AuthCampo>()
+            if ValidadorRegistro.errorCorreo(correo) != nil { conError.insert(.correo) }
+            if contrasena.isEmpty || ValidadorRegistro.errorTexto(contrasena, falta: "") != nil { conError.insert(.contrasena) }
+            let primero: AuthCampo? = AuthRonda8.primerCampoConError(enOrden: AuthRonda8.ordenEntrar, conError: conError)
+            if let primero { enfoque = primero }
+            peticion = AuthRonda8.siguientePeticion(campo: primero, anterior: peticion)
             Haptica.aviso()
             return
         }

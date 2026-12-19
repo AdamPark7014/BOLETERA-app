@@ -12,6 +12,9 @@ enum AuthCampo: Hashable {
     case apellido
     case celular
     case contrasenaNueva
+    /// La casilla de términos de «Protege tu cuenta»: no se enfoca (no es un campo de texto), solo es el destino del
+    /// desplazamiento cuando su error es el primero que hay que ver (AUTH-R7-03).
+    case terminos
 }
 
 /// Cómo se reparte la pantalla de acceso según la ventana real (no según el aparato).

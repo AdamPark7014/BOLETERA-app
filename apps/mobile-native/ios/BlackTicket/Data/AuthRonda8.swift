@@ -138,4 +138,50 @@ enum AuthRonda8 {
     static func olvidePideCorreo(correoValido: Bool) -> Bool {
         !correoValido
     }
+
+    // MARK: AUTH-R7-03 · al fallar «Entrar» o «Continuar», la pantalla va al primer error
+
+    /// Pide al marco que lleve un campo a la vista. El `folio` sube con cada intento: tocar «Entrar» dos veces con el mismo
+    /// primer error vuelve a desplazar (con el mismo campo a secas, `onChange` no dispararía).
+    struct PeticionDesplazo: Equatable {
+        let campo: AuthCampo
+        let folio: Int
+    }
+
+    /// El primer campo con error, en el orden en que se leen en la pantalla. `nil` si ninguno lo tiene.
+    static func primerCampoConError(enOrden orden: [AuthCampo], conError: Set<AuthCampo>) -> AuthCampo? {
+        orden.first { (campo: AuthCampo) -> Bool in conError.contains(campo) }
+    }
+
+    /// La siguiente petición de desplazamiento: con un campo, la misma pantalla pero con folio nuevo; sin campo (no hay error
+    /// que mostrar) se deja la anterior tal cual.
+    static func siguientePeticion(campo: AuthCampo?, anterior: PeticionDesplazo?) -> PeticionDesplazo? {
+        guard let campo else { return anterior }
+        return PeticionDesplazo(campo: campo, folio: (anterior?.folio ?? 0) + 1)
+    }
+
+    /// Los campos de «Entrar» en el orden de la pantalla.
+    static let ordenEntrar: [AuthCampo] = [.correo, .contrasena]
+    /// Los campos de «Crea tu cuenta» (paso 1) en el orden de la pantalla.
+    static let ordenRegistroPaso1: [AuthCampo] = [.nombre, .apellido, .correo, .celular]
+    /// Lo que se ve en «Protege tu cuenta» (paso 2), en el orden de la pantalla: la contraseña y la casilla de términos.
+    static let ordenRegistroPaso2: [AuthCampo] = [.contrasenaNueva, .terminos]
+
+    // MARK: AUTH-R7-02 · marcadores cortos con letra grande
+
+    /// Con letra de accesibilidad el campo cabe pocos caracteres y el marcador se cortaba con «…» («Crea una contra…»,
+    /// «tucorreo@ejemplo.c…»). Mismo marcador, versión corta que cabe entero. Con letra normal, el de siempre.
+    static let marcadoresCortos: [String: String] = [
+        "tucorreo@ejemplo.com": "tu@correo.com",
+        "Crea una contraseña": "Tu contraseña"
+    ]
+
+    /// Lo más largo (en caracteres) que debe tener un marcador corto: el campo con ojo, con la letra máxima, deja ver unos 15.
+    static let largoMaximoMarcadorCorto = 14
+
+    /// El marcador que se dibuja: el corto (si hay) con letra grande, el completo en cualquier otro caso.
+    static func marcador(_ completo: String, letraGrande: Bool) -> String {
+        guard letraGrande, let corto: String = marcadoresCortos[completo] else { return completo }
+        return corto
+    }
 }

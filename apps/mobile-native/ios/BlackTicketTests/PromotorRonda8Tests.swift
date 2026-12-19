@@ -364,3 +364,54 @@ final class PromotorR8EstadosListaTests: XCTestCase {
         XCTAssertEqual(PromotorEstadosLista.identificador(.variosEventos), "promotor-selector-evento")
     }
 }
+
+// MARK: PR7-01 · PR7-02 · PR7-03 · con letra de accesibilidad nada parte palabras ni cifras
+
+final class PromotorR7LetraGrandeTests: XCTestCase {
+
+    // PR7-01 · «Actualizado justo ahora» / «Actualizar»
+
+    func testConLetraGrandeYBotonElTextoYElBotonSeApilan() {
+        XCTAssertTrue(PromotorLetraGrande.actualizadoApilado(letraGrande: true, conBoton: true))
+    }
+
+    func testConLetraNormalVanEnFilaSiCaben() {
+        XCTAssertFalse(PromotorLetraGrande.actualizadoApilado(letraGrande: false, conBoton: true))
+    }
+
+    func testSinBotonNoHayNadaQueApilar() {
+        XCTAssertFalse(PromotorLetraGrande.actualizadoApilado(letraGrande: true, conBoton: false))
+        XCTAssertFalse(PromotorLetraGrande.actualizadoApilado(letraGrande: false, conBoton: false))
+    }
+
+    // PR7-02 · tarjeta verde de Ventas
+
+    func testConLetraGrandeElPorcentajeVaDebajoDeLasCifras() {
+        XCTAssertTrue(PromotorLetraGrande.porcentajeDebajoDeVendidos(letraGrande: true))
+        XCTAssertFalse(PromotorLetraGrande.porcentajeDebajoDeVendidos(letraGrande: false))
+    }
+
+    func testElPorcentajeNoTieneEspaciosQueLoPartan() {
+        let pct: String = PromotorLetraGrande.sinCorteDeLinea(Formato.pctTexto(20))
+        XCTAssertFalse(pct.contains(" "))
+        XCTAssertEqual(pct, "20\u{00A0}%")
+        XCTAssertEqual(pct.replacingOccurrences(of: "\u{00A0}", with: " "), Formato.pctTexto(20))
+    }
+
+    func testSinCorteDeLineaNoTocaUnTextoSinEspacios() {
+        XCTAssertEqual(PromotorLetraGrande.sinCorteDeLinea("12"), "12")
+        XCTAssertEqual(PromotorLetraGrande.sinCorteDeLinea(""), "")
+    }
+
+    // PR7-03 · «Compartir resumen» y «Descargar ventas»
+
+    func testLosBotonesLargosAdmitenDosRenglones() {
+        XCTAssertEqual(PromotorLetraGrande.lineasBotonLargo, 2)
+    }
+
+    func testLosBotonesLargosLlevanAireArribaYAbajoYSiguenSiendoTactiles() {
+        XCTAssertGreaterThanOrEqual(PromotorLetraGrande.rellenoVerticalBotonLargo, Esp.s)
+        XCTAssertGreaterThanOrEqual(PromotorLetraGrande.altoMinimoBotonLargo, 44)
+        XCTAssertEqual(PromotorLetraGrande.altoMinimoBotonLargo, Alto.boton, accuracy: 0.001)
+    }
+}

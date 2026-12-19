@@ -135,15 +135,37 @@ struct PromotorDato: View {
 }
 
 /// «Actualizado hace 12 s», con girador mientras se pide y un botón opcional para actualizar a mano.
+/// PR7-01: con letra grande el texto y «Actualizar» van uno sobre otro (antes compartían renglón y «Actualizado» se partía a
+/// media palabra); con letra normal van en fila si caben y, si no, también apilados. El texto nunca se parte dentro de una palabra.
 struct PromotorActualizado: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let actualizado: Date?
     let refrescando: Bool
     var alActualizar: (() -> Void)? = nil
 
     var body: some View {
-        let ultima = actualizado
-        HStack(spacing: 8) {
+        let ultima: Date? = actualizado
+        let apilar: Bool = PromotorLetraGrande.actualizadoApilado(
+            letraGrande: Adaptable.esLetraGrande(tamanoLetra), conBoton: alActualizar != nil)
+        Group {
+            if apilar {
+                apilado(ultima)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    enFila(ultima)
+                    apilado(ultima)
+                }
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
+    /// El ícono (o el girador) y el texto, juntos. `enUnaLinea` lo mide a su ancho natural para que `ViewThatFits` descarte
+    /// la fila cuando no cabe, en vez de comprimir el texto.
+    private func mensaje(_ ultima: Date?, enUnaLinea: Bool) -> some View {
+        let lineas: Int? = enUnaLinea ? 1 : nil
+        return HStack(alignment: enUnaLinea ? VerticalAlignment.center : VerticalAlignment.top, spacing: 8) {
             if refrescando {
                 ProgressView()
                     .controlSize(.small)
@@ -157,14 +179,72 @@ struct PromotorActualizado: View {
                 Text(PromotorTiempo.haceTexto(desde: ultima, ahora: contexto.date))
                     .font(Tipografia.texto(13))
                     .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(2)
+                    .lineLimit(lineas)
+                    .fixedSize(horizontal: enUnaLinea, vertical: true)
             }
+        }
+    }
+
+    private func enFila(_ ultima: Date?) -> some View {
+        HStack(spacing: 8) {
+            mensaje(ultima, enUnaLinea: true)
             Spacer(minLength: 0)
             if let alActualizar {
                 BotonTexto(titulo: "Actualizar", accion: alActualizar)
             }
         }
-        .frame(minHeight: 44)
+    }
+
+    private func apilado(_ ultima: Date?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            mensaje(ultima, enUnaLinea: false)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let alActualizar {
+                BotonTexto(titulo: "Actualizar", accion: alActualizar)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+/// Texto de un botón largo del Promotor («Compartir resumen», «Descargar ventas»): hasta dos renglones centrados, el ícono
+/// centrado en vertical junto al bloque de texto y aire arriba y abajo (PR7-03). Es solo la cara del botón: la usan un
+/// `ShareLink` y un `Button`.
+struct PromotorEtiquetaBoton: View {
+    @Environment(\.piel) private var piel
+    let texto: String
+    let icono: String
+    /// Relleno de acento (botón principal) o solo contorno (secundario).
+    var lleno = true
+    var cargando = false
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            if cargando {
+                ProgressView().tint(lleno ? piel.sobreAcento : piel.acento)
+            } else {
+                Image(systemName: icono)
+                    .font(Tipografia.texto(16, .semibold))
+                    .accessibilityHidden(true)
+            }
+            Text(texto)
+                .font(Tipografia.texto(16, .bold))
+                .lineLimit(PromotorLetraGrande.lineasBotonLargo)
+                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(lleno ? piel.sobreAcento : piel.tinta)
+        .padding(.horizontal, Esp.m)
+        .padding(.vertical, PromotorLetraGrande.rellenoVerticalBotonLargo)
+        .frame(maxWidth: .infinity, minHeight: PromotorLetraGrande.altoMinimoBotonLargo)
+        .background(
+            lleno ? piel.acento : Color.clear,
+            in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
+                .stroke(lleno ? Color.clear : piel.bordeControl, lineWidth: 1.5))
+        .contentShape(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
     }
 }
 
