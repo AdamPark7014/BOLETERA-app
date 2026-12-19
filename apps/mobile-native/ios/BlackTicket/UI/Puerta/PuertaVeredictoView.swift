@@ -8,8 +8,9 @@ import SwiftUI
 /// lleva el modo con que se escaneó («ENTRADA» / «SALIDA», PU-01). No depende solo del color: lleva ícono y palabra, y el
 /// ícono sale también con la hoja baja del teléfono acostado (PU-19).
 ///
-/// Un PASE sin señal NUNCA se ve verde completo si el código no se pudo comprobar: sale ámbar «PASE · SIN SEÑAL», con la
-/// hora de la lista del teléfono y la pista de pedir identificación. Verde con «SIN SEÑAL» solo si el código se comprobó.
+/// Un PASE sin señal NUNCA se ve verde completo si el código no se pudo comprobar: sale ámbar con «SIN SEÑAL» como palabra
+/// grande y «PASE SIN CONFIRMAR» debajo (PU3-06), con la hora de la lista del teléfono y la pista de pedir identificación.
+/// Verde con «SIN SEÑAL» debajo de «PASE» solo si el código se comprobó.
 ///
 /// Tamaños (`ReglasVeredicto.medidas`): la palabra se mide con el ancho y el alto reales de la hoja y no crece con la
 /// letra del teléfono (ya es enorme); el resto crece con la letra del sistema hasta 1.3 veces. Con letra grande la hoja
@@ -65,8 +66,8 @@ struct VeredictoPuertaView: View {
             let altoHoja = geo.size.height * fraccion
             // En tableta la palabra se mide con el titular completo: «SIN SEÑAL» y «YA ENTRÓ» van en UNA línea (PU-15).
             let palabra = tableta
-                ? PalabraDeVeredicto.titular(veredicto.resultado)
-                : PalabraDeVeredicto.masLarga(veredicto.resultado)
+                ? PalabraDeVeredicto.titular(veredicto: veredicto)
+                : PalabraDeVeredicto.masLarga(veredicto: veredicto)
             let medidas = ReglasVeredicto.medidas(ancho: anchoHoja - margenIzquierdo, alto: altoHoja, palabra: palabra)
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -112,9 +113,10 @@ struct VeredictoPuertaView: View {
                     contenido(medidas: medidas, conIcono: altoHoja >= 380)
                     Spacer().frame(height: medidas.compacta ? 8 : 14)
                     // Se cierra con un toque en cualquier parte; el pase además se cierra solo y lo dice.
+                    // PU3-05: blanco pleno (el 92 % daba 6.7:1 sobre el café del aviso); ahora 7.6:1 o más sobre los tres fondos.
                     Text(CierreDeVeredicto.pista(cierraSolo: segundosParaCerrar != nil))
                         .font(Tipografia.texto(.subtitulo, .semibold))
-                        .foregroundStyle(Color.white.opacity(0.92))
+                        .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -360,13 +362,16 @@ private struct ContenidoPasePuerta: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // PU3-06: sin poder comprobar el código, la palabra grande es «SIN SEÑAL» y «PASE SIN CONFIRMAR» va debajo; antes
+            // «PASE» gigante se leía primero y «SIN SEÑAL» a la mitad de tamaño peleaba con ella.
+            let cabecera: CabeceraDePase = presentacion.cabecera
             CabezaDeVeredicto(
                 icono: presentacion.tono == .ambar ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
-                palabra: presentacion.palabra,
+                palabra: cabecera.palabra,
                 puntos: m.palabra,
                 conIcono: conIcono
             )
-            if let sub = presentacion.subpalabra {
+            if let sub = cabecera.segunda {
                 Text(sub)
                     .font(letra(m.titular * 0.9, .bold))
                     .foregroundStyle(Color.white)
@@ -422,7 +427,7 @@ private struct ContenidoPasePuerta: View {
             // Sin señal: qué se hizo y qué sigue, con palabras de la puerta (sin «firma del QR»).
             if let explicacion = presentacion.explicacion {
                 CajaDeVeredicto {
-                    Text(PuertaFormatos.unificarHoras(explicacion))
+                    Text(PuertaFormatos.delAparato(PuertaFormatos.unificarHoras(explicacion), aparato: TextosSalida.aparatoActual()))
                         .font(letra(max(m.detalle * 0.85, 17), .semibold))
                         .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)
@@ -466,7 +471,7 @@ private struct ContenidoRechazoPuerta: View {
             }
             if rechazo.sinRed {
                 CajaDeVeredicto(relleno: 10) {
-                    Text("Sin señal: se revisó con la lista del teléfono.")
+                    Text(PuertaFormatos.delAparato("Sin señal: se revisó con la lista del teléfono.", aparato: TextosSalida.aparatoActual()))
                         .font(letra(17))
                         .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)

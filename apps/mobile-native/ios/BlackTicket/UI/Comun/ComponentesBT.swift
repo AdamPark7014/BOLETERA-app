@@ -94,7 +94,7 @@ struct BotonBT: View {
                     RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).fill(relleno)
                 case .secundario:
                     RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
-                        .stroke((peligro || color != nil) ? colorTinta : piel.borde, lineWidth: 1.5)
+                        .stroke((peligro || color != nil) ? colorTinta : piel.bordeControl, lineWidth: 1.5)
                 case .texto:
                     Color.clear
                 }
@@ -144,6 +144,8 @@ struct DatosFila {
     /// Fila elegida o abierta: lleva una palomita a la derecha en lugar del chevron.
     var marcada = false
     var accion: (() -> Void)? = nil
+    /// El valor es el dato de la fila (una cifra, un total): va en tinta y en negrita, no en gris de apoyo (ronda 7, PU4-13).
+    var valorDestacado = false
 }
 
 /// Fila de lista de 56 pt (o más si lleva subtítulo): ícono en círculo, título, valor a la derecha, chevron y
@@ -198,7 +200,11 @@ struct FilaBT: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if !apilar, let valor = datos.valor {
                 // Tope de 160 pt y sin peso: con peso, el espacio que el valor no usa dejaba la flecha corrida a la izquierda.
-                Text(valor).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(1)
+                Text(valor)
+                    .font(datos.valorDestacado ? Tipo.cuerpoNegrita : Tipo.secundario)
+                    .monospacedDigit()
+                    .foregroundStyle(datos.valorDestacado ? piel.tinta : piel.tintaSuave)
+                    .lineLimit(1)
                     .frame(maxWidth: 160, alignment: .trailing)
             }
             if datos.marcada {
@@ -566,7 +572,7 @@ private struct HojaConfirmacionView<Contenido: View>: View {
                         alConfirmar()
                     }
                     .disabled(!accionHabilitada)
-                    BotonBT(titulo: "Cancelar", estilo: .secundario) { cerrar() }
+                    BotonCancelar { cerrar() }
                 }
                 .padding(.top, Esp.s)
             }

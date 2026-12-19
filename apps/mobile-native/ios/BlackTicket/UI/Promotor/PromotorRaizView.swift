@@ -91,19 +91,27 @@ struct PromotorRaizView: View {
             }
         case .perfil:
             NavigationStack {
-                // El título de Perfil va en la misma columna que el perfil común (la de `MedidasEquipo.perfilMax`, PR3-02): una
-                // cabecera propia sobre él, que ya no pone su título. Su fondo llega a las áreas seguras (PR3-03) y una
-                // línea fina lo separa de lo que se desplaza por debajo («Mi cuenta» ya no se corta a media letra, PR3-04).
-                PerfilEquipoView(cifras: PromotorCifrasPerfil.cifras(eventos.estado.valor), conTitulo: false)
+                // El título de Perfil va en la misma columna que Ventas y Entradas (`PromotorMedidas.anchoMaximo`, PR3-02, ronda 7:
+                // la misma x en las tres pestañas): una cabecera propia sobre el perfil común, que ya no pone su título. Su fondo
+                // y su línea de abajo llegan juntos a las áreas seguras (PR3-03) y la línea separa lo que se desplaza por debajo
+                // («Mi cuenta» ya no se corta a media letra, PR3-04). Las cifras dicen que suman todos sus eventos (PR5-01).
+                PerfilEquipoView(
+                    cifras: PromotorCifrasPerfil.cifrasDelTotal(eventos.estado.valor), conTitulo: false,
+                    columnaUnica: PromotorMedidas.anchoMaximo
+                )
                     .safeAreaInset(edge: .top, spacing: 0) {
                         EncabezadoPantalla(titulo: "Perfil", tamano: 30)
                             .padding(.horizontal, 16)
                             .padding(.top, claseVertical == .compact ? 16 : 8)
                             .padding(.bottom, 8)
-                            .columnaCentrada(maximo: MedidasEquipo.perfilMax)
-                            .background(piel.fondo.ignoresSafeArea(edges: [.top, .horizontal]))
-                            .overlay(alignment: .bottom) {
-                                Rectangle().fill(piel.borde).frame(height: 1)
+                            .columnaCentrada(maximo: PromotorMedidas.anchoMaximo)
+                            .background {
+                                ZStack(alignment: .bottom) {
+                                    piel.fondo
+                                    Rectangle().fill(piel.borde).frame(height: 1)
+                                }
+                                .ignoresSafeArea(edges: [.top, .horizontal])
+                                .accessibilityHidden(true)
                             }
                     }
                     .toolbar(.hidden, for: .navigationBar)

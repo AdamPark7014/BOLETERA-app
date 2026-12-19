@@ -8,19 +8,21 @@ final class PromotorRonda5Tests: XCTestCase {
 
     // MARK: PR3-02 · una sola columna
 
-    func testEnIPadEntradasVaEnLaMismaColumnaQueElPerfil() {
-        XCTAssertEqual(PromotorMedidas.columnaDeEntradas(telefonoApaisado: false), MedidasEquipo.perfilMax)
+    // Ronda 7 (PR3-02): Ventas, Entradas y Perfil comparten la columna de tableta, así el título queda en la misma x.
+    func testEnIPadEntradasVaEnLaMismaColumnaQueElPerfilYVentas() {
+        XCTAssertEqual(PromotorMedidas.columnaDeEntradas(telefonoApaisado: false), MedidasEquipo.perfilDosColumnasMax)
+        XCTAssertEqual(PromotorMedidas.columnaDeEntradas(telefonoApaisado: false), PromotorMedidas.anchoMaximo)
     }
 
     func testElTelefonoAcostadoUsaElAnchoCompletoDeLaColumna() {
         XCTAssertEqual(PromotorMedidas.columnaDeEntradas(telefonoApaisado: true), PromotorMedidas.anchoMaximo)
     }
 
-    func testEntradasEnDosColumnasSoloEnTelefonoAcostadoConAncho() {
+    func testEntradasEnDosColumnasConAnchoTambienEnIPad() {
         XCTAssertTrue(PromotorMedidas.entradasEnDosColumnas(ancho: 844, telefonoApaisado: true))
-        // iPad (alto normal): una sola columna aunque el ancho sobre.
-        XCTAssertFalse(PromotorMedidas.entradasEnDosColumnas(ancho: 1180, telefonoApaisado: false))
-        XCTAssertFalse(PromotorMedidas.entradasEnDosColumnas(ancho: 820, telefonoApaisado: false))
+        // iPad (alto normal): dos columnas desde el ancho de tableta, sin mitades vacías.
+        XCTAssertTrue(PromotorMedidas.entradasEnDosColumnas(ancho: 1180, telefonoApaisado: false))
+        XCTAssertTrue(PromotorMedidas.entradasEnDosColumnas(ancho: 820, telefonoApaisado: false))
         // Teléfono de pie: una columna.
         XCTAssertFalse(PromotorMedidas.entradasEnDosColumnas(ancho: 390, telefonoApaisado: false))
         // Acostado pero sin ancho para dos columnas.

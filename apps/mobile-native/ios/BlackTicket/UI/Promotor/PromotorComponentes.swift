@@ -5,10 +5,8 @@ import SwiftUI
 enum PromotorColores {
     /// Anillo de ventas sobre la tarjeta verde oscuro.
     static let verdeClaro = Color(hex: 0x6FE0A8)
-    /// Anillo de entradas sobre la tarjeta verde oscuro.
-    static let azulClaro = Color(hex: 0x7CC0F5)
-    /// Cifras de entradas sobre fondo claro.
-    static let azulEntradas = Color(hex: 0x1F7FD1)
+    // PR4-07 (ronda 7): el promotor es un solo sistema verde. El arco de Entradas y sus cifras ya no son azules: el arco usa
+    // `verdeClaro` sobre la tarjeta oscura y las cifras sobre fondo claro usan `piel.acento` (verde 1E7A55, 5,4:1 sobre blanco).
 }
 
 /// Lo que mide la zona de contenido de Ventas y Entradas (sin el riel): con eso se decide si van en dos columnas.
@@ -145,7 +143,7 @@ struct PromotorActualizado: View {
                     .tint(piel.acento)
             } else {
                 Image(systemName: "clock.arrow.circlepath")
-                    .foregroundStyle(ColorModulo.azul)
+                    .foregroundStyle(piel.acento)
                     .accessibilityHidden(true)
             }
             TimelineView(.periodic(from: Date(), by: 1)) { contexto in

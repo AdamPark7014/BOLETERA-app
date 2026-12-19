@@ -5,16 +5,18 @@ import Foundation
 // selector de evento con letra grande y el texto del archivo de ventas. Se prueban sin pantalla (`PromotorRonda5Tests`).
 
 extension PromotorMedidas {
-    /// Ancho de la columna de Entradas (y de su título y selector de evento). En iPad es UNA columna del mismo ancho que la
-    /// del Perfil, con el título alineado a ella (PR3-02): con dos columnas el contenido de Entradas dejaba más de la mitad
-    /// de la pantalla vacía. Solo el teléfono acostado, que no tiene alto, usa el ancho completo y dos columnas.
+    /// Ancho de la columna de Entradas (y de su título y selector de evento). Ronda 7 (PR3-02): Ventas, Entradas y Perfil usan
+    /// la MISMA columna de tableta (`anchoMaximo`, la misma del Perfil en dos columnas), así el título empieza en la misma x en
+    /// las tres pestañas; antes Entradas y Perfil iban a 640 pt y Ventas a 1040, y el título saltaba 201 pt en iPad horizontal.
+    /// El parámetro se conserva por las llamadas anteriores: la columna ya no depende de la postura.
     static func columnaDeEntradas(telefonoApaisado: Bool) -> CGFloat {
-        telefonoApaisado ? anchoMaximo : MedidasEquipo.perfilMax
+        anchoMaximo
     }
 
-    /// Entradas va en dos columnas (anillo a un lado, datos al otro) solo en el teléfono acostado y con ancho para ello.
+    /// Entradas va en dos columnas (anillo a un lado, datos al otro) con ancho para ello, en iPad y con el teléfono acostado
+    /// (ronda 7: antes solo acostado, y en iPad quedaba una columna de 640 pt con las mitades vacías).
     static func entradasEnDosColumnas(ancho: CGFloat, telefonoApaisado: Bool) -> Bool {
-        telefonoApaisado && usaDosColumnas(ancho: ancho)
+        usaDosColumnas(ancho: ancho)
     }
 }
 

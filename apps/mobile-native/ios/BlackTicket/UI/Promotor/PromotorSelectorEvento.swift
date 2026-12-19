@@ -30,10 +30,19 @@ struct PromotorSelectorEvento: View {
                 contenido
                     .accessibilityElement(children: .combine)
             }
-            PromotorSeparador()
         }
-        // El fondo llega a las áreas seguras de los lados: con el teléfono acostado no queda una costura (PR3-03).
-        .background(piel.superficie.ignoresSafeArea(edges: .horizontal))
+        // El fondo Y la línea de abajo llegan a las áreas seguras de los lados: con el teléfono acostado no queda una costura
+        // (PR3-03). Antes la línea era un hijo de la pila, se quedaba dentro del área segura y terminaba antes que la franja.
+        .background {
+            ZStack(alignment: .bottom) {
+                piel.superficie
+                Rectangle()
+                    .fill(piel.borde)
+                    .frame(height: 1)
+            }
+            .ignoresSafeArea(edges: .horizontal)
+            .accessibilityHidden(true)
+        }
     }
 
     private var contenido: some View {
@@ -72,8 +81,9 @@ struct PromotorSelectorEvento: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, titulo == nil ? 10 : 6)
-        .frame(minHeight: titulo == nil ? 64 : 52)
+        // Con el título en el mismo renglón (teléfono acostado) el texto ya no queda a 13 pt del borde de arriba (PR3-03).
+        .padding(.vertical, titulo == nil ? 10 : 12)
+        .frame(minHeight: titulo == nil ? 64 : 60)
         .contentShape(Rectangle())
         // Centrado con el resto del contenido; el fondo y el separador siguen de lado a lado.
         .columnaCentrada(maximo: columnaMax, alineacion: .center)

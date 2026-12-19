@@ -98,7 +98,7 @@ private struct PromotorEntradasContenido: View {
                 icono: "ticket",
                 titulo: "Todavía no hay boletos vendidos",
                 detalle: "Cuando se venda el primero, aquí verás cuántas personas van entrando.",
-                color: PromotorColores.azulEntradas
+                color: piel.acento
             )
             .tarjeta(piel)
         } else if dosColumnas {
@@ -152,7 +152,7 @@ private struct PromotorEntradasContenido: View {
             etiqueta: "Última hora",
             valor: PromotorEntradasTexto.ultimaHora(totales.adentroUltimaHora),
             color: PromotorEntradasTexto.ultimaHoraTieneMovimiento(totales.adentroUltimaHora)
-                ? PromotorColores.azulEntradas : piel.tinta
+                ? piel.acento : piel.tinta
         )
     }
 
@@ -209,7 +209,7 @@ struct PromotorAdentroTarjeta: View {
                 .foregroundStyle(piel.tintaSuave)
             Text(Formato.entero(conteo.adentro))
                 .font(Tipografia.cifra(34, .bold))
-                .foregroundStyle(PromotorColores.azulEntradas)
+                .foregroundStyle(piel.acento)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
@@ -239,7 +239,7 @@ struct PromotorAnilloEntradas: View {
         VStack(spacing: 14) {
             PromotorAnillo(
                 fraccion: conteo.fraccionEntraron,
-                color: PromotorColores.azulClaro,
+                color: PromotorColores.verdeClaro,
                 pista: piel.sobreDestacado.opacity(0.16),
                 grosor: 14
             ) {

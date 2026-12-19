@@ -173,21 +173,25 @@ private struct PromotorVentasContenido: View {
             // «Actualizar» a mano también en Ventas, igual que en Entradas (PR-09).
             PromotorActualizado(actualizado: actualizado, refrescando: refrescando, alActualizar: alActualizar)
             if dosColumnas {
+                // Ronda 7 (PR3-02): a la izquierda el héroe, su nota y el ritmo; a la derecha las zonas y los tipos. Antes el
+                // ritmo iba a la derecha y la columna del héroe quedaba con la mitad vacía en iPad.
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 14) {
                         PromotorHeroVentas(totales: datos.totales)
                         notaDeDinero
+                        ritmoDeVenta
                     }
                     .frame(maxWidth: .infinity)
                     VStack(spacing: 14) {
-                        zonasYRitmo
+                        zonasYTipos
                     }
                     .frame(maxWidth: .infinity)
                 }
             } else {
                 PromotorHeroVentas(totales: datos.totales)
                 notaDeDinero
-                zonasYRitmo
+                zonasYTipos
+                ritmoDeVenta
             }
             PromotorTituloSeccion("Ventas por día")
             PromotorGraficaDias(dias: datos.dias, metrica: $metrica)
@@ -209,11 +213,15 @@ private struct PromotorVentasContenido: View {
     }
 
     @ViewBuilder
-    private var zonasYRitmo: some View {
+    private var zonasYTipos: some View {
         PromotorTituloSeccion("Por zona")
         PromotorZonasCard(zonas: datos.zonas)
         // Adulto, niño, INAPAM…: solo con dos tipos o más y con ventas (ver `PromotorTiposSeccion`).
         PromotorTiposSeccion(modelo: tipos, eventoId: eventoId)
+    }
+
+    @ViewBuilder
+    private var ritmoDeVenta: some View {
         PromotorTituloSeccion("Ritmo de venta")
         PromotorRitmoCard(
             dias: datos.dias,

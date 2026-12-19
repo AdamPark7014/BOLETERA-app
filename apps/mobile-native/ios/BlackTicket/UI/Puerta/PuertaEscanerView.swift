@@ -46,9 +46,12 @@ struct PuertaEscanerView: View {
     @State var sinCamara = false
     @State var ajustes = AjustesEquipo.compartidos
     #if DEBUG
-    /// Solo en pruebas: `-BT_DEMO_PUERTA_CAMPO 1` deja el campo de demostración visible desde el arranque (las
-    /// capturas del simulador no pueden dar la pulsación larga si la barra de pestañas tapa el texto de ayuda).
-    @State var demoVisible = UserDefaults.standard.bool(forKey: "BT_DEMO_PUERTA_CAMPO")
+    /// Solo en pruebas (`#if DEBUG`). El campo de demostración ARRANCA SIEMPRE OCULTO (PU4-12): el argumento
+    /// `-BT_DEMO_PUERTA_CAMPO 1` solo lo deja DISPONIBLE (`demoDisponible`). Para usarlo: pulsación larga (1 s) sobre
+    /// `puerta.escaner.ayuda` o, sin cámara (simulador), sobre `puerta.sinCamara`; se escribe en `puerta.demo.campo`, se
+    /// manda con `puerta.demo.probar` y se esconde con `puerta.demo.ocultar` (o saliendo de la pestaña: la vista se crea de
+    /// nuevo y vuelve a empezar oculta). Así las capturas de Escanear salen sin el campo.
+    @State var demoVisible = false
     @State var textoDemo = ""
     #endif
 
@@ -344,7 +347,7 @@ struct PuertaEscanerView: View {
             .padding(.horizontal, Esp.l)
             .accessibilityIdentifier("puerta.escaner.ayuda")
             #if DEBUG
-            .onLongPressGesture { demoVisible.toggle() }
+            .onLongPressGesture { alternarDemo() }
             #endif
     }
 
@@ -385,7 +388,7 @@ struct PuertaEscanerView: View {
         SinCamaraPuertaView()
             #if DEBUG
             // El campo de demostración sale con una pulsación larga sobre la tarjeta (en el simulador no hay cámara).
-            .onLongPressGesture { demoVisible.toggle() }
+            .onLongPressGesture { alternarDemo() }
             #endif
     }
 
@@ -487,6 +490,15 @@ struct PuertaEscanerView: View {
     }
 
     #if DEBUG
+    /// El argumento `-BT_DEMO_PUERTA_CAMPO 1` lo deja disponible; sin él, la pulsación larga no hace nada.
+    private var demoDisponible: Bool { UserDefaults.standard.bool(forKey: "BT_DEMO_PUERTA_CAMPO") }
+
+    /// Muestra u oculta el campo de demostración (pulsación larga). Sin el argumento no hace nada.
+    private func alternarDemo() {
+        guard demoDisponible else { return }
+        demoVisible.toggle()
+    }
+
     /// SOLO EN LA VERSIÓN DE PRUEBAS (una pulsación larga sobre «Apunta al QR…» lo muestra): «demo:pase»,
     /// «demo:rechazo», «demo:aviso» y «demo:sinred» enseñan cada veredicto sin cámara; cualquier otro texto entra por
     /// el mismo camino que un QR leído. En una versión de tienda este campo no existe.
@@ -498,6 +510,7 @@ struct PuertaEscanerView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
                 .frame(minHeight: Alto.toque)
+                .accessibilityIdentifier(PuertaIdentificadores.demoCampo)
             Button {
                 if !modelo.leidoDeDemostracion(textoDemo) { modelo.leido(textoDemo) }
             } label: {
@@ -510,6 +523,19 @@ struct PuertaEscanerView: View {
             }
             .buttonStyle(EstiloPresionado())
             .accessibilityLabel("Probar el código de demostración")
+            .accessibilityIdentifier(PuertaIdentificadores.demoProbar)
+            Button {
+                demoVisible = false
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(Color.white)
+                    .frame(width: Alto.toque, height: Alto.toque)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(EstiloPresionado())
+            .accessibilityLabel("Ocultar el campo de demostración")
+            .accessibilityIdentifier(PuertaIdentificadores.demoOcultar)
         }
         .padding(.horizontal, Esp.s + 2)
         .background(Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: Radio.campo, style: .continuous))

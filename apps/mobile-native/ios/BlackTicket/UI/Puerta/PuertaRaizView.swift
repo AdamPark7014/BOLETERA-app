@@ -137,7 +137,8 @@ struct PuertaContenedorView: View {
             icono: icono,
             valor: Formato.entero(valor),
             chevron: false,
-            colorIcono: ColoresPuerta.perfil
+            colorIcono: ColoresPuerta.perfil,
+            valorDestacado: true
         )
     }
 

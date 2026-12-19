@@ -22,9 +22,15 @@ enum ColoresPuerta {
     /// Blanco sobre 0x1D4F8C: contraste de 8.6:1.
     static let fondoSalida = Color(hex: 0x1D4F8C)
 
-    /// El fondo del modo (la banda, el selector y el botón de la hoja): verde Entrada, azul Salida; nunca el color de un veredicto.
+    /// PU5-04 (ronda 7): el modo Entrada era el MISMO verde del veredicto PASE (0B5A29, medido en las capturas): en la puerta,
+    /// con prisa, la banda y el veredicto se confundían. Entrada es verde azulado (teal) y el verde puro queda solo para PASE.
+    /// Blanco sobre 0A5C66: contraste de 7.7:1.
+    static let fondoEntrada = Color(hex: 0x0A5C66)
+
+    /// El fondo del modo (la banda, el selector y el botón de la hoja): teal Entrada, azul Salida; nunca el color de un
+    /// veredicto (PASE verde, RECHAZO rojo, aviso café).
     static func fondo(de modo: ModoPuerta) -> Color {
-        modo == .entrada ? fondoPase : fondoSalida
+        modo == .entrada ? fondoEntrada : fondoSalida
     }
 
     /// El color de un tono de veredicto, para chips y renglones sobre fondo oscuro (nunca solo color: llevan palabra).
@@ -181,6 +187,9 @@ struct SelectorModoPuerta: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(modo.etiqueta)
+        .accessibilityHint(modo == .entrada ? "Registra a quien entra" : "Registra a quien sale")
+        // PU5-05: id estable para el capturador y las pruebas: `puerta.modo.entrada` y `puerta.modo.salida`.
+        .accessibilityIdentifier(PuertaIdentificadores.selectorDeModo(modo))
         .accessibilityAddTraits(activo ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
     }
 }
@@ -265,8 +274,10 @@ struct BandaSinRedPuertaView: View {
 
     /// Sin señal dice lo mismo que el chip del encabezado («Sin señal · 3 por enviar»): un solo texto, no dos versiones.
     private func texto(_ banda: BandaSinRedPuerta) -> String {
-        guard !modelo.hayRed, let chip = modelo.chip else { return banda.texto }
-        return modelo.lista.tieneLista ? chip.texto : chip.texto + ": no se puede validar"
+        let aparato: String = TextosSalida.aparatoActual()
+        guard !modelo.hayRed, let chip = modelo.chip else { return PuertaFormatos.delAparato(banda.texto, aparato: aparato) }
+        let completo: String = modelo.lista.tieneLista ? chip.texto : chip.texto + ": no se puede validar"
+        return PuertaFormatos.delAparato(completo, aparato: aparato)
     }
 
     private func color(_ banda: BandaSinRedPuerta) -> Color {
@@ -339,7 +350,7 @@ struct ChipSenalPuertaView: View {
         let color = ColoresPuerta.color(chip.tono)
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 10, height: 10).accessibilityHidden(true)
-            Text(chip.texto)
+            Text(PuertaFormatos.delAparato(chip.texto, aparato: TextosSalida.aparatoActual()))
                 .font(Tipo.secundarioSemi)
                 .foregroundStyle(Color.white)
                 .lineLimit(2)

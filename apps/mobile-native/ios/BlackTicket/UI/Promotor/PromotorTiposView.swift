@@ -145,6 +145,8 @@ private struct PromotorFilaTipo: View {
             }
             if abierta {
                 VStack(spacing: Esp.mini) {
+                    // PR4-04: las columnas de las zonas dicen qué son (antes eran dos números sueltos).
+                    PromotorEncabezadoZonasDeTipo()
                     ForEach(0..<tipo.zonas.count, id: \.self) { (posicion: Int) in
                         PromotorFilaZonaDeTipo(zona: tipo.zonas[posicion])
                     }
@@ -156,6 +158,42 @@ private struct PromotorFilaTipo: View {
         .padding(.vertical, Esp.s + Esp.mini)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// Los anchos de las dos columnas de números de las zonas de un tipo: el encabezado y cada renglón comparten medida.
+private enum PromotorColumnasZona {
+    static let boletos: CGFloat = 56
+    static let ingreso: CGFloat = 88
+}
+
+/// «Zona · Boletos · Ingreso» sobre las zonas de un tipo abierto. Con letra grande no hay columnas (cada zona va en dos
+/// renglones y sus cifras llevan su palabra), así que el encabezado se vuelve una sola línea.
+private struct PromotorEncabezadoZonasDeTipo: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+
+    var body: some View {
+        Group {
+            if Adaptable.esLetraGrande(tamanoLetra) {
+                Text("Zonas de este tipo")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: Esp.m) {
+                    Text("Zona")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Boletos")
+                        .lineLimit(1)
+                        .frame(width: PromotorColumnasZona.boletos, alignment: .trailing)
+                    Text("Ingreso")
+                        .lineLimit(1)
+                        .frame(width: PromotorColumnasZona.ingreso, alignment: .trailing)
+                }
+            }
+        }
+        .font(Tipo.etiquetaNegrita)
+        .foregroundStyle(piel.tintaSuave)
+        .accessibilityHidden(true)
     }
 }
 
@@ -171,17 +209,19 @@ private struct PromotorFilaZonaDeTipo: View {
                 VStack(alignment: .leading, spacing: Esp.mini) {
                     nombre
                     HStack(spacing: Esp.m) {
-                        boletos
+                        boletosConPalabra
                         dinero
                     }
                 }
             } else {
                 HStack(spacing: Esp.m) {
                     nombre
-                    Spacer(minLength: Esp.s)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     boletos
+                        .frame(width: PromotorColumnasZona.boletos, alignment: .trailing)
                     dinero
-                        .frame(minWidth: 72, alignment: .trailing)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: PromotorColumnasZona.ingreso, alignment: .trailing)
                 }
             }
         }
@@ -200,6 +240,15 @@ private struct PromotorFilaZonaDeTipo: View {
 
     private var boletos: some View {
         Text(Formato.entero(zona.boletos))
+            .font(Tipo.secundario)
+            .foregroundStyle(piel.tinta)
+            .tnum()
+            .lineLimit(1)
+    }
+
+    /// Con letra grande la cifra lleva su palabra («12 boletos»): sin columnas, un número suelto no dice qué cuenta.
+    private var boletosConPalabra: some View {
+        Text(Formato.boletos(zona.boletos))
             .font(Tipo.secundario)
             .foregroundStyle(piel.tinta)
             .tnum()

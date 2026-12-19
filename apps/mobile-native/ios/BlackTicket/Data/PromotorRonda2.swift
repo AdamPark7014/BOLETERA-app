@@ -52,7 +52,8 @@ enum PromotorSelectorTexto {
 
     /// «sáb 12 dic, 9:00 p. m. · mañana»: la fecha del evento y, por calendario de México, cuándo es.
     static func cuando(_ evento: PromotorEvento, ahora: Date) -> String {
-        let fecha = Formato.fechaHora(evento.empieza)
+        // PU3-07 (ronda 7): la hora siempre «9:00 p. m.» (con espacios fijos), igual que la puerta; el sistema a veces la da «p.m.».
+        let fecha = PuertaFormatos.unificarHoras(Formato.fechaHora(evento.empieza))
         guard let dias = Formato.diasDeCalendarioHasta(evento.empieza, ahora: ahora) else { return fecha }
         return "\(fecha) · \(Formato.cuandoEmpieza(dias))"
     }

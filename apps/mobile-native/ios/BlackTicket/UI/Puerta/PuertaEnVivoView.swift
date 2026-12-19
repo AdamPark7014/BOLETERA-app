@@ -150,7 +150,7 @@ private struct AnilloEnVivoPuerta: View {
                 .font(Tipografia.texto(18, .semibold))
                 .foregroundStyle(piel.tinta)
             Text("de \(Formato.entero(datos.esperados)) esperados")
-                .font(Tipografia.texto(15))
+                .font(Tipografia.texto(16))
                 .foregroundStyle(piel.tintaSuave)
         }
         .multilineTextAlignment(centrado ? TextAlignment.center : TextAlignment.leading)
@@ -212,7 +212,7 @@ private struct CifraPuerta: View {
                     .foregroundStyle(colorDeIcono)
                 // La etiqueta baja a un segundo renglón en vez de cortarse con «…» (PU-08).
                 Text(titulo)
-                    .font(Tipografia.texto(15, .semibold))
+                    .font(Tipografia.texto(16, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -257,9 +257,14 @@ private struct CifrasEnVivoPuerta: View {
     /// neutra (PU3-13: antes cuatro tarjetas con tres colores sin lógica y una huérfana, «Últimos 10 min»).
     var body: some View {
         VStack(spacing: 12) {
+            // PU5-02: si el número incluye algo que el servidor aún no cuenta (escaneos por enviar o pases de este aparato por
+            // confirmar), la tarjeta lo dice con las dos cifras; si coinciden, no dice nada.
             CifraPuerta(
                 valor: dentro, titulo: "Adentro ahora", icono: "person.3.fill", destacada: true,
-                nota: PuertaFormatos.notaDeAdentro(porEnviar: porEnviar)
+                nota: PuertaFormatos.notaDeAlcance(
+                    mostrado: dentro, servidor: datos.dentroCoherente, porEnviar: porEnviar,
+                    aparato: TextosSalida.aparatoActual()
+                )
             )
             LazyVGrid(columns: columnas, spacing: 12) {
                 CifraPuerta(valor: datos.faltan, titulo: "Faltan", icono: "person.badge.clock.fill")
@@ -290,7 +295,7 @@ private struct EnvioEnVivoPuerta: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Envío")
-                    .font(Tipografia.texto(15, .semibold))
+                    .font(Tipografia.texto(16, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 Text(modelo.estadoDeEnvio)
                     .font(Tipo.cuerpoNegrita)

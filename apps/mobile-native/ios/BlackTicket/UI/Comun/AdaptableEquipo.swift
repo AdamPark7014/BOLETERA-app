@@ -33,6 +33,23 @@ enum MedidasEquipo {
     static func anchoDeColumna(disponible: CGFloat, maximo: CGFloat, margen: CGFloat = Esp.margen) -> CGFloat {
         min(max(disponible - 2 * margen, 0), maximo)
     }
+
+    /// Ancho libre desde el que el Perfil pasa a dos columnas (iPad, iPhone acostado con riel). Con letra grande nunca.
+    static let perfilDosColumnasDesde: CGFloat = 700
+    /// El Perfil en dos columnas y las tres pestañas del promotor comparten este ancho máximo: el título empieza en la
+    /// misma x en todas (PR3-02).
+    static let perfilDosColumnasMax: CGFloat = 1040
+
+    /// ¿El Perfil va en dos columnas con este ancho libre? Función pura (`ComunRonda7Tests`).
+    static func perfilEnDosColumnas(ancho: CGFloat, letraGrande: Bool) -> Bool {
+        !letraGrande && ancho >= perfilDosColumnasDesde
+    }
+
+    /// El ancho máximo de la columna del Perfil: `columnaUnica` (640 por omisión) en una columna, 1040 en dos. El promotor pasa
+    /// 1040 también para una columna: sus tres pestañas empiezan en la misma x.
+    static func columnaDePerfil(dosColumnas: Bool, columnaUnica: CGFloat = perfilMax) -> CGFloat {
+        dosColumnas ? perfilDosColumnasMax : columnaUnica
+    }
 }
 
 /// Reglas del teclado numérico de la taquilla: 4 filas de teclas de 56 a 96 pt. Si ni las 4 filas mínimas caben en el

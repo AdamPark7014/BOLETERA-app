@@ -116,7 +116,11 @@ final class PuertaColoresDeModoTests: XCTestCase {
         XCTAssertNotEqual(ColoresPuerta.fondo(de: .salida), ColoresPuerta.fondoAviso)
         XCTAssertNotEqual(ColoresPuerta.fondo(de: .salida), ColoresPuerta.fondoRechazo)
         XCTAssertNotEqual(ColoresPuerta.fondo(de: .salida), ColoresPuerta.fondo(de: .entrada))
-        XCTAssertEqual(ColoresPuerta.fondo(de: .entrada), ColoresPuerta.fondoPase)
+        // Ronda 7 (PU5-04): Entrada ya NO es el verde del veredicto PASE (la banda y el veredicto se confundían).
+        XCTAssertEqual(ColoresPuerta.fondo(de: .entrada), ColoresPuerta.fondoEntrada)
+        XCTAssertNotEqual(ColoresPuerta.fondo(de: .entrada), ColoresPuerta.fondoPase)
+        XCTAssertNotEqual(ColoresPuerta.fondo(de: .entrada), ColoresPuerta.fondoRechazo)
+        XCTAssertNotEqual(ColoresPuerta.fondo(de: .entrada), ColoresPuerta.fondoAviso)
     }
 }
 

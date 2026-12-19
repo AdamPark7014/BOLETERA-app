@@ -116,7 +116,7 @@ struct PuertaBuscarView: View {
                     }
                     if lista.count >= 20 {
                         Text("Se muestran 20 resultados. Escribe más del nombre para afinar.")
-                            .font(Tipografia.texto(13))
+                            .font(Tipografia.texto(16))
                             .foregroundStyle(piel.tintaSuave)
                             .multilineTextAlignment(.center)
                             .padding(.top, 6)
@@ -225,15 +225,15 @@ struct FilaBoletoPuerta: View {
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                     Text(boleto.codigo)
-                        .font(Tipografia.codigo(14))
+                        .font(Tipografia.codigo(16))
                         .foregroundStyle(piel.tintaSuave)
                     Text(boleto.lugar)
-                        .font(Tipografia.texto(14))
+                        .font(Tipografia.texto(16))
                         .foregroundStyle(piel.tintaSuave)
                         .multilineTextAlignment(.leading)
                     if let correo = boleto.correo {
                         Text(correo)
-                            .font(Tipografia.texto(13))
+                            .font(Tipografia.texto(16))
                             .foregroundStyle(piel.tintaSuave)
                             .lineLimit(1)
                     }
@@ -356,8 +356,10 @@ struct HojaAdmisionPuertaView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     encabezado
-                    datos
+                    // PU5-01: la razón («Este boleto ya entró. Para registrar su salida cambia a Salida.») va ARRIBA de la
+                    // tabla de datos: al final del desplazamiento se cortaba con letra grande y con el teléfono acostado.
                     avisos
+                    datos
                     if boleto.puedeConfirmar {
                         confirmacion
                     }
@@ -405,14 +407,7 @@ struct HojaAdmisionPuertaView: View {
                     campoNombre
                 }
                 FilaIdentificacionPuerta(marcada: $identificacionVista)
-            }
-            if let motivo = motivoApagado {
-                Text(motivo)
-                    .font(Tipografia.texto(15, .semibold))
-                    .foregroundStyle(ColoresPuerta.marcoAviso)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("puerta.admision.motivo")
+                lineaDeEstado
             }
             botonesDelPie
         }
@@ -428,9 +423,41 @@ struct HojaAdmisionPuertaView: View {
         .background(medidorDeAlto)
     }
 
-    /// Teléfono acostado: «Cancelar» y la acción lado a lado; en cualquier otro caso, una sobre otra.
+    /// Qué falta («Marca «Vi su identificación»…») o «Listo»: SIEMPRE ocupa el mismo alto, el del motivo más largo. Antes la
+    /// línea desaparecía al marcar la casilla y el pie se encogía ~24 pt: la casilla se movía bajo el dedo (PU5-03).
+    private var lineaDeEstado: some View {
+        ZStack(alignment: .topLeading) {
+            Text(PuertaAdmisionReglas.textoMasLargo(nombreEnPie: nombreEnPie))
+                .font(Tipografia.texto(16, .semibold))
+                .multilineTextAlignment(.leading)
+                .hidden()
+                .accessibilityHidden(true)
+            if let motivo = motivoApagado {
+                Text(motivo)
+                    .font(Tipografia.texto(16, .semibold))
+                    .foregroundStyle(ColoresPuerta.marcoAviso)
+                    .multilineTextAlignment(.leading)
+                    .accessibilityIdentifier("puerta.admision.motivo")
+            } else if puedeEnviar {
+                Text(PuertaAdmisionReglas.listoParaPasar)
+                    .font(Tipografia.texto(16, .semibold))
+                    .foregroundStyle(ColoresPuerta.escanear)
+                    .multilineTextAlignment(.leading)
+                    .accessibilityIdentifier("puerta.admision.listo")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Lado a lado con el teléfono acostado y, con letra normal, cuando el boleto no puede pasar («Ya entró»: «Cambiar a Salida»
+    /// y «Cancelar» no necesitan dos renglones y el pie baja ~64 pt, PU5-01); en cualquier otro caso, una sobre otra.
     @ViewBuilder private var botonesDelPie: some View {
-        if claseVertical == .compact && boleto.puedeConfirmar {
+        if PuertaAdmisionReglas.botonesLadoALado(
+            telefonoAcostado: claseVertical == .compact,
+            puedeConfirmar: boleto.puedeConfirmar,
+            puedePasar: puedePasar,
+            letraGrande: Adaptable.esLetraGrande(tamanoDeLetra)
+        ) {
             HStack(spacing: Esp.s) {
                 botonCancelar
                     .frame(maxWidth: 180)
@@ -498,7 +525,7 @@ struct HojaAdmisionPuertaView: View {
         if Adaptable.esLetraGrande(tamanoDeLetra) {
             VStack(alignment: .leading, spacing: Esp.mini) {
                 Text(titulo)
-                    .font(Tipografia.texto(14, .semibold))
+                    .font(Tipografia.texto(16, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 valorDeDato(valor, esCorreo: esCorreo)
             }
@@ -506,9 +533,9 @@ struct HojaAdmisionPuertaView: View {
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(titulo)
-                    .font(Tipografia.texto(14, .semibold))
+                    .font(Tipografia.texto(16, .semibold))
                     .foregroundStyle(piel.tintaSuave)
-                    .frame(width: 70, alignment: .leading)
+                    .frame(width: 84, alignment: .leading)
                 valorDeDato(valor, esCorreo: esCorreo)
             }
             .accessibilityElement(children: .combine)
@@ -571,7 +598,7 @@ struct HojaAdmisionPuertaView: View {
         if puedePasar {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Compara el nombre con su identificación y corrígelo solo si ahí aparece distinto.")
-                    .font(Tipografia.texto(15))
+                    .font(Tipografia.texto(16))
                     .foregroundStyle(piel.tintaSuave)
                 if !nombreEnPie {
                     campoNombre
@@ -629,7 +656,7 @@ struct HojaAdmisionPuertaView: View {
                     }
                     .foregroundStyle(Color.white)
                     .frame(maxWidth: .infinity, minHeight: 64)
-                    .background(ColoresPuerta.fondoPase, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+                    .background(ColoresPuerta.fondo(de: modelo.modo), in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
                 } else {
                     etiquetaBoton(
                         modelo.modo.textoDeAdmision,

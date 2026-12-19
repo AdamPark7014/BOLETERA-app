@@ -36,6 +36,8 @@ struct PerfilEquipoView<Extra: View>: View {
     let cifras: [CifraPerfil]
     let gruposExtra: [GrupoPerfil]
     let conTitulo: Bool
+    /// Ancho máximo del perfil cuando va en UNA columna (en dos columnas siempre es `MedidasEquipo.perfilDosColumnasMax`).
+    let columnaUnica: CGFloat
     /// Lo que un perfil necesita hacer ANTES de cerrar la sesión (la puerta sube lo escaneado sin señal y borra sus
     /// listas). Se espera a que termine; el cierre sigue aunque falle.
     let antesDeCerrarSesion: (() async -> Void)?
@@ -56,6 +58,7 @@ struct PerfilEquipoView<Extra: View>: View {
         cifras: [CifraPerfil] = [],
         gruposExtra: [GrupoPerfil] = [],
         conTitulo: Bool = true,
+        columnaUnica: CGFloat = MedidasEquipo.perfilMax,
         antesDeCerrarSesion: (() async -> Void)? = nil,
         avisoCierre: String? = nil,
         @ViewBuilder extra: @escaping () -> Extra
@@ -64,116 +67,35 @@ struct PerfilEquipoView<Extra: View>: View {
         self.cifras = cifras
         self.gruposExtra = gruposExtra
         self.conTitulo = conTitulo
+        self.columnaUnica = columnaUnica
         self.antesDeCerrarSesion = antesDeCerrarSesion
         self.avisoCierre = avisoCierre
         self.extra = extra
     }
 
+    /// El perfil cambia a dos columnas (identidad y cifras a la izquierda; ajustes y cuenta a la derecha) cuando el ancho
+    /// libre lo permite y la letra no es grande (PR4-09, PR3-02): en una tableta o con el teléfono acostado no hay mitades
+    /// vacías ni valores lejos de su etiqueta.
     var body: some View {
-        let usuario = sesion.usuario
-        let activo = sesion.perfilActivo
-        let esComprador = activo == .comprador
-        let variantes = Pieles.tieneVariantes(activo)
-
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if conTitulo {
-                    TopBarBT(titulo: "Perfil", margen: 0)
-                } else {
-                    Spacer().frame(height: Esp.m)
-                }
-
-                // Encabezado, alineado a la izquierda.
-                Spacer().frame(height: Esp.m)
-                AvatarBT(iniciales: inicialesDe(nombre: usuario?.nombreCompleto, correo: usuario?.email), color: activo.color(oscuro: piel.oscura))
-                Spacer().frame(height: Esp.m)
-                Text(usuario?.nombreCompleto ?? "Tu cuenta")
-                    .font(Tipo.grande).foregroundStyle(piel.tinta).lineLimit(2)
-                if let correo = usuario?.email {
-                    Text(correo).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(1)
-                }
-                // El comprador no ve su rol ni la organización (eso es del equipo).
-                if !esComprador {
-                    let linea = [nombreDeRol(usuario?.role), usuario?.organizationName ?? ""]
-                        .filter { !$0.isEmpty }.joined(separator: " · ")
-                    if !linea.isEmpty {
-                        Text(linea).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
-                            .padding(.top, Esp.mini)
-                    }
-                }
-
-                if !cifras.isEmpty {
-                    bloque { cifrasDelPerfil }
-                }
-
-                if sesion.perfilesAlcanzables.count > 1 {
-                    bloque {
-                        GrupoBT(titulo: "Cambiar de modo", filas: sesion.perfilesAlcanzables.map { p in
-                            let esActivo = p == activo
-                            return DatosFila(
-                                titulo: p.etiqueta, icono: p.icono, subtitulo: p.descripcion, chevron: !esActivo,
-                                colorIcono: p.color(oscuro: piel.oscura), marcada: esActivo,
-                                accion: esActivo ? nil : {
-                                    Haptica.toque(.medium)
-                                    sesion.elegirPerfil(p)
-                                }
-                            )
-                        })
-                    }
-                }
-
-                ForEach(Array(gruposExtra.enumerated()), id: \.offset) { _, grupo in
-                    bloque { GrupoBT(titulo: grupo.titulo, filas: grupo.filas) }
-                }
-
-                extra()
-
-                bloque {
-                    GrupoBT(titulo: "Mi cuenta", filas: filasMiCuenta(usuario: usuario, variantes: variantes))
-                }
-                bloque {
-                    GrupoBT(titulo: "Ayuda", filas: filasAyuda(correo: usuario?.email))
-                }
-                bloque {
-                    GrupoBT(titulo: "Legal", filas: [
-                        DatosFila(titulo: "Términos de uso", icono: "doc.text", accion: { legal = .terminos }),
-                        DatosFila(titulo: "Aviso de privacidad", icono: "hand.raised", accion: { legal = .privacidad }),
-                    ])
-                }
-                // «Eliminar mi cuenta» va aparte de Legal: es la única acción que no se deshace. Solo el comprador la ve como
-                // botón; al equipo se le dice que su administrador da de baja la cuenta (igual que en Android).
-                bloque {
-                    GrupoBT(filas: [
-                        BajaDeCuenta.fila(perfil: activo, alEliminar: { eliminandoCuenta = true }),
-                    ])
-                }
-
-                bloque {
-                    BotonBT(titulo: "Cerrar sesión", estilo: .secundario, icono: "rectangle.portrait.and.arrow.right", cargando: cerrandoSesion) {
-                        confirmandoSalida = true
-                    }
-                }
-                Text("Black Ticket · versión \(VersionApp.texto)")
-                    .font(Tipo.etiqueta)
-                    .foregroundStyle(piel.tintaSuave)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, Esp.m)
-                    .padding(.bottom, Esp.l)
+        GeometryReader { medida in
+            let dosColumnas: Bool = MedidasEquipo.perfilEnDosColumnas(
+                ancho: medida.size.width, letraGrande: Adaptable.esLetraGrande(tamanoLetra)
+            )
+            ScrollView {
+                contenido(dosColumnas: dosColumnas)
+                    .padding(.horizontal, Esp.margen)
+                    // En iPad el perfil es un formulario centrado, no una tabla de punta a punta (640 pt, o 1040 en dos columnas).
+                    .columnaCentrada(maximo: MedidasEquipo.columnaDePerfil(dosColumnas: dosColumnas, columnaUnica: columnaUnica))
             }
-            .padding(.horizontal, Esp.margen)
-            // En iPad el perfil es un formulario centrado, no una tabla de punta a punta (640 pt).
-            .columnaCentrada(maximo: MedidasEquipo.perfilMax)
+            .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
         .background(piel.fondo.ignoresSafeArea())
         .scrimBarraEstado()
-        .hojaConfirmacion(
+        // Un solo botón y una sola hoja de «Cerrar sesión» para todos los perfiles (`CerrarSesion.swift`).
+        .hojaCerrarSesion(
             $confirmandoSalida,
-            titulo: "¿Cerrar sesión?",
-            mensaje: TextosSalida.mensaje(
-                perfil: activo, aparato: TextosSalida.aparatoActual(), aviso: avisoCierre),
-            textoAccion: "Cerrar sesión",
-            peligro: true,
+            perfil: sesion.perfilActivo,
+            aviso: avisoCierre,
             alConfirmar: { cerrarSesion() }
         )
         .hojaEleccion(
@@ -189,6 +111,122 @@ struct PerfilEquipoView<Extra: View>: View {
         }
         .sheet(item: $legal) { pagina in
             VistaSafari(url: pagina.url).ignoresSafeArea()
+        }
+    }
+
+    // MARK: Disposición
+
+    private func contenido(dosColumnas: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if conTitulo {
+                TopBarBT(titulo: "Perfil", margen: 0)
+            } else {
+                Spacer().frame(height: Esp.m)
+            }
+            if dosColumnas {
+                HStack(alignment: .top, spacing: Esp.l) {
+                    VStack(alignment: .leading, spacing: 0) { columnaDeIdentidad }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    VStack(alignment: .leading, spacing: 0) { columnaDeCuenta }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    columnaDeIdentidad
+                    columnaDeCuenta
+                }
+            }
+            Text("Black Ticket · versión \(VersionApp.texto)")
+                .font(Tipo.etiqueta)
+                .foregroundStyle(piel.tintaSuave)
+                .frame(maxWidth: .infinity)
+                .padding(.top, Esp.m)
+                .padding(.bottom, Esp.l)
+        }
+    }
+
+    /// Quién es: avatar, nombre, correo, rol; sus cifras, «Cambiar de modo» y los grupos propios del perfil.
+    @ViewBuilder private var columnaDeIdentidad: some View {
+        let usuario = sesion.usuario
+        let activo = sesion.perfilActivo
+        let esComprador = activo == .comprador
+
+        // Encabezado, alineado a la izquierda.
+        Spacer().frame(height: Esp.m)
+        AvatarBT(iniciales: inicialesDe(nombre: usuario?.nombreCompleto, correo: usuario?.email), color: activo.color(oscuro: piel.oscura))
+        Spacer().frame(height: Esp.m)
+        Text(usuario?.nombreCompleto ?? "Tu cuenta")
+            .font(Tipo.grande).foregroundStyle(piel.tinta).lineLimit(2)
+        if let correo = usuario?.email {
+            Text(correo).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(1)
+        }
+        // El comprador no ve su rol ni la organización (eso es del equipo).
+        if !esComprador {
+            let linea = [nombreDeRol(usuario?.role), usuario?.organizationName ?? ""]
+                .filter { !$0.isEmpty }.joined(separator: " · ")
+            if !linea.isEmpty {
+                Text(linea).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
+                    .padding(.top, Esp.mini)
+            }
+        }
+
+        if !cifras.isEmpty {
+            bloque { cifrasDelPerfil }
+        }
+
+        if sesion.perfilesAlcanzables.count > 1 {
+            bloque {
+                GrupoBT(titulo: "Cambiar de modo", filas: sesion.perfilesAlcanzables.map { p in
+                    let esActivo = p == activo
+                    return DatosFila(
+                        titulo: p.etiqueta, icono: p.icono, subtitulo: p.descripcion, chevron: !esActivo,
+                        colorIcono: p.color(oscuro: piel.oscura), marcada: esActivo,
+                        accion: esActivo ? nil : {
+                            Haptica.toque(.medium)
+                            sesion.elegirPerfil(p)
+                        }
+                    )
+                })
+            }
+        }
+
+        ForEach(Array(gruposExtra.enumerated()), id: \.offset) { _, grupo in
+            bloque { GrupoBT(titulo: grupo.titulo, filas: grupo.filas) }
+        }
+    }
+
+    /// Lo que se ajusta: lo propio del perfil (`extra`), Mi cuenta, Ayuda, Legal, la baja de la cuenta y «Cerrar sesión».
+    @ViewBuilder private var columnaDeCuenta: some View {
+        let usuario = sesion.usuario
+        let activo = sesion.perfilActivo
+        let variantes = Pieles.tieneVariantes(activo)
+
+        extra()
+
+        bloque {
+            GrupoBT(titulo: "Mi cuenta", filas: filasMiCuenta(usuario: usuario, variantes: variantes))
+        }
+        bloque {
+            GrupoBT(titulo: "Ayuda", filas: filasAyuda(correo: usuario?.email))
+        }
+        bloque {
+            GrupoBT(titulo: "Legal", filas: [
+                DatosFila(titulo: "Términos de uso", icono: "doc.text", accion: { legal = .terminos }),
+                DatosFila(titulo: "Aviso de privacidad", icono: "hand.raised", accion: { legal = .privacidad }),
+            ])
+        }
+        // «Eliminar mi cuenta» va aparte de Legal: es la única acción que no se deshace. Solo el comprador la ve como
+        // botón; al equipo se le dice que quien administra su cuenta la da de baja (igual que en Android).
+        bloque {
+            GrupoBT(filas: [
+                BajaDeCuenta.fila(perfil: activo, alEliminar: { eliminandoCuenta = true }),
+            ])
+        }
+
+        bloque {
+            BotonCerrarSesion(cargando: cerrandoSesion) {
+                confirmandoSalida = true
+            }
         }
     }
 
@@ -306,11 +344,12 @@ extension PerfilEquipoView where Extra == EmptyView {
         cifras: [CifraPerfil] = [],
         gruposExtra: [GrupoPerfil] = [],
         conTitulo: Bool = true,
+        columnaUnica: CGFloat = MedidasEquipo.perfilMax,
         antesDeCerrarSesion: (() async -> Void)? = nil,
         avisoCierre: String? = nil
     ) {
         self.init(
-            escala: escala, cifras: cifras, gruposExtra: gruposExtra, conTitulo: conTitulo,
+            escala: escala, cifras: cifras, gruposExtra: gruposExtra, conTitulo: conTitulo, columnaUnica: columnaUnica,
             antesDeCerrarSesion: antesDeCerrarSesion, avisoCierre: avisoCierre, extra: { EmptyView() }
         )
     }
@@ -322,7 +361,7 @@ extension PerfilEquipoView where Extra == EmptyView {
 enum BajaDeCuenta {
     static let tituloComprador = "Eliminar mi cuenta"
     static let tituloEquipo = "Baja de esta cuenta"
-    static let textoEquipo = "La da de baja tu administrador. Pídesela a él."
+    static let textoEquipo = "La da de baja el administrador de tu cuenta. Pídesela a esa persona."
 
     /// Solo el comprador tiene el botón «Eliminar mi cuenta».
     static func puedeEliminarDesdeLaApp(_ perfil: Perfil) -> Bool {
