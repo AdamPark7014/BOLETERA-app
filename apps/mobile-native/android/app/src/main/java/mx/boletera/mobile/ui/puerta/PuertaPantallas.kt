@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Search
@@ -449,16 +450,26 @@ private fun ConteoEnVivo(v: PuertaEnVivo, dentroAhora: Int, estadoDeEnvio: Strin
     Column(
         Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        // El mismo estado de envío que el encabezado y el Perfil: «Sin señal · 3 por enviar» / «Todo enviado».
-        Texto(
-            chip?.texto ?: estadoDeEnvio,
-            color = if (chip == null) piel.tintaSuave else Color(0xFFFFB347),
-            peso = FontWeight.SemiBold,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        if (chip != null) {
-            Texto(estadoDeEnvio, color = piel.tintaSuave, modifier = Modifier.padding(bottom = 8.dp))
+        // El mismo estado de envío que el encabezado y el Perfil: «Sin señal · 3 por enviar» / «Todo enviado». Va en su propia
+        // pastilla con ícono, no suelto arriba como si fuera el título de la pantalla (PU-A4-09).
+        val colorEnvio = if (chip == null) piel.acento else Color(0xFFFFB347)
+        Row(
+            Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (chip == null) Icons.Outlined.CloudDone else Icons.Outlined.CloudOff,
+                contentDescription = null,
+                tint = colorEnvio,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Texto(chip?.texto ?: estadoDeEnvio, color = piel.tinta, peso = FontWeight.SemiBold, maxLineas = 3)
+                if (chip != null) Texto(estadoDeEnvio, color = piel.tintaSuave, maxLineas = 3)
+            }
         }
+        Spacer(Modifier.height(12.dp))
         Column(
             Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -486,9 +497,14 @@ private fun ConteoEnVivo(v: PuertaEnVivo, dentroAhora: Int, estadoDeEnvio: Strin
         Column(Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(16.dp)) {
             Texto("Entradas por minuto · últimos 10 min", color = piel.tintaSuave)
             Spacer(Modifier.height(10.dp))
-            BarrasPorMinuto(v.porMinuto, verde)
-            Spacer(Modifier.height(6.dp))
-            Texto("${miles(v.ultimosDiezMin)} entradas en 10 minutos", color = piel.tinta)
+            // Diez rayas idénticas sin datos parecían un error (PU-A4-09): sin entradas se dice con palabras, sin gráfica.
+            if (hayActividadPorMinuto(v.porMinuto, v.ultimosDiezMin)) {
+                BarrasPorMinuto(v.porMinuto, verde)
+                Spacer(Modifier.height(6.dp))
+                Texto("${miles(v.ultimosDiezMin)} entradas en 10 minutos", color = piel.tinta)
+            } else {
+                Texto("Todavía no hay entradas en los últimos 10 minutos.", color = piel.tinta)
+            }
         }
 
         if (v.porPuerta.isNotEmpty()) {
@@ -640,7 +656,7 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
                         items(grupos, key = { g -> g.boletos.first().id }) { g ->
                             if (g.boletos.size == 1) {
                                 val b = g.boletos.first()
-                                TarjetaDeBoleto(b, vm.modo) { vm.pedirAdmision(b) }
+                                TarjetaDeBoleto(b, vm.modo, onCambiarModo = vm::cambiarModo) { vm.pedirAdmision(b) }
                             } else {
                                 TarjetaDeGrupo(g, vm.modo) { vm.pedirAdmision(g.quePasan(vm.modo)) }
                             }
@@ -683,7 +699,7 @@ private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, onElegir: () ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(colorEstado, androidx.compose.foundation.shape.CircleShape))
                 Spacer(Modifier.width(10.dp))
-                Texto(listOfNotNull(b.tipo, b.lugar).joinToString(" · "), color = piel.tintaSuave, maxLineas = 2, modifier = Modifier.weight(1f))
+                Texto(b.descripcion, color = piel.tintaSuave, maxLineas = 3, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
                 Texto(b.estadoLegible, color = colorEstado, maxLineas = 1)
             }
@@ -708,7 +724,7 @@ private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, onElegir: () ->
 }
 
 @Composable
-private fun TarjetaDeBoleto(b: PuertaBoletoBuscado, modo: ModoPuerta, onElegir: () -> Unit) {
+private fun TarjetaDeBoleto(b: PuertaBoletoBuscado, modo: ModoPuerta, onCambiarModo: (ModoPuerta) -> Unit, onElegir: () -> Unit) {
     val piel = LocalPiel.current
     val rojoClaro = Color(0xFFFF8A80)
     val colorEstado = when (b.estado.uppercase()) {
@@ -732,7 +748,7 @@ private fun TarjetaDeBoleto(b: PuertaBoletoBuscado, modo: ModoPuerta, onElegir: 
             Pastilla(b.estadoLegible, colorEstado)
         }
         Spacer(Modifier.height(4.dp))
-        Texto(listOfNotNull(b.tipo, b.lugar).joinToString(" · "), color = piel.tintaSuave, maxLineas = 2)
+        Texto(b.descripcion, color = piel.tintaSuave, maxLineas = 3)
         Texto("Código ${codigoLegible(b.codigo)}", color = piel.tintaSuave, maxLineas = 1)
         if (!b.nota.isNullOrBlank()) Texto("Revisa: ${b.nota}", color = Color(0xFFFFB347), modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(12.dp))
@@ -744,12 +760,24 @@ private fun TarjetaDeBoleto(b: PuertaBoletoBuscado, modo: ModoPuerta, onElegir: 
                 tinta = Color.White,
             )
         } else {
-            // «Ya entró» o «Revendido»: no es un botón (no se puede tocar): una línea que dice por qué no pasa (PU-M5).
-            Texto(
-                b.motivoDeBloqueo(modo),
-                color = if (b.estado.uppercase() == "SOLD") piel.tintaSuave else rojoClaro,
-                peso = FontWeight.SemiBold,
-            )
+            // «Ya entró» una sola vez (PU-A4-07): la pastilla de arriba ya lo dice; aquí va lo que se puede hacer. Si con el otro
+            // modo sí pasa (ya entró y la puerta está en Entrada), el botón es «Cambiar a Salida» y cambia el modo.
+            val otroModo = CambioDeModoPuerta.sugerido(b, modo)
+            if (otroModo != null) {
+                BotonGrande(
+                    CambioDeModoPuerta.textoDelBoton(otroModo),
+                    { onCambiarModo(otroModo) },
+                    fondo = fondoDelModo(otroModo),
+                    tinta = Color.White,
+                )
+            } else if (b.motivoDeBloqueo(modo) != b.estadoLegible) {
+                // «Revendido: no pasa» y «Todavía no entra» no repiten la pastilla; «Ya entró» sí lo haría y se calla.
+                Texto(
+                    b.motivoDeBloqueo(modo),
+                    color = if (b.estado.uppercase() == "SOLD") piel.tintaSuave else rojoClaro,
+                    peso = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }
@@ -772,6 +800,10 @@ private fun HojaDeAdmision(vm: PuertaViewModel, boletos: List<PuertaBoletoBuscad
         onCerrar = vm::cancelarAdmision,
         // El botón y Cancelar van fijos al pie: con el teclado, letra grande o acostado siguen a la vista.
         pie = {
+            // El motivo va pegado al botón apagado (PU-A4-08): antes la casilla estaba arriba y el botón no decía qué faltaba.
+            ReglasAdmision.motivoApagado(nombre, vioIdentificacion, vm.admitiendo, salida = !entrada)?.let {
+                Texto(it, color = Color(0xFFFFB347), peso = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
+            }
             BotonGrande(
                 if (boletos.size > 1) "$verbo a los ${boletos.size}" else verbo,
                 onClick = { vm.admitir(nombre) },
@@ -795,10 +827,10 @@ private fun HojaDeAdmision(vm: PuertaViewModel, boletos: List<PuertaBoletoBuscad
         if (boletos.size > 1) {
             Texto("${boletos.size} boletos, una sola confirmación:", color = piel.tintaSuave, modifier = Modifier.padding(top = 2.dp))
             boletos.forEach { x ->
-                Texto("· " + listOfNotNull(x.tipo, x.lugar).joinToString(" · "), color = piel.tintaSuave, maxLineas = 2)
+                Texto("· " + x.descripcion, color = piel.tintaSuave, maxLineas = 3)
             }
         } else {
-            Texto(listOfNotNull(b.tipo, b.lugar).joinToString(" · "), color = piel.tintaSuave)
+            Texto(b.descripcion, color = piel.tintaSuave)
         }
         boletos.mapNotNull { it.nota?.takeIf { n -> n.isNotBlank() } }.distinct().forEach { n ->
             Texto("Revisa: $n", color = Color(0xFFFFB347), modifier = Modifier.padding(top = 6.dp))

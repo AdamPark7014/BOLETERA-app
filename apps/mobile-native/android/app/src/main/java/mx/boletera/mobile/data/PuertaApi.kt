@@ -284,6 +284,9 @@ data class PuertaBoletoBuscado(
     /** El API compara este nombre (sin mayúsculas) con lo que escribe quien está en la puerta. */
     val nombreParaConfirmar: String get() = titular.orEmpty()
 
+    /** Tipo, sección, fila y asiento sin repetir el tipo y sin partir «Asiento 2» (PU-A4-07). */
+    val descripcion: String get() = descripcionDeBoleto(tipo, seccion, fila, asiento)
+
     val lugar: String
         get() {
             val partes = listOfNotNull(

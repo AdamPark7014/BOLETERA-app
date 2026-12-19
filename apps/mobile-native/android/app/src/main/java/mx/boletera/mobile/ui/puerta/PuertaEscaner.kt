@@ -191,7 +191,8 @@ internal fun EscanerScreen(
                 alineacion = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    // Aire bajo el aviso: acostado quedaba a ~12 px de la barra de gestos (PU-A4-15).
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)
                     // Con fondo oscuro: sobre una cámara clara el texto blanco no se perdía.
                     .background(Color(0x99000000), RoundedCornerShape(12.dp))
                     .then(

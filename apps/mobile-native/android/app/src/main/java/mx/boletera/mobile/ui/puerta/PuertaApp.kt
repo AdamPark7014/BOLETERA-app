@@ -240,9 +240,10 @@ private fun cifrasDeLaPuerta(vm: PuertaViewModel, enLinea: Boolean): List<Pair<S
     // De ESTE teléfono: «Han entrado» de En vivo es el total del evento entre todas las puertas. «Dentro ahora» es el
     // mismo número que el encabezado y En vivo (un solo origen: `vm.dentro`), y los avisos van aparte de los rechazos.
     vm.dentro?.let { add("Dentro ahora" to miles(it)) }
-    add("Escaneos" to miles(vm.escaneos))
-    add("Entradas (este teléfono)" to miles(vm.entradas))
-    add("Salidas (este teléfono)" to miles(vm.salidas))
+    // Palabras de la puerta, sin jerga (PU-A4-13): «Escaneos» contaba también las admisiones a mano.
+    add("Boletos revisados" to miles(vm.escaneos))
+    add("Entradas en este teléfono" to miles(vm.entradas))
+    add("Salidas en este teléfono" to miles(vm.salidas))
     add("Rechazos" to miles(vm.rechazos))
     if (vm.avisos > 0) add("Avisos (no se marcó)" to miles(vm.avisos))
     // Mismo estado que dice el encabezado y En vivo: un solo origen (`estadoDeSincronizacion`).
@@ -316,7 +317,8 @@ private fun BarraSuperior(
         )
         if (chip != null) {
             Spacer(Modifier.width(8.dp))
-            Pastilla(chip.texto, colorDeTono(chip.tono), conPunto = true)
+            // Dos renglones y un ancho tope: «Sin señal · sin lista descargada» ya no se corta con «…» (PU-A4-11).
+            Pastilla(chip.texto, colorDeTono(chip.tono), Modifier.widthIn(max = 220.dp), conPunto = true, maxLineas = 2)
         }
         if (!atras) {
             Spacer(Modifier.width(12.dp))
@@ -370,14 +372,14 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
                 funcion?.titulo ?: "Elige una función",
                 peso = FontWeight.Bold,
                 tamano = 17.sp,
-                maxLineas = ReglasFuncion.lineasDeNombre(escala),
+                maxLineas = ReglasFuncion.lineasDeNombreEnPildora(escala, acostado),
                 color = Color.White,
             )
             val detalle = listOfNotNull(
                 fechaCorta(funcion?.inicio).takeIf { it.isNotBlank() },
                 funcion?.recinto,
             ).joinToString(" · ")
-            if (detalle.isNotBlank() && ReglasFuncion.conDetalle(escala) && !acostado) Texto(detalle, color = Color(0xFFD9DEE5), maxLineas = 1)
+            if (detalle.isNotBlank() && ReglasFuncion.conDetalle(escala) && !acostado) Texto(detalle, color = Color(0xFFD9DEE5), maxLineas = ReglasFuncion.LINEAS_DE_DETALLE)
         }
         Spacer(Modifier.width(6.dp))
         Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))

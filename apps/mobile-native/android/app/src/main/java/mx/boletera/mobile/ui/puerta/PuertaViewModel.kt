@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.taquilla.Retroalimentacion
 import mx.boletera.mobile.ui.taquilla.Tono
@@ -310,6 +311,8 @@ class PuertaViewModel(
 
     /** Solo en la versión de pruebas: «demo:pase», «demo:rechazo» y «demo:aviso» enseñan cada veredicto sin cámara. */
     fun leidoDeDemostracion(texto: String): Boolean {
+        // Doble candado (PU-A4-06): aunque alguien llegara a llamarla en la tienda, no enseña veredictos inventados.
+        if (!BuildConfig.DEBUG) return false
         val t = texto.trim().lowercase()
         if (!t.startsWith("demo:")) return false
         val r: ResultadoPuerta = when (t.removePrefix("demo:")) {

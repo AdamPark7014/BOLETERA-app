@@ -92,11 +92,14 @@ internal fun Texto(
     maxLineas: Int = Int.MAX_VALUE,
     fuente: androidx.compose.ui.text.font.FontFamily = Fuentes.Texto,
 ) {
+    val tam = if (tamano.value < 16f) 16.sp else tamano
     Text(
         texto,
         modifier = modifier,
         color = color,
-        fontSize = if (tamano.value < 16f) 16.sp else tamano,
+        fontSize = tam,
+        // Los títulos de dos renglones («¿QUÉ FUNCIÓN ESCANEAS?») se pisaban: interlineado propio desde 22 sp (PU-A4-10).
+        lineHeight = interlineadoDeTitulo(tam),
         fontWeight = peso,
         fontFamily = fuente,
         textAlign = alineacion,
@@ -104,6 +107,10 @@ internal fun Texto(
         overflow = if (maxLineas == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
     )
 }
+
+/** Interlineado de las letras grandes: 1.2 veces su tamaño desde 22 sp; el cuerpo usa el de la fuente. */
+internal fun interlineadoDeTitulo(tamano: TextUnit): TextUnit =
+    if (tamano.isSp && tamano.value >= 22f) (tamano.value * 1.2f).sp else TextUnit.Unspecified
 
 /**
  * Botón de acción: ≥ 64 dp de alto, esquinas redondas, letra grande.
@@ -305,7 +312,7 @@ internal fun TecladoNumerico(
 
 /** Etiqueta pequeña con color (En línea, Entregada, Agotado…). */
 @Composable
-internal fun Pastilla(texto: String, color: Color, modifier: Modifier = Modifier, conPunto: Boolean = false) {
+internal fun Pastilla(texto: String, color: Color, modifier: Modifier = Modifier, conPunto: Boolean = false, maxLineas: Int = 1) {
     Row(
         modifier
             .background(color.copy(alpha = 0.16f), RoundedCornerShape(50))
@@ -322,7 +329,7 @@ internal fun Pastilla(texto: String, color: Color, modifier: Modifier = Modifier
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
             fontFamily = Fuentes.Texto,
-            maxLines = 1,
+            maxLines = maxLineas,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -466,11 +473,32 @@ internal fun FilaMonto(
     color: Color = LocalPiel.current.tinta,
     grande: Boolean = false,
 ) {
+    // Un valor en palabras («Función de Hoy · Demo de Puerta», «Sin señal · 3 por enviar») en la fuente condensada gruesa
+    // chocaba con la etiqueta y partía palabras (PU-A4-03/12): se apila, etiqueta arriba y valor abajo en letra normal.
+    if (filaMontoApilada(monto, LocalDensity.current.fontScale)) {
+        Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Texto(etiqueta, color = LocalPiel.current.tintaSuave, tamano = if (grande) 18.sp else 16.sp, maxLineas = 2)
+            Texto(monto, color = color, tamano = if (grande) 22.sp else 18.sp, peso = FontWeight.SemiBold, maxLineas = 4)
+        }
+        return
+    }
     Row(modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Texto(etiqueta, modifier = Modifier.weight(1f), color = LocalPiel.current.tintaSuave, tamano = if (grande) 18.sp else 16.sp, maxLineas = 2)
         Spacer(Modifier.width(8.dp))
         Monto(monto, color = color, tamano = if (grande) 30.sp else 22.sp)
     }
+}
+
+/**
+ * ¿Este valor va debajo de su etiqueta? Los montos y conteos («$1,234.50», «12») se quedan a la derecha; un valor largo o en
+ * palabras sube a su propio renglón. Función pura: se prueba en la JVM.
+ */
+internal fun filaMontoApilada(valor: String, fontScale: Float): Boolean {
+    val v = valor.trim()
+    if (v.length > 14) return true
+    val primero = v.firstOrNull() ?: return false
+    val esNumero = primero.isDigit() || primero in "$-+−<>~"
+    return !esNumero && (v.length > 8 || fontScale >= 1.3f)
 }
 
 /** ¿Hay red ahora? Se actualiza sola cuando la señal sube o baja. */

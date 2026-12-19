@@ -259,7 +259,79 @@ object ReglasVeredicto {
  * Pestañas y píldora de función con letra grande (G15): a partir de 1.3 el nombre de la función va en dos líneas y se
  * quitan la fecha y la sede, que mandan el nombre fuera de la pantalla.
  */
+/** ¿Hay algo que graficar en «entradas por minuto»? Con todo en cero la gráfica son diez rayas iguales. */
+fun hayActividadPorMinuto(porMinuto: List<Int>, ultimosDiezMin: Int): Boolean = ultimosDiezMin > 0 || porMinuto.any { it > 0 }
+
 object ReglasFuncion {
     fun lineasDeNombre(fontScale: Float): Int = if (fontScale >= 1.3f) 2 else 1
     fun conDetalle(fontScale: Float): Boolean = fontScale < 1.3f
+
+    /**
+     * Renglones del nombre en la píldora de la cámara (PU-A4-04): de pie caben dos (el nombre completo se lee y el detalle
+     * conserva fecha y sede); acostado la píldora es de una línea para no comerse el visor.
+     */
+    fun lineasDeNombreEnPildora(fontScale: Float, acostado: Boolean): Int =
+        if (acostado) 1 else maxOf(2, lineasDeNombre(fontScale))
+
+    /** El detalle («vie 18 dic · 9:00 p. m. · Arena») lleva dos renglones para no perder la sede. */
+    const val LINEAS_DE_DETALLE = 2
+}
+
+// ───────────────────────── Admisión manual y lista de boletos (capataz r4: PU-A4-07, PU-A4-08) ─────────────────────────
+
+/**
+ * «Dejar pasar a los 2» apagado no decía por qué (PU-A4-08): la casilla estaba arriba y el motivo no estaba junto al botón.
+ * Ahora, mientras falte algo, una frase junto al botón dice qué. `null` si ya se puede confirmar o si está enviando.
+ */
+object ReglasAdmision {
+    const val MARCA_IDENTIFICACION = "Marca «Vi su identificación» para poder dejar pasar."
+    const val ESCRIBE_NOMBRE = "Escribe el nombre del titular para poder dejar pasar."
+    const val NOMBRE_E_IDENTIFICACION = "Escribe el nombre del titular y marca «Vi su identificación» para poder dejar pasar."
+
+    fun motivoApagado(nombre: String, identificacionVista: Boolean, enviando: Boolean, salida: Boolean = false): String? {
+        if (enviando) return null
+        val sinNombre = nombre.isBlank()
+        val texto = when {
+            sinNombre && !identificacionVista -> NOMBRE_E_IDENTIFICACION
+            sinNombre -> ESCRIBE_NOMBRE
+            !identificacionVista -> MARCA_IDENTIFICACION
+            else -> return null
+        }
+        return if (salida) texto.replace("dejar pasar", "registrar la salida") else texto
+    }
+}
+
+/**
+ * Un boleto que «ya entró» visto con la puerta en Entrada no puede pasar, pero con la puerta en Salida sí: en vez de una línea muerta
+ * se ofrece «Cambiar a Salida» (y a la inversa). `null` si ya puede pasar en el modo actual o si de ningún modo puede (revendido,
+ * no válido). Mismo comportamiento que iOS (PuertaCambioDeModo).
+ */
+object CambioDeModoPuerta {
+    fun sugerido(boleto: PuertaBoletoBuscado, actual: ModoPuerta): ModoPuerta? {
+        if (boleto.puedePasar(actual)) return null
+        val otro = if (actual == ModoPuerta.ENTRADA) ModoPuerta.SALIDA else ModoPuerta.ENTRADA
+        return if (boleto.puedePasar(otro)) otro else null
+    }
+
+    fun textoDelBoton(modo: ModoPuerta): String = "Cambiar a ${modo.etiqueta}"
+}
+
+/**
+ * La descripción de un boleto en la lista de búsqueda: «General · Sección General · Fila GA · Asiento 4» repetía el tipo como
+ * sección y partía «Asiento / 2» en dos renglones (PU-A4-07). Ahora no repite lo que ya dice el tipo y mantiene cada pareja
+ * («Asiento 2») junta con un espacio que no se parte.
+ */
+fun descripcionDeBoleto(tipo: String?, seccion: String?, fila: String?, asiento: String?): String {
+    val junto = '\u00A0'
+    fun limpio(s: String?) = s?.trim()?.takeIf { it.isNotEmpty() }
+    fun llave(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+    val tipoLimpio = limpio(tipo)
+    val sec = limpio(seccion)?.takeIf { tipoLimpio == null || llave(it) != llave(tipoLimpio) }
+    val partes = listOfNotNull(
+        tipoLimpio,
+        sec?.let { "Sección$junto$it" },
+        limpio(fila)?.let { "Fila$junto$it" },
+        limpio(asiento)?.let { "Asiento$junto$it" },
+    )
+    return if (partes.isEmpty()) "Entrada general" else partes.joinToString(" · ")
 }

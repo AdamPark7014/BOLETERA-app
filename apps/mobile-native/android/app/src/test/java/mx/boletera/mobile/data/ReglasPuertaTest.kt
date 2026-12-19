@@ -325,3 +325,75 @@ class ReglasPuertaTest {
         assertTrue(p.completa.startsWith(p.palabra))
     }
 }
+
+/** Capataz r4, ronda 5 de Android: puerta. */
+class PuertaRonda5Test {
+    private fun boleto(estado: String, tipo: String? = "General", seccion: String? = "General", fila: String? = "GA", asiento: String? = "4") =
+        PuertaBoletoBuscado("t1", "ABC123", "Ana", "ana@x.mx", seccion, fila, asiento, estado, tipo, null)
+
+    @org.junit.Test fun laDescripcionNoRepiteElTipoComoSeccion() {
+        val d = descripcionDeBoleto("General", "General", "GA", "4")
+        org.junit.Assert.assertEquals("General · Fila\u00A0GA · Asiento\u00A04", d)
+        org.junit.Assert.assertEquals("Preferente · Sección\u00A0Norte · Fila\u00A03", descripcionDeBoleto("Preferente", "Norte", "3", null))
+        org.junit.Assert.assertEquals("Entrada general", descripcionDeBoleto(null, null, null, " "))
+    }
+
+    @org.junit.Test fun siLaSeccionSoloDifiereEnAcentosNoSeRepite() {
+        org.junit.Assert.assertEquals("Sección\u00A0Ñandú · Fila\u00A01".replace("Sección\u00A0Ñandú · ", "Cancha · Sección\u00A0Ñandú · "),
+            descripcionDeBoleto("Cancha", "Ñandú", "1", null))
+        org.junit.Assert.assertEquals("Séptimo · Fila\u00A01", descripcionDeBoleto("Séptimo", "septimo", "1", null))
+    }
+
+    @org.junit.Test fun elBotonApagadoDiceQueFalta() {
+        org.junit.Assert.assertEquals(ReglasAdmision.NOMBRE_E_IDENTIFICACION, ReglasAdmision.motivoApagado("", false, false))
+        org.junit.Assert.assertEquals(ReglasAdmision.ESCRIBE_NOMBRE, ReglasAdmision.motivoApagado("  ", true, false))
+        org.junit.Assert.assertEquals(ReglasAdmision.MARCA_IDENTIFICACION, ReglasAdmision.motivoApagado("Ana", false, false))
+        org.junit.Assert.assertNull(ReglasAdmision.motivoApagado("Ana", true, false))
+        // Mientras envía no se regaña.
+        org.junit.Assert.assertNull(ReglasAdmision.motivoApagado("", false, true))
+        // En salida la frase habla de la salida.
+        org.junit.Assert.assertTrue(ReglasAdmision.motivoApagado("Ana", false, false, salida = true)!!.contains("registrar la salida"))
+    }
+
+    @org.junit.Test fun yaEntroConLaPuertaEnEntradaOfreceCambiarASalida() {
+        val usado = boleto("USED")
+        org.junit.Assert.assertEquals(ModoPuerta.SALIDA, CambioDeModoPuerta.sugerido(usado, ModoPuerta.ENTRADA))
+        org.junit.Assert.assertNull(CambioDeModoPuerta.sugerido(usado, ModoPuerta.SALIDA))
+        org.junit.Assert.assertEquals(ModoPuerta.ENTRADA, CambioDeModoPuerta.sugerido(boleto("SOLD"), ModoPuerta.SALIDA))
+        org.junit.Assert.assertEquals("Cambiar a Salida", CambioDeModoPuerta.textoDelBoton(ModoPuerta.SALIDA))
+        // Un revendido no pasa por ningún lado: no hay botón que ofrecer.
+        org.junit.Assert.assertNull(CambioDeModoPuerta.sugerido(boleto("RESOLD"), ModoPuerta.ENTRADA))
+        org.junit.Assert.assertNull(CambioDeModoPuerta.sugerido(boleto("CANCELLED"), ModoPuerta.SALIDA))
+    }
+
+    @org.junit.Test fun laPildoraDeFuncionDeCamaraLleva2RenglonesDePie() {
+        org.junit.Assert.assertEquals(2, ReglasFuncion.lineasDeNombreEnPildora(1.0f, acostado = false))
+        org.junit.Assert.assertEquals(2, ReglasFuncion.lineasDeNombreEnPildora(2.0f, acostado = false))
+        org.junit.Assert.assertEquals(1, ReglasFuncion.lineasDeNombreEnPildora(1.0f, acostado = true))
+    }
+}
+
+/** PU-A4-06: el andamio de pruebas del escáner no puede llegar al usuario de la tienda. */
+class CampoDeDemostracionSoloDebugTest {
+    private val fuente = java.io.File("src/main/java/mx/boletera/mobile/ui/puerta/PuertaEscaner.kt")
+
+    @org.junit.Test fun elCampoSoloSeMuestraEnDebug() {
+        val texto = fuente.readText()
+        // Toda llamada a CampoDeDemostracion va tras BuildConfig.DEBUG (en release R8 la quita: isMinifyEnabled = true).
+        val llamadas = Regex("^.*CampoDeDemostracion\\(vm\\).*$", RegexOption.MULTILINE).findAll(texto).map { it.value }.toList()
+        org.junit.Assert.assertTrue("debe haber una llamada", llamadas.isNotEmpty())
+        llamadas.forEach { org.junit.Assert.assertTrue(it, it.contains("BuildConfig.DEBUG")) }
+        // Y la pulsación larga que lo muestra también.
+        val largo = texto.indexOf("detectTapGestures(onLongPress")
+        org.junit.Assert.assertTrue(largo > 0)
+        org.junit.Assert.assertTrue(texto.substring(maxOf(0, largo - 160), largo).contains("BuildConfig.DEBUG"))
+    }
+
+    @org.junit.Test fun elEnsayoDeDemoSoloPasaConDebug() {
+        // El ViewModel tampoco interpreta «demo:» fuera de debug.
+        val vm = java.io.File("src/main/java/mx/boletera/mobile/ui/puerta/PuertaViewModel.kt").readText()
+        val i = vm.indexOf("fun leidoDeDemostracion")
+        org.junit.Assert.assertTrue(i > 0)
+        org.junit.Assert.assertTrue(vm.substring(i, minOf(vm.length, i + 400)).contains("BuildConfig.DEBUG"))
+    }
+}
