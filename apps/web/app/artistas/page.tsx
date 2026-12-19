@@ -96,6 +96,7 @@ export default async function ArtistsPage() {
                       {a.nextDate ? ` · próxima ${shortWhen(a.nextDate)}` : ''}
                       {a.cities.length ? ` · ${a.cities.join(', ')}` : ''}
                     </span>
+                    {a.upcomingCount > 0 ? <em className={hub.tileCta}>Ver boletos</em> : null}
                   </div>
                 </Link>
               </li>

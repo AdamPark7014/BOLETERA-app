@@ -188,10 +188,10 @@ main:focus-visible {
   --gold-fill: var(--bt-pro-gold-fill);
 }
 
-/* Monitores 2K y ultrawide (capataz 19-12): toda la tienda se ve 25 % más grande en vez de quedarse como una
-   columna chica en medio de la pantalla; el ancho máximo sigue centrado. */
+/* Monitores 2K y ultrawide (capataz 19-12): la columna de la tienda crece a 1640 px, centrada (los líderes usan
+   1229–1525 px en 2K), y la portada grande no se sale de esa columna. */
 @media (min-width: 2200px) {
-  html {
-    zoom: 1.25;
+  :root {
+    --bt-container: 1752px;
   }
 }

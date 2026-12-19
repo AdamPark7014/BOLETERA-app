@@ -776,3 +776,10 @@
     max-width: none;
   }
 }
+
+/* Monitores 2K: la portada se alinea con la columna (1640 px) en vez de estirarse casi de orilla a orilla. */
+@media (min-width: 2200px) {
+  .hero {
+    max-width: 1640px;
+  }
+}

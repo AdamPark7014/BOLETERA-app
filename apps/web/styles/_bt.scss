@@ -14,7 +14,7 @@ $bt-phone: 720px;
 
 @mixin container {
   width: 100%;
-  max-width: $bt-max + 2 * $bt-gutter;
+  max-width: var(--bt-container, #{$bt-max + 2 * $bt-gutter});
   margin-inline: auto;
   padding-inline: $bt-gutter;
 

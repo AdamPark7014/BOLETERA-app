@@ -360,3 +360,12 @@
   @include bt.headline(34px);
   line-height: 1;
 }
+
+// La ficha del artista dice qué pasa al tocarla: llevar a sus boletos.
+.tileCta {
+  margin-top: 4px;
+  color: var(--gold);
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 600;
+}
