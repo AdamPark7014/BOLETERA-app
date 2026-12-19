@@ -1704,9 +1704,7 @@ final class CapturasUITests: XCTestCase {
             let fila = app.buttons.matching(NSPredicate(format: "label CONTAINS[cd] %@", caso.texto)).firstMatch
             // La lista es perezosa: con el teléfono acostado la fila aún no existe hasta desplazarse. Se baja (y, si hace
             // falta, se sube) hasta que exista y se pueda tocar, también con el gesto del centro.
-            if !(fila.exists && fila.tocable) {
-                traerFilaDeResultados(fila)
-            }
+            traerFilaDeResultados(fila)
             guard fila.exists else {
                 omitir("\(caso.captura): no apareció el boleto de «\(caso.texto)»")
                 volcar("sin-fila-\(caso.captura)")
@@ -1747,9 +1745,36 @@ final class CapturasUITests: XCTestCase {
         }
     }
 
+    /// La lista de resultados: la hoja de desplazamiento MÁS CHICA que contiene filas de boletos (la página entera también
+    /// es una y no sirve: sus filas se meten bajo el encabezado fijo).
+    private func listaDeResultados() -> XCUIElement? {
+        let candidatas = app.scrollViews.containing(
+            NSPredicate(format: "label CONTAINS[cd] %@", "Pruebas, CI-")).allElementsBoundByIndex
+        return candidatas
+            .filter { $0.exists && !$0.frame.isEmpty }
+            .min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+    }
+
     /// Desplaza la lista de resultados de la puerta hasta que `fila` exista y se pueda tocar: primero hacia abajo con el
     /// gesto del borde y con el del centro, y si no aparece, de regreso hacia arriba.
     private func traerFilaDeResultados(_ fila: XCUIElement) {
+        // Primero con la propia lista: el encabezado (campo de búsqueda, Entrada/Salida) queda fijo y las filas se deslizan
+        // POR DEBAJO; una fila medio escondida tras él «existe» y parece tocable, pero el toque cae en el encabezado
+        // (iPhone vertical: «Mauricio» y «Sofía» no abrían su hoja). Se desliza la lista hasta que la fila quede entera
+        // dentro de ella. Con el teléfono acostado la lista mide apenas ~130 pt y las filas de abajo ni existen (perezosa).
+        if let lista = listaDeResultados() {
+            for _ in 0..<14 {
+                if fila.exists, fila.frame.height > 0 {
+                    let marco = fila.frame
+                    let zona = lista.frame.insetBy(dx: -1, dy: -1)
+                    if zona.contains(marco) { return }
+                    if marco.midY < lista.frame.midY { lista.swipeDown() } else { lista.swipeUp() }
+                } else {
+                    lista.swipeUp()
+                }
+                pausa(0.7)
+            }
+        }
         for intento in 0..<8 {
             if fila.exists && fila.tocable { return }
             if intento % 2 == 0 {
