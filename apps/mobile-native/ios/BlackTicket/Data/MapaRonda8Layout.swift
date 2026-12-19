@@ -15,7 +15,9 @@ struct DisposicionMapa: Equatable {
     enum Modo: Equatable {
         /// Teléfono vertical con letra normal: el mapa va arriba, dentro del scroll de la ficha, con su leyenda y su tarjeta.
         case columna
-        /// Teléfono vertical con letra grande: el plano queda FIJO arriba (la mitad del alto) y todo lo demás se desplaza abajo.
+        /// Teléfono vertical con letra grande (sin ser letra de accesibilidad) y espacio de sobra: el plano queda FIJO arriba (38 %
+        /// del alto) y todo lo demás se desplaza abajo. Solo si bajo el plano y la barra queda el 40 % del alto o más (`fijaElPlano`);
+        /// si no, el mapa entra en el scroll de la ficha como en `.columna`, con el mismo alto de plano.
         case columnaLetraGrande
         /// iPad (vertical y horizontal): el mapa a la izquierda a todo el alto; la tarjeta de la zona fija arriba de la lista.
         case panelesTableta
@@ -59,10 +61,49 @@ struct DisposicionMapa: Equatable {
         return min(tope, max(presupuesto, 300))
     }
 
-    /// Alto del plano con letra grande: LA MITAD del contenedor (entre 260 y 520 pt), fijo aunque la barra y la tarjeta crezcan
-    /// (MAPA-R6-01: con letra grande el mapa quedaba en 14 % y la zona elegida no se veía).
+    /// Qué parte del alto del contenedor se lleva el plano con letra grande, fijo o dentro del scroll (38 %).
+    static let fraccionDelPlanoConLetraGrande: Double = 0.38
+
+    /// Alto del plano con letra grande: el 38 % del contenedor (entre 240 y 520 pt). MAPA-R6-01: con letra grande el mapa quedaba en
+    /// 14 % y la zona elegida no se veía. En la captura de CI de la ronda 7 (AX5, iPhone 16 Pro) un plano FIJO del 55 % con la barra
+    /// de compra en 22 % dejaba una rendija de 25 % para leer «Tus asientos» y «Avísame si se libera»: por eso el plano es más
+    /// moderado y, con poco espacio libre, ni siquiera se fija (`fijaElPlano`).
     static func altoPlanoLetraGrande(altoContenedor: Double) -> Double {
-        min(max(altoContenedor * 0.5, 260), 520)
+        min(max(altoContenedor * fraccionDelPlanoConLetraGrande, 240), 520)
+    }
+
+    /// Lo que se come la barra de compra con letra grande (pt): crece con la letra. De 96 con letra normal a ~187 con AX5 (el 22 %
+    /// de un iPhone 16 Pro en la captura de CI): +45 % del alto base por cada punto de escala sobre 1.
+    static func alturaDeBarraConLetra(escalaLetra: Double) -> Double {
+        let e: Double = min(max(escalaLetra, 1), 3.2)
+        return alturaDeBarra * (1 + 0.45 * (e - 1))
+    }
+
+    /// Desde esta escala la letra es de accesibilidad (`DynamicTypeSize.isAccessibilitySize`): AX1 vale 1.65 y xxxLarge 1.35 en
+    /// `Adaptable.escalaDeLetra`. Con letra de accesibilidad el plano nunca se fija.
+    static let escalaDeAccesibilidad: Double = 1.6
+
+    static func esLetraDeAccesibilidad(_ escalaLetra: Double) -> Bool {
+        escalaLetra >= escalaDeAccesibilidad
+    }
+
+    /// Margen vertical que lleva el plano fijo (8 pt arriba y 8 abajo).
+    static let margenDelPlanoFijo: Double = 16
+
+    /// Lo que debe quedar libre para leer el contenido que se desplaza (tarjeta, «Tus asientos», lista): el 40 % del alto.
+    static let fraccionMinimaLibre: Double = 0.40
+
+    /// Lo que queda libre para el contenido que se desplaza si el plano se fija: el alto, menos el plano, su margen y la barra.
+    static func espacioLibreConPlanoFijo(altoContenedor: Double, escalaLetra: Double) -> Double {
+        altoContenedor - altoPlanoLetraGrande(altoContenedor: altoContenedor) - margenDelPlanoFijo
+            - alturaDeBarraConLetra(escalaLetra: escalaLetra)
+    }
+
+    /// ¿Se fija el plano arriba con letra grande? Solo sin letra de accesibilidad y con el 40 % del alto libre debajo.
+    static func fijaElPlano(altoContenedor: Double, escalaLetra: Double) -> Bool {
+        guard altoContenedor > 0, !esLetraDeAccesibilidad(escalaLetra) else { return false }
+        let libre: Double = espacioLibreConPlanoFijo(altoContenedor: altoContenedor, escalaLetra: escalaLetra)
+        return libre >= fraccionMinimaLibre * altoContenedor
     }
 
     /// Qué parte del alto de su panel se lleva el plano en dos paneles: todo el alto en el teléfono acostado; en iPad lo que
@@ -102,9 +143,18 @@ struct DisposicionMapa: Equatable {
             )
         }
         if escalaLetra >= Double(Adaptable.letraGrande) {
+            let altoLetraGrande: Double = altoPlanoLetraGrande(altoContenedor: alto)
+            if fijaElPlano(altoContenedor: alto, escalaLetra: escalaLetra) {
+                return DisposicionMapa(
+                    modo: .columnaLetraGrande, altoPlano: altoLetraGrande, controlesEnColumna: true,
+                    tarjetaDentro: false, leyendaDentro: false, leyendaPlegada: true
+                )
+            }
+            // Poco espacio libre o letra de accesibilidad: el mapa (moderado) entra en el scroll con todo lo demás, sus controles
+            // en una fila debajo, y la tarjeta y la leyenda completas bajo ellos; la barra de compra se queda abajo.
             return DisposicionMapa(
-                modo: .columnaLetraGrande, altoPlano: altoPlanoLetraGrande(altoContenedor: alto), controlesEnColumna: true,
-                tarjetaDentro: false, leyendaDentro: false, leyendaPlegada: true
+                modo: .columna, altoPlano: altoLetraGrande, controlesEnColumna: false,
+                tarjetaDentro: true, leyendaDentro: true, leyendaPlegada: false
             )
         }
         return DisposicionMapa(

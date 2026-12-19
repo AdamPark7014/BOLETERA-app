@@ -262,9 +262,11 @@ struct EventoContenido: View {
 
     // MARK: Una columna con letra grande
 
-    /// Letra grande en el teléfono: el plano queda FIJO arriba, a la mitad del alto, con sus controles en una columna a un lado,
-    /// y la tarjeta de la zona, la leyenda, la lista y los datos se desplazan debajo. Antes todo iba en un solo scroll: con letra
-    /// grande la tarjeta, la leyenda y la barra de compra se comían la pantalla y el mapa quedaba en una tira (MAPA-R6-01).
+    /// Letra grande (sin ser de accesibilidad) en el teléfono y con el 40 % del alto libre debajo del plano y la barra
+    /// (`DisposicionMapa.fijaElPlano`): el plano queda FIJO arriba, al 38 % del alto, con sus controles en una columna a un lado,
+    /// y la tarjeta de la zona, la leyenda, la lista y los datos se desplazan debajo. Con letra de accesibilidad o con menos espacio
+    /// libre el mapa NO se fija: entra en el scroll de `unaColumna` (misma altura de plano) para que la tarjeta, «Tus asientos»
+    /// y la leyenda se lean enteros al desplazar (captura de CI de la ronda 7: AX5, mapa fijo al 55 % y rendija de 25 %).
     private var columnaLetraGrande: some View {
         ScrollViewReader { (lector: ScrollViewProxy) in
             VStack(spacing: 0) {

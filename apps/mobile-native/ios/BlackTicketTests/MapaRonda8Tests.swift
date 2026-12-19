@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import BlackTicket
 
@@ -359,18 +360,99 @@ final class MapaR8DisposicionTests: XCTestCase {
         XCTAssertEqual(DisposicionMapa.altoPlanoColumna(altoContenedor: 1000), 520, accuracy: 0.001)
     }
 
-    func testConLetraGrandeElPlanoQuedaFijoYOcupaLaMitadDelAlto() {
-        for escala in [letraGrande, 1.65, letraMasGrande] {
-            for alto in [600.0, 715.0, 852.0, 932.0] {
+    // MARK: Letra grande (ronda 7, captura de CI con AX5): el mapa se fija solo si sobra el 40 % del alto
+
+    /// Con la letra normal (hasta 1.24) NADA cambia: una columna, el plano de `altoPlanoColumna`, tarjeta y leyenda debajo.
+    func testConLetraNormalLaDisposicionNoCambia() {
+        for escala in [0.82, 0.94, normal, 1.12, 1.24] {
+            for alto in [600.0, 667.0, 715.0, 852.0, 932.0] {
                 let d: DisposicionMapa = DisposicionMapa.calcular(ancho: 393, alto: alto, claseCompacta: false, escalaLetra: escala)
-                XCTAssertEqual(d.modo, .columnaLetraGrande, "letra \(escala), alto \(alto)")
-                XCTAssertTrue(d.controlesEnColumna)
-                XCTAssertTrue(d.leyendaPlegada)
-                XCTAssertFalse(d.tarjetaDentro)
-                XCTAssertFalse(d.leyendaDentro)
-                let plano: Double = d.altoPlano ?? 0
-                XCTAssertGreaterThanOrEqual(plano / alto, 0.5 - 0.0001, "el mapa es la mitad del alto: letra \(escala), alto \(alto)")
+                XCTAssertEqual(d.modo, .columna, "letra \(escala), alto \(alto)")
+                XCTAssertEqual(d.altoPlano ?? 0, DisposicionMapa.altoPlanoColumna(altoContenedor: alto), accuracy: 0.0001)
+                XCTAssertFalse(d.controlesEnColumna)
+                XCTAssertTrue(d.tarjetaDentro)
+                XCTAssertTrue(d.leyendaDentro)
+                XCTAssertFalse(d.leyendaPlegada)
             }
+        }
+    }
+
+    /// Letra de accesibilidad (AX1 a AX5): el mapa NO se fija; entra en el scroll con el resto, ~38 % del alto, sus controles en una
+    /// fila debajo y la tarjeta y la leyenda completas bajo ellos.
+    func testConLetraDeAccesibilidadElMapaEntraEnElScrollALaMedida() {
+        for escala in [1.65, 1.94, 2.35, 2.76, letraMasGrande] {
+            for alto in [600.0, 667.0, 715.0, 760.0, 852.0, 932.0] {
+                let d: DisposicionMapa = DisposicionMapa.calcular(ancho: 393, alto: alto, claseCompacta: false, escalaLetra: escala)
+                XCTAssertEqual(d.modo, .columna, "letra \(escala), alto \(alto)")
+                XCTAssertFalse(d.controlesEnColumna)
+                XCTAssertTrue(d.tarjetaDentro)
+                XCTAssertTrue(d.leyendaDentro)
+                XCTAssertFalse(d.leyendaPlegada)
+                let plano: Double = d.altoPlano ?? 0
+                XCTAssertGreaterThanOrEqual(plano / alto, 0.38 - 0.0001, "mapa moderado: letra \(escala), alto \(alto)")
+                XCTAssertLessThanOrEqual(plano / alto, 0.40 + 0.0001, "mapa moderado: letra \(escala), alto \(alto)")
+            }
+        }
+        // El contenedor de un iPhone 16 Pro (852 pt) sin la barra de navegación ronda los 750: ~285 pt de plano.
+        XCTAssertEqual(DisposicionMapa.altoPlanoLetraGrande(altoContenedor: 750), 285, accuracy: 0.01)
+        XCTAssertEqual(DisposicionMapa.altoPlanoLetraGrande(altoContenedor: 400), 240, accuracy: 0.01)
+        XCTAssertEqual(DisposicionMapa.altoPlanoLetraGrande(altoContenedor: 2000), 520, accuracy: 0.01)
+    }
+
+    /// El caso de la captura: AX5 en un contenedor de ~750 pt. Con el plano fijo quedaba una rendija de ~25 %; ni con el plano
+    /// moderado llegaría al 40 % libre.
+    func testElCasoDeAX5DeLaCapturaNoDejaElCuarentaPorCientoLibre() {
+        let libre: Double = DisposicionMapa.espacioLibreConPlanoFijo(altoContenedor: 750, escalaLetra: letraMasGrande)
+        XCTAssertEqual(libre, 750 - 285 - 16 - 187.58, accuracy: 0.5)
+        XCTAssertLessThan(libre / 750, 0.40)
+        XCTAssertFalse(DisposicionMapa.fijaElPlano(altoContenedor: 750, escalaLetra: letraMasGrande))
+        XCTAssertEqual(DisposicionMapa.alturaDeBarraConLetra(escalaLetra: 1.0), 96, accuracy: 0.0001)
+        XCTAssertEqual(DisposicionMapa.alturaDeBarraConLetra(escalaLetra: letraMasGrande), 187.58, accuracy: 0.5)
+        XCTAssertLessThanOrEqual(DisposicionMapa.alturaDeBarraConLetra(escalaLetra: 9), 192)
+    }
+
+    /// Letra grande sin ser de accesibilidad (1.3 a 1.6): el plano se fija arriba solo si debajo sobra el 40 % del alto.
+    func testConLetraGrandeElPlanoSeFijaSoloSiSobraElCuarentaPorCiento() {
+        let amplio: DisposicionMapa = DisposicionMapa.calcular(ancho: 393, alto: 852, claseCompacta: false, escalaLetra: letraGrande)
+        XCTAssertEqual(amplio.modo, .columnaLetraGrande)
+        XCTAssertTrue(amplio.controlesEnColumna)
+        XCTAssertTrue(amplio.leyendaPlegada)
+        XCTAssertFalse(amplio.tarjetaDentro)
+        XCTAssertFalse(amplio.leyendaDentro)
+        XCTAssertEqual(amplio.altoPlano ?? 0, 323.76, accuracy: 0.01)
+        // Un contenedor corto (iPhone SE con la barra de navegación): no sobra ni el 40 %, el mapa entra en el scroll.
+        let corto: DisposicionMapa = DisposicionMapa.calcular(ancho: 375, alto: 600, claseCompacta: false, escalaLetra: letraGrande)
+        XCTAssertEqual(corto.modo, .columna)
+        XCTAssertEqual(corto.altoPlano ?? 0, 240, accuracy: 0.01)
+        XCTAssertTrue(corto.tarjetaDentro)
+        XCTAssertFalse(corto.leyendaPlegada)
+    }
+
+    /// Para cualquier alto y letra grande sin accesibilidad: el modo fijo solo sale con el 40 % libre, y la disposición coincide con
+    /// la función pura.
+    func testElModoFijoSoloSaleConElEspacioLibreSuficiente() {
+        for escala in [1.3, letraGrande, 1.5] {
+            var alto: Double = 500
+            while alto <= 1000 {
+                let d: DisposicionMapa = DisposicionMapa.calcular(ancho: 393, alto: alto, claseCompacta: false, escalaLetra: escala)
+                let libre: Double = DisposicionMapa.espacioLibreConPlanoFijo(altoContenedor: alto, escalaLetra: escala)
+                if d.modo == .columnaLetraGrande {
+                    XCTAssertGreaterThanOrEqual(libre / alto, 0.40 - 0.000001, "letra \(escala), alto \(alto)")
+                } else {
+                    XCTAssertEqual(d.modo, .columna, "letra \(escala), alto \(alto)")
+                    XCTAssertLessThan(libre / alto, 0.40, "letra \(escala), alto \(alto)")
+                }
+                XCTAssertEqual(d.modo == .columnaLetraGrande, DisposicionMapa.fijaElPlano(altoContenedor: alto, escalaLetra: escala))
+                alto += 10
+            }
+        }
+    }
+
+    /// El corte «letra de accesibilidad» de la disposición es el mismo que el del sistema (`isAccessibilitySize`).
+    func testLaLetraDeAccesibilidadCoincideConLaDelSistema() {
+        for tamano in DynamicTypeSize.allCases {
+            let escala: Double = Double(Adaptable.escalaDeLetra(tamano))
+            XCTAssertEqual(DisposicionMapa.esLetraDeAccesibilidad(escala), tamano.isAccessibilitySize, "\(tamano)")
         }
     }
 
