@@ -783,6 +783,10 @@ export function paymentMethodLabel(method?: string | null): string {
       return 'Transferencia SPEI';
     case 'CASH':
       return 'Efectivo en taquilla';
+    case 'COMP':
+      return 'Cortesía';
+    case 'MIXED':
+      return 'Efectivo y tarjeta';
     default:
       return method ? String(method) : 'No especificado';
   }

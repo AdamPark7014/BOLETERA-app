@@ -20,6 +20,12 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Pendiente:** temas por evento (Noche/Holográfico/Póster/Puerta) esperan que Adam elija; paridad en Android e iOS (la
   pantalla del QR de las apps no se tocó); capataz con la matriz completa antes de desplegar.
 
+- **15:56 · cortesía real de prueba (Adam: «Si»):** en producción, orden `ORD-9VSZ-KMCJ-YANV` (canal COURTESY, $0, VIP fila A
+  asientos 1 y 2, función de prueba de Daniel Boaventura, a nombre de Adam con `contacto@`), creada con `createHold` +
+  `createOrder` del código desplegado dentro de `bt-api` (script temporal ya borrado). Los correos con el diseño nuevo y el
+  enlace real con su credencial se mandaron solo a Adam por Brevo: entregados. El token no quedó guardado en ningún archivo.
+  Arreglado `paymentMethodLabel`: «COMP» → «Cortesía» y «MIXED» → «Efectivo y tarjeta».
+
 ## 19-12-2026, 14:45 (México) · claude-code · correo de boletos conectado a Brevo (en main, sin desplegar)
 
 - **Adam:** «Ya tengo brevo en el servidor búscalo y conéctate porfa».
