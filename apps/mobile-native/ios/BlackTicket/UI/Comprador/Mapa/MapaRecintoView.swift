@@ -389,6 +389,12 @@ private struct MapaLienzo: View {
         let h = control.alto
         let paso = mapa.pasoAsiento * cam.escala
         let zs = zonas.zonas
+        // La franja de arriba solo lleva la píldora «ESCENARIO»: el mapa de debajo está recortado, así que nada se elige desde ella.
+        // Tocarla lleva al escenario (lo mismo que el chip «Escenario»).
+        if FranjaDelEscenario.enLaFranja(y: Double(p.y), activa: control.franjaDelEscenario) {
+            control.volarAlEscenario()
+            return
+        }
         // Solo se tocan asientos cuando se dibujan: con el recinto completo las zonas son bloques y un toque elige la zona.
         // El asiento MÁS CERCANO al dedo dentro de un círculo de 44 pt de diámetro como mínimo (MAPA-R6-07).
         let tocables: Bool = ModoDeAsientos.asientosTocables(
@@ -470,7 +476,8 @@ private struct NodosDeZonas: View {
         let l = z.seccion.limites
         let x0 = max(0, CamaraMapa.mundoAPantallaX(cam, l.minX, ancho: ancho))
         let x1 = min(ancho, CamaraMapa.mundoAPantallaX(cam, l.maxX, ancho: ancho))
-        let y0 = max(0, CamaraMapa.mundoAPantallaY(cam, l.minY, alto: alto))
+        // Bajo la franja del escenario el mapa está recortado: el nodo de la zona mide solo lo que se ve de ella.
+        let y0 = max(FranjaDelEscenario.tope(activa: control.franjaDelEscenario), CamaraMapa.mundoAPantallaY(cam, l.minY, alto: alto))
         let y1 = min(alto, CamaraMapa.mundoAPantallaY(cam, l.maxY, alto: alto))
         let elegida = i == indiceElegida
         let rasgos: AccessibilityTraits = elegida ? [.isButton, .isSelected] : [.isButton]

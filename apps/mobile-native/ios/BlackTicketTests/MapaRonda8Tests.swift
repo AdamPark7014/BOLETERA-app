@@ -621,6 +621,69 @@ final class MapaR8TarjetaTests: XCTestCase {
         )
         XCTAssertEqual(t.estado, "Máximo 6 asientos por compra.")
     }
+
+    private func elegido(_ fila: String, _ numero: Int) -> AsientoElegido {
+        AsientoElegido(
+            id: "a-\(fila)-\(numero)", ofertaId: "of-platea-1", zona: "Platea", fila: fila, numero: String(numero),
+            palco: 0, x: 0, y: 0
+        )
+    }
+
+    // 2.º arreglo de la ronda 7 (captura del iPad): con D7 y D8 elegidos la tarjeta decía solo «Fila D · Asiento 8».
+    func testConDosAsientosElegidosLaTarjetaDiceCuantosYCuales() throws {
+        let platea: ZonaMapa = try zona("platea-1")
+        let elegidos: [AsientoElegido] = [elegido("C", 7), elegido("C", 8)]
+        let t: ContenidoDeTarjeta = TarjetaDeZona.contenido(
+            zona: platea, indiceAsiento: 1, estadoAsiento: nil, elegido: true, mensaje: nil, elegidos: elegidos
+        )
+        XCTAssertTrue(t.esDeAsiento)
+        XCTAssertEqual(t.titulo, "2 asientos elegidos")
+        let lugares: String = TextoBarraMapa.asientosCompactos(elegidos)
+        XCTAssertEqual(lugares, "C7, C8")
+        XCTAssertEqual(t.subtitulo, ZonasMapa.nombreDeNegocio(platea) + " · " + lugares)
+        XCTAssertEqual(t.precio, "$1,227.60")
+        XCTAssertEqual(t.estado, "por boleto")
+        XCTAssertNil(t.nota)
+    }
+
+    func testElResumenCuentaTodosLosElegidosSeaCualSeaElUltimoTocado() throws {
+        let platea: ZonaMapa = try zona("platea-1")
+        let elegidos: [AsientoElegido] = [elegido("C", 7), elegido("C", 8), elegido("C", 9), elegido("D", 7)]
+        for indice in [0, 1, 2] {
+            let t: ContenidoDeTarjeta = TarjetaDeZona.contenido(
+                zona: platea, indiceAsiento: indice, estadoAsiento: nil, elegido: true, mensaje: nil, elegidos: elegidos
+            )
+            XCTAssertEqual(t.titulo, "4 asientos elegidos", "con el asiento \(indice)")
+            XCTAssertTrue((t.subtitulo ?? "").hasSuffix("C7–9, D7"))
+        }
+    }
+
+    func testUnSoloAsientoElegidoOUnoSinElegirSigueHablandoDeEseAsiento() throws {
+        let platea: ZonaMapa = try zona("platea-1")
+        let a: AsientosMapa = try XCTUnwrap(platea.seccion.asientos)
+        let uno: ContenidoDeTarjeta = TarjetaDeZona.contenido(
+            zona: platea, indiceAsiento: 1, estadoAsiento: nil, elegido: true, mensaje: nil, elegidos: [elegido("C", 7)]
+        )
+        XCTAssertEqual(uno.titulo, a.descripcion(1))
+        XCTAssertEqual(uno.estado, "Elegido")
+        // Un asiento libre que se toca con otros dos elegidos: la tarjeta habla de ESE asiento libre.
+        let libre: ContenidoDeTarjeta = TarjetaDeZona.contenido(
+            zona: platea, indiceAsiento: 3, estadoAsiento: .disponible, elegido: false, mensaje: nil,
+            elegidos: [elegido("C", 7), elegido("C", 8)]
+        )
+        XCTAssertEqual(libre.titulo, a.descripcion(3))
+        XCTAssertEqual(libre.estado, "Libre")
+    }
+
+    func testElAvisoDeMaximoSiguePorEncimaDelResumen() throws {
+        let platea: ZonaMapa = try zona("platea-1")
+        let t: ContenidoDeTarjeta = TarjetaDeZona.contenido(
+            zona: platea, indiceAsiento: 1, estadoAsiento: nil, elegido: true, mensaje: "Máximo 2 asientos por compra.",
+            elegidos: [elegido("C", 7), elegido("C", 8)]
+        )
+        XCTAssertEqual(t.estado, "Máximo 2 asientos por compra.")
+        XCTAssertNotEqual(t.titulo, "2 asientos elegidos")
+    }
 }
 
 // MARK: MAPA-R3-08, MAPA-R6-08 y MAPA-R6-11 · leyenda y color de zona
@@ -804,5 +867,424 @@ final class MapaR8ControlTests: XCTestCase {
         control.acercar(1 / 1.8)
         control.acercar(1 / 1.8)
         XCTAssertNil(control.escalaDeModo)
+    }
+}
+
+// MARK: MAPA-R7-09 (2.º arreglo) · la franja de la píldora «ESCENARIO»
+
+final class MapaR8FranjaDelEscenarioTests: XCTestCase {
+
+    private let zooms: [Double] = [1, 2.5, 6]
+
+    /// Cámaras en un plano: la del recinto completo, centradas en el escenario y desplazadas arriba y abajo del recinto, con cada zoom.
+    private func camaras(_ mapa: MapaRecinto, ancho: Double, alto: Double) -> [(nombre: String, camara: Camara)] {
+        let enc: Camara = CamaraMapa.encuadre(mapa.limites, ancho: ancho, alto: alto)
+        var lista: [(nombre: String, camara: Camara)] = []
+        for z in zooms {
+            let escala: Double = enc.escala * z
+            lista.append(("centro zoom \(z)", Camara(escala: escala, cx: enc.cx, cy: enc.cy)))
+            lista.append(("arriba zoom \(z)", Camara(escala: escala, cx: enc.cx, cy: mapa.limites.minY)))
+            lista.append(("abajo zoom \(z)", Camara(escala: escala, cx: enc.cx, cy: mapa.limites.maxY)))
+            lista.append(("izquierda zoom \(z)", Camara(escala: escala, cx: mapa.limites.minX, cy: enc.cy)))
+            lista.append(("derecha zoom \(z)", Camara(escala: escala, cx: mapa.limites.maxX, cy: enc.cy)))
+            if let e = mapa.escenario {
+                lista.append(("escenario zoom \(z)", Camara(escala: escala, cx: e.cx, cy: e.cy)))
+            }
+        }
+        return lista
+    }
+
+    func testConElRecintoCompletoElEscenarioSeVeYNoHayFranja() {
+        let mapa: MapaRecinto = MapaDePrueba.mapa()
+        for plano in planosDePrueba {
+            let enc: Camara = CamaraMapa.encuadre(mapa.limites, ancho: plano.ancho, alto: plano.alto)
+            XCTAssertFalse(
+                FranjaDelEscenario.activa(escenario: mapa.escenario?.limitesMundo, camara: enc, marcoAncho: plano.ancho, marcoAlto: plano.alto),
+                "sin franja con el recinto completo en \(plano.nombre)"
+            )
+        }
+    }
+
+    func testAcercadoAlFondoDelRecintoElEscenarioSaleYHayFranja() {
+        let mapa: MapaRecinto = MapaDePrueba.mapa()
+        for plano in planosDePrueba {
+            let enc: Camara = CamaraMapa.encuadre(mapa.limites, ancho: plano.ancho, alto: plano.alto)
+            // Con zoom 1 un plano muy alto (iPad vertical) todavía ve el escenario desde el fondo: la prueba es de acercar.
+            for z in zooms where z > 1 {
+                let cam = Camara(escala: enc.escala * z, cx: enc.cx, cy: mapa.limites.maxY)
+                XCTAssertTrue(
+                    FranjaDelEscenario.activa(escenario: mapa.escenario?.limitesMundo, camara: cam, marcoAncho: plano.ancho, marcoAlto: plano.alto),
+                    "franja en \(plano.nombre) con zoom \(z) abajo"
+                )
+            }
+        }
+    }
+
+    func testCentradoEnElEscenarioNuncaHayFranja() {
+        let mapa: MapaRecinto = MapaDePrueba.mapa()
+        guard let e = mapa.escenario else { return XCTFail("el mapa de prueba tiene escenario") }
+        for plano in planosDePrueba {
+            let enc: Camara = CamaraMapa.encuadre(mapa.limites, ancho: plano.ancho, alto: plano.alto)
+            for z in zooms {
+                let cam = Camara(escala: enc.escala * z, cx: e.cx, cy: e.cy)
+                XCTAssertFalse(
+                    FranjaDelEscenario.activa(escenario: e.limitesMundo, camara: cam, marcoAncho: plano.ancho, marcoAlto: plano.alto),
+                    "el chip «Escenario» deja el escenario a la vista en \(plano.nombre) con zoom \(z)"
+                )
+            }
+        }
+    }
+
+    func testLaFranjaYElContenidoNuncaSeCruzanConNingunZoomNiDesplazamiento() {
+        let mapa: MapaRecinto = MapaDePrueba.mapa()
+        for plano in planosDePrueba {
+            for caso in camaras(mapa, ancho: plano.ancho, alto: plano.alto) {
+                let activa: Bool = FranjaDelEscenario.activa(
+                    escenario: mapa.escenario?.limitesMundo, camara: caso.camara, marcoAncho: plano.ancho, marcoAlto: plano.alto
+                )
+                let franja: CGRect = FranjaDelEscenario.franja(marcoAncho: plano.ancho, activa: activa)
+                let contenido: CGRect = FranjaDelEscenario.contenido(marcoAncho: plano.ancho, marcoAlto: plano.alto, activa: activa)
+                let donde: String = "\(plano.nombre), \(caso.nombre)"
+                XCTAssertLessThanOrEqual(franja.maxY, contenido.minY, "la franja termina donde empieza el mapa: \(donde)")
+                XCTAssertEqual(franja.height + contenido.height, plano.alto, accuracy: 0.0001, "juntos llenan el marco: \(donde)")
+                XCTAssertEqual(franja.width, plano.ancho, accuracy: 0.0001)
+                XCTAssertEqual(contenido.width, plano.ancho, accuracy: 0.0001)
+                XCTAssertEqual(franja.minY, 0, accuracy: 0.0001)
+                if activa {
+                    XCTAssertEqual(franja.height, FranjaDelEscenario.altoDeLaFranja, accuracy: 0.0001, donde)
+                    XCTAssertEqual(contenido.minY, FranjaDelEscenario.altoDeLaFranja, accuracy: 0.0001, donde)
+                } else {
+                    // Con el escenario a la vista el mapa se ve como siempre: todo el marco y ninguna franja.
+                    XCTAssertEqual(franja.height, 0, accuracy: 0.0001, donde)
+                    XCTAssertEqual(contenido, CGRect(x: 0, y: 0, width: plano.ancho, height: plano.alto), donde)
+                }
+            }
+        }
+    }
+
+    func testHayFranjaExactamenteCuandoElEscenarioNoTocaElMarco() {
+        let mapa: MapaRecinto = MapaDePrueba.mapa()
+        guard let e = mapa.escenario else { return XCTFail("el mapa de prueba tiene escenario") }
+        let l: LimitesMapa = e.limitesMundo
+        for plano in planosDePrueba {
+            for caso in camaras(mapa, ancho: plano.ancho, alto: plano.alto) {
+                let v: LimitesMapa = CamaraMapa.rectVisible(caso.camara, ancho: plano.ancho, alto: plano.alto)
+                let seVe: Bool = l.maxX >= v.minX && l.minX <= v.maxX && l.maxY >= v.minY && l.minY <= v.maxY
+                let activa: Bool = FranjaDelEscenario.activa(
+                    escenario: l, camara: caso.camara, marcoAncho: plano.ancho, marcoAlto: plano.alto
+                )
+                XCTAssertEqual(activa, !seVe, "\(plano.nombre), \(caso.nombre)")
+            }
+        }
+    }
+
+    func testSinEscenarioNuncaHayFranja() {
+        XCTAssertFalse(FranjaDelEscenario.activa(
+            escenario: nil, camara: Camara(escala: 2, cx: 100, cy: 100), marcoAncho: 361, marcoAlto: 300
+        ))
+        XCTAssertFalse(FranjaDelEscenario.activa(
+            escenario: LimitesMapa(minX: 0, minY: 0, maxX: 10, maxY: 10), camara: Camara(escala: 2, cx: 5, cy: 5),
+            marcoAncho: 0, marcoAlto: 0
+        ))
+    }
+
+    func testLaPildoraSiempreQuedaDentroDeLaFranjaYNuncaSobreElMapa() {
+        let franja: CGRect = FranjaDelEscenario.franja(marcoAncho: 361, activa: true)
+        let contenido: CGRect = FranjaDelEscenario.contenido(marcoAncho: 361, marcoAlto: 300, activa: true)
+        let ancho: Double = 130
+        let alto: Double = FranjaDelEscenario.altoDeLaPildora(altoDeTexto: 15)
+        let escenarios: [(cx: Double, cy: Double)] = [
+            (180, -400), (-900, -900), (1500, -50), (180, 900), (900, 900), (-5, 150), (180, 150),
+        ]
+        for c in escenarios {
+            let p: PuestoIndicadorEscenario = FranjaDelEscenario.puestoDeLaPildora(
+                cx: c.cx, cy: c.cy, marcoAncho: 361, marcoAlto: 300, ancho: ancho, alto: alto
+            )
+            let caja = CGRect(x: p.x - ancho / 2, y: p.y - alto / 2, width: ancho, height: alto)
+            XCTAssertGreaterThanOrEqual(caja.minY, franja.minY, "arriba con \(c)")
+            XCTAssertLessThanOrEqual(caja.maxY, franja.maxY, "abajo con \(c)")
+            XCTAssertLessThanOrEqual(caja.maxY, contenido.minY, "la píldora no toca el mapa con \(c)")
+            XCTAssertGreaterThanOrEqual(caja.minX, 0, "izquierda con \(c)")
+            XCTAssertLessThanOrEqual(caja.maxX, 361, "derecha con \(c)")
+            XCTAssertTrue(p.senala)
+        }
+    }
+
+    func testLaFlechaDeLaPildoraApuntaHaciaDondeQuedoElEscenario() {
+        let arriba: PuestoIndicadorEscenario = FranjaDelEscenario.puestoDeLaPildora(
+            cx: 180, cy: -400, marcoAncho: 361, marcoAlto: 300, ancho: 130, alto: 21
+        )
+        XCTAssertEqual(arriba.giro, 0, accuracy: 0.5)
+        XCTAssertEqual(arriba.y, FranjaDelEscenario.altoDeLaFranja / 2, accuracy: 0.0001)
+        let izquierda: PuestoIndicadorEscenario = FranjaDelEscenario.puestoDeLaPildora(
+            cx: -300, cy: 150, marcoAncho: 361, marcoAlto: 300, ancho: 130, alto: 21
+        )
+        XCTAssertEqual(izquierda.giro, -90, accuracy: 0.5)
+        XCTAssertEqual(izquierda.x, IndicadorDeEscenario.margen + 65, accuracy: 0.0001)
+    }
+
+    func testLaPildoraCabeEnLaFranjaConLaLetraMasGrandeDelMapa() {
+        // El texto mide 12 pt por hasta ×1.3 de escala de letra (tope del mapa) y un renglón de ~1.2 veces el cuerpo.
+        let altoDeTexto: Double = 12 * 1.3 * 1.2
+        XCTAssertTrue(FranjaDelEscenario.cabeLaPildora(alto: FranjaDelEscenario.altoDeLaPildora(altoDeTexto: altoDeTexto)))
+        XCTAssertFalse(FranjaDelEscenario.cabeLaPildora(alto: FranjaDelEscenario.altoDeLaFranja))
+    }
+
+    func testUnToqueEnLaFranjaNoEligeNadaPeroSoloCuandoLaHay() {
+        XCTAssertTrue(FranjaDelEscenario.enLaFranja(y: 0, activa: true))
+        XCTAssertTrue(FranjaDelEscenario.enLaFranja(y: FranjaDelEscenario.altoDeLaFranja - 0.5, activa: true))
+        XCTAssertFalse(FranjaDelEscenario.enLaFranja(y: FranjaDelEscenario.altoDeLaFranja, activa: true))
+        XCTAssertFalse(FranjaDelEscenario.enLaFranja(y: 5, activa: false))
+        XCTAssertEqual(FranjaDelEscenario.tope(activa: false), 0)
+        XCTAssertEqual(FranjaDelEscenario.tope(activa: true), FranjaDelEscenario.altoDeLaFranja)
+    }
+
+    // «Elegir asientos» con franja: la primera fila de la zona no cae debajo de ella.
+
+    func testElMargenSuperiorDejaLaPrimeraFilaDebajoDeLaFranja() throws {
+        let a = asientosSinteticos(porFila: 14, filas: 5)
+        let l: LimitesMapa = try XCTUnwrap(EncuadreAsientos.limites(xs: a.xs, ys: a.ys, paso: 22))
+        let alto: Double = 200
+        let sin: EncuadreDeAsientos = EncuadreAsientos.camara(
+            asientos: l, pasoAsiento: 22, ancho: 361, alto: alto, carril: CarrilesDeFila.ancho, escalaMin: 0.1, escalaMax: 10
+        )
+        let con: EncuadreDeAsientos = EncuadreAsientos.camara(
+            asientos: l, pasoAsiento: 22, ancho: 361, alto: alto, carril: CarrilesDeFila.ancho, escalaMin: 0.1, escalaMax: 10,
+            margenSuperior: FranjaDelEscenario.altoDeLaFranja
+        )
+        // Sin margen la fila de arriba quedaba bajo la franja (es el defecto de la captura)…
+        XCTAssertLessThan(CamaraMapa.mundoAPantallaY(sin.camara, l.minY, alto: alto), FranjaDelEscenario.altoDeLaFranja)
+        // …con margen queda debajo de ella y la zona sigue entera en lo que resta del marco.
+        XCTAssertGreaterThanOrEqual(CamaraMapa.mundoAPantallaY(con.camara, l.minY, alto: alto), FranjaDelEscenario.altoDeLaFranja)
+        XCTAssertLessThanOrEqual(
+            CamaraMapa.mundoAPantallaY(con.camara, l.maxY, alto: alto), alto - EncuadreAsientos.aireVertical + 0.001
+        )
+        XCTAssertTrue(con.cabeAncho)
+        XCTAssertTrue(con.cabeTodo)
+        XCTAssertEqual(con.camara.cx, sin.camara.cx, accuracy: 0.0001)
+    }
+
+    func testSinMargenSuperiorElEncuadreEsElDeSiempre() throws {
+        let a = asientosSinteticos(porFila: 14, filas: 5)
+        let l: LimitesMapa = try XCTUnwrap(EncuadreAsientos.limites(xs: a.xs, ys: a.ys, paso: 22))
+        for plano in planosDePrueba {
+            let enc: Camara = CamaraMapa.encuadre(recintoDePrueba, ancho: plano.ancho, alto: plano.alto)
+            let escMax: Double = CamaraMapa.escalaMaxima(enc, pasoAsiento: 22, densidad: 1, conAsientos: true)
+            let base: EncuadreDeAsientos = EncuadreAsientos.camara(
+                asientos: l, pasoAsiento: 22, ancho: plano.ancho, alto: plano.alto, carril: CarrilesDeFila.ancho,
+                escalaMin: CamaraMapa.escalaMinima(enc), escalaMax: escMax
+            )
+            let cero: EncuadreDeAsientos = EncuadreAsientos.camara(
+                asientos: l, pasoAsiento: 22, ancho: plano.ancho, alto: plano.alto, carril: CarrilesDeFila.ancho,
+                escalaMin: CamaraMapa.escalaMinima(enc), escalaMax: escMax, margenSuperior: 0
+            )
+            XCTAssertEqual(base, cero, plano.nombre)
+        }
+    }
+}
+
+// MARK: MAPA-R7-09 (2.º arreglo) · «Elegir asientos» con el escenario fuera del marco
+
+@MainActor
+final class MapaR8FranjaControlTests: XCTestCase {
+
+    func testElegirAsientosConLaFranjaDejaLosAsientosDebajoDeElla() throws {
+        let mapa: MapaRecinto = MapaDePrueba.mapa()
+        let zonas: MapaZonas = ZonasMapa.construir(mapa, ofertas: [
+            MapaDePrueba.oferta("platea-1", "Platea 1", precio: 1227.6, quedan: 12),
+        ])
+        let zona: ZonaMapa = try XCTUnwrap(zonas.zonas.first { (z: ZonaMapa) -> Bool in z.seccion.slug == "platea-1" })
+        let control = ControlMapa(mapa: mapa)
+        control.reducido = true
+        control.medir(CGSize(width: 393, height: 420))
+        XCTAssertFalse(control.franjaDelEscenario, "con el recinto completo el escenario se ve")
+        control.volarAAsientos(zona)
+        let cam: Camara = try XCTUnwrap(control.camara)
+        XCTAssertTrue(control.franjaDelEscenario, "la platea queda lejos del escenario: arriba va la franja")
+        let a: AsientosMapa = try XCTUnwrap(zona.seccion.asientos)
+        for k in 0..<a.cantidad {
+            let py: Double = CamaraMapa.mundoAPantallaY(cam, a.ys[k], alto: 420)
+            XCTAssertGreaterThanOrEqual(py, FranjaDelEscenario.altoDeLaFranja, "el asiento \(a.descripcion(k)) queda bajo la franja")
+            XCTAssertLessThanOrEqual(py, 420)
+        }
+        // «Ver todo» devuelve el escenario al marco y la franja desaparece.
+        control.verTodo()
+        XCTAssertFalse(control.franjaDelEscenario)
+    }
+
+    func testUnRecintoSinEscenarioNuncaTieneFranja() {
+        guard let sinEscenario = parseMapaRecinto(MapaDePrueba.snapshot(conEscenario: false)) else {
+            return XCTFail("el mapa de prueba sin escenario se lee")
+        }
+        let control = ControlMapa(mapa: sinEscenario)
+        control.reducido = true
+        control.medir(CGSize(width: 393, height: 420))
+        XCTAssertFalse(control.franjaDelEscenario)
+        control.acercar(4, fx: 100, fy: 100)
+        XCTAssertFalse(control.franjaDelEscenario)
+    }
+}
+
+// MARK: MAPA-R7 (2.º arreglo) · el precio y el total nunca se parten ni se cortan
+
+final class MapaR8PrecioYBarraTests: XCTestCase {
+
+    private let panelesDePrueba: [Double] = [340, 420, 460, 560]
+    private let preciosDePrueba: [String] = ["$558.00", "$725.40", "$1,227.60", "$2,008.80", "$12,345.67"]
+    private let totalesDePrueba: [String] = ["$558.00", "$2,455.20", "$12,345.67"]
+    private let apoyoCorto: String = "2 boletos · Platea · D7, D8"
+
+    // La tarjeta de zona: el precio, entero y debajo del nombre si junto a él no cabe.
+
+    func testElPrecioVaAlLadoSoloSiAlNombreLeQuedaLoMinimo() {
+        for panel in panelesDePrueba {
+            let fila: Double = PrecioEnTarjetaDeZona.anchoDeLaFila(anchoDePanel: panel)
+            for precio in preciosDePrueba {
+                let bloque: Double = PrecioEnTarjetaDeZona.anchoDelBloque(precio: precio, escalaLetra: 1)
+                let apila: Bool = PrecioEnTarjetaDeZona.apilar(anchoDeLaFila: fila, precio: precio, escalaLetra: 1)
+                let libre: Double = fila - bloque - PrecioEnTarjetaDeZona.espacio
+                XCTAssertEqual(apila, libre < PrecioEnTarjetaDeZona.anchoMinimoDelNombre, "panel \(panel), \(precio)")
+                // Apilado o al lado, el precio entero cabe en el ancho de la fila: nunca se parte en dos renglones.
+                XCTAssertLessThanOrEqual(bloque, fila, "el precio cabe entero en su renglón: panel \(panel), \(precio)")
+            }
+        }
+    }
+
+    func testConElPanelDeCuatrocientosSesentaElPrecioVaAlLadoDelNombre() {
+        for panel in [460.0, 560.0] {
+            let fila: Double = PrecioEnTarjetaDeZona.anchoDeLaFila(anchoDePanel: panel)
+            for precio in preciosDePrueba {
+                XCTAssertFalse(
+                    PrecioEnTarjetaDeZona.apilar(anchoDeLaFila: fila, precio: precio, escalaLetra: 1), "panel \(panel), \(precio)"
+                )
+            }
+        }
+        // 420 pt también: el precio más largo del caso («$12,345.67») sigue cabiendo al lado.
+        let fila420: Double = PrecioEnTarjetaDeZona.anchoDeLaFila(anchoDePanel: 420)
+        XCTAssertFalse(PrecioEnTarjetaDeZona.apilar(anchoDeLaFila: fila420, precio: "$12,345.67", escalaLetra: 1))
+    }
+
+    func testConElPanelAngostoLosPreciosLargosPasanDebajoDelNombre() {
+        let fila: Double = PrecioEnTarjetaDeZona.anchoDeLaFila(anchoDePanel: 340)
+        XCTAssertFalse(PrecioEnTarjetaDeZona.apilar(anchoDeLaFila: fila, precio: "$558.00", escalaLetra: 1))
+        for precio in ["$1,227.60", "$2,008.80", "$12,345.67"] {
+            XCTAssertTrue(PrecioEnTarjetaDeZona.apilar(anchoDeLaFila: fila, precio: precio, escalaLetra: 1), precio)
+        }
+    }
+
+    func testLaCapturaDelIPadConElPanelDeTrescientosSieteApilaLosCuatroPrecios() {
+        let fila: Double = PrecioEnTarjetaDeZona.anchoDeLaFila(anchoDePanel: 307)
+        for precio in ["$558.00", "$1,227.60", "$2,008.80", "$725.40"] {
+            XCTAssertTrue(PrecioEnTarjetaDeZona.apilar(anchoDeLaFila: fila, precio: precio, escalaLetra: 1), precio)
+        }
+    }
+
+    func testSinMedirTodaviaElPrecioNoSeApilaYConLetraMayorSeApilaAntes() {
+        XCTAssertFalse(PrecioEnTarjetaDeZona.apilar(anchoDeLaFila: 0, precio: "$12,345.67", escalaLetra: 1))
+        let fila: Double = PrecioEnTarjetaDeZona.anchoDeLaFila(anchoDePanel: 460)
+        XCTAssertFalse(PrecioEnTarjetaDeZona.apilar(anchoDeLaFila: fila, precio: "$1,227.60", escalaLetra: 1))
+        XCTAssertFalse(PrecioEnTarjetaDeZona.apilar(anchoDeLaFila: fila, precio: "$1,227.60", escalaLetra: 1.35))
+        XCTAssertTrue(PrecioEnTarjetaDeZona.apilar(anchoDeLaFila: fila, precio: "$1,227.60", escalaLetra: 2))
+    }
+
+    // La barra de compra: el total entero; el botón cede; si no caben, uno debajo del otro.
+
+    func testElTotalCabeEnteroEnCadaPanelYElBotonNuncaBajaDeSuMinimo() {
+        for panel in panelesDePrueba {
+            let fila: Double = BarraDeCompraAncha.anchoDeLaFila(anchoDePanel: panel)
+            for total in totalesDePrueba {
+                let forma: BarraDeCompraAncha.Forma = BarraDeCompraAncha.forma(
+                    anchoDeLaFila: fila, total: total, apoyo: apoyoCorto, escalaLetra: 1, letraGrande: false
+                )
+                let totalAncho: Double = BarraDeCompraAncha.anchoDelTotal(total: total, escalaLetra: 1)
+                switch forma {
+                case .fila(let boton):
+                    XCTAssertGreaterThanOrEqual(boton, BarraDeCompraAncha.anchoMinimoDelBoton, "botón mínimo: \(panel), \(total)")
+                    XCTAssertLessThanOrEqual(boton, BarraDeCompraAncha.anchoPreferidoDelBoton, "botón máximo: \(panel), \(total)")
+                    XCTAssertGreaterThanOrEqual(
+                        fila - boton - BarraDeCompraAncha.espacio, totalAncho, "el total cabe entero: \(panel), \(total)"
+                    )
+                case .apilada:
+                    XCTAssertLessThanOrEqual(totalAncho, fila, "apilado, el total cabe en su renglón: \(panel), \(total)")
+                }
+            }
+        }
+    }
+
+    func testConElPanelDeCuatrocientosSesentaYMasLaBarraVaEnUnaFilaConElBotonDeSiempre() {
+        for panel in [460.0, 560.0] {
+            let fila: Double = BarraDeCompraAncha.anchoDeLaFila(anchoDePanel: panel)
+            for total in totalesDePrueba {
+                XCTAssertEqual(
+                    BarraDeCompraAncha.forma(anchoDeLaFila: fila, total: total, apoyo: apoyoCorto, escalaLetra: 1, letraGrande: false),
+                    .fila(anchoBoton: BarraDeCompraAncha.anchoPreferidoDelBoton), "panel \(panel), \(total)"
+                )
+            }
+        }
+    }
+
+    func testConElPanelAngostoElBotonCedeAnchoAlTotal() {
+        // «$2,455.20» (el caso de la captura) en un panel de 340 pt: el botón baja de 168 a lo que sobra, sin pasar de su mínimo.
+        let fila: Double = BarraDeCompraAncha.anchoDeLaFila(anchoDePanel: 340)
+        let forma: BarraDeCompraAncha.Forma = BarraDeCompraAncha.forma(
+            anchoDeLaFila: fila, total: "$2,455.20", apoyo: apoyoCorto, escalaLetra: 1, letraGrande: false
+        )
+        guard case .fila(let boton) = forma else { return XCTFail("cabe en una fila con el botón más angosto") }
+        XCTAssertLessThan(boton, BarraDeCompraAncha.anchoPreferidoDelBoton)
+        XCTAssertGreaterThanOrEqual(boton, BarraDeCompraAncha.anchoMinimoDelBoton)
+        XCTAssertEqual(boton, 148, accuracy: 1)
+        XCTAssertNotNil(forma.anchoDelBoton)
+        XCTAssertFalse(forma.esApilada)
+    }
+
+    func testSiNiCediendoElBotonCabenElTotalVaEnSuRenglonYElBotonDebajo() {
+        // El panel de la captura (307 pt): fila de 275 pt. El total de $2,455.20 con su ícono necesita ~152 pt: sobran 115 < 128.
+        let fila: Double = BarraDeCompraAncha.anchoDeLaFila(anchoDePanel: 307)
+        let forma: BarraDeCompraAncha.Forma = BarraDeCompraAncha.forma(
+            anchoDeLaFila: fila, total: "$2,455.20", apoyo: apoyoCorto, escalaLetra: 1, letraGrande: false
+        )
+        XCTAssertEqual(forma, .apilada)
+        XCTAssertTrue(forma.esApilada)
+        XCTAssertNil(forma.anchoDelBoton)
+        // $12,345.67 ya apila con un panel de 320 pt.
+        XCTAssertEqual(
+            BarraDeCompraAncha.forma(
+                anchoDeLaFila: BarraDeCompraAncha.anchoDeLaFila(anchoDePanel: 320), total: "$12,345.67", apoyo: apoyoCorto,
+                escalaLetra: 1, letraGrande: false
+            ),
+            .apilada
+        )
+    }
+
+    func testConLetraGrandeSiempreVaApiladaYSinMedirUsaLaFila() {
+        XCTAssertEqual(
+            BarraDeCompraAncha.forma(anchoDeLaFila: 900, total: "$558.00", apoyo: "", escalaLetra: 1.4, letraGrande: true), .apilada
+        )
+        XCTAssertEqual(
+            BarraDeCompraAncha.forma(anchoDeLaFila: 0, total: "$12,345.67", apoyo: apoyoCorto, escalaLetra: 1, letraGrande: false),
+            .fila(anchoBoton: BarraDeCompraAncha.anchoPreferidoDelBoton)
+        )
+    }
+
+    func testUnApoyoLargoPideMasAnchoParaNoPasarDeDosLineas() {
+        let largo: String = String(repeating: "Zona muy larga · ", count: 5)
+        let fila: Double = BarraDeCompraAncha.anchoDeLaFila(anchoDePanel: 460)
+        XCTAssertEqual(
+            BarraDeCompraAncha.forma(anchoDeLaFila: fila, total: "$2,455.20", apoyo: apoyoCorto, escalaLetra: 1, letraGrande: false),
+            .fila(anchoBoton: BarraDeCompraAncha.anchoPreferidoDelBoton)
+        )
+        XCTAssertEqual(
+            BarraDeCompraAncha.forma(anchoDeLaFila: fila, total: "$2,455.20", apoyo: largo, escalaLetra: 1, letraGrande: false),
+            .apilada
+        )
+    }
+
+    func testElAnchoEstimadoCreceConLaLetraYNuncaEncogeBajoLaNormal() {
+        XCTAssertEqual(AnchoDeCifras.cifra("$12,345.67", tamano: 24, escalaLetra: 1), 10 * 24 * 0.62, accuracy: 0.0001)
+        XCTAssertEqual(AnchoDeCifras.cifra("$12,345.67", tamano: 24, escalaLetra: 0.8), AnchoDeCifras.cifra("$12,345.67", tamano: 24, escalaLetra: 1))
+        XCTAssertGreaterThan(
+            AnchoDeCifras.cifra("$12,345.67", tamano: 24, escalaLetra: 1.5), AnchoDeCifras.cifra("$12,345.67", tamano: 24, escalaLetra: 1)
+        )
+        XCTAssertGreaterThan(AnchoDeCifras.texto("2 boletos · Platea", tamano: 14, escalaLetra: 1), 0)
     }
 }

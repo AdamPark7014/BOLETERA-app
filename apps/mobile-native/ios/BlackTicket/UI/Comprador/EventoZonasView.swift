@@ -411,6 +411,8 @@ struct EventoZonaFila: View {
     var colorDeZona: Color? = nil
     /// «Avisarme si se libera» de una zona agotada: no se pone cuando la tarjeta del mapa, a la vista, ya lo ofrece.
     var conAvisarme: Bool = true
+    /// Lo que mide de verdad la fila nombre + precio (0 = todavía sin medir): con él se decide si el precio va al lado o abajo.
+    @State private var anchoDeLaFila: CGFloat = 0
 
     private var oferta: Oferta { zona.oferta }
     private var radio: CGFloat { dentroDeNivel ? Radio.boton : Radio.tarjeta }
@@ -471,9 +473,17 @@ struct EventoZonaFila: View {
 
     private var grande: Bool { Adaptable.esLetraGrande(tamano) }
 
-    /// Nombre y precio lado a lado; con letra grande el precio pasa debajo del nombre y ninguno se corta.
+    /// El precio no cabe junto al nombre sin dejarle lo mínimo: pasa a su propio renglón, debajo, ENTERO (nunca «$1,227.6 / 0»).
+    private var precioAbajo: Bool {
+        PrecioEnTarjetaDeZona.apilar(
+            anchoDeLaFila: Double(anchoDeLaFila), precio: PrecioFicha.texto(oferta.allInPrice),
+            escalaLetra: Double(Adaptable.escalaDeLetra(tamano))
+        )
+    }
+
+    /// Nombre y precio lado a lado; con letra grande, o si el precio no cabe junto al nombre, el precio pasa debajo y ninguno se corta.
     private var disposicion: AnyLayout {
-        CompradorMedidas.filaOColumna(apilar: grande, horizontal: .leading, vertical: .top, espacio: Esp.s)
+        CompradorMedidas.filaOColumna(apilar: grande || precioAbajo, horizontal: .leading, vertical: .top, espacio: Esp.s)
     }
 
     private var contenido: some View {
@@ -516,6 +526,7 @@ struct EventoZonaFila: View {
                 precio
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .midiAncho { (ancho: CGFloat) in anchoDeLaFila = ancho }
         }
     }
 
@@ -551,15 +562,21 @@ struct EventoZonaFila: View {
         }
     }
 
+    /// El precio y su etiqueta, en UNA línea cada uno y sin ceder ancho: el nombre y las insignias son los que se parten.
     private var precio: some View {
-        VStack(alignment: grande ? .leading : .trailing, spacing: 2) {
+        VStack(alignment: grande || precioAbajo ? .leading : .trailing, spacing: 2) {
             Text(PrecioFicha.texto(oferta.allInPrice))
                 .font(Tipografia.cifra(20))
                 .foregroundStyle(piel.acento)
-            Text("por boleto")
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            Text(PrecioEnTarjetaDeZona.etiqueta)
                 .font(Tipo.etiqueta)
                 .foregroundStyle(piel.tintaSuave)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
+        .layoutPriority(1)
     }
 }
 

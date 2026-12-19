@@ -51,13 +51,17 @@ enum EncuadreAsientos {
     /// La cámara que deja a la vista el ANCHO completo de los asientos entre los carriles (`carril` pt a cada lado, donde van
     /// las letras de fila), centrada en ellos. Con la zona entera cabiendo con un paso de 16 pt o más, se enseña entera; si no,
     /// el ancho completo con un paso de al menos 14 pt (tocable) y la zona se recorre en vertical.
+    ///
+    /// `margenSuperior`: lo que se come por arriba la franja de la píldora «ESCENARIO» (`FranjaDelEscenario`): los asientos se
+    /// encuadran en lo que queda debajo de ella y la primera fila nunca cae bajo la franja. 0 sin franja.
     static func camara(
         asientos: LimitesMapa, pasoAsiento: Double, ancho: Double, alto: Double, carril: Double,
-        escalaMin: Double, escalaMax: Double
+        escalaMin: Double, escalaMax: Double, margenSuperior: Double = 0
     ) -> EncuadreDeAsientos {
         let paso: Double = max(pasoAsiento, 0.0001)
+        let arriba: Double = min(max(margenSuperior, 0), max(alto / 2, 0))
         let anchoUtil: Double = max(ancho - 2 * carril, 1)
-        let altoUtil: Double = max(alto - 2 * aireVertical, 1)
+        let altoUtil: Double = max(alto - arriba - 2 * aireVertical, 1)
         let w: Double = max(asientos.ancho, 1)
         let h: Double = max(asientos.alto, 1)
         let sAncho: Double = anchoUtil / w
@@ -74,7 +78,9 @@ enum EncuadreAsientos {
         s = min(max(s, escalaMin), max(escalaMin, escalaMax))
         let cabeAncho: Bool = w * s <= anchoUtil + 0.5
         let cabeTodo: Bool = cabeAncho && h * s <= altoUtil + 0.5
-        return EncuadreDeAsientos(camara: Camara(escala: s, cx: asientos.cx, cy: asientos.cy), cabeAncho: cabeAncho, cabeTodo: cabeTodo)
+        // El centro útil queda `arriba / 2` pt más abajo que el del marco: la cámara mira ese tanto más arriba (en unidades del mapa).
+        let cy: Double = asientos.cy - (arriba / 2) / s
+        return EncuadreDeAsientos(camara: Camara(escala: s, cx: asientos.cx, cy: cy), cabeAncho: cabeAncho, cabeTodo: cabeTodo)
     }
 
     /// Dónde cae en pantalla el eje x de un asiento con una cámara dada.

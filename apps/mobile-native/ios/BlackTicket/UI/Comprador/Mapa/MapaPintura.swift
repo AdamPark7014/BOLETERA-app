@@ -282,8 +282,18 @@ final class PinturaMapa: @unchecked Sendable {
             )
         )
 
+        // Con el escenario fuera del marco, arriba va una FRANJA solo para la píldora «ESCENARIO» y el mapa se recorta debajo de ella:
+        // la píldora nunca queda sobre asientos (`FranjaDelEscenario`). Con el escenario a la vista no hay franja.
+        let conFranja: Bool = FranjaDelEscenario.activa(
+            escenario: escenario?.limitesMundo, camara: cam, marcoAncho: w, marcoAlto: h
+        )
+        var cuerpo: GraphicsContext = contexto
+        if conFranja {
+            cuerpo.clip(to: Path(FranjaDelEscenario.contenido(marcoAncho: w, marcoAlto: h, activa: true)))
+        }
+
         // Mundo: todo en unidades del mapa, con la cámara aplicada como transformación.
-        var mundo = contexto
+        var mundo = cuerpo
         mundo.translateBy(x: w / 2 - s * cam.cx, y: h / 2 - s * cam.cy)
         mundo.scaleBy(x: s, y: s)
         pintarMundo(&mundo, s: s, ventana: ventana, t: t, hayElegida: hayElegida, datos: datos)
@@ -293,15 +303,67 @@ final class PinturaMapa: @unchecked Sendable {
         let dibujaAsientos: Bool = mapa.tieneAsientos && alfaAsientos > 0.01 && pasoPx >= ReglasCamara.asientoVisible
         let carril: Double = CarrilesDeFila.carril(pasoPx: pasoPx, marcoAncho: w, hayAsientos: dibujaAsientos)
         if dibujaAsientos {
-            var capaAsientos: GraphicsContext = contexto
+            var capaAsientos: GraphicsContext = cuerpo
             capaAsientos.opacity = alfaAsientos
             pintarAsientos(&capaAsientos, cam: cam, w: w, h: h, pasoPx: pasoPx, ventana: ventana, carril: carril, datos: datos)
         }
         // Los asientos elegidos se ven siempre, aunque el mapa esté alejado.
-        pintarElegidos(&contexto, cam: cam, w: w, h: h, pasoPx: pasoPx, carril: carril, datos: datos)
+        pintarElegidos(&cuerpo, cam: cam, w: w, h: h, pasoPx: pasoPx, carril: carril, datos: datos)
 
         // Letreros.
-        pintarLetreros(&contexto, cam: cam, w: w, h: h, alfaLetrero: alfaLetrero, alfaAsientos: alfaAsientos, datos: datos)
+        pintarLetreros(
+            &cuerpo, cam: cam, w: w, h: h, alfaLetrero: alfaLetrero, alfaAsientos: alfaAsientos, conFranja: conFranja, datos: datos
+        )
+
+        // La franja y su píldora, sobre el contexto SIN recortar: lo de debajo ya quedó recortado y nada se cruza con ella.
+        if conFranja {
+            pintarFranjaDelEscenario(&contexto, cam: cam, w: w, h: h, datos: datos)
+        }
+    }
+
+    /// La franja de arriba del plano con la píldora «▲ ESCENARIO»: una banda oscura y, dentro, la píldora pegada al lado del marco
+    /// donde quedó el escenario, con su flecha girada hacia él (MAPA-R6-09). Solo existe con el escenario fuera del marco.
+    private func pintarFranjaDelEscenario(_ ctx: inout GraphicsContext, cam: Camara, w: Double, h: Double, datos: DatosDeCuadro) {
+        guard let e = escenario else { return }
+        let escala: Double = datos.escalaLetra
+        if etiquetaEscenario == nil {
+            let nombre: String = e.tipo == .cancha ? "CANCHA" : "ESCENARIO"
+            etiquetaEscenario = ctx.resolve(Text(nombre).font(fuente(12, .bold, escala)).tracking(1.2))
+        }
+        guard let capa = etiquetaEscenario else { return }
+        let franja: CGRect = FranjaDelEscenario.franja(marcoAncho: w, activa: true)
+        // Banda: negro casi liso con un filo debajo, para que el mapa recortado no parezca cortado por error.
+        ctx.fill(Path(franja), with: .color(Color.black.opacity(0.94)))
+        ctx.fill(
+            Path(CGRect(x: 0, y: franja.maxY - 1, width: franja.width, height: 1)),
+            with: .color(Color(hex: 0xC4A882, opacidad: 0.28))
+        )
+        let tam: CGSize = medida(capa)
+        let ancho: Double = Double(tam.width) + 12 + 16
+        let alto: Double = FranjaDelEscenario.altoDeLaPildora(altoDeTexto: Double(tam.height))
+        let x0: Double = CamaraMapa.mundoAPantallaX(cam, e.x, ancho: w)
+        let x1: Double = CamaraMapa.mundoAPantallaX(cam, e.x + e.ancho, ancho: w)
+        let y0: Double = CamaraMapa.mundoAPantallaY(cam, e.y, alto: h)
+        let y1: Double = CamaraMapa.mundoAPantallaY(cam, e.y + e.fondo, alto: h)
+        let sitio: PuestoIndicadorEscenario = FranjaDelEscenario.puestoDeLaPildora(
+            cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, marcoAncho: w, marcoAlto: h, ancho: ancho, alto: alto
+        )
+        let caja = CGRect(x: sitio.x - ancho / 2, y: sitio.y - alto / 2, width: ancho, height: alto)
+        let placa = Path(roundedRect: caja, cornerRadius: alto / 2)
+        ctx.fill(placa, with: .color(Color(hex: 0x14110D)))
+        ctx.stroke(placa, with: .color(Color(hex: 0xC4A882, opacidad: 0.7)), lineWidth: 1)
+        var flecha = Path()
+        flecha.move(to: CGPoint(x: 0, y: -5))
+        flecha.addLine(to: CGPoint(x: 4.5, y: 4))
+        flecha.addLine(to: CGPoint(x: -4.5, y: 4))
+        flecha.closeSubpath()
+        var capaFlecha: GraphicsContext = ctx
+        capaFlecha.translateBy(x: caja.minX + 14, y: sitio.y)
+        capaFlecha.rotate(by: Angle.degrees(sitio.giro))
+        capaFlecha.fill(flecha, with: .color(Color(hex: 0xF1E2C6)))
+        var dibujo = capa
+        dibujo.shading = .color(Color(hex: 0xF1E2C6))
+        ctx.draw(dibujo, at: CGPoint(x: caja.minX + 24 + Double(tam.width) / 2, y: sitio.y), anchor: .center)
     }
 
     private func pintarMundo(_ mundo: inout GraphicsContext, s: Double, ventana: LimitesMapa, t: Double, hayElegida: Bool, datos: DatosDeCuadro) {
@@ -619,14 +681,17 @@ final class PinturaMapa: @unchecked Sendable {
     ///  - Un letrero nunca va encima de un asiento elegido (se reserva su lugar).
     ///  - Las zonas sin asientos (Pista general) conservan su letrero a cualquier zoom, porque no hay asientos que tapar.
     ///  - La placa del escenario, con asientos a la vista, solo se pone si cabe entera sobre el dibujo del escenario.
+    ///  - Con el escenario fuera del marco su píldora no se pinta aquí sino en la franja de arriba (`conFranja`).
     private func pintarLetreros(
-        _ ctx: inout GraphicsContext, cam: Camara, w: Double, h: Double, alfaLetrero: Double, alfaAsientos: Double, datos: DatosDeCuadro
+        _ ctx: inout GraphicsContext, cam: Camara, w: Double, h: Double, alfaLetrero: Double, alfaAsientos: Double,
+        conFranja: Bool, datos: DatosDeCuadro
     ) {
         var reservas: [ReservaLetrero] = []
         let escala = datos.escalaLetra
 
-        // Escenario: su nombre va encima del escenario, con una placa oscura para leerse sobre cualquier cosa.
-        if let e = escenario {
+        // Escenario: su nombre va encima del escenario, con una placa oscura para leerse sobre cualquier cosa. Con el escenario fuera
+        // del marco no se pinta aquí: su píldora vive en la franja de arriba (`pintarFranjaDelEscenario`), nunca sobre el mapa.
+        if let e = escenario, !conFranja {
             let nombre = e.tipo == .cancha ? "CANCHA" : "ESCENARIO"
             if etiquetaEscenario == nil {
                 etiquetaEscenario = ctx.resolve(Text(nombre).font(fuente(12, .bold, escala)).tracking(1.2))
@@ -636,54 +701,25 @@ final class PinturaMapa: @unchecked Sendable {
                 let x1 = CamaraMapa.mundoAPantallaX(cam, e.x + e.ancho, ancho: w)
                 let y0 = CamaraMapa.mundoAPantallaY(cam, e.y, alto: h)
                 let y1 = CamaraMapa.mundoAPantallaY(cam, e.y + e.fondo, alto: h)
-                let dentro = x1 >= 0 && x0 <= w && y1 >= 0 && y0 <= h
-                if dentro {
-                    let tam = medida(capa)
-                    let ancho = Double(tam.width) + 12
-                    let alto = Double(tam.height) + 6
-                    let vx0 = max(x0, 0), vx1 = min(x1, w)
-                    let vy0 = max(y0, 0), vy1 = min(y1, h)
-                    // Con asientos a la vista la placa cabe entera sobre el escenario o no se pone: nunca cae sobre asientos.
-                    let cabeEnElEscenario = ancho <= vx1 - vx0 && alto <= vy1 - vy0
-                    if alfaAsientos <= 0 || cabeEnElEscenario {
-                        let cx = min(max((x0 + x1) / 2, 0), w)
-                        let cy = min(max((y0 + y1) / 2, 0), h)
-                        let px = min(max(cx - ancho / 2, 2), max(2, w - ancho - 2))
-                        let py = min(max(cy - alto / 2, 2), max(2, h - alto - 2))
-                        let placa = Path(roundedRect: CGRect(x: px, y: py, width: ancho, height: alto), cornerRadius: alto / 2)
-                        ctx.fill(placa, with: .color(Color.black.opacity(0.72)))
-                        ctx.stroke(placa, with: .color(Color(hex: 0xC4A882, opacidad: 0.7)), lineWidth: 1)
-                        var dibujo = capa
-                        dibujo.shading = .color(Color(hex: 0xF1E2C6))
-                        ctx.draw(dibujo, at: CGPoint(x: px + ancho / 2, y: py + alto / 2), anchor: .center)
-                        reservas.append(ReservaLetrero(x: px + ancho / 2, y: py + alto / 2, ancho: ancho, alto: alto))
-                    }
-                } else {
-                    // El escenario salió del marco al acercar: un indicador fijo en el borde dice de qué lado queda, con su flecha
-                    // (MAPA-R6-09). Con el escenario a la vista no hace falta: se ve él mismo.
-                    let tam = medida(capa)
-                    let ancho = Double(tam.width) + 12 + 16
-                    let alto = Double(tam.height) + 6
-                    let sitio: PuestoIndicadorEscenario = IndicadorDeEscenario.puesto(
-                        cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, marcoAncho: w, marcoAlto: h, ancho: ancho, alto: alto
-                    )
-                    let caja = CGRect(x: sitio.x - ancho / 2, y: sitio.y - alto / 2, width: ancho, height: alto)
-                    let placa = Path(roundedRect: caja, cornerRadius: alto / 2)
-                    ctx.fill(placa, with: .color(Color.black.opacity(0.82)))
+                let tam = medida(capa)
+                let ancho = Double(tam.width) + 12
+                let alto = Double(tam.height) + 6
+                let vx0 = max(x0, 0), vx1 = min(x1, w)
+                let vy0 = max(y0, 0), vy1 = min(y1, h)
+                // Con asientos a la vista la placa cabe entera sobre el escenario o no se pone: nunca cae sobre asientos.
+                let cabeEnElEscenario = ancho <= vx1 - vx0 && alto <= vy1 - vy0
+                if alfaAsientos <= 0 || cabeEnElEscenario {
+                    let cx = min(max((x0 + x1) / 2, 0), w)
+                    let cy = min(max((y0 + y1) / 2, 0), h)
+                    let px = min(max(cx - ancho / 2, 2), max(2, w - ancho - 2))
+                    let py = min(max(cy - alto / 2, 2), max(2, h - alto - 2))
+                    let placa = Path(roundedRect: CGRect(x: px, y: py, width: ancho, height: alto), cornerRadius: alto / 2)
+                    ctx.fill(placa, with: .color(Color.black.opacity(0.72)))
                     ctx.stroke(placa, with: .color(Color(hex: 0xC4A882, opacidad: 0.7)), lineWidth: 1)
-                    var flecha = Path()
-                    flecha.move(to: CGPoint(x: 0, y: -5))
-                    flecha.addLine(to: CGPoint(x: 4.5, y: 4))
-                    flecha.addLine(to: CGPoint(x: -4.5, y: 4))
-                    flecha.closeSubpath()
-                    var capaFlecha: GraphicsContext = ctx
-                    capaFlecha.translateBy(x: caja.minX + 14, y: sitio.y)
-                    capaFlecha.rotate(by: Angle.degrees(sitio.giro))
-                    capaFlecha.fill(flecha, with: .color(Color(hex: 0xF1E2C6)))
                     var dibujo = capa
                     dibujo.shading = .color(Color(hex: 0xF1E2C6))
-                    ctx.draw(dibujo, at: CGPoint(x: caja.minX + 24 + Double(tam.width) / 2, y: sitio.y), anchor: .center)
-                    reservas.append(ReservaLetrero(x: sitio.x, y: sitio.y, ancho: ancho, alto: alto))
+                    ctx.draw(dibujo, at: CGPoint(x: px + ancho / 2, y: py + alto / 2), anchor: .center)
+                    reservas.append(ReservaLetrero(x: px + ancho / 2, y: py + alto / 2, ancho: ancho, alto: alto))
                 }
             }
         }

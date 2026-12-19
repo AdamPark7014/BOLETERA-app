@@ -97,6 +97,15 @@ final class ControlMapa {
         ModoDeAsientos.vigente(escala: camara?.escala ?? 0, escalaDeEntrada: escalaDeModo)
     }
 
+    /// El escenario salió del marco: arriba del plano hay una franja con la píldora «ESCENARIO» y el mapa se recorta debajo de ella
+    /// (`FranjaDelEscenario`). Con el escenario a la vista, o en un recinto sin escenario, no hay franja.
+    var franjaDelEscenario: Bool {
+        guard let cam = camara else { return false }
+        return FranjaDelEscenario.activa(
+            escenario: mapa.escenario?.limitesMundo, camara: cam, marcoAncho: ancho, marcoAlto: alto
+        )
+    }
+
     /// Cuánto se acercó el mapa respecto al recinto completo (1 = completo). Con él se decide si ya se ven los asientos.
     var zoomRelativo: Double {
         VistaAsientos.zoomRelativo(escala: camara?.escala ?? 0, escalaEncuadre: encuadreCam?.escala ?? 0)
@@ -272,10 +281,19 @@ final class ControlMapa {
         if let a = z.seccion.asientos, let l = EncuadreAsientos.limites(xs: a.xs, ys: a.ys, paso: mapa.pasoAsiento) {
             limites = l
         }
-        let encuadre: EncuadreDeAsientos = EncuadreAsientos.camara(
+        var encuadre: EncuadreDeAsientos = EncuadreAsientos.camara(
             asientos: limites, pasoAsiento: mapa.pasoAsiento, ancho: ancho, alto: alto, carril: CarrilesDeFila.ancho,
             escalaMin: escMin, escalaMax: escMax
         )
+        // Con el escenario fuera del marco, arriba va la franja de su píldora: los asientos se encuadran debajo de ella.
+        if FranjaDelEscenario.activa(
+            escenario: mapa.escenario?.limitesMundo, camara: encuadre.camara, marcoAncho: ancho, marcoAlto: alto
+        ) {
+            encuadre = EncuadreAsientos.camara(
+                asientos: limites, pasoAsiento: mapa.pasoAsiento, ancho: ancho, alto: alto, carril: CarrilesDeFila.ancho,
+                escalaMin: escMin, escalaMax: escMax, margenSuperior: FranjaDelEscenario.altoDeLaFranja
+            )
+        }
         escalaDeModo = encuadre.camara.escala
         volarA(encuadre.camara)
     }

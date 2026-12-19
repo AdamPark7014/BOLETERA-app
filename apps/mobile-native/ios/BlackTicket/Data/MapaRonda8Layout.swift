@@ -224,13 +224,25 @@ enum TarjetaDeZona {
     ///   - estadoAsiento: lo que dice el API de ese asiento (`nil`: todavía no se sabe).
     ///   - elegido: ese asiento ya está entre los elegidos.
     ///   - mensaje: un aviso que reemplaza lo demás («Máximo 6 asientos por compra.»).
+    ///   - elegidos: todos los asientos elegidos de la compra. Si el tocado es uno de ellos y hay dos o más, la tarjeta dice cuántos
+    ///     son y cuáles («2 asientos elegidos» · «Platea · D7, D8») en vez de nombrar solo el último que se tocó.
     static func contenido(
-        zona: ZonaMapa, indiceAsiento: Int?, estadoAsiento: EstadoAsiento?, elegido: Bool, mensaje: String?
+        zona: ZonaMapa, indiceAsiento: Int?, estadoAsiento: EstadoAsiento?, elegido: Bool, mensaje: String?,
+        elegidos: [AsientoElegido] = []
     ) -> ContenidoDeTarjeta {
         let nombre: String = ZonasMapa.nombreDeNegocio(zona)
         var precio: String? = nil
         if let oferta = zona.oferta { precio = PrecioFicha.texto(oferta.allInPrice) }
         if let i = indiceAsiento, let a = zona.seccion.asientos, i >= 0, i < a.cantidad {
+            if elegido && mensaje == nil && elegidos.count >= 2 {
+                // Con dos o más elegidos, nombrar solo el último tocado confundía («Fila D · Asiento 8» con D7 y D8 elegidos): la
+                // tarjeta resume la elección entera. Los chips «Quitar» de «Tus asientos» siguen donde estaban.
+                let lugares: String = TextoBarraMapa.asientosCompactos(elegidos)
+                return ContenidoDeTarjeta(
+                    titulo: "\(elegidos.count) asientos elegidos", subtitulo: nombre + " · " + lugares, precio: precio,
+                    estado: precio == nil ? "" : "por boleto", nota: nil, esDeAsiento: true
+                )
+            }
             // La tarjeta de un asiento habla de ESE asiento: todos los elegidos van en la barra de compra y en «Tus asientos»
             // (antes repetía «Elegido · tus asientos: C7, C8», MAPA-R6-08).
             let estado: String = mensaje ?? SeleccionAsientos.textoDeEstado(estadoAsiento, elegido: elegido)
@@ -291,5 +303,80 @@ extension MapaZonas {
     func colorDeZona(ofertaId: String?) -> UInt32? {
         guard let zona = deOferta(ofertaId), zona.tramo >= 0, zona.tramo < tramos.count else { return nil }
         return tramos[zona.tramo].color
+    }
+}
+
+// MARK: MAPA-R7-09 (2.º arreglo) · la píldora «ESCENARIO» vive en una franja propia, nunca sobre asientos
+
+extension EscenarioMapa {
+    /// El rectángulo del escenario en el mundo del mapa (para las cuentas de la franja).
+    var limitesMundo: LimitesMapa {
+        LimitesMapa(minX: x, minY: y, maxX: x + ancho, maxY: y + fondo)
+    }
+}
+
+/// Con el mapa acercado y el escenario fuera del marco, la píldora «▲ ESCENARIO» flotaba sobre el dibujo y en la captura de CI del
+/// iPhone 16 Pro tapaba los asientos A3 a A7 de VIP. Ahora el visor reserva una FRANJA arriba donde solo vive la píldora y todo lo
+/// demás (zonas, asientos, letras de fila, asientos elegidos) se recorta debajo de ella: franja y contenido nunca se cruzan, con
+/// ningún zoom ni desplazamiento. Con el escenario a la vista no hay franja y el mapa se ve igual que siempre.
+enum FranjaDelEscenario {
+    /// Alto de la franja (pt): la píldora (letra de 12 pt hasta ×1.3, más 6 de aire) cabe con 2 pt por lado.
+    static let altoDeLaFranja: Double = 32
+
+    /// Aire (pt) arriba y abajo de la píldora dentro de la franja.
+    static let aireDeLaPildora: Double = 2
+
+    /// ¿Hay franja? Sí cuando el escenario quedó fuera del marco con esta cámara: es la MISMA cuenta con la que la pintura decide
+    /// si el escenario se ve (`pintarLetreros`), así que nunca hay franja y escenario a la vez.
+    static func activa(escenario: LimitesMapa?, camara: Camara, marcoAncho: Double, marcoAlto: Double) -> Bool {
+        guard let e = escenario, marcoAncho > 0, marcoAlto > 0 else { return false }
+        let x0: Double = CamaraMapa.mundoAPantallaX(camara, e.minX, ancho: marcoAncho)
+        let x1: Double = CamaraMapa.mundoAPantallaX(camara, e.maxX, ancho: marcoAncho)
+        let y0: Double = CamaraMapa.mundoAPantallaY(camara, e.minY, alto: marcoAlto)
+        let y1: Double = CamaraMapa.mundoAPantallaY(camara, e.maxY, alto: marcoAlto)
+        let dentro: Bool = x1 >= 0 && x0 <= marcoAncho && y1 >= 0 && y0 <= marcoAlto
+        return !dentro
+    }
+
+    /// Cuánto se come la franja del alto del marco: 0 sin franja.
+    static func tope(activa: Bool) -> Double {
+        activa ? altoDeLaFranja : 0
+    }
+
+    /// El rectángulo de la franja, en pantalla (alto 0 si no hay).
+    static func franja(marcoAncho: Double, activa: Bool) -> CGRect {
+        CGRect(x: 0, y: 0, width: max(marcoAncho, 0), height: tope(activa: activa))
+    }
+
+    /// El rectángulo donde se dibuja el mapa: todo el marco sin franja; con franja, lo que queda debajo de ella.
+    static func contenido(marcoAncho: Double, marcoAlto: Double, activa: Bool) -> CGRect {
+        let arriba: Double = min(tope(activa: activa), max(marcoAlto, 0))
+        return CGRect(x: 0, y: arriba, width: max(marcoAncho, 0), height: max(marcoAlto - arriba, 0))
+    }
+
+    /// ¿El toque cayó en la franja? Ahí no hay nada que elegir: el contenido de debajo está recortado.
+    static func enLaFranja(y: Double, activa: Bool) -> Bool {
+        activa && y < altoDeLaFranja
+    }
+
+    /// Alto de la píldora a partir del alto de su texto (6 pt de aire).
+    static func altoDeLaPildora(altoDeTexto: Double) -> Double {
+        altoDeTexto + 6
+    }
+
+    /// ¿La píldora cabe entera dentro de la franja, con su aire?
+    static func cabeLaPildora(alto: Double) -> Bool {
+        alto <= altoDeLaFranja - 2 * aireDeLaPildora
+    }
+
+    /// Dónde va la píldora: dentro de la franja, centrada en ella a lo alto; a lo ancho, sobre el escenario si cae en el marco o
+    /// pegada al borde más cercano a él; la flecha apunta hacia donde quedó el escenario.
+    static func puestoDeLaPildora(
+        cx: Double, cy: Double, marcoAncho: Double, marcoAlto: Double, ancho: Double, alto: Double
+    ) -> PuestoIndicadorEscenario {
+        let base: PuestoIndicadorEscenario = IndicadorDeEscenario.puesto(
+            cx: cx, cy: cy, marcoAncho: marcoAncho, marcoAlto: marcoAlto, ancho: ancho, alto: alto
+        )
+        return PuestoIndicadorEscenario(x: base.x, y: altoDeLaFranja / 2, giro: base.giro, senala: true)
     }
 }

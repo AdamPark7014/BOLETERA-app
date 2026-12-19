@@ -52,7 +52,8 @@ struct TarjetaDeZonaMapa: View {
                 : nil
         }
         return TarjetaDeZona.contenido(
-            zona: zona, indiceAsiento: indice, estadoAsiento: estadoAsiento, elegido: elegido, mensaje: estado.mensaje
+            zona: zona, indiceAsiento: indice, estadoAsiento: estadoAsiento, elegido: elegido, mensaje: estado.mensaje,
+            elegidos: elegidos
         )
     }
 

@@ -12,12 +12,12 @@ struct EventoBarraAccion: View {
     let modelo: EventoModelo
     let evento: EventoCatalogo
     @State private var verDesglose = false
+    /// Lo que mide de verdad la fila del total y «Comprar» (0 = todavía sin medir): con él se decide si caben en una fila.
+    @State private var anchoDeLaFila: CGFloat = 0
 
-    /// Total y «Comprar» en una fila; con letra grande, uno debajo del otro (nada se corta).
-    private var disposicion: AnyLayout {
-        CompradorMedidas.filaOColumna(
-            apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: Esp.s
-        )
+    /// Total y «Comprar» en una fila; con letra grande o si el total no cabe junto al botón, uno debajo del otro (nada se corta).
+    private func disposicion(apilar: Bool) -> AnyLayout {
+        CompradorMedidas.filaOColumna(apilar: apilar, horizontal: .leading, vertical: .center, espacio: Esp.s)
     }
 
     var body: some View {
@@ -66,8 +66,14 @@ struct EventoBarraAccion: View {
         let apoyo: String = CompradorLogica.apoyoDeCompra(cantidad: cantidad, zona: zonaRotulo, asientos: lugares)
         // UNA línea, con o sin asientos: «2 boletos · Platea · C7, D7» (MAPA-R4-06). VoiceOver conserva la frase larga.
         let lineaApoyo: String = TextoBarraMapa.linea(cantidad: cantidad, zona: zonaRotulo, asientos: modelo.asientosElegidos)
-        let apilar: Bool = Adaptable.esLetraGrande(tamano)
-        disposicion {
+        // El total NUNCA se corta («$2,455…» en iPad con el panel angosto, ronda 7): el bloque del total toma el ancho que necesita, el
+        // botón cede hasta su mínimo y, si ni así caben, el total va en su renglón y el botón debajo (`BarraDeCompraAncha`).
+        let forma: BarraDeCompraAncha.Forma = BarraDeCompraAncha.forma(
+            anchoDeLaFila: Double(anchoDeLaFila), total: PrecioFicha.texto(total), apoyo: lineaApoyo,
+            escalaLetra: Double(Adaptable.escalaDeLetra(tamano)), letraGrande: Adaptable.esLetraGrande(tamano)
+        )
+        let apilar: Bool = forma.esApilada
+        disposicion(apilar: apilar) {
             Button {
                 verDesglose = true
             } label: {
@@ -78,16 +84,17 @@ struct EventoBarraAccion: View {
                             .foregroundStyle(piel.tinta)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
+                            .layoutPriority(1)
                         Image(systemName: "info.circle")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(piel.acento)
                             .accessibilityHidden(true)
                     }
-                    // Una sola línea: con la letra grande o con muchos asientos baja a otro renglón, pero nunca se corta.
+                    // Con letra grande o con muchos asientos baja a otro renglón (dos como mucho junto al botón), pero nunca se corta.
                     Text(lineaApoyo)
                         .font(Tipo.secundario)
                         .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(apilar || lugares != nil ? nil : 1)
+                        .lineLimit(apilar || lugares != nil ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, minHeight: Alto.toque, alignment: .leading)
@@ -103,8 +110,9 @@ struct EventoBarraAccion: View {
             ) {
                 Task { await modelo.apartar(api: sesion.comprador) }
             }
-            .frame(width: apilar ? nil : 168)
+            .frame(width: forma.anchoDelBoton.map { (ancho: Double) -> CGFloat in CGFloat(ancho) })
         }
+        .midiAncho { (ancho: CGFloat) in anchoDeLaFila = ancho }
         if modelo.apartando {
             Text("Apartando tus lugares. A veces verificamos que eres una persona; tarda un momento.")
                 .font(Tipo.secundario)
