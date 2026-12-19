@@ -352,6 +352,48 @@ export class TaquillaPosService {
       }
     }
 
+    // El cambio lo calcula el servidor con el total real: la pantalla lo calculaba sobre su
+    // cotización, y si esa traía cargos de otro canal el cajero entregaba de menos.
+    let changeGiven: number | undefined;
+    const cashReceived =
+      data.cashReceived != null && Number.isFinite(Number(data.cashReceived))
+        ? roundMoney2(Number(data.cashReceived))
+        : undefined;
+    if (!isComp && cashReceived != null && (primaryMethod === 'CASH' || cashPart > 0)) {
+      const total = roundMoney2(Number(order.totalAmount));
+      const cardShare = mixed ? (paymentParts.find((p) => p.method === 'CARD')?.amount ?? 0) : 0;
+      const cashDue = roundMoney2(Math.max(0, total - cardShare));
+      changeGiven = roundMoney2(Math.max(0, cashReceived - cashDue));
+      const clientChange =
+        data.changeGiven != null && Number.isFinite(Number(data.changeGiven))
+          ? roundMoney2(Number(data.changeGiven))
+          : undefined;
+      if (clientChange !== changeGiven) {
+        const prev = ((order as { posOps?: Record<string, unknown> }).posOps || {}) as Record<
+          string,
+          unknown
+        >;
+        await this.prisma.order.update({
+          where: { id: order.id },
+          data: {
+            posOps: {
+              ...prev,
+              ...(paymentParts.length
+                ? {
+                    paymentParts,
+                    cashPart: paymentParts.find((p) => p.method === 'CASH')?.amount ?? 0,
+                    cardPart: paymentParts.find((p) => p.method === 'CARD')?.amount ?? 0,
+                  }
+                : {}),
+              cashReceived,
+              changeGiven,
+              ...(clientChange != null ? { changeGivenClient: clientChange } : {}),
+            },
+          } as never,
+        });
+      }
+    }
+
     const processingTime = (Date.now() - startTime) / 1000;
     this.logger.log(`POS checkout ${processingTime.toFixed(2)}s → ${order.publicId}`);
 
@@ -367,7 +409,7 @@ export class TaquillaPosService {
       paymentMethod: isComp ? 'COMP' : mixed ? 'MIXED' : primaryMethod,
       paymentParts: paymentParts.length ? paymentParts : undefined,
       cashReceived: data.cashReceived,
-      changeGiven: data.changeGiven,
+      changeGiven,
       status: order.status,
       holdExpiresAt: holds.expiresAt,
       isComp,

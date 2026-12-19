@@ -27,6 +27,50 @@ import {
 import { PricingRecommendationsService, type Actor } from './pricing-recommendations.service';
 import { PricingService } from './pricing.service';
 
+const QUOTE_CHANNELS = new Set([
+  'WEB',
+  'TAQUILLA',
+  'API',
+  'ADMIN',
+  'PROMOTER',
+  'COURTESY',
+  'CORPORATE',
+  'MOBILE',
+  'PHONE',
+  'INVITATION',
+  'AFFILIATE',
+  'VIP',
+  'RESALE',
+]);
+const QUOTE_METHODS = new Set([
+  'CARD',
+  'BANK_TRANSFER',
+  'PAYPAL',
+  'APPLE_PAY',
+  'GOOGLE_PAY',
+  'CRYPTO',
+  'LOCAL_PAYMENT',
+  'CASH',
+  'OXXO',
+  'SPEI',
+  'CLIP',
+]);
+
+/**
+ * Canal y forma de pago de la cotización. La taquilla cotizaba sin canal (cargos de la web) y la
+ * orden se cobraba como taquilla: el cajero veía otro total. Solo cambia la cotización; la orden
+ * fija su canal en el servidor. Un valor que no existe se ignora y se cotiza como la web.
+ */
+function quoteScope(dto: { channel?: unknown; paymentMethod?: unknown }) {
+  const channel = typeof dto.channel === 'string' ? dto.channel.trim().toUpperCase() : '';
+  const method =
+    typeof dto.paymentMethod === 'string' ? dto.paymentMethod.trim().toUpperCase() : '';
+  return {
+    channel: QUOTE_CHANNELS.has(channel) ? channel : undefined,
+    paymentMethod: QUOTE_METHODS.has(method) ? method : undefined,
+  };
+}
+
 type ScopedRequest = OrgScopedRequest & { user?: { role?: string; sub?: string; id?: string } };
 
 const READ_ROLES = ['PROMOTER', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN'] as const;
@@ -97,10 +141,17 @@ export class PricingController {
       quantity: number;
       customerSegment?: 'EARLY_BUYER' | 'REGULAR' | 'VVIP';
       promotionCode?: string;
+      channel?: string;
+      paymentMethod?: string;
     }
   ) {
     return await this.pricingService.calculatePrice({
-      ...dto,
+      eventId: dto.eventId,
+      offerId: dto.offerId,
+      quantity: dto.quantity,
+      customerSegment: dto.customerSegment,
+      promotionCode: dto.promotionCode,
+      ...quoteScope(dto),
       timestamp: new Date(),
     });
   }
@@ -116,6 +167,9 @@ export class PricingController {
       buyerTypes?: BuyerTypeRequest[];
       promotionCode?: string;
       customerSegment?: 'EARLY_BUYER' | 'REGULAR' | 'VVIP';
+      /** Canal de la venta (la taquilla manda TAQUILLA): decide los cargos al comprador. */
+      channel?: string;
+      paymentMethod?: string;
     }
   ) {
     if (!dto.items?.length) {
@@ -126,6 +180,7 @@ export class PricingController {
       ? await this.pricingService.buyerTypeRules(dto.eventId)
       : [];
     const valid = dto.items.filter((item) => item.offerId && item.quantity);
+    const scope = quoteScope(dto);
     // Mismas reglas que la orden (common/buyer-types.ts): un 400 aquí es el que verá al pagar.
     const slotsByOffer = allocateBuyerTypes(
       valid.map((i) => ({ offerId: i.offerId, quantity: i.quantity })),
@@ -145,6 +200,7 @@ export class PricingController {
         quantity: item.quantity,
         promotionCode: dto.promotionCode,
         customerSegment: dto.customerSegment,
+        ...scope,
         timestamp: new Date(),
       });
       const slots = splitLineByBuyerType(

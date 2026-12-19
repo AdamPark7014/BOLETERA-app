@@ -340,6 +340,12 @@ function VentaFlow() {
       return undefined;
     }
     let cancelled = false;
+    // Cotiza como taquilla y con su forma de pago: sin canal el servidor ponía los cargos de la web
+    // y el cajero cobraba un total distinto del de la orden.
+    const quoteScope = {
+      channel: 'TAQUILLA',
+      ...(method === 'CASH' || method === 'CARD' ? { paymentMethod: method } : {}),
+    };
     const handle = setTimeout(() => {
       // Con tipos de comprador se cotiza el carrito: el servidor reparte el descuento por boleto
       // y rechaza combinaciones inválidas con un mensaje para el cajero.
@@ -353,6 +359,7 @@ function VentaFlow() {
                 items: [{ offerId: offer.id, quantity: ticketCount }],
                 buyerTypes: buyerTypeLines.map((l) => ({ ...l, offerId: offer.id })),
                 ...(discountUnlocked && promoCode ? { promotionCode: promoCode } : {}),
+                ...quoteScope,
               }),
             },
             { reauth: false }
@@ -366,6 +373,7 @@ function VentaFlow() {
                 offerId: offer.id,
                 quantity: ticketCount,
                 ...(discountUnlocked && promoCode ? { promotionCode: promoCode } : {}),
+                ...quoteScope,
               }),
             },
             { reauth: false }

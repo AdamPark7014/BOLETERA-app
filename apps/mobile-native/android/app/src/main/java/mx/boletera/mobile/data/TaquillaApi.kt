@@ -561,7 +561,8 @@ class TaquillaApi(private val api: ApiClient) {
         tipos: Map<String, Int>,
         codigoPromo: String = "",
     ): CartQuote {
-        val cuerpo = cartQuoteBody(eventId, offerId, cantidad, tipos)
+        // Canal de la taquilla: sin él el servidor cotizaba con los cargos de la web.
+        val cuerpo = cartQuoteBody(eventId, offerId, cantidad, tipos).put("channel", "TAQUILLA")
         if (codigoPromo.isNotBlank()) cuerpo.put("promotionCode", codigoPromo.trim())
         return parseCartQuote(api.post("pricing/calculate-cart", cuerpo))
     }
