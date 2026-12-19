@@ -1717,22 +1717,33 @@ final class CapturasUITests: XCTestCase {
         }
         capturar("buscar-resultados")
         let casos: [(texto: String, captura: String)] = [
-            ("Valentina", "buscar-detalle-hoja"),
             ("Mauricio", "buscar-detalle-ya-entro-hoja"),
-            ("Sofía", "buscar-detalle-nota-hoja")
+            ("Sofía", "buscar-detalle-nota-hoja"),
+            ("Valentina", "buscar-detalle-hoja")
         ]
         for caso in casos {
             let fila = app.buttons.matching(NSPredicate(format: "label CONTAINS[cd] %@", caso.texto)).firstMatch
             // La lista es perezosa: con el teléfono acostado la fila aún no existe hasta desplazarse. Se baja (y, si hace
             // falta, se sube) hasta que exista y se pueda tocar, también con el gesto del centro.
-            traerFilaDeResultados(fila)
+            // Primero con pasos cortos DENTRO de la lista (con el teléfono acostado mide ~130 pt y cada fila ~118: un gesto
+            // normal se pasa de largo y la fila nunca queda a la vista); si no hay lista identificable, el camino de siempre.
+            let enLista = acomodarFilaEnLista(fila)
+            if !enLista { traerFilaDeResultados(fila) }
             guard fila.exists else {
                 omitir("\(caso.captura): no apareció el boleto de «\(caso.texto)»")
                 volcar("sin-fila-\(caso.captura)")
                 continue
             }
-            _ = desplazarHasta(fila, maximo: 3)
-            guard tocar(fila) else { continue }
+            if enLista {
+                guard tocarFilaDeLista(fila) else {
+                    omitir("\(caso.captura): el boleto de «\(caso.texto)» no quedó a la vista dentro de la lista")
+                    volcar("fila-fuera-de-lista-\(caso.captura)")
+                    continue
+                }
+            } else {
+                _ = desplazarHasta(fila, maximo: 3)
+                guard tocar(fila) else { continue }
+            }
             // Solo se abre la hoja del boleto; el botón de pasar NO se toca: se cancela con «Cancelar».
             if porId("puerta.admision.hoja").waitForExistence(timeout: 8) {
                 pausa(1)
@@ -1764,6 +1775,52 @@ final class CapturasUITests: XCTestCase {
                 volcar("sin-hoja-admision")
             }
         }
+    }
+
+    /// Desliza la lista de resultados `puntos` puntos (un paso corto, sin inercia que se pase de largo).
+    private func deslizarLista(_ lista: XCUIElement, puntos: CGFloat, haciaElFinal: Bool) {
+        let zona = lista.frame
+        let base = app.coordinate(withNormalizedOffset: .zero)
+        let mitad = puntos / 2
+        let inicio = zona.midY + (haciaElFinal ? mitad : -mitad)
+        let fin = zona.midY + (haciaElFinal ? -mitad : mitad)
+        base.withOffset(CGVector(dx: zona.midX, dy: inicio))
+            .press(forDuration: 0.05, thenDragTo: base.withOffset(CGVector(dx: zona.midX, dy: fin)))
+    }
+
+    /// Deja `fila` con al menos el 80 % de su alto dentro de la lista de resultados, a pasos de 40 pt. Si la fila no existe
+    /// (la lista es perezosa y descarga las de arriba al bajar), primero busca hacia el final y luego hacia el principio.
+    /// Devuelve false si no hay lista identificable o la fila nunca llegó.
+    private func acomodarFilaEnLista(_ fila: XCUIElement) -> Bool {
+        guard let lista = listaDeResultados() else { return false }
+        for paso in 0..<44 {
+            guard lista.exists else { return false }
+            let zona = lista.frame
+            if fila.exists, fila.frame.height > 0 {
+                let marco = fila.frame
+                let visible = marco.intersection(zona)
+                if !visible.isNull, visible.height >= marco.height * 0.8 { return true }
+                deslizarLista(lista, puntos: 40, haciaElFinal: marco.midY >= zona.midY)
+            } else {
+                deslizarLista(lista, puntos: 40, haciaElFinal: paso < 16)
+            }
+            pausa(0.5)
+        }
+        return false
+    }
+
+    /// Toca una fila de la lista de resultados: con `tocar` si se puede; si asoma por un borde de la lista (más del 60 % a la
+    /// vista), por coordenada en la parte visible. Solo abre la hoja del boleto: la hoja se cancela después.
+    private func tocarFilaDeLista(_ fila: XCUIElement) -> Bool {
+        if fila.tocable { return tocar(fila) }
+        guard let lista = listaDeResultados() else { return false }
+        let marco = fila.frame
+        let visible = marco.intersection(lista.frame)
+        guard !visible.isNull, visible.height >= marco.height * 0.6 else { return false }
+        fila.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: visible.midX - marco.minX, dy: visible.midY - marco.minY)).tap()
+        pausa(0.9)
+        return true
     }
 
     /// La lista de resultados: la hoja de desplazamiento MÁS CHICA que contiene filas de boletos (la página entera también
