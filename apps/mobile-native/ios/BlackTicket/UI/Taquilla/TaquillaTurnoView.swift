@@ -13,6 +13,7 @@ import SwiftUI
 @MainActor
 struct TaquillaRetomadoHoja: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let caja: TaquillaCaja
     let retomado: TaquillaRetomado
     /// El efectivo que debe haber en la caja según el servidor, si ya llegó el resumen del corte.
@@ -25,6 +26,10 @@ struct TaquillaRetomadoHoja: View {
 
     private var largo: Bool { return retomado.demasiadoLargo() }
 
+    /// TQ3-13: con letra grande la hoja se compacta (sin ícono grande, cifra más chica y sin el párrafo explicativo) para que
+    /// «Cerrar ese turno y abrir uno nuevo» quede a la vista sin pasar el pliegue.
+    private var compacta: Bool { return Adaptable.esLetraGrande(tamanoLetra) }
+
     /// El efectivo que debe haber: el del corte vivo y, si todavía no llegó, el que se pasó al abrir la hoja.
     private var esperado: Double? {
         return corte?.estado.valor?.efectivoEsperado ?? efectivoEsperado
@@ -33,20 +38,24 @@ struct TaquillaRetomadoHoja: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Image(systemName: largo ? "exclamationmark.triangle.fill" : "arrow.triangle.2.circlepath")
-                    .font(.system(size: 44, weight: .semibold))
-                    .foregroundStyle(largo ? piel.aviso : piel.acento)
-                    .accessibilityHidden(true)
+                if !compacta {
+                    Image(systemName: largo ? "exclamationmark.triangle.fill" : "arrow.triangle.2.circlepath")
+                        .font(.system(size: 44, weight: .semibold))
+                        .foregroundStyle(largo ? piel.aviso : piel.acento)
+                        .accessibilityHidden(true)
+                }
                 Text(TaquillaTextos.tituloRetomado(inicio: retomado.inicio))
                     .font(Tipografia.texto(26, .bold))
                     .foregroundStyle(piel.tinta)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 tarjetaDeCaja
-                Text(TaquillaTextos.ventasSeSuman)
-                    .font(Tipografia.texto(19))
-                    .foregroundStyle(piel.tintaSuave)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !compacta {
+                    Text(TaquillaTextos.ventasSeSuman)
+                        .font(Tipografia.texto(19))
+                        .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if largo {
                     BannerAviso(
                         texto: "Lleva más de \(TaquillaTurno.horasTurnoLargo) horas abierto. Conviene cerrarlo y empezar uno nuevo.",
@@ -63,6 +72,7 @@ struct TaquillaRetomadoHoja: View {
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { barra }
         .presentationDetents([.large])
+        .taquillaHojaAlta()
         .presentationDragIndicator(.visible)
         .alert(TaquillaTextos.preguntaCerrarTurno, isPresented: $confirmandoCierre) {
             Button(TaquillaTextos.confirmarCerrarTurno, role: .destructive) {
@@ -84,7 +94,7 @@ struct TaquillaRetomadoHoja: View {
                         .font(Tipografia.texto(19, .semibold))
                         .foregroundStyle(piel.tintaSuave)
                     Text(Formato.moneda(esperado))
-                        .font(Tipografia.cifra(56))
+                        .font(Tipografia.cifra(compacta ? 44 : 56))
                         .foregroundStyle(piel.acento)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)

@@ -316,7 +316,7 @@ struct TaquillaBotonCancelar: View {
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, Esp.m)
-                .frame(minHeight: Alto.toque)
+                .frame(minHeight: TaquillaQuiosco.toqueMinimo)
                 .background(
                     RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
                         .stroke(piel.bordeControl, lineWidth: 1.5)

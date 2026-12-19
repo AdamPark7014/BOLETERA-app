@@ -34,6 +34,10 @@ final class TaquillaCaja {
     /// «Cerrar ese turno y abrir uno nuevo»: la raíz lleva a Corte y el Corte abre el cierre.
     private(set) var cierreRetomadoPendiente = false
 
+    /// Cobros de tarjeta que pasaron en la terminal y no tienen venta (TQ6-01): se ven en el Corte hasta resolverlos.
+    private(set) var incidentes: [TaquillaIncidenteCobro] = []
+    @ObservationIgnored private let almacenIncidentes = TaquillaIncidentesAlmacen()
+
     @ObservationIgnored private(set) var servicio: TaquillaServicio?
     let almacen: TaquillaAlmacen
     @ObservationIgnored private var ofrecida = false
@@ -70,6 +74,9 @@ final class TaquillaCaja {
             }
             if let uid = nuevoUsuario {
                 turno = almacen.turno(usuarioId: uid)
+                incidentes = almacenIncidentes.lista(usuarioId: uid)
+            } else {
+                incidentes = []
             }
             generacion += 1
             ofrecida = false
@@ -78,6 +85,27 @@ final class TaquillaCaja {
             ofrecida = true
             pedirApertura = true
         }
+    }
+
+    // MARK: Cobros sin venta (TQ6-01)
+
+    /// Guarda el incidente (reemplaza el del mismo cobro) para que el Corte lo enseñe hasta que se resuelva.
+    func registrarIncidente(_ incidente: TaquillaIncidenteCobro) {
+        incidentes = TaquillaIncidentes.agregar(incidente, a: incidentes)
+        guardarIncidentes()
+    }
+
+    /// Quita el incidente: la persona lo resolvió, o el cobro sin confirmar resultó registrado.
+    func resolverIncidente(id: String) {
+        let quedan: [TaquillaIncidenteCobro] = TaquillaIncidentes.quitar(id: id, de: incidentes)
+        if quedan.count == incidentes.count { return }
+        incidentes = quedan
+        guardarIncidentes()
+    }
+
+    private func guardarIncidentes() {
+        guard let uid = usuarioId else { return }
+        almacenIncidentes.guardar(incidentes, usuarioId: uid)
     }
 
     // MARK: Abrir y cerrar
@@ -267,6 +295,7 @@ struct TaquillaAbrirCajaView: View {
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { barra }
         .presentationDetents([.large])
+        .taquillaHojaAlta()
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(caja.abriendo)
         .onChange(of: fondoTexto) { _, nuevo in
@@ -390,7 +419,8 @@ struct TaquillaAbrirCajaView: View {
                         .font(Tipografia.cifra(tamanoCifra))
                         .foregroundStyle(piel.tintaSuave)
                         .accessibilityHidden(true)
-                    TextField("0", text: $fondoTexto)
+                    // TQ6-05: el «0» de ejemplo con el color de marcador legible (7:1 en el quiosco), no el gris del sistema.
+                    TextField("0", text: $fondoTexto, prompt: Text("0").foregroundStyle(piel.marcadorCampo))
                         .font(Tipografia.cifra(tamanoCifra))
                         .foregroundStyle(piel.tinta)
                         .keyboardType(.decimalPad)

@@ -454,14 +454,15 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
 
     func testEtiquetaDeTurnoDeHoy() {
         let texto = TaquillaTurno.etiqueta(hace(horas: 2.5), ahora: ahoraDePrueba)
-        XCTAssertEqual(texto, "Turno desde las 11:30", "20:00 UTC menos 2.5 h = 17:30 UTC = 11:30 en México")
+        XCTAssertEqual(texto, "Turno desde las " + Formato.hora(iso: hace(horas: 2.5)), "TQ6-08: la hora sale del mismo formateador de 12 horas que el resto de la app")
+        XCTAssertTrue(texto.contains("11:30"), "20:00 UTC menos 2.5 h = 17:30 UTC = 11:30 en México: \(texto)")
         XCTAssertTrue(TaquillaTurno.esDeHoy(hace(horas: 2), ahora: ahoraDePrueba))
     }
 
     func testEtiquetaDeTurnoDeHoyConHoraExacta() {
         // 17:22 UTC = 11:22 en la Ciudad de México.
         let texto = TaquillaTurno.etiqueta("2026-12-11T17:22:00.000Z", ahora: ahoraDePrueba)
-        XCTAssertEqual(texto, "Turno desde las 11:22")
+        XCTAssertEqual(texto, "Turno desde las " + Formato.hora(iso: "2026-12-11T17:22:00.000Z"))
     }
 
     func testEtiquetaDeTurnoDeOtroDiaLlevaLaFecha() {
@@ -493,7 +494,7 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
         XCTAssertNil(TaquillaTurno.avisoDeTurnoLargo("2026-12-11T17:22:00.000Z", ahora: ahoraDePrueba), "De hoy y corto: sin aviso")
         // 06:30 UTC = 00:30 de hoy en México, ya con 13 h y media abierto.
         let deHoyYLargo = TaquillaTurno.avisoDeTurnoLargo("2026-12-11T06:30:00.000Z", ahora: ahoraDePrueba)
-        XCTAssertEqual(deHoyYLargo, "Turno desde las 00:30. Lleva más de 12 h abierto: ciérralo en Corte.")
+        XCTAssertEqual(deHoyYLargo, "Turno desde las " + Formato.hora(iso: "2026-12-11T06:30:00.000Z") + " Lleva más de 12 h abierto: ciérralo en Corte.")
         // De otro día: lleva la fecha completa.
         let deAyer = TaquillaTurno.avisoDeTurnoLargo("2026-12-10T17:22:00.000Z", ahora: ahoraDePrueba) ?? ""
         XCTAssertTrue(deAyer.contains("10 dic"), deAyer)
@@ -502,7 +503,7 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
 
     func testRetomaste() {
         let deHoy = TaquillaRetomado(inicio: "2026-12-11T17:22:00.000Z", fondo: 500)
-        XCTAssertEqual(deHoy.titulo(ahora: ahoraDePrueba), "Retomaste el turno de las 11:22")
+        XCTAssertEqual(deHoy.titulo(ahora: ahoraDePrueba), "Retomaste el turno de las " + Formato.hora(iso: "2026-12-11T17:22:00.000Z"))
         XCTAssertFalse(deHoy.demasiadoLargo(ahora: ahoraDePrueba))
 
         let deAyer = TaquillaRetomado(inicio: "2026-12-10T17:22:00.000Z", fondo: 500)
@@ -567,7 +568,7 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
         XCTAssertEqual(TaquillaPerfilLogica.cifras(resumen: nil, inicio: "2026-12-11T17:22:00.000Z", hayTurno: false), [])
 
         let sinCorte = TaquillaPerfilLogica.cifras(resumen: nil, inicio: "2026-12-11T17:22:00.000Z", hayTurno: true)
-        XCTAssertEqual(sinCorte, [CifraPerfil(valor: "11:22", etiqueta: "Turno desde")])
+        XCTAssertEqual(sinCorte, [CifraPerfil(valor: Formato.hora(iso: "2026-12-11T17:22:00.000Z"), etiqueta: "Turno desde")])
         XCTAssertEqual(TaquillaPerfilLogica.cifras(resumen: nil, inicio: nil, hayTurno: true), [])
 
         let resumen = TaquillaResumen(

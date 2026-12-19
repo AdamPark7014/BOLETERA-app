@@ -21,6 +21,8 @@ struct TaquillaVenderView: View {
     let modelo: TaquillaVenderModelo
     /// El modelo de «Entregar»: con él, la pantalla de «Cobrado» entrega los boletos recién vendidos (TQ3-05).
     var entregar: TaquillaEntregarModelo? = nil
+    /// El corte del turno: en el panel del iPad enseña las últimas ventas (TQ3-12). Sin él no se enseñan.
+    var corte: TaquillaCorteModelo? = nil
 
     @State private var mostrarFunciones = false
     @State private var mostrarComprador = false
@@ -35,9 +37,14 @@ struct TaquillaVenderView: View {
             .background(piel.fondo.ignoresSafeArea())
             // TQ3-07: lo que se desplaza no pasa por debajo del reloj sin un fondo que lo tape.
             .scrimBarraEstado()
+            .degradadoDeEntrada()
             .toolbar(.hidden, for: .navigationBar)
         }
         .task(id: caja.generacion) { await modelo.cargar() }
+        // TQ3-12: el panel del iPad enseña las últimas ventas: se piden al abrir y después de cada cobro.
+        .task(id: (caja.turno?.sessionId ?? "") + "|" + (modelo.cobrado?.orderId ?? "")) {
+            if caja.abierta { await corte?.cargar() }
+        }
         .sheet(isPresented: $mostrarFunciones) { hojaFunciones }
         .sheet(isPresented: $mostrarComprador) { hojaComprador }
         .sheet(isPresented: $mostrarCobro, onDismiss: { modelo.alCerrarCobro() }) { hojaCobro }
@@ -57,8 +64,16 @@ struct TaquillaVenderView: View {
 
     /// La forma de pago va dentro de la tarjeta de la venta (en el desplazamiento) y no en la barra de abajo: con letra
     /// grande y con el teléfono acostado la barra queda de una sola línea.
+    ///
+    /// TQ4-03: acostado y con letra normal, el selector va en la barra (48 pt) con el botón (56 pt) apilados; así nunca queda
+    /// partido por la mitad en el desplazamiento. Con letra grande sigue en el desplazamiento.
     private var pagoEnDesplazamiento: Bool {
-        return !TaquillaDisposicion.controlesEnBarra(letraGrande: letraGrande, telefonoApaisado: apaisado)
+        return !TaquillaVistaVender.pagoEnBarra(letraGrande: letraGrande)
+    }
+
+    /// TQ4-03 / TQ6-09: teléfono acostado o letra grande → encabezado y tarjeta de la función compactos.
+    private var encabezadoCompacto: Bool {
+        return TaquillaVistaVender.encabezadoCompacto(telefonoApaisado: apaisado, letraGrande: letraGrande)
     }
 
     /// ¿Hay una venta armada que se pueda cobrar?
@@ -80,7 +95,7 @@ struct TaquillaVenderView: View {
     private var unaColumna: some View {
         ScrollView {
             VStack(spacing: 14) {
-                TaquillaCabecera(titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal)
+                TaquillaCabecera(titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal, compacta: encabezadoCompacto)
                 avisos
                 contenidoPrincipal
                 if funcionesListas != nil, modelo.oferta != nil {
@@ -101,7 +116,7 @@ struct TaquillaVenderView: View {
         HStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: enLinea ? 18 : 14) {
-                    TaquillaCabecera(titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal)
+                    TaquillaCabecera(titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal, compacta: encabezadoCompacto)
                     avisos
                     contenidoVenta(lista, conBoletos: false, grande: enLinea)
                 }
@@ -139,6 +154,10 @@ struct TaquillaVenderView: View {
                             detalle: "Toca una zona para armar la venta."
                         )
                     }
+                    // TQ3-12: en el panel alto del iPad, bajo la venta, las últimas ventas reales del turno (no se inventa nada).
+                    if enLinea, !ventasDelPanel.isEmpty {
+                        TaquillaUltimasVentas(ventas: ventasDelPanel)
+                    }
                 }
                 .padding(16)
             }
@@ -146,6 +165,12 @@ struct TaquillaVenderView: View {
                 barraCobro
             }
         }
+    }
+
+    /// Las ventas recientes del turno que se enseñan en el panel del iPad.
+    private var ventasDelPanel: [TaquillaVentaReciente] {
+        guard caja.abierta, let recientes = corte?.estado.valor?.recientes else { return [] }
+        return TaquillaVistaVender.ventasParaElPanel(recientes)
     }
 
     // MARK: Avisos
@@ -229,6 +254,7 @@ struct TaquillaVenderView: View {
     /// La tarjeta de la función: el nombre del evento es el título y, debajo, cuándo y dónde, una sola vez (TQ-03).
     private func selectorFuncion(cantidadDeFunciones: Int, grande: Bool = false) -> some View {
         let momento: TaquillaMomento = TaquillaFunciones.momento(modelo.funcion?.inicio)
+        let compacta: Bool = encabezadoCompacto && !grande
         return Button {
             if cantidadDeFunciones > 1 { mostrarFunciones = true }
         } label: {
@@ -242,10 +268,20 @@ struct TaquillaVenderView: View {
                         .font(Tipografia.texto(grande ? 28 : 22, .bold))
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
+                        .lineLimit(compacta ? 2 : nil)
                         .fixedSize(horizontal: false, vertical: true)
                     if let detalle = modelo.funcion?.detalle, !detalle.isEmpty {
-                        // TQ3-11: «Sáb 20 dic · 8:00 p. m. · Foro» en un renglón o una parte por renglón; sin «·» colgado.
-                        TaquillaLineaDePartes(texto: detalle)
+                        if compacta {
+                            // TQ4-12 / TQ6-09: acostado o con letra grande, el detalle va junto («Sáb 20 dic · 8:00 p. m. · Foro»).
+                            Text(TaquillaTextos.unir(TaquillaTextos.partes(de: detalle)))
+                                .font(Tipografia.texto(17))
+                                .foregroundStyle(piel.tintaSuave)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            // TQ3-11: «Sáb 20 dic · 8:00 p. m. · Foro» en un renglón o una parte por renglón; sin «·» colgado.
+                            TaquillaLineaDePartes(texto: detalle)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -426,22 +462,24 @@ struct TaquillaVenderView: View {
     }
 
     /// `[Efectivo | Tarjeta | Mixto]`, o «Sin cobro: cortesía» si la venta es una cortesía.
-    @ViewBuilder
-    private func selectorDePago(grande: Bool = false) -> some View {
-        if modelo.esCortesia {
-            Text("Sin cobro: cortesía")
-                .font(Tipografia.texto(17, .semibold))
-                .foregroundStyle(piel.tinta)
-                .frame(maxWidth: .infinity, minHeight: grande ? 72 : 56)
-                .background(piel.destacado, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        } else {
-            TaquillaSelectorMetodo(
-                opciones: TaquillaMetodoPago.deCobro,
-                seleccion: modelo.metodo,
-                bloqueado: modelo.hayCobroSinConfirmar || modelo.cobrando,
-                alto: grande ? 72 : 56
-            ) { metodo in
-                modelo.elegirMetodo(metodo)
+    private func selectorDePago(grande: Bool = false, alto: CGFloat? = nil) -> some View {
+        let altoSelector: CGFloat = alto ?? TaquillaVistaVender.altoDelSelector(apaisado: false, grande: grande)
+        return Group {
+            if modelo.esCortesia {
+                Text("Sin cobro: cortesía")
+                    .font(Tipografia.texto(17, .semibold))
+                    .foregroundStyle(piel.tinta)
+                    .frame(maxWidth: .infinity, minHeight: altoSelector)
+                    .background(piel.destacado, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            } else {
+                TaquillaSelectorMetodo(
+                    opciones: TaquillaMetodoPago.deCobro,
+                    seleccion: modelo.metodo,
+                    bloqueado: modelo.hayCobroSinConfirmar || modelo.cobrando,
+                    alto: altoSelector
+                ) { metodo in
+                    modelo.elegirMetodo(metodo)
+                }
             }
         }
     }
@@ -476,10 +514,14 @@ struct TaquillaVenderView: View {
             if let c = modelo.cotizacion {
                 VStack(alignment: .leading, spacing: 6) {
                     totalDeLaVenta(c.total, grande: grande)
-                    Text(c.desglose)
-                        .font(Tipografia.texto(17))
-                        .foregroundStyle(piel.tintaSuave)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // TQ6-06: el desglose solo sale si dice algo que el total no dice (cargos, IVA aparte o descuento); si no,
+                    // «$500.00» repetía el «Total $500.00» pero sin rótulo.
+                    if let desglose = c.desgloseSiAporta {
+                        Text(desglose)
+                            .font(Tipografia.texto(17))
+                            .foregroundStyle(piel.tintaSuave)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             if conPago && cobroVisible && modelo.errorCotizacion == nil {
@@ -536,7 +578,7 @@ struct TaquillaVenderView: View {
             Button("Quitar") { modelo.quitarCodigo() }
                 .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.peligro)
-                .frame(minHeight: 44)
+                .frame(minHeight: TaquillaQuiosco.toqueMinimo)
         }
     }
 
@@ -552,7 +594,7 @@ struct TaquillaVenderView: View {
             Button("Quitar") { modelo.quitarCortesia() }
                 .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.peligro)
-                .frame(minHeight: 44)
+                .frame(minHeight: TaquillaQuiosco.toqueMinimo)
         }
     }
 
@@ -628,7 +670,8 @@ struct TaquillaVenderView: View {
         if cobroVisible {
             TaquillaBarraInferior {
                 if !pagoEnDesplazamiento && modelo.errorCotizacion == nil {
-                    selectorDePago()
+                    // TQ4-03: acostado, el selector mide 48 pt y el botón 56 pt (de pie, 56 y 64).
+                    selectorDePago(alto: TaquillaVistaVender.altoDelSelector(apaisado: apaisado, grande: false))
                 }
                 botonDeCobro()
             }
@@ -639,12 +682,13 @@ struct TaquillaVenderView: View {
     /// (80 pt en el mostrador de iPad).
     @ViewBuilder
     private func botonDeCobro(grande: Bool = false) -> some View {
+        let altoBoton: CGFloat = TaquillaVistaVender.altoDelBotonDeCobro(apaisado: apaisado && !grande, grande: grande)
         if let error = modelo.errorCotizacion {
             BannerAviso(texto: error, tipo: .error, tamano: 17)
             BotonPrincipal(
                 titulo: "Calcular el total otra vez",
                 icono: "arrow.clockwise",
-                alto: grande ? 80 : 64,
+                alto: altoBoton,
                 tamano: 19
             ) {
                 modelo.reintentarCotizacion()
@@ -654,7 +698,7 @@ struct TaquillaVenderView: View {
                 titulo: tituloDeCobrar,
                 icono: modelo.esCortesia ? "gift.fill" : "creditcard.fill",
                 cargando: modelo.cotizando,
-                alto: grande ? 80 : 64,
+                alto: altoBoton,
                 tamano: grande ? 22 : 20
             ) {
                 mostrarCobro = true

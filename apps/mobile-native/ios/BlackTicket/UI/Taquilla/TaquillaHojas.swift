@@ -66,6 +66,8 @@ struct TaquillaCompradorHoja: View {
     @Binding var comprador: TaquillaComprador
 
     var body: some View {
+        // TQ6-04 / TQ6-12: al abrirse el teclado el formulario baja hasta el último campo, sobre la barra y sobre el teclado.
+        ScrollViewReader { (proxy: ScrollViewProxy) in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("DATOS DEL COMPRADOR")
@@ -104,10 +106,13 @@ struct TaquillaCompradorHoja: View {
                     error: comprador.errorCelular,
                     tamano: 19
                 )
+                TaquillaMarcaDeFin()
             }
             .padding(16)
         }
         .scrollDismissesKeyboard(.interactively)
+        .desplazaAlAbrirElTeclado(proxy)
+        }
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             TaquillaBarraInferior(enFilaApaisado: true) {
@@ -123,6 +128,7 @@ struct TaquillaCompradorHoja: View {
             }
         }
         .presentationDetents([.large])
+        .taquillaHojaAlta()
         .presentationDragIndicator(.visible)
     }
 }

@@ -71,6 +71,8 @@ struct TaquillaCobroHoja: View {
         // TQ5-01: con tarjeta o mixto, la cifra de la terminal se confirma con el servidor al abrir la hoja.
         // Y se renueva sola mientras la hoja sigue abierta (`mantenerTotalVerificado`): una confirmación vieja no vale.
         .task { await modelo.mantenerTotalVerificado() }
+        // TQ6-02: se apartan los asientos al abrir el cobro y se renuevan mientras la hoja siga abierta.
+        .task { await modelo.mantenerApartado() }
         .confirmationDialog(
             "¿Salir con el cobro sin confirmar?",
             isPresented: $confirmarSalida,
@@ -134,15 +136,20 @@ struct TaquillaCobroHoja: View {
             } else if compacto {
                 dosColumnas
             } else {
-                ScrollView {
-                    VStack(spacing: 14) {
-                        filaVolver
-                        resumen
-                        seccionMetodo(cambioAparte: false)
-                        avisoDelCobro
+                // TQ6-04 / TQ6-12: al abrirse el teclado (la referencia de tarjeta) el formulario sube hasta el campo.
+                ScrollViewReader { (proxy: ScrollViewProxy) in
+                    ScrollView {
+                        VStack(spacing: 14) {
+                            filaEncabezado
+                            resumen
+                            seccionMetodo(cambioAparte: false)
+                            avisoDelCobro
+                            TaquillaMarcaDeFin()
+                        }
+                        .padding(16)
+                        .columnaCentrada(maximo: MedidasEquipo.perfilMax)
                     }
-                    .padding(16)
-                    .columnaCentrada(maximo: MedidasEquipo.perfilMax)
+                    .desplazaAlAbrirElTeclado(proxy)
                 }
             }
         }
@@ -157,12 +164,22 @@ struct TaquillaCobroHoja: View {
             salir()
         }
         .disabled(modelo.cobrando)
+        .accessibilityIdentifier(TaquillaIdsR8.cobroVolver)
     }
 
-    private var filaVolver: some View {
-        HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            botonVolver
+    /// TQ4-07: «Total a cobrar» (a la izquierda) y «Volver a la venta» (a la derecha) van SIEMPRE en el mismo renglón de arriba,
+    /// igual con Efectivo, Otro monto, Tarjeta o Mixto, de pie o acostado. Si no caben juntos, el botón baja bajo el título.
+    private var filaEncabezado: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) {
+                etiquetaTotal
+                Spacer(minLength: 8)
+                botonVolver
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                etiquetaTotal
+                botonVolver
+            }
         }
     }
 
@@ -194,32 +211,24 @@ struct TaquillaCobroHoja: View {
     }
 
     private var etiquetaTotal: some View {
-        Text("Total a cobrar")
+        Text(metodo == .cortesia ? "Valor de los boletos" : "Total a cobrar")
             .font(Tipografia.texto(19, .semibold))
             .foregroundStyle(piel.tintaSuave)
     }
 
     private func filaTotal(bajo: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 8) {
-                    etiquetaTotal
-                    Spacer(minLength: 8)
-                    botonVolver
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    etiquetaTotal
-                    botonVolver
-                }
-            }
+            filaEncabezado
             Text(textoDelTotal)
                 .font(Tipografia.cifra(bajo ? 44 : 60))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
+                .accessibilityIdentifier(TaquillaIdsR8.cobroTotal)
             if !bajo {
-                if let c = modelo.cotizacion, cifraLista {
-                    Text(c.desglose)
+                // TQ6-06: sin cargos ni descuento, el desglose repetiría el total sin rótulo y no se enseña.
+                if let c = modelo.cotizacion, cifraLista, let desglose = c.desgloseSiAporta {
+                    Text(desglose)
                         .font(Tipografia.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                 }
@@ -249,6 +258,7 @@ struct TaquillaCobroHoja: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .accessibilityLabel("Recibido: \(recibidoTexto.isEmpty ? "cero" : recibidoTexto) pesos")
+                        .accessibilityIdentifier(TaquillaIdsR8.cobroRecibido)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 filaCambio(cambio, tamano: tamano)
@@ -262,21 +272,27 @@ struct TaquillaCobroHoja: View {
     private func bloqueMixto(bajo: Bool) -> some View {
         let tarjeta = TaquillaMixto.tarjeta(total: total, efectivoTexto: modelo.efectivoMixtoTexto)
         return VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+            // TQ6-04 / TQ6-12: efectivo y «Tarjeta (el resto)» van en UNA tarjeta (antes eran dos) y la cifra baja un paso:
+            // en el teléfono de pie el teclado de 56 pt, la tarjeta y la referencia caben sobre la barra.
+            VStack(alignment: .leading, spacing: 6) {
                 Text("¿Cuánto paga en efectivo?")
                     .font(Tipografia.texto(17, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 Text(TaquillaDinero.montoTecleado(modelo.efectivoMixtoTexto))
-                    .font(Tipografia.cifra(bajo ? 40 : 52))
+                    .font(Tipografia.cifra(bajo ? 36 : 44))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .accessibilityLabel("Efectivo: \(modelo.efectivoMixtoTexto.isEmpty ? "cero" : modelo.efectivoMixtoTexto) pesos")
+                    .accessibilityIdentifier(TaquillaIdsR8.cobroMixtoEfectivo)
+                Divider().overlay(piel.borde)
+                TaquillaFilaDato(titulo: "Tarjeta (el resto)", valor: cifraLista ? Formato.moneda(tarjeta) : "—")
+                    .accessibilityIdentifier(TaquillaIdsR8.cobroMixtoTarjeta)
             }
-            .tarjeta(piel, relleno: bajo ? 12 : 16)
-            TaquillaFilaDato(titulo: "Tarjeta (el resto)", valor: cifraLista ? Formato.moneda(tarjeta) : "—")
-                .tarjeta(piel, relleno: bajo ? 10 : 16)
-            if let falta = modelo.faltaParaCobrar {
+            .tarjeta(piel, relleno: bajo ? 12 : 14)
+            // El aviso fijo «Escribe cuánto paga en efectivo.» ya no se repite: el botón de abajo está apagado y el título de la
+            // tarjeta lo dice. Solo se enseña cuando ya hay algo escrito que no cuadra.
+            if let falta = modelo.faltaParaCobrar, !modelo.efectivoMixtoTexto.isEmpty {
                 Text(falta)
                     .font(Tipografia.texto(17, .semibold))
                     .foregroundStyle(piel.aviso)
@@ -291,8 +307,9 @@ struct TaquillaCobroHoja: View {
         HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(spacing: 12) {
-                    // TQ5-03: «Volver a la venta» va en la columna de la derecha (arriba): en el teléfono acostado la columna del
-                    // total y el cambio medía ≈ 35 pt más que la pantalla y la tarjeta «Cambio» quedaba cortada por la barra.
+                    // TQ4-07: el encabezado (título y «Volver a la venta») es el mismo renglón de siempre; el título que antes
+                    // vivía dentro del resumen se quitó de ahí, así la columna no mide más que antes (TQ5-03).
+                    filaEncabezado
                     resumen
                     if metodo == .efectivo {
                         filaCambio(TaquillaDinero.calcularCambioVista(total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto))
@@ -307,7 +324,6 @@ struct TaquillaCobroHoja: View {
             Rectangle().fill(piel.borde).frame(width: 1)
             ScrollView {
                 VStack(spacing: 12) {
-                    filaVolver
                     seccionMetodo(cambioAparte: true)
                 }
                 .padding(16)
@@ -318,9 +334,16 @@ struct TaquillaCobroHoja: View {
 
     @ViewBuilder
     private var avisoDelCobro: some View {
+        // TQ6-01: lo más grave primero: la terminal ya cobró y el servidor no registró la venta.
+        if let incidente = modelo.incidente {
+            TaquillaIncidenteAviso(incidente: incidente)
+        }
         estadoDelTotal
+        // TQ6-02: «Asientos apartados · N min», o el aviso de que otro aparato ya los tomó.
+        TaquillaApartadoLinea(estado: modelo.apartadoEstado)
         if let aviso = modelo.avisoCobro {
             BannerAviso(texto: aviso, tipo: modelo.hayCobroSinConfirmar ? .aviso : .error, tamano: 17)
+                .accessibilityIdentifier(TaquillaIdsR8.cobroAviso)
         }
     }
 
@@ -328,40 +351,39 @@ struct TaquillaCobroHoja: View {
     /// orden), si está confirmándose o si no hubo señal. Hasta confirmarse no se puede registrar el cobro.
     @ViewBuilder
     private var estadoDelTotal: some View {
-        if modelo.exigeTotalVerificado {
-            if modelo.verificandoTotal {
-                BannerAviso(texto: TaquillaTotalVerificado.confirmando, tipo: .info, tamano: 17)
-            } else if let error = modelo.errorVerificacion {
-                BannerAviso(texto: error, tipo: .error, tamano: 17)
-                BotonTexto(titulo: TaquillaTotalVerificado.reintentar, color: piel.acento, tamano: 17) {
-                    Task { await modelo.verificarTotalParaTerminal() }
-                }
-            } else if modelo.totalVerificado {
-                BannerAviso(
-                    texto: TaquillaTotalVerificado.confirmado(total: modelo.cotizacion?.total ?? 0),
-                    tipo: .exito,
-                    tamano: 17
-                )
+        if modelo.exigeTotalVerificado && modelo.verificandoTotal {
+            BannerAviso(texto: TaquillaTotalVerificado.confirmando, tipo: .info, tamano: 17)
+        } else if modelo.exigeTotalVerificado, let error = modelo.errorVerificacion {
+            BannerAviso(texto: error, tipo: .error, tamano: 17)
+            BotonTexto(titulo: TaquillaTotalVerificado.reintentar, color: piel.acento, tamano: 17) {
+                Task { await modelo.verificarTotalParaTerminal() }
             }
+        } else if let sello = TaquillaSelloTotal.texto(
+            metodo: metodo,
+            total: modelo.cotizacion?.total,
+            verificado: modelo.totalVerificado,
+            hayCotizacion: modelo.cotizacion != nil
+        ) {
+            // TQ6-07: una sola regla, con cualquier forma de pago y la misma cifra que el total de arriba.
+            TaquillaSelloTotalVista(texto: sello)
         }
     }
 
     private var resumen: some View {
         VStack(spacing: 4) {
-            Text(metodo == .cortesia ? "Valor de los boletos" : "Total a cobrar")
-                .font(Tipografia.texto(19, .semibold))
-                .foregroundStyle(piel.tintaSuave)
             Text(metodo == .cortesia ? Formato.moneda(valorDeLosBoletos) : textoDelTotal)
                 .font(Tipografia.cifra(compacto ? 44 : 60))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
+                .accessibilityIdentifier(TaquillaIdsR8.cobroTotal)
             if metodo == .cortesia {
                 Text("Se cobra \(Formato.moneda(0))")
                     .font(Tipografia.texto(21, .bold))
                     .foregroundStyle(piel.exito)
-            } else if let c = modelo.cotizacion, cifraLista {
-                Text(c.desglose)
+            } else if let c = modelo.cotizacion, cifraLista, let desglose = c.desgloseSiAporta {
+                // TQ6-06: solo si dice algo que el total no dice.
+                Text(desglose)
                     .font(Tipografia.texto(17))
                     .foregroundStyle(piel.tintaSuave)
                     .multilineTextAlignment(.center)
@@ -412,11 +434,13 @@ struct TaquillaCobroHoja: View {
                 TaquillaFicha(titulo: etiqueta(de: valor), activa: fichaActiva(valor), alto: alto) {
                     elegirEfectivo(valor)
                 }
+                .accessibilityIdentifier(esExacta(valor) ? TaquillaIdsR8.cobroFichaExacto : TaquillaIdsR8.cobroFichaBillete(Int(valor.rounded())))
             }
             TaquillaFicha(titulo: "Otro monto", activa: otroMonto, alto: alto) {
                 otroMonto = true
                 recibidoTexto = ""
             }
+            .accessibilityIdentifier(TaquillaIdsR8.cobroFichaOtroMonto)
         }
     }
 
@@ -480,6 +504,7 @@ struct TaquillaCobroHoja: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(TaquillaIdsR8.cobroCambio)
     }
 
     // MARK: Tarjeta
@@ -505,6 +530,7 @@ struct TaquillaCobroHoja: View {
             tamanoAyuda: 16,
             tamano: 19
         )
+        .accessibilityIdentifier(TaquillaIdsR8.cobroReferencia)
     }
 
     private var seccionTarjeta: some View {
@@ -548,6 +574,8 @@ struct TaquillaCobroHoja: View {
 
     private var puedeConfirmar: Bool {
         if modelo.cobrando || modelo.cotizacion == nil { return false }
+        // TQ6-02: si otro aparato ya tomó los asientos, no se cobra.
+        if modelo.apartadoEstado.estaOcupado { return false }
         if !modelo.totalVerificado && !modelo.hayCobroSinConfirmar { return false }
         switch metodo {
         case .efectivo:
@@ -670,6 +698,8 @@ struct TaquillaAutorizarHoja: View {
     }
 
     var body: some View {
+        // TQ6-04 / TQ6-12: al abrirse el teclado el formulario baja hasta el último campo, sobre la barra y sobre el teclado.
+        ScrollViewReader { (proxy: ScrollViewProxy) in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(titulo)
@@ -710,13 +740,17 @@ struct TaquillaAutorizarHoja: View {
                 if let error = modelo.errorAutorizar {
                     BannerAviso(texto: error, tipo: .error, tamano: 17)
                 }
+                TaquillaMarcaDeFin()
             }
             .padding(16)
         }
         .scrollDismissesKeyboard(.interactively)
+        .desplazaAlAbrirElTeclado(proxy)
+        }
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { barra }
         .presentationDetents([.large])
+        .taquillaHojaAlta()
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(modelo.verificandoPin)
         .onAppear { modelo.limpiarErrorAutorizar() }

@@ -42,6 +42,8 @@ struct TaquillaRaizView: View {
         ) {
             contenido
         }
+        // TQ5-11: en iPad la letra de toda la taquilla nunca baja de «xxLarge»; en teléfono, de «large».
+        .letraDeQuiosco()
         .task(id: claveSesion) { configurar() }
         // Al retomar un turno se pide el resumen: la hoja de «cerrar ese turno» dice cuánto efectivo debe haber.
         .task(id: caja.retomado?.id ?? "") {
@@ -72,7 +74,7 @@ struct TaquillaRaizView: View {
             case "perfil":
                 perfil
             default:
-                TaquillaVenderView(caja: caja, modelo: vender, entregar: entregar)
+                TaquillaVenderView(caja: caja, modelo: vender, entregar: entregar, corte: corte)
             }
         }
     }

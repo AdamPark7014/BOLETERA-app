@@ -185,6 +185,7 @@ struct TaquillaExitoView: View {
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
+                    .accessibilityIdentifier(TaquillaIdsR8.exitoTotal)
             }
         }
         .frame(maxWidth: .infinity, alignment: marco)
@@ -210,6 +211,7 @@ struct TaquillaExitoView: View {
             .tarjeta(piel)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(TaquillaTextos.lineaDeCambio(metodo: metodo, cambio: c) ?? "Entrega de cambio")
+            .accessibilityIdentifier(TaquillaIdsR8.exitoCambio)
         }
     }
 
@@ -230,6 +232,7 @@ struct TaquillaExitoView: View {
     private var avisoClave: some View {
         if let aviso {
             BannerAviso(texto: aviso, tipo: .aviso, tamano: TaquillaMostrador.letraDeAviso)
+                .accessibilityIdentifier(TaquillaIdsR8.exitoAvisoTotal)
         }
     }
 

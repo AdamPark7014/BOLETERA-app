@@ -45,6 +45,8 @@ struct TaquillaCorteView: View {
             .background(piel.fondo.ignoresSafeArea())
             // TQ3-07: lo que se desplaza no pasa por debajo del reloj sin un fondo que lo tape.
             .scrimBarraEstado()
+            // TQ5-10: un degradado corto de entrada, sin el corte duro bajo el reloj.
+            .degradadoDeEntrada()
             .toolbar(.hidden, for: .navigationBar)
         }
         .task(id: claveTarea) { await refrescar() }
@@ -98,6 +100,12 @@ struct TaquillaCorteView: View {
 
     @ViewBuilder
     private func contenido(dosPaneles: Bool) -> some View {
+        // TQ6-01: los cobros de tarjeta que pasaron en la terminal y no tienen venta, hasta que se resuelvan.
+        if !caja.incidentes.isEmpty {
+            TaquillaIncidentesCorte(incidentes: caja.incidentes) { (id: String) in
+                caja.resolverIncidente(id: id)
+            }
+        }
         if caja.abierta {
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestran los datos de la última vez.", tipo: .aviso, tamano: 17)
@@ -221,7 +229,8 @@ struct TaquillaCorteView: View {
         VStack(alignment: .leading, spacing: 14) {
             // TQ3-11: con letra grande el texto baja a dos renglones y necesita más alto para no tocar el borde.
             BotonSecundario(
-                titulo: "Retirar efectivo de la caja",
+                // TQ3-11: «Retirar efectivo» cabe en un renglón con letra grande; «de la caja» sobraba.
+                titulo: "Retirar efectivo",
                 icono: "arrow.down.to.line",
                 alto: Adaptable.esLetraGrande(tamanoLetra) ? 88 : 64,
                 tamano: 19
@@ -229,6 +238,9 @@ struct TaquillaCorteView: View {
                 modelo.empezarRetiro()
                 mostrarRetiro = true
             }
+            .accessibilityIdentifier("taquilla.corte.retirar")
+            // El texto visible es corto; VoiceOver y el capturador siguen leyendo el nombre completo.
+            .accessibilityLabel("Retirar efectivo de la caja")
             .frame(maxWidth: dosPaneles ? TaquillaMostrador.anchoBoton : CGFloat.infinity)
 
             recientes(r.recientes)

@@ -135,7 +135,12 @@ struct TaquillaZonasView: View {
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(piel.tintaSuave)
                 .accessibilityHidden(true)
-            TextField("Buscar sección (ej. 305)", text: $consulta)
+            // TQ6-05: marcador con el color legible de la piel (7:1 en el quiosco).
+            TextField(
+                "Buscar sección (ej. 305)",
+                text: $consulta,
+                prompt: Text("Buscar sección (ej. 305)").foregroundStyle(piel.marcadorCampo)
+            )
                 .font(Tipografia.texto(19))
                 .foregroundStyle(piel.tinta)
                 .textInputAutocapitalization(.never)
@@ -151,7 +156,7 @@ struct TaquillaZonasView: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 22))
                         .foregroundStyle(piel.tintaSuave)
-                        .frame(width: 44, height: 44)
+                        .frame(width: TaquillaQuiosco.toqueMinimo, height: TaquillaQuiosco.toqueMinimo)
                 }
                 .buttonStyle(EstiloPresionado())
                 .accessibilityLabel("Borrar búsqueda")

@@ -17,15 +17,17 @@ enum TaquillaTurno {
         return Formato.diaDelCalendarioMx(fecha) == Formato.diaDelCalendarioMx(ahora)
     }
 
-    /// «18:42» en hora de México; vacío si no hay fecha.
+    /// «6:42 p. m.» en hora de México; vacío si no hay fecha. TQ6-08: la misma hora de 12 horas que el Corte, el Perfil y
+    /// las ventas recientes (`Formato.hora`); antes el aviso de Vender la escribía en 24 horas.
     static func hora(_ iso: String?) -> String {
-        guard let fecha = Formato.fecha(iso) else { return "" }
-        return Formato.horaMx(fecha)
+        guard Formato.fecha(iso) != nil else { return "" }
+        return Formato.hora(iso: iso)
     }
 
-    /// «vie 11 dic 11:22»: el día completo, para turnos que no son de hoy.
+    /// «vie 11 dic 11:22 a. m.»: el día completo, para turnos que no son de hoy.
     static func fechaHora(_ iso: String?) -> String {
-        return Formato.fechaEvento(iso).replacingOccurrences(of: " · ", with: " ")
+        guard Formato.fecha(iso) != nil else { return "" }
+        return Formato.fechaHora(iso).replacingOccurrences(of: " · ", with: " ")
     }
 
     /// «Turno desde las 11:22» si es de hoy; «Turno desde vie 11 dic 11:22» si no; «Turno abierto» sin fecha.
@@ -46,7 +48,9 @@ enum TaquillaTurno {
         guard Formato.fecha(iso) != nil else { return nil }
         let largo = demasiadoLargo(iso, ahora: ahora)
         if esDeHoy(iso, ahora: ahora) && !largo { return nil }
-        var texto = etiqueta(iso, ahora: ahora) + "."
+        // La hora de 12 horas ya termina en punto («11:55 p. m.»): no se pone otro.
+        var texto = etiqueta(iso, ahora: ahora)
+        if !texto.hasSuffix(".") { texto += "." }
         if largo { texto += " Lleva más de \(horasTurnoLargo) h abierto: ciérralo en Corte." }
         return texto
     }

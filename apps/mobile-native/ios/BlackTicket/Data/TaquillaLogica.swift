@@ -449,7 +449,8 @@ enum TaquillaCuerpos {
         comprador: TaquillaComprador,
         pin: String?,
         motivo: String?,
-        total: Double? = nil
+        total: Double? = nil,
+        holdIds: [String]? = nil
     ) -> [String: Any] {
         var datos: [String: Any] = [
             "eventId": venta.eventId,
@@ -484,6 +485,8 @@ enum TaquillaCuerpos {
         }
         let tipos = tiposDeCobro(venta.tipos)
         if !tipos.isEmpty { datos["buyerTypes"] = tipos }
+        // TQ6-02: los asientos que se apartaron al abrir el cobro; la orden los consume en vez de apartar otros.
+        if let holdIds, !holdIds.isEmpty { datos["holdIds"] = holdIds }
 
         let nombre = comprador.nombre.trimmingCharacters(in: .whitespacesAndNewlines)
         let correo = comprador.correo.trimmingCharacters(in: .whitespacesAndNewlines)

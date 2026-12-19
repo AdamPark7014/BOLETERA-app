@@ -11,6 +11,8 @@ extension View {
             .environment(\.piel, piel)
             .tint(piel.acento)
             .preferredColorScheme(piel.esquema)
+            // TQ5-11: la hoja también lleva la letra mínima de quiosco (en iPad, xxLarge).
+            .letraDeQuiosco()
     }
 
     /// TQ-09: las cuatro pestañas de la taquilla (Vender, Entregar, Corte y Perfil) comparten un solo ancho máximo
@@ -119,24 +121,29 @@ struct TaquillaCabecera: View {
     let titulo: String
     let subtitulo: String
     let sinSenal: Bool
+    /// TQ4-03 / TQ6-09: con el teléfono acostado o con letra grande el título baja a 26 pt, el subtítulo cabe en un renglón y
+    /// la pastilla de señal se junta con ellos: el encabezado no se come las zonas.
+    var compacta = false
 
     var body: some View {
-        let apilada: Bool = Adaptable.esLetraGrande(tamanoLetra)
+        let apilada: Bool = Adaptable.esLetraGrande(tamanoLetra) && !compacta
         let disposicion: AnyLayout = apilada
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: compacta ? .center : .top, spacing: 12))
         disposicion {
             VStack(alignment: .leading, spacing: 2) {
                 Text(titulo.uppercased())
-                    .font(Tipografia.titulo(36))
+                    .font(Tipografia.titulo(compacta ? 26 : 36))
                     .foregroundStyle(piel.tinta)
-                    .lineLimit(2)
+                    .lineLimit(compacta ? 1 : 2)
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Text(subtitulo)
                     .font(Tipografia.texto(17))
                     .foregroundStyle(piel.tintaSuave)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(compacta ? 1 : nil)
+                    .minimumScaleFactor(compacta ? 0.8 : 1)
+                    .fixedSize(horizontal: false, vertical: !compacta)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             TaquillaSenalPildora(sinSenal: sinSenal)
@@ -176,10 +183,13 @@ struct TaquillaBarraInferior<Contenido: View>: View {
     @Environment(\.piel) private var piel
     @Environment(\.verticalSizeClass) private var claseVertical
     var enFilaApaisado = false
+    /// TQ4-10: en una hoja ancha (iPad) los botones van uno junto al otro aunque la altura no sea baja: la barra de dos
+    /// renglones se comía el pie de la hoja y dejaba la línea del folio a medias.
+    var enFila = false
     @ViewBuilder var contenido: () -> Contenido
 
     var body: some View {
-        let fila: Bool = enFilaApaisado && claseVertical == .compact
+        let fila: Bool = enFila || (enFilaApaisado && claseVertical == .compact)
         let disposicion: AnyLayout = fila
             ? AnyLayout(HStackLayout(alignment: .center, spacing: 12))
             : AnyLayout(VStackLayout(alignment: .center, spacing: 10))
@@ -196,6 +206,30 @@ struct TaquillaBarraInferior<Contenido: View>: View {
         .overlay(alignment: .top) {
             Rectangle().fill(piel.borde).frame(height: 1).ignoresSafeArea(edges: .horizontal)
         }
+        // TQ6-04 / TQ5-03 / TQ4-10 / TQ6-12: lo que se desplaza por debajo de la barra no se corta de golpe: se desvanece en
+        // un degradado corto justo encima de ella (el cuerpo desplazable ya termina sobre la barra, no debajo).
+        .overlay(alignment: .top) {
+            TaquillaDegradadoDeSalida()
+                .offset(y: -TaquillaQuiosco.altoDegradado)
+        }
+    }
+}
+
+/// Franja corta que va de transparente a `fondo` justo encima de una barra fija. No recibe toques ni se lee en VoiceOver.
+@MainActor
+struct TaquillaDegradadoDeSalida: View {
+    @Environment(\.piel) private var piel
+
+    var body: some View {
+        LinearGradient(
+            colors: [piel.fondo.opacity(0), piel.fondo.opacity(0.92)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(height: TaquillaQuiosco.altoDegradado)
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -367,8 +401,14 @@ struct TaquillaFicha: View {
     /// 64 pt por omisión; con el teléfono acostado las hojas las bajan a 52 para que quepa todo sin desplazar.
     var alto: CGFloat = 64
     let accion: () -> Void
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     var body: some View {
+        // TQ3-06: todas las fichas de una fila miden lo mismo. Con letra normal el alto es fijo (el texto cabe en dos
+        // renglones); con letra grande, ninguna baja de 96 pt para que «Otro monto» y «Exacto» no queden a distinta altura.
+        let letraGrande: Bool = Adaptable.esLetraGrande(tamanoLetra)
+        let piso: CGFloat = TaquillaQuiosco.alto(letraGrande ? max(alto, 96) : alto)
+        let techo: CGFloat? = letraGrande ? nil : piso
         Button(action: accion) {
             // TQ3-06: hasta dos renglones y con aire a los lados («Otro monto» ya no sale «Otro m…» con letra grande).
             Text(titulo)
@@ -379,7 +419,7 @@ struct TaquillaFicha: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .frame(maxWidth: .infinity, minHeight: alto)
+                .frame(maxWidth: .infinity, minHeight: piso, maxHeight: techo)
                 .background(
                     activa ? piel.acento : piel.superficie,
                     in: RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -418,7 +458,7 @@ struct TaquillaSelectorMetodo: View {
             : AnyLayout(HStackLayout(alignment: .center, spacing: 4))
         disposicion {
             ForEach(opciones) { metodo in
-                segmento(metodo)
+                segmento(metodo, apiladas: apiladas)
             }
         }
         .padding(4)
@@ -429,7 +469,7 @@ struct TaquillaSelectorMetodo: View {
         .sensoryFeedback(.selection, trigger: seleccion)
     }
 
-    private func segmento(_ metodo: TaquillaMetodoPago) -> some View {
+    private func segmento(_ metodo: TaquillaMetodoPago, apiladas: Bool) -> some View {
         let activo = metodo == seleccion
         return Button {
             elegir(metodo)
@@ -440,15 +480,21 @@ struct TaquillaSelectorMetodo: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .padding(.horizontal, 6)
-                .frame(maxWidth: .infinity, minHeight: alto)
+                .frame(maxWidth: .infinity, minHeight: TaquillaQuiosco.alto(alto))
                 .background(
-                    activo ? piel.acento : Color.clear,
+                    activo ? piel.acento : (apiladas ? piel.fondo : Color.clear),
                     in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                )
+                // TQ6-10: apiladas (letra grande), «Tarjeta» y «Mixto» tienen la misma forma de botón que «Efectivo».
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(apiladas && !activo ? piel.borde : Color.clear, lineWidth: 1)
                 )
                 .opacity(bloqueado && !activo ? 0.45 : 1)
         }
         .buttonStyle(EstiloPresionado())
         .disabled(bloqueado)
+        .accessibilityIdentifier("taquilla.vender.metodo." + metodo.etiqueta.lowercased())
         .accessibilityLabel(metodo.etiqueta)
         .accessibilityAddTraits(activo ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
     }

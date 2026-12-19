@@ -48,6 +48,7 @@ struct TaquillaEntregarView: View {
             .background(piel.fondo.ignoresSafeArea())
             // TQ3-07: lo que se desplaza no pasa por debajo del reloj sin un fondo que lo tape.
             .scrimBarraEstado()
+            .degradadoDeEntrada()
             .toolbar(.hidden, for: .navigationBar)
         }
         .sheet(isPresented: confirmando) { hojaEntrega }
@@ -93,19 +94,25 @@ struct TaquillaEntregarView: View {
     /// `resultadosMax`: lo que mide como máximo la lista (en el iPad no pasa de 640 pt: una orden no es una tabla).
     private func dosPaneles(anchoBusqueda: CGFloat, resultadosMax: CGFloat) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            ScrollView {
-                VStack(spacing: 14) {
-                    TaquillaCabecera(
-                        titulo: "Entregar",
-                        subtitulo: "Busca la orden y entrega los boletos",
-                        sinSenal: caja.sinSenal
-                    )
-                    buscador
-                    botonBuscar
+            // TQ4-13: al abrirse el teclado (acostado) el panel baja hasta el buscador y «Buscar»: no quedan tapados.
+            ScrollViewReader { (proxy: ScrollViewProxy) in
+                ScrollView {
+                    VStack(spacing: 14) {
+                        TaquillaCabecera(
+                            titulo: "Entregar",
+                            subtitulo: "Busca la orden y entrega los boletos",
+                            sinSenal: caja.sinSenal,
+                            compacta: claseVertical == .compact
+                        )
+                        buscador
+                        botonBuscar
+                        TaquillaMarcaDeFin()
+                    }
+                    .padding(Esp.margen)
                 }
-                .padding(Esp.margen)
+                .scrollDismissesKeyboard(.interactively)
+                .desplazaAlAbrirElTeclado(proxy)
             }
-            .scrollDismissesKeyboard(.interactively)
             .frame(width: anchoBusqueda)
             Rectangle().fill(piel.borde).frame(width: 1)
             ScrollView {
@@ -267,8 +274,12 @@ struct TaquillaEntregarView: View {
                     detalle: "Hay \(textoOrdenes(ordenes.count)) de otras funciones. Toca «Ver todas», arriba, para verlas."
                 )
             } else {
+                // TQ3-08: solo la primera orden por entregar lleva el botón principal (ámbar); las demás, secundario.
+                let primeraPorEntregar: String? = visibles.first(where: { (o: TaquillaOrden) in
+                    o.textoDeEntrega(usuarioId: modelo.usuarioId) == nil
+                })?.id
                 ForEach(visibles) { orden in
-                    tarjetaOrden(orden)
+                    tarjetaOrden(orden, principal: orden.id == primeraPorEntregar)
                 }
             }
         }
@@ -309,7 +320,7 @@ struct TaquillaEntregarView: View {
         }
     }
 
-    private func tarjetaOrden(_ orden: TaquillaOrden) -> some View {
+    private func tarjetaOrden(_ orden: TaquillaOrden, principal: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             EtiquetaValorBT(espacio: 8) {
                 Text(orden.comprador)
@@ -349,12 +360,20 @@ struct TaquillaEntregarView: View {
                 BannerAviso(texto: texto, tipo: .exito, tamano: 17)
                     .accessibilityIdentifier(TaquillaIds.entregarHecho)
             } else {
-                // TQ3-08: en un iPad el botón no se estira por toda la tarjeta (queda a la izquierda, junto al comprador).
-                BotonPrincipal(titulo: "Entregar boletos", icono: "shippingbox.fill", alto: 64, tamano: 19) {
-                    modelo.pedirEntrega(orden)
+                // TQ6-11: el botón es de ancho completo también en iPad (antes ocupaba ≈ 70 % de la tarjeta).
+                if principal {
+                    BotonPrincipal(titulo: "Entregar boletos", icono: "shippingbox.fill", alto: 64, tamano: 19) {
+                        modelo.pedirEntrega(orden)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier(TaquillaIds.botonEntregar(orden.id))
+                } else {
+                    BotonSecundario(titulo: "Entregar boletos", icono: "shippingbox.fill", alto: 64, tamano: 19) {
+                        modelo.pedirEntrega(orden)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier(TaquillaIds.botonEntregar(orden.id))
                 }
-                .frame(maxWidth: TaquillaMostrador.anchoBoton, alignment: .leading)
-                .accessibilityIdentifier(TaquillaIds.botonEntregar(orden.id))
             }
         }
         .tarjeta(piel)
@@ -465,7 +484,9 @@ struct TaquillaEntregaHoja: View {
         }
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            TaquillaBarraInferior(enFilaApaisado: true) {
+            // TQ4-10: en iPad (ancho regular) «Entregar» y «Cancelar» van en una sola fila: la barra mide la mitad y la línea del
+            // folio queda completa sobre ella.
+            TaquillaBarraInferior(enFilaApaisado: true, enFila: claseHorizontal == .regular) {
                 BotonPrincipal(
                     titulo: "Entregar",
                     icono: "checkmark.circle.fill",
@@ -475,13 +496,13 @@ struct TaquillaEntregaHoja: View {
                 ) {
                     Task { await modelo.confirmarEntrega() }
                 }
-                .frame(maxWidth: TaquillaMostrador.anchoBoton)
+                .frame(maxWidth: claseHorizontal == .regular ? CGFloat.infinity : TaquillaMostrador.anchoBoton)
                 .accessibilityIdentifier(TaquillaIds.entregarConfirmar)
                 // TQ5-06: «Cancelar» es siempre un botón con borde y zona táctil visible (antes, texto suelto).
                 BotonSecundario(titulo: "Cancelar", alto: Alto.boton, tamano: 17) {
                     modelo.cancelarEntrega()
                 }
-                .frame(maxWidth: TaquillaMostrador.anchoBoton)
+                .frame(maxWidth: claseHorizontal == .regular ? CGFloat.infinity : TaquillaMostrador.anchoBoton)
                 .disabled(modelo.entregando != nil)
                 .accessibilityIdentifier(TaquillaIds.entregarCancelar)
             }
