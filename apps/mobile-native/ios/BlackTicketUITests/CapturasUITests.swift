@@ -1,6 +1,19 @@
 import UIKit
 import XCTest
 
+/// Dónde escribir lo que `tocable` va a consultar justo antes de preguntar `isHittable`: si XCTest detiene la prueba ahí, el último
+/// renglón de `debug/ultimo-tocable.txt` dice qué elemento fue y cómo estaba la pantalla (la prueba la fija en `iniciar`).
+enum DiagnosticoTocable {
+    static var carpeta: URL?
+
+    static func anotar(_ texto: String) {
+        guard let carpeta = carpeta else { return }
+        let destino = carpeta.appendingPathComponent("debug/ultimo-tocable.txt")
+        try? FileManager.default.createDirectory(at: destino.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? texto.write(to: destino, atomically: true, encoding: .utf8)
+    }
+}
+
 extension XCUIElement {
     /// `isHittable` sin su trampa: cuando el elemento EXISTE pero queda recortado fuera de lo visible (una tarjeta de la lista de
     /// Inicio por debajo del borde de su ScrollView, ahora que todas se dibujan), XCTest no responde «no» sino que REGISTRA un fallo
@@ -38,6 +51,27 @@ extension XCUIElement {
             if marcoDueno.isEmpty || marcoDueno.isNull || marcoDueno.isInfinite { continue }
             if !marcoDueno.insetBy(dx: -1, dy: -1).contains(centro) { return false }
         }
+        // Lo mismo sin depender del árbol: cualquier ScrollView que se traslapa con el elemento, que no abarca casi toda la
+        // ventana (una columna, una lista o un carrusel) y que NO contiene su centro lo está recortando. El árbol de la
+        // accesibilidad no siempre pone al elemento dentro del ScrollView que lo recorta (MAPA-R5-05, iPhone horizontal).
+        let areaVentana = ventana.width * ventana.height
+        let zona = marco.insetBy(dx: 0.5, dy: 0.5)
+        var recortes: [String] = []
+        for vista in app.scrollViews.allElementsBoundByIndex where vista.exists {
+            let m = vista.frame
+            if m.isEmpty || m.isNull || m.isInfinite { continue }
+            if m.width * m.height >= areaVentana * 0.9 { continue }
+            // Un ScrollView que está DENTRO del elemento (un contenedor que lo envuelve) no lo recorta.
+            if marco.insetBy(dx: -1, dy: -1).contains(m) { continue }
+            if !m.insetBy(dx: 0.5, dy: 0.5).intersects(zona) { continue }
+            if m.insetBy(dx: -1, dy: -1).contains(centro) { continue }
+            recortes.append(NSCoder.string(for: m))
+        }
+        if !recortes.isEmpty {
+            DiagnosticoTocable.anotar("RECORTADO «\(nombre)» marco \(NSCoder.string(for: marco)) centro \(centro) por \(recortes.joined(separator: " | "))")
+            return false
+        }
+        DiagnosticoTocable.anotar("PREGUNTA isHittable de «\(nombre)» [\(ident)] tipo \(elementType.rawValue) marco \(NSCoder.string(for: marco)) ventana \(NSCoder.string(for: ventana))")
         return isHittable
     }
 }
@@ -877,6 +911,7 @@ final class CapturasUITests: XCTestCase {
 
     /// Lanza la app sin sesión, entra con la cuenta demo y espera a que salga la interfaz del perfil.
     private func iniciar(rol: String) -> Bool {
+        DiagnosticoTocable.carpeta = carpetaDeSalida()
         lanzar(rol)
         guard entrar(rol: rol) else { return false }
         pausa(2.5)
