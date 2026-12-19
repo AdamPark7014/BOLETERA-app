@@ -714,3 +714,16 @@
     padding: 0 16px;
   }
 }
+
+/* Táctil (capataz 19-12): el nombre del proceso abre su detalle; se toca con el dedo, 44 px o más. */
+@media (pointer: coarse) {
+  .nameButton {
+    min-height: 44px;
+  }
+}
+
+/* Pantalla sin saturar (capataz 19-12): la lista muestra el nombre y el estado de cada proceso; la explicación
+   larga vive en su detalle (clic en el nombre), no repetida en cada renglón. */
+.desc {
+  display: none;
+}

@@ -677,7 +677,7 @@ function Ritmo({ data }: { data: DashboardData }) {
           })}
         </div>
       ) : null}
-      {summary.total > 4 ? (
+      {summary.total > 3 ? (
         <Link
           href="/events"
           className={`${styles.panelLink} ${own.paceMore}`}

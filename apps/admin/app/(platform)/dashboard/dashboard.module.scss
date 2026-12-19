@@ -633,3 +633,14 @@
 .alertCritical {
   border-radius: 14px;
 }
+
+/* Teléfono (capataz 19-12): el ritmo enseña los 3 eventos más urgentes; el resto, en «Ver los N eventos». */
+@media (max-width: 640px) {
+  .paceHead {
+    display: none;
+  }
+
+  .paceItem:nth-child(n + 5) {
+    display: none;
+  }
+}

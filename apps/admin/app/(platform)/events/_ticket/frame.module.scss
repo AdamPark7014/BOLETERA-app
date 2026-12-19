@@ -3508,5 +3508,12 @@ button.kpi:focus-visible {
 
 /* Párrafos a un largo de lectura cómodo en todo el panel (45–75 caracteres). */
 .root.root p {
-  max-width: 70ch;
+  max-width: 60ch;
+}
+
+/* Táctil: los encabezados que ordenan miden 44 px de alto. */
+@media (pointer: coarse) {
+  .sortButton {
+    min-height: 44px;
+  }
 }

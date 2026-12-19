@@ -238,8 +238,8 @@ function OrdersList({
   eventId: string | null;
 }) {
   const router = useRouter();
-  // De 25 en 25: la primera pantalla enseña lo que se alcanza a leer; el resto está a un toque.
-  const [shown, setShown] = useState(25);
+  // De 20 en 20: la primera pantalla enseña lo que se alcanza a leer; el resto está a un toque.
+  const [shown, setShown] = useState(20);
   const { q, channel, status } = filters;
   const setQ = (value: string) => setFilters((f) => ({ ...f, q: value }));
   const setChannel = (value: string) => setFilters((f) => ({ ...f, channel: value }));
@@ -556,9 +556,9 @@ function OrdersList({
             variant="ghost"
             disabled={loadingMore}
             onClick={() => {
-              if (filtered.length > shown) setShown((n) => n + 25);
+              if (filtered.length > shown) setShown((n) => n + 20);
               else {
-                setShown((n) => n + 25);
+                setShown((n) => n + 20);
                 onLoadMore();
               }
             }}
