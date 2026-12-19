@@ -73,19 +73,15 @@ extension XCUIElement {
         }
         // `isHittable` NO se pregunta nunca: con un elemento cuyo punto de activación no vale (en la corrida de r6 fue la tarjeta
         // «Concierto de Prueba…» de Inicio en horizontal, con el marco {{567, -3.5}, {320, 303.5}}, dentro de la ventana y de
-        // su columna) XCTest no contesta «no»: registra un fallo y detiene la prueba entera. En su lugar se busca al elemento
-        // entre los que el propio XCTest marca como `hittable` en la consulta (el predicado se evalúa sobre las fotos de la
-        // pantalla y no registra fallos), comparando el marco para no confundirlo con otro de la misma etiqueta.
-        DiagnosticoTocable.anotar("PREGUNTA predicado hittable de «\(nombre)» [\(ident)] tipo \(elementType.rawValue) marco \(NSCoder.string(for: marco)) ventana \(NSCoder.string(for: ventana))")
-        let predicado = NSPredicate(format: "label == %@ AND identifier == %@ AND hittable == true", nombre, ident)
-        for candidato in app.descendants(matching: elementType).matching(predicado).allElementsBoundByIndex where candidato.exists {
-            let m = candidato.frame
-            if abs(m.minX - marco.minX) < 1.5, abs(m.minY - marco.minY) < 1.5,
-               abs(m.width - marco.width) < 1.5, abs(m.height - marco.height) < 1.5 {
-                return true
-            }
+        // su columna) XCTest no contesta «no»: registra un fallo y detiene la prueba entera. Tampoco sirve el predicado
+        // `hittable == true` de las consultas (XCTest lo rechaza: «Invalid key path hittable»). Pasadas las comprobaciones de
+        // arriba solo queda pedir que se vea al menos la mitad del elemento.
+        let visible = ventana.intersection(marco)
+        guard !visible.isNull, visible.width * visible.height >= marco.width * marco.height * 0.5 else {
+            DiagnosticoTocable.anotar("POCO VISIBLE «\(nombre)» [\(ident)] marco \(NSCoder.string(for: marco)) ventana \(NSCoder.string(for: ventana))")
+            return false
         }
-        return false
+        return true
     }
 }
 
@@ -2496,7 +2492,7 @@ final class CapturasUITests: XCTestCase {
         func tocarBotonDeCierre() -> Bool {
             for nombre in ["Cancelar", "Cerrar", "Listo", "Hecho", "Entendido"] {
                 let botones = app.buttons.matching(NSPredicate(format: "label == %@", nombre))
-                for boton in botones.allElementsBoundByIndex where boton.exists && boton.tocable {
+                for boton in botones.allElementsBoundByIndex.reversed() where boton.exists && boton.tocable {
                     if tocar(boton) {
                         pausa(1)
                         return true
@@ -2740,7 +2736,18 @@ final class CapturasUITests: XCTestCase {
             return false
         }
         if elemento.tocable {
-            elemento.tap()
+            // Un elemento que asoma por un borde de la ventana (la tarjeta de Inicio en horizontal, con el marco en y = −3.5) no
+            // tiene punto de activación válido: `tap()` registraría el mismo fallo que `isHittable` y detendría la prueba. Se
+            // toca por coordenada, en el centro de lo que se ve (`tocable` ya comprobó que ese centro cae dentro).
+            let ventana = app.windows.firstMatch.frame
+            let marco = elemento.frame
+            if ventana.insetBy(dx: -1, dy: -1).contains(marco) {
+                elemento.tap()
+            } else {
+                let visible = ventana.intersection(marco)
+                let origen = elemento.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+                origen.withOffset(CGVector(dx: visible.midX - marco.minX, dy: visible.midY - marco.minY)).tap()
+            }
         } else {
             // Una fila que existe en la lista pero quedó fuera de la pantalla (arriba o abajo) no se toca «a ciegas»:
             // se desplaza hasta traerla a la vista.
