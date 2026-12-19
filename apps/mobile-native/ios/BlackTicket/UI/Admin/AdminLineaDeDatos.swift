@@ -74,13 +74,24 @@ struct AdminLineaDeDatos: View {
 // MARK: Pestañas del detalle del evento
 
 /// Resumen, Zonas, Días y Dinero. Con la letra normal las cuatro van a la vista, repartidas en partes iguales; con
-/// letra grande (o poco ancho) cada píldora toma el ancho de su texto COMPLETO y la fila se desplaza de lado: nada se
-/// parte en dos filas ni se corta a «R…» (ADM-R3-01). La pestaña activa se mantiene a la vista.
+/// letra grande (o poco ancho) la fila se desplaza de lado. El texto de cada píldora es RÍGIDO (nunca «Resum…»): si el
+/// reparto parejo no alcanza, la píldora más larga toma lo que necesita y, si ni así caben, la fila se desplaza con la
+/// pestaña activa al centro. La fila que se desplaza deja aire arriba y abajo (el filo de la activa ya no se recorta) y
+/// se desvanece en los dos bordes para que se note que hay más pestañas (ADM-R3-01 y ADM-R4-02).
 struct AdminPestanasEventoBarra: View {
     @Environment(\.piel) private var piel
     let pestanas: [AdminSeccionEvento]
     let activa: AdminSeccionEvento
+    /// Margen de la izquierda: el de toda la pantalla.
+    var margenInicial: CGFloat = Esp.margen
+    /// Margen de la derecha: 0 si al lado va el botón de cerrar; el de la pantalla si la barra llega al borde.
+    var margenFinal: CGFloat = 0
     let alElegir: (AdminSeccionEvento) -> Void
+
+    /// Ancho del desvanecido de cada borde de la fila que se desplaza (cabe dentro del margen de 16).
+    private let anchoDelDesvanecido: CGFloat = Esp.m - 2
+    /// Aire arriba y abajo para que el filo de 2 pt de la píldora activa no se recorte.
+    private let aireVertical: CGFloat = 2
 
     private func pildora(_ pestana: AdminSeccionEvento, repartida: Bool) -> some View {
         let elegida: Bool = pestana == activa
@@ -91,6 +102,7 @@ struct AdminPestanasEventoBarra: View {
                 .font(Tipografia.texto(14, elegida ? .bold : .medium))
                 .foregroundStyle(elegida ? piel.seleccionTexto : piel.tinta)
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, repartida ? Esp.s : Esp.m)
                 .frame(maxWidth: repartida ? CGFloat.infinity : nil, minHeight: Alto.toque)
                 .background(elegida ? piel.seleccionRelleno : piel.superficie, in: Capsule())
@@ -110,6 +122,22 @@ struct AdminPestanasEventoBarra: View {
                 pildora(pestana, repartida: true)
             }
         }
+        .padding(.leading, margenInicial)
+        .padding(.trailing, margenFinal)
+        .padding(.vertical, aireVertical)
+    }
+
+    /// Opaco en el centro y transparente en los últimos puntos de cada borde.
+    private var desvanecidoDeBordes: some View {
+        HStack(spacing: 0) {
+            LinearGradient(
+                colors: [Color.black.opacity(0), Color.black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: anchoDelDesvanecido)
+            Rectangle().fill(Color.black)
+            LinearGradient(
+                colors: [Color.black, Color.black.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                .frame(width: anchoDelDesvanecido)
+        }
     }
 
     private var desplazables: some View {
@@ -122,7 +150,11 @@ struct AdminPestanasEventoBarra: View {
                             .id(pestana.rawValue)
                     }
                 }
+                .padding(.leading, margenInicial)
+                .padding(.trailing, max(margenFinal, Esp.s))
+                .padding(.vertical, aireVertical)
             }
+            .mask { desvanecidoDeBordes }
             .onAppear { lector.scrollTo(activa.rawValue, anchor: .center) }
             .onChange(of: activa) { _, nueva in
                 withAnimation { lector.scrollTo(nueva.rawValue, anchor: .center) }

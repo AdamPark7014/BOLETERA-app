@@ -64,6 +64,16 @@ enum AdminColores {
     }
 }
 
+extension AdminColores {
+
+    /// El color de la píldora de un estado. «Agotado» va con el dorado de la marca y no con el verde de «va bien»
+    /// (ADM-R4-08 y ADM-R3-10); todo lo demás, con el color de su tono.
+    static func colorDeEstado(texto: String, tono: AdminTono, piel: Piel) -> Color {
+        if AdminZonaAgotada.esTextoDeAgotado(texto) { return piel.doradoSobreDestacado }
+        return tono.color(piel)
+    }
+}
+
 extension Piel {
     /// El dorado de la marca sobre una tarjeta «destacada»: en la piel clara es la letra del acento; en la oscura,
     /// el acento mismo. Así no hay un dorado fijo en las pantallas del admin.
@@ -200,8 +210,12 @@ struct AdminTituloBarra: ViewModifier {
                 // título de texto la dejaba recortada («VENTO», «RDENE» en las capturas, aun con el ancho completo).
                 // Un título no es un botón: se le quita la burbuja.
                 if #available(iOS 26.0, *) {
-                    ToolbarItem(placement: lugar) { tituloEnBarra }
-                        .sharedBackgroundVisibility(.hidden)
+                    // Sin la burbuja el título queda ≈ 9 pt a la izquierda de la búsqueda y de las tarjetas (ADM-R3-07): la
+                    // sangría lo alinea con el margen de 16 de la pantalla. En el centro (hojas) no lleva sangría.
+                    ToolbarItem(placement: lugar) {
+                        tituloEnBarra.padding(.leading, centrado ? 0 : AdminTituloR7.sangriaEnIOS26)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
                 } else {
                     ToolbarItem(placement: lugar) { tituloEnBarra }
                 }
@@ -457,7 +471,9 @@ struct AdminVariacionView: View {
             Text(texto)
                 .font(Tipografia.texto(12, .semibold))
                 .foregroundStyle(color)
-                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                // «129 % vs. ayer a esta hora» se lee entera, en los renglones que necesite (nada de «…»).
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -489,34 +505,62 @@ struct AdminKpiTile: View {
         }
     }
 
-    private var tarjetaDeCifra: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private var textoTitulo: some View {
+        Text(titulo)
+            .font(Tipografia.texto(13, .semibold))
+            .foregroundStyle(piel.tintaSuave)
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(piel.tintaSuave)
+            .accessibilityHidden(true)
+    }
+
+    /// Ícono, título y flecha. Si el título cabe en un renglón junto al ícono, todo va en una fila; si no (teléfono acostado,
+    /// «Pagos aprobados» y «Ticket promedio»), el título baja entero debajo del ícono y la flecha, sin «…» (ADM-R3-06).
+    private var encabezado: some View {
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 IconoCuadro(sistema: icono, color: color, lado: 28)
-                Text(titulo)
-                    .font(Tipografia.texto(13, .semibold))
-                    .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(2)
-                    // «Pagos aprobados» y «Ticket promedio» pasan a dos renglones en lugar de cortarse con «…» (ADM-R3-06).
-                    .fixedSize(horizontal: false, vertical: true)
+                textoTitulo
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 if accion != nil {
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(piel.tintaSuave)
-                        .accessibilityHidden(true)
+                    chevron
                 }
             }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    IconoCuadro(sistema: icono, color: color, lado: 28)
+                    Spacer(minLength: 0)
+                    if accion != nil { chevron }
+                }
+                textoTitulo
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var tarjetaDeCifra: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            encabezado
             Text(valor)
                 .font(Tipografia.cifra(24))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            if mostrarSinReferencia || kpi.tendencia != .sinReferencia {
+            // El renglón de «vs. ayer» solo existe si hay dato (ADM-R5-04): sin él la tarjeta se compacta, en vez de
+            // reservar 108 pt y quedar medio vacía.
+            if AdminKpiR7.muestraVariacion(tendencia: kpi.tendencia, mostrarSinReferencia: mostrarSinReferencia) {
                 AdminVariacionView(kpi: kpi, comparacion: comparacion, sinReferencia: sinReferencia)
             }
         }
-        .frame(minHeight: 108, alignment: .topLeading)
+        // Las tarjetas de una misma fila miden lo mismo (la más alta manda) sin reservar un alto fijo.
+        .frame(maxHeight: .infinity, alignment: .topLeading)
         .tarjeta(piel, relleno: 14)
         .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         .accessibilityElement(children: .combine)
@@ -611,20 +655,27 @@ struct AdminBotonCerrar: View {
 // MARK: Indicador «En vivo»
 
 struct AdminIndicadorVivo: View {
+    @Environment(\.piel) private var piel
     let texto: String
     let color: Color
 
+    /// La letra va en la versión OSCURA del color (en la piel clara) o CLARA (en la oscura), como el resto de las píldoras
+    /// teñidas: el verde pelón sobre su propio tinte daba 2.64:1 (ADM-R5-02). Ahora ≥ 4.5:1 en las dos pieles.
+    private var colorDeLetra: Color {
+        AdminColores.textoSobreTinte(color, piel: piel)
+    }
+
     var body: some View {
         HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 8, height: 8)
+            Circle().fill(colorDeLetra).frame(width: 8, height: 8)
             Text(texto)
                 .font(Tipografia.texto(12, .semibold).monospacedDigit())
-                .foregroundStyle(color)
+                .foregroundStyle(colorDeLetra)
                 .lineLimit(1)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(color.opacity(0.14), in: Capsule())
+        .background(color.opacity(AdminPaletaR7.opacidadDeTinte), in: Capsule())
         .accessibilityElement(children: .combine)
     }
 }

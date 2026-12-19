@@ -499,7 +499,7 @@ struct AdminOrdenRenglon: View {
 
     var body: some View {
         Button(action: accion) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Adaptable.esLetraGrande(tamanoLetra) ? 4 : 8) {
                 primeraLinea
                 if let evento = fila.evento {
                     // El evento va en su propia línea y se lee completo (hasta dos renglones).
@@ -540,11 +540,30 @@ struct AdminOrdenRenglon: View {
 
     /// El nombre a una línea (con «…» si no cabe) y el importe fijo a la derecha, igual en todas las tarjetas (ADM-10);
     /// con letra grande el nombre puede usar hasta tres renglones y el importe baja debajo, sin cortarse.
-    private var primeraLinea: some View {
-        EtiquetaValorBT(espacio: Esp.s) {
-            textoTitulo.lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 3 : 1)
-        } valor: {
-            textoImporte
+    @ViewBuilder private var primeraLinea: some View {
+        if Adaptable.esLetraGrande(tamanoLetra) {
+            // Con letra grande el importe se queda al lado del nombre si caben los dos en un renglón (una línea menos por
+            // orden: se ven más órdenes por pantalla, ADM-R4-07); si no, baja debajo y el nombre usa hasta tres renglones.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
+                    textoTitulo
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: Esp.s)
+                    textoImporte
+                }
+                VStack(alignment: .leading, spacing: Esp.mini) {
+                    textoTitulo.lineLimit(3)
+                    textoImporte
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            EtiquetaValorBT(espacio: Esp.s) {
+                textoTitulo.lineLimit(1)
+            } valor: {
+                textoImporte
+            }
         }
     }
 
@@ -640,12 +659,13 @@ struct AdminOrdenDetalleView: View {
                     reintentar: { Task { await modelo.cargar(api: api, id: fila.id) } }
                 ) { (detalle: AdminOrdenDetalle) in
                     VStack(alignment: .leading, spacing: 16) {
-                        // Los datos primero (importe, estado, comprador, boletos). Las acciones van en una barra fija
-                        // abajo; con letra grande esa barra comería media pantalla y pasan al final de la hoja (ADM-R3-08).
-                        AdminOrdenSecciones(detalle: detalle, fila: fila)
-                        if accionesAlFinal {
+                        // Con letra normal las acciones van en una barra fija abajo. Con letra grande esa barra comería
+                        // media pantalla, y al final de la hoja nadie las veía (ADM-R3-08): pasan a la página, JUSTO
+                        // debajo de la cabecera, en una fila que se acomoda sin dejar un hueco (ADM-R4-01).
+                        if accionesEnLaPagina {
                             acciones(detalle)
                         }
+                        AdminOrdenSecciones(detalle: detalle, fila: fila)
                         if AdminPermisos.puedeReembolsar(rol: rol, estado: detalle.estado) {
                             AdminOrdenReembolsoAccion(
                                 cargando: modelo.accionEnCurso == .reembolsar,
@@ -663,7 +683,7 @@ struct AdminOrdenDetalleView: View {
             .padding(.bottom, 32)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !accionesAlFinal, let detalle = modelo.pantalla.valor {
+            if !accionesEnLaPagina, let detalle = modelo.pantalla.valor {
                 VStack(spacing: 0) {
                     Divider().overlay(piel.borde)
                     acciones(detalle)
@@ -694,8 +714,8 @@ struct AdminOrdenDetalleView: View {
         .hojaMensaje($modelo.mensaje)
     }
 
-    /// Con letra grande las acciones van al final de la hoja; con la normal, en la barra fija de abajo.
-    private var accionesAlFinal: Bool { Adaptable.esLetraGrande(tamanoLetra) }
+    /// Con letra grande las acciones van en la página, debajo de la cabecera; con la normal, en la barra fija de abajo.
+    private var accionesEnLaPagina: Bool { Adaptable.esLetraGrande(tamanoLetra) }
 
     private func acciones(_ detalle: AdminOrdenDetalle) -> AdminOrdenAcciones {
         AdminOrdenAcciones(
@@ -742,10 +762,10 @@ struct AdminOrdenDetalleView: View {
 }
 
 /// Las acciones frecuentes en UNA fila compacta (ícono arriba, palabra corta abajo): escribir, llamar, reenviar y copiar
-/// el folio. Con letra grande van de dos en dos. El reembolso no está aquí: va al final de la hoja.
+/// el folio. Si no caben en una fila, pasan a dos renglones PAREJOS (3 acciones: 2 y 1, y la sola ocupa todo el ancho: sin
+/// hueco) y, en último caso, a uno por renglón con el texto en dos líneas. El reembolso no está aquí: va al final.
 struct AdminOrdenAcciones: View {
     @Environment(\.piel) private var piel
-    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let detalle: AdminOrdenDetalle
     let rol: String?
     let accionEnCurso: AdminAccionOrden?
@@ -761,12 +781,6 @@ struct AdminOrdenAcciones: View {
 
     private var acciones: [AdminAccionRapida] {
         AdminAccionesOrden.rapidas(correo: detalle.correo, telefono: detalle.telefono, puedeReenviar: puedeReenviar)
-    }
-
-    private var columnas: [GridItem] {
-        let cuantas: Int = AdminAccionesOrden.columnasDeLaFila(
-            cantidad: acciones.count, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
-        return Array(repeating: GridItem(.flexible(), spacing: 8), count: cuantas)
     }
 
     private func icono(_ accion: AdminAccionRapida) -> String {
@@ -787,7 +801,8 @@ struct AdminOrdenAcciones: View {
         }
     }
 
-    private func boton(_ accion: AdminAccionRapida) -> some View {
+    /// `rigido`: el texto va en una sola línea y no se encoge, así «cabe en este renglón» se mide de verdad.
+    private func boton(_ accion: AdminAccionRapida, rigido: Bool) -> some View {
         let titulo: String = AdminAccionesOrden.titulo(accion, folioCopiado: folioCopiado)
         let enCurso: Bool = accion == .reenviar && accionEnCurso == .reenviar
         return Button {
@@ -803,12 +818,12 @@ struct AdminOrdenAcciones: View {
                 }
                 Text(titulo)
                     .font(Tipografia.texto(12, .semibold))
-                    .lineLimit(2)
+                    .lineLimit(rigido ? 1 : 2)
                     .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: rigido, vertical: true)
             }
             .foregroundStyle(piel.tinta)
-            .padding(.horizontal, Esp.mini)
+            .padding(.horizontal, Esp.s)
             .frame(maxWidth: .infinity, minHeight: 64)
             .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
             .overlay(
@@ -821,11 +836,27 @@ struct AdminOrdenAcciones: View {
         .accessibilityIdentifier("admin-orden-accion-" + accion.rawValue)
     }
 
-    var body: some View {
-        LazyVGrid(columns: columnas, spacing: 8) {
-            ForEach(acciones, id: \.rawValue) { (accion: AdminAccionRapida) in
-                boton(accion)
+    /// Las acciones en renglones de a lo más `maximoPorFila`, repartidas parejo; los botones de un renglón se reparten todo
+    /// el ancho, así el último, si queda solo, no deja un hueco al lado.
+    private func renglones(maximoPorFila: Int, rigido: Bool) -> some View {
+        let partes: [[AdminAccionRapida]] = AdminAccionesOrdenR7.renglones(acciones, maximoPorFila: maximoPorFila)
+        return VStack(spacing: 8) {
+            ForEach(Array(partes.enumerated()), id: \.offset) { _, fila in
+                HStack(spacing: 8) {
+                    ForEach(fila, id: \.rawValue) { (accion: AdminAccionRapida) in
+                        boton(accion, rigido: rigido)
+                    }
+                }
             }
+        }
+    }
+
+    var body: some View {
+        let todas: Int = min(4, max(1, acciones.count))
+        ViewThatFits(in: .horizontal) {
+            renglones(maximoPorFila: todas, rigido: true)
+            renglones(maximoPorFila: 2, rigido: true)
+            renglones(maximoPorFila: 1, rigido: false)
         }
         .disabled(accionEnCurso != nil)
     }

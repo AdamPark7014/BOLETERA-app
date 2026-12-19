@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 // Pestaña «Eventos»: la lista de `admin/events` con las cifras de venta de `metrics/events/sales-pace`
@@ -291,7 +290,7 @@ struct AdminEventoFila: View {
     }
 
     private func etiquetaVista(_ e: AdminEtiquetaEvento) -> some View {
-        AdminEtiquetita(texto: e.texto, color: e.tono.color(piel))
+        AdminEtiquetita(texto: e.texto, color: AdminColores.colorDeEstado(texto: e.texto, tono: e.tono, piel: piel))
     }
 
     private var textos: some View {
@@ -504,11 +503,13 @@ struct AdminEventoDetalleView: View {
         if !incrustado || pestanas.count > 1 {
             HStack(alignment: .center, spacing: Esp.s) {
                 if pestanas.count > 1 {
-                    AdminPestanasEventoBarra(pestanas: pestanas, activa: pestanaActiva) { (pestana: AdminSeccionEvento) in
+                    // La barra pone sus propios márgenes (16 a la izquierda; a la derecha, 16 si no hay botón de cerrar):
+                    // la fila que se desplaza no recorta el filo de la píldora activa ni corta la siguiente de golpe.
+                    AdminPestanasEventoBarra(
+                        pestanas: pestanas, activa: pestanaActiva, margenFinal: incrustado ? Esp.margen : 0
+                    ) { (pestana: AdminSeccionEvento) in
                         elegida = pestana
                     }
-                    .padding(.leading, Esp.margen)
-                    .padding(.trailing, incrustado ? Esp.margen : 0)
                 } else {
                     Spacer(minLength: 0)
                 }
@@ -557,7 +558,9 @@ struct AdminEventoDetalleView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if let etiqueta = etiquetaCabecera {
-                AdminEtiquetita(texto: etiqueta.texto, color: etiqueta.tono.color(piel))
+                AdminEtiquetita(
+                    texto: etiqueta.texto,
+                    color: AdminColores.colorDeEstado(texto: etiqueta.texto, tono: etiqueta.tono, piel: piel))
             }
             // La fecha, la hora y «en 3 días»: si no caben juntas, «en 3 días» baja entero, sin «·» colgado (ADM-R3-03).
             AdminLineaDeDatos(piezas: piezasDeFecha, fuente: Tipografia.texto(15))
@@ -741,34 +744,12 @@ struct AdminEventoDetalleView: View {
 
     // MARK: Ventas por día
 
+    /// ADM-R5-01: la gráfica, las barras horizontales y la lista salen de la misma serie (días en cero incluidos, el más
+    /// nuevo al final): ver `AdminVentasPorDiaSeccion` y `AdminVentasPorDiaR7`.
     @ViewBuilder private var seccionDias: some View {
         if !diasConVenta.isEmpty && !sinOrdenes {
-            let recientes = Array(diasConVenta.suffix(10).reversed())
-            let puntos: [AdminPuntoGrafica] = AdminVentasPorDia.puntos(diasConVenta, maximo: AdminVentasPorDia.maximoRotulado)
-            VStack(alignment: .leading, spacing: 8) {
-                AdminSeccionTitulo(titulo: "Ventas por día")
-                // Con dos días o más se ve la línea de venta antes de leer renglón por renglón (ADM-R3-10). ADM-R4-03: cada
-                // barra lleva su fecha debajo y su valor encima; la última (la más nueva) va más oscura.
-                if AdminVentasPorDia.hayGrafica(puntos) {
-                    AdminGraficaDias(puntos: puntos, color: ColorModulo.morado)
-                        .tarjeta(piel, relleno: 14)
-                }
-                VStack(spacing: 6) {
-                    ForEach(recientes, id: \.id) { (dia: PromotorDia) in
-                        AdminFilaDato(titulo: PromotorFechas.etiquetaDia(dia.dia), valor: valorDelDia(dia))
-                    }
-                }
-                .tarjeta(piel, relleno: 14)
-            }
+            AdminVentasPorDiaSeccion(dias: diasConVenta)
         }
-    }
-
-    /// «2 boletos · $1,000»; sin «0 boletos» cuando el día solo trae dinero.
-    private func valorDelDia(_ dia: PromotorDia) -> String {
-        var partes: [String] = []
-        if let boletos = AdminOrdenesTexto.boletos(dia.boletos) { partes.append(boletos) }
-        partes.append(Formato.pesos(dia.ingreso))
-        return partes.joined(separator: " · ")
     }
 
     // MARK: Dinero (solo para el equipo)
@@ -926,7 +907,10 @@ struct AdminFilaZona: View {
                         .multilineTextAlignment(.leading)
                     // La zona que llegó al 100 % lo dice con el mismo chip que el evento agotado (ADM-R3-10).
                     if AdminZonaAgotada.esAgotada(zona) {
-                        AdminEtiquetita(texto: AdminZonaAgotada.etiqueta, color: AdminTono.exito.color(piel))
+                        AdminEtiquetita(
+                            texto: AdminZonaAgotada.etiqueta,
+                            color: AdminColores.colorDeEstado(
+                                texto: AdminZonaAgotada.etiqueta, tono: AdminTono.exito, piel: piel))
                     }
                 }
                 Spacer(minLength: 8)
@@ -967,50 +951,5 @@ struct AdminEventoVentasDetalle: View {
                     color: piel.tinta)
             }
         }
-    }
-}
-
-/// ADM-R4-03: «Ventas por día» con fecha bajo cada barra y valor encima (antes eran barras sin eje ni valores, ilegibles sin la
-/// lista de abajo). El orden es cronológico, de izquierda a derecha, y la barra más nueva va más oscura.
-struct AdminGraficaDias: View {
-    @Environment(\.piel) private var piel
-    let puntos: [AdminPuntoGrafica]
-    let color: Color
-
-    private var techo: Double {
-        var maximo: Double = 0
-        for punto in puntos { maximo = max(maximo, punto.valor) }
-        return max(maximo, 1)
-    }
-
-    var body: some View {
-        Chart(puntos) { (punto: AdminPuntoGrafica) in
-            BarMark(
-                x: .value("Día", punto.etiqueta),
-                y: .value("Ventas", punto.valor),
-                width: .ratio(0.7)
-            )
-            .foregroundStyle(punto.esUltimo ? color : color.opacity(0.55))
-            .cornerRadius(3)
-            .annotation(position: .top, alignment: .center, spacing: 2) {
-                Text(AdminVentasPorDia.valorCorto(punto.valor))
-                    .font(Tipo.etiqueta)
-                    .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-        }
-        .chartXAxis {
-            AxisMarks()
-        }
-        .chartYAxis(.hidden)
-        .chartYScale(domain: 0.0...(techo * 1.25))
-        .frame(height: 150)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Gráfica de ventas por día")
-        .accessibilityValue(
-            puntos.map { (p: AdminPuntoGrafica) -> String in "\(p.etiqueta): \(AdminVentasPorDia.valorCorto(p.valor))" }
-                .joined(separator: ". ")
-        )
     }
 }

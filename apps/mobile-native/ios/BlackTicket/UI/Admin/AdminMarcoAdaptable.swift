@@ -45,6 +45,13 @@ struct AdminMarcoAdaptable<Contenido: View>: View {
         self.contenido = contenido
     }
 
+    /// De `xLarge` (solo en tableta) hasta el tope del sistema: sube la letra chica, nunca baja la que el usuario subió.
+    private var rangoDeLetra: ClosedRange<DynamicTypeSize> {
+        let minimo: DynamicTypeSize = AdminEscalaTabletR7.tamanoMinimo(
+            ancho: ventana.ancho, claseRegular: claseHorizontal == .regular)
+        return minimo...DynamicTypeSize.accessibility5
+    }
+
     private var medidas: MedidasBT {
         MedidasBT(ancho: ventana.ancho, alto: ventana.alto, claseRegular: claseHorizontal == .regular)
     }
@@ -64,6 +71,9 @@ struct AdminMarcoAdaptable<Contenido: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // En tableta nada de lo que se lee baja de ~13 pt (ADM-R4-04): la letra del sistema sube hasta `xLarge` si estaba más
+        // abajo; si el usuario eligió una mayor, se respeta. En teléfono el mínimo es el más chico (no cambia nada).
+        .dynamicTypeSize(rangoDeLetra)
         .background(piel.fondo.ignoresSafeArea())
         .background(
             GeometryReader { (geo: GeometryProxy) in

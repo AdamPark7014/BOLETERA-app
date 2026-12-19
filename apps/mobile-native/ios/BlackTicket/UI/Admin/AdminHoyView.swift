@@ -157,11 +157,11 @@ struct AdminHoyView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                bloqueRitmo
+                bloqueRitmo(columnas: columnas)
             }
         } else {
             bloqueResumen(parte: .todo)
-            bloqueRitmo
+            bloqueRitmo(columnas: columnas)
         }
     }
 
@@ -193,7 +193,7 @@ struct AdminHoyView: View {
         }
     }
 
-    private var bloqueRitmo: some View {
+    private func bloqueRitmo(columnas: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 AdminSeccionTitulo(titulo: "Ritmo de ventas")
@@ -207,7 +207,7 @@ struct AdminHoyView: View {
                 textoCargando: "Revisando eventos…",
                 reintentar: { Task { await modelo.cargarTodo(api: api) } }
             ) { eventos in
-                AdminRitmoLista(eventos: eventos) { evento in
+                AdminRitmoLista(eventos: eventos, columnas: AdminRitmoPieR7.columnas(columnasDeLaPantalla: columnas)) { evento in
                     fichaAbierta = AdminEventoFicha.combinar(evento: nil, ritmo: evento)
                 }
             }
@@ -416,6 +416,14 @@ struct AdminTarjetaVendido: View {
         }
     }
 
+    /// La línea de «ahora» (ADM-R5-06): solo con el periodo «Hoy» y las 24 horas; cae en la barra de la hora actual, que es
+    /// la única marcada como última (las que siguen son horas que todavía no llegan).
+    private func marcaDeAhora(_ lista: [AdminPuntoGrafica]) -> Int? {
+        guard periodo == .hoy, lista.count == 24 else { return nil }
+        for punto in lista where punto.esUltimo { return punto.id }
+        return nil
+    }
+
     /// Sin ventas no se dibuja la gráfica: 24 barras vacías no dicen nada que la frase de arriba no diga.
     @ViewBuilder private var grafica: some View {
         let lista = puntos
@@ -423,7 +431,9 @@ struct AdminTarjetaVendido: View {
             VStack(spacing: 4) {
                 AdminGraficaBarras(
                     puntos: lista,
-                    color: piel.doradoSobreDestacado)
+                    color: Color(hex: AdminPaletaR7.barraActualDelHistograma(piel.hex)),
+                    colorSuave: Color(hex: AdminPaletaR7.barraDelHistograma(piel.hex)),
+                    idAhora: marcaDeAhora(lista))
                 HStack {
                     Text(lista.first?.etiqueta ?? "")
                     Spacer()
@@ -445,13 +455,19 @@ struct AdminTarjetaVendido: View {
     }
 }
 
-/// Mini-gráfica de barras con Swift Charts (parte del SDK de Apple).
+/// Mini-gráfica de barras con Swift Charts (parte del SDK de Apple). Las barras son de color SÓLIDO con contraste de 3:1
+/// contra el fondo (ADM-R5-06): `color` para la barra de ahora (la última) y `colorSuave` para las demás; antes eran el
+/// mismo color al 55 % y llegaban a 2.54:1 sobre el negro. `idAhora` dibuja una línea punteada en esa barra.
 struct AdminGraficaBarras: View {
     @Environment(\.piel) private var piel
     let puntos: [AdminPuntoGrafica]
     let color: Color
+    /// Color de las barras que no son la última. Por omisión, el mismo `color`.
+    var colorSuave: Color? = nil
     var textoSinDatos: String? = nil
     var alto: CGFloat = 70
+    /// El `id` de la barra de la hora actual, si se quiere la línea de «ahora».
+    var idAhora: Int? = nil
 
     private var techo: Double {
         var maximo: Double = 0
@@ -465,15 +481,26 @@ struct AdminGraficaBarras: View {
         return "Total \(Formato.moneda(suma, centavos: false))"
     }
 
+    private func colorDeBarra(_ punto: AdminPuntoGrafica) -> Color {
+        punto.esUltimo ? color : (colorSuave ?? color)
+    }
+
     var body: some View {
-        Chart(puntos) { punto in
-            BarMark(
-                x: .value("Periodo", String(punto.id)),
-                y: .value("Ventas", punto.valor),
-                width: .ratio(0.7)
-            )
-            .foregroundStyle(punto.esUltimo ? color : color.opacity(0.55))
-            .cornerRadius(2)
+        Chart {
+            if let ahora = idAhora {
+                RuleMark(x: .value("Periodo", String(ahora)))
+                    .foregroundStyle(piel.sobreDestacado.opacity(0.7))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+            ForEach(puntos) { (punto: AdminPuntoGrafica) in
+                BarMark(
+                    x: .value("Periodo", String(punto.id)),
+                    y: .value("Ventas", punto.valor),
+                    width: .ratio(0.7)
+                )
+                .foregroundStyle(colorDeBarra(punto))
+                .cornerRadius(2)
+            }
         }
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
@@ -514,7 +541,7 @@ struct AdminRejillaKpis: View {
     private var cuantasColumnas: Int { Adaptable.esLetraGrande(tamanoLetra) ? 1 : 2 }
 
     private var columnas: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 12), count: cuantasColumnas)
+        Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: cuantasColumnas)
     }
 
     private var tiles: [AdminDatosTile] {
@@ -693,6 +720,9 @@ struct AdminProyeccionCard: View {
 struct AdminRitmoLista: View {
     @Environment(\.piel) private var piel
     let eventos: [AdminRitmoEvento]
+    /// 2 en iPad y teléfono acostado: una tarjeta por evento, de dos en dos. 1 en teléfono vertical: una sola tarjeta con
+    /// renglones (ADM-R5-05: en iPad la lista llegaba a ≈ 1,000 pt de ancho con letra chica).
+    var columnas: Int = 1
     let abrir: (AdminRitmoEvento) -> Void
 
     var body: some View {
@@ -709,7 +739,51 @@ struct AdminRitmoLista: View {
                     color: ColorModulo.morado)
                     .tarjeta(piel)
             } else {
-                filas(proximos)
+                if columnas >= 2 {
+                    filasEnColumnas(proximos)
+                } else {
+                    filas(proximos)
+                }
+                pie(proximos)
+            }
+        }
+    }
+
+    /// Lo que se explica UNA sola vez, al pie de la sección: la raya de la barra y el significado de cada estado que salió
+    /// arriba (antes se repetía en cada fila, ADM-R5-05).
+    @ViewBuilder private func pie(_ lista: [AdminRitmoEvento]) -> some View {
+        let estados: [String] = lista.compactMap { (evento: AdminRitmoEvento) -> String? in evento.estadoVisible?.texto }
+        let hayRaya: Bool = lista.contains { (evento: AdminRitmoEvento) -> Bool in
+            evento.capacidad > 0 && evento.ritmoEsperado > 0.01
+        }
+        let lineas: [String] = AdminRitmoPieR7.lineas(estados: estados, hayRaya: hayRaya)
+        if !lineas.isEmpty {
+            VStack(alignment: .leading, spacing: Esp.mini) {
+                ForEach(Array(lineas.enumerated()), id: \.offset) { _, linea in
+                    Text(linea)
+                        .font(Tipografia.texto(13))
+                        .foregroundStyle(piel.tintaSuave)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Esp.mini)
+        }
+    }
+
+    /// Una tarjeta por evento, dos por renglón; las de un mismo renglón miden lo mismo.
+    private func filasEnColumnas(_ lista: [AdminRitmoEvento]) -> some View {
+        let rejilla: [GridItem] = [
+            GridItem(.flexible(), spacing: 12, alignment: .top),
+            GridItem(.flexible(), spacing: 12, alignment: .top),
+        ]
+        return LazyVGrid(columns: rejilla, spacing: 12) {
+            ForEach(lista, id: \.id) { (evento: AdminRitmoEvento) in
+                AdminFilaRitmo(evento: evento) { abrir(evento) }
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .background(piel.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(piel.borde, lineWidth: 1))
             }
         }
     }
@@ -759,14 +833,12 @@ struct AdminRitmoLista: View {
     }
 
     private func filas(_ lista: [AdminRitmoEvento]) -> some View {
-        // La leyenda de la raya va pegada a la PRIMERA barra que la lleva (no al final de la página, donde nadie la leía).
-        let primeraConRaya: Int? = lista.firstIndex(where: { (e: AdminRitmoEvento) -> Bool in e.capacidad > 0 })
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             ForEach(Array(lista.enumerated()), id: \.element.id) { indice, evento in
                 if indice > 0 {
                     Divider().overlay(piel.borde).padding(.horizontal, 16)
                 }
-                AdminFilaRitmo(evento: evento, mostrarLeyenda: indice == primeraConRaya) { abrir(evento) }
+                AdminFilaRitmo(evento: evento) { abrir(evento) }
             }
         }
         .background(piel.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -779,8 +851,6 @@ struct AdminRitmoLista: View {
 struct AdminFilaRitmo: View {
     @Environment(\.piel) private var piel
     let evento: AdminRitmoEvento
-    /// Solo la primera fila con barra explica la raya.
-    var mostrarLeyenda = false
     let accion: () -> Void
 
     /// Solo se dice el estado cuando difiere de lo esperado («Atrasado», «Agotado»…): cinco «Va bien» seguidos eran relleno.
@@ -788,6 +858,12 @@ struct AdminFilaRitmo: View {
     private var tono: AdminTono { estado?.tono ?? evento.riesgo.tono }
     private var color: Color { tono.color(piel) }
     private var colorTexto: Color { AdminColores.textoSobreTinte(color, piel: piel) }
+    /// El estado («Agotado» en dorado, no en el verde de «va bien») y el color legible de su letra (ADM-R4-08).
+    private var colorDelEstado: Color {
+        guard let estado else { return color }
+        return AdminColores.colorDeEstado(texto: estado.texto, tono: estado.tono, piel: piel)
+    }
+    private var colorTextoDelEstado: Color { AdminColores.textoSobreTinte(colorDelEstado, piel: piel) }
 
     /// «sáb 14 dic · 20:00 · hoy»: el día se cuenta por calendario de México; el renglón solo se parte entre piezas y
     /// el «·» no queda colgado (ADM-R3-03).
@@ -845,13 +921,6 @@ struct AdminFilaRitmo: View {
                     avance: evento.fraccionReal,
                     esperado: evento.capacidad > 0 ? evento.ritmoEsperado : nil,
                     color: color)
-                if mostrarLeyenda {
-                    Text(AdminSemaforo.leyenda)
-                        .font(Tipografia.texto(12))
-                        .foregroundStyle(piel.tintaSuave)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
                 if evento.capacidad > 0 {
                     Text(vendidosDeAforo)
                         .font(Tipografia.texto(13))
@@ -859,23 +928,17 @@ struct AdminFilaRitmo: View {
                         .multilineTextAlignment(.leading)
                         .tnum()
                 }
+                // El estado es UNA palabra con su ícono; lo que significa se dice una vez al pie de la sección.
                 if let estado {
                     HStack(alignment: .firstTextBaseline, spacing: Esp.mini) {
                         Image(systemName: estado.icono)
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(colorTexto)
+                            .foregroundStyle(colorTextoDelEstado)
                         Text(estado.texto)
-                            .font(Tipografia.texto(12, .bold))
-                            .foregroundStyle(colorTexto)
+                            .font(Tipografia.texto(13, .bold))
+                            .foregroundStyle(colorTextoDelEstado)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
-                    }
-                    if let explicacion = estado.explicacion {
-                        Text(explicacion)
-                            .font(Tipografia.texto(12))
-                            .foregroundStyle(piel.tintaSuave)
-                            .multilineTextAlignment(.leading)
-                            .tnum()
                     }
                 }
             }
