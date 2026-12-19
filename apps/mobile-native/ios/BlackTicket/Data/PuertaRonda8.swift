@@ -489,3 +489,39 @@ enum MovimientosDeBoletoPuerta {
             .joined(separator: " ")
     }
 }
+
+// MARK: PU7 · letra grande y de accesibilidad: chips y botones sin cortar
+
+/// Cuándo una etiqueta de estado baja a su propia fila y cómo se acomoda el texto de un botón. Con letra de accesibilidad el chip
+/// «Ya entró» y el rótulo «Cambiar a Salida» no caben junto a su vecino: bajan de renglón en vez de cortarse con «…» (la captura
+/// del capataz con letra máxima), y el texto nunca se encoge por debajo de los 16 pt de la puerta.
+enum EtiquetasDePuertaR8 {
+    /// Aire a los lados del texto de un botón: el texto nunca roza el borde.
+    static let paddingHorizontalDeBoton: CGFloat = 16
+    /// Renglones que puede ocupar el texto de un botón con letra normal.
+    static let renglonesDeBoton: Int = 2
+    /// Con letra grande o de accesibilidad hay lugar para más renglones: «Cambiar a Salida» a 3× no cabe en dos.
+    static let renglonesDeBotonConLetraGrande: Int = 4
+
+    /// Desde esta escala de letra (1.3×, la misma que usa toda la app para «letra grande»; incluye todos los tamaños de
+    /// accesibilidad) el chip va en su PROPIA fila y el icono de un botón va ENCIMA del texto.
+    static func esLetraGrande(escalaDeLetra: CGFloat) -> Bool {
+        escalaDeLetra >= Adaptable.letraGrande
+    }
+
+    /// ¿El chip de estado baja debajo del nombre y del código? Con letra grande, siempre. Con letra normal se queda a la derecha si
+    /// cabe (la vista lo decide al medir, con `ViewThatFits`).
+    static func chipEnSuPropiaFila(escalaDeLetra: CGFloat) -> Bool {
+        esLetraGrande(escalaDeLetra: escalaDeLetra)
+    }
+
+    /// ¿El icono de un botón va encima del texto? Con letra grande, sí: así el texto usa todo el ancho del botón.
+    static func iconoArriba(escalaDeLetra: CGFloat) -> Bool {
+        esLetraGrande(escalaDeLetra: escalaDeLetra)
+    }
+
+    /// Tope de renglones del texto de un botón.
+    static func renglonesMaximos(escalaDeLetra: CGFloat) -> Int {
+        esLetraGrande(escalaDeLetra: escalaDeLetra) ? renglonesDeBotonConLetraGrande : renglonesDeBoton
+    }
+}

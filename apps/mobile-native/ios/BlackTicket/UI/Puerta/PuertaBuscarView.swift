@@ -599,13 +599,38 @@ struct HojaAdmisionPuertaView: View {
                 .foregroundStyle(piel.tinta)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("puerta.admision.titular")
-            HStack(spacing: 10) {
-                Text(boleto.codigo)
-                    .font(Tipografia.codigo(16))
-                    .foregroundStyle(piel.tintaSuave)
+            codigoYEstado
+            movimientosDelBoleto
+        }
+    }
+
+    private var codigoDelBoleto: some View {
+        Text(boleto.codigo)
+            .font(Tipografia.codigo(16))
+            .foregroundStyle(piel.tintaSuave)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// El código y el chip de estado («Ya entró»). Con letra grande el chip baja a su PROPIA fila, debajo del código (antes se
+    /// quedaba sin ancho y salía «Ya e…»); con letra normal van lado a lado si caben y, si no, uno sobre otro.
+    @ViewBuilder private var codigoYEstado: some View {
+        if EtiquetasDePuertaR8.chipEnSuPropiaFila(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) {
+            VStack(alignment: .leading, spacing: Esp.s) {
+                codigoDelBoleto
                 EstadoBoletoPuerta(boleto: boleto)
             }
-            movimientosDelBoleto
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    codigoDelBoleto
+                    EstadoBoletoPuerta(boleto: boleto)
+                }
+                VStack(alignment: .leading, spacing: Esp.s) {
+                    codigoDelBoleto
+                    EstadoBoletoPuerta(boleto: boleto)
+                }
+            }
         }
     }
 
@@ -746,14 +771,7 @@ struct HojaAdmisionPuertaView: View {
             .accessibilityIdentifier("puerta.admision.cambiarModo")
         } else if !puedePasar {
             // Revendido o no válido: no pasa en ningún modo. Etiqueta de estado, no un botón lleno.
-            HStack(spacing: 10) {
-                Image(systemName: "nosign")
-                    .font(.system(size: 22, weight: .bold))
-                Text(boleto.textoDelBoton(modo: modelo.modo))
-                    .font(Tipografia.texto(20, .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
+            contenidoDeBoton(boleto.textoDelBoton(modo: modelo.modo), icono: "nosign")
             .foregroundStyle(piel.peligro)
             .frame(maxWidth: .infinity, minHeight: 64)
             .overlay(
@@ -771,8 +789,13 @@ struct HojaAdmisionPuertaView: View {
                 if modelo.admitiendo {
                     HStack(spacing: 10) {
                         ProgressView().tint(Color.white)
-                        Text("Enviando…").font(Tipografia.texto(20, .bold))
+                        Text("Enviando…")
+                            .font(Tipografia.texto(20, .bold))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .padding(.horizontal, EtiquetasDePuertaR8.paddingHorizontalDeBoton)
+                    .padding(.vertical, Esp.s)
                     .foregroundStyle(Color.white)
                     .frame(maxWidth: .infinity, minHeight: 64)
                     .background(ColoresPuerta.fondo(de: modelo.modo), in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
@@ -791,18 +814,48 @@ struct HojaAdmisionPuertaView: View {
         }
     }
 
-    private func etiquetaBoton(_ texto: String, icono: String, fondo: Color) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icono)
-                .font(.system(size: 22, weight: .bold))
-            Text(texto)
-                .font(Tipografia.texto(20, .bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+    private var escalaDeLetra: CGFloat { Adaptable.escalaDeLetra(tamanoDeLetra) }
+
+    private func simboloDeBoton(_ icono: String) -> some View {
+        Image(systemName: icono)
+            .font(.system(size: 22, weight: .bold))
+            .accessibilityHidden(true)
+    }
+
+    /// El texto de un botón: centrado y, si no cabe, en más renglones; nunca encogido ni con «…».
+    private func palabraDeBoton(_ texto: String) -> some View {
+        Text(texto)
+            .font(Tipografia.texto(20, .bold))
+            .multilineTextAlignment(.center)
+            .lineLimit(EtiquetasDePuertaR8.renglonesMaximos(escalaDeLetra: escalaDeLetra))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Icono y texto de un botón de la hoja, con 16 pt de aire a los lados. Con letra grande el icono va encima del texto para
+    /// que el texto use todo el ancho del botón.
+    private func contenidoDeBoton(_ texto: String, icono: String) -> some View {
+        Group {
+            if EtiquetasDePuertaR8.iconoArriba(escalaDeLetra: escalaDeLetra) {
+                VStack(spacing: Esp.mini) {
+                    simboloDeBoton(icono)
+                    palabraDeBoton(texto)
+                }
+            } else {
+                HStack(spacing: 10) {
+                    simboloDeBoton(icono)
+                    palabraDeBoton(texto)
+                }
+            }
         }
-        .foregroundStyle(Color.white)
-        .frame(maxWidth: .infinity, minHeight: 64)
-        .background(fondo, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+        .padding(.horizontal, EtiquetasDePuertaR8.paddingHorizontalDeBoton)
+        .padding(.vertical, Esp.s)
+    }
+
+    private func etiquetaBoton(_ texto: String, icono: String, fondo: Color) -> some View {
+        contenidoDeBoton(texto, icono: icono)
+            .foregroundStyle(Color.white)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(fondo, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
     }
 
     private func enviar() {

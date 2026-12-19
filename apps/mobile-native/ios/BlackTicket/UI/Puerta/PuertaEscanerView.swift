@@ -621,8 +621,11 @@ private struct BotonCircularPuerta: View {
                     .frame(width: Alto.boton, height: Alto.boton)
                     .background(activo ? Color(hex: 0xFFD58A) : Color.black.opacity(0.6), in: Circle())
                     .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 2))
+                // El rótulo flota sobre la cámara junto a otros dos: su letra crece con el sistema solo hasta el tope de las barras
+                // (1.3×); más, y «Historial» se cortaría con «…».
                 Text(rotulo)
                     .font(Tipo.cuerpoSemi)
+                    .letraAcotada()
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)

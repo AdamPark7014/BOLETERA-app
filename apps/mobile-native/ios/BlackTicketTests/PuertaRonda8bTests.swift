@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import BlackTicket
 
@@ -215,5 +216,48 @@ final class PuertaR8bFoliosTests: XCTestCase {
     func testElCodigoDeBoletoSigueIgual() {
         XCTAssertEqual(ReglasPuerta.codigoLegible("BT-7K2M9"), "BT-7K2M9")
         XCTAssertEqual(ReglasPuerta.codigoLegible("cm4x9k2p7q"), "BT-9K2P7Q")
+    }
+}
+
+// MARK: Letra grande y de accesibilidad: el chip y los botones no se cortan
+
+final class PuertaR8bLetraGrandeTests: XCTestCase {
+
+    func testConLetraNormalElChipSigueALaDerechaSiCabe() {
+        let tamanos: [DynamicTypeSize] = [.small, .large, .xLarge, .xxLarge]
+        for tamano in tamanos {
+            let escala: CGFloat = Adaptable.escalaDeLetra(tamano)
+            XCTAssertFalse(EtiquetasDePuertaR8.chipEnSuPropiaFila(escalaDeLetra: escala), "\(tamano)")
+            XCTAssertFalse(EtiquetasDePuertaR8.iconoArriba(escalaDeLetra: escala), "\(tamano)")
+        }
+    }
+
+    /// La captura del capataz: con la letra máxima «Ya entró» salía «Ya e…» a la derecha del código.
+    func testConLetraGrandeOMaximaElChipBajaASuPropiaFila() {
+        let tamanos: [DynamicTypeSize] = [.xxxLarge, .accessibility1, .accessibility3, .accessibility5]
+        for tamano in tamanos {
+            let escala: CGFloat = Adaptable.escalaDeLetra(tamano)
+            XCTAssertTrue(EtiquetasDePuertaR8.chipEnSuPropiaFila(escalaDeLetra: escala), "\(tamano)")
+            XCTAssertTrue(EtiquetasDePuertaR8.iconoArriba(escalaDeLetra: escala), "\(tamano)")
+        }
+    }
+
+    func testLaReglaCoincideConLaLetraGrandeDeTodaLaApp() {
+        let tamanos: [DynamicTypeSize] = [.large, .xxLarge, .xxxLarge, .accessibility2, .accessibility5]
+        for tamano in tamanos {
+            XCTAssertEqual(
+                EtiquetasDePuertaR8.esLetraGrande(escalaDeLetra: Adaptable.escalaDeLetra(tamano)),
+                Adaptable.esLetraGrande(tamano),
+                "\(tamano)"
+            )
+        }
+    }
+
+    func testElTextoDeUnBotonTieneAireYMasRenglonesConLetraGrande() {
+        XCTAssertGreaterThanOrEqual(EtiquetasDePuertaR8.paddingHorizontalDeBoton, 16)
+        let normal: Int = EtiquetasDePuertaR8.renglonesMaximos(escalaDeLetra: Adaptable.escalaDeLetra(.large))
+        let maxima: Int = EtiquetasDePuertaR8.renglonesMaximos(escalaDeLetra: Adaptable.escalaDeLetra(.accessibility5))
+        XCTAssertEqual(normal, 2)
+        XCTAssertGreaterThan(maxima, normal)
     }
 }

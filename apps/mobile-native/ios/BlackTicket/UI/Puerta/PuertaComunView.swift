@@ -145,6 +145,7 @@ struct SelectorModoPuerta: View {
     let modelo: PuertaModelo
     var sobreCamara = false
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     var body: some View {
         HStack(spacing: Esp.mini) {
@@ -167,19 +168,45 @@ struct SelectorModoPuerta: View {
         modo == .entrada ? "arrow.down.circle.fill" : "arrow.up.circle.fill"
     }
 
+    /// Icono y palabra de una opción. Con letra grande el icono va encima de la palabra y esta puede achicarse hasta la mitad
+    /// antes de cortarse: «Entrada» nunca queda como «Entra…».
+    private func contenidoDeOpcion(_ modo: ModoPuerta, activo: Bool) -> some View {
+        Group {
+            if EtiquetasDePuertaR8.iconoArriba(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) {
+                VStack(spacing: 2) {
+                    iconoDeOpcion(modo)
+                    palabraDeOpcion(modo, activo: activo)
+                }
+            } else {
+                HStack(spacing: 6) {
+                    iconoDeOpcion(modo)
+                    palabraDeOpcion(modo, activo: activo)
+                }
+            }
+        }
+        .padding(.horizontal, Esp.s)
+        .padding(.vertical, Esp.mini)
+    }
+
+    private func iconoDeOpcion(_ modo: ModoPuerta) -> some View {
+        Image(systemName: icono(modo))
+            .font(.system(size: 18, weight: .semibold))
+            .accessibilityHidden(true)
+    }
+
+    private func palabraDeOpcion(_ modo: ModoPuerta, activo: Bool) -> some View {
+        Text(modo.etiqueta)
+            .font(Tipografia.texto(.subtitulo, activo ? .bold : .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+    }
+
     private func opcion(_ modo: ModoPuerta) -> some View {
         let activo = modelo.modo == modo
         return Button {
             modelo.cambiarModo(modo)
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: icono(modo))
-                    .font(.system(size: 18, weight: .semibold))
-                Text(modo.etiqueta)
-                    .font(Tipografia.texto(.subtitulo, activo ? .bold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
+            contenidoDeOpcion(modo, activo: activo)
             .foregroundStyle(activo ? Color.white : piel.tinta.opacity(0.85))
             .frame(maxWidth: .infinity, minHeight: Alto.toque)
             .background(
@@ -220,7 +247,7 @@ struct BandaModoPuerta: View {
             Text(modo.palabraGrande)
                 .font(Tipografia.texto(compacta ? 20 : 28, .bold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.5)
         }
         .foregroundStyle(Color.white)
         .padding(.horizontal, Esp.m)
@@ -524,13 +551,18 @@ struct ChipEstadoPuerta: View {
     var body: some View {
         let superficie: UInt32 = piel.hex.superficie
         let tinta: UInt32 = QuioscoPuerta.textoDeChip(color: colorHex, superficie: superficie)
+        // Con letra de accesibilidad el chip crece a lo alto (la palabra baja de renglón) en vez de cortarse con «…».
         Text(texto)
             .font(Tipo.cuerpoNegrita)
             .foregroundStyle(Color(hex: tinta))
-            .lineLimit(1)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
-            .background(Color(hex: QuioscoPuerta.fondoDeChip(color: colorHex, superficie: superficie)), in: Capsule())
+            .background(
+                Color(hex: QuioscoPuerta.fondoDeChip(color: colorHex, superficie: superficie)),
+                in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous)
+            )
             .accessibilityLabel(texto)
     }
 }
@@ -657,7 +689,7 @@ private struct FilaHistorialPuertaView: View {
                     Text(modo)
                         .font(Tipo.cuerpoNegrita)
                         .foregroundStyle(piel.tinta)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(hora)
                     .font(Tipo.cuerpoSemi)
