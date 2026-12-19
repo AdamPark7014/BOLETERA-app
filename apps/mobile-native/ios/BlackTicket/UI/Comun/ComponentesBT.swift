@@ -146,6 +146,9 @@ struct DatosFila {
     var accion: (() -> Void)? = nil
     /// El valor es el dato de la fila (una cifra, un total): va en tinta y en negrita, no en gris de apoyo (ronda 7, PU4-13).
     var valorDestacado = false
+    /// El subtítulo se escribe completo, sin cortarlo con «…» (PR6-03: «Baja de esta cuenta» con letra grande). Por omisión
+    /// sigue el tope de 3 renglones de siempre.
+    var subtituloCompleto = false
 }
 
 /// Fila de lista de 56 pt (o más si lleva subtítulo): ícono en círculo, título, valor a la derecha, chevron y
@@ -191,17 +194,19 @@ struct FilaBT: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(datos.titulo).font(Tipo.cuerpo).foregroundStyle(colorTexto).lineLimit(2)
                 if let sub = datos.subtitulo {
-                    Text(sub).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(3)
+                    Text(sub).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
+                        .lineLimit(datos.subtituloCompleto ? nil : 3)
+                        .fixedSize(horizontal: false, vertical: datos.subtituloCompleto)
                 }
                 if apilar, let valor = datos.valor {
-                    Text(valor).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(3)
+                    Text(valor).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).lineLimit(3)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !apilar, let valor = datos.valor {
                 // Tope de 160 pt y sin peso: con peso, el espacio que el valor no usa dejaba la flecha corrida a la izquierda.
                 Text(valor)
-                    .font(datos.valorDestacado ? Tipo.cuerpoNegrita : Tipo.secundario)
+                    .font(datos.valorDestacado ? Tipo.cuerpoNegrita : piel.tipoSecundario)
                     .monospacedDigit()
                     .foregroundStyle(datos.valorDestacado ? piel.tinta : piel.tintaSuave)
                     .lineLimit(1)
@@ -238,7 +243,7 @@ struct GrupoBT: View {
         VStack(alignment: .leading, spacing: Esp.s) {
             if let titulo {
                 Text(titulo)
-                    .font(Tipo.secundarioNegrita)
+                    .font(piel.tipoSecundarioNegrita)
                     .foregroundStyle(piel.tintaSuave)
                     .padding(.horizontal, Esp.mini)
                     .accessibilityAddTraits(.isHeader)
@@ -307,7 +312,7 @@ struct CasillaBT: View {
                 .accessibilityAddTraits(.isButton)
 
                 Text(texto)
-                    .font(Tipo.secundario)
+                    .font(piel.tipoSecundario)
                     .foregroundStyle(piel.tintaSuave)
                     .tint(piel.acento)
                     .multilineTextAlignment(.leading)
@@ -325,7 +330,7 @@ struct CasillaBT: View {
             if let error {
                 // Con ícono: el error no depende solo del color rojo (daltonismo, modo sin color).
                 Label {
-                    Text(error).font(Tipo.secundario)
+                    Text(error).font(piel.tipoSecundario)
                 } icon: {
                     Image(systemName: "exclamationmark.circle.fill")
                 }
@@ -424,7 +429,7 @@ struct TopBarBT: View {
                     VStack(alignment: .leading, spacing: Esp.mini) {
                         textoTitulo(lineas: 2)
                         if let subtitulo {
-                            Text(subtitulo).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
+                            Text(subtitulo).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
                         }
                     }
                     Spacer(minLength: 0)
@@ -477,7 +482,7 @@ struct TopBarBT: View {
                         if let icono = a.icono {
                             Image(systemName: icono).font(.system(size: 18, weight: .semibold))
                         } else if let titulo = a.titulo {
-                            Text(titulo).font(Tipo.secundarioNegrita)
+                            Text(titulo).font(piel.tipoSecundarioNegrita)
                         }
                     }
                     .foregroundStyle(piel.acento)
@@ -769,7 +774,7 @@ struct ChipBT: View {
             HStack(spacing: Esp.mini) {
                 if let icono { Image(systemName: icono).font(.system(size: 13, weight: .semibold)) }
                 Text(titulo)
-                    .font(Tipo.secundarioSemi)
+                    .font(piel.tipoSecundarioSemi)
                     .lineLimit(quitable && Adaptable.esLetraGrande(tamanoLetra) ? nil : 1)
                     .fixedSize(horizontal: false, vertical: quitable)
                     .multilineTextAlignment(.leading)

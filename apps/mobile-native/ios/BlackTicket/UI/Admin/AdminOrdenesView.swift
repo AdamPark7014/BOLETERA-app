@@ -13,11 +13,19 @@ struct AdminOrdenesView: View {
     let eventos: AdminEventosModelo
     /// «Buscar» desde Hoy abre esta pestaña con el cursor ya en el buscador.
     @Binding var enfocarBusqueda: Bool
+    /// Lista y orden juntas (iPad, también vertical): la raíz lo decide con el ancho y el alto reales de la ventana (ADM-R6-03).
+    var dosPaneles = false
+    /// Ancho de la lista cuando hay dos paneles (la raíz lo calcula con `AdminTabletaR8.anchoLista`).
+    var anchoLista: CGFloat = AdminDisposicion.anchoLista
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    /// La orden abierta en una hoja (teléfono).
     @State private var ordenAbierta: AdminOrdenFila?
-    @State private var buscando = false
+    /// La orden abierta en el panel de la derecha (tableta).
+    @State private var ordenElegidaId: String?
+    @FocusState private var campoEnfocado: Bool
     @State private var filtrosAbiertos = false
 
     private var busquedaEnlazada: Binding<String> {
@@ -27,17 +35,72 @@ struct AdminOrdenesView: View {
     }
 
     var body: some View {
+        HStack(spacing: 0) {
+            panelLista
+                .frame(maxWidth: dosPaneles ? anchoLista : CGFloat.infinity)
+            if dosPaneles {
+                Rectangle().fill(piel.borde).frame(width: 1)
+                panelDetalle
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        // Con dos paneles el de la derecha no se queda en «Elige una orden»: se elige la primera (ADM-R6-03).
+        .onChange(of: claveDeSeleccion, initial: true) { _, _ in
+            elegirPrimeraSiHaceFalta()
+        }
+    }
+
+    private var idsVisibles: [String] {
+        modelo.visibles.map { (f: AdminOrdenFila) -> String in f.id }
+    }
+
+    /// Cambia cuando llegan órdenes, se busca o se filtra, o se pasa de una columna a dos paneles.
+    private var claveDeSeleccion: String {
+        (dosPaneles ? "2|" : "1|") + (ordenElegidaId ?? "") + "|" + idsVisibles.joined(separator: ",")
+    }
+
+    private func elegirPrimeraSiHaceFalta() {
+        if let id = AdminSeleccionInicial.idPorElegir(
+            elegido: ordenElegidaId, visibles: idsVisibles, dosPaneles: dosPaneles) {
+            ordenElegidaId = id
+        }
+    }
+
+    /// Tocar una orden: en una hoja (teléfono) o en el panel de la derecha (tableta).
+    private func abrir(_ fila: AdminOrdenFila) {
+        if dosPaneles {
+            ordenElegidaId = fila.id
+        } else {
+            ordenAbierta = fila
+        }
+    }
+
+    // MARK: Panel de la derecha
+
+    @ViewBuilder private var panelDetalle: some View {
+        if let id = ordenElegidaId, let fila = modelo.visibles.first(where: { (f: AdminOrdenFila) -> Bool in f.id == id }) {
+            AdminOrdenDetalleView(fila: fila, alCambiar: {
+                Task { await modelo.recargar(api: api) }
+            }, incrustado: true)
+                .id(fila.id)
+                .contenidoCentrado(maximo: Adaptable.anchoPanel)
+        } else {
+            AdminOrdenSinElegir()
+        }
+    }
+
+    // MARK: Lista
+
+    private var panelLista: some View {
         NavigationStack {
-            // Los chips y los filtros puestos van dentro de lo que se desplaza: al bajar por la lista la cabecera se
-            // recoge y deja el espacio a las órdenes (ADM-10).
-            cuerpo
+            // La búsqueda queda fija debajo del título; los chips y los filtros puestos van dentro de lo que se desplaza:
+            // al bajar por la lista la cabecera se recoge y deja el espacio a las órdenes (ADM-10).
+            VStack(spacing: 0) {
+                campoDeBusqueda
+                cuerpo
+            }
             .background(piel.fondo.ignoresSafeArea())
             .adminTituloBarra("Órdenes")
-            .searchable(
-                text: busquedaEnlazada,
-                isPresented: $buscando,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Folio, correo o nombre")
             .task(id: modelo.consulta) {
                 await modelo.alCambiarConsulta(api: api)
             }
@@ -48,9 +111,9 @@ struct AdminOrdenesView: View {
                 if nuevo { Task { await enfocarSiHaceFalta() } }
             }
             .sheet(item: $ordenAbierta) { (fila: AdminOrdenFila) in
-                AdminOrdenDetalleView(fila: fila) {
+                AdminOrdenDetalleView(fila: fila, alCambiar: {
                     Task { await modelo.recargar(api: api) }
-                }
+                })
             }
             .sheet(isPresented: $filtrosAbiertos) {
                 AdminFiltrosOrdenesView(modelo: modelo, eventos: eventos)
@@ -62,36 +125,69 @@ struct AdminOrdenesView: View {
     private func enfocarSiHaceFalta() async {
         guard enfocarBusqueda else { return }
         try? await Task.sleep(nanoseconds: 350_000_000)
-        buscando = true
+        campoEnfocado = true
         enfocarBusqueda = false
+    }
+
+    // MARK: Búsqueda
+
+    /// Fijo arriba y con UNA sola «x» (ADM-R3-09): en un teléfono acostado el teclado ya no lo tapa ni deja dos «x».
+    private var campoDeBusqueda: some View {
+        AdminCampoBusqueda(texto: busquedaEnlazada, enfocado: $campoEnfocado, marcador: "Folio, correo o nombre")
+            .padding(.horizontal, Esp.margen)
+            .padding(.top, Esp.s)
+            .padding(.bottom, Esp.mini)
+            .frame(maxWidth: dosPaneles ? CGFloat.infinity : Adaptable.anchoContenido)
+            .frame(maxWidth: .infinity)
     }
 
     // MARK: Filtros
 
-    private var chipsDeEstado: some View {
-        HStack(spacing: 8) {
-            botonFiltros
-            ForEach(AdminFiltroEstado.allCases, id: \.id) { (filtro: AdminFiltroEstado) in
-                AdminChip(titulo: filtro.titulo, activo: filtro == modelo.filtro) {
-                    modelo.filtro = filtro
+    /// «Filtros» y un chip por estado, en el orden de siempre.
+    @ViewBuilder private var contenidoDeChips: some View {
+        botonFiltros
+        ForEach(AdminFiltroEstado.allCases, id: \.id) { (filtro: AdminFiltroEstado) in
+            AdminChip(titulo: filtro.titulo, activo: filtro == modelo.filtro) {
+                modelo.filtro = filtro
+            }
+            .id(filtro.id)
+        }
+    }
+
+    /// En tableta y con letra grande los chips se envuelven en varios renglones: todos se ven completos. En un teléfono de
+    /// pie y con letra normal van en una fila que se desliza, con los bordes desvanecidos y el chip activo a la vista
+    /// (ADM-R6-05, ADM-R4-07). Antes el último quedaba cortado a media palabra.
+    @ViewBuilder private func chipsDeEstado(modo: AdminChipsR8.Modo) -> some View {
+        switch modo {
+        case .envolver:
+            AdminFlujoChips(espacio: Esp.s) {
+                contenidoDeChips
+            }
+            .padding(.horizontal, Esp.margen)
+            .padding(.vertical, Esp.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case .desplazar:
+            ScrollViewReader { (lector: ScrollViewProxy) in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Esp.s) {
+                        contenidoDeChips
+                    }
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.vertical, Esp.s + AdminChipsR8.aireVertical)
+                }
+                .mask { AdminDesvanecidoDeBordes() }
+                .onAppear { lector.scrollTo(modelo.filtro.id, anchor: .center) }
+                .onChange(of: modelo.filtro) { _, nuevo in
+                    withAnimation { lector.scrollTo(nuevo.id, anchor: .center) }
                 }
             }
         }
-        .padding(.horizontal, Esp.margen)
-        .padding(.vertical, 8)
     }
 
-    private var barraDeFiltros: some View {
+    private func barraDeFiltros(ancho: CGFloat) -> some View {
         VStack(spacing: 0) {
-            // Si todos los chips caben (iPad), se ven completos y alineados; si no, se deslizan. Antes el último quedaba
-            // cortado a media palabra aunque sobrara ancho.
-            ViewThatFits(in: .horizontal) {
-                chipsDeEstado
-                ScrollView(.horizontal, showsIndicators: false) {
-                    chipsDeEstado
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            chipsDeEstado(modo: AdminChipsR8.modo(ancho: ancho, letraGrande: Adaptable.esLetraGrande(tamanoLetra)))
+                .frame(maxWidth: .infinity, alignment: .leading)
             filtrosActivos
         }
     }
@@ -158,7 +254,7 @@ struct AdminOrdenesView: View {
             let columnas: Int = AdminDisposicion.columnas(anchoUtil: anchoUtil, maximo: 3)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    barraDeFiltros
+                    barraDeFiltros(ancho: geo.size.width)
                     AdminCargaView(
                         pantalla: modelo.lista,
                         textoCargando: "Cargando órdenes…",
@@ -191,8 +287,11 @@ struct AdminOrdenesView: View {
                 ForEach(Array(renglones.enumerated()), id: \.offset) { (_: Int, grupo: [AdminOrdenFila]) in
                     HStack(alignment: .top, spacing: 10) {
                         ForEach(grupo, id: \.id) { (fila: AdminOrdenFila) in
-                            AdminOrdenRenglon(fila: fila) {
-                                ordenAbierta = fila
+                            AdminOrdenRenglon(
+                                fila: fila,
+                                resaltada: dosPaneles && ordenElegidaId == fila.id
+                            ) {
+                                abrir(fila)
                             }
                             .onAppear {
                                 if fila.id == filas.last?.id {
@@ -483,6 +582,8 @@ struct AdminOrdenRenglon: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let fila: AdminOrdenFila
+    /// Es la orden abierta en el panel de la derecha (tableta).
+    var resaltada = false
     let accion: () -> Void
 
     private var tono: AdminTono { AdminEtiquetas.tonoOrden(fila.estado) }
@@ -517,10 +618,17 @@ struct AdminOrdenRenglon: View {
             // Con varias columnas todas las tarjetas de una fila miden lo mismo (ADM-09).
             .frame(maxHeight: .infinity, alignment: .top)
             .tarjeta(piel, relleno: 14)
+            .overlay {
+                if resaltada {
+                    RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
+                        .stroke(piel.seleccionRelleno, lineWidth: 2)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityHint("Abre el detalle de la orden")
+        .accessibilityAddTraits(resaltada ? AccessibilityTraits.isSelected : AccessibilityTraits())
     }
 
     private var textoTitulo: some View {
@@ -538,7 +646,7 @@ struct AdminOrdenRenglon: View {
             .fixedSize(horizontal: true, vertical: false)
     }
 
-    /// El nombre a una línea (con «…» si no cabe) y el importe fijo a la derecha, igual en todas las tarjetas (ADM-10);
+    /// El nombre hasta en dos renglones y el importe fijo a la derecha, igual en todas las tarjetas (ADM-10);
     /// con letra grande el nombre puede usar hasta tres renglones y el importe baja debajo, sin cortarse.
     @ViewBuilder private var primeraLinea: some View {
         if Adaptable.esLetraGrande(tamanoLetra) {
@@ -560,7 +668,8 @@ struct AdminOrdenRenglon: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             EtiquetaValorBT(espacio: Esp.s) {
-                textoTitulo.lineLimit(1)
+                // Hasta dos renglones: «María Fernanda de los Ángeles» ya no se corta con «…» donde sobra ancho (ADM-R6-05).
+                textoTitulo.lineLimit(2)
             } valor: {
                 textoImporte
             }
@@ -642,6 +751,8 @@ struct AdminOrdenDetalleView: View {
     let fila: AdminOrdenFila
     /// Se llama cuando la orden cambió (un reembolso pedido): la lista de atrás se vuelve a pedir.
     var alCambiar: () -> Void = {}
+    /// Va en un panel al lado de la lista (tableta): sin botón de cerrar ni filo de hoja.
+    var incrustado = false
     @State private var modelo = AdminOrdenDetalleModelo()
     @State private var confirmarReembolso = false
     @State private var folioCopiado = false
@@ -651,7 +762,7 @@ struct AdminOrdenDetalleView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                AdminOrdenCabecera(fila: fila)
+                AdminOrdenCabecera(fila: fila, conCerrar: !incrustado)
                 AdminCargaView(
                     pantalla: modelo.pantalla,
                     textoCargando: "Cargando la orden…",
@@ -695,7 +806,7 @@ struct AdminOrdenDetalleView: View {
                 .background(piel.fondo)
             }
         }
-        .adminHoja()
+        .adminHoja(esHoja: !incrustado)
         .refreshable { await modelo.cargar(api: api, id: fila.id) }
         .task { await modelo.cargar(api: api, id: fila.id) }
         .onChange(of: modelo.cambios) { _, _ in alCambiar() }
@@ -890,6 +1001,8 @@ struct AdminOrdenCabecera: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let fila: AdminOrdenFila
+    /// `false` en el panel de la tableta: ahí no hay hoja que cerrar.
+    var conCerrar = true
 
     private var etiquetaEstado: some View {
         AdminEtiquetita(
@@ -938,7 +1051,9 @@ struct AdminOrdenCabecera: View {
                 }
             }
             Spacer(minLength: 0)
-            AdminBotonCerrar()
+            if conCerrar {
+                AdminBotonCerrar()
+            }
         }
     }
 }
@@ -1190,9 +1305,9 @@ struct AdminPartidaView: View {
     /// Cuántos renglones de boleto se listan por partida; el resto se resume en «y N más».
     private let maximo = 8
 
+    /// «2 × Adulto»; con el tipo genérico («General») «1 boleto»: el renglón de abajo ya dice «Admisión general» (ADM-R3-08).
     private var titulo: String {
-        let tipo = partida.tipoComprador ?? "General"
-        return "\(partida.cantidad) × \(tipo)"
+        AdminPartidaR8.titulo(cantidad: partida.cantidad, tipoComprador: partida.tipoComprador)
     }
 
     var body: some View {

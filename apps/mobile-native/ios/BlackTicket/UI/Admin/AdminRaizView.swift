@@ -91,10 +91,16 @@ struct AdminRaizView: View {
         case .eventos:
             AdminEventosView(
                 modelo: eventos,
-                dosPaneles: AdminDisposicion.usaDosPaneles(ancho: medidas.ancho, alto: medidas.alto, enEventos: true),
+                dosPaneles: AdminTabletaR8.usaDosPaneles(destino: .eventos, ancho: medidas.ancho, alto: medidas.alto),
+                anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho),
                 alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) })
         case .ordenes:
-            AdminOrdenesView(modelo: ordenes, eventos: eventos, enfocarBusqueda: $enfocarBusqueda)
+            AdminOrdenesView(
+                modelo: ordenes,
+                eventos: eventos,
+                enfocarBusqueda: $enfocarBusqueda,
+                dosPaneles: AdminTabletaR8.usaDosPaneles(destino: .ordenes, ancho: medidas.ancho, alto: medidas.alto),
+                anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho))
         case .perfil:
             NavigationStack {
                 PerfilEquipoView(cifras: cifrasDelPerfil)

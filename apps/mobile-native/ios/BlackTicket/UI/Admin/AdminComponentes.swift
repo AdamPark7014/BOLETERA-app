@@ -136,6 +136,10 @@ struct AdminCargaView<Valor, Contenido: View>: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let aviso = pantalla.aviso {
                     BannerAviso(texto: "No se pudo actualizar. \(aviso)", tipo: .aviso)
+                    // Lo que se ve es lo último que llegó: el aviso siempre trae su salida (los estados de la ronda 8).
+                    if let reintentar {
+                        BotonTexto(titulo: "Reintentar", accion: reintentar)
+                    }
                 }
                 contenido(valor)
             }
@@ -404,18 +408,32 @@ struct AdminBarraAvance: View {
                 Capsule()
                     .fill(color)
                     .frame(width: anchoRelleno(total: geo.size.width))
-                // La raya de «lo que debería ir» solo se dibuja si dice algo: en 0 % era una raya negra sin información.
-                if let esperado, esperado > 0.01 {
-                    Rectangle()
-                        .fill(piel.tinta)
-                        .frame(width: 2, height: alto + 6)
-                        .offset(x: geo.size.width * CGFloat(min(max(esperado, 0), 1)) - 1)
+                // La raya de «lo que debería ir» solo se dibuja si dice algo (en 0 % era una raya sin información) y lleva un
+                // contorno del color contrario: se ve sobre el relleno, sobre la pista y sobre la tarjeta (ADM-R6-02).
+                if let esperado, AdminRayaR8.seDibuja(esperado: esperado) {
+                    raya(esperado: esperado, ancho: geo.size.width)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .frame(height: alto + 6)
         .accessibilityHidden(true)
+    }
+
+    /// La raya: 2 pt de negro o blanco con 1 pt de contorno por lado, 2 pt más alta que la barra por arriba y por abajo.
+    private func raya(esperado: Double, ancho: CGFloat) -> some View {
+        let colores = AdminRayaR8.colores(
+            relleno: color.hexSRGB ?? piel.hex.acento, pista: piel.hex.borde, superficie: piel.hex.superficie)
+        let centro: CGFloat = AdminRayaR8.centroX(esperado: esperado, ancho: ancho)
+        return ZStack {
+            Rectangle()
+                .fill(Color(hex: colores.contorno))
+                .frame(width: AdminRayaR8.grosorTotal, height: alto + 6)
+            Rectangle()
+                .fill(Color(hex: colores.linea))
+                .frame(width: AdminRayaR8.grosorLinea, height: alto + 4)
+        }
+        .offset(x: centro - AdminRayaR8.grosorTotal / 2)
     }
 
     private func anchoRelleno(total: CGFloat) -> CGFloat {
@@ -494,6 +512,8 @@ struct AdminKpiTile: View {
     var mostrarSinReferencia = true
     /// Si trae acción, la cifra se toca y lleva a su lista.
     var accion: (() -> Void)? = nil
+    /// `false` en la tarjeta que va SOLA en su fila: estirarla la dejaba vacía de un 40 a un 55 % (ADM-R6-08).
+    var estirar = true
 
     var body: some View {
         if let accion {
@@ -559,8 +579,8 @@ struct AdminKpiTile: View {
                 AdminVariacionView(kpi: kpi, comparacion: comparacion, sinReferencia: sinReferencia)
             }
         }
-        // Las tarjetas de una misma fila miden lo mismo (la más alta manda) sin reservar un alto fijo.
-        .frame(maxHeight: .infinity, alignment: .topLeading)
+        // Las tarjetas de una misma fila miden lo mismo (la más alta manda) sin reservar un alto fijo; la que va sola mide lo suyo.
+        .frame(maxHeight: estirar ? CGFloat.infinity : nil, alignment: .topLeading)
         .tarjeta(piel, relleno: 14)
         .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         .accessibilityElement(children: .combine)

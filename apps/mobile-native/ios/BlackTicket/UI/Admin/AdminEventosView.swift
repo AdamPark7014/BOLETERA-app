@@ -15,6 +15,8 @@ struct AdminEventosView: View {
     let modelo: AdminEventosModelo
     /// Lista y ficha juntas (tableta). La decide la raíz con el ancho y el alto reales de la ventana.
     var dosPaneles = false
+    /// Ancho de la lista cuando hay dos paneles (la raíz lo calcula con `AdminTabletaR8.anchoLista`).
+    var anchoLista: CGFloat = AdminDisposicion.anchoLista
     /// Abre la pestaña de órdenes ya filtrada (por evento o por zona).
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
 
@@ -31,7 +33,7 @@ struct AdminEventosView: View {
     var body: some View {
         HStack(spacing: 0) {
             panelLista
-                .frame(maxWidth: dosPaneles ? AdminDisposicion.anchoLista : CGFloat.infinity)
+                .frame(maxWidth: dosPaneles ? anchoLista : CGFloat.infinity)
             if dosPaneles {
                 Rectangle().fill(piel.borde).frame(width: 1)
                 panelDetalle
@@ -141,8 +143,10 @@ struct AdminEventosView: View {
             let grupos: [AdminGrupoEventos] = modelo.verProximos
                 ? AdminAgrupacion.agruparProximos(eventos)
                 : [AdminGrupoEventos(titulo: "", eventos: eventos)]
-            // La raya de las barras se explica una sola vez, ANTES de la primera barra (no al final de la lista).
-            if eventos.contains(where: { (e: AdminEvento) -> Bool in modelo.ficha(de: e)?.tieneVentas ?? false }) {
+            // La raya de las barras se explica una sola vez, ANTES de la primera barra (no al final de la lista), y solo si
+            // alguna tarjeta la dibuja (ADM-R6-02: la nota salía sin que se viera ninguna raya).
+            let fichasConRaya: [AdminEventoFicha] = eventos.compactMap { (e: AdminEvento) -> AdminEventoFicha? in modelo.ficha(de: e) }
+            if AdminRayaR8.hayRaya(fichas: fichasConRaya) {
                 Text(AdminSemaforo.leyenda)
                     .font(Tipografia.texto(12))
                     .foregroundStyle(piel.tintaSuave)
@@ -668,11 +672,20 @@ struct AdminEventoDetalleView: View {
             VStack(spacing: 0) {
                 ForEach(Array(lista.enumerated()), id: \.element.id) { indice, zona in
                     if indice > 0 { Divider().overlay(piel.borde) }
-                    AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes) { verOrdenes(ordenesDe(zona)) }
+                    AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes, colorBarra: colorDeZona(zona)) { verOrdenes(ordenesDe(zona)) }
                 }
             }
             .tarjeta(piel, relleno: 14)
         }
+    }
+
+    /// El color de la barra de una zona: el del mapa del comprador (tramo de precio); morado si no se pudo calcular.
+    private func colorDeZona(_ zona: PromotorZona) -> Color {
+        Color(hex: coloresDeZona[zona.id] ?? 0x8B5CF6)
+    }
+
+    private var coloresDeZona: [String: UInt32] {
+        AdminColorZonaR8.colores(zonas: zonas, superficie: piel.hex.superficie)
     }
 
     private func ordenesDe(_ zona: PromotorZona) -> AdminOrdenesConsulta {
@@ -684,7 +697,7 @@ struct AdminEventoDetalleView: View {
     @ViewBuilder
     private func filaDeGrupo(_ grupo: AdminGrupoZonas) -> some View {
         if grupo.zonas.count == 1, let zona = grupo.zonas.first {
-            AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes) { verOrdenes(ordenesDe(zona)) }
+            AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes, colorBarra: colorDeZona(zona)) { verOrdenes(ordenesDe(zona)) }
         } else {
             let abierto = gruposAbiertos.contains(grupo.nombre)
             VStack(alignment: .leading, spacing: 0) {
@@ -703,7 +716,7 @@ struct AdminEventoDetalleView: View {
                     VStack(spacing: 0) {
                         ForEach(grupo.zonas, id: \.id) { (zona: PromotorZona) in
                             Divider().overlay(piel.borde)
-                            AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes) { verOrdenes(ordenesDe(zona)) }
+                            AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes, colorBarra: colorDeZona(zona)) { verOrdenes(ordenesDe(zona)) }
                                 .padding(.leading, 12)
                         }
                     }
@@ -731,7 +744,9 @@ struct AdminEventoDetalleView: View {
                     .font(Tipografia.cifra(18))
                     .foregroundStyle(piel.tinta)
             }
-            AdminBarraAvance(avance: Double(grupo.porcentaje) / 100, color: ColorModulo.morado)
+            AdminBarraAvance(
+                avance: Double(grupo.porcentaje) / 100,
+                color: grupo.zonas.first.map { (z: PromotorZona) -> Color in colorDeZona(z) } ?? ColorModulo.morado)
             AdminBoletosEIngreso(
                 boletos: "\(Formato.entero(grupo.vendidos)) de \(Formato.entero(grupo.capacidad)) boletos",
                 ingreso: AdminZonas.textoIngreso(
@@ -804,7 +819,9 @@ struct AdminEventoDetalleView: View {
                     ForEach(filas) { (fila: AdminFilaDineroZona) in
                         VStack(alignment: .leading, spacing: Esp.mini) {
                             AdminFilaDato(titulo: fila.nombre, valor: Formato.pesos(fila.ingreso))
-                            AdminBarraAvance(avance: fila.fraccion, color: ColorModulo.morado)
+                            AdminBarraAvance(
+                                avance: fila.fraccion,
+                                color: Color(hex: coloresDeZona[fila.id] ?? 0x8B5CF6))
                         }
                     }
                 }
@@ -884,6 +901,8 @@ struct AdminFilaZona: View {
     let zona: PromotorZona
     /// Con órdenes, lo que dejó la zona; sin órdenes en el evento no se pone cifra en cada fila.
     var mostrarIngreso = true
+    /// El color de la barra: el de la zona en el mapa (ADM-R4-08); morado por omisión.
+    var colorBarra: Color = ColorModulo.morado
     var alTocar: (() -> Void)? = nil
 
     var body: some View {
@@ -918,7 +937,7 @@ struct AdminFilaZona: View {
                     .font(Tipografia.cifra(18))
                     .foregroundStyle(piel.tinta)
             }
-            AdminBarraAvance(avance: zona.fraccionVendida, color: ColorModulo.morado)
+            AdminBarraAvance(avance: zona.fraccionVendida, color: colorBarra)
             AdminBoletosEIngreso(
                 boletos: "\(Formato.entero(zona.vendidos)) de \(Formato.entero(zona.capacidad)) boletos",
                 ingreso: AdminZonas.textoIngreso(

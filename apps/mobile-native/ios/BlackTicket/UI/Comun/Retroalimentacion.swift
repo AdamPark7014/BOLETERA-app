@@ -181,7 +181,7 @@ struct InterruptorBT: View {
         Toggle(isOn: $activo) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(titulo).font(Tipo.cuerpo).foregroundStyle(piel.tinta)
-                Text(detalle).font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                Text(detalle).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
             }
         }
         .tint(piel.acento)

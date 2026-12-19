@@ -35,9 +35,13 @@ final class AdminDisposicionTests: XCTestCase {
         XCTAssertTrue(AdminDisposicion.usaDosPaneles(ancho: 840, alto: 480, enEventos: true))
         // Otras pestañas: una sola columna centrada.
         XCTAssertFalse(AdminDisposicion.usaDosPaneles(ancho: 1180, alto: 800, enEventos: false))
-        // Ancho medio (tableta vertical): lista y luego detalle, no juntos.
-        XCTAssertFalse(AdminDisposicion.usaDosPaneles(ancho: 839, alto: 1200, enEventos: true))
-        XCTAssertFalse(AdminDisposicion.usaDosPaneles(ancho: 768, alto: 1024, enEventos: true))
+        // Ronda 8 (ADM-R6-03, cambio a propósito): el iPad vertical (744 a 834 pt) YA reparte lista y detalle, porque la hoja de alto
+        // completo quedaba con la mitad vacía. Antes de 744 pt (teléfonos) sigue una sola columna.
+        XCTAssertTrue(AdminDisposicion.usaDosPaneles(ancho: 839, alto: 1200, enEventos: true))
+        XCTAssertTrue(AdminDisposicion.usaDosPaneles(ancho: 768, alto: 1024, enEventos: true))
+        XCTAssertTrue(AdminDisposicion.usaDosPaneles(ancho: 744, alto: 1133, enEventos: true))
+        XCTAssertFalse(AdminDisposicion.usaDosPaneles(ancho: 743, alto: 1133, enEventos: true))
+        XCTAssertFalse(AdminDisposicion.usaDosPaneles(ancho: 430, alto: 932, enEventos: true))
         // Teléfono acostado (844 x 390): el alto no alcanza para dos paneles.
         XCTAssertFalse(AdminDisposicion.usaDosPaneles(ancho: 844, alto: 390, enEventos: true))
         XCTAssertFalse(AdminDisposicion.usaDosPaneles(ancho: 1180, alto: 479, enEventos: true))

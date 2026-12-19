@@ -83,13 +83,15 @@ extension View {
 
 /// Insignia pequeña («Niño», «En vivo», «Riesgo alto»).
 struct Insignia: View {
+    @Environment(\.piel) private var piel
     let texto: String
     let color: Color
     var tamano: CGFloat = 12
 
     var body: some View {
         Text(texto)
-            .font(Tipografia.texto(tamano, .bold))
+            // En la taquilla y la puerta ninguna letra baja de 16 pt (`TamanosQuiosco`).
+            .font(Tipografia.texto(TamanosQuiosco.tamano(tamano, quiosco: piel.esQuiosco), .bold))
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -144,10 +146,16 @@ struct CampoBT: View {
     @State private var visible = false
     @FocusState private var enfocado: Bool
 
+    /// El texto de ejemplo con un color que se lee: 7:1 en los quioscos y 4.5:1 en las demás pieles (TQ6-05, PU6-05). El
+    /// marcador del sistema valía 2.45:1 sobre el campo de la taquilla.
+    private var textoMarcador: Text {
+        Text(marcador).foregroundStyle(piel.marcadorCampo)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
             Text(titulo)
-                .font(Tipo.secundarioSemi)
+                .font(piel.tipoSecundarioSemi)
                 .foregroundStyle(piel.tintaSuave)
             HStack(spacing: Esp.s) {
                 if let prefijo {
@@ -155,9 +163,9 @@ struct CampoBT: View {
                 }
                 Group {
                     if segura && !visible {
-                        SecureField(marcador, text: $texto)
+                        SecureField(marcador, text: $texto, prompt: textoMarcador)
                     } else {
-                        TextField(marcador, text: $texto)
+                        TextField(marcador, text: $texto, prompt: textoMarcador)
                     }
                 }
                 .focused($enfocado)
@@ -189,7 +197,7 @@ struct CampoBT: View {
             .onTapGesture { enfocado = true }
             if let error {
                 Label {
-                    Text(error).font(Tipo.secundario)
+                    Text(error).font(piel.tipoSecundario)
                 } icon: {
                     Image(systemName: "exclamationmark.circle.fill").font(.system(size: 14))
                 }
@@ -197,7 +205,7 @@ struct CampoBT: View {
                 .accessibilityLabel("Error: \(error)")
             } else if let ayuda {
                 Text(ayuda)
-                    .font(tamanoAyuda.map { (t: CGFloat) -> Font in Tipografia.texto(t) } ?? Tipo.secundario)
+                    .font(tamanoAyuda.map { (t: CGFloat) -> Font in Tipografia.texto(t) } ?? piel.tipoSecundario)
                     .foregroundStyle(piel.tintaSuave)
             }
         }
@@ -222,7 +230,9 @@ struct EstadoCargandoView: View {
     var body: some View {
         VStack(spacing: 12) {
             ProgressView().controlSize(.large).tint(piel.acento)
-            Text(texto).font(Tipografia.texto(15)).foregroundStyle(piel.tintaSuave)
+            Text(texto).font(Tipografia.texto(TamanosQuiosco.tamano(EstadosRonda8.tamanoTexto, quiosco: piel.esQuiosco)))
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 220)
         .accessibilityElement(children: .combine)
@@ -241,11 +251,14 @@ struct EstadoVacioView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: icono)
-                .font(.system(size: 40, weight: .semibold))
+                .font(.system(size: EstadosRonda8.tamanoIcono, weight: .semibold))
                 .foregroundStyle(color ?? piel.acento)
-            Text(titulo).font(Tipografia.texto(18, .bold)).foregroundStyle(piel.tinta).multilineTextAlignment(.center)
+                .accessibilityHidden(true)
+            Text(titulo).font(Tipografia.texto(EstadosRonda8.tamanoTitulo, .bold)).foregroundStyle(piel.tinta)
+                .multilineTextAlignment(.center)
             if let detalle {
-                Text(detalle).font(Tipografia.texto(15)).foregroundStyle(piel.tintaSuave).multilineTextAlignment(.center)
+                Text(detalle).font(Tipografia.texto(TamanosQuiosco.tamano(EstadosRonda8.tamanoTexto, quiosco: piel.esQuiosco)))
+                    .foregroundStyle(piel.tintaSuave).multilineTextAlignment(.center)
             }
             if let accionTitulo, let accion {
                 BotonBT(titulo: accionTitulo, estilo: .secundario, accion: accion)
@@ -269,11 +282,14 @@ struct EstadoErrorView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: sinSenal ? "wifi.slash" : "exclamationmark.triangle.fill")
-                .font(.system(size: 38, weight: .semibold))
+                .font(.system(size: EstadosRonda8.tamanoIcono, weight: .semibold))
                 .foregroundStyle(sinSenal ? piel.aviso : piel.peligro)
+                .accessibilityHidden(true)
             Text(sinSenal ? "Sin señal" : "No se pudo cargar")
                 .font(Tipo.subtitulo).foregroundStyle(piel.tinta)
-            Text(mensaje).font(Tipografia.texto(15)).foregroundStyle(piel.tintaSuave).multilineTextAlignment(.center)
+                .multilineTextAlignment(.center)
+            Text(mensaje).font(Tipografia.texto(TamanosQuiosco.tamano(EstadosRonda8.tamanoTexto, quiosco: piel.esQuiosco)))
+                .foregroundStyle(piel.tintaSuave).multilineTextAlignment(.center)
             if let reintentar {
                 BotonBT(titulo: "Reintentar", estilo: .secundario, icono: "arrow.clockwise", accion: reintentar)
                     .frame(maxWidth: 280)
@@ -316,7 +332,7 @@ struct BannerAviso: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icono).foregroundStyle(color)
-            Text(texto).font(Tipografia.texto(tamano)).foregroundStyle(piel.tinta)
+            Text(texto).font(Tipografia.texto(TamanosQuiosco.tamano(tamano, quiosco: piel.esQuiosco))).foregroundStyle(piel.tinta)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
@@ -426,7 +442,8 @@ struct BarraPestanas: View {
                             // Alto fijo: cada símbolo mide distinto y, sin él, las etiquetas quedaban a distinta altura.
                             .frame(height: tamanoIcono + 4)
                         Text(item.titulo)
-                            .font(Tipografia.texto(tamanoTexto, activo ? .bold : .medium))
+                            // Taquilla y puerta: la letra de la barra nunca baja de 16 pt (`TamanosQuiosco`).
+                            .font(Tipografia.texto(TamanosQuiosco.tamano(tamanoTexto, quiosco: piel.esQuiosco), activo ? .bold : .medium))
                             .foregroundStyle(activo ? piel.tinta : piel.tintaSuave)
                     }
                     .frame(maxWidth: .infinity, minHeight: alto)

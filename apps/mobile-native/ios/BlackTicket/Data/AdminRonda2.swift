@@ -75,10 +75,10 @@ enum AdminComparacion {
                 salida.append(AdminLineaComparacion(
                     texto: "\(Formato.variacion(v) ?? "") vs. ayer a esta hora", tono: tono))
                 salida.append(AdminLineaComparacion(
-                    texto: "Ayer a esta hora: \(Formato.pesos(ayer.ventas))", tono: .neutro))
+                    texto: "Ayer a esta hora: \(AdminDineroPanel.texto(ayer.ventas))", tono: .neutro))
             } else if ayer.ventas > 0 {
                 salida.append(AdminLineaComparacion(
-                    texto: "Ayer a esta hora llevaba \(Formato.pesos(ayer.ventas))", tono: .neutro))
+                    texto: "Ayer a esta hora llevaba \(AdminDineroPanel.texto(ayer.ventas))", tono: .neutro))
             } else {
                 salida.append(AdminLineaComparacion(texto: "Ayer a esta hora no había ventas", tono: .neutro))
             }
@@ -90,7 +90,7 @@ enum AdminComparacion {
                     texto: "\(Formato.variacion(v) ?? "") vs. \(semana.nombre) a esta hora", tono: tono))
             } else if semana.ventas > 0 {
                 salida.append(AdminLineaComparacion(
-                    texto: "\(conMayuscula(semana.nombre)) a esta hora: \(Formato.pesos(semana.ventas))",
+                    texto: "\(conMayuscula(semana.nombre)) a esta hora: \(AdminDineroPanel.texto(semana.ventas))",
                     tono: .neutro))
             }
         }

@@ -122,7 +122,7 @@ struct EliminarCuentaHoja: View {
             let faltan = estado.totalBoletos - estado.boletos.count
             if faltan > 0 {
                 Text(faltan == 1 ? "Y 1 boleto más." : "Y \(faltan) boletos más.")
-                    .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                    .font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
             }
             mensaje
 

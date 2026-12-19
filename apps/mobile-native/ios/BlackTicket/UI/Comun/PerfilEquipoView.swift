@@ -24,7 +24,7 @@ struct GrupoPerfil {
 /// - Eliminar mi cuenta abre `EliminarCuentaHoja`: reconfirma con la contraseña (o con Apple o Google), enseña los
 ///   boletos que se perderían y llama a `DELETE /auth/me`. Con el 200 borra todo lo del teléfono y sale a Entrar.
 /// - Apariencia (Automática / Clara / Oscura) solo cambia algo en el admin, que es el único con piel clara y oscura;
-///   en los demás la fila dice «Siempre oscura» o «Siempre clara».
+///   en los demás la fila no se dibuja (decía «Siempre oscura» sin flecha y sin hacer nada: ronda 8, COMP-R6-02).
 @MainActor
 struct PerfilEquipoView<Extra: View>: View {
     @Environment(SessionStore.self) private var sesion
@@ -137,7 +137,7 @@ struct PerfilEquipoView<Extra: View>: View {
                 }
             }
             Text("Black Ticket · versión \(VersionApp.texto)")
-                .font(Tipo.etiqueta)
+                .font(piel.tipoEtiqueta)
                 .foregroundStyle(piel.tintaSuave)
                 .frame(maxWidth: .infinity)
                 .padding(.top, Esp.m)
@@ -153,19 +153,19 @@ struct PerfilEquipoView<Extra: View>: View {
 
         // Encabezado, alineado a la izquierda.
         Spacer().frame(height: Esp.m)
-        AvatarBT(iniciales: inicialesDe(nombre: usuario?.nombreCompleto, correo: usuario?.email), color: activo.color(oscuro: piel.oscura))
+        AvatarBT(iniciales: inicialesDe(nombre: usuario?.nombreCompleto, correo: usuario?.email), color: activo.colorAvatar)
         Spacer().frame(height: Esp.m)
         Text(usuario?.nombreCompleto ?? "Tu cuenta")
             .font(Tipo.grande).foregroundStyle(piel.tinta).lineLimit(2)
         if let correo = usuario?.email {
-            Text(correo).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(1)
+            Text(correo).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).lineLimit(1)
         }
         // El comprador no ve su rol ni la organización (eso es del equipo).
         if !esComprador {
             let linea = [nombreDeRol(usuario?.role), usuario?.organizationName ?? ""]
                 .filter { !$0.isEmpty }.joined(separator: " · ")
             if !linea.isEmpty {
-                Text(linea).font(Tipo.secundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
+                Text(linea).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
                     .padding(.top, Esp.mini)
             }
         }
@@ -203,16 +203,19 @@ struct PerfilEquipoView<Extra: View>: View {
 
         extra()
 
-        bloque {
-            GrupoBT(titulo: "Mi cuenta", filas: filasMiCuenta(usuario: usuario, variantes: variantes))
+        let miCuenta: [DatosFila] = filasMiCuenta(usuario: usuario, variantes: variantes)
+        if !miCuenta.isEmpty {
+            bloque {
+                GrupoBT(titulo: "Mi cuenta", filas: miCuenta)
+            }
         }
         bloque {
             GrupoBT(titulo: "Ayuda", filas: filasAyuda(correo: usuario?.email))
         }
         bloque {
             GrupoBT(titulo: "Legal", filas: [
-                DatosFila(titulo: "Términos de uso", icono: "doc.text", accion: { legal = .terminos }),
-                DatosFila(titulo: "Aviso de privacidad", icono: "hand.raised", accion: { legal = .privacidad }),
+                DatosFila(titulo: "Términos de uso", icono: "doc.text", colorIcono: ColoresDelPerfil.legal, accion: { legal = .terminos }),
+                DatosFila(titulo: "Aviso de privacidad", icono: "hand.raised", colorIcono: ColoresDelPerfil.legal, accion: { legal = .privacidad }),
             ])
         }
         // «Eliminar mi cuenta» va aparte de Legal: es la única acción que no se deshace. Solo el comprador la ve como
@@ -239,13 +242,18 @@ struct PerfilEquipoView<Extra: View>: View {
     private func filasMiCuenta(usuario: Usuario?, variantes: Bool) -> [DatosFila] {
         var filas: [DatosFila] = []
         if let celular = usuario?.phone, !celular.isEmpty {
-            filas.append(DatosFila(titulo: "Celular", icono: "iphone", valor: formatoCelularMx(celular), chevron: false))
+            filas.append(DatosFila(
+                titulo: "Celular", icono: "iphone", valor: formatoCelularMx(celular), chevron: false,
+                colorIcono: ColoresDelPerfil.miCuenta))
         }
-        let valor = variantes ? Apariencia.compartida.modo.etiqueta : (piel.oscura ? "Siempre oscura" : "Siempre clara")
-        filas.append(DatosFila(
-            titulo: "Apariencia", icono: variantes ? "circle.lefthalf.filled" : (piel.oscura ? "moon.fill" : "sun.max.fill"), valor: valor, chevron: variantes,
-            accion: variantes ? { eligiendoApariencia = true } : nil
-        ))
+        // Solo donde se puede cambiar (el admin): una fila que parece botón y no hace nada no se dibuja.
+        if PerfilFilasR8.muestraApariencia(perfil: sesion.perfilActivo) && variantes {
+            filas.append(DatosFila(
+                titulo: "Apariencia", icono: "circle.lefthalf.filled", valor: Apariencia.compartida.modo.etiqueta, chevron: true,
+                colorIcono: ColoresDelPerfil.miCuenta,
+                accion: { eligiendoApariencia = true }
+            ))
+        }
         return filas
     }
 
@@ -255,6 +263,7 @@ struct PerfilEquipoView<Extra: View>: View {
         if !Soporte.whatsapp.isEmpty {
             filas.append(DatosFila(
                 titulo: "Escribir por WhatsApp", icono: "message", subtitulo: "Te respondemos en el día",
+                colorIcono: ColoresDelPerfil.ayuda,
                 accion: {
                     if let url = Soporte.urlWhatsApp(digitos: Soporte.whatsapp, mensaje: "Hola, necesito ayuda con mi cuenta de Black Ticket\(sufijo).") {
                         abrirURL(url)
@@ -264,6 +273,7 @@ struct PerfilEquipoView<Extra: View>: View {
         }
         filas.append(DatosFila(
             titulo: "Escribir a soporte", icono: "envelope", subtitulo: "Te respondemos por correo",
+            colorIcono: ColoresDelPerfil.ayuda,
             accion: {
                 if let url = Soporte.urlCorreo(para: Soporte.email, asunto: "Ayuda con Black Ticket", cuerpo: "Hola, necesito ayuda con mi cuenta\(sufijo).\n\n") {
                     abrirURL(url)
@@ -295,7 +305,7 @@ struct PerfilEquipoView<Extra: View>: View {
                 VStack(alignment: .leading, spacing: Esp.mini) {
                     Text(cifra.valor).font(Tipo.grande).monospacedDigit().foregroundStyle(piel.tinta)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                    Text(cifra.etiqueta).font(Tipo.etiqueta).foregroundStyle(piel.tintaSuave).lineLimit(3)
+                    Text(cifra.etiqueta).font(piel.tipoEtiqueta).foregroundStyle(piel.tintaSuave).lineLimit(3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Esp.m)
@@ -313,7 +323,7 @@ struct PerfilEquipoView<Extra: View>: View {
                 VStack(spacing: Esp.mini) {
                     Text(cifra.valor).font(Tipo.grande).monospacedDigit().foregroundStyle(piel.tinta).lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Text(cifra.etiqueta).font(Tipo.etiqueta).foregroundStyle(piel.tintaSuave)
+                    Text(cifra.etiqueta).font(piel.tipoEtiqueta).foregroundStyle(piel.tintaSuave)
                         .multilineTextAlignment(.center).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity)
@@ -374,7 +384,10 @@ enum BajaDeCuenta {
         if puedeEliminarDesdeLaApp(perfil) {
             return DatosFila(titulo: tituloComprador, icono: "trash", chevron: false, peligro: true, accion: alEliminar)
         }
-        return DatosFila(titulo: tituloEquipo, icono: "lock.shield", subtitulo: textoEquipo, chevron: false)
+        // PR6-03: el texto completo, sin «…» (con letra grande se cortaba a media frase); con el color del grupo de la cuenta.
+        return DatosFila(
+            titulo: tituloEquipo, icono: "lock.shield", subtitulo: textoEquipo, chevron: false,
+            colorIcono: ColoresDelPerfil.miCuenta, subtituloCompleto: true)
     }
 }
 

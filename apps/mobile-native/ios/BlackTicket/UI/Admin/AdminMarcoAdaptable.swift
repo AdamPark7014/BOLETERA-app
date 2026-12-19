@@ -45,9 +45,10 @@ struct AdminMarcoAdaptable<Contenido: View>: View {
         self.contenido = contenido
     }
 
-    /// De `xLarge` (solo en tableta) hasta el tope del sistema: sube la letra chica, nunca baja la que el usuario subió.
+    /// De `xxLarge` (solo en tableta) hasta el tope del sistema: sube la letra chica, nunca baja la que el usuario subió
+    /// (ronda 8, ADM-R6-03: con `xLarge` el texto de 12 pt seguía en 13.4 pt; con `xxLarge` llega a ≈14.9 pt).
     private var rangoDeLetra: ClosedRange<DynamicTypeSize> {
-        let minimo: DynamicTypeSize = AdminEscalaTabletR7.tamanoMinimo(
+        let minimo: DynamicTypeSize = AdminTabletaR8.tamanoMinimo(
             ancho: ventana.ancho, claseRegular: claseHorizontal == .regular)
         return minimo...DynamicTypeSize.accessibility5
     }
@@ -61,7 +62,10 @@ struct AdminMarcoAdaptable<Contenido: View>: View {
         let conRiel = actuales.usaRiel
         HStack(spacing: 0) {
             if conRiel {
+                // Con el teclado abierto en un teléfono acostado el riel no se encoge ni se corta (ADM-R3-09): sigue con su
+                // alto de siempre y el teclado lo cubre.
                 AdminRielNavegacion(items: items, seleccion: $seleccion)
+                    .ignoresSafeArea(.keyboard)
             }
             // La barra ocupa su propio renglón (no un `safeAreaInset`): ver `BarraInferior.swift`.
             ContenidoConBarraInferior(conRiel: conRiel) {
@@ -112,10 +116,12 @@ private struct AdminDestinoBoton: View {
                     // Alto fijo: cada símbolo mide distinto y, sin él, las etiquetas quedaban a distinta altura (ADM-13).
                     .frame(height: 26)
                 Text(item.titulo)
-                    .font(Tipografia.texto(tamano, activo ? .bold : .medium))
+                    // Taquilla y puerta (quioscos): el nombre del destino nunca baja de 16 pt, ni encogido ni cortado.
+                    .font(Tipografia.texto(TamanosQuiosco.tamano(tamano, quiosco: piel.esQuiosco), activo ? .bold : .medium))
                     .foregroundStyle(activo ? piel.tinta : piel.tintaSuave)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(piel.esQuiosco ? 2 : 1)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(piel.esQuiosco ? 1 : 0.8)
             }
             .frame(maxWidth: .infinity, minHeight: Alto.fila)
             .background(

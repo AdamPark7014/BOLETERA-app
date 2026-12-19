@@ -17,8 +17,17 @@ struct AdminHoyView: View {
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
     @Environment(\.scenePhase) private var escena
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    @Environment(\.verticalSizeClass) private var claseVertical
     @Environment(SessionStore.self) private var sesion
     @State private var fichaAbierta: AdminEventoFicha?
+
+    /// El renglón del título (logo, «HOLA, ADMIN», buscar) se queda fijo arriba con letra normal y el teléfono de pie
+    /// (ADM-R6-01): ya no queda bajo el degradado de la barra de estado ni se corta al abrir la pestaña.
+    private var cabeceraFija: Bool {
+        AdminHoyR8.fijaLaCabecera(
+            letraGrande: Adaptable.esLetraGrande(tamanoLetra), alturaCompacta: claseVertical == .compact)
+    }
 
     var body: some View {
         NavigationStack {
@@ -27,17 +36,34 @@ struct AdminHoyView: View {
                 // La columna crece hasta el ancho de contenido: en iPad horizontal ya no quedan 255 pt vacíos a cada lado.
                 let anchoUtil: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoContenido) - 2 * Esp.margen
                 let columnas: Int = AdminDisposicion.columnas(anchoUtil: anchoUtil, maximo: 2)
+                let fija: Bool = cabeceraFija
                 ScrollView {
                     VStack(alignment: .leading, spacing: Esp.m) {
-                        cabecera
+                        if fija {
+                            estadoEnVivo
+                        } else {
+                            cabecera
+                        }
                         selectorPeriodo
                         contenido(columnas: columnas)
                     }
                     .padding(.horizontal, Esp.margen)
-                    .padding(.top, Esp.s)
+                    // Sin cabecera fija el título arranca más abajo que el degradado de 10 pt de la barra de estado.
+                    .padding(.top, fija ? Esp.s : AdminHoyR8.aireSuperior)
                     .padding(.bottom, Esp.l)
                     .frame(maxWidth: Adaptable.anchoContenido)
                     .frame(maxWidth: .infinity)
+                }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if fija {
+                        filaDeTitulo
+                            .padding(.horizontal, Esp.margen)
+                            .padding(.top, AdminHoyR8.aireSuperior)
+                            .padding(.bottom, Esp.s)
+                            .frame(maxWidth: Adaptable.anchoContenido)
+                            .frame(maxWidth: .infinity)
+                            .background(piel.fondo)
+                    }
                 }
                 .background(piel.fondo.ignoresSafeArea())
                 .refreshable { await modelo.cargarTodo(api: api) }
@@ -89,13 +115,18 @@ struct AdminHoyView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Logo, título y «Buscar»: el renglón que se fija arriba.
+    private var filaDeTitulo: some View {
+        HStack(alignment: .center, spacing: 12) {
+            AdminLogoMarca()
+            encabezadoDeTexto
+            botonBuscar
+        }
+    }
+
     private var cabecera: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                AdminLogoMarca()
-                encabezadoDeTexto
-                botonBuscar
-            }
+            filaDeTitulo
             estadoEnVivo
         }
     }
@@ -320,11 +351,6 @@ struct AdminTarjetaVendido: View {
         periodo == .hoy ? AdminHoyTexto.lineaSinVentas : "Todavía no hay ventas en este periodo."
     }
 
-    /// «12 boletos · 5 órdenes» como dos piezas: si no caben juntas, una debajo de la otra, sin «·» colgado.
-    private var piezasDeVentas: [String] {
-        [AdminFormato.boletos(resumen.boletos.enteroValor), PromotorTexto.ordenes(resumen.ordenes.enteroValor)]
-    }
-
     private var textoTitulo: some View {
         Text(periodo.tituloVendido)
             .font(Tipografia.texto(14, .semibold))
@@ -360,20 +386,19 @@ struct AdminTarjetaVendido: View {
         Button(action: alTocar) {
             VStack(alignment: .leading, spacing: 6) {
                 encabezado
-                Text(Formato.moneda(resumen.ingresosBrutos.valor, centavos: false))
+                Text(AdminDineroPanel.texto(resumen.ingresosBrutos.valor))
                     .font(Tipografia.cifra(44, .heavy))
                     .foregroundStyle(piel.sobreDestacado)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                // Con ventas la tarjeta ya NO repite «7 boletos · 3 órdenes»: las tarjetas de Órdenes y Boletos de abajo lo dicen
+                // con su comparación (ADM-R3-05, `AdminHoyR8.repiteConteoEnLaTarjeta`).
                 if sinVentas {
                     Text(lineaSinVentas)
                         .font(Tipografia.texto(15, .medium))
                         .foregroundStyle(piel.sobreDestacado)
                         .multilineTextAlignment(.leading)
                         .tnum()
-                } else {
-                    AdminLineaDeDatos(
-                        piezas: piezasDeVentas, fuente: Tipografia.texto(15, .medium), color: piel.sobreDestacado)
                 }
                 comparaciones
                 grafica
@@ -449,8 +474,44 @@ struct AdminTarjetaVendido: View {
                 .foregroundStyle(piel.sobreDestacado.opacity(0.7))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                leyendaDeLaGrafica(lista)
             }
             .padding(.top, Esp.m)
+        }
+    }
+
+    /// Lo que la gráfica no dice sola (ADM-R5-06, ADM-R6-08): qué es la línea punteada («Ahora · 3 p. m.») y cuál fue la hora
+    /// más fuerte con su cifra. Con una sola barra con ventas, la leyenda dice cuál es y cuánto vendió.
+    @ViewBuilder private func leyendaDeLaGrafica(_ lista: [AdminPuntoGrafica]) -> some View {
+        let leyenda: AdminHistogramaR8.Leyenda = AdminHistogramaR8.leyenda(puntos: lista, idAhora: marcaDeAhora(lista))
+        if leyenda.ahora != nil || leyenda.pico != nil {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Esp.m) { elementosDeLaLeyenda(leyenda) }
+                VStack(alignment: .leading, spacing: Esp.mini) { elementosDeLaLeyenda(leyenda) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(Tipografia.texto(13))
+            .foregroundStyle(piel.sobreDestacado.opacity(0.85))
+            .padding(.top, Esp.mini)
+        }
+    }
+
+    @ViewBuilder private func elementosDeLaLeyenda(_ leyenda: AdminHistogramaR8.Leyenda) -> some View {
+        if let ahora = leyenda.ahora {
+            HStack(spacing: 6) {
+                // La muestra de la línea punteada de la gráfica.
+                Path { (trazo: inout Path) in
+                    trazo.move(to: CGPoint(x: 1, y: 0))
+                    trazo.addLine(to: CGPoint(x: 1, y: 12))
+                }
+                .stroke(piel.sobreDestacado.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                .frame(width: 2, height: 12)
+                .accessibilityHidden(true)
+                Text(ahora).tnum()
+            }
+        }
+        if let pico = leyenda.pico {
+            Text(pico).tnum()
         }
     }
 }
@@ -478,7 +539,7 @@ struct AdminGraficaBarras: View {
     private var valorAccesible: String {
         var suma: Double = 0
         for punto in puntos { suma += punto.valor }
-        return "Total \(Formato.moneda(suma, centavos: false))"
+        return "Total \(AdminDineroPanel.texto(suma))"
     }
 
     private func colorDeBarra(_ punto: AdminPuntoGrafica) -> Color {
@@ -548,35 +609,35 @@ struct AdminRejillaKpis: View {
         var lista: [AdminDatosTile] = [
             AdminDatosTile(
                 id: "ordenes", icono: "doc.text.fill", color: ColorModulo.azul, titulo: "Órdenes",
-                valor: resumen.ordenes.valorTexto(), kpi: resumen.ordenes),
+                valor: resumen.ordenes.valorDePanel, kpi: resumen.ordenes),
             AdminDatosTile(
                 id: "boletos", icono: "ticket.fill", color: ColorModulo.morado, titulo: "Boletos",
-                valor: resumen.boletos.valorTexto(), kpi: resumen.boletos),
+                valor: resumen.boletos.valorDePanel, kpi: resumen.boletos),
         ]
         if let pagos = resumen.pagosAprobados {
             lista.append(AdminDatosTile(
                 id: "pagos", icono: "checkmark.seal.fill", color: ColorModulo.verde, titulo: "Pagos aprobados",
-                valor: pagos.valorTexto(), kpi: pagos))
+                valor: pagos.valorDePanel, kpi: pagos))
         }
         if let promedio = resumen.ticketPromedio {
             lista.append(AdminDatosTile(
                 id: "promedio", icono: "tag.fill", color: ColorModulo.ambar, titulo: "Ticket promedio",
-                valor: promedio.valorTexto(centavos: true), kpi: promedio))
+                valor: promedio.valorDePanel, kpi: promedio))
         }
         if let netos = resumen.ingresosNetos {
             lista.append(AdminDatosTile(
                 id: "netos", icono: "banknote.fill", color: ColorModulo.turquesa, titulo: "Ingresos netos",
-                valor: netos.valorTexto(), kpi: netos))
+                valor: netos.valorDePanel, kpi: netos))
         }
         return lista
     }
 
-    private func tarjeta(_ dato: AdminDatosTile) -> some View {
+    private func tarjeta(_ dato: AdminDatosTile, estirar: Bool = true) -> some View {
         // «Sin dato de ayer a esta hora» sale UNA vez debajo de la rejilla, no dentro de cada tarjeta (ADM-R3-05).
         AdminKpiTile(
             icono: dato.icono, color: dato.color, titulo: dato.titulo,
             valor: dato.valor, kpi: dato.kpi, comparacion: periodo.comparacion,
-            sinReferencia: periodo.sinReferencia, mostrarSinReferencia: false, accion: alTocar)
+            sinReferencia: periodo.sinReferencia, mostrarSinReferencia: false, accion: alTocar, estirar: estirar)
     }
 
     var body: some View {
@@ -593,7 +654,8 @@ struct AdminRejillaKpis: View {
                 }
             }
             if ultimaSola, let ultima = lista.last {
-                tarjeta(ultima)
+                // Sola en su fila: mide lo suyo, no se estira hasta llenar la columna (ADM-R6-08).
+                tarjeta(ultima, estirar: AdminTarjetaR8.estiraAlto(cuantasEnLaFila: 1))
             }
             if sinReferencia {
                 AdminNotaSinReferencia(texto: periodo.sinReferencia)
@@ -648,7 +710,7 @@ struct AdminCanalesCard: View {
     }
 
     private func textoImporte(_ canal: AdminCanalIngreso) -> some View {
-        Text(Formato.moneda(canal.valor, centavos: false))
+        Text(AdminDineroPanel.texto(canal.valor))
             .font(Tipografia.cifra(15))
             .foregroundStyle(piel.tinta)
             .lineLimit(1)
@@ -699,7 +761,7 @@ struct AdminProyeccionCard: View {
                 Text("Proyección al cierre")
                     .font(Tipografia.texto(14, .semibold))
                     .foregroundStyle(piel.tintaSuave)
-                Text(Formato.moneda(proyeccion.ingresos, centavos: false))
+                Text(AdminDineroPanel.texto(proyeccion.ingresos))
                     .font(Tipografia.cifra(22))
                     .foregroundStyle(piel.tinta)
                 Text("\(AdminFormato.boletos(proyeccion.boletos)) con el ritmo de estos \(proyeccion.diasTranscurridos) días")

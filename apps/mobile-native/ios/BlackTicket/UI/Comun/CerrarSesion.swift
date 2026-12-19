@@ -116,48 +116,15 @@ struct BotonCerrarSesion: View {
 
 // MARK: Hoja de confirmación
 
-/// La hoja «¿Cerrar sesión?»: SIEMPRE una hoja (también con el teléfono acostado, donde antes salía una alerta del sistema),
-/// con el contenido en una columna centrada de hasta 520 pt, el botón rojo único y «Cancelar».
-@MainActor
-struct HojaCerrarSesion: View {
+/// El botón rojo de «Cerrar sesión» de la hoja y del diálogo: letra blanca sobre rojo. En la taquilla y la puerta el rojo se
+/// oscurece hasta 7:1 (TR6-01: con el rojo de siempre daba 4.98:1) y lleva el contorno de `rojoCierre` para que la forma del
+/// botón siga viéndose contra el fondo oscuro. Un solo botón, con el mismo identificador, en las dos presentaciones.
+struct BotonConfirmarCierre: View {
     @Environment(\.piel) private var piel
-    @Environment(\.dismiss) private var cerrar
-
-    let perfil: Perfil
-    let aviso: String?
-    let alConfirmar: () -> Void
-
-    private var mensaje: String {
-        TextosSalida.mensaje(perfil: perfil, aparato: TextosSalida.aparatoActual(), aviso: aviso)
-    }
+    let accion: () -> Void
 
     var body: some View {
-        HojaAjustada {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                Text("¿Cerrar sesión?")
-                    .font(Tipo.subtitulo)
-                    .foregroundStyle(piel.tinta)
-                    .accessibilityAddTraits(.isHeader)
-                Text(mensaje)
-                    .font(Tipo.cuerpo)
-                    .foregroundStyle(piel.tintaSuave)
-                    .fixedSize(horizontal: false, vertical: true)
-                VStack(spacing: Esp.s) {
-                    botonConfirmar
-                    BotonCancelar { cerrar() }
-                }
-                .padding(.top, Esp.s)
-            }
-            .frame(maxWidth: 520, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private var botonConfirmar: some View {
-        Button {
-            cerrar()
-            alConfirmar()
-        } label: {
+        Button(action: accion) {
             Text("Cerrar sesión")
                 .font(Tipografia.texto(16, .bold))
                 .foregroundStyle(Color.white)
@@ -165,7 +132,13 @@ struct HojaCerrarSesion: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Esp.m)
                 .frame(maxWidth: .infinity, minHeight: Alto.boton)
-                .background(piel.rojoCierre, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+                .background(piel.rellenoCierre, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+                .overlay {
+                    if piel.esQuiosco {
+                        RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
+                            .stroke(piel.rojoCierre, lineWidth: 2)
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
@@ -174,17 +147,191 @@ struct HojaCerrarSesion: View {
     }
 }
 
+/// El texto de «¿Cerrar sesión?» y sus dos botones. Lo comparten la hoja inferior y el diálogo del teléfono acostado.
+@MainActor
+struct ContenidoCerrarSesion: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+
+    let perfil: Perfil
+    let aviso: String?
+    let cancelar: () -> Void
+    let confirmar: () -> Void
+    /// `true` en el diálogo del teléfono acostado: los botones van lado a lado y el texto crece a su alto completo.
+    var botonesAlLado = false
+
+    private var mensaje: String {
+        TextosSalida.mensaje(perfil: perfil, aparato: TextosSalida.aparatoActual(), aviso: aviso)
+    }
+
+    private var cancelarBoton: some View {
+        BotonCancelar(accion: cancelar)
+    }
+
+    private var confirmarBoton: some View {
+        BotonConfirmarCierre(accion: confirmar)
+    }
+
+    @ViewBuilder private var botones: some View {
+        if botonesAlLado && !Adaptable.esLetraGrande(tamanoLetra) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Esp.s) {
+                    cancelarBoton
+                    confirmarBoton
+                }
+                VStack(spacing: Esp.s) {
+                    confirmarBoton
+                    cancelarBoton
+                }
+            }
+        } else {
+            VStack(spacing: Esp.s) {
+                confirmarBoton
+                cancelarBoton
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.m) {
+            Text("¿Cerrar sesión?")
+                .font(Tipo.subtitulo)
+                .foregroundStyle(piel.tinta)
+                .accessibilityAddTraits(.isHeader)
+            Text(mensaje)
+                .font(piel.esQuiosco ? Tipografia.texto(18) : Tipo.cuerpo)
+                .foregroundStyle(piel.tintaSuave)
+                .fixedSize(horizontal: false, vertical: true)
+            botones
+                .padding(.top, Esp.s)
+        }
+    }
+}
+
+/// La hoja «¿Cerrar sesión?» (iPhone vertical e iPad): contenido en una columna centrada de hasta 520 pt, el botón rojo único
+/// y «Cancelar».
+@MainActor
+struct HojaCerrarSesion: View {
+    @Environment(\.dismiss) private var cerrar
+
+    let perfil: Perfil
+    let aviso: String?
+    let alConfirmar: () -> Void
+
+    var body: some View {
+        HojaAjustada {
+            ContenidoCerrarSesion(
+                perfil: perfil,
+                aviso: aviso,
+                cancelar: { cerrar() },
+                confirmar: {
+                    cerrar()
+                    alConfirmar()
+                }
+            )
+            .frame(maxWidth: DialogoCierre.anchoMaximo, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// «¿Cerrar sesión?» con el teléfono acostado (ADM-R6-07, PR6-04): la hoja ocupaba TODA la pantalla casi vacía. Aquí es un
+/// diálogo centrado de hasta 520 pt, sobre un fondo oscurecido que al tocarse cancela. El texto de la puerta («Hay N escaneos
+/// sin enviar…») se ve completo: si no cabe en el alto, el diálogo se desplaza por dentro y nunca corta una línea.
+/// OJO: el fondo oscurecido cubre el área del perfil, no el riel lateral (la hoja del sistema sí lo cubría).
+@MainActor
+struct DialogoCerrarSesion: View {
+    @Environment(\.piel) private var piel
+
+    let perfil: Perfil
+    let aviso: String?
+    let cancelar: () -> Void
+    let confirmar: () -> Void
+
+    private var tarjeta: some View {
+        ContenidoCerrarSesion(
+            perfil: perfil, aviso: aviso, cancelar: cancelar, confirmar: confirmar, botonesAlLado: true
+        )
+        .padding(Esp.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    var body: some View {
+        GeometryReader { (geo: GeometryProxy) in
+            ZStack {
+                Color.black.opacity(0.55)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { cancelar() }
+                    .accessibilityHidden(true)
+                ViewThatFits(in: .vertical) {
+                    tarjeta
+                    ScrollView { tarjeta }
+                }
+                .frame(maxWidth: DialogoCierre.anchoMaximo)
+                .frame(maxHeight: DialogoCierre.altoMaximo(disponible: geo.size.height))
+                .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.hoja, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radio.hoja, style: .continuous)
+                        .stroke(piel.tintaSuave.opacity(0.45), lineWidth: 1.5)
+                )
+                .padding(.horizontal, Esp.m)
+                .accessibilityAddTraits(.isModal)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+}
+
+/// Presenta «¿Cerrar sesión?»: la hoja inferior de siempre, o el diálogo centrado si el teléfono está acostado.
+private struct PresentacionCerrarSesion: ViewModifier {
+    @Environment(\.verticalSizeClass) private var claseVertical
+
+    @Binding var presentada: Bool
+    let perfil: Perfil
+    let aviso: String?
+    let alConfirmar: () -> Void
+
+    private var comoDialogo: Bool {
+        DialogoCierre.usaDialogo(alturaCompacta: claseVertical == .compact)
+    }
+
+    private var comoHoja: Binding<Bool> {
+        Binding<Bool>(
+            get: { presentada && !comoDialogo },
+            set: { (nuevo: Bool) in presentada = nuevo })
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: comoHoja) {
+                HojaCerrarSesion(perfil: perfil, aviso: aviso, alConfirmar: alConfirmar)
+            }
+            .overlay {
+                if presentada && comoDialogo {
+                    DialogoCerrarSesion(
+                        perfil: perfil,
+                        aviso: aviso,
+                        cancelar: { presentada = false },
+                        confirmar: {
+                            presentada = false
+                            alConfirmar()
+                        })
+                }
+            }
+    }
+}
+
 extension View {
     /// La hoja «¿Cerrar sesión?» de todos los perfiles. `aviso` es la advertencia propia del perfil (una caja abierta, escaneos
-    /// sin enviar…); `alConfirmar` corre después de cerrar la hoja.
+    /// sin enviar…); `alConfirmar` corre después de cerrar la hoja. Con el teléfono acostado sale un diálogo centrado.
     func hojaCerrarSesion(
         _ presentada: Binding<Bool>,
         perfil: Perfil,
         aviso: String? = nil,
         alConfirmar: @escaping () -> Void
     ) -> some View {
-        sheet(isPresented: presentada) {
-            HojaCerrarSesion(perfil: perfil, aviso: aviso, alConfirmar: alConfirmar)
-        }
+        modifier(PresentacionCerrarSesion(
+            presentada: presentada, perfil: perfil, aviso: aviso, alConfirmar: alConfirmar))
     }
 }

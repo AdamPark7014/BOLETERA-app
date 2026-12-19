@@ -15,8 +15,10 @@ import Foundation
 
 enum AdminDisposicion {
 
-    /// Desde este ancho, Eventos reparte lista y detalle en dos paneles (clase de ancho «Expandida»).
-    static let anchoMinDosPaneles: CGFloat = Adaptable.corteExpandida
+    /// Desde este ancho, Eventos y Órdenes reparten lista y detalle en dos paneles. Ronda 8 (ADM-R6-03): baja de 840 a 744
+    /// (el iPad más angosto en vertical) para que el detalle ya no abra una hoja de alto completo con la mitad vacía; la lista
+    /// cede ancho (`AdminTabletaR8.anchoLista`) para que el detalle conserve al menos 360 pt.
+    static let anchoMinDosPaneles: CGFloat = 744
     /// Y desde este alto: un teléfono acostado (844 x 390) no alcanza para dos paneles.
     static let altoMinDosPaneles: CGFloat = 480
     /// Ancho de la lista cuando hay dos paneles; el detalle toma el resto, centrado y con tope.
@@ -29,7 +31,7 @@ enum AdminDisposicion {
         Adaptable.usaRiel(ancho: ancho)
     }
 
-    /// Lista y detalle juntos: solo en Eventos y con ancho y alto de sobra. En las demás pestañas, una sola columna.
+    /// Lista y detalle juntos (Eventos y Órdenes): con ancho y alto de sobra. En las demás pestañas, una sola columna.
     static func usaDosPaneles(ancho: CGFloat, alto: CGFloat, enEventos: Bool) -> Bool {
         enEventos && ancho >= anchoMinDosPaneles && alto >= altoMinDosPaneles
     }
