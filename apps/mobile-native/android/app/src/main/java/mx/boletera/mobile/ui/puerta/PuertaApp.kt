@@ -538,7 +538,7 @@ internal fun InterruptorDeModo(vm: PuertaViewModel, modifier: Modifier = Modifie
                     .weight(1f)
                     .heightIn(min = 48.dp)
                     .background(
-                        if (activo) (if (m == ModoPuerta.ENTRADA) Color(0xFF0B5A29) else Color(0xFF8A3D06)) else Color.Transparent,
+                        if (activo) fondoDelModo(m) else Color.Transparent,
                         RoundedCornerShape(12.dp),
                     )
                     .clickable(role = Role.RadioButton, onClickLabel = m.etiqueta) { vm.cambiarModo(m) },

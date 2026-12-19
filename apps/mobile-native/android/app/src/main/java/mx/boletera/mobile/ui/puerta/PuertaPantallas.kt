@@ -78,6 +78,13 @@ private val VerdePase = Color(0xFF0B5A29)
 private val RojoRechazo = Color(0xFF9B1111)
 private val AmbarAviso = Color(0xFF8A3D06)
 
+/**
+ * El color de cada modo (paridad con iOS b8a8d79 y d3022b0): Entrada es teal y Salida azul. El verde queda solo para PASE
+ * y el café solo para el aviso: con prisa, la banda del modo y el veredicto se confundían. Blanco sobre ambos: más de 7:1.
+ */
+internal fun fondoDelModo(modo: ModoPuerta): Color =
+    if (modo == ModoPuerta.ENTRADA) Color(0xFF0A5C66) else Color(0xFF1D4F8C)
+
 // Los mismos tres tonos, claros: el destello de pantalla completa y el marco de la cámara.
 private val VerdeDestello = Color(0xFF4ADE80)
 private val RojoDestello = Color(0xFFFF4D4D)
@@ -674,7 +681,7 @@ private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, onElegir: () ->
             BotonGrande(
                 if (pasan.size == 1) verbo else "$verbo a los ${pasan.size}",
                 onElegir,
-                fondo = if (modo == ModoPuerta.ENTRADA) VerdePase else AmbarAviso,
+                fondo = fondoDelModo(modo),
                 tinta = Color.White,
             )
         } else {
@@ -720,7 +727,7 @@ private fun TarjetaDeBoleto(b: PuertaBoletoBuscado, modo: ModoPuerta, onElegir: 
             BotonGrande(
                 if (modo == ModoPuerta.ENTRADA) "Dejar pasar" else "Registrar salida",
                 onElegir,
-                fondo = if (modo == ModoPuerta.ENTRADA) VerdePase else AmbarAviso,
+                fondo = fondoDelModo(modo),
                 tinta = Color.White,
             )
         } else {
@@ -757,7 +764,7 @@ private fun HojaDeAdmision(vm: PuertaViewModel, boletos: List<PuertaBoletoBuscad
                 onClick = { vm.admitir(nombre) },
                 habilitado = nombre.isNotBlank() && vioIdentificacion,
                 cargando = vm.admitiendo,
-                fondo = if (entrada) VerdePase else AmbarAviso,
+                fondo = fondoDelModo(vm.modo),
                 tinta = Color.White,
                 alto = AlturaBotonPrincipal,
             )
