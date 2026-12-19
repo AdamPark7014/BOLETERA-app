@@ -272,7 +272,7 @@ struct TaquillaVenderView: View {
                 detalle: "Esta función no tiene zonas disponibles ahora."
             )
         } else {
-            TaquillaZonasView(ofertas: f.ofertas, elegida: modelo.ofertaId) { id in
+            TaquillaZonasView(ofertas: f.ofertas, elegida: modelo.ofertaId, conCargosAparte: modelo.cotizacionTraeCargos) { id in
                 modelo.elegirOferta(id)
             }
             .id(f.id)

@@ -261,13 +261,19 @@ struct TaquillaVenta: Equatable {
         return "\(firmaCotizacion)|\(metodo.rawValue)|mx=\(mixto)"
     }
 
-    /// Lo que cambia el total: función, zona, cantidad, tipos y código. La forma de pago no lo cambia.
+    /// La forma de pago con la que se cotiza, tal como la recibe la orden (`TaquillaMetodoPago.api`): efectivo y mixto
+    /// viajan como `CASH`, la tarjeta como `CARD`. Las reglas de cobro del servidor pueden depender de ella (TQ5-01):
+    /// cotizar con otra forma de pago que la de la orden es cotizar otro total.
+    var metodoDeCotizacion: String { return metodo.api }
+
+    /// Lo que cambia el total: función, zona, cantidad, tipos, código y la forma de pago con la que el servidor cotiza.
+    /// Efectivo y mixto comparten cotización (los dos son `CASH`); la tarjeta pide otra.
     var firmaCotizacion: String {
         var partes: [String] = []
         for par in TaquillaTipos.partidas(tipos) { partes.append("\(par.id)=\(par.cantidad)") }
         let tiposTexto = partes.joined(separator: ",")
         let codigo = codigoPromo.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        return "\(eventId)|\(offerId)|\(cantidad)|\(tiposTexto)|p=\(codigo)"
+        return "\(eventId)|\(offerId)|\(cantidad)|\(tiposTexto)|p=\(codigo)|m=\(metodoDeCotizacion)"
     }
 }
 
@@ -383,20 +389,23 @@ enum TaquillaCuerpos {
 
     /// `POST pricing/calculate-cart`: en la cotización la zona viaja dentro de cada tipo.
     /// Con `codigoPromo` (ya autorizado por el gerente) el servidor devuelve el descuento del código.
-    /// `channel: "TAQUILLA"` (TQ4-01): la venta se cobra como TAQUILLA (sin cargo al comprador); la cotización debe pedir
-    /// el mismo canal para que el total que ve el cajero sea el que se cobra. Mientras `calculate-cart` no lea el campo,
-    /// el servidor lo ignora (el cuerpo es un tipo en línea, sin lista blanca) y la cuenta de cierre cubre la diferencia.
+    /// `channel: "TAQUILLA"` y `paymentMethod` (TQ4-01, TQ5-01): la venta se cobra como TAQUILLA con la forma de pago que
+    /// eligió el cajero, y la cotización pide el mismo canal y la misma forma de pago para que el total que ve el cajero
+    /// sea EL de la orden. Desde 54399dc `calculate-cart` los lee (un valor desconocido cotiza como la web). Efectivo y
+    /// mixto mandan `CASH` (la orden mixta se crea como `CASH` con sus partes); la tarjeta manda `CARD`.
     static func cotizacion(
         eventId: String,
         offerId: String,
         cantidad: Int,
         tipos: [String: Int],
-        codigoPromo: String = ""
+        codigoPromo: String = "",
+        metodo: TaquillaMetodoPago = .efectivo
     ) -> [String: Any] {
         var cuerpo: [String: Any] = [
             "eventId": eventId,
             "items": [["offerId": offerId, "quantity": cantidad]],
             "channel": "TAQUILLA",
+            "paymentMethod": metodo.api,
         ]
         var lineas: [[String: Any]] = []
         for par in TaquillaTipos.partidas(tipos) {

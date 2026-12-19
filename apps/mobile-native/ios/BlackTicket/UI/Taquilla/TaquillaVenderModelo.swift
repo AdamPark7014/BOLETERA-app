@@ -57,6 +57,14 @@ final class TaquillaVenderModelo {
     private(set) var cotizacion: TaquillaCotizacion?
     private(set) var cotizando = false
     private(set) var errorCotizacion: String?
+    /// La última cotización sumaba cargos o IVA por encima del precio de lista (en taquilla, normalmente no): solo
+    /// entonces las tarjetas de zona dicen «+ cargos e IVA» (TQ5-01: no prometer un cargo que no se cobra).
+    private(set) var cotizacionTraeCargos = false
+
+    // Total confirmado para la terminal del banco (TQ5-01)
+    private(set) var verificandoTotal = false
+    private(set) var errorVerificacion: String?
+    @ObservationIgnored private var claveVerificada: String?
 
     // Cobro
     private(set) var cobrando = false
@@ -312,6 +320,9 @@ final class TaquillaVenderModelo {
         if metodo == nuevo { return }
         metodo = nuevo
         avisoCobro = nil
+        errorVerificacion = nil
+        // La forma de pago es parte de la cotización (TQ5-01): efectivo y mixto comparten total; con tarjeta se pide otra.
+        recotizar()
     }
 
     /// Recorta los tipos de comprador para que sigan valiendo con la zona y la cantidad actuales.
@@ -393,7 +404,7 @@ final class TaquillaVenderModelo {
         }
         do {
             let c = try await servicio.cotizar(
-                eventId: f.id, offerId: o.id, cantidad: cantidad, tipos: tipos, codigoPromo: codigo
+                eventId: f.id, offerId: o.id, cantidad: cantidad, tipos: tipos, codigoPromo: codigo, metodo: metodo
             )
             if !TaquillaAutorizar.codigoDaDescuento(c) {
                 errorAutorizar = TaquillaAutorizar.codigoSinDescuento
@@ -404,6 +415,7 @@ final class TaquillaVenderModelo {
             serieCotizacion += 1
             codigoPromo = codigo
             cotizacion = c
+            cotizacionTraeCargos = c.sumaAparte
             cotizando = false
             errorCotizacion = nil
             claveCotizada = ventaParaCotizar?.firmaCotizacion
@@ -456,10 +468,12 @@ final class TaquillaVenderModelo {
         }
         do {
             let c = try await servicio.cotizar(
-                eventId: v.eventId, offerId: v.offerId, cantidad: v.cantidad, tipos: v.tipos, codigoPromo: v.codigoPromo
+                eventId: v.eventId, offerId: v.offerId, cantidad: v.cantidad, tipos: v.tipos, codigoPromo: v.codigoPromo,
+                metodo: v.metodo
             )
             if serie != serieCotizacion { return }
             cotizacion = c
+            cotizacionTraeCargos = c.sumaAparte
             claveCotizada = v.firmaCotizacion
             cotizando = false
             caja?.notarSenal(sinSenal: false)
@@ -469,6 +483,59 @@ final class TaquillaVenderModelo {
             if esCancelacion(error) { return }
             caja?.notarSenal(sinSenal: TaquillaErrores.esSinSenal(error))
             errorCotizacion = TaquillaErrores.aviso(error, porOmision: "No pudimos calcular el total.")
+        }
+    }
+
+    // MARK: Total confirmado para la terminal (TQ5-01)
+
+    /// Con tarjeta o con pago mixto el cajero teclea una cifra en la terminal del banco y eso no se deshace desde esta
+    /// app. La orden se crea al registrar el cobro (el API no tiene «crear primero»), así que antes de enseñar la cifra
+    /// se confirma el total con el servidor, con el mismo canal y la misma forma de pago que usará la orden.
+    var exigeTotalVerificado: Bool {
+        return cortesia == nil && (metodo == .tarjeta || metodo == .mixto)
+    }
+
+    /// `true` si la cifra de la hoja ya se confirmó con el servidor (siempre `true` en efectivo y cortesía).
+    var totalVerificado: Bool {
+        guard exigeTotalVerificado else { return true }
+        guard let v = ventaParaCotizar, cotizacion != nil, !cotizando else { return false }
+        return claveVerificada == v.firmaCotizacion
+    }
+
+    /// Pide una cotización fresca al abrir la hoja de tarjeta o mixto. Si el total cambió respecto del que se mostraba,
+    /// la hoja se actualiza y el aviso dice la cifra que hay que cobrar. Si no hay señal, queda `errorVerificacion` y
+    /// el cobro no se puede registrar hasta confirmar.
+    func verificarTotalParaTerminal() async {
+        guard exigeTotalVerificado, !verificandoTotal, !cobrando, cobrado == nil else { return }
+        guard let v = ventaParaCotizar, avisoTipos == nil, let servicio = caja?.servicio else { return }
+        if claveVerificada == v.firmaCotizacion && cotizacion != nil && !cotizando { return }
+        verificandoTotal = true
+        errorVerificacion = nil
+        defer { verificandoTotal = false }
+        let anterior: Double? = cotizacion?.total
+        do {
+            let c = try await servicio.cotizar(
+                eventId: v.eventId, offerId: v.offerId, cantidad: v.cantidad, tipos: v.tipos, codigoPromo: v.codigoPromo,
+                metodo: v.metodo
+            )
+            // La venta cambió mientras se confirmaba: esa cifra ya no es la de esta venta.
+            guard let ahora = ventaParaCotizar, ahora.firmaCotizacion == v.firmaCotizacion else { return }
+            tareaCotizar?.cancel()
+            serieCotizacion += 1
+            cotizando = false
+            errorCotizacion = nil
+            cotizacion = c
+            cotizacionTraeCargos = c.sumaAparte
+            claveCotizada = v.firmaCotizacion
+            claveVerificada = v.firmaCotizacion
+            caja?.notarSenal(sinSenal: false)
+            if let anterior, abs(anterior - c.total) > 0.009 {
+                avisoCobro = TaquillaTotalVerificado.avisoDeCambio(antes: anterior, ahora: c.total)
+            }
+        } catch {
+            if esCancelacion(error) { return }
+            caja?.notarSenal(sinSenal: TaquillaErrores.esSinSenal(error))
+            errorVerificacion = TaquillaErrores.aviso(error, porOmision: TaquillaTotalVerificado.noSePudo)
         }
     }
 
@@ -489,6 +556,11 @@ final class TaquillaVenderModelo {
         }
         if let aviso = faltaParaCobrar {
             avisoCobro = aviso
+            return
+        }
+        // Con tarjeta o mixto no se registra una cifra que el servidor no haya confirmado para ESTA venta (TQ5-01).
+        if !totalVerificado {
+            avisoCobro = TaquillaTotalVerificado.faltaConfirmar
             return
         }
         var recibido: Double? = nil
@@ -646,6 +718,8 @@ final class TaquillaVenderModelo {
     }
 
     func nuevaVenta() {
+        claveVerificada = nil
+        errorVerificacion = nil
         cobrado = nil
         cambioEntregado = nil
         totalCobrado = 0

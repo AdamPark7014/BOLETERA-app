@@ -133,10 +133,11 @@ struct TaquillaServicio {
         offerId: String,
         cantidad: Int,
         tipos: [String: Int],
-        codigoPromo: String = ""
+        codigoPromo: String = "",
+        metodo: TaquillaMetodoPago = .efectivo
     ) async throws -> TaquillaCotizacion {
         let cuerpo = TaquillaCuerpos.cotizacion(
-            eventId: eventId, offerId: offerId, cantidad: cantidad, tipos: tipos, codigoPromo: codigoPromo
+            eventId: eventId, offerId: offerId, cantidad: cantidad, tipos: tipos, codigoPromo: codigoPromo, metodo: metodo
         )
         return try await api.post("pricing/calculate-cart", json: cuerpo, como: TaquillaCotizacion.self)
     }

@@ -497,7 +497,9 @@ final class TaquillaCuerposTests: XCTestCase {
         XCTAssertEqual(a.firma, b.firma)
         XCTAssertNotEqual(a.firma, venta(.efectivo, tipos: ["nino": 2]).firma)
         XCTAssertNotEqual(a.firma, venta(.tarjeta, tipos: ["nino": 1]).firma)
-        XCTAssertEqual(a.firmaCotizacion, venta(.tarjeta, tipos: ["nino": 1]).firmaCotizacion)
+        // TQ5-01: la tarjeta se cotiza con `CARD`; el efectivo (y el mixto) con `CASH`.
+        XCTAssertNotEqual(a.firmaCotizacion, venta(.tarjeta, tipos: ["nino": 1]).firmaCotizacion)
+        XCTAssertEqual(a.firmaCotizacion, venta(.efectivo, tipos: ["nino": 1, "x": 0]).firmaCotizacion)
     }
 }
 

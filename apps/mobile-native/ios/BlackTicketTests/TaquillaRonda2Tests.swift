@@ -325,10 +325,13 @@ final class TaquillaRonda2CuerposTests: XCTestCase {
         XCTAssertNotEqual(venta(.efectivo).firma, venta(.cortesia).firma)
     }
 
-    func testElCodigoCambiaLaCotizacionPeroNoElMetodo() {
+    /// TQ5-01: desde 54399dc la cotización lleva `paymentMethod` y las reglas de cobro pueden depender de él. Efectivo y
+    /// mixto se cotizan igual (los dos son `CASH`); la tarjeta pide otra cotización.
+    func testElCodigoYLaFormaDePagoDelServidorCambianLaCotizacion() {
         XCTAssertNotEqual(venta(.efectivo, codigo: "PRENSA20").firmaCotizacion, venta(.efectivo).firmaCotizacion)
         XCTAssertEqual(venta(.efectivo, codigo: "prensa20").firmaCotizacion, venta(.efectivo, codigo: "PRENSA20").firmaCotizacion)
-        XCTAssertEqual(venta(.efectivo).firmaCotizacion, venta(.tarjeta).firmaCotizacion)
+        XCTAssertNotEqual(venta(.efectivo).firmaCotizacion, venta(.tarjeta).firmaCotizacion)
+        XCTAssertEqual(venta(.efectivo).firmaCotizacion, venta(.mixto, mixto: 300).firmaCotizacion)
     }
 
     func testElMixtoSeLlamaMixtoYNoSeConfundeConEfectivo() {

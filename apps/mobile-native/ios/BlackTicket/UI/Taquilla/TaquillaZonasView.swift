@@ -11,6 +11,9 @@ struct TaquillaZonasView: View {
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let ofertas: [TaquillaOferta]
     let elegida: String?
+    /// La última cotización sumó cargos o IVA al precio de lista (TQ5-01). En taquilla casi nunca: sin ese dato las
+    /// tarjetas dicen el precio y nada más, para no prometer un cargo que no se cobra.
+    var conCargosAparte: Bool = false
     let elegir: (String) -> Void
 
     @State private var consulta = ""
@@ -87,11 +90,13 @@ struct TaquillaZonasView: View {
                         .foregroundStyle(piel.tinta)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Text(TaquillaTextos.cargosDeZona)
-                        .font(Tipografia.texto(14))
-                        .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    if conCargosAparte {
+                        Text(TaquillaTextos.cargosDeZona)
+                            .font(Tipografia.texto(16))
+                            .foregroundStyle(piel.tintaSuave)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
                 }
                 if activa {
                     Image(systemName: "checkmark.circle.fill")
@@ -111,7 +116,8 @@ struct TaquillaZonasView: View {
     }
 
     private func etiquetaAccesible(_ oferta: TaquillaOferta) -> String {
-        var texto = oferta.nombre + ", " + TaquillaTextos.precioDeZona(oferta.precio) + " más cargos e IVA"
+        var texto = oferta.nombre + ", " + TaquillaTextos.precioDeZona(oferta.precio)
+        if conCargosAparte { texto += " más cargos e IVA" }
         if oferta.agotada { texto += ", agotado" }
         if oferta.id == elegida { texto += ", elegida" }
         return texto

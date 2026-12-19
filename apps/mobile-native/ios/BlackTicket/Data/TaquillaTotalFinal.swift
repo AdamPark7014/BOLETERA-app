@@ -78,3 +78,34 @@ extension TaquillaDinero {
         return TaquillaCambio(total: t, recibido: 0, cambio: 0, falta: t)
     }
 }
+
+// MARK: TQ5-01 · el total que se teclea en la terminal es el que confirmó el servidor
+
+/// Textos del total confirmado. Con tarjeta o mixto, la cifra que el cajero ve en la hoja es la de una cotización hecha
+/// con el canal de taquilla y la forma de pago de la orden, repetida al abrir la hoja; nunca la de otro canal.
+enum TaquillaTotalVerificado {
+    static let confirmando = "Confirmando el total con el servidor…"
+    static let noSePudo = "No pudimos confirmar el total con el servidor."
+    static let reintentar = "Reintentar"
+    static let faltaConfirmar = "Confirma el total con el servidor antes de registrar el cobro."
+    static let esperaAntesDeCobrar = "Espera a que se confirme el total antes de cobrar en la terminal del banco."
+
+    /// Lo que dice la hoja cuando el total ya está confirmado.
+    static func confirmado(total: Double) -> String {
+        return "Total confirmado por el servidor: " + Formato.moneda(total)
+    }
+
+    /// Lo que dice la hoja cuando el servidor confirmó una cifra distinta de la que se enseñaba.
+    static func avisoDeCambio(antes: Double, ahora: Double) -> String {
+        return "El servidor confirmó otro total: " + Formato.moneda(ahora) + " y no " + Formato.moneda(antes)
+            + ". Cobra " + Formato.moneda(ahora) + " en la terminal."
+    }
+}
+
+extension TaquillaCotizacion {
+    /// El total suma algo (cargos o IVA) por encima del precio de lista menos el descuento.
+    var sumaAparte: Bool {
+        guard (cargos + impuestos) > 0.004 else { return false }
+        return total > (subtotal - descuento) + 0.004
+    }
+}
