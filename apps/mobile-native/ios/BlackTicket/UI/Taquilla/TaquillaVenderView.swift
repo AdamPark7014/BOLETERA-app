@@ -95,7 +95,10 @@ struct TaquillaVenderView: View {
     private var unaColumna: some View {
         ScrollView {
             VStack(spacing: 14) {
-                TaquillaCabecera(titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal, compacta: encabezadoCompacto)
+                TaquillaCabecera(
+                    titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal,
+                    compacta: encabezadoCompacto, subtituloCorto: caja.subtituloCorto
+                )
                 avisos
                 contenidoPrincipal
                 if funcionesListas != nil, modelo.oferta != nil {
@@ -116,7 +119,10 @@ struct TaquillaVenderView: View {
         HStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: enLinea ? 18 : 14) {
-                    TaquillaCabecera(titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal, compacta: encabezadoCompacto)
+                    TaquillaCabecera(
+                        titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal,
+                        compacta: encabezadoCompacto, subtituloCorto: caja.subtituloCorto
+                    )
                     avisos
                     contenidoVenta(lista, conBoletos: false, grande: enLinea)
                 }

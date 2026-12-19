@@ -50,10 +50,22 @@ final class TaquillaCaja {
 
     /// «Caja 1 · Turno de Ana», o «Caja 1 · cerrada».
     var subtitulo: String {
-        let nombreCaja: String = terminal?.nombre ?? "Caja 1"
-        if turno == nil { return "\(nombreCaja) · cerrada" }
-        if nombreCajero.isEmpty { return "\(nombreCaja) · turno abierto" }
-        return "\(nombreCaja) · Turno de \(nombreCajero)"
+        return subtituloDeCaja(corto: false)
+    }
+
+    /// TQ7-06: «Caja 1 · Turno de Cajero» (solo el primer nombre): lo usa la cabecera compacta (teléfono acostado) para que el
+    /// subtítulo quepa en dos renglones a letra legible, sin cortarse.
+    var subtituloCorto: String {
+        return subtituloDeCaja(corto: true)
+    }
+
+    private func subtituloDeCaja(corto: Bool) -> String {
+        return TaquillaSubtituloCaja.texto(
+            nombreCaja: terminal?.nombre ?? "Caja 1",
+            turnoAbierto: turno != nil,
+            cajero: nombreCajero,
+            corto: corto
+        )
     }
 
     // MARK: Configuración
@@ -253,6 +265,7 @@ struct TaquillaAbrirCajaView: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let caja: TaquillaCaja
     @State private var fondoTexto = ""
     @State private var enLinea = true
@@ -442,7 +455,13 @@ struct TaquillaAbrirCajaView: View {
 
     /// Los fondos que más se usan, a un toque: $0, $500 y $1,000.
     private var atajos: some View {
-        HStack(spacing: 8) {
+        // TQ7-01: con letra grande o de accesibilidad los tres atajos van uno bajo otro, a todo el ancho: «$1,000» ya no se
+        // parte a media cifra en una ficha de 100 pt.
+        let enColumna: Bool = TaquillaFichas.atajosEnColumna(escala: Adaptable.escalaDeLetra(tamanoLetra))
+        let disposicion: AnyLayout = enColumna
+            ? AnyLayout(VStackLayout(alignment: .center, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        return disposicion {
             ForEach(Self.fondosRapidos, id: \.self) { monto in
                 TaquillaFicha(titulo: TaquillaDinero.billete(monto), activa: abs(fondo - monto) < 0.004, alto: compacto ? 52 : 64) {
                     fondoTexto = monto == 0 ? "0" : TaquillaDinero.textoDeMonto(monto)

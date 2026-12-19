@@ -511,6 +511,9 @@ struct TaquillaEntregaHoja: View {
         }
         .presentationDetents(detentes)
         .presentationDragIndicator(.visible)
+        // TQ4-10: en iPad la hoja era un formSheet flotante de alto fijo que no crecía con su contenido: la línea «Folio CI ORD 0023»
+        // quedaba cortada bajo Entregar/Cancelar. Con `.page` (iOS 18) ocupa la pantalla como las hojas de dinero y el folio sale entero.
+        .taquillaHojaAlta()
         .interactiveDismissDisabled(modelo.entregando != nil)
     }
 }

@@ -65,7 +65,7 @@ struct TaquillaZonasView: View {
         let activa = oferta.id == elegida
         let disposicion: AnyLayout = Adaptable.esLetraGrande(tamanoLetra)
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
         return Button {
             elegir(oferta.id)
         } label: {
@@ -82,9 +82,13 @@ struct TaquillaZonasView: View {
                             .font(Tipografia.texto(19, .semibold))
                             .foregroundStyle(piel.peligro)
                     } else if let libres = oferta.libres {
-                        Text("Quedan \(libres)")
+                        // TQ7-05: «Quedan 36» en UN renglón (espacio sin salto y ancho propio): con la palomita de la zona elegida
+                        // la columna quedaba corta y se partía en «Quedan / 36»; ahora el precio es el que se ajusta.
+                        Text(TaquillaTextos.quedan(libres))
                             .font(Tipografia.texto(19))
                             .foregroundStyle(piel.tintaSuave)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -103,8 +107,9 @@ struct TaquillaZonasView: View {
                     }
                 }
                 if activa {
+                    // TQ7-05: 22 pt y 8 pt de separación (antes 24 y 12): la tarjeta elegida pierde menos ancho que la otra.
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 24))
+                        .font(.system(size: 22))
                         .foregroundStyle(piel.acento)
                         .accessibilityHidden(true)
                 }
@@ -230,9 +235,10 @@ struct TaquillaZonasView: View {
                         .font(Tipografia.texto(17, .semibold))
                         .foregroundStyle(activo ? piel.sobreAcento : piel.peligro)
                 } else if let libres = nivel.libres {
-                    Text("Quedan \(Formato.entero(libres))")
+                    Text(TaquillaTextos.quedan(libres))
                         .font(Tipografia.texto(17))
                         .foregroundStyle(activo ? piel.sobreAcento : piel.tintaSuave)
+                        .lineLimit(1)
                 }
             }
             .padding(.horizontal, 12)

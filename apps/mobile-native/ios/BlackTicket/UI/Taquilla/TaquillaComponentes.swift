@@ -114,6 +114,10 @@ struct TaquillaMensaje: View {
 
 /// Título de la pantalla con el estado de la señal. «Caja 1 · Turno de Ana». Con la letra grande del sistema la señal
 /// baja a su propio renglón y el subtítulo se lee entero (nunca «Turno de Cajero de…»).
+///
+/// TQ7-06: con letra de accesibilidad la señal baja SIEMPRE a su renglón (aunque la cabecera sea compacta) y el subtítulo no
+/// tiene límite de renglones; con la cabecera compacta y letra normal (teléfono acostado) el subtítulo usa su versión corta
+/// («Caja 1 · Turno de Cajero») en hasta dos renglones y a 17 pt, ya sin encogerse al 80 %.
 @MainActor
 struct TaquillaCabecera: View {
     @Environment(\.piel) private var piel
@@ -124,9 +128,15 @@ struct TaquillaCabecera: View {
     /// TQ4-03 / TQ6-09: con el teléfono acostado o con letra grande el título baja a 26 pt, el subtítulo cabe en un renglón y
     /// la pastilla de señal se junta con ellos: el encabezado no se come las zonas.
     var compacta = false
+    /// El subtítulo resumido para la cabecera compacta; sin él se usa `subtitulo`.
+    var subtituloCorto: String? = nil
 
     var body: some View {
-        let apilada: Bool = Adaptable.esLetraGrande(tamanoLetra) && !compacta
+        let escala: CGFloat = Adaptable.escalaDeLetra(tamanoLetra)
+        let apilada: Bool = TaquillaCabeceraReglas.senalApilada(escala: escala, compacta: compacta)
+        let corto: Bool = TaquillaCabeceraReglas.subtituloCorto(escala: escala, compacta: compacta)
+        let renglones: Int? = TaquillaCabeceraReglas.renglonesDelSubtitulo(escala: escala, compacta: compacta)
+        let textoSubtitulo: String = corto ? (subtituloCorto ?? subtitulo) : subtitulo
         let disposicion: AnyLayout = apilada
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: compacta ? .center : .top, spacing: 12))
@@ -138,15 +148,15 @@ struct TaquillaCabecera: View {
                     .lineLimit(compacta ? 1 : 2)
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
-                Text(subtitulo)
+                Text(textoSubtitulo)
                     .font(Tipografia.texto(17))
                     .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(compacta ? 1 : nil)
-                    .minimumScaleFactor(compacta ? 0.8 : 1)
-                    .fixedSize(horizontal: false, vertical: !compacta)
+                    .lineLimit(renglones)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             TaquillaSenalPildora(sinSenal: sinSenal)
+                .layoutPriority(1)
         }
     }
 }
@@ -160,9 +170,12 @@ struct TaquillaSenalPildora: View {
         let color: Color = sinSenal ? piel.aviso : piel.exito
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 10, height: 10)
+            // TQ7-06: «En línea» nunca se parte en dos renglones; si el renglón es muy angosto se ajusta.
             Text(sinSenal ? "Sin señal" : "En línea")
                 .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.tinta)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -411,25 +424,32 @@ struct TaquillaFicha: View {
         let letraGrande: Bool = Adaptable.esLetraGrande(tamanoLetra)
         let piso: CGFloat = TaquillaQuiosco.alto(letraGrande ? max(alto, 96) : alto)
         let techo: CGFloat? = letraGrande ? nil : piso
+        let texto = Text(titulo)
+            .font(Tipografia.cifra(22, .semibold))
+            .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
         Button(action: accion) {
-            // TQ3-06: hasta dos renglones y con aire a los lados («Otro monto» ya no sale «Otro m…» con letra grande).
-            Text(titulo)
-                .font(Tipografia.cifra(22, .semibold))
-                .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
-                .lineLimit(2)
-                .minimumScaleFactor(0.65)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .frame(maxWidth: .infinity, minHeight: piso, maxHeight: techo)
-                .background(
-                    activa ? piel.acento : piel.superficie,
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(activa ? piel.acento : piel.borde, lineWidth: 1)
-                )
+            // TQ3-06 / TQ7-01: en UN renglón si cabe («Otro monto», «$1,000»); si no, en dos renglones por palabras y con aire a
+            // los lados (nunca «Otro m…»). Una cifra sola («$1,000») no se parte: en un renglón o ajustada, nunca a media cifra.
+            ViewThatFits(in: .horizontal) {
+                texto
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                texto
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.65)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: piso, maxHeight: techo)
+            .background(
+                activa ? piel.acento : piel.superficie,
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(activa ? piel.acento : piel.borde, lineWidth: 1)
+            )
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityLabel(titulo)

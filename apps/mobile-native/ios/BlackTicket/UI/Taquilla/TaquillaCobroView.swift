@@ -18,6 +18,7 @@ struct TaquillaCobroHoja: View {
     @Environment(\.dismiss) private var cerrar
     /// Teléfono acostado: poca altura, la hoja usa dos columnas y fichas de 52 pt.
     @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let modelo: TaquillaVenderModelo
     /// Para entregar los boletos recién cobrados desde la pantalla de «Cobrado» (TQ3-05). Sin él no se ofrece entregar.
     var entregar: TaquillaEntregarModelo? = nil
@@ -140,8 +141,7 @@ struct TaquillaCobroHoja: View {
                 ScrollViewReader { (proxy: ScrollViewProxy) in
                     ScrollView {
                         VStack(spacing: 14) {
-                            filaEncabezado
-                            resumen
+                            bloqueDelTotal
                             seccionMetodo(cambioAparte: false)
                             avisoDelCobro
                             TaquillaMarcaDeFin()
@@ -309,8 +309,7 @@ struct TaquillaCobroHoja: View {
                 VStack(spacing: 12) {
                     // TQ4-07: el encabezado (título y «Volver a la venta») es el mismo renglón de siempre; el título que antes
                     // vivía dentro del resumen se quitó de ahí, así la columna no mide más que antes (TQ5-03).
-                    filaEncabezado
-                    resumen
+                    bloqueDelTotal
                     if metodo == .efectivo {
                         filaCambio(TaquillaDinero.calcularCambioVista(total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto))
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -376,8 +375,19 @@ struct TaquillaCobroHoja: View {
         }
     }
 
+    /// TQ4-07: «Total a cobrar», la cifra y su descripción, SIEMPRE pegados a la izquierda y en el mismo lugar: igual con
+    /// Efectivo (Exacto u Otro monto), Tarjeta, Mixto o Cortesía. Antes la cifra iba centrada en Exacto y Tarjeta y a la
+    /// izquierda (más arriba) en Otro monto y Mixto.
+    private var bloqueDelTotal: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            filaEncabezado
+            resumen
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var resumen: some View {
-        VStack(spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(metodo == .cortesia ? Formato.moneda(valorDeLosBoletos) : textoDelTotal)
                 .font(Tipografia.cifra(compacto ? 44 : 60))
                 .foregroundStyle(piel.tinta)
@@ -393,15 +403,14 @@ struct TaquillaCobroHoja: View {
                 Text(desglose)
                     .font(Tipografia.texto(17))
                     .foregroundStyle(piel.tintaSuave)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(.leading)
             }
             Text(descripcion)
                 .font(Tipografia.texto(17))
                 .foregroundStyle(piel.tintaSuave)
-                .multilineTextAlignment(.center)
+                .multilineTextAlignment(.leading)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, compacto ? 0 : 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
@@ -429,8 +438,16 @@ struct TaquillaCobroHoja: View {
 
     /// `compactas`: el teléfono acostado con «Otro monto». Con 96 pt de mínimo «Otro monto» caía a un segundo renglón y la tarjeta
     /// Recibido / Cambio quedaba a medias bajo la barra (TQ4-02); con 70 pt las cuatro fichas caben en una fila.
+    ///
+    /// TQ7-01 / TQ3-06: con letra de accesibilidad las fichas van de una en una, a todo el ancho (ninguna cifra se parte a media
+    /// cifra); con letra grande la columna mínima crece con la letra para que «Otro monto» quepa en una línea.
     private func columnasFichas(compactas: Bool) -> [GridItem] {
-        return [GridItem(.adaptive(minimum: compactas ? 70 : 96), spacing: 8)]
+        let escala: CGFloat = Adaptable.escalaDeLetra(tamanoLetra)
+        if TaquillaFichas.unaColumna(escala: escala) {
+            return [GridItem(.flexible(), spacing: 8)]
+        }
+        let minimo: CGFloat = TaquillaFichas.anchoMinimoDeColumna(compactas: compactas, escala: escala)
+        return [GridItem(.adaptive(minimum: minimo), spacing: 8)]
     }
 
     /// Las fichas de «¿Con cuánto paga?»: los montos rápidos (el exacto dice «Exacto») y «Otro monto».
