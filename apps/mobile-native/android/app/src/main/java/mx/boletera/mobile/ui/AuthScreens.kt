@@ -256,19 +256,31 @@ private fun PanelAcceso(
     centrar: Boolean,
     botonFijo: Boolean,
     acciones: @Composable () -> Unit,
+    /** Cambia cuando aparece o se corrige un error: con botón fijo se baja hasta el final para verlo entero (AUTH-A4-05). */
+    claveDeError: Any? = null,
     contenido: @Composable () -> Unit,
 ) {
+    val desplazamiento = rememberScrollState()
+    if (botonFijo && claveDeError != null) {
+        LaunchedEffect(claveDeError) {
+            delay(220)
+            desplazamiento.animateScrollTo(desplazamiento.maxValue)
+        }
+    }
     Column(modifier) {
         Box(
             Modifier.weight(1f).fillMaxWidth(),
             contentAlignment = if (centrar) Alignment.Center else Alignment.TopStart,
         ) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().verticalScroll(desplazamiento)) {
                 contenido()
                 if (!botonFijo) {
                     Spacer(Modifier.height(Esp.M))
                     acciones()
                     Spacer(Modifier.height(Esp.M))
+                } else {
+                    // Aire al final para que el degradado de abajo no se coma la última línea (el error de la contraseña).
+                    Spacer(Modifier.height(Esp.L))
                 }
             }
             if (botonFijo) Desvanecido(arriba = false)
@@ -394,11 +406,16 @@ fun LoginScreen(
         )
     }
 
+    // El equipo que entra con contraseña no ve el botón de Google; el que entró con Google, sí.
+    val verGoogle = googleDisponible && !compacto && (vencida == null || vencida.conGoogle || vencida.perfil == Perfil.COMPRADOR)
+    val google: @Composable () -> Unit = {
+        BloqueGoogle(ui) { foco.clearFocus(); uiOculto = null; avisoOlvide = null; onGoogle() }
+    }
+
     val campos: @Composable () -> Unit = {
-        // El equipo que entra con contraseña no ve el botón de Google; el que entró con Google, sí.
-        if (googleDisponible && !compacto && (vencida == null || vencida.conGoogle || vencida.perfil == Perfil.COMPRADOR)) {
-            BloqueGoogle(ui) { foco.clearFocus(); uiOculto = null; avisoOlvide = null; onGoogle() }
-        }
+        // En dos columnas (teléfono acostado, tableta horizontal) Google va en la columna de la marca: los campos y el botón
+        // «Entrar» caben juntos en los ~390 dp de alto y ya no queda una rendija pegada al borde (AUTH-A4-03).
+        if (verGoogle && !dosColumnas) google()
         CampoBT(
             correo,
             { correo = it; avisoOlvide = null; uiOculto = ui },
@@ -444,11 +461,12 @@ fun LoginScreen(
         }
     }
 
+    val puedeCrearCuenta = vencida == null || vencida.perfil == Perfil.COMPRADOR
     val acciones: @Composable () -> Unit = {
         BotonBT("Entrar", onClick = { intentar() }, cargando = ui.busy)
         // Con el teclado arriba y el botón fijo, el enlace se esconde: ya no hay lugar y la persona está escribiendo.
         // Una persona del equipo con la sesión vencida ya tiene cuenta: no se le ofrece crear otra.
-        if (!(compacto && botonFijo) && (vencida == null || vencida.perfil == Perfil.COMPRADOR)) {
+        if (!dosColumnas && !(compacto && botonFijo) && puedeCrearCuenta) {
             Spacer(Modifier.height(Esp.S))
             EnlaceCrearCuenta(onCrearCuenta)
         }
@@ -480,6 +498,15 @@ fun LoginScreen(
                                 marca()
                                 Spacer(Modifier.height(Esp.S))
                                 Text(apoyo, style = Tipo.Cuerpo, color = piel.tintaSuave)
+                                if (verGoogle) {
+                                    Spacer(Modifier.height(Esp.L))
+                                    Column(Modifier.widthIn(max = Adaptable.AnchoFormaPanel)) { google() }
+                                }
+                                // «Crea tu cuenta» también se queda en esta columna: libera altura en la de los campos.
+                                if (!compacto && puedeCrearCuenta) {
+                                    Spacer(Modifier.height(Esp.S))
+                                    Column(Modifier.widthIn(max = Adaptable.AnchoFormaPanel)) { EnlaceCrearCuenta(onCrearCuenta) }
+                                }
                             }
                         }
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -500,12 +527,15 @@ fun LoginScreen(
                 }
             } else {
                 // Teléfono vertical: columna de la pantalla. Tableta vertical: la misma, centrada y con tope de ancho.
-                ContenidoCentrado(maximo = Adaptable.AnchoForma) {
+                ContenidoCentrado(maximo = if (tableta) Adaptable.AnchoFormaTableta else Adaptable.AnchoForma) {
                     PanelAcceso(
                         Modifier.fillMaxSize().padding(horizontal = Esp.MargenForma),
                         centrar = tableta,
                         botonFijo = botonFijo,
                         acciones = acciones,
+                        claveDeError = if (errCorreo != null || errClave != null || uiVisible.error != null) {
+                            listOf(errCorreo, errClave, uiVisible.error)
+                        } else null,
                     ) {
                         Spacer(Modifier.height(if (compacto) Esp.M else if (tableta) Esp.L else Esp.XL))
                         marca()
@@ -676,7 +706,9 @@ fun RegistroScreen(
     val configuracion = LocalConfiguration.current
     val dosColumnas = Adaptable.dosPaneles(configuracion.screenWidthDp.toFloat(), configuracion.screenHeightDp.toFloat())
     val escalaLetra = LocalDensity.current.fontScale
-    val botonFijo = !dosColumnas &&
+    // Tableta vertical: el botón va pegado a los campos (no a 270 px de ellos, AUTH-A4-07) y el conjunto se centra.
+    val tableta = minOf(configuracion.screenWidthDp, configuracion.screenHeightDp) >= Adaptable.CORTE_MEDIA.toInt()
+    val botonFijo = !dosColumnas && !tableta &&
         Adaptable.botonDeFormularioFijo(configuracion.screenHeightDp.toFloat(), escalaLetra, conEnlace = false)
     // Con letra grande la frase de apoyo no gasta el primer pantallazo: queda el aviso del servidor si lo hay.
     val sinIntro = compactoVista || escalaLetra > 1.15f
@@ -817,7 +849,7 @@ fun RegistroScreen(
     }
 
     Box(Modifier.fillMaxSize().background(piel.fondo).barrasYTeclado()) {
-        ContenidoCentrado(maximo = if (dosColumnas) Adaptable.AnchoForma * 2 else Adaptable.AnchoForma) {
+        ContenidoCentrado(maximo = if (dosColumnas) Adaptable.AnchoForma * 2 else if (tableta) Adaptable.AnchoFormaTableta else Adaptable.AnchoForma) {
             Column(Modifier.fillMaxSize()) {
                 TopBarBT(
                     titulo = if (paso == 1) "Crea tu cuenta" else "Protege tu cuenta",
@@ -854,10 +886,9 @@ fun RegistroScreen(
                 } else {
                     // «Paso 1 de 2» va aquí, con aire propio, y no pegado al título (r2 A-m6).
                     Column(Modifier.fillMaxWidth().padding(horizontal = Esp.MargenForma, vertical = Esp.S)) { progreso() }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (tableta) Alignment.Center else Alignment.TopStart) {
                         Column(
-                            Modifier
-                                .fillMaxSize()
+                            (if (tableta) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                                 .verticalScroll(rememberScrollState())
                                 .padding(horizontal = Esp.MargenForma),
                         ) {
@@ -866,8 +897,9 @@ fun RegistroScreen(
                             Spacer(Modifier.height(Esp.M))
                             if (!botonFijo) {
                                 boton()
-                                Spacer(Modifier.height(Esp.L))
                             }
+                            // Aire al final: con botón fijo el degradado de abajo no se come el último mensaje.
+                            Spacer(Modifier.height(Esp.L))
                         }
                         Desvanecido(arriba = true)
                         if (botonFijo) Desvanecido(arriba = false)

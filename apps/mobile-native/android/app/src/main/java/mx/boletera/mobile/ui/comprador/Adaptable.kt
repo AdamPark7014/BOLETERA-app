@@ -46,6 +46,9 @@ object Adaptable {
     /** Tope de los formularios (Entrar, Crear cuenta, Pago): un campo de 1000 dp no se lee. */
     val AnchoForma: Dp = 640.dp
 
+    /** Tope de Entrar y Crear cuenta en tableta vertical: un panel centrado con el botón pegado a los campos. */
+    val AnchoFormaTableta: Dp = 520.dp
+
     /** Tope de la columna de un formulario cuando va al lado de la marca (dos paneles). */
     val AnchoFormaPanel: Dp = 480.dp
 
@@ -116,11 +119,11 @@ object Adaptable {
     /**
      * Lo mismo, pero mirando también el ancho que hay de verdad (capataz r3, B-04): en una columna angosta (teléfono
      * horizontal: media pantalla) «Transferir» se partía en «Transferi / r» aunque la letra fuera normal. Cada botón
-     * necesita unos 40 dp de ícono y márgenes más 58 dp por cada punto de escala de letra.
+     * necesita unos 40 dp de ícono y márgenes más 62 dp por cada punto de escala de letra.
      */
     fun renglonesDeAcciones(fontScale: Float, anchoDp: Float): Int {
         val porLetra = renglonesDeAcciones(fontScale)
-        val necesario = 40f + 58f * fontScale
+        val necesario = 40f + 62f * fontScale
         val enUnRenglon = (anchoDp - 20f) / 3f
         val enDos = (anchoDp - 10f) / 2f
         return when {
