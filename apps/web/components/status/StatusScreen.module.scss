@@ -85,3 +85,9 @@
   @include bt.pill-secondary;
   min-height: 52px;
 }
+
+// Un aviso se lee como frase, no como cartel (capataz 19-12: mayúsculas largas se leen peor).
+.title {
+  text-transform: none;
+  line-height: 1.05;
+}

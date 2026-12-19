@@ -783,3 +783,25 @@
     max-width: 1640px;
   }
 }
+
+/* Respuesta al tocar (capataz 19-12): categorías y «Ver planes» se hunden un poco al presionarlos. */
+.catCard,
+.secondary {
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.catCard:active,
+.secondary:active {
+  transform: scale(0.98);
+}
+
+.catCard:active {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catCard:active,
+  .secondary:active {
+    transform: none;
+  }
+}
