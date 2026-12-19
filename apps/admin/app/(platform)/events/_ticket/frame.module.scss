@@ -3357,3 +3357,45 @@ button.kpi:focus-visible {
     height: 44px;
   }
 }
+
+/* Encabezados que ordenan: la flecha aparece al pasar el cursor y se queda en la columna activa (Carbon). */
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sortButton:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+.sortButton:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.sortArrow {
+  opacity: 0;
+  font-size: 11px;
+  transition: opacity 0.15s ease;
+}
+
+.sortButton:hover .sortArrow,
+.sortButton:focus-visible .sortArrow,
+.sortOn .sortArrow {
+  opacity: 1;
+}
+
+.sortOn {
+  color: var(--text);
+}

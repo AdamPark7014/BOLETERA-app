@@ -12,12 +12,13 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Field, TicketButton } from '@boletera/ui';
+import { Field, TicketButton, TicketSkeleton } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { SheetSelect } from '../events/_ticket/controls';
+import { SortTh, useSort } from '../events/_ticket/SortHeader';
 import styles from '../events/_ticket/frame.module.scss';
 import { formatCount, formatWhen } from '../events/_ticket/read';
 import bt from './_bt/bt.module.scss';
@@ -67,6 +68,13 @@ const CHANNEL_VALUES = [
   'ADMIN',
   'API',
 ] as const;
+
+const SORT_READ = {
+  fecha: (o: OrderListRow) => o.createdAt,
+  evento: (o: OrderListRow) => o.eventTitle,
+  comprador: (o: OrderListRow) => o.buyerName || o.buyerEmail,
+  total: (o: OrderListRow) => o.amount,
+};
 
 export type OrderFilters = { q: string; channel: string; status: string };
 
@@ -171,7 +179,19 @@ function OrdenesBody() {
     );
   }
   if (!token || (loading && rows.length === 0 && !filtersActive(filters))) {
-    return <p className={styles.quiet}>Cargando órdenes.</p>;
+    return (
+      <section aria-busy="true">
+        <header className={styles.sectionHead}>
+          <h1 className={styles.sectionTitle}>Órdenes</h1>
+        </header>
+        <div className={styles.kpis}>
+          <TicketSkeleton height={112} radius={16} label="Cargando órdenes" />
+          <TicketSkeleton height={112} radius={16} />
+          <TicketSkeleton height={112} radius={16} />
+        </div>
+        <TicketSkeleton height={420} radius={16} />
+      </section>
+    );
   }
 
   return (
@@ -246,6 +266,8 @@ function OrdersList({
       }),
     [orders, needle, channel, status]
   );
+
+  const { sorted, sort, toggle } = useSort(filtered, SORT_READ);
 
   const channelOptions = useMemo(
     () => [
@@ -457,23 +479,27 @@ function OrdersList({
         <div className={`${styles.tableWrap} ${bt.block}`} data-scroll-x>
           <table className={`${styles.table} ${styles.tableFixed}`} aria-label="Órdenes recientes">
             <colgroup>
-              <col style={{ width: '15%' }} />
-              <col style={{ width: '45%' }} />
+              <col style={{ width: '18%' }} />
+              <col style={{ width: '42%' }} />
               <col style={{ width: '22%' }} />
               <col style={{ width: '18%' }} />
             </colgroup>
             <thead>
               <tr>
-                <th scope="col">Folio</th>
-                <th scope="col">Evento</th>
-                <th scope="col">Comprador</th>
-                <th scope="col" className={styles.num}>
-                  Total y estado
-                </th>
+                <SortTh label="Folio" sortKey="fecha" sort={sort} onSort={toggle} />
+                <SortTh label="Evento" sortKey="evento" sort={sort} onSort={toggle} />
+                <SortTh label="Comprador" sortKey="comprador" sort={sort} onSort={toggle} />
+                <SortTh
+                  label="Total y estado"
+                  sortKey="total"
+                  sort={sort}
+                  onSort={toggle}
+                  numeric
+                />
               </tr>
             </thead>
             <tbody>
-              {filtered.slice(0, shown).map((o) => {
+              {sorted.slice(0, shown).map((o) => {
                 const meta = orderStatusMeta(o.status);
                 const urgent = NEEDS_ACTION.has(o.status);
                 const chip = urgent
