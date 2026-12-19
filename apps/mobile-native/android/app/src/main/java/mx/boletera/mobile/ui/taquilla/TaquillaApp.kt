@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,7 +59,10 @@ internal data class Disposicion(
     val letraGrande: Boolean,
 ) {
     val apaisado: Boolean get() = altoDp < 480
-    val dosPaneles: Boolean get() = anchoDp >= 840 || (apaisado && anchoDp >= 560)
+    /** Tableta (también en vertical, desde 700 dp) o teléfono acostado: dos paneles. La tableta no es un teléfono estirado. */
+    val dosPaneles: Boolean get() = anchoDp >= 700 || (apaisado && anchoDp >= 560)
+    /** Ancho del panel del carrito (a la derecha): el teléfono acostado y la tableta angosta, 340 dp; la ancha, 400. */
+    val anchoCarritoDp: Int get() = if (apaisado || anchoDp < 1000) 340 else 400
     /** Riel desde 600 dp (la misma regla del Admin, el Promotor y el comprador) o con el teléfono acostado. */
     val usarRiel: Boolean get() = anchoDp >= mx.boletera.mobile.ui.comun.MedidasEquipo.CORTE_RIEL_DP || apaisado
 }
@@ -118,62 +123,79 @@ fun TaquillaApp(
     // El perfil enseña las cifras del turno: se piden al abrirlo.
     LaunchedEffect(verPerfil) { if (verPerfil && hayTurno) vm.cargarResumen() }
 
-    Scaffold(
-        containerColor = piel.fondo,
-        topBar = {
-            Cabecera(
-                titulo = if (verPerfil) "Perfil" else tituloDeCaja(vm.terminal?.nombre, session.userName(), hayTurno),
-                enLinea = enLinea,
-                iniciales = iniciales(session.userName() ?: session.userEmail()),
-                verPerfil = verPerfil,
-                compacta = disp.apaisado,
-                onPerfil = { verPerfil = !verPerfil },
-            )
-        },
-        bottomBar = {
-            if (mostrarNavegacion && !disp.usarRiel) {
-                BarraPestanas(pestana) { pestanaNombre = it.name }
-            }
-        },
-    ) { pad ->
-        // `consumeWindowInsets`: las barras ya van en `pad`; así el teclado (imePadding) no suma la barra dos veces.
-        Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
-            if (mostrarNavegacion && disp.usarRiel) {
-                RielPestanas(pestana) { pestanaNombre = it.name }
-            }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                val rol = session.userRole()
-                when {
-                    verPerfil -> PerfilEquipoScreen(
-                        nombre = session.userName(),
-                        correo = session.userEmail(),
-                        rol = nombreDeRol(rol),
-                        organizacion = session.organizationName(),
-                        perfilActual = Perfil.TAQUILLA,
-                        disponibles = perfilesDisponibles(rol),
-                        onCambiar = onCambiarPerfil,
-                        onSalir = onSalir,
-                        // La cabecera ya dice «Perfil» con su flecha: no se repite el título.
-                        conTitulo = false,
-                        extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
-                    )
-                    vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
-                    !hayTurno -> AbrirTurnoScreen(vm)
-                    else -> when (pestana) {
-                        PestanaTaquilla.VENDER -> VenderScreen(vm, enLinea, disp, onIrACorte = {
-                            pestanaNombre = PestanaTaquilla.CORTE.name
-                            vm.cargarResumen()
-                        })
-                        PestanaTaquilla.ENTREGAR -> EntregarScreen(vm)
-                        PestanaTaquilla.CORTE -> CorteScreen(vm)
+    ConLetraDeTableta {
+        Scaffold(
+            containerColor = piel.fondo,
+            topBar = {
+                Cabecera(
+                    titulo = if (verPerfil) "Perfil" else tituloDeCaja(vm.terminal?.nombre, session.userName(), hayTurno),
+                    enLinea = enLinea,
+                    iniciales = iniciales(session.userName() ?: session.userEmail()),
+                    verPerfil = verPerfil,
+                    compacta = disp.apaisado,
+                    onPerfil = { verPerfil = !verPerfil },
+                )
+            },
+            bottomBar = {
+                if (mostrarNavegacion && !disp.usarRiel) {
+                    BarraPestanas(pestana) { pestanaNombre = it.name }
+                }
+            },
+        ) { pad ->
+            // `consumeWindowInsets`: las barras ya van en `pad`; así el teclado (imePadding) no suma la barra dos veces.
+            Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+                if (mostrarNavegacion && disp.usarRiel) {
+                    RielPestanas(pestana) { pestanaNombre = it.name }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    val rol = session.userRole()
+                    when {
+                        verPerfil -> PerfilEquipoScreen(
+                            nombre = session.userName(),
+                            correo = session.userEmail(),
+                            rol = nombreDeRol(rol),
+                            organizacion = session.organizationName(),
+                            perfilActual = Perfil.TAQUILLA,
+                            disponibles = perfilesDisponibles(rol),
+                            onCambiar = onCambiarPerfil,
+                            onSalir = onSalir,
+                            // La cabecera ya dice «Perfil» con su flecha: no se repite el título.
+                            conTitulo = false,
+                            extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
+                        )
+                        vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
+                        !hayTurno -> AbrirTurnoScreen(vm)
+                        else -> when (pestana) {
+                            PestanaTaquilla.VENDER -> VenderScreen(vm, enLinea, disp, onIrACorte = {
+                                pestanaNombre = PestanaTaquilla.CORTE.name
+                                vm.cargarResumen()
+                            })
+                            PestanaTaquilla.ENTREGAR -> EntregarScreen(vm)
+                            PestanaTaquilla.CORTE -> CorteScreen(vm, enLinea)
+                        }
                     }
                 }
             }
         }
-    }
 
-    if (hayTurno && !verPerfil) {
-        vm.retomado?.let { HojaTurnoRetomado(vm, it) }
+        if (hayTurno && !verPerfil) {
+            vm.retomado?.let { HojaTurnoRetomado(vm, it) }
+        }
+    }
+}
+
+/**
+ * Tableta (lado corto ≥ 600 dp): la letra sube un 20 % para que el cuerpo pase de 18 sp (vara del quiosco, TQ-A4-07),
+ * salvo que la persona ya haya pedido letra grande en el sistema. Los botones ya miden 64–72 dp.
+ */
+@Composable
+private fun ConLetraDeTableta(content: @Composable () -> Unit) {
+    val cfg = LocalConfiguration.current
+    val d = LocalDensity.current
+    if (cfg.smallestScreenWidthDp >= 600 && d.fontScale < 1.15f) {
+        CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * 1.2f)) { content() }
+    } else {
+        content()
     }
 }
 
@@ -320,6 +342,7 @@ private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -
 private fun RielPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -> Unit) {
     val piel = LocalPiel.current
     ConLetraAcotada {
+    // El riel va abajo, en la zona del pulgar (TQ-A4-22), no centrado a media altura.
     NavigationRail(containerColor = piel.superficie, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
         Spacer(Modifier.weight(1f))
         PestanaTaquilla.entries.forEach { p ->
@@ -349,7 +372,7 @@ private fun RielPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) ->
                 modifier = Modifier.heightIn(min = 64.dp),
             )
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(12.dp))
     }
     }
 }
@@ -396,7 +419,7 @@ private fun HojaTurnoRetomado(vm: TaquillaViewModel, info: RetomadoInfo) {
             Row(
                 Modifier.fillMaxWidth().background(piel.aviso.copy(alpha = 0.16f), RoundedCornerShape(14.dp)).padding(12.dp),
             ) {
-                Texto("Lleva más de $HORAS_TURNO_LARGO horas abierto. Conviene cerrarlo y empezar uno nuevo.", color = piel.aviso, peso = FontWeight.SemiBold)
+                Texto("Lleva ${duracionDeTurnoLargo(info.inicio) ?: "más de $HORAS_TURNO_LARGO horas"} abierto. Conviene cerrarlo y empezar uno nuevo.", color = piel.aviso, peso = FontWeight.SemiBold)
             }
         }
     }

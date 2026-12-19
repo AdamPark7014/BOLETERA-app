@@ -78,9 +78,12 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
     val funcion = vm.funcionActual() ?: return
     var eligiendoFuncion by rememberSaveable { mutableStateOf(false) }
     var verOpciones by rememberSaveable { mutableStateOf(false) }
+    // Columnas de zonas según lo que de verdad queda a la izquierda del carrito (TQ-A4-07: sin 40 % vacío en tableta).
+    val anchoCarrito = disp.anchoCarritoDp
+    val anchoZonas = disp.anchoDp - (if (disp.usarRiel) 80 else 0) - anchoCarrito - 32
     val columnasZonas = when {
         disp.letraGrande -> 1
-        disp.dosPaneles && !disp.apaisado -> 3
+        disp.dosPaneles -> (anchoZonas / 130).coerceIn(1, 3)
         else -> 2
     }
 
@@ -111,7 +114,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                 disp = disp,
                 onOpciones = { verOpciones = true },
                 modifier = Modifier
-                    .width(if (disp.apaisado) 320.dp else 400.dp)
+                    .width(anchoCarrito.dp)
                     .fillMaxHeight(),
             )
         }
@@ -446,15 +449,16 @@ private fun PanelDeCarrito(vm: TaquillaViewModel, funcion: PosFuncion, enLinea: 
                 Spacer(Modifier.height(6.dp))
                 SelectorDeMetodo(vm, conIconos = true)
             } else {
-                zona?.libres?.takeIf { it in 1..20 }?.let {
-                    Texto("Quedan $it en esta zona", color = piel.aviso, modifier = Modifier.padding(top = 6.dp))
-                }
+                // Teléfono acostado: la cantidad va aquí, en el cuerpo, y no en la barra: así «Cobrar $X» ocupa todo el
+                // ancho de la barra y se lee el total completo (TQ-A4-04).
+                Spacer(Modifier.height(10.dp))
+                CantidadDeBoletos(vm, compacto = true)
             }
             BloqueDeDescuentos(vm, funcion)
             if (!compacto) OpcionesExtra(vm)
             Spacer(Modifier.height(8.dp))
         }
-        BarraDeCobro(vm, enLinea, conCantidad = compacto, onOpciones = if (compacto) onOpciones else null)
+        BarraDeCobro(vm, enLinea, conCantidad = false, onOpciones = if (compacto) onOpciones else null)
     }
 }
 

@@ -101,7 +101,7 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                             recibidoTexto = if (esExacto) "" else monto.toString().removeSuffix(".0")
                             otroMonto = false
                         }
-                    } + Ficha("Otro monto", otroMonto) { otroMonto = !otroMonto }
+                    } + Ficha("Otro", otroMonto) { otroMonto = !otroMonto }
                     FilasDeFichas(fichas)
                     if (otroMonto) {
                         Spacer(Modifier.height(4.dp))
@@ -141,7 +141,7 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                             vm.cambiarEfectivoMixto(monto.toString().removeSuffix(".0"))
                             otroMixto = false
                         }
-                    } + Ficha("Otro monto", otroMixto) { otroMixto = !otroMixto }
+                    } + Ficha("Otro", otroMixto) { otroMixto = !otroMixto }
                     FilasDeFichas(fichas)
                     if (otroMixto) {
                         Spacer(Modifier.height(4.dp))
@@ -198,7 +198,7 @@ private fun EncabezadoDeCobro(vm: TaquillaViewModel, compacto: Boolean) {
 
 /** Teléfono acostado: lo del lado izquierdo y lo del derecho van lado a lado; si no, una columna. */
 @Composable
-private fun DosColumnasSiApaisado(
+internal fun DosColumnasSiApaisado(
     apaisado: Boolean,
     izquierda: @Composable ColumnScope.() -> Unit,
     derecha: @Composable ColumnScope.() -> Unit,

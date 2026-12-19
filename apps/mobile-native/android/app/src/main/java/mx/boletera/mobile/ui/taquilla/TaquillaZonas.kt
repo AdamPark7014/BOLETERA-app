@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -226,18 +227,23 @@ private fun TarjetaDeZona(oferta: PosOferta, titulo: String, elegida: Boolean, m
             }
         }
         Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Monto(
-                dinero(oferta.precio).removeSuffix(".00"),
-                tamano = 26.sp,
-                color = if (agotada) piel.tintaSuave else piel.acento,
-            )
-            Spacer(Modifier.weight(1f))
-            Texto(
-                if (agotada) "Agotado" else oferta.libres?.let { "$it libres" } ?: "Disponible",
-                color = if (agotada) piel.peligro else piel.tintaSuave,
-                maxLineas = 1,
-            )
+        val precio = dinero(oferta.precio).removeSuffix(".00")
+        val estado = if (agotada) "Agotado" else oferta.libres?.let { "$it libres" } ?: "Disponible"
+        val colorEstado = if (agotada) piel.peligro else piel.tintaSuave
+        // Si el precio y los libres no caben en una línea (tarjeta angosta o letra grande), los libres bajan: nunca se encimen.
+        BoxWithConstraints {
+            if (maxWidth < 200.dp || LocalDensity.current.fontScale > 1.15f) {
+                Column {
+                    Monto(precio, tamano = 26.sp, color = if (agotada) piel.tintaSuave else piel.acento)
+                    Texto(estado, color = colorEstado, maxLineas = 1)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Monto(precio, tamano = 26.sp, color = if (agotada) piel.tintaSuave else piel.acento)
+                    Spacer(Modifier.weight(1f))
+                    Texto(estado, color = colorEstado, maxLineas = 1)
+                }
+            }
         }
     }
 }

@@ -202,6 +202,10 @@ fun horaCorta(iso: String?): String {
     return SimpleDateFormat("HH:mm", Locale("es", "MX")).apply { timeZone = ZONA_MX }.format(java.util.Date(ms))
 }
 
+/** «18:42» en hora de México a partir de milisegundos. */
+fun horaDeMs(ms: Long): String =
+    SimpleDateFormat("HH:mm", Locale("es", "MX")).apply { timeZone = ZONA_MX }.format(java.util.Date(ms))
+
 /** «hace 5 min», «hace 2 h», «hace unos segundos». */
 fun haceCuanto(iso: String?, ahoraMs: Long = System.currentTimeMillis()): String? {
     val ms = milisDeIso(iso) ?: return null
@@ -753,6 +757,19 @@ fun etiquetaDeTurno(iso: String?, ahoraMs: Long = System.currentTimeMillis()): S
 fun turnoDemasiadoLargo(iso: String?, ahoraMs: Long = System.currentTimeMillis()): Boolean {
     val ms = milisDeIso(iso) ?: return false
     return ahoraMs - ms > HORAS_TURNO_LARGO * 3600_000L
+}
+
+/**
+ * Cuánto lleva abierto un turno, en palabras reales: «14 horas», «1 día», «7 días». Null si es de menos de 12 horas o no
+ * se sabe (TQ-A4-15: antes decía «más de 12 h» aunque llevara una semana).
+ */
+fun duracionDeTurnoLargo(iso: String?, ahoraMs: Long = System.currentTimeMillis()): String? {
+    val ms = milisDeIso(iso) ?: return null
+    val horas = (ahoraMs - ms) / 3_600_000L
+    if (horas < HORAS_TURNO_LARGO) return null
+    if (horas < 48) return "$horas horas"
+    val dias = horas / 24
+    return "$dias días"
 }
 
 // ───────────────────────── Zonas por nivel ─────────────────────────

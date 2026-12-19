@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -89,6 +90,7 @@ internal fun Texto(
     peso: FontWeight = FontWeight.Normal,
     alineacion: TextAlign? = null,
     maxLineas: Int = Int.MAX_VALUE,
+    fuente: androidx.compose.ui.text.font.FontFamily = Fuentes.Texto,
 ) {
     Text(
         texto,
@@ -96,7 +98,7 @@ internal fun Texto(
         color = color,
         fontSize = if (tamano.value < 16f) 16.sp else tamano,
         fontWeight = peso,
-        fontFamily = Fuentes.Texto,
+        fontFamily = fuente,
         textAlign = alineacion,
         maxLines = maxLineas,
         overflow = if (maxLineas == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
@@ -240,7 +242,7 @@ internal fun Contador(
     tamanoNumero: TextUnit = 44.sp,
     compacto: Boolean = false,
 ) {
-    val boton = if (compacto) 48.dp else AlturaBoton
+    val boton = if (compacto) 56.dp else AlturaBoton
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         BotonRedondo("−", "Quitar uno", onMenos, puedeBajar, color, boton)
         Monto(
@@ -388,12 +390,15 @@ internal fun HojaInferior(
 ) {
     val piel = LocalPiel.current
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Teléfono acostado (menos de 480 dp de alto): sin la asa de arrastre y con menos aire, para que el contenido y el pie
+    // fijo quepan (TQ-A4-05 y 06). Se cierra con «Cancelar» o tocando fuera.
+    val apaisado = LocalConfiguration.current.screenHeightDp < 480
     ModalBottomSheet(
         onDismissRequest = onCerrar,
         sheetState = estado,
         containerColor = piel.superficie,
         contentColor = piel.tinta,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = piel.borde) },
+        dragHandle = if (apaisado) null else ({ BottomSheetDefaults.DragHandle(color = piel.borde) }),
     ) {
         Column(
             Modifier
@@ -407,13 +412,48 @@ internal fun HojaInferior(
                     .weight(1f, fill = false)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = if (pie == null) 20.dp else 8.dp),
+                    .padding(top = if (apaisado) 12.dp else 0.dp, bottom = if (pie == null) 20.dp else 8.dp),
                 content = content,
             )
             if (pie != null) {
-                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp), content = pie)
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = if (apaisado) 8.dp else 16.dp), content = pie)
             }
         }
+    }
+}
+
+/**
+ * Pie fijo de una hoja con una acción: el error (si lo hay), la acción principal y «Cancelar». En vertical van una sobre
+ * otra; con el teléfono acostado, lado a lado. Siempre a la vista: el contenido de la hoja se desplaza por encima.
+ */
+@Composable
+internal fun ColumnScope.PieDeAccion(
+    textoPrincipal: String,
+    onPrincipal: () -> Unit,
+    onCancelar: () -> Unit,
+    habilitado: Boolean = true,
+    cargando: Boolean = false,
+    error: String? = null,
+    fondo: Color = LocalPiel.current.acento,
+    tinta: Color = LocalPiel.current.sobreAcento,
+) {
+    val piel = LocalPiel.current
+    error?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(vertical = 6.dp)) }
+    if (LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            BotonContorno("Cancelar", onCancelar, Modifier.weight(0.4f), habilitado = !cargando)
+            BotonGrande(
+                textoPrincipal, onPrincipal, Modifier.weight(0.6f), habilitado = habilitado, cargando = cargando,
+                fondo = fondo, tinta = tinta, alto = AlturaBotonPrincipal,
+            )
+        }
+    } else {
+        BotonGrande(
+            textoPrincipal, onPrincipal, habilitado = habilitado, cargando = cargando,
+            fondo = fondo, tinta = tinta, alto = AlturaBotonPrincipal,
+        )
+        Spacer(Modifier.height(8.dp))
+        BotonContorno("Cancelar", onCancelar, habilitado = !cargando)
     }
 }
 
@@ -485,39 +525,44 @@ internal fun SelectorSegmentado(
 ) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(16.dp)
-    Row(
-        modifier
-            .background(piel.superficie, forma)
-            .border(1.dp, piel.borde, forma)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        opciones.forEachIndexed { i, (texto, icono) ->
-            val activa = i == elegida
-            Row(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = alto)
-                    .background(if (activa) piel.acento else Color.Transparent, RoundedCornerShape(13.dp))
-                    .semantics { selected = activa }
-                    .clickable(role = Role.RadioButton, onClickLabel = texto) { onElegir(i) }
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                if (conIconos) {
-                    Icon(icono, contentDescription = null, tint = if (activa) piel.sobreAcento else piel.tintaSuave, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(4.dp))
+    BoxWithConstraints(modifier) {
+        // Con poco ancho por opción (teléfono acostado, letra grande) se quitan los íconos: el nombre nunca se corta.
+        val iconos = conIconos && maxWidth / opciones.size.coerceAtLeast(1) >= 130.dp && LocalDensity.current.fontScale <= 1.3f
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(piel.superficie, forma)
+                .border(1.dp, piel.borde, forma)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            opciones.forEachIndexed { i, (texto, icono) ->
+                val activa = i == elegida
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = alto)
+                        .background(if (activa) piel.acento else Color.Transparent, RoundedCornerShape(13.dp))
+                        .semantics { selected = activa }
+                        .clickable(role = Role.RadioButton, onClickLabel = texto) { onElegir(i) }
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    if (iconos) {
+                        Icon(icono, contentDescription = null, tint = if (activa) piel.sobreAcento else piel.tintaSuave, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        texto,
+                        color = if (activa) piel.sobreAcento else piel.tinta,
+                        fontSize = 16.sp,
+                        fontWeight = if (activa) FontWeight.Bold else FontWeight.SemiBold,
+                        fontFamily = Fuentes.Texto,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text(
-                    texto,
-                    color = if (activa) piel.sobreAcento else piel.tinta,
-                    fontSize = 16.sp,
-                    fontWeight = if (activa) FontWeight.Bold else FontWeight.SemiBold,
-                    fontFamily = Fuentes.Texto,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }

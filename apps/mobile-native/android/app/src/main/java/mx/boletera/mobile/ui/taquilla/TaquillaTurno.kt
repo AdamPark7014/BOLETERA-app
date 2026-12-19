@@ -58,12 +58,23 @@ internal fun filtrarMonto(texto: String): String {
 }
 
 /** Qué se le dice a quien va a abrir el turno: cada estado tiene su propio texto, ícono y botón (G5, G6). */
-internal enum class EstadoApertura { LISTO, ABRIENDO, SIN_SENAL, ERROR }
+internal enum class EstadoApertura { LISTO, ABRIENDO, SIN_SENAL, ERROR, COMPROBANDO, SERVIDOR_FALLA }
 
-internal fun estadoDeApertura(abriendo: Boolean, enLinea: Boolean, error: String?): EstadoApertura = when {
+/**
+ * `servidor` es lo que contestó el servidor al preguntarle antes de abrir (null = no se pregunta, como en las pruebas
+ * viejas): mientras contesta o si falla, el botón no ofrece «Abrir turno» como si todo estuviera bien (TQ-A4-08).
+ */
+internal fun estadoDeApertura(
+    abriendo: Boolean,
+    enLinea: Boolean,
+    error: String?,
+    servidor: EstadoServidor? = null,
+): EstadoApertura = when {
     abriendo -> EstadoApertura.ABRIENDO
     !enLinea -> EstadoApertura.SIN_SENAL
     error != null -> EstadoApertura.ERROR
+    servidor is EstadoServidor.Probando || servidor is EstadoServidor.Lento -> EstadoApertura.COMPROBANDO
+    servidor is EstadoServidor.Falla -> EstadoApertura.SERVIDOR_FALLA
     else -> EstadoApertura.LISTO
 }
 
@@ -85,6 +96,9 @@ internal fun AbrirTurnoScreen(vm: TaquillaViewModel) {
     val enLinea = rememberEnLinea()
     var fondoTexto by rememberSaveable { mutableStateOf("") }
     val fondo = montoDeTexto(fondoTexto) ?: 0.0
+
+    // Al llegar se le pregunta al servidor si contesta; la apertura se ofrece cuando contesta bien.
+    LaunchedEffect(Unit) { vm.sondearServidor() }
 
     val alElegir: (String) -> Unit = { fondoTexto = it; vm.limpiarErrorAbrir() }
     val alTeclear: (String) -> Unit = { fondoTexto = teclear(fondoTexto, it); vm.limpiarErrorAbrir() }
@@ -266,8 +280,21 @@ private fun AvisoDeApertura(texto: String, color: Color, icono: ImageVector?, mo
 @Composable
 private fun ColumnScope.PieDeApertura(vm: TaquillaViewModel, enLinea: Boolean, fondo: Double) {
     val piel = LocalPiel.current
-    val estado = estadoDeApertura(vm.abriendoTurno, enLinea, vm.errorAbrir)
+    val estado = estadoDeApertura(vm.abriendoTurno, enLinea, vm.errorAbrir, vm.servidor)
+    val servidor = vm.servidor
     when (estado) {
+        EstadoApertura.COMPROBANDO -> AvisoDeApertura(
+            if (servidor is EstadoServidor.Lento) "El servidor tarda en contestar. Espera un momento o toca Reintentar." else "Conectando con el servidor…",
+            if (servidor is EstadoServidor.Lento) piel.aviso else piel.acento,
+            if (servidor is EstadoServidor.Lento) Icons.Outlined.ErrorOutline else null,
+        )
+        EstadoApertura.SERVIDOR_FALLA -> AvisoDeApertura(
+            (servidor as? EstadoServidor.Falla)?.let {
+                if (it.sinSenal) "No pudimos conectar con el servidor. Inténtalo en un momento." else it.mensaje
+            }.orEmpty(),
+            piel.peligro,
+            Icons.Outlined.ErrorOutline,
+        )
         EstadoApertura.ABRIENDO -> AvisoDeApertura("Abriendo el turno…", piel.acento, null)
         EstadoApertura.SIN_SENAL -> AvisoDeApertura(
             "Sin señal. Abrir el turno necesita conexión: el botón se activa cuando vuelva.",
@@ -281,10 +308,15 @@ private fun ColumnScope.PieDeApertura(vm: TaquillaViewModel, enLinea: Boolean, f
         texto = when (estado) {
             EstadoApertura.SIN_SENAL -> "Sin señal: no se puede abrir"
             EstadoApertura.ERROR -> "Reintentar"
+            EstadoApertura.SERVIDOR_FALLA -> "Reintentar"
+            EstadoApertura.COMPROBANDO -> if (servidor is EstadoServidor.Lento) "Reintentar" else "Conectando…"
             else -> "Abrir turno con ${billete(fondo)}"
         },
-        onClick = { vm.abrirTurno(fondo) },
-        habilitado = estado != EstadoApertura.SIN_SENAL,
+        onClick = {
+            // Con el servidor sin contestar, el botón vuelve a preguntarle; abrir el turno solo cuando contestó bien.
+            if (estado == EstadoApertura.SERVIDOR_FALLA || servidor is EstadoServidor.Lento) vm.sondearServidor(reintentar = true) else vm.abrirTurno(fondo)
+        },
+        habilitado = estado != EstadoApertura.SIN_SENAL && !(estado == EstadoApertura.COMPROBANDO && servidor !is EstadoServidor.Lento),
         alto = AlturaBotonPrincipal,
         cargando = estado == EstadoApertura.ABRIENDO,
     )

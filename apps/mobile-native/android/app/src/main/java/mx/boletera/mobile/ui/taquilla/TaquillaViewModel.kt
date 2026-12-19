@@ -33,6 +33,21 @@ sealed interface Cotizacion {
 }
 
 /**
+ * ¿Contesta el servidor? Antes de abrir turno se le pregunta (TQ-A4-08): con un error 500 o un servidor lento la pantalla
+ * de «Abrir turno» no puede quedar muda, como si todo estuviera bien.
+ */
+sealed interface EstadoServidor {
+    data object Probando : EstadoServidor
+    /** Lleva varios segundos sin contestar. */
+    data object Lento : EstadoServidor
+    data object Listo : EstadoServidor
+    data class Falla(val mensaje: String, val sinSenal: Boolean) : EstadoServidor
+}
+
+/** Segundos de espera antes de decir que el servidor tarda. */
+internal const val SEGUNDOS_SERVIDOR_LENTO = 6L
+
+/**
  * Estado de la taquilla en el teléfono. Vive en un ViewModel: girar la pantalla o abrir el perfil
  * no pierde la venta a medias ni el turno.
  */
@@ -62,6 +77,11 @@ class TaquillaViewModel(
         private set
     var errorAbrir by mutableStateOf<String?>(null)
         private set
+    /** ¿Contesta el servidor? Se pregunta al llegar a «Abrir turno», sin esperar a que la persona toque el botón. */
+    var servidor by mutableStateOf<EstadoServidor>(EstadoServidor.Probando)
+        private set
+    private var sondeoJob: Job? = null
+
     /** Se llena cuando el servidor devolvió un turno que ya estaba abierto: hay que decírselo a la persona. */
     var retomado by mutableStateOf<RetomadoInfo?>(null)
         private set
@@ -161,6 +181,9 @@ class TaquillaViewModel(
 
     var resumen by mutableStateOf<CargaPersonal<PosResumen>>(CargaPersonal.Cargando)
         private set
+    /** Cuándo (ms) se cargó por última vez el corte: sirve para el sello «último dato de las 10:32» sin señal (TQ-A4-19). */
+    var resumenCargadoMs by mutableStateOf<Long?>(null)
+        private set
     var hojaCierre by mutableStateOf(false)
         private set
     var cerrando by mutableStateOf(false)
@@ -223,6 +246,35 @@ class TaquillaViewModel(
 
     fun limpiarErrorAbrir() {
         errorAbrir = null
+    }
+
+    /**
+     * Pregunta al servidor (las funciones de hoy, que también sirven para vender) y dice cómo contestó: bien, lento, con
+     * error o sin señal. Mientras no contesta bien, «Abrir turno» no se ofrece como si nada.
+     */
+    fun sondearServidor(reintentar: Boolean = false) {
+        if (sondeoJob?.isActive == true) {
+            if (!reintentar) return
+            sondeoJob?.cancel()
+        }
+        servidor = EstadoServidor.Probando
+        sondeoJob = viewModelScope.launch {
+            val aviso = launch {
+                delay(SEGUNDOS_SERVIDOR_LENTO * 1000)
+                if (servidor is EstadoServidor.Probando) servidor = EstadoServidor.Lento
+            }
+            try {
+                api.funciones()
+                servidor = EstadoServidor.Listo
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val err = avisoDe(e, "No pudimos hablar con el servidor.")
+                servidor = EstadoServidor.Falla(err.mensaje, err.sinSenal)
+            } finally {
+                aviso.cancel()
+            }
+        }
     }
 
     /** «Seguir con este turno»: el aviso se cierra y la caja sigue como estaba. */
@@ -796,6 +848,7 @@ class TaquillaViewModel(
         viewModelScope.launch {
             try {
                 resumen = CargaPersonal.Listo(api.resumen(s.sessionId))
+                resumenCargadoMs = System.currentTimeMillis()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
