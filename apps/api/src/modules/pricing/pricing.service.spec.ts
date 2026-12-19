@@ -58,6 +58,45 @@ function setup(opts: { basePrice: number; applied: AppliedRow; enableDynamic?: b
 
 const ctx = { eventId: 'ev1', offerId: 'of1', quantity: 1, timestamp: now, skipLoyalty: true };
 
+describe('códigos de descuento por organización (auditoría 19-12-2026)', () => {
+  function withPromo(promoOrg: string) {
+    const built = setup({ basePrice: 1000, applied: null, enableDynamic: false });
+    built.prisma.event.findUnique.mockResolvedValue({
+      id: 'ev1',
+      organizationId: 'org-b',
+      enableDynamic: false,
+      startsAt,
+      endsAt,
+      organization: { settings: null },
+    });
+    built.prisma.promotion.findUnique.mockResolvedValue({
+      code: 'GRATIS100',
+      organizationId: promoOrg,
+      type: 'PERCENTAGE',
+      value: new Prisma.Decimal(100),
+      maxDiscount: null,
+      minOrderAmount: new Prisma.Decimal(0),
+      usageLimit: null,
+      usageCount: 0,
+      startDate: new Date('2026-01-01T00:00:00Z'),
+      endDate: new Date('2027-01-01T00:00:00Z'),
+    });
+    return built;
+  }
+
+  it('el código de otra organización no descuenta', async () => {
+    const { service } = withPromo('org-a');
+    const r = await service.calculatePrice({ ...ctx, promotionCode: 'GRATIS100' });
+    expect(Number(r.discount)).toBe(0);
+  });
+
+  it('el código de la organización del evento sí descuenta', async () => {
+    const { service } = withPromo('org-b');
+    const r = await service.calculatePrice({ ...ctx, promotionCode: 'GRATIS100' });
+    expect(Number(r.discount)).toBeGreaterThan(0);
+  });
+});
+
 describe('precio del checkout frente a una recomendación aplicada', () => {
   it('sin recomendación aplicada: surge y tiempo se aplican igual que antes', async () => {
     const { service } = setup({ basePrice: 1000, applied: null });

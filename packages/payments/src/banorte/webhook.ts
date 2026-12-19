@@ -22,10 +22,12 @@ export function verifyBanorteWebhookSignature(
   signature: string | undefined,
   secret: string
 ): boolean {
-  const isProd = process.env.NODE_ENV === 'production';
   if (!secret) {
-    // Soft-allow only in demo/dev. Production MUST set BANORTE_WEBHOOK_SECRET.
-    return !isProd;
+    // Soft-allow solo en la laptop o en pruebas. El servidor corre con
+    // NODE_ENV=staging: con `!== 'production'` un aviso sin firma completaba órdenes.
+    // Mismo criterio que `isDevRuntime` de runtime.ts (copiado: las pruebas cargan este archivo solo).
+    const nodeEnv = (process.env.NODE_ENV ?? '').trim().toLowerCase();
+    return nodeEnv === '' || nodeEnv === 'development' || nodeEnv === 'test';
   }
   if (!signature) return false;
 

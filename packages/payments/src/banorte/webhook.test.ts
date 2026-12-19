@@ -29,6 +29,10 @@ describe('verifyBanorteWebhookSignature', () => {
       process.env.NODE_ENV = 'production';
       assert.equal(verifyBanorteWebhookSignature('{}', undefined, ''), false);
       assert.equal(verifyBanorteWebhookSignature('{}', 'anything', ''), false);
+
+      // El servidor real corre con NODE_ENV=staging: tampoco ahí pasa un aviso sin firma.
+      process.env.NODE_ENV = 'staging';
+      assert.equal(verifyBanorteWebhookSignature('{}', undefined, ''), false);
     } finally {
       process.env.NODE_ENV = prev;
     }

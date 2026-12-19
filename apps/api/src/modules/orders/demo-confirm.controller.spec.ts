@@ -157,6 +157,20 @@ describe('PaymentService.isBuyerDemoConfirmAvailable', () => {
     expect(available()).toBe(false);
   });
 
+  it('servidor con NODE_ENV=staging (blackticketapp.com) → no disponible', () => {
+    process.env.NODE_ENV = 'staging';
+    delete process.env.BANORTE_MERCHANT_ID;
+    delete process.env.PAYMENTS_DEMO;
+    expect(available()).toBe(false);
+  });
+
+  it('servidor de ensayo que lo pide con PAYMENTS_DEMO=1 → disponible', () => {
+    process.env.NODE_ENV = 'staging';
+    process.env.PAYMENTS_DEMO = '1';
+    delete process.env.BANORTE_MERCHANT_ID;
+    expect(available()).toBe(true);
+  });
+
   it('pasarela real → no disponible', () => {
     process.env.NODE_ENV = 'development';
     process.env.BANORTE_MERCHANT_ID = 'merchant-real';

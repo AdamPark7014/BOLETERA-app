@@ -20,6 +20,17 @@ import {
   verifyBanorteWebhookSignature,
 } from '../banorte/payworks';
 import { IdempotencyGuard } from '../security/idempotency';
+import { demoPaymentsAllowed } from '../runtime';
+
+/** Venta presencial: el personal cobra con su terminal o en efectivo y la registra al momento. */
+const IN_PERSON_CHANNELS: ReadonlySet<SalesChannelType> = new Set([
+  'TAQUILLA',
+  'VIP',
+  'PROMOTER',
+  'ADMIN',
+  'COURTESY',
+  'INVITATION',
+]);
 
 /**
  * Intent cache for Banorte createIntent. Uses the module idempotency store
@@ -42,11 +53,18 @@ export class BanorteProvider implements PaymentProvider {
     'PROMOTER',
   ];
 
-  /** Web/mobile card/SPEI/OXXO se confirman vía Payworks o IPN; taquilla cobra al momento. */
+  /**
+   * Lo que paga el comprador por internet se confirma vía Payworks o IPN; solo la
+   * venta presencial (taquilla con terminal propia) se registra al momento.
+   *
+   * Auditoría 19-12-2026: antes solo WEB y MOBILE eran asíncronos. Una compra con
+   * `affiliateRef` pasa a canal AFFILIATE y caía en la captura síncrona, que con
+   * Banorte en demo responde «pagado» sin cobrar: boletos gratis con una petición.
+   */
   requiresAsyncCapture(ctx: PaymentContext): boolean {
     const method = ctx.paymentMethod ?? 'CARD';
     if (method === 'CASH') return false;
-    return ctx.channel === 'WEB' || ctx.channel === 'MOBILE';
+    return !IN_PERSON_CHANNELS.has(ctx.channel);
   }
 
   async createIntent(ctx: PaymentContext): Promise<PaymentIntentResult> {
@@ -67,7 +85,10 @@ export class BanorteProvider implements PaymentProvider {
     const money = resolveContextMoney(ctx);
 
     if (cfg.isDemo) {
-      if (process.env.NODE_ENV === 'production') {
+      // Un cobro en línea con Banorte de mentira solo existe en desarrollo (ver
+      // runtime.ts): el servidor corre con NODE_ENV=staging y esto lo dejaba abierto.
+      const online = !IN_PERSON_CHANNELS.has(ctx.channel);
+      if (process.env.NODE_ENV === 'production' || (online && !demoPaymentsAllowed())) {
         throw new PaymentError(
           'NOT_CONFIGURED',
           'Banorte no está configurado: define BANORTE_MERCHANT_ID y credenciales Payworks. El modo demo no está permitido en producción.',

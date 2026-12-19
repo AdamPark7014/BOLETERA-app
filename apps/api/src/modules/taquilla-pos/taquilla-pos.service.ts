@@ -5,7 +5,12 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { EventStatus, Prisma, SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
+import { isDevRuntime } from '../../common/runtime';
 import { mergePosOrgSettings, posOrgSettingsFrom, roundMoney2 } from './pos-org-settings';
+
+/** Tope de fallos del PIN de gerente por organización y tiempo de bloqueo. */
+const PIN_MAX_FAILS = 5;
+const PIN_LOCK_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class TaquillaPosService {
@@ -1279,18 +1284,37 @@ export class TaquillaPosService {
     const settings = ((org as { settings?: { managerPinHash?: string } }).settings || {}) as {
       managerPinHash?: string;
     };
-    const isProd = process.env.NODE_ENV === 'production';
-    if (isProd && !settings.managerPinHash) {
+    // Fuera de la laptop no hay PIN por omisión: el servidor corre con NODE_ENV=staging y
+    // `=== 'production'` dejaba pasar 2468 en cortesías, retiros y cierres (auditoría 19-12-2026).
+    if (!isDevRuntime() && !settings.managerPinHash) {
       throw new ForbiddenException(
         'Configura el PIN de gerente en Ajustes antes de autorizar retiros o cierres.'
       );
     }
-    // Demo / first-run only outside production
+    // Un PIN de 4 dígitos son 10,000 combinaciones: sin tope se adivina en minutos
+    // (auditoría 19-12-2026). 5 fallos seguidos por organización lo bloquean 15 min.
+    const lock = this.pinFailures.get(organizationId);
+    if (lock && lock.until > Date.now()) {
+      throw new ForbiddenException(
+        'Demasiados intentos con el PIN de gerente. Espera 15 minutos o pide al administrador que lo cambie.'
+      );
+    }
+    // Demo / first-run solo en la laptop
     const expected = settings.managerPinHash || this.hashPin('2468');
     if (!pin || this.hashPin(pin) !== expected) {
+      const fails =
+        (lock && lock.until > 0 && lock.until <= Date.now() ? 0 : (lock?.fails ?? 0)) + 1;
+      this.pinFailures.set(organizationId, {
+        fails,
+        until: fails >= PIN_MAX_FAILS ? Date.now() + PIN_LOCK_MS : 0,
+      });
       throw new ForbiddenException('PIN de gerente inválido');
     }
+    this.pinFailures.delete(organizationId);
   }
+
+  /** Fallos de PIN por organización (un solo proceso de API; se reinicia al desplegar). */
+  private readonly pinFailures = new Map<string, { fails: number; until: number }>();
 
   async getPosSettings(organizationId: string) {
     const org = await this.prisma.organization.findUnique({

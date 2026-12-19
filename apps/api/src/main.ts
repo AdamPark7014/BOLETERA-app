@@ -7,6 +7,7 @@ import { ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/http-exception.filter';
+import { isDevRuntime } from './common/runtime';
 
 /** Rutas del editor de recintos que reciben planos completos. */
 const LAYOUT_BODY_RE = /^\/api\/v1\/venues\/[^/]+\/layout(?:\/|$|\?)/;
@@ -122,9 +123,9 @@ async function bootstrap() {
       if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
         return callback(null, true);
       }
-      const isDev = process.env.NODE_ENV !== 'production';
+      // Red local solo en la laptop (el servidor corre con NODE_ENV=staging).
       if (
-        isDev &&
+        isDevRuntime() &&
         (/^https?:\/\/192\.168\.\d{1,3}\.\d{1,3}(:\d+)?$/i.test(origin) ||
           /^https?:\/\/10\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$/i.test(origin))
       ) {
@@ -148,17 +149,24 @@ async function bootstrap() {
   // Swagger documentation — cerrada por defecto en producción (F2-19).
   // Antes `SwaggerModule.setup` se ejecutaba siempre, publicando el catálogo
   // completo de rutas del API en el despliegue de producción.
+  // Auditoría 19-12-2026: con `!isProduction` el servidor (NODE_ENV=staging) publicaba
+  // /api/docs sin candado. Fuera de la laptop, solo si se pide y con usuario y contraseña.
   const docsForced = process.env.ENABLE_API_DOCS === 'true';
-  const exposeDocs = !isProduction || docsForced;
-
   const docsUser = process.env.API_DOCS_USER;
   const docsPassword = process.env.API_DOCS_PASSWORD;
+  const docsLocked = Boolean(docsUser && docsPassword);
+  const exposeDocs = isDevRuntime() || (docsForced && docsLocked);
 
-  if (exposeDocs && isProduction && (!docsUser || !docsPassword)) {
-    // Fallar al arrancar es preferible a publicar el mapa del API sin candado.
-    throw new Error(
-      'ENABLE_API_DOCS=true en producción exige API_DOCS_USER y API_DOCS_PASSWORD. ' +
-        'Define ambos o deja ENABLE_API_DOCS=false.'
+  if (docsForced && !isDevRuntime() && !docsLocked) {
+    if (isProduction) {
+      // Fallar al arrancar es preferible a publicar el mapa del API sin candado.
+      throw new Error(
+        'ENABLE_API_DOCS=true en producción exige API_DOCS_USER y API_DOCS_PASSWORD. ' +
+          'Define ambos o deja ENABLE_API_DOCS=false.'
+      );
+    }
+    console.warn(
+      'ENABLE_API_DOCS=true sin API_DOCS_USER/API_DOCS_PASSWORD: la documentación no se publica.'
     );
   }
 

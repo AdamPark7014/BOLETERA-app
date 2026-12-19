@@ -25,6 +25,7 @@ import {
   getProvider,
   initDefaultProviders,
   BanorteProvider,
+  demoPaymentsAllowed,
   getBanorteConfig,
   getBanorteIpnEndpoints,
   validateBanorteProductionConfig,
@@ -440,6 +441,10 @@ export class PaymentService {
         throw new ForbiddenException(`El método de pago ${method} no está disponible`);
       }
     }
+    // Banorte sin credenciales no cobra: en el servidor no se abre un cobro de mentira.
+    if (getBanorteConfig().isDemo && !demoPaymentsAllowed()) {
+      throw new ForbiddenException('Este método de pago no está disponible por ahora.');
+    }
     const intent = await this.banorte.createIntent({
       amount,
       currency: order.currency,
@@ -523,7 +528,8 @@ export class PaymentService {
    * de mirar la configuración del gateway.
    */
   async confirmBanortePayment(data: { orderId: string; intentId?: string; externalId?: string }) {
-    if (process.env.NODE_ENV === 'production') {
+    // El servidor corre con NODE_ENV=staging: !== 'production' no bastaba (auditoría 19-12-2026).
+    if (process.env.NODE_ENV === 'production' || !demoPaymentsAllowed()) {
       throw new ForbiddenException(
         'La confirmación manual está deshabilitada en producción: el pago se confirma por IPN Banorte.'
       );
@@ -579,7 +585,7 @@ export class PaymentService {
    * anunciar en producción que hay un atajo de pago.
    */
   isBuyerDemoConfirmAvailable(): boolean {
-    return process.env.NODE_ENV !== 'production' && getBanorteConfig().isDemo;
+    return demoPaymentsAllowed() && getBanorteConfig().isDemo;
   }
 
   /**

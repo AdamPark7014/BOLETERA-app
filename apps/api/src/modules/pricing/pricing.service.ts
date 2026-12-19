@@ -219,7 +219,14 @@ export class PricingService {
         where: { code: promotionCode },
       });
 
-      if (promotion && this.isPromotionValid(promotion)) {
+      // Un código solo vale en eventos de la organización que lo creó y desde su monto
+      // mínimo. Antes el código de un promotor descontaba los boletos de otro (auditoría 19-12-2026).
+      if (
+        promotion &&
+        promotion.organizationId === event.organizationId &&
+        gross >= Number(promotion.minOrderAmount ?? 0) &&
+        this.isPromotionValid(promotion)
+      ) {
         discountAmount = this.calculateDiscount(promotion, gross);
         appliedRules.push(`Promotion ${promotionCode}: -${discountAmount.toFixed(2)}`);
       }
