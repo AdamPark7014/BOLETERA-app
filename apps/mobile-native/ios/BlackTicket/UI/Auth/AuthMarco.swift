@@ -249,6 +249,10 @@ struct CampoAcceso: View {
         .focused(enfoque, equals: id)
         .font(Tipo.cuerpo)
         .foregroundStyle(piel.tinta)
+        // AUTH-R6: los puntos de la contraseña salían NEGROS sobre el campo casi negro (la captura con la contraseña escrita
+        // parecía un campo vacío): el campo seguro los pinta con el esquema del sistema y no con `foregroundStyle`. Se le da
+        // el esquema de la piel (oscuro en el comprador) para que los puntos salgan claros.
+        .environment(\.colorScheme, piel.esquema)
         .keyboardType(teclado)
         .textContentType(contenido)
         .textInputAutocapitalization(segura ? .never : mayusculas)
