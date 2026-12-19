@@ -21,6 +21,7 @@ enum TaquillaIdsR8 {
     static let cobroApartado = "taquilla.cobro.apartado"
     static let cobroIncidente = "taquilla.cobro.incidente"
     static let cobroAviso = "taquilla.cobro.aviso"
+    static let cobroAbrirTurno = "taquilla.cobro.abrir-turno"
     static let cobroFichaExacto = "taquilla.cobro.efectivo.exacto"
     static let cobroFichaOtroMonto = "taquilla.cobro.efectivo.otro-monto"
     static let cobroRecibido = "taquilla.cobro.efectivo.recibido"

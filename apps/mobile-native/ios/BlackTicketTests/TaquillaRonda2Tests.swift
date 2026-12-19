@@ -469,7 +469,7 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
         let texto = TaquillaTurno.etiqueta("2026-12-10T17:22:00.000Z", ahora: ahoraDePrueba)
         XCTAssertTrue(texto.hasPrefix("Turno desde "), texto)
         XCTAssertFalse(texto.hasPrefix("Turno desde las "), texto)
-        XCTAssertTrue(texto.contains("10 dic"), texto)
+        XCTAssertTrue(texto.contains("10 de dic"), texto)
         XCTAssertTrue(texto.contains("11:22"), texto)
         XCTAssertFalse(TaquillaTurno.esDeHoy("2026-12-10T17:22:00.000Z", ahora: ahoraDePrueba))
     }
@@ -497,7 +497,7 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
         XCTAssertEqual(deHoyYLargo, "Turno desde las " + Formato.hora(iso: "2026-12-11T06:30:00.000Z") + " Lleva más de 12 h abierto: ciérralo en Corte.")
         // De otro día: lleva la fecha completa.
         let deAyer = TaquillaTurno.avisoDeTurnoLargo("2026-12-10T17:22:00.000Z", ahora: ahoraDePrueba) ?? ""
-        XCTAssertTrue(deAyer.contains("10 dic"), deAyer)
+        XCTAssertTrue(deAyer.contains("10 de dic"), deAyer)
         XCTAssertTrue(deAyer.hasSuffix("Lleva más de 12 h abierto: ciérralo en Corte."), deAyer)
     }
 
@@ -509,7 +509,7 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
         let deAyer = TaquillaRetomado(inicio: "2026-12-10T17:22:00.000Z", fondo: 500)
         let titulo = deAyer.titulo(ahora: ahoraDePrueba)
         XCTAssertTrue(titulo.hasPrefix("Retomaste el turno de "), titulo)
-        XCTAssertTrue(titulo.contains("10 dic"), titulo)
+        XCTAssertTrue(titulo.contains("10 de dic"), titulo)
         XCTAssertTrue(deAyer.demasiadoLargo(ahora: ahoraDePrueba))
 
         let sinFecha = TaquillaRetomado(inicio: nil, fondo: 0)

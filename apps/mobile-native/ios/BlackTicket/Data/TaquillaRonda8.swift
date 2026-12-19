@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 // Ronda 8 · taquilla. Lo que decide cada corrección vive aquí como función pura para probarlo sin pantalla
@@ -259,6 +260,21 @@ struct TaquillaIncidenteCobro: Codable, Equatable, Identifiable {
     let hora: String
     /// El total de la venta que se intentó registrar.
     let total: Double
+    /// Cuando el servidor anuló la orden porque la tarjeta cobró de más: el total real de la venta (el 400 lo trae en el
+    /// texto). Opcional: los incidentes guardados antes de este campo se leen igual.
+    var ventaReal: Double? = nil
+}
+
+/// Las cifras del 400 que devuelve `POST taquilla/checkout` cuando la tarjeta cobró de más en un mixto
+/// (taquilla-pos.service.ts ~l.417): «…la tarjeta cobró $600.00 y la venta es de $500.00. Cancela ese cobro en la terminal.»
+struct TaquillaTarjetaDeMas: Equatable {
+    /// Lo que cobró la terminal del banco (todo ese cargo quedó sin venta: la orden se anuló).
+    let tarjeta: Double
+    /// El total real de la venta.
+    let venta: Double
+
+    /// Cuánto de más cobró la tarjeta.
+    var excedente: Double { return TaquillaDinero.redondear2(max(0, tarjeta - venta)) }
 }
 
 enum TaquillaCobroPerdido {
@@ -275,6 +291,41 @@ enum TaquillaCobroPerdido {
         case .efectivo, .cortesia:
             return 0
         }
+    }
+
+    /// Lee las cifras del texto del 400 de «tarjeta cobró de más». `nil` si el texto no es ese (o no trae las cifras).
+    static func cifras(en texto: String?) -> TaquillaTarjetaDeMas? {
+        guard let texto, !texto.isEmpty else { return nil }
+        let patron = "tarjeta cobró \\$([0-9][0-9,]*(?:\\.[0-9]+)?) y la venta es de \\$([0-9][0-9,]*(?:\\.[0-9]+)?)"
+        guard let regex = try? NSRegularExpression(pattern: patron, options: [.caseInsensitive]) else { return nil }
+        let todo = NSRange(texto.startIndex..., in: texto)
+        guard let m = regex.firstMatch(in: texto, options: [], range: todo), m.numberOfRanges == 3,
+              let r1 = Range(m.range(at: 1), in: texto), let r2 = Range(m.range(at: 2), in: texto) else { return nil }
+        let a: String = String(texto[r1]).replacingOccurrences(of: ",", with: "")
+        let b: String = String(texto[r2]).replacingOccurrences(of: ",", with: "")
+        guard let tarjeta = Double(a), let venta = Double(b) else { return nil }
+        return TaquillaTarjetaDeMas(tarjeta: tarjeta, venta: venta)
+    }
+
+    /// El rechazo del servidor por tarjeta cobrada de más (400 con las cifras en el texto), o `nil` si fue otra causa.
+    static func tarjetaDeMas(_ error: Error) -> TaquillaTarjetaDeMas? {
+        guard let api = error as? ApiError, api.codigo == 400 else { return nil }
+        return cifras(en: api.mensajeServidor ?? api.mensaje)
+    }
+
+    /// Lo que hay que devolver en la terminal. Si el servidor dijo cuánto cobró la tarjeta, esa cifra: la orden se anuló y
+    /// ese cargo completo quedó sin venta (el texto del servidor lo dice: «Cancela ese cobro»). Si no, lo que la app mandó
+    /// cobrar (`montoEnTerminal`).
+    static func montoPerdido(
+        metodo: TaquillaMetodoPago,
+        total: Double,
+        efectivoMixto: Double?,
+        error: Error
+    ) -> Double {
+        if metodo == .mixto || metodo == .tarjeta, let d = tarjetaDeMas(error) {
+            return TaquillaDinero.redondear2(max(0, d.tarjeta))
+        }
+        return montoEnTerminal(metodo: metodo, total: total, efectivoMixto: efectivoMixto)
     }
 
     /// El tipo de incidente que deja un cobro que falló, o `nil` si no se perdió dinero (efectivo y cortesía no pasan por la
@@ -298,7 +349,7 @@ enum TaquillaCobroPerdido {
         error: Error,
         ahora: Date = Date()
     ) -> TaquillaIncidenteCobro? {
-        let monto: Double = montoEnTerminal(metodo: metodo, total: total, efectivoMixto: efectivoMixto)
+        let monto: Double = montoPerdido(metodo: metodo, total: total, efectivoMixto: efectivoMixto, error: error)
         guard let tipo = tipo(metodo: metodo, monto: monto, error: error) else { return nil }
         let ref: String = String(referencia.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
         return TaquillaIncidenteCobro(
@@ -308,7 +359,8 @@ enum TaquillaCobroPerdido {
             metodo: metodo.rawValue,
             referencia: ref.isEmpty ? nil : ref,
             hora: Formato.iso(ahora),
-            total: total
+            total: total,
+            ventaReal: tarjetaDeMas(error)?.venta
         )
     }
 
@@ -326,6 +378,10 @@ enum TaquillaCobroPerdido {
     static func detalle(_ i: TaquillaIncidenteCobro) -> String {
         switch i.tipo {
         case .sinVenta:
+            if let venta = i.ventaReal {
+                return "La tarjeta cobró " + Formato.moneda(i.monto) + " y la venta es de " + Formato.moneda(venta)
+                    + ": el servidor anuló la orden. Cancela ese cobro en la terminal y vuelve a cobrar."
+            }
             return "La terminal ya cobró la tarjeta y el servidor no registró la venta. Anula o devuelve el cobro en la terminal. "
                 + "Si vuelves a registrar la venta, la terminal cobrará otra vez."
         case .sinConfirmar:

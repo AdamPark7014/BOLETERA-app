@@ -243,7 +243,7 @@ final class TaqR8CobroPerdidoTests: XCTestCase {
             .sinVenta
         )
         XCTAssertEqual(
-            TaquillaCobroPerdido.tipo(metodo: .mixto, monto: 300, error: errorApi(400, servidor: "Las partes del pago no suman el total cobrado")),
+            TaquillaCobroPerdido.tipo(metodo: .mixto, monto: 300, error: errorApi(400, servidor: "Las partes del pago no suman el total cobrado: la tarjeta cobró $600.00 y la venta es de $500.00. Cancela ese cobro en la terminal.")),
             .sinVenta
         )
     }

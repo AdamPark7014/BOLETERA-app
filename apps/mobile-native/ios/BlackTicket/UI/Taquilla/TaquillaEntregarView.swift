@@ -333,6 +333,8 @@ struct TaquillaEntregarView: View {
                     Text(TaquillaFolio.legible(orden.folio))
                         .font(Tipografia.codigo(17))
                         .foregroundStyle(piel.tintaSuave)
+                        // Nunca se corta con «…»: si no cabe en un renglón, baja entre bloques de 4.
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel("Folio " + TaquillaFolio.paraVoz(orden.folio))
                 }
             }

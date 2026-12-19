@@ -92,6 +92,8 @@ final class TaquillaVenderModelo {
     private(set) var apartadoEstado: TaquillaEstadoApartado = .ninguno
     /// El cobro de tarjeta (o la parte de tarjeta de un mixto) que ya pasó en la terminal y el servidor no registró.
     private(set) var incidente: TaquillaIncidenteCobro?
+    /// El servidor no reconoce un turno activo de este cajero en esta caja: la hoja de cobro ofrece «Abrir turno».
+    private(set) var pideAbrirTurno = false
     @ObservationIgnored private var apartando = false
     @ObservationIgnored private var cobroAbierto = false
     @ObservationIgnored private var claveApartada: String?
@@ -675,6 +677,7 @@ final class TaquillaVenderModelo {
 
         cobrando = true
         avisoCobro = nil
+        pideAbrirTurno = false
         pinFallo = .ninguno
         defer { cobrando = false }
 
@@ -847,11 +850,28 @@ final class TaquillaVenderModelo {
             totalFinal: totalFinal,
             recibidoTexto: recibidoTexto
         )
+        var cambio: Double? = cierre.cambio
+        var aviso: String? = cierre.aviso
+        var efectivoMixto: Double? = venta.metodo == .mixto ? venta.efectivoMixto : nil
+        if venta.metodo == .mixto {
+            // El servidor es la fuente: si ajustó el efectivo (`cashDue`) porque el total real cambió, se enseña ese número, el
+            // cambio es el que él calculó y el aviso dice cuánto se recibe en efectivo (junto al aviso del total final).
+            if let debido = resultado.cashDue { efectivoMixto = TaquillaDinero.redondear2(max(0, debido)) }
+            cambio = TaquillaMixtoAjustado.cambio(metodo: venta.metodo, servidor: resultado.cambio)
+            if let ajustado = TaquillaMixtoAjustado.efectivoAjustado(
+                metodo: venta.metodo, tecleado: venta.efectivoMixto, cashDue: resultado.cashDue
+            ) {
+                let texto: String = TaquillaMixtoAjustado.texto(
+                    efectivoAjustado: ajustado, tecleado: venta.efectivoMixto, cambio: cambio
+                )
+                aviso = TaquillaMixtoAjustado.unir(aviso, texto)
+            }
+        }
         totalCobrado = cierre.totalFinal
         metodoCobrado = venta.metodo
-        efectivoMixtoCobrado = venta.metodo == .mixto ? venta.efectivoMixto : nil
-        cambioEntregado = cierre.cambio
-        avisoTotal = cierre.aviso
+        efectivoMixtoCobrado = efectivoMixto
+        cambioEntregado = cambio
+        avisoTotal = aviso
     }
 
     private func manejarFalloDeCobro(_ error: Error, caja: TaquillaCaja) {
@@ -874,11 +894,14 @@ final class TaquillaVenderModelo {
             Retroalimentacion.fallo()
             return
         }
-        if TaquillaErrores.turnoNoExiste(error) {
+        if TaquillaErrores.turnoPerdido(error) {
+            // «Session not found», «Abre tu turno…», «El turno está cerrado…», «Ese turno es de otro cajero»: el turno guardado ya
+            // no sirve. Un solo mensaje y un botón que lleva a abrir turno (el incidente de un cobro de tarjeta ya se guardó).
             caja.olvidarTurno()
             intento.cancelar()
             guardarIntento()
-            avisoCobro = "Tu turno ya no existe en el servidor. Abre la caja otra vez y repite la venta."
+            avisoCobro = TaquillaTurnoPerdido.texto
+            pideAbrirTurno = true
             Retroalimentacion.fallo()
             return
         }
@@ -925,8 +948,14 @@ final class TaquillaVenderModelo {
         avisoCobro = nil
         pinFallo = .ninguno
         incidente = nil
+        pideAbrirTurno = false
         // TQ6-02: al volver a la venta se liberan los asientos apartados.
         liberarApartado()
+    }
+
+    /// «Abrir turno» desde la hoja de cobro: la hoja ya se cerró y se pide la hoja de abrir caja.
+    func pedirAbrirTurno() {
+        caja?.pedirApertura = true
     }
 
     /// Se cerró la hoja de cobro: si ya se cobró, empieza otra venta; si no, se cancela el intento.
@@ -942,6 +971,7 @@ final class TaquillaVenderModelo {
         olvidarVerificacion()
         errorVerificacion = nil
         incidente = nil
+        pideAbrirTurno = false
         apartadoEstado = .ninguno
         claveApartada = nil
         cobroAbierto = false

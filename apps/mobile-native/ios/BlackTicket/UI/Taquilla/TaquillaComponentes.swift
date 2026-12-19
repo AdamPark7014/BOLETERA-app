@@ -257,8 +257,10 @@ struct TaquillaFilaDato: View {
             Text(valor)
                 .font(codigo ? Tipografia.codigo(resaltar ? 24 : 20) : Tipografia.cifra(resaltar ? 24 : 20, .semibold))
                 .foregroundStyle(color ?? piel.tinta)
-                .lineLimit(1)
-                .minimumScaleFactor(codigo ? 0.8 : 0.7)
+                // Un código (el folio «ORD XXXX XXXX XXXX») nunca se corta con «…»: si no cabe en un renglón, baja entre bloques.
+                .lineLimit(codigo ? nil : 1)
+                .minimumScaleFactor(codigo ? 1 : 0.7)
+                .fixedSize(horizontal: false, vertical: codigo)
         }
         .accessibilityElement(children: .combine)
     }

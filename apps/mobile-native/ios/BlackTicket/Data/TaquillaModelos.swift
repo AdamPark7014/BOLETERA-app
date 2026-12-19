@@ -263,11 +263,14 @@ struct TaquillaCobro: Equatable {
     let recibido: Double?
     let cambio: Double?
     let cortesia: Bool
+    /// Lo que debe haber en efectivo en esta venta (total menos la parte de tarjeta), calculado por el servidor. Opcional: una
+    /// API anterior no lo manda. En un mixto puede salir distinto de lo que se tecleó cuando el total real cambió.
+    var cashDue: Double? = nil
 }
 
 extension TaquillaCobro: Decodable {
     private enum Llaves: String, CodingKey {
-        case orderId, publicId, total, quantity, paymentMethod, cashReceived, changeGiven, isComp
+        case orderId, publicId, total, quantity, paymentMethod, cashReceived, changeGiven, isComp, cashDue
     }
 
     init(from decoder: Decoder) throws {
@@ -281,6 +284,7 @@ extension TaquillaCobro: Decodable {
         self.recibido = c.numero(.cashReceived)
         self.cambio = c.numero(.changeGiven)
         self.cortesia = c.booleano(.isComp) ?? false
+        self.cashDue = c.numero(.cashDue)
     }
 }
 

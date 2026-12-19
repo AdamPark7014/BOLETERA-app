@@ -345,6 +345,13 @@ struct TaquillaCobroHoja: View {
             BannerAviso(texto: aviso, tipo: modelo.hayCobroSinConfirmar ? .aviso : .error, tamano: 17)
                 .accessibilityIdentifier(TaquillaIdsR8.cobroAviso)
         }
+        // El servidor no reconoce un turno activo de este cajero: «Abrir turno» cierra la hoja y abre la caja.
+        if modelo.pideAbrirTurno {
+            BotonPrincipal(titulo: TaquillaTurnoPerdido.boton, icono: "lock.open.fill", alto: 56, tamano: 19) {
+                abrirTurno()
+            }
+            .accessibilityIdentifier(TaquillaIdsR8.cobroAbrirTurno)
+        }
     }
 
     /// TQ5-01: con tarjeta o mixto dice si el total ya lo confirmó el servidor (con el canal y la forma de pago de la
@@ -652,6 +659,17 @@ struct TaquillaCobroHoja: View {
         totalAlConfirmar = nil
         Task {
             await modelo.cobrar(recibidoTexto: recibido, totalEsperado: esperado)
+        }
+    }
+
+    /// Sale de la hoja de cobro y pide abrir turno. La hoja de abrir caja cuelga de la raíz: se pide cuando esta hoja ya terminó
+    /// de cerrarse, o SwiftUI la descarta.
+    private func abrirTurno() {
+        modelo.cancelarCobro()
+        cerrar()
+        Task {
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            modelo.pedirAbrirTurno()
         }
     }
 
