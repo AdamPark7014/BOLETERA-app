@@ -205,6 +205,16 @@ struct PuestoLetraFila: Equatable {
 enum LetrasFila {
     /// Distancia del centro de la letra al borde del marco cuando está fija.
     static let margen: Double = 12
+    /// Media anchura de la placa oscura de la letra fija (la placa mide 20 × 20).
+    static let mediaPlaca: Double = 10
+
+    /// ¿La placa de una letra fija, centrada en `placaX`, taparía al asiento que está en `asientoX`? El asiento mide
+    /// aproximadamente 0.8 de paso. Un asiento que ya salió del marco no cuenta: sobre los que pasan por debajo la placa
+    /// va a propósito.
+    static func placaTapaAlAsiento(placaX: Double, asientoX: Double, pasoPx: Double) -> Bool {
+        let radio: Double = pasoPx * 0.4
+        return asientoX - radio < placaX + mediaPlaca + 1 && asientoX + radio > placaX - mediaPlaca - 1
+    }
 
     /// Distancia en pantalla del centro del primer asiento al centro de la letra: más que el anillo de selección.
     static func distanciaPx(pasoPx: Double) -> Double {
@@ -230,9 +240,13 @@ enum LetrasFila {
         if nx < margen {
             // La fila sigue a la vista si alguno de sus extremos queda a la derecha del margen.
             if max(asientoX, fin) < margen + 6 { return nil }
+            // MAPA-R6: con el primer asiento a la vista, pegado al borde, la placa lo tapaba (en el Balcón «A» cubría el
+            // asiento 1): sin lugar junto a él ese renglón no lleva letra a este zoom (el asiento dice su fila al tocarlo).
+            if placaTapaAlAsiento(placaX: margen, asientoX: asientoX, pasoPx: pasoPx) { return nil }
             return PuestoLetraFila(x: margen, y: ny, fija: true)
         }
         if min(asientoX, fin) > marcoAncho - margen - 6 { return nil }
+        if placaTapaAlAsiento(placaX: marcoAncho - margen, asientoX: asientoX, pasoPx: pasoPx) { return nil }
         return PuestoLetraFila(x: marcoAncho - margen, y: ny, fija: true)
     }
 }

@@ -353,8 +353,9 @@ final class MapaR7LetrasFilaTests: XCTestCase {
     }
 
     func testAlAcercarLaLetraSeQuedaFijaAlMargenIzquierdo() throws {
+        // El primer asiento ya salió del marco por la izquierda: la placa va sobre los asientos que pasan por debajo.
         let p = try XCTUnwrap(LetrasFila.puesto(
-            asientoX: 20, asientoY: 200, ux: -1, uy: 0, finX: 600, pasoPx: 33, marcoAncho: 400, marcoAlto: 600
+            asientoX: -30, asientoY: 200, ux: -1, uy: 0, finX: 600, pasoPx: 33, marcoAncho: 400, marcoAlto: 600
         ))
         XCTAssertTrue(p.fija)
         XCTAssertEqual(p.x, LetrasFila.margen, accuracy: 0.0001)
@@ -363,10 +364,25 @@ final class MapaR7LetrasFilaTests: XCTestCase {
 
     func testLaLetraFijaTambienFuncionaPorLaDerecha() throws {
         let p = try XCTUnwrap(LetrasFila.puesto(
-            asientoX: 390, asientoY: 100, ux: 1, uy: 0, finX: -200, pasoPx: 33, marcoAncho: 400, marcoAlto: 600
+            asientoX: 430, asientoY: 100, ux: 1, uy: 0, finX: -200, pasoPx: 33, marcoAncho: 400, marcoAlto: 600
         ))
         XCTAssertTrue(p.fija)
         XCTAssertEqual(p.x, 400 - LetrasFila.margen, accuracy: 0.0001)
+    }
+
+    /// MAPA-R6: la placa de la letra fija no tapa un primer asiento que está a la vista (el Balcón, con «A» sobre el asiento 1).
+    func testLaPlacaFijaNoTapaUnPrimerAsientoQueSeVe() {
+        // Por la izquierda: el primer asiento a 20 pt del borde, justo donde cae la placa (de 2 a 22 pt).
+        XCTAssertNil(LetrasFila.puesto(
+            asientoX: 20, asientoY: 200, ux: -1, uy: 0, finX: 600, pasoPx: 33, marcoAncho: 400, marcoAlto: 600
+        ))
+        // Por la derecha.
+        XCTAssertNil(LetrasFila.puesto(
+            asientoX: 380, asientoY: 100, ux: 1, uy: 0, finX: -200, pasoPx: 33, marcoAncho: 400, marcoAlto: 600
+        ))
+        XCTAssertTrue(LetrasFila.placaTapaAlAsiento(placaX: 12, asientoX: 20, pasoPx: 33))
+        XCTAssertFalse(LetrasFila.placaTapaAlAsiento(placaX: 12, asientoX: -30, pasoPx: 33))
+        XCTAssertFalse(LetrasFila.placaTapaAlAsiento(placaX: 12, asientoX: 60, pasoPx: 33))
     }
 
     func testSiLaFilaYaNoSeVeLaLetraDesaparece() {
