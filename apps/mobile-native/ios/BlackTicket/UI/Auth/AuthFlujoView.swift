@@ -82,7 +82,7 @@ struct ZonaMensaje: View {
             if let error {
                 BannerAviso(texto: error, tipo: .error, tamano: 14)
             } else if let aviso {
-                BannerAviso(texto: aviso, tipo: .exito, tamano: 14)
+                BannerAviso(texto: aviso, tipo: AvisoDeEntradaRonda8.esDeSesionVencida(aviso) ? .aviso : .exito, tamano: 14)
             } else {
                 Text(intro).font(Tipo.cuerpo).foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)

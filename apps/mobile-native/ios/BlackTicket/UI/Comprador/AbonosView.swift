@@ -125,6 +125,17 @@ struct AbonosView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(piel.borde, lineWidth: 1)
         )
+        .frame(maxWidth: anchoMaximoDelSelector, alignment: .leading)
+    }
+
+    /// En «Mis abonos» con un solo abono en un panel ancho (iPad acostado) la tarjeta mide 720 pt a la izquierda: el selector
+    /// mide lo mismo (COMP-R8-02). En cualquier otro caso, `nil` = el ancho de siempre.
+    private var anchoMaximoDelSelector: CGFloat? {
+        AbonosRonda8.anchoMaximoDelSelector(
+            enMisAbonos: modelo.pestana == .misAbonos,
+            abonos: modelo.misAbonos?.count ?? 0,
+            dosColumnas: disposicion == .dosPaneles
+        )
     }
 
     private func opcionDelSelector(_ opcion: AbonosPestana, enFila: Bool) -> some View {

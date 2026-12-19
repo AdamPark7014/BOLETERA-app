@@ -430,6 +430,9 @@ struct BuscarView: View {
             }
             EsqueletoLista(filas: 4, alto: 124)
         }
+        // Contenedor con identificador: así el capturador ve el «Cargando» de Buscar sin tocar `EsqueletoLista` (Comun).
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(CargandoRonda8.buscar)
     }
 
     private var panelDeSugerencias: some View {

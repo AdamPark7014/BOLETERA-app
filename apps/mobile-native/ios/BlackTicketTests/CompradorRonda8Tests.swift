@@ -298,6 +298,22 @@ final class CompradorR8AbonosTests: XCTestCase {
         XCTAssertNil(AbonosRonda8.anchoMaximoDeLista(abonos: 2, dosColumnas: true))
         XCTAssertNil(AbonosRonda8.anchoMaximoDeLista(abonos: 1, dosColumnas: false))
     }
+
+    // COMP-R8-02: el selector «A la venta / Mis abonos» mide lo mismo que la tarjeta única, no 1,000 pt sobre una de 720.
+    func testElSelectorTieneElMismoTopeQueLaTarjetaUnicaSoloEnMisAbonos() {
+        XCTAssertEqual(
+            AbonosRonda8.anchoMaximoDelSelector(enMisAbonos: true, abonos: 1, dosColumnas: true),
+            AbonosRonda8.anchoMaximoDeLista(abonos: 1, dosColumnas: true)
+        )
+        XCTAssertEqual(AbonosRonda8.anchoMaximoDelSelector(enMisAbonos: true, abonos: 1, dosColumnas: true), Adaptable.anchoPanel)
+    }
+
+    func testElSelectorNoTieneTopeEnLosDemasCasos() {
+        XCTAssertNil(AbonosRonda8.anchoMaximoDelSelector(enMisAbonos: false, abonos: 1, dosColumnas: true), "«A la venta»")
+        XCTAssertNil(AbonosRonda8.anchoMaximoDelSelector(enMisAbonos: true, abonos: 0, dosColumnas: true), "cargando o vacío")
+        XCTAssertNil(AbonosRonda8.anchoMaximoDelSelector(enMisAbonos: true, abonos: 2, dosColumnas: true), "dos columnas")
+        XCTAssertNil(AbonosRonda8.anchoMaximoDelSelector(enMisAbonos: true, abonos: 1, dosColumnas: false), "teléfono")
+    }
 }
 
 // MARK: Pago confirmado en iPad
@@ -352,6 +368,38 @@ final class CompradorR8BoletoTests: XCTestCase {
         XCTAssertEqual(BoletoRonda8.espacioInferiorDePuntos(paginas: 0), 0)
         XCTAssertGreaterThan(BoletoRonda8.espacioInferiorDePuntos(paginas: 2), 26)
         XCTAssertEqual(BoletoRonda8.espacioInferiorDePuntos(paginas: 5), BoletoRonda8.espacioPuntos)
+    }
+}
+
+// MARK: Tanda 7c: encabezado de Boletos, aviso de sesión vencida e identificadores de «Cargando»
+
+final class CompradorR8Tanda7cTests: XCTestCase {
+
+    // COMP-R8-04: sin boletos (vacío o error sin copia local) no se escribe «el QR funciona sin señal».
+    func testElSubtituloDeBoletosSoloPrometeElQrSinSenalConBoletos() {
+        let con: String? = EncabezadoBoletosRonda8.subtitulo(sinBoletos: false)
+        XCTAssertEqual(con, EncabezadoBoletosRonda8.subtituloConBoletos)
+        XCTAssertTrue(con?.contains("el QR funciona sin señal") == true)
+        XCTAssertNil(EncabezadoBoletosRonda8.subtitulo(sinBoletos: true))
+    }
+
+    // COMP-R8-05: «Tu sesión venció» es un aviso (ámbar); el resto de los avisos de Entrar no cambia.
+    func testElAvisoDeSesionVencidaSeReconoceYLosDemasNo() {
+        XCTAssertTrue(AvisoDeEntradaRonda8.esDeSesionVencida("Tu sesión venció. Vuelve a entrar."))
+        XCTAssertTrue(AvisoDeEntradaRonda8.esDeSesionVencida("TU SESIÓN VENCIÓ"))
+        XCTAssertFalse(AvisoDeEntradaRonda8.esDeSesionVencida("Tu cuenta se eliminó."))
+        XCTAssertFalse(AvisoDeEntradaRonda8.esDeSesionVencida("Tu cuenta ahora entra con Google."))
+        XCTAssertFalse(AvisoDeEntradaRonda8.esDeSesionVencida(""))
+    }
+
+    // Estados «cargando» del comprador: el capturador busca el fragmento `estado-cargando` en el identificador.
+    func testLosIdentificadoresDeCargandoLlevanElFragmentoDelCapturadorYNoSeRepiten() {
+        XCTAssertEqual(CargandoRonda8.fragmento, "estado-cargando")
+        for id in CargandoRonda8.todos {
+            XCTAssertTrue(id.contains(CargandoRonda8.fragmento), id)
+        }
+        XCTAssertEqual(Set(CargandoRonda8.todos).count, CargandoRonda8.todos.count)
+        XCTAssertEqual(CargandoRonda8.todos.count, 3)
     }
 }
 

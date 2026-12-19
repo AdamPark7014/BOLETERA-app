@@ -89,11 +89,26 @@ struct BoletosView: View {
                     botonReventa
                 }
             }
-            Text("Próximos primero · el QR funciona sin señal")
-                .font(Tipo.secundario)
-                .foregroundStyle(piel.tintaSuave)
+            if let subtitulo = EncabezadoBoletosRonda8.subtitulo(sinBoletos: sinBoletosGuardados) {
+                Text(subtitulo)
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Sin boletos que enseñar: pantalla vacía, o error sin copia local (con copia local la pantalla es `.listo`). Mientras
+    /// carga todavía no se sabe, y el subtítulo se queda para que el encabezado no salte (COMP-R8-04).
+    private var sinBoletosGuardados: Bool {
+        switch modelo.estado {
+        case .inicial, .cargando:
+            return false
+        case .fallo:
+            return true
+        case .listo(let carteras):
+            return carteras.isEmpty
+        }
     }
 
     private var botonReventa: some View {
@@ -311,6 +326,9 @@ struct BoletosTarjetaEvento: View {
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(ColorModulo.oro)
         }
+        // En una rejilla de 2 o 3 columnas las tarjetas de una fila miden lo mismo aunque un título baje de renglón
+        // (COMP-R8-03). En una sola columna nadie propone alto y la tarjeta mide lo que su contenido.
+        .frame(maxHeight: .infinity, alignment: .center)
         .tarjeta(piel)
         .opacity(pasado ? 0.78 : 1)
         .contentShape(Rectangle())

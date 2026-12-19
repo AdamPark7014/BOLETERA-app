@@ -197,6 +197,52 @@ enum AbonosRonda8 {
     static func anchoMaximoDeLista(abonos: Int, dosColumnas: Bool) -> CGFloat? {
         (dosColumnas && abonos < 2) ? Adaptable.anchoPanel : nil
     }
+
+    /// Tope de ancho del selector «A la venta / Mis abonos» (COMP-R8-02): el mismo que la tarjeta, para que no quede un
+    /// selector de 1,000 pt sobre una tarjeta de 720 pt pegada a la izquierda. Solo aplica en «Mis abonos», con al menos un
+    /// abono ya cargado (sin abonos, o mientras carga, la pantalla usa el ancho completo) y con el mismo caso que la lista.
+    static func anchoMaximoDelSelector(enMisAbonos: Bool, abonos: Int, dosColumnas: Bool) -> CGFloat? {
+        guard enMisAbonos, abonos >= 1 else { return nil }
+        return anchoMaximoDeLista(abonos: abonos, dosColumnas: dosColumnas)
+    }
+}
+
+// MARK: Boletos: el encabezado no promete lo que no hay (COMP-R8-04)
+
+enum EncabezadoBoletosRonda8 {
+
+    /// Subtítulo de «Boletos» cuando hay boletos guardados.
+    static let subtituloConBoletos = "Próximos primero · el QR funciona sin señal"
+
+    /// El subtítulo que se escribe bajo «BOLETOS». Sin boletos (pantalla vacía, o error sin copia local) la frase «el QR funciona
+    /// sin señal» no se escribe: sobre «Sin señal» prometía algo que esa persona no tiene. `nil` = no se escribe nada.
+    static func subtitulo(sinBoletos: Bool) -> String? {
+        sinBoletos ? nil : subtituloConBoletos
+    }
+}
+
+// MARK: Entrar: el aviso de sesión vencida no es una buena noticia (COMP-R8-05)
+
+enum AvisoDeEntradaRonda8 {
+
+    /// `SessionStore.sesionVencida` deja «Tu sesión venció. Vuelve a entrar.»: un aviso (ámbar), no un éxito (verde). Los demás
+    /// avisos de la pantalla de Entrar siguen igual.
+    static func esDeSesionVencida(_ texto: String) -> Bool {
+        texto.localizedCaseInsensitiveContains("sesión venció")
+    }
+}
+
+// MARK: Esqueletos de carga: identificadores para las capturas y las pruebas de pantalla (COMP-R8 estados)
+
+enum CargandoRonda8 {
+
+    /// Fragmento que busca el capturador (`CapturasUITests+Estados`): cualquier identificador que lo contenga es un «Cargando».
+    static let fragmento = "estado-cargando"
+    static let inicio = "estado-cargando-inicio"
+    static let boletos = "estado-cargando-boletos"
+    static let buscar = "estado-cargando-buscar"
+
+    static var todos: [String] { [inicio, boletos, buscar] }
 }
 
 // MARK: Pago de prueba (solo compilaciones DEBUG contra una API en modo demo)

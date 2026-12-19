@@ -108,6 +108,7 @@ struct CompradorEsqueletoInicio: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Cargando la cartelera")
+        .accessibilityIdentifier(CargandoRonda8.inicio)
     }
 }
 
@@ -132,6 +133,7 @@ struct CompradorEsqueletoBoletos: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Cargando tus boletos")
+        .accessibilityIdentifier(CargandoRonda8.boletos)
     }
 }
 
