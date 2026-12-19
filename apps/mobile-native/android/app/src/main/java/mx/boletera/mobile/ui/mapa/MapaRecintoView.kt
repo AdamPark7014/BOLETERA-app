@@ -253,6 +253,8 @@ fun MapaSeccion(
         ui.fase == FaseMapa.CARGANDO -> EsqueletoMapa(modifier.then(lienzo))
         ui.fase == FaseMapa.SIN_MAPA || ui.mapa == null || zonas == null || zonas.zonas.isEmpty() -> SinMapaAviso(modifier)
         else -> Column(modifier) {
+            // «Acerca el mapa…» solo mientras no se ven los asientos: con el mapa ya acercado el aviso estorba (paridad con iOS r7).
+            var asientosALaVista by remember(ui.mapa) { mutableStateOf(false) }
             MapaLienzo(
                 ui = ui,
                 mapa = ui.mapa,
@@ -266,11 +268,12 @@ fun MapaSeccion(
                 onNecesitaAsientos = onNecesitaAsientos,
                 onReintentarAsientos = onReintentarAsientos,
                 alto = alto,
+                onAsientosALaVista = { asientosALaVista = it },
             )
             LeyendaMapa(
                 zonas.tramos, zonas.hayAgotadas, ui.mapa.tieneAsientos,
                 nombresPorTramo = nombresDeTramos(zonas),
-                mostrarPista = asientosElegidos.isEmpty(),
+                mostrarPista = asientosElegidos.isEmpty() && !asientosALaVista,
             )
         }
     }
@@ -291,6 +294,8 @@ private fun ColumnScope.MapaLienzo(
     onReintentarAsientos: () -> Unit,
     /** Alto fijo del lienzo (una columna); null = llena lo que le den (dos paneles). */
     alto: Dp?,
+    /** Avisa cuando el mapa se acerca lo bastante para ver los asientos (o se aleja de nuevo). */
+    onAsientosALaVista: (Boolean) -> Unit = {},
 ) {
     val densidad = LocalDensity.current
     val d = densidad.density
@@ -338,6 +343,7 @@ private fun ColumnScope.MapaLienzo(
     }
 
     val cercaDeAsientos by remember(control) { derivedStateOf { control.pasoPx() >= ReglasCamara.ASIENTO_VISIBLE_DP * d } }
+    LaunchedEffect(cercaDeAsientos) { onAsientosALaVista(cercaDeAsientos) }
 
     fun tocarAsiento(zona: ZonaMapa, i: Int) {
         val a = zona.seccion.asientos ?: return
@@ -612,12 +618,17 @@ internal fun textoDeHoja(zona: ZonaMapa, estado: EstadoPastilla, ui: MapaUi, ele
         val est = textoDeEstadoAsiento(ui.asientos[id].takeIf { ui.faseAsientos == FaseAsientos.LISTA }, elegido)
         // Con varios asientos elegidos en esta zona la tarjeta los nombra a todos como lista («Fila K · 8, 9, 10»), no solo
         // el último tocado (MAPA-A4-05).
-        val deEstaZona = elegidos.filter { it.ofertaId == zona.oferta?.id }
-        if (elegido && deEstaZona.size >= 2) {
+        if (elegido && elegidos.size >= 2) {
+            // UNA tarjeta con todo lo elegido, aunque sea de varias zonas (paridad con iOS r7); con varias zonas dice cuántas.
+            val zonasElegidas = elegidos.map { it.ofertaId }.distinct().size
             return TextoHoja(
-                titulo = listaDeAsientos(deEstaZona),
-                linea2 = listOfNotNull(nombreDeNegocio(zona), zona.oferta?.let { mx.boletera.mobile.ui.comprador.precio(it.allInPrice) + " c/u" }).joinToString(" · "),
-                linea3 = estado.mensaje ?: "${deEstaZona.size} asientos elegidos",
+                titulo = listaDeAsientos(elegidos),
+                linea2 = if (zonasElegidas == 1) {
+                    listOfNotNull(nombreDeNegocio(zona), zona.oferta?.let { mx.boletera.mobile.ui.comprador.precio(it.allInPrice) + " c/u" }).joinToString(" · ")
+                } else {
+                    "$zonasElegidas zonas"
+                },
+                linea3 = estado.mensaje ?: "${elegidos.size} asientos elegidos",
             )
         }
         return TextoHoja(
