@@ -67,8 +67,8 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
         venta.cortesia -> AccionDeCobro("Registrar cortesía", true) { vm.confirmarCobro("") }
         !confirmado -> AccionDeCobro(textoEspera, false) {}
         venta.metodo == MetodoPago.EFECTIVO -> AccionDeCobro("Confirmar cobro ${dinero(total)}", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
-        venta.metodo == MetodoPago.MIXTO -> AccionDeCobro("Aprobada: registrar venta mixta", faltaMixto == null) { vm.confirmarCobro("") }
-        else -> AccionDeCobro("Aprobada: registrar venta", true) { vm.confirmarCobro("") }
+        venta.metodo == MetodoPago.MIXTO -> AccionDeCobro("Aprobada: registrar venta mixta", faltaMixto == null) { vm.confirmarCobro("", total) }
+        else -> AccionDeCobro("Aprobada: registrar venta", true) { vm.confirmarCobro("", total) }
     }
     val enCurso = vm.cobrando
 

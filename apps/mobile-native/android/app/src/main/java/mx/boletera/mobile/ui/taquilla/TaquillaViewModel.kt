@@ -3,6 +3,7 @@ package mx.boletera.mobile.ui.taquilla
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -150,6 +151,11 @@ class TaquillaViewModel(
     private var familiaCotizada: String? = null
     /** Clave de la venta cuyo total ya confirmó el servidor al abrir la hoja de cobro. */
     private var claveVerificada: String? = null
+    /** Cuándo (ms) confirmó el servidor la cifra de la venta: vale [VIGENCIA_DEL_TOTAL_MS]. */
+    private var momentoVerificadoMs: Long = 0L
+    /** Reloj de la hoja de cobro: avanza cada segundo para que una confirmación vencida deje de enseñarse. */
+    private var relojMs by mutableLongStateOf(System.currentTimeMillis())
+    private var mantenerJob: Job? = null
     private var verificarJob: Job? = null
     var errorCobro by mutableStateOf<String?>(null)
         private set
@@ -586,8 +592,32 @@ class TaquillaViewModel(
         // Cada vez que se abre la hoja se pide una cotización fresca: la de hace minutos ya no vale para la terminal.
         claveVerificada = null
         hojaCobro = true
-        // Tarjeta y mixto: la cifra que se teclea en la terminal del banco se confirma con el servidor antes de enseñarla.
-        if (exigeTotalConfirmado(metodo, cortesia != null)) verificarTotal()
+        // Tarjeta y mixto: la cifra que se teclea en la terminal del banco se confirma con el servidor antes de enseñarla
+        // y, con la hoja abierta, se vuelve a confirmar sola cada 45 s (una confirmación vieja no vale).
+        mantenerTotalConfirmado()
+    }
+
+    /**
+     * Mientras la hoja de cobro está abierta: confirma la cifra al abrir y la renueva a los 45 s (vale 120 s). Si una
+     * confirmación falla espera 4 s para reintentar. Revisa cada segundo, así un cambio de forma de pago se confirma enseguida.
+     */
+    private fun mantenerTotalConfirmado() {
+        mantenerJob?.cancel()
+        mantenerJob = viewModelScope.launch {
+            var proximoMs = 0L
+            while (hojaCobro) {
+                val ahora = System.currentTimeMillis()
+                relojMs = ahora
+                if (exigeTotalConfirmado(metodo, cortesia != null) && ahora >= proximoMs && !verificando && !cobrando) {
+                    val sinConfirmar = claveVerificada == null || claveVerificada != claveActual()
+                    if (sinConfirmar || tocaRenovarTotal(momentoVerificadoMs, ahora)) {
+                        verificarTotal(renovar = !sinConfirmar)
+                        proximoMs = ahora + REINTENTO_TRAS_FALLA_MS
+                    }
+                }
+                delay(1000)
+            }
+        }
     }
 
     fun cerrarCobro() {
@@ -597,6 +627,10 @@ class TaquillaViewModel(
         errorVerificacion = null
         avisoDeTotal = null
         verificarJob?.cancel()
+        mantenerJob?.cancel()
+        // Cancelar el cobro descarta la confirmación: la próxima hoja pide una cotización fresca.
+        claveVerificada = null
+        momentoVerificadoMs = 0L
         verificando = false
     }
 
@@ -612,7 +646,7 @@ class TaquillaViewModel(
             if (cotizacion !is Cotizacion.Lista || verificando) return false
             if (cortesia != null) return true
             return if (exigeTotalConfirmado(metodo, false)) {
-                claveVerificada != null && claveVerificada == claveActual()
+                claveVerificada != null && claveVerificada == claveActual() && confirmacionVigente(momentoVerificadoMs, relojMs)
             } else {
                 familiaCotizada == formaDeCotizacion(metodo)
             }
@@ -623,17 +657,19 @@ class TaquillaViewModel(
      * se enseñaba, la hoja se actualiza y el aviso dice la cifra que hay que cobrar. Sin señal o con error del servidor
      * queda `errorVerificacion` y el cobro no se puede registrar hasta confirmar (nada de cobrar «a ciegas»).
      */
-    fun verificarTotal() {
+    fun verificarTotal(renovar: Boolean = false) {
         val venta = ventaActual() ?: return
         val f = funcionId ?: return
         val z = zonaId ?: return
         val clave = claveDeCotizacion(venta)
         if (verificando || cobrando) return
-        if (claveVerificada == clave && cotizacion is Cotizacion.Lista) return
+        // «Reintentar» a mano: si la confirmación sigue vigente no hace falta otra; una renovación sí la pide.
+        if (!renovar && claveVerificada == clave && cotizacion is Cotizacion.Lista && confirmacionVigente(momentoVerificadoMs, System.currentTimeMillis())) return
         val anterior = totalVenta()
         val enTarjeta = venta.metodo == MetodoPago.TARJETA
-        verificando = true
-        errorVerificacion = null
+        // Una renovación no tapa la cifra (sigue vigente 120 s): solo se pone «Confirmando…» si aún no había confirmación.
+        verificando = !renovar
+        if (!renovar) errorVerificacion = null
         verificarJob = viewModelScope.launch {
             try {
                 val q = api.cotizar(f, z, venta.cantidad, venta.tipos, venta.codigoPromo, venta.metodo)
@@ -644,6 +680,9 @@ class TaquillaViewModel(
                 cotizacion = nueva
                 familiaCotizada = formaDeCotizacion(venta.metodo)
                 claveVerificada = clave
+                momentoVerificadoMs = System.currentTimeMillis()
+                relojMs = momentoVerificadoMs
+                errorVerificacion = null
                 if (anterior != null && Math.abs(anterior - nueva.total) > 0.009) {
                     val efectivo = if (venta.metodo == MetodoPago.MIXTO) efectivoDeMixto(nueva.total, efectivoMixtoTexto) else 0.0
                     val enTerminal = if (enTarjeta) nueva.total else redondear2(maxOf(0.0, nueva.total - efectivo))
@@ -656,8 +695,11 @@ class TaquillaViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                // Una renovación que falla no borra la cifra: sigue vigente hasta que se cumplan sus 120 s.
                 val err = avisoDe(e, TotalConfirmado.NO_SE_PUDO)
-                errorVerificacion = if (err.sinSenal) "Sin señal. ${TotalConfirmado.NO_SE_PUDO}" else err.mensaje.ifBlank { TotalConfirmado.NO_SE_PUDO }
+                if (!renovar || !confirmacionVigente(momentoVerificadoMs, System.currentTimeMillis())) {
+                    errorVerificacion = if (err.sinSenal) "Sin señal. ${TotalConfirmado.NO_SE_PUDO}" else err.mensaje.ifBlank { TotalConfirmado.NO_SE_PUDO }
+                }
             } finally {
                 verificando = false
             }
@@ -669,12 +711,18 @@ class TaquillaViewModel(
      * Un doble toque o un reintento por mala señal reutiliza el mismo `clientSaleId`: el servidor
      * devuelve la misma orden y nunca cobra dos veces.
      */
-    fun confirmarCobro(recibidoTexto: String) {
+    fun confirmarCobro(recibidoTexto: String, totalVisto: Double? = null) {
         if (cobrando) return
         val venta = ventaActual() ?: return
         val total = totalVenta() ?: return
         val t = terminal ?: return
         val s = turno ?: return
+        // La cifra que la persona tenía en pantalla al tocar: si una renovación la cambió justo antes del envío, no se
+        // registra nada (con tarjeta ya se tecleó en la terminal del banco y eso no se deshace).
+        if (totalVisto != null && exigeTotalConfirmado(venta.metodo, venta.cortesia) && Math.abs(totalVisto - total) > 0.009) {
+            errorCobro = TotalConfirmado.cambioMientrasConfirmaba(totalVisto, total)
+            return
+        }
         // Con tarjeta o mixto no se registra una cifra que el servidor no haya confirmado para ESTA venta.
         if (!totalConfirmado) {
             errorCobro = if (verificando) TotalConfirmado.ESPERA else TotalConfirmado.FALTA_CONFIRMAR

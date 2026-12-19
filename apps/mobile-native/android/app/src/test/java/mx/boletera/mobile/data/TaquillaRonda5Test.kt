@@ -159,3 +159,34 @@ class TaquillaRonda5Test {
         assertNull(cortesia.cambio)
     }
 }
+
+/** Paridad con iOS (daeb899, 366d8ab): la confirmación del total vale 120 s y se renueva a los 45 s. */
+class TotalVigenteTest {
+    @Test fun sinConfirmarNoVale() {
+        assertFalse(confirmacionVigente(0L, 5_000L))
+        assertTrue(tocaRenovarTotal(0L, 5_000L))
+    }
+
+    @Test fun valeHastaLosCientoVeinteSegundos() {
+        assertTrue(confirmacionVigente(1_000L, 1_000L + 119_999L))
+        assertFalse(confirmacionVigente(1_000L, 1_000L + 120_000L))
+    }
+
+    @Test fun seRenuevaALosCuarentaYCincoSegundos() {
+        assertFalse(tocaRenovarTotal(10_000L, 10_000L + 44_999L))
+        assertTrue(tocaRenovarTotal(10_000L, 10_000L + 45_000L))
+        // Vencida: se renueva aunque no hayan pasado los 45 s desde el último intento.
+        assertTrue(tocaRenovarTotal(10_000L, 10_000L + 130_000L))
+    }
+
+    @Test fun unRelojQueVaParaAtrasNoDejaLaCifraConfirmada() {
+        assertFalse(confirmacionVigente(50_000L, 40_000L))
+    }
+
+    @Test fun elAvisoDeCambioDiceNadaSeRegistro() {
+        val t = TotalConfirmado.cambioMientrasConfirmaba(1004.40, 1100.0)
+        assertTrue(t, t.contains("No se registró nada"))
+        assertTrue(t, t.contains("\$1,100.00"))
+        assertTrue(t, t.contains("\$1,004.40"))
+    }
+}
