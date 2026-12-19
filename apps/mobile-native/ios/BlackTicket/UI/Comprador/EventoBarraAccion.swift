@@ -73,7 +73,8 @@ struct EventoBarraAccion: View {
             escalaLetra: Double(Adaptable.escalaDeLetra(tamano)), letraGrande: Adaptable.esLetraGrande(tamano)
         )
         let apilar: Bool = forma.esApilada
-        disposicion(apilar: apilar) {
+        let capa: AnyLayout = disposicion(apilar: apilar)
+        capa {
             Button {
                 verDesglose = true
             } label: {
