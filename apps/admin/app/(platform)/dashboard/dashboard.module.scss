@@ -627,3 +627,9 @@
   border-color: rgba(229, 72, 77, 0.45);
   border-radius: 14px;
 }
+
+/* Radios en escala (capataz 19-12): avisos como tarjeta (14) y barras como detalle (6). */
+.alertWarn,
+.alertCritical {
+  border-radius: 14px;
+}

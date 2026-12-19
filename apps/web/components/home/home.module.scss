@@ -731,3 +731,48 @@
   @include bt.headline(56px);
   line-height: 0.92;
 }
+
+/* Membresía (capataz 19-12): la foto va a un lado (arriba en el teléfono) y el texto sobre fondo liso,
+   no sobre la foto oscurecida; la foto ya no se estira a 1330×280 (se veía borrosa). */
+.member {
+  background: #0c0c0e;
+  border: 1px solid var(--line);
+}
+
+.memberArt {
+  left: 52% !important;
+}
+
+.memberShade {
+  left: 52%;
+  background: linear-gradient(90deg, #0c0c0e 0%, rgba(12, 12, 14, 0) 40%);
+}
+
+.memberCopy {
+  max-width: 52%;
+}
+
+@include bt.phone {
+  .member {
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: 180px;
+  }
+
+  .memberArt {
+    left: 0 !important;
+    bottom: auto !important;
+    height: 180px !important;
+  }
+
+  .memberShade {
+    left: 0;
+    bottom: auto;
+    height: 180px;
+    background: linear-gradient(180deg, rgba(12, 12, 14, 0) 55%, #0c0c0e 100%);
+  }
+
+  .memberCopy {
+    max-width: none;
+  }
+}

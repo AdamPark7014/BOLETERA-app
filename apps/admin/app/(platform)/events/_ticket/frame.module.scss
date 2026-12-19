@@ -3481,3 +3481,22 @@ button.kpi:focus-visible {
 .bellBadgeDanger {
   font-size: 12px;
 }
+
+/* Escala de radios del panel (capataz 19-12): 6 detalle · 10 control · 14 tarjeta · pastilla. */
+.root.root .brand,
+.root.root .navLink,
+.root.root .navCurrent,
+.root.root .subLink,
+.root.root .subCurrent {
+  border-radius: 10px;
+}
+
+.root.root .bellBadge,
+.root.root .bellBadgeDanger {
+  border-radius: 999px;
+}
+
+.bar,
+.barFill {
+  border-radius: 6px;
+}

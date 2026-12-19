@@ -397,3 +397,16 @@
 .segment.segment {
   gap: 0;
 }
+
+/* Radios en escala: el control segmentado 10, cada opción 6. */
+.segment.segment {
+  border-radius: 10px;
+}
+
+.segment.segment button {
+  border-radius: 6px;
+}
+
+.segment.segment .segmentOn {
+  border-radius: 6px;
+}
