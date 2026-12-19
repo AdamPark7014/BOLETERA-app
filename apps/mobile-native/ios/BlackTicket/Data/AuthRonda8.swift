@@ -40,6 +40,33 @@ enum AuthRonda8 {
         min(max(escalado, ladoIconoErrorBase), ladoIconoErrorMaximo)
     }
 
+    // MARK: AUTH-R7 · el ojo de la contraseña acota su tamaño y no toca el texto
+
+    /// Lado base del ícono del ojo, en pt, con la letra normal.
+    static let ladoIconoOjoBase: CGFloat = 20
+    /// Lado máximo del ícono del ojo: con letra de accesibilidad el glifo crece con el texto pero nunca pasa de aquí. Antes no
+    /// llevaba tamaño propio y con la letra máxima el ojo medía más de 100 pt y se comía el campo.
+    static let ladoIconoOjoMaximo: CGFloat = 28
+
+    /// `escalado` es el lado base ya escalado con Dynamic Type (`ScaledMetric`). Nunca baja de 20 ni pasa de 28.
+    static func ladoIconoOjo(escalado: CGFloat) -> CGFloat {
+        min(max(escalado, ladoIconoOjoBase), ladoIconoOjoMaximo)
+    }
+
+    /// Zona táctil del ojo (alto y ancho): la de siempre, 48 pt, por encima de los 44 pt mínimos. No crece con la letra.
+    static var zonaToqueOjo: CGFloat { Alto.toque }
+
+    /// Aire mínimo entre el texto (o su marcador) y el ojo: 12 pt.
+    static let separacionConOjo: CGFloat = 12
+
+    /// Separación entre las piezas del renglón del campo: con ojo (campo seguro), al menos 12 pt; sin él, la de siempre.
+    static func separacionDelCampo(segura: Bool) -> CGFloat {
+        segura ? max(Esp.s, separacionConOjo) : Esp.s
+    }
+
+    /// Si el texto o el marcador no caben junto al ojo, se encogen hasta este factor (no pasan a ocupar el lugar del ojo).
+    static let escalaMinimaCampo: CGFloat = 0.7
+
     // MARK: AUTH-R5-01 / AUTH-R6-03 · el campo enfocado a la vista, con aire arriba
 
     /// ¿El campo enfocado se pega ARRIBA del área visible? Sí en un teléfono acostado (el teclado deja unos 120 pt) y con letra

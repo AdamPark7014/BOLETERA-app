@@ -115,6 +115,8 @@ struct CampoAcceso: View {
     @Environment(\.centrarCampo) private var centrar
     @Environment(\.formaAuth) private var forma
     @Environment(\.dynamicTypeSize) private var tamanoLetra
+    /// Lado del glifo del ojo, escalado con la letra (el tope lo pone `AuthRonda8.ladoIconoOjo`).
+    @ScaledMetric(relativeTo: .body) private var ladoOjoBase: CGFloat = AuthRonda8.ladoIconoOjoBase
 
     let id: AuthCampo
     let identificador: String
@@ -168,17 +170,24 @@ struct CampoAcceso: View {
             Text(titulo)
                 .font(Tipo.secundarioSemi)
                 .foregroundStyle(piel.tintaSuave)
-            HStack(spacing: Esp.s) {
+            // AUTH-R7: con el ojo, el texto (o su marcador) queda al menos a 12 pt del botón; el glifo del ojo lleva tamaño propio
+            // con tope (antes, con la letra máxima, medía más de 100 pt y el marcador tocaba el botón) y la zona táctil sigue en 48 pt.
+            HStack(spacing: AuthRonda8.separacionDelCampo(segura: segura)) {
                 if let prefijo {
                     Text(prefijo).font(Tipo.cuerpoSemi).foregroundStyle(piel.tinta)
                 }
                 entrada
+                    .minimumScaleFactor(AuthRonda8.escalaMinimaCampo)
                 if segura {
                     Button { visible.toggle() } label: {
                         Image(systemName: visible ? "eye.slash.fill" : "eye.fill")
+                            .font(.system(size: AuthRonda8.ladoIconoOjo(escalado: ladoOjoBase), weight: .regular))
                             .foregroundStyle(piel.tintaSuave)
-                            .frame(width: Alto.toque, height: Alto.toque)
+                            .frame(width: AuthRonda8.zonaToqueOjo, height: AuthRonda8.zonaToqueOjo)
+                            .contentShape(Rectangle())
                     }
+                    .fixedSize()
+                    .layoutPriority(1)
                     .accessibilityLabel(visible ? "Ocultar contraseña" : "Mostrar contraseña")
                     .accessibilityIdentifier(identificador + "-mostrar")
                 }

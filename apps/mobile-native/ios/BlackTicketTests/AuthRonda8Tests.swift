@@ -180,3 +180,45 @@ final class AuthR8OlvideTests: XCTestCase {
         XCTAssertFalse(AuthRonda8.olvidePideCorreo(correoValido: true))
     }
 }
+
+// MARK: AUTH-R7 · el ojo de la contraseña acota su tamaño y no toca el texto
+
+final class AuthR8OjoClaveTests: XCTestCase {
+
+    func testElGlifoDelOjoCreceConLaLetraPeroNuncaPasaDe28Pt() {
+        XCTAssertEqual(AuthRonda8.ladoIconoOjo(escalado: 20), 20, accuracy: 0.001)
+        XCTAssertEqual(AuthRonda8.ladoIconoOjo(escalado: 24), 24, accuracy: 0.001)
+        // Letra máxima de accesibilidad: el glifo escalado sería enorme; se acota.
+        XCTAssertEqual(AuthRonda8.ladoIconoOjo(escalado: 53), 28, accuracy: 0.001)
+        XCTAssertEqual(AuthRonda8.ladoIconoOjo(escalado: 110), 28, accuracy: 0.001)
+    }
+
+    func testElGlifoDelOjoNuncaBajaDeSuLadoBase() {
+        XCTAssertEqual(AuthRonda8.ladoIconoOjo(escalado: 8), 20, accuracy: 0.001)
+        XCTAssertEqual(AuthRonda8.ladoIconoOjo(escalado: 0), 20, accuracy: 0.001)
+    }
+
+    func testElGlifoCabeEnLaZonaTactilConAireAlrededor() {
+        // El glifo más ancho (eye.slash.fill) mide cerca de 1.3 veces su lado: debe caber en la zona táctil.
+        let ancho: CGFloat = AuthRonda8.ladoIconoOjoMaximo * 1.3
+        XCTAssertLessThan(ancho, AuthRonda8.zonaToqueOjo)
+    }
+
+    func testLaZonaTactilDelOjoSigueSiendoDeAlMenos44Pt() {
+        XCTAssertGreaterThanOrEqual(AuthRonda8.zonaToqueOjo, 44)
+        XCTAssertEqual(AuthRonda8.zonaToqueOjo, Alto.toque, accuracy: 0.001)
+    }
+
+    func testConOjoHayAlMenos12PtEntreElTextoYElBoton() {
+        XCTAssertGreaterThanOrEqual(AuthRonda8.separacionConOjo, 12)
+        XCTAssertGreaterThanOrEqual(AuthRonda8.separacionDelCampo(segura: true), 12)
+    }
+
+    func testSinOjoLaSeparacionDelCampoEsLaDeSiempre() {
+        XCTAssertEqual(AuthRonda8.separacionDelCampo(segura: false), Esp.s, accuracy: 0.001)
+    }
+
+    func testElTextoSoloSeEncogeHastaElSetentaPorCiento() {
+        XCTAssertEqual(AuthRonda8.escalaMinimaCampo, 0.7, accuracy: 0.001)
+    }
+}
