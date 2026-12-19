@@ -17,15 +17,26 @@ extension XCUIElement {
         let app = XCUIApplication()
         let ventana = app.windows.firstMatch.frame
         guard ventana.intersects(marco) else { return false }
+        let centro = CGPoint(x: marco.midX, y: marco.midY)
+        // El centro tiene que caer en la ventana: es el punto de activación que XCTest evalúa en `isHittable`.
+        guard ventana.insetBy(dx: -1, dy: -1).contains(centro) else { return false }
+        // Quién lo recorta: los ScrollView que lo contienen, buscados por etiqueta o, si no tiene, por identificador. Un
+        // elemento sin ninguna de las dos (un contenedor mudo) no se puede ubicar dentro de un scroll: solo se acepta si cabe
+        // ENTERO en la ventana (MAPA-R5-05: ahí es donde `isHittable` registraba el fallo que detenía la prueba).
         let nombre = label
+        let ident = identifier
+        var duenos: [XCUIElement] = []
         if !nombre.isEmpty {
-            let centro = CGPoint(x: marco.midX, y: marco.midY)
-            let duenos = app.scrollViews.containing(NSPredicate(format: "label == %@", nombre)).allElementsBoundByIndex
-            for dueno in duenos where dueno.exists {
-                let marcoDueno = dueno.frame
-                if marcoDueno.isEmpty || marcoDueno.isNull || marcoDueno.isInfinite { continue }
-                if !marcoDueno.insetBy(dx: -1, dy: -1).contains(centro) { return false }
-            }
+            duenos = app.scrollViews.containing(NSPredicate(format: "label == %@", nombre)).allElementsBoundByIndex
+        } else if !ident.isEmpty {
+            duenos = app.scrollViews.containing(NSPredicate(format: "identifier == %@", ident)).allElementsBoundByIndex
+        } else if !ventana.insetBy(dx: -1, dy: -1).contains(marco) {
+            return false
+        }
+        for dueno in duenos where dueno.exists {
+            let marcoDueno = dueno.frame
+            if marcoDueno.isEmpty || marcoDueno.isNull || marcoDueno.isInfinite { continue }
+            if !marcoDueno.insetBy(dx: -1, dy: -1).contains(centro) { return false }
         }
         return isHittable
     }
@@ -266,7 +277,9 @@ final class CapturasUITests: XCTestCase {
         }
         let encabezadoPaso2 = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Paso 2 de 2")).firstMatch
         guard buscar([encabezadoPaso2, app.secureTextFields.firstMatch], timeout: 12) != nil else {
-            omitir("crear-cuenta-paso2: no se llegó al paso 2 (¿falló la validación del paso 1?)")
+            // AUTH-R4-01: antes no había forma de saber por qué «Continuar» no pasó. Se anota lo que quedó escrito en cada campo
+            // y el texto de cada error a la vista, para distinguir un defecto de la app de un guion que escribió mal.
+            omitir("crear-cuenta-paso2: no se llegó al paso 2 (¿falló la validación del paso 1?). " + resumenDeCampos())
             volcar("sin-paso2")
             return
         }
@@ -791,16 +804,35 @@ final class CapturasUITests: XCTestCase {
         veredictoDeDemostracion("demo:rechazo", captura: "veredicto-rechazo")
         veredictoDeDemostracion("demo:aviso", captura: "veredicto-aviso")
         veredictoDeDemostracion("demo:sinred", captura: "veredicto-sinred")
+        ocultarCampoDemo()
 
-        // Modo Salida (el selector Entrada/Salida de la pantalla de escanear).
-        if tocarTexto("Salida", exacto: true, espera: 4) {
+        // Modo Salida (el selector Entrada/Salida de la pantalla de escanear), por su identificador y, si no, por su texto.
+        let modoSalida = porId("puerta.modo.salida")
+        let entroEnSalida = (modoSalida.exists && modoSalida.tocable && tocar(modoSalida)) || tocarTexto("Salida", exacto: true, espera: 4)
+        if entroEnSalida {
             pausa(1)
             capturar("escanear-salida")
-            _ = tocarTexto("Entrada", exacto: true, espera: 4)
+            // El escaneo de SALIDA: el pase de demostración sigue el modo elegido (PU3-05).
+            veredictoDeDemostracion("demo:pase", captura: "veredicto-salida")
+            ocultarCampoDemo()
+            let modoEntrada = porId("puerta.modo.entrada")
+            if !(modoEntrada.exists && modoEntrada.tocable && tocar(modoEntrada)) {
+                _ = tocarTexto("Entrada", exacto: true, espera: 4)
+            }
             pausa(0.8)
         } else {
             omitir("escanear-salida: no se encontró el modo «Salida»")
         }
+
+        // PU5-02: «dentro» de la cabecera de Escanear y el de En vivo salen de la misma cuenta. Los pases de demostración
+        // ya movieron el número de este teléfono: En vivo se captura OTRA VEZ, ahora que cabecera y tabla deben coincidir.
+        cerrarHojasAbiertas()
+        if irAPestana("En vivo") {
+            pausa(2)
+            capturar("en-vivo-despues-de-pases")
+        }
+        _ = irAPestana("Escanear")
+        pausa(0.8)
 
         // Historial de este equipo (teléfono: hoja; iPad: columna «Esta sesión», ya visible en el escáner).
         let botonHistorial = botonPorEtiqueta("Ver los últimos escaneos")
@@ -1026,9 +1058,13 @@ final class CapturasUITests: XCTestCase {
         // Acercar con asientos: se toca la platea y «Elegir asientos» (o, si no hay botón, el botón de acercar).
         tocarEnElMapa { puntoDelPlano(mapa, x: zonaDelMapa("platea").x, y: zonaDelMapa("platea").y) }
         pausa(1)
+        // MAPA-R5-02: ahora hay dos «Elegir asientos» (la tarjeta de la zona en el mapa y el de la lista de zonas): se toca el
+        // primero que se pueda tocar, no el primero que exista.
         let elegirAsientos = botonPorEtiqueta("Elegir asientos")
-        if elegirAsientos.waitForExistence(timeout: 5), elegirAsientos.tocable {
-            elegirAsientos.tap()
+        _ = elegirAsientos.waitForExistence(timeout: 5)
+        let tocables = app.buttons.matching(NSPredicate(format: "label == %@", "Elegir asientos")).allElementsBoundByIndex
+        if let boton = tocables.first(where: { (candidato: XCUIElement) -> Bool in candidato.exists && candidato.tocable }) {
+            boton.tap()
         } else {
             let acercar = botonPorEtiqueta("Acercar el mapa")
             for _ in 0..<2 where acercar.exists && acercar.tocable {
@@ -1394,12 +1430,27 @@ final class CapturasUITests: XCTestCase {
         }
         guard cobrar.waitForExistence(timeout: 5) else { return false }
         _ = desplazarHasta(cobrar, maximo: 6)
+        // TQ5-01: cambiar la forma de pago vuelve a cotizar con el servidor (la tarjeta se cotiza con CARD): «Cobrar» queda
+        // apagado unos instantes. Se espera a que vuelva en vez de dar la hoja por imposible.
+        let limiteDeCotizacion = Date().addingTimeInterval(12)
+        while !cobrar.isEnabled && Date() < limiteDeCotizacion { pausa(0.4) }
         guard cobrar.tocable, cobrar.isEnabled else {
             omitir("hoja de cobro (\(metodo ?? "sin método")): el botón «Cobrar» no se puede pulsar (\(cobrar.label))")
             return false
         }
         cobrar.tap()
-        return hojaDeCobroVisible()
+        let abierta = hojaDeCobroVisible()
+        // TQ5-01: con tarjeta o mixto la hoja confirma el total con el servidor antes de enseñar la cifra de la terminal; la
+        // captura se toma ya confirmada (si no llega, se anota y se deja el árbol para ver qué dijo la hoja).
+        if abierta, metodo == "Tarjeta" || metodo == "Mixto" {
+            if buscar([porEtiqueta("Total confirmado por el servidor")], timeout: 15) != nil {
+                pausa(0.6)
+            } else {
+                omitir("hoja de cobro (\(metodo ?? "")): no mostró «Total confirmado por el servidor» en 15 s (TQ5-01)")
+                volcar("sin-total-confirmado")
+            }
+        }
+        return abierta
     }
 
     /// Cierra la hoja de cobro sin cobrar: «Volver a la venta». Si la app pregunta si se sale con el cobro sin
@@ -1665,16 +1716,9 @@ final class CapturasUITests: XCTestCase {
 
     /// Con el campo demo a la vista: escribe el código, lo manda y captura el veredicto, que luego se cierra.
     private func veredictoDeDemostracion(_ codigo: String, captura: String) {
-        // El campo demo (`#if DEBUG`) arranca visible con -BT_DEMO_PUERTA_CAMPO; si no, sale con una pulsación larga.
-        var visible = campoDemo()
-        if visible == nil {
-            let ayuda = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apunta al QR")).firstMatch
-            if ayuda.exists {
-                ayuda.press(forDuration: 1.4)
-                pausa(1)
-            }
-            visible = campoDemo()
-        }
+        // PU4-12: el campo demo (`#if DEBUG`) ARRANCA OCULTO (el argumento -BT_DEMO_PUERTA_CAMPO solo lo deja disponible); sale con
+        // una pulsación larga y, al terminar con los veredictos, se esconde (`ocultarCampoDemo`) para que Escanear se capture limpio.
+        let visible = campoDemo() ?? mostrarCampoDemo()
         guard let campo = visible else {
             omitir("\(captura): no apareció el campo de demostración (¿la app no es DEBUG?)")
             volcar("sin-campo-demo")
@@ -1696,7 +1740,7 @@ final class CapturasUITests: XCTestCase {
         cerrarTeclado()
         var veredicto = porId("puerta.veredicto")
         for intento in 0..<2 {
-            if !tocarTexto("Probar", exacto: false) {
+            if !pulsarProbarDemo() {
                 omitir("\(captura): no se encontró el botón «Probar»")
                 return
             }
@@ -1719,6 +1763,40 @@ final class CapturasUITests: XCTestCase {
         if porId("puerta.veredicto").exists {
             omitir("\(captura): la tarjeta de veredicto no se pudo cerrar")
             volcar("veredicto-no-cierra")
+        }
+    }
+
+    /// Pulsación larga (1 s) sobre la píldora «Apunta al QR…» o, sin cámara (el simulador), sobre la tarjeta «No se pudo abrir
+    /// la cámara»: así sale el campo de demostración (PU4-12). Devuelve el campo o nil si la app no es DEBUG.
+    private func mostrarCampoDemo() -> XCUIElement? {
+        for identificador in ["puerta.escaner.ayuda", "puerta.sinCamara"] {
+            let sitio = porId(identificador)
+            guard sitio.exists else { continue }
+            sitio.press(forDuration: 1.2)
+            pausa(1)
+            if let campo = campoDemo() { return campo }
+        }
+        return nil
+    }
+
+    /// «Probar el código de demostración»: por su identificador y, si no, por su texto.
+    private func pulsarProbarDemo() -> Bool {
+        let boton = porId("puerta.demo.probar")
+        if boton.exists && boton.tocable {
+            boton.tap()
+            pausa(0.9)
+            return true
+        }
+        return tocarTexto("Probar", exacto: false)
+    }
+
+    /// Esconde el campo de demostración (la «X» de su fila) antes de capturar una pantalla que no sea suya.
+    private func ocultarCampoDemo() {
+        cerrarTeclado()
+        let ocultar = porId("puerta.demo.ocultar")
+        if ocultar.exists && ocultar.tocable {
+            ocultar.tap()
+            pausa(0.8)
         }
     }
 
@@ -1952,6 +2030,27 @@ final class CapturasUITests: XCTestCase {
         pasosDeDepuracion += 1
         let archivo = String(format: "debug/%@-%02d-%@-%@.txt", perfil, pasosDeDepuracion, nombre, variante)
         escribirTexto(archivo, app.debugDescription)
+    }
+
+    /// Una línea con el valor de cada campo de texto y los avisos de error que se ven (los que empiezan por «El», «La»,
+    /// «Escribe», «Elige», «Usa»…): lo que hay que saber cuando un formulario no avanza.
+    private func resumenDeCampos() -> String {
+        var campos: [String] = []
+        for (indice, campo) in app.textFields.allElementsBoundByIndex.enumerated() where campo.exists {
+            let valor = (campo.value as? String) ?? ""
+            let digitos = valor.filter { $0.isNumber }.count
+            let nombre = campo.placeholderValue ?? campo.label
+            campos.append("campo \(indice) «\(nombre)»: «\(valor)» (\(digitos) dígitos)")
+        }
+        var avisos: [String] = []
+        let textos = app.staticTexts.matching(NSPredicate(
+            format: "label MATCHES[c] %@", "(?s)^(el |la |lleva |escribe |elige |usa |falta |revisa |ingresa ).*"
+        ))
+        for texto in textos.allElementsBoundByIndex.prefix(8) where texto.exists {
+            avisos.append("«\(texto.label)»")
+        }
+        return "Campos: " + (campos.isEmpty ? "ninguno" : campos.joined(separator: "; "))
+            + ". Avisos: " + (avisos.isEmpty ? "ninguno" : avisos.joined(separator: ", "))
     }
 
     private func carpetaDeSalida() -> URL? {
