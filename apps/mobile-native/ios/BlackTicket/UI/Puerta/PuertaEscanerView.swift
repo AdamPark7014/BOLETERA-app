@@ -275,6 +275,9 @@ struct PuertaEscanerView: View {
             }
             senalDelEquipo
         }
+        // PU7-10: sin cámara la cabecera acota su letra al tope de las barras (1.35×): con letra máxima se comía la mitad de la
+        // pantalla y la tarjeta «No se pudo abrir la cámara» enseñaba dos renglones. Con cámara no cambia nada.
+        .dynamicTypeSize(...EscanerSinCamaraR9.topeDeLetraDeLaCabecera(sinCamara: sinCamara))
         .background(
             LinearGradient(
                 colors: [Color.black.opacity(0.8), Color.black.opacity(0)],
@@ -922,11 +925,14 @@ private struct SinCamaraPuertaView: View {
                 Text("Mientras tanto, deja pasar a mano desde Buscar.")
             }
             .font(Tipo.cuerpo)
+            // PU7-10: la frase también acota su letra al tope de las barras: a letra máxima solo se leían dos renglones antes del
+            // desvanecido; así caben tres o cuatro.
+            .letraAcotada()
             .foregroundStyle(piel.tintaSuave)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         }
-        .tarjeta(piel, relleno: Esp.l)
+        .tarjeta(piel, relleno: EscanerSinCamaraR9.relleno(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)))
         .frame(maxWidth: 520)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("puerta.sinCamara")

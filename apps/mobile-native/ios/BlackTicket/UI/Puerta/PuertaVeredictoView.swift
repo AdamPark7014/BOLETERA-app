@@ -14,7 +14,8 @@ import SwiftUI
 ///
 /// Tamaños (`ReglasVeredicto.medidas`): la palabra se mide con el ancho y el alto reales de la hoja y no crece con la
 /// letra del teléfono (ya es enorme); el resto crece con la letra del sistema hasta 1.3 veces. En tableta, con el teléfono
-/// acostado o con letra grande la hoja cubre TODA la pantalla (`HojaVeredicto`, PU6-08/PU4-11) y se desplaza si hace falta;
+/// acostado o con letra grande la hoja cubre TODA la pantalla (`HojaVeredicto`, PU6-08/PU4-11). Si el contenido no cabe, primero
+/// se aprieta (`VeredictoApretado`, dos niveles, PU7-01) y solo si ni así cabe se desplaza, con aire abajo y un desvanecido;
 /// «Toca para cerrar» va fijo debajo del desplazamiento. De pie y con letra normal deja libre el resto de arriba para que
 /// la cámara siga viéndose y un código DISTINTO pueda leerse sin esperar.
 @MainActor
@@ -137,26 +138,14 @@ struct VeredictoPuertaView: View {
         let altoDePista: CGFloat = medidas.compacta ? 44 : 60
         let altoDelContenido: CGFloat = max(altoUtil - altoDePista, 120)
         return VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    VStack(spacing: 0) {
-                        if let modo = veredicto.modoMostrado {
-                            ModoEnVeredicto(modo: modo, compacta: medidas.compacta)
-                        }
-                        contenido(medidas: medidas, conIcono: HojaVeredicto.iconoArriba(altoUtil: altoUtil))
-                    }
-                    .frame(maxWidth: medidas.anchoTexto)
-                    Spacer(minLength: 0)
-                }
-                .padding(.leading, 24 + margenIzquierdo)
-                .padding(.trailing, 24)
-                .padding(.top, margenArriba + (medidas.compacta ? 12 : 20))
-                .padding(.bottom, medidas.compacta ? 6 : 10)
-                .frame(maxWidth: .infinity, minHeight: altoDelContenido + margenArriba)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.hidden)
+            areaDelContenido(
+                medidas: medidas,
+                conIcono: HojaVeredicto.iconoArriba(altoUtil: altoUtil),
+                altoMinimo: altoDelContenido + margenArriba,
+                margenIzquierdo: margenIzquierdo,
+                margenArriba: margenArriba
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Se cierra con un toque en cualquier parte; el pase además se cierra solo y lo dice.
             // PU3-05: blanco pleno (el 92 % daba 6.7:1 sobre el café del aviso); ahora 7.6:1 o más sobre los fondos.
             Text(CierreDeVeredicto.pista(cierraSolo: segundosParaCerrar != nil))
@@ -201,6 +190,75 @@ struct VeredictoPuertaView: View {
         .accessibilityIdentifier("puerta.veredicto")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { alCerrar() }
+    }
+
+    /// El contenido de la hoja (PU7-01). Primero se intenta con las medidas de siempre; si no cabe, se APRIETA (nivel 1: todo al
+    /// 85 %; nivel 2: al 70 % y con la letra del sistema acotada a `xLarge`); solo si ni así cabe se desplaza. Antes se
+    /// desplazaba de inmediato y la caja de abajo («Pasa según la lista del teléfono…», «Sin señal: se revisó…») quedaba
+    /// cortada a media línea o plana por abajo en cuanto la letra era grande o el teléfono iba acostado. Los pisos de
+    /// `VeredictoApretado` mantienen toda letra en 16 pt o más.
+    private func areaDelContenido(
+        medidas: MedidasVeredicto,
+        conIcono: Bool,
+        altoMinimo: CGFloat,
+        margenIzquierdo: CGFloat,
+        margenArriba: CGFloat
+    ) -> some View {
+        let nivel1: MedidasVeredicto = VeredictoApretado.medidas(medidas, nivel: 1)
+        let nivel2: MedidasVeredicto = VeredictoApretado.medidas(medidas, nivel: 2)
+        let tope2: DynamicTypeSize = VeredictoApretado.topeDeLetra(nivel: 2)
+        return ViewThatFits(in: .vertical) {
+            cuerpo(medidas: medidas, conIcono: conIcono, margenIzquierdo: margenIzquierdo, margenArriba: margenArriba)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            cuerpo(medidas: nivel1, conIcono: conIcono, margenIzquierdo: margenIzquierdo, margenArriba: margenArriba)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            cuerpo(medidas: nivel2, conIcono: conIcono, margenIzquierdo: margenIzquierdo, margenArriba: margenArriba)
+                .dynamicTypeSize(...tope2)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Último recurso: se desplaza, con aire abajo y un desvanecido que avisa que hay más (no se corta a media frase).
+            ScrollView {
+                cuerpo(medidas: nivel2, conIcono: conIcono, margenIzquierdo: margenIzquierdo, margenArriba: margenArriba)
+                    .dynamicTypeSize(...tope2)
+                    .padding(.bottom, VeredictoApretado.aireAbajoConScroll)
+                    .frame(maxWidth: .infinity, minHeight: altoMinimo)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.visible)
+            .overlay(alignment: .bottom) {
+                LinearGradient(
+                    colors: [color.opacity(0), color],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: VeredictoApretado.altoDelDesvanecido)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// El modo, la palabra y el resto, centrados, con el aire de la hoja. Sin altura propia: crece con lo que lleva.
+    private func cuerpo(
+        medidas: MedidasVeredicto,
+        conIcono: Bool,
+        margenIzquierdo: CGFloat,
+        margenArriba: CGFloat
+    ) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                if let modo = veredicto.modoMostrado {
+                    ModoEnVeredicto(modo: modo, compacta: medidas.compacta)
+                }
+                contenido(medidas: medidas, conIcono: conIcono)
+            }
+            .frame(maxWidth: medidas.anchoTexto)
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 24 + margenIzquierdo)
+        .padding(.trailing, 24)
+        .padding(.top, margenArriba + (medidas.compacta ? 12 : 20))
+        .padding(.bottom, medidas.compacta ? 6 : 10)
     }
 
     /// Lo que lee VoiceOver: el modo con que se escaneó y luego el resultado.

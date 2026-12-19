@@ -65,25 +65,50 @@ struct EstadoErrorPuertaView: View {
     }
 }
 
-/// Un estado vacío: ícono, título y una frase.
+/// Un estado vacío: ícono, título y una frase. Con la pantalla baja (teléfono acostado) el ícono va junto al título y el aire es
+/// menor, para que se lea entero bajo el campo de búsqueda (PU7-06); con letra enorme la letra se acota al tope de las barras
+/// (1.35×) para que el estado quepa sobre la barra de pestañas en vez de quedar tapado por ella.
 @MainActor
 struct EstadoVacioPuertaView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let icono: String
     let titulo: String
     var detalle: String? = nil
     var color: Color = ColoresPuerta.buscar
 
+    private var alturaBaja: Bool { claseVertical == .compact }
+
+    private var enFila: Bool {
+        EstadoVacioPuertaR9.enFila(alturaBaja: alturaBaja, escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra))
+    }
+
+    private func simbolo(_ puntos: CGFloat) -> some View {
+        Image(systemName: icono)
+            .font(.system(size: puntos, weight: .semibold))
+            .foregroundStyle(color)
+            .accessibilityHidden(true)
+    }
+
+    private var tituloDelEstado: some View {
+        Text(titulo)
+            .font(Tipo.subtitulo)
+            .foregroundStyle(piel.tinta)
+            .multilineTextAlignment(.center)
+    }
+
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: icono)
-                .font(.system(size: 40, weight: .semibold))
-                .foregroundStyle(color)
-                .accessibilityHidden(true)
-            Text(titulo)
-                .font(Tipo.subtitulo)
-                .foregroundStyle(piel.tinta)
-                .multilineTextAlignment(.center)
+        VStack(spacing: alturaBaja ? 8 : 12) {
+            if enFila {
+                HStack(spacing: 12) {
+                    simbolo(32)
+                    tituloDelEstado
+                }
+            } else {
+                simbolo(40)
+                tituloDelEstado
+            }
             if let detalle {
                 Text(detalle)
                     .font(Tipo.cuerpo)
@@ -92,8 +117,9 @@ struct EstadoVacioPuertaView: View {
             }
         }
         .padding(.horizontal, 28)
-        .padding(.vertical, 24)
+        .padding(.vertical, EstadoVacioPuertaR9.relleno(alturaBaja: alturaBaja))
         .frame(maxWidth: .infinity)
+        .letraAcotada()
         .accessibilityElement(children: .combine)
     }
 }

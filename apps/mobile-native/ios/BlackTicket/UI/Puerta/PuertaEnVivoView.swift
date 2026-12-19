@@ -126,21 +126,32 @@ private struct AnilloEnVivoPuerta: View {
         Formato.porcentaje(cifras.avance * 100)
     }
 
+    /// PU7-07: el anillo crece con la letra (hasta el tope de las barras) y el porcentaje se mide contra el hueco de adentro: con
+    /// letra máxima «33 %» pisaba el trazo verde. La letra del porcentaje también se acota al tope de las barras.
+    private var diametroDelAnillo: CGFloat {
+        AnilloEnVivoR9.diametro(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra))
+    }
+
     private var anillo: some View {
         ZStack {
             Circle()
-                .stroke(piel.borde, lineWidth: 16)
+                .stroke(piel.borde, lineWidth: AnilloEnVivoR9.grosor)
             Circle()
                 .trim(from: 0, to: CGFloat(cifras.avance))
-                .stroke(ColoresPuerta.escanear, style: StrokeStyle(lineWidth: 16, lineCap: .round))
+                .stroke(
+                    ColoresPuerta.escanear,
+                    style: StrokeStyle(lineWidth: AnilloEnVivoR9.grosor, lineCap: .round)
+                )
                 .rotationEffect(.degrees(-90))
             Text(porcentaje)
                 .font(Tipografia.cifra(30))
+                .letraAcotada()
                 .foregroundStyle(piel.tinta)
-                .minimumScaleFactor(0.6)
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(width: AnilloEnVivoR9.anchoInterior(diametro: diametroDelAnillo))
         }
-        .frame(width: 124, height: 124)
+        .frame(width: diametroDelAnillo, height: diametroDelAnillo)
         .accessibilityHidden(true)
     }
 

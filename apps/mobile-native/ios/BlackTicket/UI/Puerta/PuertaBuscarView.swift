@@ -51,6 +51,8 @@ struct PuertaBuscarView: View {
                             CampoBusquedaPuerta(modelo: modelo)
                             resultados(conScroll: false)
                         }
+                        // PU7-06: aire bajo lo último del desplazamiento (el texto de ayuda no queda pegado al borde).
+                        .padding(.bottom, EstadoVacioPuertaR9.aireAbajoDelDesplazamiento)
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollDismissesKeyboard(.interactively)
@@ -472,8 +474,14 @@ struct HojaAdmisionPuertaView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
+            // PU7-02/03: el pie se acomoda ANTES que el cuerpo desplazable. Con letra grande el reparto proporcional lo
+            // apretaba: «Vi su identi…» truncado y «Dejar pasar» con el texto fuera del relleno.
             pie
+                .layoutPriority(HojaAdmisionR9.prioridadDelPie)
         }
+        // PU7-09: la hoja dibuja con la letra acotada al tope de las barras (1.35×): con letra máxima el nombre y la razón roja
+        // de «Ya entró» llenaban la pantalla y la razón quedaba bajo el degradado.
+        .letraAcotada()
         .onPreferenceChange(AltoDeHojaAdmisionClave.self) { (alto: CGFloat) in
             if alto > 0 { altoMedido = alto }
         }
@@ -545,6 +553,7 @@ struct HojaAdmisionPuertaView: View {
                     .accessibilityIdentifier("puerta.admision.listo")
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -814,7 +823,8 @@ struct HojaAdmisionPuertaView: View {
         }
     }
 
-    private var escalaDeLetra: CGFloat { Adaptable.escalaDeLetra(tamanoDeLetra) }
+    /// La escala con que se dibuja la hoja (acotada al tope de las barras, PU7-09): de ella dependen los renglones del botón.
+    private var escalaDeLetra: CGFloat { HojaAdmisionR9.escalaEfectiva(Adaptable.escalaDeLetra(tamanoDeLetra)) }
 
     private func simboloDeBoton(_ icono: String) -> some View {
         Image(systemName: icono)
@@ -849,6 +859,9 @@ struct HojaAdmisionPuertaView: View {
         }
         .padding(.horizontal, EtiquetasDePuertaR8.paddingHorizontalDeBoton)
         .padding(.vertical, Esp.s)
+        // PU7-02: alto mínimo que CRECE con el texto (sin altura fija): el ícono y las patas de «j» y «p» siempre caen dentro
+        // del relleno, centrados.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func etiquetaBoton(_ texto: String, icono: String, fondo: Color) -> some View {
@@ -889,12 +902,16 @@ private struct FilaIdentificacionPuerta: View {
                     .font(.system(size: 28))
                     .foregroundStyle(marcada ? ColoresPuerta.escanear : piel.tintaSuave)
                     .accessibilityHidden(true)
+                // PU7-03: en las líneas que hagan falta, sin «…» (con letra grande se partía en «Vi su identi…»).
                 Text("Vi su identificación")
                     .font(Tipo.cuerpoSemi)
                     .foregroundStyle(piel.tinta)
                     .multilineTextAlignment(.leading)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.vertical, Esp.s)
             .frame(minHeight: Alto.toque)
             .padding(.horizontal, Esp.m - 4)
             .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.campo, style: .continuous))
