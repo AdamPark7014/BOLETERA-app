@@ -1,5 +1,7 @@
 # RELEVO
 
+> 18-12 18:00 · claude-code · app iOS ronda 5 del capataz: GRAVE y MEDIO de la ronda 4 en main (TQ4-01 parcial: la causa está en `calculate-cart` del API, propuesta en `BITACORA.md`); compilar ✓ en CI y capturas en `2026-12-18-r5-ios`; el capturador de comprador en iPhone horizontal se detiene en 5 capturas; sin Wallet ni despliegue.
+
 > 18-12 13:35 · claude-code · app iOS ronda 4 del capataz: BLOQUEO/GRAVE de la ronda 3 corregidos en main salvo los parciales de la bitácora (mapa, pie fijo, rojo destructivo, taquilla, puerta); compilar ✓ en CI y capturas en `2026-12-14-r4-ios`; sin Wallet ni re-auditoría; ver `BITACORA.md`.
 
 > 18-12 13:25 · claude-code · main f206569 en producción (reintento, promotores, columna fija, lector de planos); servidor con 5.2 GB libres; ver `BITACORA.md`.

@@ -3,6 +3,45 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 18-12-2026, 18:00 (México) · claude-code · app iOS: ronda 5 del capataz (GRAVE y MEDIO de la ronda 4)
+
+- **Encargo:** corregir en la app nativa de iOS (`apps/mobile-native/ios`) lo que dejó la ronda 4 del capataz, en este orden:
+  todos los GRAVE, luego MEDIO y MENOR. Meta de Adam: 10/10 en cada perfil. Sin Mac: compilar y capturar solo en GitHub
+  Actions. Sin Apple Wallet (COMP-R3-01 necesita el certificado de Adam), sin desplegar ni publicar en tiendas.
+- **Commits en main (todos con su prueba XCTest):** `b605f67` TQ4-01 (taquilla: el cambio sale del total final, aviso
+  «devuelve $…»; la cotización pide `channel: "TAQUILLA"`), `577c83d`+`daa17ea` PR4-01 (promotor: anillo «han entrado» y
+  «Adentro ahora» de una sola cuenta), `d8abadb` PU4-01 (puerta: casilla y nombre en el pie fijo y motivo del botón apagado),
+  `236dcbd`+`9453d32` MAPA-R4-01/02 («Elegir asientos» en toda variante; zona agotada suelta la elección), `d8c73cc` capturador
+  (abre «Crea tu cuenta», AUTH-R3-02/R4-01), `d3022b0` PU4-04/PU4-02, `cb48bcd` COMP-R4-01/02/03, `f0ff620` MAPA-R4-06/08,
+  `b64f47e` TQ4-04, `efa9b68` ADM-R4-03/PR4-02, `4698a16` PR4-03, `717595a` TQ4-02/TQ4-05, `26ceb51` ADM-R4-01 (captura),
+  `24471a4` PU4-03, y del capturador `65f981c`, `4e54dfe`, `a51e2bf`, `ca76455`, `8da1459`, `ddc3a09`, `10ff4ee`.
+- **Nota:** la subida del commit `efa9b68` publicó también `5bbbf0d` (historial, de otro hilo), que ya estaba confirmado en
+  local en ese momento.
+- **Compilación y pruebas en CI (`ios-build.yml`):** 50376134703 ✗ (nombre repetido `conteo` en el promotor, corregido),
+  50376878156 cancelada (HEAD viejo por una subida caída), 50376925588 ✓, 50379247283 ✓, 50381480225 ✓ (compila + pruebas).
+- **Capturas:** `C:\dev\datos\capataz\boletera-app\2026-12-18-r5-ios\` (490 PNG, `INDICE.md` con corridas, estado por
+  hallazgo, omisiones y hallazgos nuevos). Corridas usadas: 50379252551, 50381485307, 50399262234, 50404230399.
+- **Estado:** TQ4-01 **parcial** (la app queda coherente: `taquilla-cobro-exito` = COBRADO $500.00 con cambio $58.00 y aviso;
+  la causa está en el API y no se tocó). PR4-01, PU4-01, MAPA-R4-01/02 cerrados con captura (MAPA en iPhone horizontal solo por
+  la lógica y la captura de r4). AUTH cerrado en horizontal, parcial en letra grande (no se llegó al paso 2). Hechos sin
+  captura propia en todas las variantes: COMP-R4-01/02/03, PU4-02/03/04, PR4-02/03, ADM-R4-01/03, MAPA-R4-06/08, TQ4-02/04/05.
+- **Propuesta para el API (TQ4-01, la hace quien tenga `apps/api`):** (1) `calculate-cart` en
+  `apps/api/src/modules/pricing/pricing.controller.ts` (~:108-149) no recibe `channel`/`paymentMethod` en su DTO y llama a
+  `pricingService.calculatePrice` (~:142) sin canal: cotiza siempre como WEB (cargo 10 % mín. $15, máx. $250 + IVA → $500 pasa
+  a $558) mientras `taquilla/checkout` crea la orden como TAQUILLA (cargo 0, $500). Agregar `channel?` y `paymentMethod?` al DTO
+  y pasarlos (`calculatePrice` ya los acepta, `pricing.service.ts:36,:240`); la app ya manda `channel: "TAQUILLA"`.
+  (2) `inventory.service.ts` `attachHoldQuotes` (~:600-625) cotiza los holds como WEB: usar el canal del hold.
+  (3) `taquilla-pos.service.ts` (~:312-318, :361-371) guarda el `changeGiven` que manda el cliente: calcular
+  `cashReceived − totalAmount` en el servidor. (4) Las partes del pago mixto (~:325-335, 400 «Las partes del pago no suman
+  el total cobrado») deben armarse con el total final TAQUILLA.
+- **Límite conocido:** el capturador de comprador en iPhone horizontal se detiene en 5 de ~27 capturas desde que Inicio dibuja
+  todas sus tarjetas: XCTest registra «Failed to determine hittability» y detiene la prueba aunque sea fallo esperado. Tres
+  intentos desde la prueba (corridas 50403789053, 50408333638, 50411394488) no lo evitaron; no es un fallo de la app.
+- **Pendiente:** MAPA-R4-03 (rótulos de zona sobre asientos, «$558» vs «$1,227.60»), MAPA-R4-04/05/07/09, PU4-09 (las pruebas
+  afirman «la lista del teléfono»), TQ4-03, ADM-R4-02, iPad como teléfono estirado (taquilla, promotor, puerta), «Otro monto»
+  del cobro en iPad horizontal en dos renglones, pie fijo de la hoja de la puerta en iPhone horizontal, captura de
+  `taquilla-cobro-exito` en letra grande, la causa del límite del capturador y Apple Wallet. Nada se desplegó.
+
 ## 18-12-2026, 16:45 (México) · claude-code · cupos aplicados y selector de recintos que se encimaba
 
 - **Qué decidió Adam:** en la tarjeta «¿Aplico en producción la corrección de cupos a 231 eventos del historial?»
