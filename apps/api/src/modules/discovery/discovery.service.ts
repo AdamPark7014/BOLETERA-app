@@ -290,6 +290,11 @@ export class DiscoveryService {
     if (!isPublicCatalogEvent(event.metadata)) {
       throw new NotFoundException('Event not found');
     }
+    // Auditoría 19-12-2026: un borrador se abría por su slug (precios, mapa y fecha
+    // antes del anuncio). Solo el panel lo ve hasta que se publica.
+    if (event.status === EventStatus.DRAFT) {
+      throw new NotFoundException('Event not found');
+    }
     const posterAspect =
       (event.metadata as { posterAspect?: string } | null)?.posterAspect ?? undefined;
 

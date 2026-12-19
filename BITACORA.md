@@ -201,6 +201,9 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   enmascarado; folios `ORD-XXXX-XXXX-XXXX`. Pendiente: los cargos por orden (`ORDER_FEE`, `DELIVERY_FEE`) no se cobran
   ni en la cotización ni en la orden (solo el simulador los suma), y el total del tablero de Concierto Demo ($18,620)
   contra «Ventas por día» ($11,700): falta revisar.
+- **Ronda 4 (sin desplegar):** la sesión opcional (QR, cartera, PDF, CLABE) ya no acepta tickets de SSE ni cuentas
+  revocadas; crear abono coteja funciones y recinto de la organización; el PDF y la vista de la orden ya no dan el
+  código de boletos transferidos al ex-dueño; un borrador ya no abre por su slug en la tienda.
 - **Ojo panel:** Dinero → Comisiones ahora responde 403 a un ADMIN que cambie la comisión (solo SUPER_ADMIN).
 - **No desplegado.** Espera el sí de Adam. Pendiente de otra ronda: DTOs con clase en las rutas con cuerpo inline,
   `OptionalJwtAuthGuard` sin `purpose`/revocación, órdenes del ex-dueño mostrando boletos transferidos, carreras de

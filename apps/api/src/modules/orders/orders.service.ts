@@ -1339,8 +1339,17 @@ export class OrdersService {
       ...safe
     } = order;
     void _prev;
+    // Auditoría 19-12-2026: `ticket.code` se teclea en la puerta; el comprador original
+    // no debe verlo en boletos que ya transfirió o revendió.
+    const held = new Set((await this.ticketsHeldByRequester(order, requester)).map((t) => t.id));
+    const items = safe.items.map((item) => ({
+      ...item,
+      tickets: item.tickets.map((t) =>
+        held.has(t.id) ? t : { ...t, code: null, transferred: true }
+      ),
+    }));
     const policies = await this.deadlineDaysByOrg([order.organizationId]);
-    return { ...safe, ...this.buyerDeadlineDays(order.organizationId, policies) };
+    return { ...safe, items, ...this.buyerDeadlineDays(order.organizationId, policies) };
   }
 
   /**
@@ -1943,18 +1952,24 @@ export class OrdersService {
     if (order.status !== OrderStatus.COMPLETED) {
       throw new BadRequestException('Order not completed');
     }
+    // Auditoría 19-12-2026: el PDF traía TODOS los boletos de la orden con su código,
+    // también los que ya se transfirieron; el ex-dueño seguía teniendo la credencial.
+    const held = new Set((await this.ticketsHeldByRequester(order, requester)).map((t) => t.id));
+    if (held.size === 0) throw new ForbiddenException('Ya no tienes boletos en esta orden');
     const tickets = order.items.flatMap((i) =>
-      i.tickets.map((t) => ({
-        id: t.id,
-        code: t.code,
-        section: t.section,
-        row: t.row,
-        seatNumber: t.seatNumber,
-        offerName: ticketTypeLabel(
-          (i as { offer?: { name?: string | null } }).offer?.name,
-          i.buyerTypeName
-        ),
-      }))
+      i.tickets
+        .filter((t) => held.has(t.id))
+        .map((t) => ({
+          id: t.id,
+          code: t.code,
+          section: t.section,
+          row: t.row,
+          seatNumber: t.seatNumber,
+          offerName: ticketTypeLabel(
+            (i as { offer?: { name?: string | null } }).offer?.name,
+            i.buyerTypeName
+          ),
+        }))
     );
     return this.ticketPdf.buildPdfBuffer({
       eventTitle: order.event.title,

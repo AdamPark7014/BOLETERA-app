@@ -30,6 +30,24 @@ export class SeasonService {
       eventIds?: string[];
     }
   ) {
+    // Auditoría 19-12-2026: `create` no cotejaba nada (sí `update`): un abono podía
+    // incluir funciones o un recinto de otra organización y venderlas.
+    const eventIds = data.eventIds === undefined ? undefined : readEventIds(data.eventIds);
+    if (eventIds && eventIds.length > 0) {
+      const found = await this.prisma.event.count({
+        where: { organizationId: orgId, id: { in: eventIds } },
+      });
+      if (found !== eventIds.length) {
+        throw new BadRequestException('Hay una función que no es de esta organización');
+      }
+    }
+    if (data.venueId) {
+      const venue = await this.prisma.venue.findFirst({
+        where: { id: String(data.venueId), organizationId: orgId },
+        select: { id: true },
+      });
+      if (!venue) throw new BadRequestException('El recinto no es de esta organización');
+    }
     const pass = await this.prisma.seasonPass.create({
       data: {
         organizationId: orgId,
@@ -42,9 +60,7 @@ export class SeasonService {
         endsAt: new Date(data.endsAt),
         price: data.price,
         maxQuantity: data.maxQuantity ?? 100,
-        events: data.eventIds?.length
-          ? { create: data.eventIds.map((eventId) => ({ eventId })) }
-          : undefined,
+        events: eventIds?.length ? { create: eventIds.map((eventId) => ({ eventId })) } : undefined,
       },
       include: { events: true },
     });
