@@ -403,7 +403,7 @@ struct TopBarBT: View {
         VStack(alignment: .leading, spacing: 0) {
             if compacto {
                 HStack(spacing: 0) {
-                    if let alAtras { botonAtras(alAtras) }
+                    if let alAtras { botonAtras(alAtras, conTexto: false) }
                     textoTitulo(lineas: 1)
                     Spacer(minLength: Esp.s)
                     botones
@@ -446,16 +446,24 @@ struct TopBarBT: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func botonAtras(_ accion: @escaping () -> Void) -> some View {
+    /// AUTH-R3-08: el «‹» solo no dice a dónde lleva; con espacio (no en el renglón compacto) lleva su palabra: «‹ Atrás».
+    private func botonAtras(_ accion: @escaping () -> Void, conTexto: Bool = true) -> some View {
         Button(action: accion) {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(piel.tinta)
-                .frame(width: Alto.toque, height: Alto.toque, alignment: .leading)
-                .contentShape(Rectangle())
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 18, weight: .semibold))
+                if conTexto {
+                    Text("Atrás")
+                        .font(Tipografia.texto(17, .semibold))
+                        .lineLimit(1)
+                }
+            }
+            .foregroundStyle(piel.tinta)
+            .frame(minWidth: Alto.toque, minHeight: Alto.toque, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Volver")
+        .accessibilityLabel(conTexto ? "Atrás" : "Volver")
     }
 
     private var botones: some View {

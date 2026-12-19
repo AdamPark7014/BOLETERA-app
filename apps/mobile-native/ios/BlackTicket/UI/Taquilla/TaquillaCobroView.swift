@@ -144,7 +144,8 @@ struct TaquillaCobroHoja: View {
 
     /// «Volver a la venta» va arriba, no abajo: así la barra de abajo es un solo botón (confirmar) y deja más alto al cuerpo.
     private var botonVolver: some View {
-        BotonTexto(titulo: "Volver a la venta", color: piel.tintaSuave, tamano: 17) {
+        // TQ5-06: el mismo «Cancelar» con borde de todas las hojas de la taquilla (antes, texto suelto).
+        TaquillaBotonCancelar(titulo: "Volver a la venta") {
             salir()
         }
         .disabled(modelo.cobrando)
@@ -489,6 +490,7 @@ struct TaquillaCobroHoja: View {
             mayusculas: .characters,
             corregir: false,
             ayuda: conAyuda ? TaquillaTextos.ayudaReferencia(aparato: TextosSalida.aparatoActual()) : nil,
+            tamanoAyuda: 16,
             tamano: 19
         )
     }
@@ -713,7 +715,7 @@ struct TaquillaAutorizarHoja: View {
             ) {
                 autorizar()
             }
-            BotonTexto(titulo: "Cancelar", color: piel.tintaSuave, tamano: 17) {
+            TaquillaBotonCancelar(titulo: "Cancelar") {
                 cerrar()
             }
             .disabled(modelo.verificandoPin)

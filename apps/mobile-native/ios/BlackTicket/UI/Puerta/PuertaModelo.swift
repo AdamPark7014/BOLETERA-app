@@ -445,7 +445,8 @@ final class PuertaModelo {
         var listaMs: Int64?
         switch String(t.dropFirst(5)) {
         case "pase":
-            resultado = .pase(.entrada, PuertaBoleto(
+            // El pase de demostración sigue el modo elegido: en Salida enseña el veredicto de salida (capturas de PU3-05).
+            resultado = .pase(modo == .salida ? .salida : .entrada, PuertaBoleto(
                 codigo: "BT-7K2M9", seccion: "Cielo 301", fila: "C", asiento: "14",
                 funcion: "Final Regional", titular: "Ana López Pérez", tipo: "General",
                 tipoComprador: nil, nota: "Credencial INAPAM vigente"

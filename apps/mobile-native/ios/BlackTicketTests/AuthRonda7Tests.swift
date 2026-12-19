@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import BlackTicket
 
 /// Entrar y Crear cuenta, ronda 6 del capataz (revisión R5: AUTH-R4-01, AUTH-R5-01, AUTH-R5-02, AUTH-R3-07, AUTH-R3-08).

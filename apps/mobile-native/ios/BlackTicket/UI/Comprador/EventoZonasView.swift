@@ -159,7 +159,8 @@ struct EventoZonasView: View {
 
     private var todoAgotado: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
-            Insignia(texto: "Agotado", color: piel.peligro)
+            // COMP-R5-01: el texto de la etiqueta a 4.5:1 como en la cartelera (antes ≈3:1).
+            InsigniaLegible(texto: "Agotado", hex: piel.hex.peligro, tamano: 14)
             Text("Únete a la lista de espera y te avisamos si se libera un boleto.")
                 .font(Tipo.cuerpo)
                 .foregroundStyle(piel.tinta)

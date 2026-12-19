@@ -95,6 +95,9 @@ private struct AdminDestinoBoton: View {
     @Environment(\.piel) private var piel
     let item: ItemPestana
     let activo: Bool
+    /// TQ5-11: el nombre de la pestaña se lee de pie y a un brazo de distancia: 13 pt en la barra de abajo y 14 pt en el riel
+    /// (antes 11-12). Con letra grande del sistema la barra sigue acotada (`xxxLarge`) y el texto baja hasta un 80 %.
+    var tamano: CGFloat = 13
     let accion: () -> Void
 
     var body: some View {
@@ -109,7 +112,7 @@ private struct AdminDestinoBoton: View {
                     // Alto fijo: cada símbolo mide distinto y, sin él, las etiquetas quedaban a distinta altura (ADM-13).
                     .frame(height: 26)
                 Text(item.titulo)
-                    .font(Tipografia.texto(.etiqueta, activo ? .bold : .medium))
+                    .font(Tipografia.texto(tamano, activo ? .bold : .medium))
                     .foregroundStyle(activo ? piel.tinta : piel.tintaSuave)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -164,7 +167,7 @@ struct AdminRielNavegacion: View {
     var body: some View {
         VStack(spacing: Esp.s) {
             ForEach(items) { (item: ItemPestana) in
-                AdminDestinoBoton(item: item, activo: item.id == seleccion) {
+                AdminDestinoBoton(item: item, activo: item.id == seleccion, tamano: 14) {
                     seleccion = item.id
                 }
             }

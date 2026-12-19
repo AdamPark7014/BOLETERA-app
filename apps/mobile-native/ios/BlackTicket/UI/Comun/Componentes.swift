@@ -131,6 +131,8 @@ struct CampoBT: View {
     var error: String? = nil
     /// Texto de ayuda pegado debajo del campo («Ahí te llegan tus boletos»).
     var ayuda: String? = nil
+    /// Tamaño del texto de ayuda; `nil` es el secundario de siempre. La taquilla lo sube a 16 pt (TQ5-11: se lee de pie).
+    var tamanoAyuda: CGFloat? = nil
     /// Prefijo fijo a la izquierda («+52»).
     var prefijo: String? = nil
     var segura = false
@@ -194,7 +196,9 @@ struct CampoBT: View {
                 .foregroundStyle(piel.peligro)
                 .accessibilityLabel("Error: \(error)")
             } else if let ayuda {
-                Text(ayuda).font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                Text(ayuda)
+                    .font(tamanoAyuda.map { (t: CGFloat) -> Font in Tipografia.texto(t) } ?? Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
             }
         }
         .onChange(of: texto) { _, nuevo in
