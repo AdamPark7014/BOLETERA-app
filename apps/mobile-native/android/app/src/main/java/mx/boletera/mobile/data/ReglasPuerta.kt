@@ -273,7 +273,7 @@ object ReglasFuncion {
     fun lineasDeNombreEnPildora(fontScale: Float, acostado: Boolean): Int =
         if (acostado) 1 else maxOf(2, lineasDeNombre(fontScale))
 
-    /** El detalle («vie 18 dic · 9:00 p. m. · Arena») lleva dos renglones para no perder la sede. */
+
     const val LINEAS_DE_DETALLE = 2
 }
 

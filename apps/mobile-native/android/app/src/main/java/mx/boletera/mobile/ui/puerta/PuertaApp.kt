@@ -375,11 +375,11 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
                 maxLineas = ReglasFuncion.lineasDeNombreEnPildora(escala, acostado),
                 color = Color.White,
             )
-            val detalle = listOfNotNull(
-                fechaCorta(funcion?.inicio).takeIf { it.isNotBlank() },
-                funcion?.recinto,
-            ).joinToString(" · ")
-            if (detalle.isNotBlank() && ReglasFuncion.conDetalle(escala) && !acostado) Texto(detalle, color = Color(0xFFD9DEE5), maxLineas = ReglasFuncion.LINEAS_DE_DETALLE)
+            // Fecha y sede en renglones propios: unidos con «·» el punto quedaba solo al empezar el segundo renglón (PU-A4-04).
+            if (ReglasFuncion.conDetalle(escala) && !acostado) {
+                fechaCorta(funcion?.inicio).takeIf { it.isNotBlank() }?.let { Texto(it, color = Color(0xFFD9DEE5), maxLineas = 1) }
+                funcion?.recinto?.takeIf { it.isNotBlank() }?.let { Texto(it, color = Color(0xFFD9DEE5), maxLineas = 1) }
+            }
         }
         Spacer(Modifier.width(6.dp))
         Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))

@@ -3,6 +3,56 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 11:15 (México) · claude-code · app Android ronda 5 del capataz (BLOQUEO/GRAVE/MEDIO de la ronda 4)
+
+- **Encargo:** «Ronda 5 de arreglos del capataz» para la app nativa Android (`apps/mobile-native/android`), meta 10/10. Solo
+  se tocó `apps/mobile-native/android/**`; lo que necesita API quedó anotado abajo, sin hacerlo. Informes de partida:
+  `C:\dev\datos\capataz\boletera-app\2026-12-14-r4\REVISION-*.md`. Paridad con iOS ronda 6 pedida por el coordinador.
+- **Commits (todos en `main`, hora de México):** `223b24f` taquilla: cotización con canal y forma de pago, total de tarjeta/mixto
+  confirmado por el servidor, éxito con total y cambio del servidor (TQ-A4-01/02/03) · `9bc0565` taquilla como quiosco
+  (TQ-A4-04…08, 12, 13, 15, 19, 20, 22, 23: sondeo del servidor antes de abrir turno, hojas de cierre y retiro a dos
+  columnas en apaisado, dos paneles desde 700 dp) · `666a0da` mapa (MAPA-A4-01…06, 08, 09, 12, 13, 15) · `48670e4` taquilla: el
+  total confirmado vale 120 s y se renueva cada 45 s (paridad iOS `daeb899`/`366d8ab`) · `8fde6b7` precios siempre con centavos
+  y hora «a. m./p. m.» en toda la app · `328d2a7`, `c26149c`, `0435462`, `57b1226` paridad iOS (Entrada teal/Salida azul,
+  rótulos del Perfil del promotor, «Elegir asientos» acerca ≥1.6×, ocupado con ⊘, título compacto que se encoge, colores del
+  campo de contraseña) · `0424c27` comprador: la sesión vencida lo dice, Buscar/Inicio/Boletos distinguen «Sin señal» de «No
+  pudimos…» y nunca enseñan «Internal server error» (AUTH-A4-02, COMP-A4-01/02/03) · `bbd993c` promotor con el evento dicho una
+  sola vez (la barra fija aparece al salir la tarjeta), ritmo de venta con tope en la fecha del evento, «<1 %», borde 3:1 de los
+  botones secundarios, Buscar de la puerta se desplaza con letra grande (PR-A4-01/03/07/08/12/18, PU-A4-02) · `bbd468f` puerta
+  (PU-A4-03/04/06/07/08/09/10/11/12/13/15) · `b0c79a6` admin y promotor (ADM-A4-05/06/12/15, PR-A4-04/06/10) y el último de
+  esta tanda (píldora de función con fecha y sede en renglones propios).
+- **Qué se arregló en la puerta:** descripción del boleto sin repetir el tipo y sin partir «Asiento 2»; el motivo del botón
+  apagado va pegado al botón («Marca “Vi su identificación”…»); un boleto que ya entró, con la puerta en Entrada, ofrece
+  «Cambiar a Salida»; En vivo con el estado de envío en su pastilla y sin gráfica de diez rayas cuando no hay entradas; chip
+  de señal a dos renglones; interlineado propio en los títulos grandes («¿QUÉ FUNCIÓN ESCANEAS?» ya no se pisa); filas de
+  Perfil con valor largo apiladas; rótulos sin jerga («Boletos revisados», «Entradas en este teléfono»). El campo de demo
+  del escáner y el ensayo «demo:» solo existen en debug (candado doble + prueba que lo vigila). Veredictos PASE/SALIDA/
+  REINGRESO/RECHAZO/YA ENTRÓ/AVISO revisados en código y fijados con una matriz de pruebas (`VeredictosPuertaTest`); el API
+  responde `NOT_INSIDE` con 400 y `TICKET_ALREADY_SCANNED` con 409, así que «YA ENTRÓ» no se confunde con «NO ESTÁ DENTRO».
+- **Verificación:** `./gradlew :app:testDebugUnitTest :app:assembleDebug` verde (**653 pruebas, 0 fallas**; antes de la tanda
+  eran ~560; las pruebas que fijaban el formato viejo —$983, 14:32— se actualizaron a la regla nueva, ninguna se debilitó).
+  En el emulador (API local) se vio: precios con centavos y hora 12 h en Inicio, título de la puerta con interlineado, Entrada
+  en teal, píldora de función. **No se alcanzó a ver en emulador:** Buscar con resultados a letra 2.0 y el Perfil del promotor
+  (la sesión de prueba es de admin y el evento elegido no tenía boletos); están cubiertos solo por pruebas de reglas.
+- **Qué decidió Adam:** sin decisiones nuevas; meta 10/10 en todo.
+- **Necesita API (no se tocó):** hora y puerta de «Ya entró» (el `lookup` no devuelve cuándo ni por dónde entró); ADM-A4-01 /
+  PR-A4-02 (Concierto Demo: $18,620 en el héroe contra $11,700 en «Ventas por día»: parece órdenes viejas con cargos contra
+  nuevas sin cargos, regla o siembra); ADM-A4-13 (folios `ORD--L_XOUV1UGKO`: lo genera el API); verificación de dinero de la
+  taquilla de punta a punta con `calculate-cart` reconstruido (el `dist` local no trae `channel`/`paymentMethod`).
+- **Necesita decisión de Adam:** MAPA-A4-05 (vista desde el asiento: construir o «no aplica»); COMP-A4-10 (selector de
+  apariencia del comprador; hoy solo tema oscuro); MAPA-A4-03/10/11 son siembra de datos demo (ocupados/apartados, tres
+  «Galería» iguales).
+- **Qué queda abierto en Android:** tabletas en dos paneles del comprador (COMP-A4-06), Pago en horizontal a dos columnas
+  y correo con elipsis (COMP-A4-07), «Transferir» sin partirse en horizontal y orden del boleto en letra grande (COMP-A4-08),
+  Entrar horizontal a dos columnas y correo desde el inicio (AUTH-A4-03/04/05/07, un campo de texto de Compose no admite
+  elipsis mientras se edita), admin Órdenes horizontal con búsqueda que se desplaza (ADM-A4-08), ancho máximo de ~560 dp en
+  tableta vertical (ADM-A4-09), póster de respaldo (ADM-A4-10), chip «Atrasado» sin cortar a 2.0 (ADM-A4-05), perfil del
+  promotor horizontal (PR-A4-11), tabletas del promotor (PR-A4-09), taquilla a 2.0 (TQ-A4-09/10/11/16/17/18), campo
+  Referencia en mixto (TQ-A4-14), éxito con «Entregar boletos» (TQ-A4-21). Placa de letra de fila fija (iOS `13adace`): no
+  aplica, en Android la letra de fila ya va en el plano sin placa.
+- **Aviso para quien siga:** `BITACORA.md` y `.ai/RELEVO.md` tenían cambios sin commitear de otra sesión; esta entrada se
+  subió con solo sus líneas (índice parcial), así que sus líneas siguen pendientes en el árbol de trabajo.
+
 ## 19-12-2026, 04:55 (México) · claude-code · app iOS ronda 6 del capataz (BLOQUEO/GRAVE/MEDIO de la ronda 5)
 
 - **Encargo:** «Ronda 6 de arreglos del capataz» para la app nativa de iOS (`apps/mobile-native/ios`), meta 10/10. No se
