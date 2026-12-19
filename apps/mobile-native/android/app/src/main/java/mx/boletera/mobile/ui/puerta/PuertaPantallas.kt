@@ -427,8 +427,8 @@ internal fun EnVivoScreen(vm: PuertaViewModel, enLinea: Boolean) {
         CargaPersonal.Cargando -> EstadoCargando(texto = "Cargando el conteo…")
         is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::refrescarEnVivo)
         is CargaPersonal.Listo -> ConteoEnVivo(
-            r.datos,
-            dentroAhora = vm.dentro ?: r.datos.dentro,
+            v = r.datos,
+            cifras = cifrasEnVivo(r.datos, vm.sinConfirmar),
             estadoDeEnvio = estadoDeSincronizacion(enLinea, vm.pendientes, vm.sincronizando),
             chip = chipDeSenal(enLinea, vm.pendientes, vm.sincronizando, vm.lista is EstadoLista.Lista),
         )
@@ -440,12 +440,12 @@ internal fun EnVivoScreen(vm: PuertaViewModel, enLinea: Boolean) {
  * entrar, ámbar = salidas. Las cifras llevan coma de millar (12,345).
  */
 @Composable
-private fun ConteoEnVivo(v: PuertaEnVivo, dentroAhora: Int, estadoDeEnvio: String, chip: ChipSenal?) {
+private fun ConteoEnVivo(v: PuertaEnVivo, cifras: CifrasEnVivo, estadoDeEnvio: String, chip: ChipSenal?) {
     val piel = LocalPiel.current
     val verde = piel.acento
     val azul = Color(0xFF7FC4FF)
     val ambar = Color(0xFFF2B54A)
-    val avance = if (v.esperados > 0) (v.entraron.toFloat() / v.esperados).coerceIn(0f, 1f) else 0f
+    val avance = cifras.avance
     ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
     Column(
         Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -475,21 +475,23 @@ private fun ConteoEnVivo(v: PuertaEnVivo, dentroAhora: Int, estadoDeEnvio: Strin
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Texto("Dentro ahora", color = piel.tintaSuave, tamano = 18.sp)
-            Monto(miles(dentroAhora), tamano = 80.sp, color = verde)
+            Monto(miles(cifras.dentro), tamano = 80.sp, color = verde)
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().height(14.dp).background(piel.borde, RoundedCornerShape(7.dp))) {
                 Box(Modifier.fillMaxWidth(avance).fillMaxHeight().background(verde, RoundedCornerShape(7.dp)))
             }
             Spacer(Modifier.height(8.dp))
-            Texto("Han entrado ${miles(v.entraron)} de ${miles(v.esperados)}", color = piel.tinta, tamano = 18.sp, alineacion = TextAlign.Center)
+            Texto("Han entrado ${miles(cifras.entraron)} de ${miles(cifras.esperados)}", color = piel.tinta, tamano = 18.sp, alineacion = TextAlign.Center)
+            // Lo de este teléfono que el servidor aún no cuenta ya va sumado arriba, y se dice (PU6-02 de iOS).
+            cifras.rotulo?.let { Texto(it, color = piel.tintaSuave, tamano = 16.sp, alineacion = TextAlign.Center) }
         }
 
         Spacer(Modifier.height(12.dp))
         // Con letra grande las cifras se acotan: «12,345» no cabe en media pantalla a 200 %.
         ConLetraAcotada {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Dato("Faltan por entrar", miles(v.faltan), azul, Modifier.weight(1f))
-                Dato("Han salido", miles(v.salieron), ambar, Modifier.weight(1f))
+                Dato("Faltan por entrar", miles(cifras.faltan), azul, Modifier.weight(1f))
+                Dato("Han salido", miles(cifras.salieron), ambar, Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -507,12 +509,16 @@ private fun ConteoEnVivo(v: PuertaEnVivo, dentroAhora: Int, estadoDeEnvio: Strin
             }
         }
 
-        if (v.porPuerta.isNotEmpty()) {
+        if (cifras.filas.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Column(Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(16.dp)) {
                 Texto("Por puerta", tamano = 20.sp, peso = FontWeight.Bold)
-                v.porPuerta.forEach { p ->
-                    FilaMonto("${p.nombre} · entraron ${miles(p.entraron)}", "${miles(p.dentro)} dentro")
+                // Cada fila dice TODO con rótulo («Entraron 5 · Salieron 1 · Dentro 4»): antes un «4 dentro» suelto.
+                cifras.filas.forEach { f ->
+                    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                        Texto(f.nombre, peso = FontWeight.SemiBold, maxLineas = 2)
+                        Texto(renglonDePuerta(f), color = piel.tintaSuave, maxLineas = 2)
+                    }
                 }
             }
         }

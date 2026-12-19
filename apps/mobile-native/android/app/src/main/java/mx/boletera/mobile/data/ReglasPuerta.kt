@@ -335,3 +335,75 @@ fun descripcionDeBoleto(tipo: String?, seccion: String?, fila: String?, asiento:
     )
     return if (partes.isEmpty()) "Entrada general" else partes.joinToString(" · ")
 }
+
+// ───────────────────────── En vivo: una sola base de cifras ─────────────────────────
+
+/** Los escaneos de este teléfono que todavía no llegan al servidor, separados en entradas y salidas. */
+data class ConteoDeCola(val entradas: Int = 0, val salidas: Int = 0) {
+    val total: Int get() = entradas + salidas
+
+    fun con(modo: ModoPuerta): ConteoDeCola =
+        if (modo == ModoPuerta.ENTRADA) copy(entradas = entradas + 1) else copy(salidas = salidas + 1)
+}
+
+fun conteoDeCola(cola: List<EscaneoLocal>): ConteoDeCola =
+    ConteoDeCola(entradas = cola.count { it.modo == ModoPuerta.ENTRADA }, salidas = cola.count { it.modo != ModoPuerta.ENTRADA })
+
+/** Una fila de «Por puerta»; la de «Este aparato» lleva lo que el servidor aún no cuenta. */
+data class FilaDePuertaEnVivo(val nombre: String, val entraron: Int, val salieron: Int, val dentro: Int, val esteAparato: Boolean = false)
+
+/**
+ * Todas las cifras de En vivo salen de aquí (iguales a las de iOS, `EnVivoPuerta.cifras`):
+ *  - `entraron` y `salieron` = lo del servidor + lo de este teléfono sin confirmar;
+ *  - `dentro` = entraron − salieron, sin bajar de 0;
+ *  - `faltan` = esperados − entraron, sin bajar de 0;
+ *  - `avance` = entraron / esperados, de 0 a 1.
+ */
+data class CifrasEnVivo(
+    val entraron: Int,
+    val salieron: Int,
+    val dentro: Int,
+    val esperados: Int,
+    val faltan: Int,
+    val avance: Float,
+    val sinConfirmar: ConteoDeCola,
+    val filas: List<FilaDePuertaEnVivo>,
+) {
+    /** «Incluye 2 sin confirmar»; null si no hay nada sin confirmar. */
+    val rotulo: String? get() = rotuloSinConfirmar(sinConfirmar.total)
+}
+
+fun cifrasEnVivo(v: PuertaEnVivo, sinConfirmar: ConteoDeCola): CifrasEnVivo {
+    val entradasLocales = sinConfirmar.entradas.coerceAtLeast(0)
+    val salidasLocales = sinConfirmar.salidas.coerceAtLeast(0)
+    val entraron = v.entraron.coerceAtLeast(0) + entradasLocales
+    val salieron = v.salieron.coerceAtLeast(0) + salidasLocales
+    val esperados = v.esperados.coerceAtLeast(0)
+    val filas = v.porPuerta.map { FilaDePuertaEnVivo(it.nombre, it.entraron, it.salieron, it.dentro) }.toMutableList()
+    if (entradasLocales + salidasLocales > 0) {
+        filas += FilaDePuertaEnVivo("Este aparato · sin confirmar", entradasLocales, salidasLocales, entradasLocales - salidasLocales, esteAparato = true)
+    }
+    return CifrasEnVivo(
+        entraron = entraron,
+        salieron = salieron,
+        dentro = (entraron - salieron).coerceAtLeast(0),
+        esperados = esperados,
+        faltan = (esperados - entraron).coerceAtLeast(0),
+        avance = if (esperados > 0) (entraron.toFloat() / esperados).coerceIn(0f, 1f) else 0f,
+        sinConfirmar = ConteoDeCola(entradasLocales, salidasLocales),
+        filas = filas,
+    )
+}
+
+fun rotuloSinConfirmar(n: Int): String? = if (n > 0) "Incluye ${miles(n)} sin confirmar" else null
+
+/** «+2», «−1», «0»: la cifra con signo de la fila de este aparato. */
+fun conSigno(valor: Int): String = when {
+    valor > 0 -> "+${miles(valor)}"
+    valor < 0 -> "−${miles(-valor)}"
+    else -> "0"
+}
+
+/** Lo que dice una fila de «Por puerta», todo con rótulo: «Entraron 5 · Salieron 1 · Dentro 4». */
+fun renglonDePuerta(f: FilaDePuertaEnVivo): String =
+    "Entraron ${miles(f.entraron)} · Salieron ${miles(f.salieron)} · Dentro ${if (f.esteAparato) conSigno(f.dentro) else miles(f.dentro)}"

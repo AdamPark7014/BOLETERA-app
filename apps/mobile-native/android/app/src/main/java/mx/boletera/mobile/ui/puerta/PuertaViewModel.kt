@@ -114,6 +114,10 @@ class PuertaViewModel(
     /** Escaneos hechos sin señal que todavía no llegan al servidor. */
     var pendientes by mutableIntStateOf(0)
         private set
+
+    /** Lo de este teléfono que el servidor aún no cuenta, separado en entradas y salidas: En vivo lo suma a las cifras del servidor. */
+    var sinConfirmar by mutableStateOf(ConteoDeCola())
+        private set
     var conflictos by mutableStateOf<List<ConflictoSync>>(emptyList())
         private set
     var sincronizando by mutableStateOf(false)
@@ -244,6 +248,7 @@ class PuertaViewModel(
         validador = null
         lista = EstadoLista.SinDescargar
         pendientes = 0
+        sinConfirmar = ConteoDeCola()
         conflictos = emptyList()
         if (previa != null && previa != id) {
             // Cerrar la función: primero sube lo escaneado sin señal y DESPUÉS se borran su lista y sus claves.
@@ -412,7 +417,9 @@ class PuertaViewModel(
                 val v = api.enVivo(evento)
                 if (evento != eventoId) return@launch
                 enVivo = CargaPersonal.Listo(v)
-                dentro = v.dentro
+                // Una sola base (PU6-02 de iOS): lo del servidor MÁS lo de este teléfono que aún no cuenta; así el encabezado,
+                // «Dentro ahora» y «Han entrado − Han salido» dicen lo mismo en teléfono y en tableta.
+                dentro = cifrasEnVivo(v, sinConfirmar).dentro
                 guardarCifras()
             } catch (e: CancellationException) {
                 throw e
@@ -472,7 +479,9 @@ class PuertaViewModel(
             validador = v
             lista = EstadoLista.Lista(meta)
         }
-        pendientes = almacen.cola().size
+        val colaGuardada = almacen.cola()
+        pendientes = colaGuardada.size
+        sinConfirmar = conteoDeCola(colaGuardada)
         conflictos = almacen.conflictos()
     }
 
@@ -572,12 +581,14 @@ class PuertaViewModel(
         val cola = withContext(Dispatchers.IO) { almacen.cola() }
         if (cola.isEmpty()) {
             pendientes = 0
+            sinConfirmar = ConteoDeCola()
             return
         }
         sincronizando = true
         try {
             enviarCola(almacen) { enviados, hayConflictos ->
                 pendientes = (pendientes - enviados).coerceAtLeast(0)
+                sinConfirmar = withContext(Dispatchers.IO) { conteoDeCola(almacen.cola()) }
                 if (hayConflictos) conflictos = withContext(Dispatchers.IO) { almacen.conflictos() }
             }
         } catch (e: CancellationException) {
@@ -586,7 +597,9 @@ class PuertaViewModel(
             avisoDe(e, "No se pudo sincronizar.")
         } finally {
             sincronizando = false
-            pendientes = withContext(Dispatchers.IO) { almacen.cola().size }
+            val restante = withContext(Dispatchers.IO) { almacen.cola() }
+            pendientes = restante.size
+            sinConfirmar = conteoDeCola(restante)
         }
     }
 
@@ -702,7 +715,9 @@ class PuertaViewModel(
             } catch (_: Throwable) {
             }
         }
-        pendientes = withContext(Dispatchers.IO) { almacen.cola().size }
+        val restante = withContext(Dispatchers.IO) { almacen.cola() }
+        pendientes = restante.size
+        sinConfirmar = conteoDeCola(restante)
     }
 
     /**
@@ -741,6 +756,7 @@ class PuertaViewModel(
         res.escaneo?.let { e ->
             withContext(Dispatchers.IO) { AlmacenSinRed(carpetaDe(evento)).anotar(e) }
             pendientes += 1
+            sinConfirmar = sinConfirmar.con(e.modo)
         }
         return res.resultado
     }
