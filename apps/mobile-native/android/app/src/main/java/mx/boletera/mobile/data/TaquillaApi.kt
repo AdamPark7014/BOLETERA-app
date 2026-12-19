@@ -560,10 +560,10 @@ class TaquillaApi(private val api: ApiClient) {
         cantidad: Int,
         tipos: Map<String, Int>,
         codigoPromo: String = "",
+        metodo: MetodoPago = MetodoPago.EFECTIVO,
     ): CartQuote {
-        // Canal de la taquilla: sin él el servidor cotizaba con los cargos de la web.
-        val cuerpo = cartQuoteBody(eventId, offerId, cantidad, tipos).put("channel", "TAQUILLA")
-        if (codigoPromo.isNotBlank()) cuerpo.put("promotionCode", codigoPromo.trim())
+        // Canal de la taquilla y forma de pago de la orden: sin ellos el servidor cotizaba con los cargos de la web.
+        val cuerpo = cuerpoDeCotizacion(eventId, offerId, cantidad, tipos, codigoPromo, metodo)
         return parseCartQuote(api.post("pricing/calculate-cart", cuerpo))
     }
 
@@ -596,8 +596,9 @@ class TaquillaApi(private val api: ApiClient) {
     ): PosCobro {
         val cuerpo = cuerpoDeCobro(terminalId, sessionId, cashierId, venta, clientSaleId, recibido, cambio, total)
         val cobro = parsePosCobro(api.post("taquilla/checkout", cuerpo))
-        // Si el servidor no repite lo recibido, se conserva lo que se tecleó en pantalla.
-        return cobro.copy(recibido = cobro.recibido ?: recibido, cambio = cobro.cambio ?: cambio)
+        // Si el servidor no repite lo recibido, se conserva lo que se tecleó en pantalla. El cambio NO se rellena con el de
+        // la pantalla: lo calcula el servidor con el total real de la orden y, si no lo manda, `cierreDeVenta` lo calcula.
+        return cobro.copy(recibido = cobro.recibido ?: recibido)
     }
 
     suspend fun resumen(sessionId: String): PosResumen =

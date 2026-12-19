@@ -116,6 +116,21 @@ class TaquillaViewModel(
         private set
     var cobrando by mutableStateOf(false)
         private set
+
+    /** Se está pidiendo al servidor el total de ESTA venta con ESTA forma de pago (tarjeta y mixto, TQ-A4-01/02). */
+    var verificando by mutableStateOf(false)
+        private set
+    var errorVerificacion by mutableStateOf<String?>(null)
+        private set
+    /** El servidor confirmó otra cifra que la que se enseñaba: se dice cuánto cobrar antes de tocar la terminal. */
+    var avisoDeTotal by mutableStateOf<String?>(null)
+        private set
+
+    /** Forma de pago («CASH» o «CARD») de la cotización que está en pantalla. */
+    private var familiaCotizada: String? = null
+    /** Clave de la venta cuyo total ya confirmó el servidor al abrir la hoja de cobro. */
+    private var claveVerificada: String? = null
+    private var verificarJob: Job? = null
     var errorCobro by mutableStateOf<String?>(null)
         private set
     var exito by mutableStateOf<ExitoVenta?>(null)
@@ -333,8 +348,18 @@ class TaquillaViewModel(
     }
 
     fun elegirMetodo(m: MetodoPago) {
+        if (metodo == m) return
         metodo = m
         if (m != MetodoPago.MIXTO) efectivoMixtoTexto = ""
+        errorVerificacion = null
+        avisoDeTotal = null
+        errorCobro = null
+        // La forma de pago es parte de la cotización: efectivo y mixto comparten total; con tarjeta se pide otra.
+        if (hojaCobro) {
+            if (exigeTotalConfirmado(m, cortesia != null) || formaDeCotizacion(m) != familiaCotizada) verificarTotal()
+        } else if (formaDeCotizacion(m) != familiaCotizada) {
+            cotizar()
+        }
     }
 
     fun cambiarEfectivoMixto(texto: String) {
@@ -381,12 +406,13 @@ class TaquillaViewModel(
             return
         }
         verificarPinYSeguir(pin) {
-            val q = api.cotizar(f, z, cantidad, tipos, limpio)
+            val q = api.cotizar(f, z, cantidad, tipos, limpio, metodo)
             if (redondear2(q.discount) <= 0.004) {
                 errorAutorizar = "Ese código no da descuento en esta venta."
             } else {
                 codigoPromo = limpio
                 cotizacion = cotizacionDe(q)
+                familiaCotizada = formaDeCotizacion(metodo)
                 hojaAutorizar = null
             }
         }
@@ -450,11 +476,13 @@ class TaquillaViewModel(
         cotizacion = Cotizacion.Calculando
         val n = cantidad
         val seleccion = tipos
+        val forma = metodo
         cotizarJob = viewModelScope.launch {
             delay(180) // si toca varias veces el +, solo se pregunta la última
             try {
-                val q = api.cotizar(f, z, n, seleccion, codigoPromo)
+                val q = api.cotizar(f, z, n, seleccion, codigoPromo, forma)
                 cotizacion = cotizacionDe(q)
+                familiaCotizada = formaDeCotizacion(forma)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -501,13 +529,87 @@ class TaquillaViewModel(
     fun abrirCobro() {
         if (totalVenta() == null || cobrando) return
         errorCobro = null
+        errorVerificacion = null
+        avisoDeTotal = null
+        // Cada vez que se abre la hoja se pide una cotización fresca: la de hace minutos ya no vale para la terminal.
+        claveVerificada = null
         hojaCobro = true
+        // Tarjeta y mixto: la cifra que se teclea en la terminal del banco se confirma con el servidor antes de enseñarla.
+        if (exigeTotalConfirmado(metodo, cortesia != null)) verificarTotal()
     }
 
     fun cerrarCobro() {
         if (cobrando) return
         hojaCobro = false
         errorCobro = null
+        errorVerificacion = null
+        avisoDeTotal = null
+        verificarJob?.cancel()
+        verificando = false
+    }
+
+    private fun claveActual(): String? = ventaActual()?.let { claveDeCotizacion(it) }
+
+    /**
+     * ¿La cifra de la hoja es la que el servidor cobrará para ESTA venta? Tarjeta y mixto exigen una cotización fresca,
+     * pedida al abrir la hoja con el canal y la forma de pago de la orden; el efectivo, que la cotización en pantalla sea
+     * de su misma forma de pago. La cortesía no cobra.
+     */
+    val totalConfirmado: Boolean
+        get() {
+            if (cotizacion !is Cotizacion.Lista || verificando) return false
+            if (cortesia != null) return true
+            return if (exigeTotalConfirmado(metodo, false)) {
+                claveVerificada != null && claveVerificada == claveActual()
+            } else {
+                familiaCotizada == formaDeCotizacion(metodo)
+            }
+        }
+
+    /**
+     * Pide una cotización fresca con el canal TAQUILLA y la forma de pago de la venta. Si el total cambió respecto del que
+     * se enseñaba, la hoja se actualiza y el aviso dice la cifra que hay que cobrar. Sin señal o con error del servidor
+     * queda `errorVerificacion` y el cobro no se puede registrar hasta confirmar (nada de cobrar «a ciegas»).
+     */
+    fun verificarTotal() {
+        val venta = ventaActual() ?: return
+        val f = funcionId ?: return
+        val z = zonaId ?: return
+        val clave = claveDeCotizacion(venta)
+        if (verificando || cobrando) return
+        if (claveVerificada == clave && cotizacion is Cotizacion.Lista) return
+        val anterior = totalVenta()
+        val enTarjeta = venta.metodo == MetodoPago.TARJETA
+        verificando = true
+        errorVerificacion = null
+        verificarJob = viewModelScope.launch {
+            try {
+                val q = api.cotizar(f, z, venta.cantidad, venta.tipos, venta.codigoPromo, venta.metodo)
+                // La venta cambió mientras se confirmaba: esa cifra ya no es la de esta venta.
+                if (claveActual() != clave) return@launch
+                cotizarJob?.cancel()
+                val nueva = cotizacionDe(q)
+                cotizacion = nueva
+                familiaCotizada = formaDeCotizacion(venta.metodo)
+                claveVerificada = clave
+                if (anterior != null && Math.abs(anterior - nueva.total) > 0.009) {
+                    val efectivo = if (venta.metodo == MetodoPago.MIXTO) efectivoDeMixto(nueva.total, efectivoMixtoTexto) else 0.0
+                    val enTerminal = if (enTarjeta) nueva.total else redondear2(maxOf(0.0, nueva.total - efectivo))
+                    avisoDeTotal = if (venta.metodo == MetodoPago.EFECTIVO) {
+                        "El servidor confirmó otro total: ${dinero(nueva.total)} y no ${dinero(anterior)}."
+                    } else {
+                        TotalConfirmado.avisoDeCambio(anterior, nueva.total, enTerminal, esParteDeTarjeta = venta.metodo == MetodoPago.MIXTO)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val err = avisoDe(e, TotalConfirmado.NO_SE_PUDO)
+                errorVerificacion = if (err.sinSenal) "Sin señal. ${TotalConfirmado.NO_SE_PUDO}" else err.mensaje.ifBlank { TotalConfirmado.NO_SE_PUDO }
+            } finally {
+                verificando = false
+            }
+        }
     }
 
     /**
@@ -521,6 +623,11 @@ class TaquillaViewModel(
         val total = totalVenta() ?: return
         val t = terminal ?: return
         val s = turno ?: return
+        // Con tarjeta o mixto no se registra una cifra que el servidor no haya confirmado para ESTA venta.
+        if (!totalConfirmado) {
+            errorCobro = if (verificando) TotalConfirmado.ESPERA else TotalConfirmado.FALTA_CONFIRMAR
+            return
+        }
         // Efectivo: contra el total. Mixto: contra la parte que se paga en efectivo. Tarjeta y cortesía: sin cambio.
         val aCobrarEnEfectivo = when {
             venta.cortesia -> null
@@ -556,26 +663,29 @@ class TaquillaViewModel(
                     total = total,
                 )
                 intento = null
-                // El cambio se calcula con lo que cobró el servidor, no con el estimado.
-                val cambioFinal = when {
-                    venta.cortesia -> null
-                    venta.metodo == MetodoPago.EFECTIVO -> calcularCambio(cobro.total, cambio?.recibido?.toString().orEmpty())
-                    venta.metodo == MetodoPago.MIXTO -> cambio
-                    else -> null
-                }
+                // Todo lo que se enseña sale de lo que cobró el servidor: el total final y el cambio (que él calcula).
+                val cierre = cierreDeVenta(
+                    metodo = venta.metodo,
+                    cortesia = venta.cortesia,
+                    totalCotizado = total,
+                    totalFinal = cobro.total,
+                    recibido = cambio?.recibido,
+                    efectivoMixto = venta.efectivoMixto,
+                    cambioServidor = cobro.cambio?.takeIf { venta.metodo != MetodoPago.TARJETA && !venta.cortesia },
+                )
                 if (referencia.isNotBlank() && venta.metodo != MetodoPago.EFECTIVO && !venta.cortesia) {
                     local.guardarReferencia(cobro.orderId, referencia)
                 }
                 if (venta.metodo == MetodoPago.MIXTO && !venta.cortesia) {
                     val efectivo = venta.efectivoMixto ?: 0.0
-                    local.guardarMixto(cobro.orderId, efectivo, redondear2(cobro.total - efectivo))
+                    local.guardarMixto(cobro.orderId, efectivo, redondear2(cierre.totalFinal - efectivo))
                 }
                 exito = ExitoVenta(
-                    cobro = cobro,
+                    cobro = cobro.copy(total = cierre.totalFinal),
                     metodo = venta.metodo,
-                    recibido = cambioFinal?.recibido,
-                    cambio = cambioFinal?.cambio,
-                    totalCambioDistinto = cobro.total > 0 && Math.abs(cobro.total - total) > 0.009,
+                    recibido = cierre.entregado,
+                    cambio = cierre.cambio,
+                    aviso = cierre.aviso,
                     cortesia = venta.cortesia,
                     efectivoMixto = venta.efectivoMixto,
                     referencia = referencia.takeIf { it.isNotBlank() && venta.metodo != MetodoPago.EFECTIVO && !venta.cortesia },
@@ -587,9 +697,17 @@ class TaquillaViewModel(
                 throw e
             } catch (e: Throwable) {
                 val err = avisoDe(e, "No se pudo cobrar. Revisa la venta e inténtalo de nuevo.")
-                errorCobro = if (err.sinSenal) {
-                    "Sin señal. No sabemos si llegó el cobro: toca «Cobrar» otra vez, no se cobra doble."
-                } else err.mensaje
+                errorCobro = when {
+                    err.sinSenal -> "Sin señal. No sabemos si llegó el cobro: toca «Cobrar» otra vez, no se cobra doble."
+                    TotalConfirmado.esPartesNoSuman(err.mensaje) -> {
+                        // El total de la orden no es el que se enseñaba: se vuelve a confirmar antes de tocar la terminal.
+                        claveVerificada = null
+                        intento = null
+                        verificarTotal()
+                        TotalConfirmado.NO_SUMAN
+                    }
+                    else -> err.mensaje
+                }
                 Retroalimentacion.fallo(contexto)
             } finally {
                 cobrando = false
@@ -817,8 +935,8 @@ data class ExitoVenta(
     val metodo: MetodoPago,
     val recibido: Double?,
     val cambio: Double?,
-    /** El servidor cobró distinto a lo estimado: se avisa para revisar el cambio. */
-    val totalCambioDistinto: Boolean,
+    /** Lo que hay que hacer si lo cobrado difiere de lo que se enseñó (total final, cambio o terminal). Null si coincide. */
+    val aviso: String?,
     val cortesia: Boolean = false,
     /** Mixto: la parte que se cobró en efectivo (el resto fue con tarjeta). */
     val efectivoMixto: Double? = null,
