@@ -283,7 +283,8 @@ struct TaquillaCobroHoja: View {
         HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(spacing: 12) {
-                    filaVolver
+                    // TQ5-03: «Volver a la venta» va en la columna de la derecha (arriba): en el teléfono acostado la columna del
+                    // total y el cambio medía ≈ 35 pt más que la pantalla y la tarjeta «Cambio» quedaba cortada por la barra.
                     resumen
                     if metodo == .efectivo {
                         filaCambio(TaquillaDinero.calcularCambioVista(total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto))
@@ -297,8 +298,11 @@ struct TaquillaCobroHoja: View {
             .frame(maxWidth: .infinity)
             Rectangle().fill(piel.borde).frame(width: 1)
             ScrollView {
-                seccionMetodo(cambioAparte: true)
-                    .padding(16)
+                VStack(spacing: 12) {
+                    filaVolver
+                    seccionMetodo(cambioAparte: true)
+                }
+                .padding(16)
             }
             .frame(maxWidth: .infinity)
         }
