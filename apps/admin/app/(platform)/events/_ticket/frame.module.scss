@@ -38,7 +38,8 @@
   --gold-wash: rgba(214, 178, 122, 0.12);
   --gold-fill: var(--bt-pro-gold-fill);
   --surface-fill:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 64px), var(--bt-pro-card);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 64px),
+    var(--bt-pro-card);
   --surface-edge: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 32px -16px rgba(0, 0, 0, 0.8);
   --r-card: 16px;
@@ -3082,4 +3083,117 @@ button.kpi:focus-visible {
   .goldButton {
     min-height: 44px;
   }
+}
+
+/* Formularios agrupados (Pro, 19-12-2026): como Ajustes de Apple, una sola superficie con renglones
+   «nombre a la izquierda, control a la derecha» y filetes entre ellos; antes cada campo era una caja
+   suelta en una cuadrícula y la pantalla parecía un mosaico. */
+.stack:has(> [data-param]) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 4px 0;
+  border: 1px solid var(--surface-edge, var(--line));
+  border-radius: 16px;
+  background: var(--surface-fill, var(--card));
+  box-shadow: var(--surface-shadow, none);
+}
+
+.stack:has(> [data-param]) > :not([data-param]) {
+  padding: 16px 20px 4px;
+}
+
+.stack > [data-param] + [data-param] {
+  border-top: 1px solid var(--line);
+}
+
+.canvas .stack > :global([data-param]) > section {
+  display: grid;
+  grid-template-columns: minmax(160px, 240px) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 6px;
+  height: auto;
+  min-height: 56px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.canvas .stack > :global([data-param]) > section > * {
+  grid-column: 2;
+}
+
+/* Con control: el nombre ocupa la columna izquierda. */
+.canvas .stack > :global([data-param]) > section:has(> div + div) > div:first-child {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  align-self: center;
+}
+
+/* Solo lectura: nombre y valor en el mismo renglón, el valor a la derecha. */
+.canvas .stack > :global([data-param]) > section:not(:has(> div + div)) > div:first-child {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.canvas
+  .stack
+  > :global([data-param])
+  > section:not(:has(> div + div))
+  > div:first-child
+  > p:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas .stack > :global([data-param]) > section > div:first-child > p:first-child {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .stack:has(> [data-param]) {
+    max-width: none;
+  }
+
+  .canvas .stack > :global([data-param]) > section {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 16px;
+  }
+
+  .canvas .stack > :global([data-param]) > section:has(> div + div) > div:first-child {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .canvas .stack > :global([data-param]) > section > * {
+    grid-column: 1;
+  }
+}
+
+.stack:has(> [data-param]) > [data-param] {
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.canvas .stack > :global([data-param]) > section > div:not(:first-child) {
+  justify-self: end;
+  width: 100%;
+  max-width: 440px;
+}
+
+.canvas
+  .stack
+  > :global([data-param])
+  > section
+  > div:not(:first-child)
+  :is(input, select, textarea) {
+  width: 100%;
 }

@@ -106,6 +106,7 @@ export function clockTime(iso: string | null): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleTimeString('es-MX', {
+    timeZone: 'America/Mexico_City',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -117,6 +118,7 @@ export function dayAndTime(iso: string | null): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleString('es-MX', {
+    timeZone: 'America/Mexico_City',
     day: '2-digit',
     month: 'short',
     hour: '2-digit',

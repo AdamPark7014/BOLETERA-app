@@ -20,7 +20,6 @@ import {
   SalesChannel,
   TicketStatus,
   HoldStatus,
-  UserRole,
 } from '@prisma/client';
 import {
   QR_ROTATION_SECONDS,
@@ -33,6 +32,8 @@ import {
   getProvider,
   isMethodAllowedForChannel,
   BanorteProvider,
+  demoPaymentsAllowed,
+  getBanorteConfig,
 } from '@boletera/payments';
 import { PaymentGatewayService } from '../payment/payment-gateway.service';
 import type { PaymentProvider, SalesChannelType } from '@boletera/payments';
@@ -72,21 +73,11 @@ import { walletTicketFields } from './ticket-wallet-fields';
 
 initDefaultProviders();
 
-/** Personal que puede operar canales de taquilla y venta presencial. */
-const BOX_OFFICE_ROLES: UserRole[] = [
-  UserRole.TAQUILLA,
-  UserRole.TAQUILLA_SUPERVISOR,
-  UserRole.TAQUILLA_ADMIN,
-  UserRole.VENUE_MANAGER,
-  UserRole.ADMIN,
-  UserRole.SUPER_ADMIN,
-];
-
-/**
- * Quién puede regalar inventario. Un invitado anónimo, nunca. El promotor tampoco (regla de Adam, 12-12-2026): solo
- * ve su evento desde su portal; las cortesías las emite el equipo de la boletera.
+/*
+ * Cortesías y venta presencial ya no entran por `POST /orders` (auditoría 19-12-2026):
+ * solo por `/taquilla/checkout`, con sesión de caja, PIN de gerente y evento de la
+ * organización del cajero. El promotor tampoco emite cortesías (Adam, 12-12-2026).
  */
-const COMP_ROLES: UserRole[] = [...BOX_OFFICE_ROLES];
 
 /** Comisión de respaldo si la organización no la tiene configurada. */
 
@@ -241,23 +232,17 @@ export class OrdersService {
     let cashierId = dto.cashierId;
 
     if (dto.untrustedRequest) {
-      const isStaff = !!actor && BOX_OFFICE_ROLES.includes(actor.role);
+      // La ruta pública (`POST /orders`) es SOLO para el comprador que paga en línea.
+      // Auditoría 19-12-2026: un TAQUILLA/ADMIN de cualquier organización mandaba
+      // `x-channel: TAQUILLA` + `paymentMethod: CASH` y la venta quedaba COMPLETED al
+      // instante, sin caja abierta, sin PIN y sin comprobar que el evento fuera suyo.
+      // La venta presencial vive en `/taquilla/checkout` (sesión de caja + PIN).
       const isAuthenticated = !!actor;
-      // `x-channel` queda como telemetría: sin personal autenticado detrás la
-      // venta es WEB, salvo MOBILE para usuarios con sesión (app Nexara).
-      if (requestedChannel === SalesChannel.MOBILE && isAuthenticated) {
-        channel = SalesChannel.MOBILE;
-      } else if (requestedChannel !== SalesChannel.WEB && !isStaff) {
-        channel = SalesChannel.WEB;
-      }
-      // El cajero es quien firma el token, no quien manda `x-cashier-id`.
-      cashierId =
-        (channel === SalesChannel.TAQUILLA ||
-          channel === SalesChannel.PROMOTER ||
-          channel === SalesChannel.VIP) &&
-        actor
-          ? actor.id
-          : undefined;
+      channel =
+        requestedChannel === SalesChannel.MOBILE && isAuthenticated
+          ? SalesChannel.MOBILE
+          : SalesChannel.WEB;
+      cashierId = undefined;
       // `?ref=` en el cuerpo es la señal de afiliado: no se confía en x-channel.
       if (affiliateRef) {
         channel = SalesChannel.AFFILIATE;
@@ -273,18 +258,12 @@ export class OrdersService {
     }
 
     const compRequested = dto.isComp === true || (dto.paymentMethod ?? '').toUpperCase() === 'COMP';
-    if (compRequested && dto.untrustedRequest && !(actor && COMP_ROLES.includes(actor.role))) {
-      throw new ForbiddenException('Solo el personal autorizado puede emitir cortesías');
-    }
-    // Una cortesía solo en eventos de la organización de quien la emite (súper admin, cualquiera).
-    if (
-      compRequested &&
-      dto.untrustedRequest &&
-      actor &&
-      actor.role !== UserRole.SUPER_ADMIN &&
-      actor.organizationId !== event.organizationId
-    ) {
-      throw new ForbiddenException('Solo el personal autorizado puede emitir cortesías');
+    // Cortesías y efectivo solo por la taquilla (sesión de caja, PIN de gerente y
+    // evento de su organización). Por la ruta pública, nunca, sea quien sea.
+    if (compRequested && dto.untrustedRequest) {
+      throw new ForbiddenException(
+        'Las cortesías se emiten desde la taquilla con el PIN de gerente.'
+      );
     }
 
     let userId = dto.userId;
@@ -531,11 +510,12 @@ export class OrdersService {
     }
     // Tarjeta en línea con pasarela propia de la organización (CentumPay): el
     // comprador paga en la ventana de CentumPay y el aviso firmado completa la orden.
+    // AFFILIATE es la misma compra en línea con `?ref=`: paga igual que WEB (antes
+    // se saltaba CentumPay y caía en la captura síncrona de Banorte, ver abajo).
+    const onlineSale =
+      channelType === 'WEB' || channelType === 'MOBILE' || channelType === 'AFFILIATE';
     const centumAccount =
-      !isComp &&
-      method === 'CARD' &&
-      (channelType === 'WEB' || channelType === 'MOBILE') &&
-      this.gateways
+      !isComp && method === 'CARD' && onlineSale && this.gateways
         ? await this.gateways.accountForSale(event.organizationId)
         : null;
     const providerId = method === 'CASH' ? 'cash' : 'banorte';
@@ -574,6 +554,21 @@ export class OrdersService {
         buyerName,
         paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO',
       });
+
+    // Candado de la auditoría del 19-12-2026: una compra que entra por la ruta
+    // pública NUNCA se liquida en esta misma petición. Solo la confirma el aviso
+    // firmado de la pasarela (o su consulta de estado). La captura síncrona es de
+    // la taquilla, que cobra con su terminal o en efectivo.
+    if (dto.untrustedRequest && !centumAccount && !asyncBanorte) {
+      throw new ForbiddenException('Este método de pago no está disponible en la compra en línea.');
+    }
+    // Banorte sin credenciales (modo demo) no cobra: en el servidor no se abre la
+    // orden con él. Antes el comprador la «confirmaba» solo (`demo-confirm`).
+    if (asyncBanorte && getBanorteConfig().isDemo && !demoPaymentsAllowed()) {
+      throw new ForbiddenException(
+        'Este método de pago no está disponible por ahora. Paga con tarjeta.'
+      );
+    }
 
     const providerGateway = centumAccount
       ? PaymentGateway.CENTUMPAY
@@ -1595,7 +1590,8 @@ export class OrdersService {
     const orders = await this.prisma.order.findMany({
       where: user ? { OR: [{ userId }, { buyerEmail: user.email }] } : { userId },
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      // Antes 50: un comprador frecuente perdía sus órdenes viejas sin aviso.
+      take: 200,
       include: {
         event: {
           select: {

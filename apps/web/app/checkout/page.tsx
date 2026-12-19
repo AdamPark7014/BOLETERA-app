@@ -77,9 +77,13 @@ function isCheckoutMethod(value: unknown): value is PaymentMethodId {
   return value === 'CARD' || value === 'SPEI' || value === 'OXXO';
 }
 
-/** Sin lista, los tres de hoy. Una lista vacía es una organización que los apagó. */
+/**
+ * Sin lista, solo tarjeta: SPEI y OXXO dependen de la pasarela (hoy solo Banorte los
+ * ofrece) y prometerlos sin confirmación lleva a un cobro que no puede hacerse.
+ * Una lista vacía es una organización que los apagó.
+ */
 function readOffered(data: GatewayInfo | null): PaymentMethodId[] {
-  if (!data || !Array.isArray(data.methods)) return ['CARD', 'SPEI', 'OXXO'];
+  if (!data || !Array.isArray(data.methods)) return ['CARD'];
   return data.methods.filter(isCheckoutMethod);
 }
 
@@ -255,7 +259,7 @@ function CheckoutForm() {
         setOffered(readOffered(data));
       })
       .catch(() => {
-        if (!controller.signal.aborted) setOffered(['CARD', 'SPEI', 'OXXO']);
+        if (!controller.signal.aborted) setOffered(['CARD']);
       });
     return () => controller.abort();
   }, [eventId]);

@@ -43,7 +43,8 @@ export function useCrmWorkspace(params: CrmWorkspaceParams) {
     [orgId, params.from, params.to]
   );
 
-  const orders = useOrders({ scope: 'crm', limit: 500 });
+  // El API topa en 200 (admin.service): pedir más solo aparentaba cubrir más.
+  const orders = useOrders({ scope: 'crm', limit: 200 });
   const ordersMetrics = useOrdersMetrics(range);
   const executive = useExecutiveMetrics(range);
   const waitlistMetrics = useWaitlistMetrics(range);

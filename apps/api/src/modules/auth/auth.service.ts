@@ -11,7 +11,9 @@ import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notification/notification.service';
 import { InvitationsService } from './invitations.service';
+import { invalidateUserAuthCache } from './jwt.strategy';
 import { PermissionsService } from './permissions.service';
+import { isDevRuntime } from '../../common/runtime';
 
 /**
  * Alias multi-tenant de Azure AD: aceptan CUALQUIER tenant del mundo (o
@@ -163,6 +165,16 @@ export class AuthService {
       },
     });
     return this.login(input.email, input.password);
+  }
+
+  /**
+   * Cierra la sesión en todos los dispositivos. Los tokens se validan contra
+   * `updatedAt` (jwt.strategy): tocarlo deja sin valor todo token emitido antes.
+   */
+  async revokeAllSessions(userId: string): Promise<{ ok: true }> {
+    await this.prisma.user.update({ where: { id: userId }, data: { updatedAt: new Date() } });
+    invalidateUserAuthCache(userId);
+    return { ok: true };
   }
 
   async me(userId: string) {
@@ -415,8 +427,9 @@ export class AuthService {
     return {
       ok: true,
       message: 'Si el correo existe, enviamos instrucciones.',
-      // Dev helper when SMTP missing
-      ...(process.env.NODE_ENV !== 'production' ? { devResetUrl: resetUrl } : {}),
+      // Solo en la laptop. El servidor corre con NODE_ENV=staging y con `!== 'production'`
+      // cualquiera pedía el enlace de otro correo y le cambiaba la contraseña (auditoría 19-12-2026).
+      ...(isDevRuntime() ? { devResetUrl: resetUrl } : {}),
     };
   }
 

@@ -73,9 +73,11 @@ export function readOrderRows(payload: unknown): {
   rows: OrderListRow[];
   total: number | null;
   hasMore: boolean;
+  nextCursor: string | null;
 } {
   const page = readListPage(payload);
   return {
+    nextCursor: readString(asRecord(payload).nextCursor) ?? null,
     rows: page.items.flatMap((item) => {
       const row = readOrderRow(item);
       return row ? [row] : [];

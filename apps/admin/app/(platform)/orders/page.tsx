@@ -3,14 +3,13 @@
 /**
  * Lista de órdenes — la herramienta de soporte.
  *
- * Limitación conocida del API: `GET /admin/orders` no acepta búsqueda, filtros
- * ni paginación; devuelve un sobre con las más recientes de la organización del
- * JWT. Se dice en pantalla en vez de fingir que el filtro busca en todo el
- * histórico, y la búsqueda por folio cae al servidor (`GET /admin/orders/:id`
- * acepta también `publicId`) para poder llegar a una orden vieja.
+ * Búsqueda, canal y estado se resuelven en el servidor (`GET /admin/orders`
+ * acepta search/status/channel/cursor), así el filtro recorre todo el histórico
+ * y «Cargar más» trae la página siguiente por cursor. El folio exacto además
+ * puede abrirse directo (`GET /admin/orders/:id` acepta `publicId`).
  */
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Field, TicketButton } from '@boletera/ui';
@@ -41,18 +40,70 @@ export default function OrdersPage() {
   );
 }
 
+const PAGE = 50;
+
+const STATUS_VALUES = [
+  'COMPLETED',
+  'PENDING',
+  'PENDING_REFUND',
+  'PARTIALLY_REFUNDED',
+  'REFUNDED',
+  'CANCELLED',
+  'FAILED',
+] as const;
+
+const CHANNEL_VALUES = [
+  'WEB',
+  'MOBILE',
+  'TAQUILLA',
+  'PROMOTER',
+  'COURTESY',
+  'CORPORATE',
+  'RESALE',
+  'AFFILIATE',
+  'INVITATION',
+  'VIP',
+  'PHONE',
+  'ADMIN',
+  'API',
+] as const;
+
+export type OrderFilters = { q: string; channel: string; status: string };
+
 function OrdenesBody() {
   const session = useSession();
   const [rows, setRows] = useState<OrderListRow[]>([]);
   const [total, setTotal] = useState<number | null>(null);
-  const [hasMore, setHasMore] = useState(false);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [nonce, setNonce] = useState(0);
+  const [filters, setFilters] = useState<OrderFilters>({ q: '', channel: 'ALL', status: 'ALL' });
+  const [query, setQuery] = useState('');
   const token = session.token;
   const canSee = hasCapability(session.role, 'orders.view');
   // Abierta desde un evento («Órdenes» en su menú): solo las de ese evento.
   const eventId = useSearchParams().get('evento');
+
+  // La búsqueda espera a que se deje de escribir: una petición por intención, no por tecla.
+  useEffect(() => {
+    const id = window.setTimeout(() => setQuery(filters.q.trim()), 300);
+    return () => window.clearTimeout(id);
+  }, [filters.q]);
+
+  const buildPath = useCallback(
+    (after: string | null) => {
+      const params = new URLSearchParams({ limit: String(PAGE) });
+      if (eventId) params.set('eventId', eventId);
+      if (query.length >= 2) params.set('search', query);
+      if (filters.status !== 'ALL') params.set('status', filters.status);
+      if (filters.channel !== 'ALL') params.set('channel', filters.channel);
+      if (after) params.set('cursor', after);
+      return `/admin/orders?${params.toString()}`;
+    },
+    [eventId, query, filters.status, filters.channel]
+  );
 
   useEffect(() => {
     if (!token || !canSee) {
@@ -61,16 +112,14 @@ function OrdenesBody() {
     }
     let alive = true;
     setError(null);
-    adminApi<unknown>(
-      eventId ? `/admin/orders?eventId=${encodeURIComponent(eventId)}` : '/admin/orders',
-      token
-    )
+    setLoading(true);
+    adminApi<unknown>(buildPath(null), token)
       .then((payload) => {
         if (!alive) return;
         const page = readOrderRows(payload);
         setRows(page.rows);
         setTotal(page.total);
-        setHasMore(page.hasMore);
+        setCursor(page.hasMore ? page.nextCursor : null);
       })
       .catch((cause: unknown) => {
         if (alive) setError(cause);
@@ -81,7 +130,24 @@ function OrdenesBody() {
     return () => {
       alive = false;
     };
-  }, [token, canSee, session.status, nonce, eventId]);
+  }, [token, canSee, session.status, nonce, buildPath]);
+
+  const loadMore = useCallback(async () => {
+    if (!token || !cursor) return;
+    setLoadingMore(true);
+    try {
+      const page = readOrderRows(await adminApi<unknown>(buildPath(cursor), token));
+      setRows((prev) => {
+        const seen = new Set(prev.map((r) => r.id));
+        return [...prev, ...page.rows.filter((r) => !seen.has(r.id))];
+      });
+      setCursor(page.hasMore ? page.nextCursor : null);
+    } catch (cause) {
+      setError(cause);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [token, cursor, buildPath]);
 
   if (session.status === 'anonymous') return <AnonymousView />;
   if (session.status === 'no-org') return <NoOrgView />;
@@ -104,11 +170,28 @@ function OrdenesBody() {
       />
     );
   }
-  if (loading || !token) return <p className={styles.quiet}>Cargando órdenes.</p>;
+  if (!token || (loading && rows.length === 0 && !filtersActive(filters))) {
+    return <p className={styles.quiet}>Cargando órdenes.</p>;
+  }
 
   return (
-    <OrdersList token={token} orders={rows} total={total} hasMore={hasMore} eventId={eventId} />
+    <OrdersList
+      token={token}
+      orders={rows}
+      total={total}
+      hasMore={cursor != null}
+      loading={loading}
+      loadingMore={loadingMore}
+      onLoadMore={() => void loadMore()}
+      filters={filters}
+      setFilters={setFilters}
+      eventId={eventId}
+    />
   );
+}
+
+function filtersActive(f: OrderFilters): boolean {
+  return f.q.trim() !== '' || f.channel !== 'ALL' || f.status !== 'ALL';
 }
 
 function OrdersList({
@@ -116,20 +199,31 @@ function OrdersList({
   orders,
   total,
   hasMore,
+  loading,
+  loadingMore,
+  onLoadMore,
+  filters,
+  setFilters,
   eventId,
 }: {
   token: string;
   orders: OrderListRow[];
   total: number | null;
   hasMore: boolean;
+  loading: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
+  filters: OrderFilters;
+  setFilters: (update: (prev: OrderFilters) => OrderFilters) => void;
   eventId: string | null;
 }) {
   const router = useRouter();
-  // De 15 en 15: la primera pantalla enseña lo que se alcanza a leer; el resto está a un toque.
-  const [shown, setShown] = useState(8);
-  const [q, setQ] = useState('');
-  const [channel, setChannel] = useState('ALL');
-  const [status, setStatus] = useState('ALL');
+  // De 25 en 25: la primera pantalla enseña lo que se alcanza a leer; el resto está a un toque.
+  const [shown, setShown] = useState(25);
+  const { q, channel, status } = filters;
+  const setQ = (value: string) => setFilters((f) => ({ ...f, q: value }));
+  const setChannel = (value: string) => setFilters((f) => ({ ...f, channel: value }));
+  const setStatus = (value: string) => setFilters((f) => ({ ...f, status: value }));
   const [lookup, setLookup] = useState<{ busy: boolean; message: string | null }>({
     busy: false,
     message: null,
@@ -156,25 +250,18 @@ function OrdersList({
   const channelOptions = useMemo(
     () => [
       { value: 'ALL', label: 'Todos los canales' },
-      ...Array.from(new Set(orders.map((o) => o.channel))).map((c) => ({
-        value: c,
-        label: channelWord(c),
-      })),
+      ...CHANNEL_VALUES.map((c) => ({ value: c, label: channelWord(c) })),
     ],
-    [orders]
+    []
   );
 
-  /** Conteo por estado para que el filtro diga cuánto hay antes de aplicarlo. */
-  const statusOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const o of orders) counts.set(o.status, (counts.get(o.status) ?? 0) + 1);
-    return [
-      { value: 'ALL', label: `Todos los estados (${orders.length})` },
-      ...Array.from(counts.entries())
-        .sort((a, b) => b[1] - a[1])
-        .map(([s, n]) => ({ value: s, label: `${orderStatusMeta(s).label} (${n})` })),
-    ];
-  }, [orders]);
+  const statusOptions = useMemo(
+    () => [
+      { value: 'ALL', label: 'Todos los estados' },
+      ...STATUS_VALUES.map((s) => ({ value: s, label: orderStatusMeta(s).label })),
+    ],
+    []
+  );
 
   const attention = useMemo(() => orders.filter((o) => NEEDS_ACTION.has(o.status)), [orders]);
   const completedCount = useMemo(
@@ -219,8 +306,8 @@ function OrdersList({
     }
   }
 
-  const canLookup = FOLIO_RE.test(q.trim()) && filtered.length === 0;
-  const filtering = needle !== '' || channel !== 'ALL' || status !== 'ALL';
+  const canLookup = FOLIO_RE.test(q.trim()) && filtered.length === 0 && !loading;
+  const filtering = filtersActive(filters);
 
   return (
     <section>
@@ -232,16 +319,15 @@ function OrdersList({
           </Link>
         ) : null}
         <p className={styles.quiet}>
-          {formatCount(orders.length)} más recientes
-          {hasMore || (total != null && total > orders.length)
-            ? ' · busca las anteriores por folio'
-            : ''}
+          {total != null
+            ? `${formatCount(total)} órdenes${filtering ? ' con este filtro' : ''}`
+            : `${formatCount(orders.length)}${hasMore ? '+' : ''} órdenes`}
         </p>
       </header>
 
       <div className={styles.kpis} role="group" aria-label="Resumen de órdenes">
         <Link href="/reports" className={styles.kpi}>
-          <p className={styles.kpiLabel}>Cobrado en esta lista</p>
+          <p className={styles.kpiLabel}>Cobrado en lo cargado</p>
           <p className={styles.kpiValue}>
             {totals.length > 0
               ? totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')
@@ -317,15 +403,15 @@ function OrdersList({
         </div>
         <div className={bt.actions}>
           <p className={styles.tertiary} role="status">
-            {formatCount(Math.min(shown, filtered.length))} de {formatCount(filtered.length)}
+            {loading
+              ? 'Buscando…'
+              : `${formatCount(Math.min(shown, filtered.length))} de ${formatCount(total ?? filtered.length)}`}
           </p>
           {filtering ? (
             <TicketButton
               variant="ghost"
               onClick={() => {
-                setQ('');
-                setChannel('ALL');
-                setStatus('ALL');
+                setFilters(() => ({ q: '', channel: 'ALL', status: 'ALL' }));
               }}
             >
               Limpiar filtros
@@ -438,10 +524,20 @@ function OrdersList({
           </table>
         </div>
       )}
-      {filtered.length > shown ? (
+      {filtered.length > shown || hasMore ? (
         <div className={bt.actions}>
-          <TicketButton variant="ghost" onClick={() => setShown((n) => n + 8)}>
-            Ver {formatCount(Math.min(8, filtered.length - shown))} más
+          <TicketButton
+            variant="ghost"
+            disabled={loadingMore}
+            onClick={() => {
+              if (filtered.length > shown) setShown((n) => n + 25);
+              else {
+                setShown((n) => n + 25);
+                onLoadMore();
+              }
+            }}
+          >
+            {loadingMore ? 'Cargando…' : 'Ver más órdenes'}
           </TicketButton>
         </div>
       ) : null}

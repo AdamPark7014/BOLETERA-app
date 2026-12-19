@@ -111,7 +111,7 @@ export async function readApiError(
         kind: 'credential',
         raw,
         message:
-          'Ese método de pago no está disponible en la venta en línea. Elige tarjeta, SPEI u OXXO.',
+          'Ese método de pago no está disponible para esta compra. Elige otro de los que aparecen en el pago.',
       };
     }
     if (/fraud/i.test(raw)) {

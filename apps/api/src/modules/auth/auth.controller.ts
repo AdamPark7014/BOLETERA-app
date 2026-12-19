@@ -72,6 +72,26 @@ export class AuthController {
     return this.auth.register(body ?? ({} as never));
   }
 
+  /**
+   * Salir de este dispositivo. El token es Bearer sin estado: el cliente lo borra
+   * y vence solo. Para invalidarlo ya, usar `sessions/revoke-all`.
+   */
+  @Post('logout')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  logout() {
+    return { ok: true };
+  }
+
+  /** Cierra la sesión en todos los dispositivos (invalida todos los tokens emitidos). */
+  @Post('sessions/revoke-all')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiBearerAuth()
+  revokeAll(@Request() req: { user: { sub: string } }) {
+    return this.auth.revokeAllSessions(req.user.sub);
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
