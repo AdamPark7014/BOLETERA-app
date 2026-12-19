@@ -145,7 +145,7 @@ internal fun DetalleOrden(
             // Cabecera con lo que ya se sabe de la fila: sale al instante mientras llega el resto.
             Column(verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
                 Cifra(orden.titulo, 28.sp, piel.tinta, maxLineas = 2, peso = FontWeight.SemiBold)
-                if (orden.evento.isNotBlank()) Texto(orden.evento, color = piel.tintaSuave, maxLineas = 2)
+                if (orden.evento.isNotBlank()) Texto(orden.evento, color = piel.tintaSuave, maxLineas = 4)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Con letra grande el folio baja a un segundo renglón en lugar de cortarse con «…».

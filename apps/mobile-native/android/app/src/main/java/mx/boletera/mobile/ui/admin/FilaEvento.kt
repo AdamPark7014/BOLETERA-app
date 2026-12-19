@@ -171,7 +171,20 @@ internal fun textoCuando(empieza: String?, ahora: Long): String {
 }
 
 /** «Arena Monterrey · Monterrey»: la sede y la ciudad, partibles solo entre una y otra o por sus espacios. */
-internal fun textoLugar(lugar: String): String = unirLugares(lugar.split(" · "))
+internal fun textoLugar(lugar: String): String {
+    val partes = lugar.split(" · ").map { it.trim() }.filter { it.isNotEmpty() }
+    // Un trozo ya contenido en otro no se repite: «Arena Ciudad de México · Ciudad de México» → «Arena Ciudad de México»
+    // (ADM-A4-14). Si dos son iguales, queda el primero.
+    val claves = partes.map(::claveDeLugar)
+    val unicas = partes.filterIndexed { i, _ ->
+        claves.indices.none { j -> j != i && claves[j].contains(claves[i]) && (claves[j].length > claves[i].length || j < i) }
+    }
+    return unirLugares(unicas)
+}
+
+/** Minúsculas y sin acentos, para comparar nombres de sede y ciudad. */
+internal fun claveDeLugar(texto: String): String =
+    java.text.Normalizer.normalize(texto.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").trim()
 
 /** Los valores a partir de los cuales la tarjeta cambia de acomodo. */
 internal const val LETRA_GRANDE = 1.15f
@@ -200,11 +213,13 @@ internal fun TarjetaEvento(
     ahora: Long,
     mostrarLugar: Boolean,
     resaltada: Boolean = false,
+    /** La alerta de arriba ya habla de este evento: el chip no se repite debajo (ADM-A4-07). */
+    sinEtiqueta: Boolean = false,
     onClick: () -> Unit,
 ) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(Radio.Tarjeta)
-    val etiqueta = etiquetaDeEvento(e)
+    val etiqueta = if (sinEtiqueta) null else etiquetaDeEvento(e)
     // Sin ritmo que comparar la barra va neutra (el morado no significaba nada); agotado va en verde.
     val colorBarra = when {
         e.agotado -> piel.exito

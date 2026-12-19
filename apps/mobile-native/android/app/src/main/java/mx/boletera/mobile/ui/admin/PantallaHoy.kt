@@ -156,7 +156,7 @@ internal fun HoyPantalla(
                             onAbrir = onAbrirEvento,
                         )
                     }
-                    ProximosEventos(vistos, ahora, onAbrirEvento, onVerEventos)
+                    ProximosEventos(vistos, ahora, onAbrirEvento, onVerEventos, idDeLaAlerta = alertas.firstOrNull()?.id)
                 }
             }
         }
@@ -179,7 +179,8 @@ private fun EncabezadoHoy(hoy: Carga<HoyAdmin>, nombre: String?, organizacion: S
     val fecha = FormatoEquipo.fechaLargaMx(System.currentTimeMillis())
     // Con letra grande la fecha y la empresa van en dos renglones: así no queda un «·» colgando al final.
     val letraGrande = LocalDensity.current.fontScale > 1.15f
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // Con letra 2.0 el bloque de texto suma cuatro renglones: el logo se alinea con el primero, no con el centro (ADM-A4-16).
+    Row(Modifier.fillMaxWidth(), verticalAlignment = if (LocalDensity.current.fontScale > 1.3f) Alignment.Top else Alignment.CenterVertically) {
         LogoMarca()
         Spacer(Modifier.width(Esp.S + 4.dp))
         Column(Modifier.weight(1f)) {
@@ -345,6 +346,7 @@ private fun ProximosEventos(
     ahora: Long,
     onAbrir: (String) -> Unit,
     onVerTodos: () -> Unit,
+    idDeLaAlerta: String? = null,
 ) {
     val piel = LocalPiel.current
     Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
@@ -373,7 +375,7 @@ private fun ProximosEventos(
             }
         } else {
             lista.take(5).forEach { e ->
-                TarjetaEvento(e, ahora, mostrarLugar = false) { onAbrir(e.id) }
+                TarjetaEvento(e, ahora, mostrarLugar = false, sinEtiqueta = e.id == idDeLaAlerta) { onAbrir(e.id) }
             }
         }
     }

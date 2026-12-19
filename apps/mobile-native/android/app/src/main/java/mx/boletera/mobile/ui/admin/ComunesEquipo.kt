@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -53,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -392,12 +395,23 @@ internal fun MiniaturaEvento(
             .background(color.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center,
     ) {
-        Cifra(titulo.trim().take(1).uppercase().ifBlank { "·" }, 24.sp, colorDeTextoSobreTinte(color, LocalPiel.current.oscura))
+        // Mientras la foto carga, el boleto de la marca (no una inicial que luego «salta» a foto); si no llega o no hay, la
+        // inicial del evento. Así el mismo evento se ve igual en teléfono y tableta (ADM-A4-10).
+        var estado by remember(final) { mutableStateOf<AsyncImagePainter.State?>(null) }
+        val tinta = colorDeTextoSobreTinte(color, LocalPiel.current.oscura)
+        if (estado !is AsyncImagePainter.State.Success) {
+            if (final != null && estado !is AsyncImagePainter.State.Error) {
+                Icon(Icons.Outlined.ConfirmationNumber, contentDescription = null, tint = tinta.copy(alpha = 0.55f), modifier = Modifier.size(tam / 2))
+            } else {
+                Cifra(titulo.trim().take(1).uppercase().ifBlank { "·" }, 24.sp, tinta)
+            }
+        }
         if (final != null) {
             AsyncImage(
                 model = final,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onState = { estado = it },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -595,7 +609,21 @@ internal fun Modifier.sangrarHorizontal(margen: Dp): Modifier = layout { medible
 
 /** Una fila de chips que se desplaza de lado y llega a la orilla de la pantalla. */
 @Composable
-internal fun FilaDeChips(modifier: Modifier = Modifier, contenido: @Composable RowScope.() -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+internal fun FilaDeChips(
+    modifier: Modifier = Modifier,
+    /** En un panel angosto (lista junto al detalle) los chips pasan al renglón de abajo en vez de quedar cortados por el borde. */
+    envolver: Boolean = false,
+    contenido: @Composable () -> Unit,
+) {
+    if (envolver) {
+        FlowRow(
+            modifier,
+            horizontalArrangement = Arrangement.spacedBy(Esp.S),
+            verticalArrangement = Arrangement.spacedBy(Esp.S),
+        ) { contenido() }
+        return
+    }
     Row(
         modifier
             .sangrarHorizontal(Esp.Margen)
@@ -603,8 +631,7 @@ internal fun FilaDeChips(modifier: Modifier = Modifier, contenido: @Composable R
             .padding(horizontal = Esp.Margen),
         horizontalArrangement = Arrangement.spacedBy(Esp.S),
         verticalAlignment = Alignment.CenterVertically,
-        content = contenido,
-    )
+    ) { contenido() }
 }
 
 /** Chip de filtro de 48 dp de alto: apagado dice qué se puede filtrar; prendido dice el valor elegido. */
@@ -663,7 +690,10 @@ internal fun Esqueleto(
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
         label = "alfa",
     )
-    val base = if (oscuro) LocalPiel.current.destacado else LocalPiel.current.borde
+    // El esqueleto de la tarjeta negra va solo unos tonos más oscuro que los demás: antes era un bloque casi negro y pesado
+    // sobre el fondo claro (ADM-A4-17).
+    val piel = LocalPiel.current
+    val base = if (oscuro) androidx.compose.ui.graphics.lerp(piel.borde, piel.destacado, 0.22f) else piel.borde
     Box(modifier.background(base.copy(alpha = alfa), forma))
 }
 
@@ -714,7 +744,12 @@ internal fun EstadoError(error: ErrorEquipo, alReintentar: (() -> Unit)?, modifi
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (sinPermiso) Icons.Outlined.Lock else Icons.Outlined.CloudOff,
+                // Un ícono por causa: candado sin permiso, antena tachada sin señal, aviso si fue el servidor (ADM-A4-17).
+                when {
+                    sinPermiso -> Icons.Outlined.Lock
+                    error is ErrorEquipo.SinSenal -> Icons.Outlined.CloudOff
+                    else -> Icons.Outlined.ErrorOutline
+                },
                 contentDescription = null,
                 tint = piel.aviso,
                 modifier = Modifier.size(32.dp),

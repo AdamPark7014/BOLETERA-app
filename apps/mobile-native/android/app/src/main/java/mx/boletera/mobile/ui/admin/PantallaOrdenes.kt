@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -291,6 +292,7 @@ internal fun OrdenesPantalla(
 
     val eventoElegido = eventos.firstOrNull { it.id == f.eventoId }
     val claveFecha = claveDeFecha(f, ahora)
+    val altoBajo = LocalConfiguration.current.screenHeightDp < 480
 
     Row(Modifier.fillMaxSize().background(piel.fondo)) {
     Column(Modifier.weight(if (enPanel) 0.5f else 1f).fillMaxHeight()) {
@@ -308,7 +310,7 @@ internal fun OrdenesPantalla(
                 // El título se va con el desplazamiento; solo el buscador y los filtros se quedan fijos
                 // (antes el encabezado completo comía el 28 % de la pantalla).
                 item(key = "barra") { TopBarBT("Órdenes", margen = 0.dp) }
-                stickyHeader(key = "buscador") {
+                val buscador: @Composable () -> Unit = {
                     Column(Modifier.fillMaxWidth().background(piel.fondo)) {
                         Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                             CampoBT(
@@ -320,7 +322,7 @@ internal fun OrdenesPantalla(
                                 enfoque = enfoque,
                                 iconoInicial = Icons.Outlined.Search,
                             )
-                            FilaDeChips {
+                            FilaDeChips(envolver = enPanel) {
                                 ChipFiltro(
                                     f.estado?.let { etiquetaEstadoOrden(it) } ?: "Estado",
                                     activo = f.estado != null, onClick = { hoja = Hoja.ESTADO }, desplegable = true,
@@ -356,6 +358,9 @@ internal fun OrdenesPantalla(
                         )
                     }
                 }
+                // Teléfono acostado: buscador y filtros se van con la lista; fijos ocupaban ~55 % del alto y dejaban ver una sola
+                // tarjeta (ADM-A4-08). En vertical y en tableta se quedan fijos.
+                if (altoBajo) item(key = "buscador") { buscador() } else stickyHeader(key = "buscador") { buscador() }
                 when (val e = lista.estado) {
                     EstadoOrdenes.Cargando -> items(6) {
                         Esqueleto(Modifier.fillMaxWidth().height(88.dp), RoundedCornerShape(Radio.Tarjeta))

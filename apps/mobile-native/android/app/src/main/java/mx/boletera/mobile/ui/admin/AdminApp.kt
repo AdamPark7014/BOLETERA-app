@@ -99,11 +99,19 @@ internal fun claseDeAncho(anchoDp: Int): ClaseDeAncho = when {
 internal fun usaDosPaneles(clase: ClaseDeAncho, pestana: Int, altoDp: Int): Boolean =
     clase == ClaseDeAncho.EXPANDIDA && pestana == PESTANA_EVENTOS && altoDp >= ALTO_DOS_PANELES_DP
 
+/**
+ * Ancho máximo de una pantalla de una columna: 560 dp en tableta vertical (la columna de lectura común, ADM-A4-09: a 630 dp las
+ * barras de progreso quedaban muy largas y lejos de su cifra) y 720 dp acostado.
+ */
+internal fun anchoMaximoContenido(clase: ClaseDeAncho): Int =
+    if (clase == ClaseDeAncho.MEDIA) mx.boletera.mobile.ui.comun.ReglasVentana.COLUMNA_LECTURA_DP else ANCHO_MAXIMO_CONTENIDO_DP
+
 /** Pone el contenido centrado y con un ancho máximo: en una tableta no queda una sola columna de 1,400 px. */
 @Composable
 private fun Centrado(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
+    val clase = claseDeAncho(LocalConfiguration.current.screenWidthDp)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = ANCHO_MAXIMO_CONTENIDO_DP.dp).fillMaxSize()) { contenido() }
+        Box(Modifier.widthIn(max = anchoMaximoContenido(clase).dp).fillMaxSize()) { contenido() }
     }
 }
 

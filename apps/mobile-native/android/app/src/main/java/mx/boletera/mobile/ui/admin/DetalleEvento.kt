@@ -77,7 +77,7 @@ internal fun huecoFinalPx(alturaVista: Int, alturaUltima: Int, relleno: Int): In
  * cuál sección estás. Si el evento no tiene órdenes no se dibujan secciones vacías: se junta todo en una frase.
  * `mostrarVolver` es falso cuando el detalle va en un panel al lado de la lista (tableta).
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun EventoDetalle(
     resumen: Carga<ResumenEvento>,
@@ -105,17 +105,20 @@ internal fun EventoDetalle(
     val secciones = remember(dato != null, sinOrdenes, puedeVerDinero, dato?.interno != null) {
         if (dato == null) emptyList() else seccionesDelEvento(sinOrdenes, puedeVerDinero && dato.interno != null)
     }
-    // La cabecera es el elemento 0; las secciones siguen en orden desde el 1.
-    val indices = remember(secciones) { secciones.indices.map { it + 1 } }
-    val umbralPx = with(densidad) { UMBRAL_SECCION.roundToPx() }
-    val activa by remember(indices, umbralPx) {
-        derivedStateOf {
-            seccionActiva(indices, lista.layoutInfo.visibleItemsInfo.map { it.index to it.offset }, umbralPx)
+    // Pestañas de verdad: cada una enseña SOLO su contenido (antes eran anclas del mismo desplazamiento y «Días» mostraba
+    // también «Dinero del evento», ADM-A4-18).
+    var elegida by rememberSaveable { mutableIntStateOf(0) }
+    val activa = elegida.coerceIn(0, (secciones.size - 1).coerceAtLeast(0))
+    // Con letra 2.0 los cuatro chips no caben en una fila junto a la flecha: pasan a su propio renglón, en dos filas.
+    val letraGrande = densidad.fontScale > 1.3f
+    val chips: @Composable () -> Unit = {
+        secciones.forEachIndexed { i, sec ->
+            ChipFiltro(sec.etiqueta, activo = i == activa, onClick = {
+                elegida = i
+                scope.launch { lista.scrollToItem(0) }
+            })
         }
     }
-    var alturaVista by remember { mutableIntStateOf(0) }
-    var alturaUltima by remember { mutableIntStateOf(0) }
-    val rellenoPx = with(densidad) { Esp.L.roundToPx() }
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
         // Una sola fila fija de 56 dp: volver y los saltos. Antes eran dos filas (casi el 20 % de la pantalla).
@@ -137,25 +140,25 @@ internal fun EventoDetalle(
             } else {
                 Spacer(Modifier.width(Esp.Margen))
             }
-            if (secciones.isNotEmpty()) {
+            if (secciones.isNotEmpty() && !letraGrande) {
                 Row(
                     Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = Esp.S),
                     horizontalArrangement = Arrangement.spacedBy(Esp.S),
                     verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    secciones.forEachIndexed { i, sec ->
-                        ChipFiltro(sec.etiqueta, activo = i == activa, onClick = {
-                            // Con el hueco del final y la fila fuera de la lista, la sección queda justo arriba.
-                            scope.launch { lista.animateScrollToItem(index = indices[i]) }
-                        })
-                    }
-                }
+                ) { chips() }
             }
+        }
+        if (secciones.isNotEmpty() && letraGrande) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = Esp.Margen),
+                horizontalArrangement = Arrangement.spacedBy(Esp.S),
+                verticalArrangement = Arrangement.spacedBy(Esp.S),
+            ) { chips() }
         }
 
         LazyColumn(
             state = lista,
-            modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { alturaVista = it.height },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(bottom = Esp.L),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
@@ -176,13 +179,10 @@ internal fun EventoDetalle(
                 }
                 is EstadoCarga.Listo -> {
                     val r = e.dato
-                    secciones.forEachIndexed { i, sec ->
-                        val esUltima = i == secciones.lastIndex
+                    secciones.getOrNull(activa)?.let { sec ->
                         item(key = sec.name) {
                             Column(
-                                Modifier
-                                    .padding(horizontal = Esp.Margen)
-                                    .then(if (esUltima) Modifier.onSizeChanged { alturaUltima = it.height } else Modifier),
+                                Modifier.padding(horizontal = Esp.Margen),
                                 verticalArrangement = if (sec == Seccion.RESUMEN) Arrangement.spacedBy(Esp.S) else Arrangement.Top,
                             ) {
                                 when (sec) {
@@ -196,9 +196,6 @@ internal fun EventoDetalle(
                                 }
                             }
                         }
-                    }
-                    item(key = "hueco") {
-                        Spacer(Modifier.height(with(densidad) { huecoFinalPx(alturaVista, alturaUltima, rellenoPx).toDp() }))
                     }
                 }
             }
@@ -215,6 +212,7 @@ private fun seccionesDelEvento(sinOrdenes: Boolean, conDinero: Boolean): List<Se
 }
 
 /** La tarjeta negra del evento: boletos vendidos del aforo, avance contra lo esperado y lo cobrado explicado. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TarjetaResumen(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: () -> Unit) {
     val piel = LocalPiel.current
@@ -225,7 +223,12 @@ private fun TarjetaResumen(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: 
     val apagado = piel.sobreDestacado.copy(alpha = 0.72f)
     val avance = if (t.capacidad <= 0) 0f else (t.vendidos.toFloat() / t.capacidad).coerceIn(0f, 1f)
     Column(Modifier.fillMaxWidth().background(piel.destacado, forma).padding(Esp.L)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        // Con letra 2.0 el chip no cabe junto al rótulo: pasa a su propio renglón entero (antes quedaba «Atrasad», ADM-A4-05).
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Esp.Mini),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Texto("Boletos vendidos", tam = 14.sp, color = Marca_Dorado, peso = FontWeight.SemiBold)
             if (ritmo != null && !ritmo.terminado) EtiquetaDeRiesgo(ritmo.riesgo, sobreOscuro = true)
             else Etiquetita(etiquetaEstadoEvento(r.estado), colorDeEstado(r.estado), sobreOscuro = true)
@@ -563,7 +566,8 @@ internal fun VentasPorDia(r: ResumenEvento, color: Color, modifier: Modifier = M
                 }
                 // Con letra grande el día va solo en su renglón y las dos cifras debajo: «dom 13 dic» no se parte en tres líneas.
                 val apilado = LocalDensity.current.fontScale >= 1.3f
-                conVenta.takeLast(7).reversed().forEach { d ->
+                // Mismo sentido que las barras de arriba (del más viejo al más nuevo): antes la lista iba al revés (PR-A4-16).
+                conVenta.takeLast(7).forEach { d ->
                     if (apilado) {
                         Column(Modifier.fillMaxWidth().padding(vertical = Esp.S)) {
                             Texto(FormatoEquipo.diaCorto(d.dia), color = piel.tintaSuave, maxLineas = 1)
