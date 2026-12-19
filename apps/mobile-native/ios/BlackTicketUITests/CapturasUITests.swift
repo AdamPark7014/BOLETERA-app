@@ -344,7 +344,22 @@ final class CapturasUITests: XCTestCase {
             let crear = porId("auth-registro-crear")
             // Cómo se ve el campo con la contraseña corta YA escrita (antes de tocar «Crear cuenta»): en la captura del
             // error el campo salía sin puntos y no se sabía si era el guion o la app.
-            if largo > 0 && largo < 8 { capturar("crear-cuenta-paso2-clave-escrita", nota: "\(largo) caracteres escritos") }
+            if largo > 0 && largo < 8 {
+                capturar("crear-cuenta-paso2-clave-escrita", nota: "\(largo) caracteres escritos")
+                // Con el ojo se enseña lo escrito: si «corta» se lee, el guion sí escribió y los puntos de la contraseña no se
+                // ven (defecto de la app); si el campo sigue vacío, el que falló fue el guion. Solo muestra y vuelve a ocultar.
+                let mostrar = botonPorEtiqueta("Mostrar contraseña")
+                if mostrar.exists {
+                    tocarVisible(mostrar)
+                    pausa(0.8)
+                    capturar("crear-cuenta-paso2-clave-visible", nota: "con el ojo abierto")
+                    let ocultar = botonPorEtiqueta("Ocultar contraseña")
+                    if ocultar.exists {
+                        tocarVisible(ocultar)
+                        pausa(0.8)
+                    }
+                }
+            }
             if largo > 0 && largo < 8 && crear.waitForExistence(timeout: 4) {
                 _ = desplazarHasta(crear, maximo: 4)
                 // `tocar` se niega a todo lo que diga «Crear cuenta» (regla `prohibidos`): por eso el error de la contraseña corta
