@@ -7,6 +7,8 @@ import SwiftUI
 //  - TQ7-01: con la letra de accesibilidad (AX1…AX5) las fichas de monto («Exacto», «$1,000», «Otro monto») y los atajos del
 //    fondo de caja ($0 / $500 / $1,000) van de una en una, a todo el ancho: ninguna cifra se parte a media cifra.
 //  - TQ3-06: «Otro monto» cabe en una línea cuando la letra crece (la columna mínima de la rejilla crece con ella).
+//  - TQ8-01 (tanda 7c): dentro de las hojas de dinero la rejilla se reparte con la escala ACOTADA (1.35), que es la que ven las
+//    fichas; con AX2 vuelve a 3 columnas (teléfono bajo) o 2 (alto) y el teclado de «Otro monto» no baja de la barra.
 //  - TQ5-11 / TQ7-06: el subtítulo de la cabecera («Caja 1 · Turno de …») no se corta: en versión corta (primer nombre) y a
 //    dos renglones con el teléfono acostado; entero y la señal en su propio renglón con letra de accesibilidad.
 //  - TQ7-05: «Quedan 36» nunca se parte en dos renglones (espacio sin salto).
@@ -29,6 +31,14 @@ enum TaquillaFichas {
     /// ya no dejan sitio para «$1,000» sin partirlo.
     static func atajosEnColumna(escala: CGFloat) -> Bool {
         return escala >= Adaptable.letraGrande
+    }
+
+    /// La escala con la que se reparte la rejilla de fichas (TQ8-01). Dentro de las hojas de dinero (`TaquillaHojaDinero`,
+    /// `acotada`) el texto de las fichas NO pasa de `tope` (`letraAcotada`: xxxLarge = 1.35) aunque el sistema vaya a AX2 o AX5:
+    /// repartir con la escala del sistema las ponía en una sola columna (3 × 96 pt) y empujaba el teclado bajo la barra. Fuera de
+    /// esas hojas (tarjeta del cobro, abrir caja) el texto sí crece con el sistema y la rejilla usa la escala completa.
+    static func escalaDeReparto(escala: CGFloat, acotada: Bool, tope: CGFloat) -> CGFloat {
+        return acotada ? min(escala, tope) : escala
     }
 
     /// Ancho mínimo de cada columna de la rejilla de fichas del cobro: 96 pt (70 con el teléfono acostado) con la letra
@@ -68,6 +78,14 @@ enum TaquillaCabeceraReglas {
     /// sin límite en las demás.
     static func renglonesDelSubtitulo(escala: CGFloat, compacta: Bool) -> Int? {
         return subtituloCorto(escala: escala, compacta: compacta) ? 2 : nil
+    }
+
+    /// Renglones del título y del detalle de la tarjeta del evento en Vender (TQ8-02): 2 con la tarjeta compacta (teléfono
+    /// acostado o letra grande), como siempre; sin límite con letra de accesibilidad y fuera del modo compacto, para que
+    /// «sáb 19 de dic · 3:40 p. m. · Arena Ciudad» no pierda la sede detrás de «A…».
+    static func renglonesDeLaTarjetaDelEvento(escala: CGFloat, compacta: Bool) -> Int? {
+        if letraDeAccesibilidad(escala: escala) { return nil }
+        return compacta ? 2 : nil
     }
 }
 

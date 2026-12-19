@@ -246,7 +246,7 @@ struct TaquillaCobroHoja: View {
         let cambio = TaquillaDinero.calcularCambioVista(total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto)
         let tamano: CGFloat = bajo ? 32 : 44
         return VStack(alignment: .leading, spacing: 8) {
-            fichasDeEfectivo(alto: bajo ? 48 : 64, compactas: bajo)
+            fichasDeEfectivo(alto: bajo ? 48 : 64, compactas: bajo, acotada: true)
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Recibido")
@@ -441,8 +441,16 @@ struct TaquillaCobroHoja: View {
     ///
     /// TQ7-01 / TQ3-06: con letra de accesibilidad las fichas van de una en una, a todo el ancho (ninguna cifra se parte a media
     /// cifra); con letra grande la columna mínima crece con la letra para que «Otro monto» quepa en una línea.
-    private func columnasFichas(compactas: Bool) -> [GridItem] {
-        let escala: CGFloat = Adaptable.escalaDeLetra(tamanoLetra)
+    ///
+    /// TQ8-01: `acotada` = las fichas están dentro de una hoja de dinero (`TaquillaHojaDinero.letraAcotada`): su texto no pasa de
+    /// xxxLarge, así que la rejilla se reparte con esa escala (con AX2 vuelve a 3 columnas / 2 si la hoja es alta, no a una
+    /// columna de 3 × 96 pt que empujaba el teclado bajo la barra).
+    private func columnasFichas(compactas: Bool, acotada: Bool = false) -> [GridItem] {
+        let escala: CGFloat = TaquillaFichas.escalaDeReparto(
+            escala: Adaptable.escalaDeLetra(tamanoLetra),
+            acotada: acotada,
+            tope: Adaptable.escalaDeLetra(MedidasEquipo.letraTopeDinamica)
+        )
         if TaquillaFichas.unaColumna(escala: escala) {
             return [GridItem(.flexible(), spacing: 8)]
         }
@@ -451,9 +459,9 @@ struct TaquillaCobroHoja: View {
     }
 
     /// Las fichas de «¿Con cuánto paga?»: los montos rápidos (el exacto dice «Exacto») y «Otro monto».
-    private func fichasDeEfectivo(alto: CGFloat, compactas: Bool = false) -> some View {
+    private func fichasDeEfectivo(alto: CGFloat, compactas: Bool = false, acotada: Bool = false) -> some View {
         let opciones = TaquillaDinero.opcionesEfectivoRapido(total: total)
-        return LazyVGrid(columns: columnasFichas(compactas: compactas), spacing: 8) {
+        return LazyVGrid(columns: columnasFichas(compactas: compactas, acotada: acotada), spacing: 8) {
             ForEach(opciones, id: \.self) { valor in
                 TaquillaFicha(titulo: etiqueta(de: valor), activa: fichaActiva(valor), alto: alto) {
                     elegirEfectivo(valor)

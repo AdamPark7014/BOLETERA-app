@@ -261,6 +261,11 @@ struct TaquillaVenderView: View {
     private func selectorFuncion(cantidadDeFunciones: Int, grande: Bool = false) -> some View {
         let momento: TaquillaMomento = TaquillaFunciones.momento(modelo.funcion?.inicio)
         let compacta: Bool = encabezadoCompacto && !grande
+        // TQ8-02: con letra de accesibilidad la tarjeta no limita los renglones (antes cortaba «3:40 p. m. · A…» y perdía la sede).
+        let renglones: Int? = TaquillaCabeceraReglas.renglonesDeLaTarjetaDelEvento(
+            escala: Adaptable.escalaDeLetra(tamanoLetra),
+            compacta: compacta
+        )
         return Button {
             if cantidadDeFunciones > 1 { mostrarFunciones = true }
         } label: {
@@ -274,7 +279,7 @@ struct TaquillaVenderView: View {
                         .font(Tipografia.texto(grande ? 28 : 22, .bold))
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
-                        .lineLimit(compacta ? 2 : nil)
+                        .lineLimit(renglones)
                         .fixedSize(horizontal: false, vertical: true)
                     if let detalle = modelo.funcion?.detalle, !detalle.isEmpty {
                         if compacta {
@@ -282,7 +287,7 @@ struct TaquillaVenderView: View {
                             Text(TaquillaTextos.unir(TaquillaTextos.partes(de: detalle)))
                                 .font(Tipografia.texto(17))
                                 .foregroundStyle(piel.tintaSuave)
-                                .lineLimit(2)
+                                .lineLimit(renglones)
                                 .fixedSize(horizontal: false, vertical: true)
                         } else {
                             // TQ3-11: «Sáb 20 dic · 8:00 p. m. · Foro» en un renglón o una parte por renglón; sin «·» colgado.
@@ -403,7 +408,9 @@ struct TaquillaVenderView: View {
                     Text(modelo.comprador.estaVacio ? "Opcional: nombre, correo o celular" : modelo.comprador.resumen)
                         .font(Tipografia.texto(17))
                         .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(1)
+                        // TQ8-03: en la columna angosta del iPad vertical «Opcional: nombre, correo o celu…» salía cortado.
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")

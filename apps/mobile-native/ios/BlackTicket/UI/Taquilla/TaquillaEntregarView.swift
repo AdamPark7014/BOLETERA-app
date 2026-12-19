@@ -148,7 +148,8 @@ struct TaquillaEntregarView: View {
         return CampoBT(
             titulo: "Folio, nombre, correo o celular",
             texto: enlace,
-            marcador: "Al menos 2 letras o números",
+            // TQ8-04: «Al menos 2 letras o nú…» salía cortado en el panel angosto del iPad vertical.
+            marcador: "2+ letras o números",
             mayusculas: .never,
             corregir: false,
             error: faltaTexto ? "Escribe al menos 2 letras o números." : nil,

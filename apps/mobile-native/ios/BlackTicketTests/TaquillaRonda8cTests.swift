@@ -65,6 +65,69 @@ final class TaqR8cFichasTests: XCTestCase {
             anterior = ancho
         }
     }
+
+    // MARK: Fichas dentro de las hojas de dinero (TQ8-01, tanda 7c)
+
+    /// La escala tope de las hojas de dinero (`MedidasEquipo.letraTopeDinamica` = xxxLarge = 1.35).
+    private var topeDeLaHoja: CGFloat {
+        return escala(MedidasEquipo.letraTopeDinamica)
+    }
+
+    /// Las columnas que `GridItem.adaptive(minimum:)` pone en `ancho` con `separacion` entre ellas.
+    private func columnasQueCaben(ancho: CGFloat, minimo: CGFloat, separacion: CGFloat) -> Int {
+        return max(1, Int(((ancho + separacion) / (minimo + separacion)).rounded(.down)))
+    }
+
+    func testElTopeDeLaHojaEsXxxLarge() {
+        XCTAssertEqual(topeDeLaHoja, 1.35, accuracy: 0.001)
+    }
+
+    func testDentroDeLaHojaLaRejillaSeRepartePorLaEscalaAcotada() {
+        for tamano in tamanosDeAccesibilidad {
+            let reparto: CGFloat = TaquillaFichas.escalaDeReparto(escala: escala(tamano), acotada: true, tope: topeDeLaHoja)
+            XCTAssertEqual(reparto, 1.35, accuracy: 0.001, "\(tamano)")
+            XCTAssertFalse(TaquillaFichas.unaColumna(escala: reparto), "\(tamano)")
+        }
+    }
+
+    func testFueraDeLaHojaLaRejillaUsaLaEscalaDelSistema() {
+        for tamano in tamanosDeAccesibilidad {
+            let reparto: CGFloat = TaquillaFichas.escalaDeReparto(escala: escala(tamano), acotada: false, tope: topeDeLaHoja)
+            XCTAssertEqual(reparto, escala(tamano), accuracy: 0.001, "\(tamano)")
+            XCTAssertTrue(TaquillaFichas.unaColumna(escala: reparto), "\(tamano)")
+        }
+    }
+
+    func testElTopeDeLaHojaNuncaSubeLaEscalaDeLaLetraNormal() {
+        for tamano in tamanosNormales {
+            let reparto: CGFloat = TaquillaFichas.escalaDeReparto(escala: escala(tamano), acotada: true, tope: topeDeLaHoja)
+            XCTAssertEqual(reparto, escala(tamano), accuracy: 0.001, "\(tamano)")
+        }
+    }
+
+    func testConAx2EnLaHojaElTecladoNoQuedaBajoTresFichasEnColumna() {
+        // iPhone de pie: 402 pt de ancho − 2 × 16 de margen = 370 pt de hoja; 8 pt entre fichas.
+        let reparto: CGFloat = TaquillaFichas.escalaDeReparto(escala: escala(.accessibility2), acotada: true, tope: topeDeLaHoja)
+        let alto: CGFloat = TaquillaFichas.anchoMinimoDeColumna(compactas: false, escala: reparto)
+        let bajo: CGFloat = TaquillaFichas.anchoMinimoDeColumna(compactas: true, escala: reparto)
+        // 96 × 1.35 × 1.2 = 155.5 → 156 (hoja alta: 2 columnas, «Otro monto» en una línea); 70 × 1.35 × 1.2 = 113.4 → 113 (hoja
+        // baja: 3 columnas en una sola fila). Antes: una columna de 3 × 96 pt.
+        XCTAssertEqual(alto, 156, accuracy: 0.001)
+        XCTAssertEqual(bajo, 113, accuracy: 0.001)
+        XCTAssertEqual(columnasQueCaben(ancho: 370, minimo: alto, separacion: 8), 2)
+        XCTAssertEqual(columnasQueCaben(ancho: 370, minimo: bajo, separacion: 8), 3)
+    }
+
+    func testConAx5EnLaHojaLasFichasSonIgualesQueConAx2() {
+        let enAx2: CGFloat = TaquillaFichas.escalaDeReparto(escala: escala(.accessibility2), acotada: true, tope: topeDeLaHoja)
+        let enAx5: CGFloat = TaquillaFichas.escalaDeReparto(escala: escala(.accessibility5), acotada: true, tope: topeDeLaHoja)
+        XCTAssertEqual(enAx2, enAx5, accuracy: 0.001)
+        XCTAssertEqual(
+            TaquillaFichas.anchoMinimoDeColumna(compactas: false, escala: enAx2),
+            TaquillaFichas.anchoMinimoDeColumna(compactas: false, escala: enAx5),
+            accuracy: 0.001
+        )
+    }
 }
 
 // MARK: Cabecera
@@ -102,6 +165,22 @@ final class TaqR8cCabeceraTests: XCTestCase {
         XCTAssertEqual(TaquillaCabeceraReglas.renglonesDelSubtitulo(escala: escala(.large), compacta: true), 2)
         XCTAssertNil(TaquillaCabeceraReglas.renglonesDelSubtitulo(escala: escala(.large), compacta: false))
         XCTAssertNil(TaquillaCabeceraReglas.renglonesDelSubtitulo(escala: escala(.accessibility5), compacta: true))
+    }
+
+    // MARK: Tarjeta del evento (TQ8-02, tanda 7c)
+
+    func testLaTarjetaDelEventoConservaSusDosRenglonesConLetraNormalOGrande() {
+        XCTAssertEqual(TaquillaCabeceraReglas.renglonesDeLaTarjetaDelEvento(escala: escala(.large), compacta: true), 2)
+        XCTAssertEqual(TaquillaCabeceraReglas.renglonesDeLaTarjetaDelEvento(escala: escala(.xxxLarge), compacta: true), 2)
+        XCTAssertNil(TaquillaCabeceraReglas.renglonesDeLaTarjetaDelEvento(escala: escala(.large), compacta: false))
+        XCTAssertNil(TaquillaCabeceraReglas.renglonesDeLaTarjetaDelEvento(escala: escala(.xxxLarge), compacta: false))
+    }
+
+    func testLaTarjetaDelEventoNoLimitaRenglonesConLetraDeAccesibilidad() {
+        for tamano in tamanosDeAccesibilidad {
+            XCTAssertNil(TaquillaCabeceraReglas.renglonesDeLaTarjetaDelEvento(escala: escala(tamano), compacta: true), "\(tamano)")
+            XCTAssertNil(TaquillaCabeceraReglas.renglonesDeLaTarjetaDelEvento(escala: escala(tamano), compacta: false), "\(tamano)")
+        }
     }
 }
 
