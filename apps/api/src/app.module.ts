@@ -1,4 +1,5 @@
 import { Logger, Module } from '@nestjs/common';
+import { clientIp } from './common/client-ip';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { BullModule } from '@nestjs/bull';
@@ -208,6 +209,8 @@ async function createThrottlerOptions(): Promise<ThrottlerModuleOptions> {
         path.startsWith('/api/v1/metrics/prometheus')
       );
     },
+    // Por comprador, no por la IP del servidor de la tienda (ver `clientIp`).
+    getTracker: (req: Record<string, unknown>) => clientIp(req as Parameters<typeof clientIp>[0]),
     ...(storage ? { storage } : {}),
   };
 }

@@ -31,11 +31,20 @@ export async function getTenantHostHeaders(): Promise<Record<string, string>> {
       h.get('x-tenant-host')?.split(',')[0]?.trim() ||
       h.get('host') ||
       undefined;
-    if (!host) return {};
+    // IP real del comprador para el limitador del API: sin esto, todas las visitas
+    // salían con la IP de este servidor y en un arranque de venta el API las cortaba.
+    // Traefik pone `x-real-ip` con la IP de la conexión (el cliente no la elige).
+    const secret = process.env.SSR_FORWARD_SECRET;
+    const clientIp =
+      h.get('x-real-ip')?.trim() || h.get('x-forwarded-for')?.split(',').pop()?.trim() || '';
+    const ipHeaders: Record<string, string> =
+      secret && clientIp ? { 'x-bt-client-ip': clientIp, 'x-bt-ssr-key': secret } : {};
+    if (!host) return ipHeaders;
     return {
       host,
       'x-forwarded-host': host,
       'x-tenant-host': host,
+      ...ipHeaders,
     };
   } catch {
     return {};

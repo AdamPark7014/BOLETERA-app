@@ -115,6 +115,8 @@ services:
     environment:
       NODE_ENV: production
       API_INTERNAL_URL: http://bt-api:4000/api/v1
+      # IP real del comprador hacia el limitador del API (el API la lee de su .env).
+      SSR_FORWARD_SECRET: ${SSR_FORWARD_SECRET:-}
     depends_on: [api]
     networks: [interna, proxy]
 
