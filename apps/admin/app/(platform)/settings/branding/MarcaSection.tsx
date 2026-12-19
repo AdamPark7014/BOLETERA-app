@@ -292,7 +292,7 @@ export function MarcaBody({ title = 'Marca' }: { title?: string }) {
           <ParameterCard
             name="Dominio propio"
             value={text(theme.customDomain)}
-            effect="No se edita desde aquí."
+            effect="Lo conecta Black Ticket: escríbenos para usar tu dominio."
           />
         </Param>
         <Param name="Subdominio">

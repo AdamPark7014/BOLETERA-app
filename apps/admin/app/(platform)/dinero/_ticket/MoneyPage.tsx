@@ -138,6 +138,7 @@ function MoneyBody({ section }: { section: MoneySection }) {
         limitsNote={limitsNote}
         token={token}
         canSave={canSave}
+        canEditRates={session.role === 'SUPER_ADMIN'}
         onSaved={() => setNonce((current) => current + 1)}
       />
     );

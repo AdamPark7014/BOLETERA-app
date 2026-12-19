@@ -21,6 +21,7 @@ export function ComisionesSection({
   limitsNote,
   token,
   canSave,
+  canEditRates,
   onSaved,
 }: {
   orgId: string;
@@ -29,6 +30,8 @@ export function ComisionesSection({
   limitsNote: string | null;
   token: string;
   canSave: boolean;
+  /** Los porcentajes de comisión solo los cambia la plataforma (el API da 403 a un ADMIN). */
+  canEditRates: boolean;
   onSaved: () => void;
 }) {
   const [commission, setCommission] = useState(() => percentPoints(org.commissionRate));
@@ -94,6 +97,11 @@ export function ComisionesSection({
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>Comisiones</h1>
         {limitsNote ? <p className={styles.tertiary}>{limitsNote}</p> : null}
+        {canSave && !canEditRates ? (
+          <p className={styles.tertiary}>
+            Los porcentajes de comisión los fija Black Ticket. Para cambiarlos, escríbenos.
+          </p>
+        ) : null}
       </header>
       <div className={styles.stack}>
         <Param name="Comisión de la organización">
@@ -103,7 +111,7 @@ export function ComisionesSection({
             valueStyle="tabular"
             effect="Se descuenta al liquidar la venta."
           >
-            {canSave ? (
+            {canEditRates ? (
               <Stepper
                 label="Comisión de la organización"
                 value={commission}
@@ -144,7 +152,7 @@ export function ComisionesSection({
             valueStyle="tabular"
             effect={feeNote}
           >
-            {canSave ? (
+            {canEditRates ? (
               <Stepper
                 label="Comisión de reventa"
                 value={resale}
