@@ -156,6 +156,35 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Pendiente:** ver «abiertos». Nada desplegado (las apps no se publican sin 10/10 del capataz y la regla de GitHub Actions).
   Disco C: con ~35 GB libres al cerrar (umbral del hook: 150 GB); se borraron los temporales de las capturas.
 
+## 19-12-2026, 02:30 (México) · claude-code · auditoría de seguridad «como si fuera 1 de 10» (3 rondas)
+
+- **Pedido de Adam (19-12):** «Revisa que tú no tengas este problema también… ponerte todavía más riguroso en todos
+  los aspectos, incluyendo seguridad» (en Experience-bt se sacaban boletos sin pagar con una petición directa).
+- **Hallazgo clave:** el servidor corre `NODE_ENV=staging`, así que todo candado `=== 'production'` estaba apagado.
+  Ahora se usa `isDevRuntime()` / `demoPaymentsAllowed()` de `@boletera/payments` (`packages/payments/src/runtime.ts`).
+- **Ronda 1, `b581d63`:** sin boletos gratis (afiliado con Banorte demo, SPEI/OXXO demo + `demo-confirm`, staff de otra
+  org vendiendo TAQUILLA+CASH por la ruta pública, cortesías por la ruta pública), sin enlace de reseteo en la respuesta,
+  sin PIN 2468 por omisión y con bloqueo tras 5 intentos, promos solo de su organización, CORS LAN y Swagger solo en dev.
+  Consecuencia: SPEI/OXXO no se ofrecen en el servidor hasta tener Banorte real (`PAYMENTS_DEMO=1` solo para pruebas).
+- **Ronda 2, `a89a4d0`:** PATCH de organización con lista blanca (comisiones solo SUPER_ADMIN); marca sin dominio propio
+  y con subdominios reservados; precios/ofertas/canales/campañas por evento con `EventOrgAccessGuard`; campañas por
+  organización, sin códigos en la lista pública, códigos con crypto, lealtad solo SUPER_ADMIN; taquilla: vender exige
+  turno abierto en esa terminal y del mismo cajero, cajero del token, operaciones por id cotejan organización, corte Z
+  exige el conteo.
+- **Ronda 3, `f40202b`:** correos sin distinguir mayúsculas (registro, login, invitado, social, equipo, contraseña);
+  puerta solo ve boletos de su organización y `ticketCode` solo texto; transferencias con titular real, aceptación
+  condicionada y código rotado; reventa pública sin código/correos/metadata, publicar solo el titular y con la moneda
+  del boleto; aceptar ofertas (sin cobro) cerrado; lista de espera con guard y sin `claimToken`.
+- **Verificado:** 962 pruebas de la API en verde, 48 de payments, `tsc` solo con los 8 errores viejos de
+  `sales-history.service.ts` (cliente Prisma local), eslint 0 errores. Pruebas nuevas: `public-order-guard.spec.ts`,
+  `staging-hardening.spec.ts`, `staff-hardening.spec.ts`, turno obligatorio y corte Z en `taquilla-pos.org-scope.spec.ts`,
+  reventa y puerta. Nada se probó contra producción (solo lectura por SSH para confirmar el entorno).
+- **Ojo panel:** Dinero → Comisiones ahora responde 403 a un ADMIN que cambie la comisión (solo SUPER_ADMIN).
+- **No desplegado.** Espera el sí de Adam. Pendiente de otra ronda: DTOs con clase en las rutas con cuerpo inline,
+  `OptionalJwtAuthGuard` sin `purpose`/revocación, órdenes del ex-dueño mostrando boletos transferidos, carreras de
+  reingreso y de reventa (`cancelListing`), abonos `create` sin cotejar eventos, tope de `getLiveStats`, `.bak` en src,
+  `GUEST_SESSION_STRICT` y reto de 16 bits, borradores visibles en discovery/inventario, CLABE sin aviso al cambiarla.
+
 ## 19-12-2026, 01:50 (México) · claude-code · hiperpulida de diseño del panel y la tienda (piel «Pro»)
 
 - **Pedido de Adam (19-12):** «hiperpulida de diseño para que se vea super premium… limpio como tipo Apple… con la

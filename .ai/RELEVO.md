@@ -6,6 +6,8 @@
 
 > 19-12 04:55 · claude-code · app iOS ronda 6 del capataz en main sin desplegar: TQ5-01 (total de tarjeta/mixto confirmado por el servidor), TQ3-12 (taquilla iPad como mostrador), mapa (letreros, precio con centavos, ocupado/apartado, «Elegir asientos» en iPad vertical corregido en 2845c6e) y el resto de la ronda 5; compilar ✓ en CI (1825 pruebas) y capturas en `2026-12-19-r6-ios` con INDICE; abiertos: contraseña sin puntos en la captura, mapa en iPhone horizontal/letra grande, Wallet y vista desde el asiento sin hacer; ver `BITACORA.md`.
 
+> 19-12 02:30 · claude-code · seguridad en 3 rondas en main sin desplegar (b581d63, a89a4d0, f40202b): prod corre NODE_ENV=staging, usar `isDevRuntime()`/`demoPaymentsAllowed()`; 962 pruebas en verde; pendientes y el 403 de comisiones para ADMIN en `BITACORA.md`.
+
 > 19-12 01:50 · claude-code · hiperpulida «Pro» del panel y la tienda en main sin desplegar (tokens `--bt-pro-*` en theme.scss, capas al final de frame/controls/dashboard, TicketButton/Field por densidad); eje del tablero ordenado; espera sí de Adam y capataz; ver `BITACORA.md`.
 
 > 18-12 18:00 · claude-code · app iOS ronda 5 del capataz: GRAVE y MEDIO de la ronda 4 en main (TQ4-01 parcial: la causa está en `calculate-cart` del API, propuesta en `BITACORA.md`); compilar ✓ en CI y capturas en `2026-12-18-r5-ios`; el capturador de comprador en iPhone horizontal se detiene en 5 capturas; sin Wallet ni despliegue.
