@@ -222,6 +222,13 @@ final class AdminR8ChipsYBusquedaTests: XCTestCase {
         XCTAssertEqual(AdminChipsR8.modo(ancho: 599, letraGrande: true), AdminChipsR8.Modo.menu)
     }
 
+    /// ADM-R8-04: «Buscar en todo el historial» (13 pt, subrayado) conserva su aspecto pero su área táctil es de 48 pt de
+    /// alto (`AdminFranjaPeriodo.enlace` usa `Alto.toque`), por encima del mínimo de 44 pt de Apple.
+    func testElEnlaceDelHistorialTieneAreaTactilDeAlMenos44() {
+        XCTAssertGreaterThanOrEqual(Alto.toque, 44)
+        XCTAssertEqual(AdminPeriodoOrdenes.botonAmpliar, "Buscar en todo el historial")
+    }
+
     func testElMenuDiceCualEstadoEstaPuesto() {
         XCTAssertEqual(AdminChipsR8.tituloDelMenu(filtro: .todas), "Estado: Todas")
         XCTAssertEqual(AdminChipsR8.tituloDelMenu(filtro: .completadas), "Estado: Completadas")

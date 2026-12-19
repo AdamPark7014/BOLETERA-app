@@ -202,6 +202,21 @@ enum DetentesHojaR8 {
     static func altoDeAjuste(contenido: CGFloat) -> CGFloat {
         min(max(contenido, 200), 640)
     }
+
+    /// La letra más grande que alcanza el aviso de «¿Cerrar sesión?» (título y mensaje) en la hoja con pie fijo (ADM-R8-01).
+    /// A la escala AX5 el aviso no cabe en el alto del teléfono ni achicando la hoja: el texto salía cortado a media frase
+    /// sobre los botones. Hasta AX2 sigue creciendo con el sistema; más allá se queda en AX2 (los botones no se acotan).
+    static let topeLetraDelAviso: DynamicTypeSize = .accessibility2
+
+    /// Alto del desvanecido que avisa que hay más texto debajo, justo sobre el pie fijo (ADM-R8-01).
+    static let altoDelDesvanecido: CGFloat = 24
+
+    /// ¿Queda texto por ver debajo de lo que se muestra? Con el contenido completo a la vista (o ya desplazado hasta el
+    /// final) NO: el desvanecido no debe tapar el último renglón. Un punto de margen absorbe redondeos de la medida.
+    static func hayMasAbajo(altoContenido: CGFloat, altoVisible: CGFloat, desplazamiento: CGFloat) -> Bool {
+        guard altoContenido > 0, altoVisible > 0 else { return false }
+        return altoContenido - altoVisible - max(desplazamiento, 0) > 1
+    }
 }
 
 // MARK: Correo del perfil con letra grande (PU7-08, TQ7-04, COMP-R7-03)

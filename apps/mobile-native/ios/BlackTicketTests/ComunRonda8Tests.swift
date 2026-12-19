@@ -190,6 +190,45 @@ final class ComunR8HojaAccesibilidadTests: XCTestCase {
         XCTAssertEqual(DetentesHojaR8.altoDeAjuste(contenido: 380), 380)
         XCTAssertEqual(DetentesHojaR8.altoDeAjuste(contenido: 2000), 640)
     }
+
+    // ADM-R8-01 / COMP-R7-04 / PU7-04 / TQ7-03: el aviso de «¿Cerrar sesión?» a AX5 no puede quedar cortado a media frase.
+
+    func testElAvisoCreceConElSistemaHastaAX2YNoMas() {
+        let tope: DynamicTypeSize = DetentesHojaR8.topeLetraDelAviso
+        XCTAssertEqual(tope, .accessibility2)
+        XCTAssertTrue(DynamicTypeSize.large <= tope)
+        XCTAssertTrue(DynamicTypeSize.xxxLarge <= tope)
+        XCTAssertTrue(DynamicTypeSize.accessibility1 <= tope)
+        XCTAssertFalse(DynamicTypeSize.accessibility3 <= tope, "AX3 a AX5 ya no hacen crecer el aviso")
+        XCTAssertFalse(DynamicTypeSize.accessibility5 <= tope)
+    }
+
+    func testElDesvanecidoApareceSoloSiQuedaTextoDebajo() {
+        // Contenido más alto que lo visible y sin desplazar: hay más abajo.
+        XCTAssertTrue(DetentesHojaR8.hayMasAbajo(altoContenido: 1200, altoVisible: 600, desplazamiento: 0))
+        XCTAssertTrue(DetentesHojaR8.hayMasAbajo(altoContenido: 1200, altoVisible: 600, desplazamiento: 400))
+        // Ya al final (se desplazó todo lo que sobraba): el desvanecido no tapa el último renglón.
+        XCTAssertFalse(DetentesHojaR8.hayMasAbajo(altoContenido: 1200, altoVisible: 600, desplazamiento: 600))
+        XCTAssertFalse(DetentesHojaR8.hayMasAbajo(altoContenido: 1200, altoVisible: 600, desplazamiento: 599.5))
+    }
+
+    func testSiTodoElTextoCabeNoHayDesvanecido() {
+        XCTAssertFalse(DetentesHojaR8.hayMasAbajo(altoContenido: 500, altoVisible: 640, desplazamiento: 0))
+        XCTAssertFalse(DetentesHojaR8.hayMasAbajo(altoContenido: 640, altoVisible: 640, desplazamiento: 0))
+        XCTAssertFalse(DetentesHojaR8.hayMasAbajo(altoContenido: 640.6, altoVisible: 640, desplazamiento: 0), "un punto de margen")
+    }
+
+    func testSinMedidasTodaviaNoHayDesvanecidoNiElRebotePasaPorDesplazamiento() {
+        XCTAssertFalse(DetentesHojaR8.hayMasAbajo(altoContenido: 0, altoVisible: 0, desplazamiento: 0))
+        XCTAssertFalse(DetentesHojaR8.hayMasAbajo(altoContenido: 900, altoVisible: 0, desplazamiento: 0))
+        // Al estirar la hoja hacia abajo el desplazamiento sale negativo: cuenta como 0, no como «más abajo».
+        XCTAssertTrue(DetentesHojaR8.hayMasAbajo(altoContenido: 900, altoVisible: 600, desplazamiento: -30))
+        XCTAssertFalse(DetentesHojaR8.hayMasAbajo(altoContenido: 600, altoVisible: 600, desplazamiento: -30))
+    }
+
+    func testElDesvanecidoMide24Puntos() {
+        XCTAssertEqual(DetentesHojaR8.altoDelDesvanecido, 24)
+    }
 }
 
 /// PU7-08, TQ7-04, COMP-R7-03: el correo del perfil con letra grande.

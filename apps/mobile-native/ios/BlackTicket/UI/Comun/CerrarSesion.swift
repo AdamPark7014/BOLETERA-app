@@ -189,6 +189,9 @@ struct TextoCerrarSesion: View {
                 .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        // Título y aviso crecen con el sistema hasta AX2: a AX5 el aviso (≈190 caracteres) no cabe en el teléfono y salía
+        // cortado a media frase sobre los botones (ADM-R8-01). Los botones no se acotan: siguen a la letra del usuario.
+        .dynamicTypeSize(...DetentesHojaR8.topeLetraDelAviso)
     }
 }
 

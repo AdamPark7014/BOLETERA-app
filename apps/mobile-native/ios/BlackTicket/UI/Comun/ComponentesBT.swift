@@ -563,6 +563,23 @@ struct HojaAjustada<Contenido: View>: View {
     }
 }
 
+/// Alto del contenido de `HojaConPieFijo` y dónde empieza dentro del área visible (negativo al desplazarse hacia arriba).
+private struct MedidaContenidoHoja: Equatable {
+    var alto: CGFloat = 0
+    var minY: CGFloat = 0
+}
+
+private struct MedidaContenidoHojaKey: PreferenceKey {
+    static let defaultValue = MedidaContenidoHoja()
+    static func reduce(value: inout MedidaContenidoHoja, nextValue: () -> MedidaContenidoHoja) { value = nextValue() }
+}
+
+/// Alto del área desplazable de `HojaConPieFijo` (lo que se ve del contenido).
+private struct AltoVisibleHojaKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 /// Una hoja a pantalla alta con un pie FIJO (ADM-R7-07): el contenido se desplaza y el pie (los botones) siempre se ve debajo.
 /// Es la `HojaAjustada` para cuando el texto no cabe (letra de accesibilidad). Mismo fondo, mismo borde en iPad.
 struct HojaConPieFijo<Contenido: View, Pie: View>: View {
@@ -571,6 +588,18 @@ struct HojaConPieFijo<Contenido: View, Pie: View>: View {
     @ViewBuilder var contenido: () -> Contenido
     @ViewBuilder var pie: () -> Pie
 
+    /// Lo que mide el contenido desplazable y lo que se ve de él: de ahí sale si queda texto debajo (ADM-R8-01).
+    @State private var medida = MedidaContenidoHoja()
+    @State private var altoVisible: CGFloat = 0
+
+    private static var espacioDeDesplazamiento: String { "hoja-con-pie-fijo" }
+
+    /// ¿Hay más contenido debajo de lo que se ve? Con todo a la vista, o ya al final, no hay desvanecido.
+    private var hayMasAbajo: Bool {
+        DetentesHojaR8.hayMasAbajo(
+            altoContenido: medida.alto, altoVisible: altoVisible, desplazamiento: -medida.minY)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
@@ -578,8 +607,41 @@ struct HojaConPieFijo<Contenido: View, Pie: View>: View {
                     .padding(.horizontal, Esp.l)
                     .padding(.top, Esp.l)
                     .padding(.bottom, Esp.m)
+                    .background(
+                        GeometryReader { g in
+                            Color.clear.preference(
+                                key: MedidaContenidoHojaKey.self,
+                                value: MedidaContenidoHoja(
+                                    alto: g.size.height,
+                                    minY: g.frame(in: .named(Self.espacioDeDesplazamiento)).minY)
+                            )
+                        }
+                    )
             }
+            .coordinateSpace(.named(Self.espacioDeDesplazamiento))
             .scrollBounceBehavior(.basedOnSize)
+            // La barra de desplazamiento siempre a la vista y, mientras quede texto debajo, un desvanecido justo sobre el
+            // pie: el aviso ya no se corta a media frase sin que se note que hay más (ADM-R8-01).
+            .scrollIndicators(.visible)
+            .background(
+                GeometryReader { g in
+                    Color.clear.preference(key: AltoVisibleHojaKey.self, value: g.size.height)
+                }
+            )
+            .onPreferenceChange(MedidaContenidoHojaKey.self) { medida = $0 }
+            .onPreferenceChange(AltoVisibleHojaKey.self) { altoVisible = $0 }
+            .overlay(alignment: .bottom) {
+                if hayMasAbajo {
+                    LinearGradient(
+                        colors: [piel.fondo.opacity(0), piel.fondo], startPoint: .top, endPoint: .bottom
+                    )
+                    .frame(height: DetentesHojaR8.altoDelDesvanecido)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.15), value: hayMasAbajo)
             pie()
                 .padding(.horizontal, Esp.l)
                 .padding(.top, Esp.s)

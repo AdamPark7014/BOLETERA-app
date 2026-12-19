@@ -37,39 +37,44 @@ struct AdminHoyView: View {
                 let anchoUtil: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoContenido) - 2 * Esp.margen
                 let columnas: Int = AdminDisposicion.columnas(anchoUtil: anchoUtil, maximo: 2)
                 let fija: Bool = cabeceraFija
-                // ADM-R7-02: la cabecera fija es un hermano del ScrollView, NO un `safeAreaInset` suyo. Con el inset, si la
-                // cabecera cambiaba de alto después del primer dibujo (el nombre de la organización llega con la sesión,
-                // el reloj de «En vivo» se actualiza), el ScrollView no recorría su inicio y «En vivo · 8:48 a. m.» quedaba
-                // a medias bajo la cabecera con la pantalla en reposo. Así el contenido siempre arranca bajo ella.
-                VStack(spacing: 0) {
+                // ADM-R7-02: la cabecera fija (título Y pastilla «En vivo») es el encabezado ANCLADO de una sección DENTRO del
+                // ScrollView (`pinnedViews`), no una vista de fuera. Antes, hermana o `safeAreaInset`, su alto cambiaba
+                // después del primer dibujo (llega el nombre de la organización, aparece la pastilla), el ScrollView se
+                // movía hacia abajo conservando la posición visual de su contenido y «En vivo · 1:27 p. m.» quedaba ≈22 pt
+                // cortada bajo la cabecera. Así ningún cambio de alto mueve el ScrollView, y lo que se desplaza empieza
+                // en el selector Hoy / 7 días / 30 días. La pastilla vive en un solo sitio: la cabecera.
+                ScrollView {
                     if fija {
-                        filaDeTitulo
-                            .padding(.horizontal, Esp.margen)
-                            .padding(.top, AdminHoyR8.aireSuperior)
-                            .padding(.bottom, Esp.s)
-                            .frame(maxWidth: Adaptable.anchoContenido)
-                            .frame(maxWidth: .infinity)
-                            .background(piel.fondo)
-                    }
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: Esp.m) {
-                            if fija {
-                                estadoEnVivo
-                            } else {
-                                cabecera
+                        LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                            Section {
+                                VStack(alignment: .leading, spacing: Esp.m) {
+                                    selectorPeriodo
+                                    contenido(columnas: columnas)
+                                }
+                                .padding(.horizontal, Esp.margen)
+                                .padding(.top, Esp.s)
+                                .padding(.bottom, Esp.l)
+                                .frame(maxWidth: Adaptable.anchoContenido)
+                                .frame(maxWidth: .infinity)
+                            } header: {
+                                cabeceraAnclada
                             }
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: Esp.m) {
+                            cabecera
                             selectorPeriodo
                             contenido(columnas: columnas)
                         }
                         .padding(.horizontal, Esp.margen)
                         // Sin cabecera fija el título arranca más abajo que el degradado de 10 pt de la barra de estado.
-                        .padding(.top, fija ? Esp.s : AdminHoyR8.aireSuperior)
+                        .padding(.top, AdminHoyR8.aireSuperior)
                         .padding(.bottom, Esp.l)
                         .frame(maxWidth: Adaptable.anchoContenido)
                         .frame(maxWidth: .infinity)
                     }
-                    .refreshable { await modelo.cargarTodo(api: api) }
                 }
+                .refreshable { await modelo.cargarTodo(api: api) }
                 .background(piel.fondo.ignoresSafeArea())
             }
             // Lo que se desplaza no pasa por debajo del reloj ni de las señales sin un fondo que lo tape (ADM-07).
@@ -133,6 +138,18 @@ struct AdminHoyView: View {
             filaDeTitulo
             estadoEnVivo
         }
+    }
+
+    /// La cabecera cuando va fija (título, buscar y «En vivo»): con su propio fondo para que lo que se desplaza pase por
+    /// debajo sin verse, y con el aire de arriba que deja libre el degradado de la barra de estado (ADM-R7-02).
+    private var cabeceraAnclada: some View {
+        cabecera
+            .padding(.horizontal, Esp.margen)
+            .padding(.top, AdminHoyR8.aireSuperior)
+            .padding(.bottom, Esp.s)
+            .frame(maxWidth: Adaptable.anchoContenido)
+            .frame(maxWidth: .infinity)
+            .background(piel.fondo)
     }
 
     private var botonBuscar: some View {
