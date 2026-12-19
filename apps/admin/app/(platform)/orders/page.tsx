@@ -238,8 +238,8 @@ function OrdersList({
   eventId: string | null;
 }) {
   const router = useRouter();
-  // De 20 en 20: la primera pantalla enseña lo que se alcanza a leer; el resto está a un toque.
-  const [shown, setShown] = useState(20);
+  // De 12 en 12: la primera pantalla enseña lo que se alcanza a leer, aun en un monitor 2K; el resto está a un toque.
+  const [shown, setShown] = useState(12);
   const { q, channel, status } = filters;
   const setQ = (value: string) => setFilters((f) => ({ ...f, q: value }));
   const setChannel = (value: string) => setFilters((f) => ({ ...f, channel: value }));
@@ -490,7 +490,7 @@ function OrdersList({
                 <SortTh label="Evento" sortKey="evento" sort={sort} onSort={toggle} />
                 <SortTh label="Comprador" sortKey="comprador" sort={sort} onSort={toggle} />
                 <SortTh
-                  label="Total y estado"
+                  label="Total (MXN) y estado"
                   sortKey="total"
                   sort={sort}
                   onSort={toggle}
@@ -518,7 +518,10 @@ function OrdersList({
                       >
                         {o.publicId}
                       </Link>
-                      <p className={styles.rowMeta}>{formatWhen(o.createdAt)}</p>
+                      <p className={styles.rowMeta}>
+                        {/* El año solo si no es el actual: «19 dic, 06:21». */}
+                        {formatWhen(o.createdAt).replace(` ${new Date().getFullYear()},`, ',')}
+                      </p>
                     </td>
                     <td>{o.eventTitle}</td>
                     <td title={o.buyerEmail || undefined}>
@@ -535,7 +538,10 @@ function OrdersList({
                               : undefined
                           }
                         >
-                          {formatMoney(o.amount, o.currency)}
+                          {/* Pesos sin «MXN» en cada renglón (el encabezado ya lo dice); otra moneda sí lo lleva. */}
+                          {(o.currency || 'MXN').toUpperCase() === 'MXN'
+                            ? formatMoney(o.amount, o.currency).replace(/\s*MXN$/, '')
+                            : formatMoney(o.amount, o.currency)}
                         </strong>
                         <span className={styles.orderState}>
                           <span className={chip}>{meta.label}</span>
@@ -556,9 +562,9 @@ function OrdersList({
             variant="ghost"
             disabled={loadingMore}
             onClick={() => {
-              if (filtered.length > shown) setShown((n) => n + 20);
+              if (filtered.length > shown) setShown((n) => n + 12);
               else {
-                setShown((n) => n + 20);
+                setShown((n) => n + 12);
                 onLoadMore();
               }
             }}
