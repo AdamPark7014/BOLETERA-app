@@ -150,9 +150,6 @@ struct BotonConfirmarCierre: View {
 /// El texto de «¿Cerrar sesión?» y sus dos botones. Lo comparten la hoja inferior y el diálogo del teléfono acostado.
 @MainActor
 struct ContenidoCerrarSesion: View {
-    @Environment(\.piel) private var piel
-    @Environment(\.dynamicTypeSize) private var tamanoLetra
-
     let perfil: Perfil
     let aviso: String?
     let cancelar: () -> Void
@@ -160,9 +157,49 @@ struct ContenidoCerrarSesion: View {
     /// `true` en el diálogo del teléfono acostado: los botones van lado a lado y el texto crece a su alto completo.
     var botonesAlLado = false
 
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.m) {
+            TextoCerrarSesion(perfil: perfil, aviso: aviso)
+            BotonesCerrarSesion(cancelar: cancelar, confirmar: confirmar, botonesAlLado: botonesAlLado)
+                .padding(.top, Esp.s)
+        }
+    }
+}
+
+/// El título y el aviso de «¿Cerrar sesión?» (lo que se desplaza cuando no cabe).
+@MainActor
+struct TextoCerrarSesion: View {
+    @Environment(\.piel) private var piel
+
+    let perfil: Perfil
+    let aviso: String?
+
     private var mensaje: String {
         TextosSalida.mensaje(perfil: perfil, aparato: TextosSalida.aparatoActual(), aviso: aviso)
     }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.m) {
+            Text("¿Cerrar sesión?")
+                .font(Tipo.subtitulo)
+                .foregroundStyle(piel.tinta)
+                .accessibilityAddTraits(.isHeader)
+            Text(mensaje)
+                .font(piel.esQuiosco ? Tipografia.texto(18) : Tipo.cuerpo)
+                .foregroundStyle(piel.tintaSuave)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// «Cerrar sesión» (rojo) y «Cancelar». Con letra de accesibilidad van FIJOS debajo del texto (`HojaConPieFijo`).
+@MainActor
+struct BotonesCerrarSesion: View {
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+
+    let cancelar: () -> Void
+    let confirmar: () -> Void
+    var botonesAlLado = false
 
     private var cancelarBoton: some View {
         BotonCancelar(accion: cancelar)
@@ -172,7 +209,7 @@ struct ContenidoCerrarSesion: View {
         BotonConfirmarCierre(accion: confirmar)
     }
 
-    @ViewBuilder private var botones: some View {
+    @ViewBuilder var body: some View {
         if botonesAlLado && !Adaptable.esLetraGrande(tamanoLetra) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Esp.s) {
@@ -191,46 +228,47 @@ struct ContenidoCerrarSesion: View {
             }
         }
     }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Esp.m) {
-            Text("¿Cerrar sesión?")
-                .font(Tipo.subtitulo)
-                .foregroundStyle(piel.tinta)
-                .accessibilityAddTraits(.isHeader)
-            Text(mensaje)
-                .font(piel.esQuiosco ? Tipografia.texto(18) : Tipo.cuerpo)
-                .foregroundStyle(piel.tintaSuave)
-                .fixedSize(horizontal: false, vertical: true)
-            botones
-                .padding(.top, Esp.s)
-        }
-    }
 }
 
 /// La hoja «¿Cerrar sesión?» (iPhone vertical e iPad): contenido en una columna centrada de hasta 520 pt, el botón rojo único
-/// y «Cancelar».
+/// y «Cancelar». Con letra de accesibilidad (ADM-R7-07) va a pantalla alta, el texto se desplaza y los dos botones quedan
+/// fijos debajo: antes, en el comprador, la puerta y la taquilla, el aviso llenaba la hoja y los botones no se veían.
 @MainActor
 struct HojaCerrarSesion: View {
     @Environment(\.dismiss) private var cerrar
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let perfil: Perfil
     let aviso: String?
     let alConfirmar: () -> Void
 
-    var body: some View {
-        HojaAjustada {
-            ContenidoCerrarSesion(
-                perfil: perfil,
-                aviso: aviso,
-                cancelar: { cerrar() },
-                confirmar: {
-                    cerrar()
-                    alConfirmar()
-                }
-            )
-            .frame(maxWidth: DialogoCierre.anchoMaximo, alignment: .leading)
-            .frame(maxWidth: .infinity)
+    private func confirmarYCerrar() {
+        cerrar()
+        alConfirmar()
+    }
+
+    @ViewBuilder var body: some View {
+        if DetentesHojaR8.botonesFijos(letraAccesibilidad: tamanoLetra.isAccessibilitySize) {
+            HojaConPieFijo {
+                TextoCerrarSesion(perfil: perfil, aviso: aviso)
+                    .frame(maxWidth: DialogoCierre.anchoMaximo, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+            } pie: {
+                BotonesCerrarSesion(cancelar: { cerrar() }, confirmar: { confirmarYCerrar() })
+                    .frame(maxWidth: DialogoCierre.anchoMaximo)
+                    .frame(maxWidth: .infinity)
+            }
+        } else {
+            HojaAjustada {
+                ContenidoCerrarSesion(
+                    perfil: perfil,
+                    aviso: aviso,
+                    cancelar: { cerrar() },
+                    confirmar: { confirmarYCerrar() }
+                )
+                .frame(maxWidth: DialogoCierre.anchoMaximo, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
         }
     }
 }

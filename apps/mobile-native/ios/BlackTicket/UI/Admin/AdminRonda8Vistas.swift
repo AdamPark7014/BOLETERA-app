@@ -126,6 +126,33 @@ struct AdminDesvanecidoDeBordes: View {
     }
 }
 
+/// La cara de un botón con menú que se ve como un chip (ADM-R4-07): texto, flecha y el filo de los controles. Con
+/// `activo` (hay un filtro puesto) lleva el relleno de selección, igual que un chip elegido.
+struct AdminEtiquetaDeMenu: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    var activo = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(titulo)
+                .font(Tipografia.texto(14, activo ? .bold : .medium))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            Image(systemName: "chevron.down")
+                .font(Tipografia.texto(12, .bold))
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(activo ? piel.seleccionTexto : piel.tinta)
+        .padding(.horizontal, 14)
+        .padding(.vertical, Esp.mini)
+        .frame(minHeight: 44)
+        .background(activo ? piel.seleccionRelleno : piel.superficie, in: Capsule())
+        .overlay(Capsule().stroke(activo ? piel.seleccionRelleno : piel.borde, lineWidth: activo ? 2 : 1))
+        .contentShape(Capsule())
+    }
+}
+
 // MARK: Orden sin elegir (dos paneles)
 
 /// El panel de la derecha cuando todavía no hay una orden elegida (o la lista quedó vacía).

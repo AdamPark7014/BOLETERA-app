@@ -22,6 +22,7 @@ struct AdminEventosView: View {
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetraSelector
     @State private var fichaAbierta: AdminEventoFicha?
 
     private var busquedaEnlazada: Binding<String> {
@@ -87,15 +88,36 @@ struct AdminEventosView: View {
         }
     }
 
-    private var selector: some View {
-        HStack(spacing: 8) {
-            AdminChip(titulo: "Próximos", activo: modelo.verProximos, expandir: true) {
-                modelo.verProximos = true
+    private var chipProximos: some View {
+        AdminChip(titulo: "Próximos", activo: modelo.verProximos, expandir: true) {
+            modelo.verProximos = true
+        }
+    }
+
+    private var chipAnteriores: some View {
+        AdminChip(titulo: "Anteriores", activo: !modelo.verProximos, expandir: true) {
+            modelo.verProximos = false
+        }
+    }
+
+    /// Con letra grande los dos chips van uno sobre otro (ADM-R7-04): lado a lado, «Próximos» y «Anteriores» se partían a
+    /// media palabra.
+    @ViewBuilder private var chipsDelSelector: some View {
+        if AdminSelectorR8.enColumna(letraGrande: Adaptable.esLetraGrande(tamanoLetraSelector)) {
+            VStack(spacing: 8) {
+                chipProximos
+                chipAnteriores
             }
-            AdminChip(titulo: "Anteriores", activo: !modelo.verProximos, expandir: true) {
-                modelo.verProximos = false
+        } else {
+            HStack(spacing: 8) {
+                chipProximos
+                chipAnteriores
             }
         }
+    }
+
+    private var selector: some View {
+        chipsDelSelector
         // Dos chips de tamaño razonable, pegados al borde izquierdo de las tarjetas (no dos de 420 pt) (ADM-09).
         .frame(maxWidth: 360)
         .frame(maxWidth: .infinity, alignment: .leading)

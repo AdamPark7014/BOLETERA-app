@@ -187,9 +187,10 @@ extension AdminFormato {
         return Formato.cuandoEmpieza(dias)
     }
 
-    /// «sáb 14 dic · 20:00 · hoy»: fecha del evento y cuándo es, sin partes vacías.
+    /// «sáb 14 dic · 8:00 p. m. · hoy»: fecha del evento (hora de 12 horas, como el resto del Admin: ADM-R7-03) y cuándo es,
+    /// sin partes vacías.
     static func fechaYCuando(_ iso: String?, ahora: Date = Date()) -> String {
-        [Formato.fechaEvento(iso), cuando(iso, ahora: ahora)]
+        [AdminHoraR8.fechaEvento(iso), cuando(iso, ahora: ahora)]
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
     }

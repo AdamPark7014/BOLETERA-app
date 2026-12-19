@@ -180,3 +180,48 @@ extension Perfil {
         }
     }
 }
+
+// MARK: Hojas con letra de accesibilidad (ADM-R7-07)
+
+/// Con letra de accesibilidad el texto de «¿Cerrar sesión?» llenaba la hoja de 640 pt y los botones quedaban abajo, fuera de
+/// la vista (comprador, puerta y taquilla; con avisos más largos que los del admin). Ahí la hoja ocupa todo el alto y los
+/// botones van FIJOS debajo del texto, que es lo único que se desplaza: «Cerrar sesión» y «Cancelar» siempre se ven.
+enum DetentesHojaR8 {
+
+    /// ¿La hoja va solo a pantalla alta? Con letra de accesibilidad (cualquiera de las cinco escalas AX), sí.
+    static func soloGrande(letraAccesibilidad: Bool) -> Bool {
+        letraAccesibilidad
+    }
+
+    /// ¿Los botones de la hoja de cierre van fijos debajo del texto desplazable? Misma condición.
+    static func botonesFijos(letraAccesibilidad: Bool) -> Bool {
+        soloGrande(letraAccesibilidad: letraAccesibilidad)
+    }
+
+    /// El alto de la hoja ajustada al contenido (sin letra de accesibilidad): lo que mide, entre 200 y 640 pt.
+    static func altoDeAjuste(contenido: CGFloat) -> CGFloat {
+        min(max(contenido, 200), 640)
+    }
+}
+
+// MARK: Correo del perfil con letra grande (PU7-08, TQ7-04, COMP-R7-03)
+
+/// El correo de la cuenta en el encabezado del Perfil. Con letra grande salía «scanner@ci.exa…»: ahora puede ocupar dos
+/// renglones y el corte cae en la arroba (con un espacio de ancho cero, que no se ve ni cambia lo que lee VoiceOver).
+enum CorreoPerfilR8 {
+
+    /// El espacio de ancho cero que deja cortar el renglón después de la arroba.
+    static let cortePosible: String = "\u{200B}"
+
+    /// El correo tal como se dibuja: con un corte posible justo después de la arroba (una sola).
+    static func paraMostrar(_ correo: String) -> String {
+        guard let arroba = correo.firstIndex(of: "@") else { return correo }
+        let despues: String.Index = correo.index(after: arroba)
+        return String(correo[..<despues]) + cortePosible + String(correo[despues...])
+    }
+
+    /// Renglones del correo: uno con letra normal, dos con letra grande.
+    static func renglones(letraGrande: Bool) -> Int {
+        letraGrande ? 2 : 1
+    }
+}

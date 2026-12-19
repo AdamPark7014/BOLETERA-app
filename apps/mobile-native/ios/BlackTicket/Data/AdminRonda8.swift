@@ -11,6 +11,9 @@ import SwiftUI
 //  - ADM-R6-08  la tarjeta suelta no se estira; el histograma explica su marca de «ahora»,
 //  - ADM-R4-08  barras de zona con el color del mapa,
 //  - ADM-R3-05 / ADM-R3-08  lo que la tarjeta o el boleto ya dicen no se repite.
+//  - ADM-R7-01  el eje del histograma sigue el orden de las horas (la línea de «ahora» ya no va primero),
+//  - ADM-R7-03 / ADM-R7-04  hora de 12 horas en la lista de eventos; «Próximos / Anteriores» en columna con letra grande,
+//  - ADM-R4-07  con letra grande en el teléfono los estados de Órdenes van en un solo botón con menú.
 
 // MARK: Dinero y porcentajes de Hoy (ADM-R6-04)
 
@@ -162,12 +165,22 @@ enum AdminChipsR8 {
         case envolver
         /// Una sola fila que se desplaza, con degradado en los bordes y el chip activo a la vista.
         case desplazar
+        /// Un solo botón «Estado: …» que abre un menú con los ocho estados (ADM-R4-07, letra grande en el teléfono).
+        case menu
     }
 
-    /// En tableta (600 pt o más) y con letra grande los chips se envuelven (con letra grande una fila desplazable dejaba
-    /// «Completadas» partido a la mitad); en un teléfono de pie con letra normal van en una fila que se desliza.
+    /// En tableta (600 pt o más) los chips se envuelven y todos se ven completos; en un teléfono de pie con letra normal van
+    /// en una fila que se desliza. Con letra grande en el teléfono (ADM-R4-07) los ocho chips envueltos ocupaban más de la
+    /// mitad de la pantalla y no dejaban ver ni dos órdenes, y una fila que se desliza dejaba «Completadas» partido a la
+    /// mitad: ahí todos los estados van en un solo botón con menú.
     static func modo(ancho: CGFloat, letraGrande: Bool) -> Modo {
-        (letraGrande || ancho >= Adaptable.corteMedia) ? .envolver : .desplazar
+        if ancho >= Adaptable.corteMedia { return .envolver }
+        return letraGrande ? .menu : .desplazar
+    }
+
+    /// El texto del botón del menú: «Estado: Completadas». Es lo que dice cuál filtro está puesto.
+    static func tituloDelMenu(filtro: AdminFiltroEstado) -> String {
+        "Estado: \(filtro.titulo)"
     }
 
     /// Ancho del desvanecido de cada borde de la fila que se desliza: cabe dentro del margen de 16 pt de la pantalla.
@@ -226,6 +239,54 @@ enum AdminHistogramaR8 {
             pico = "Lo más fuerte: \(mejor.etiqueta) · \(AdminDineroPanel.texto(mejor.valor))"
         }
         return Leyenda(ahora: ahora, pico: pico)
+    }
+
+    /// El orden del eje de la gráfica (ADM-R7-01): los puntos tal como vienen (las horas de 0 a 23, los días de más viejo a
+    /// más nuevo), sin repetir. Swift Charts arma un eje de texto en el orden en que ve cada valor; la línea de «ahora» se
+    /// declaraba ANTES de las barras y por eso «8» quedaba primero, a la izquierda de las «0», y las demás horas se corrían un
+    /// lugar. Con este dominio fijo la línea cae sobre su propia barra.
+    static func dominioDelEje(puntos: [AdminPuntoGrafica]) -> [String] {
+        var vistos: Set<Int> = []
+        var dominio: [String] = []
+        for punto in puntos where !vistos.contains(punto.id) {
+            vistos.insert(punto.id)
+            dominio.append(String(punto.id))
+        }
+        return dominio
+    }
+
+    /// El `id` donde va la línea de «ahora», o `nil` si esa barra no está en la gráfica (una línea sin barra caería fuera del
+    /// dominio fijo del eje).
+    static func marcaEnElEje(puntos: [AdminPuntoGrafica], idAhora: Int?) -> Int? {
+        guard let idAhora else { return nil }
+        for punto in puntos where punto.id == idAhora { return idAhora }
+        return nil
+    }
+}
+
+// MARK: Hora en 12 horas (ADM-R7-03)
+
+enum AdminHoraR8 {
+
+    /// «sáb 19 dic · 8:00 p. m.»: la fecha del evento con la hora de 12 horas, como la dicen el detalle y «En vivo». La lista
+    /// de Eventos y el ritmo de Hoy decían «13:44» y «14:00» (24 horas) junto a «1:44 p. m.». Vacío si no hay fecha.
+    /// (`Formato.fechaEvento` sigue en 24 horas porque la usa también el comprador.)
+    static func fechaEvento(_ iso: String?) -> String {
+        guard let fecha: Date = Formato.fecha(iso) else { return "" }
+        let dia: String = Formato.fechaEvento(iso).components(separatedBy: " · ").first ?? ""
+        let hora: String = Formato.hora(fecha)
+        return dia.isEmpty ? hora : dia + " · " + hora
+    }
+}
+
+// MARK: Selector «Próximos / Anteriores» (ADM-R7-04)
+
+enum AdminSelectorR8 {
+
+    /// Con letra grande los dos chips de «Próximos / Anteriores» van uno sobre otro: lado a lado cada uno mide la mitad del
+    /// ancho y la palabra se parte a media sílaba («Próxim/os», «Anterio/res»).
+    static func enColumna(letraGrande: Bool) -> Bool {
+        letraGrande
     }
 }
 

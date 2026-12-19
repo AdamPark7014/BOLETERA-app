@@ -160,3 +160,56 @@ final class ComunR8DialogoYPerfilTests: XCTestCase {
         XCTAssertFalse(DatosFila(titulo: "x", subtitulo: "y").subtituloCompleto)
     }
 }
+
+/// ADM-R7-07: con letra de accesibilidad la hoja de cierre va a pantalla alta y sus botones quedan fijos.
+final class ComunR8HojaAccesibilidadTests: XCTestCase {
+
+    func testConLetraDeAccesibilidadLaHojaVaSoloAPantallaAlta() {
+        XCTAssertTrue(DetentesHojaR8.soloGrande(letraAccesibilidad: true))
+        XCTAssertFalse(DetentesHojaR8.soloGrande(letraAccesibilidad: false))
+    }
+
+    func testConLetraDeAccesibilidadLosBotonesDelCierreVanFijos() {
+        XCTAssertTrue(DetentesHojaR8.botonesFijos(letraAccesibilidad: true))
+        XCTAssertFalse(DetentesHojaR8.botonesFijos(letraAccesibilidad: false))
+    }
+
+    func testCadaEscalaDeAccesibilidadActivaLaHojaAlta() {
+        let accesibilidad: [DynamicTypeSize] = [
+            .accessibility1, .accessibility2, .accessibility3, .accessibility4, .accessibility5,
+        ]
+        for tamano in accesibilidad {
+            XCTAssertTrue(DetentesHojaR8.soloGrande(letraAccesibilidad: tamano.isAccessibilitySize), "\(tamano)")
+        }
+        XCTAssertFalse(DetentesHojaR8.soloGrande(letraAccesibilidad: DynamicTypeSize.xxxLarge.isAccessibilitySize))
+        XCTAssertFalse(DetentesHojaR8.soloGrande(letraAccesibilidad: DynamicTypeSize.large.isAccessibilitySize))
+    }
+
+    func testSinLetraDeAccesibilidadLaHojaSigueAjustadaEntre200Y640() {
+        XCTAssertEqual(DetentesHojaR8.altoDeAjuste(contenido: 50), 200)
+        XCTAssertEqual(DetentesHojaR8.altoDeAjuste(contenido: 380), 380)
+        XCTAssertEqual(DetentesHojaR8.altoDeAjuste(contenido: 2000), 640)
+    }
+}
+
+/// PU7-08, TQ7-04, COMP-R7-03: el correo del perfil con letra grande.
+final class ComunR8CorreoPerfilTests: XCTestCase {
+
+    func testElCorreoPuedeCortarseDespuesDeLaArrobaYNoCambiaDeOtraForma() {
+        let original = "scanner@ci.example.com"
+        let mostrado = CorreoPerfilR8.paraMostrar(original)
+        XCTAssertTrue(mostrado.contains("@" + CorreoPerfilR8.cortePosible + "ci.example.com"))
+        XCTAssertEqual(mostrado.replacingOccurrences(of: CorreoPerfilR8.cortePosible, with: ""), original)
+        XCTAssertEqual(mostrado.components(separatedBy: CorreoPerfilR8.cortePosible).count, 2, "un solo corte")
+    }
+
+    func testUnTextoSinArrobaQuedaIgual() {
+        XCTAssertEqual(CorreoPerfilR8.paraMostrar("sin-correo"), "sin-correo")
+        XCTAssertEqual(CorreoPerfilR8.paraMostrar(""), "")
+    }
+
+    func testElCorreoOcupaUnRenglonConLetraNormalYDosConLetraGrande() {
+        XCTAssertEqual(CorreoPerfilR8.renglones(letraGrande: false), 1)
+        XCTAssertEqual(CorreoPerfilR8.renglones(letraGrande: true), 2)
+    }
+}

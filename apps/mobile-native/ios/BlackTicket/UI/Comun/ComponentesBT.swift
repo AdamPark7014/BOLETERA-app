@@ -521,8 +521,17 @@ private struct AlturaHojaKey: PreferenceKey {
 struct HojaAjustada<Contenido: View>: View {
     @Environment(\.piel) private var piel
     @Environment(\.horizontalSizeClass) private var claseHorizontal
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var alto: CGFloat = 360
     @ViewBuilder var contenido: () -> Contenido
+
+    /// Con letra de accesibilidad la hoja va a pantalla alta (ADM-R7-07): a 640 pt el contenido se cortaba al pie.
+    private var detentes: Set<PresentationDetent> {
+        if DetentesHojaR8.soloGrande(letraAccesibilidad: tamanoLetra.isAccessibilitySize) {
+            return [.large]
+        }
+        return [.height(DetentesHojaR8.altoDeAjuste(contenido: alto)), .large]
+    }
 
     var body: some View {
         ScrollView {
@@ -548,7 +557,44 @@ struct HojaAjustada<Contenido: View>: View {
                     .allowsHitTesting(false)
             }
         }
-        .presentationDetents([.height(min(max(alto, 200), 640)), .large])
+        .presentationDetents(detentes)
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(Radio.hoja)
+    }
+}
+
+/// Una hoja a pantalla alta con un pie FIJO (ADM-R7-07): el contenido se desplaza y el pie (los botones) siempre se ve debajo.
+/// Es la `HojaAjustada` para cuando el texto no cabe (letra de accesibilidad). Mismo fondo, mismo borde en iPad.
+struct HojaConPieFijo<Contenido: View, Pie: View>: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.horizontalSizeClass) private var claseHorizontal
+    @ViewBuilder var contenido: () -> Contenido
+    @ViewBuilder var pie: () -> Pie
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                contenido()
+                    .padding(.horizontal, Esp.l)
+                    .padding(.top, Esp.l)
+                    .padding(.bottom, Esp.m)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            pie()
+                .padding(.horizontal, Esp.l)
+                .padding(.top, Esp.s)
+                .padding(.bottom, Esp.m)
+        }
+        .background(piel.fondo.ignoresSafeArea())
+        .overlay {
+            if claseHorizontal == .regular {
+                RoundedRectangle(cornerRadius: Radio.hoja, style: .continuous)
+                    .stroke(piel.tintaSuave.opacity(0.45), lineWidth: 1.5)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+        }
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Radio.hoja)
     }

@@ -207,10 +207,31 @@ final class AdminR8TabletaTests: XCTestCase {
 
 final class AdminR8ChipsYBusquedaTests: XCTestCase {
 
-    func testLosChipsSeEnvuelvenEnTabletaYConLetraGrande() {
+    func testLosChipsSeEnvuelvenEnTableta() {
         XCTAssertEqual(AdminChipsR8.modo(ancho: 820, letraGrande: false), AdminChipsR8.Modo.envolver)
         XCTAssertEqual(AdminChipsR8.modo(ancho: 600, letraGrande: false), AdminChipsR8.Modo.envolver)
-        XCTAssertEqual(AdminChipsR8.modo(ancho: 390, letraGrande: true), AdminChipsR8.Modo.envolver)
+        // Con letra grande en una tableta ancha también caben todos envueltos.
+        XCTAssertEqual(AdminChipsR8.modo(ancho: 820, letraGrande: true), AdminChipsR8.Modo.envolver)
+    }
+
+    /// ADM-R4-07: con letra grande en el teléfono los estados van en un solo botón con menú (antes, envueltos, ocupaban más
+    /// de la mitad de la pantalla).
+    func testConLetraGrandeEnElTelefonoLosEstadosVanEnUnMenu() {
+        XCTAssertEqual(AdminChipsR8.modo(ancho: 390, letraGrande: true), AdminChipsR8.Modo.menu)
+        XCTAssertEqual(AdminChipsR8.modo(ancho: 320, letraGrande: true), AdminChipsR8.Modo.menu)
+        XCTAssertEqual(AdminChipsR8.modo(ancho: 599, letraGrande: true), AdminChipsR8.Modo.menu)
+    }
+
+    func testElMenuDiceCualEstadoEstaPuesto() {
+        XCTAssertEqual(AdminChipsR8.tituloDelMenu(filtro: .todas), "Estado: Todas")
+        XCTAssertEqual(AdminChipsR8.tituloDelMenu(filtro: .completadas), "Estado: Completadas")
+        XCTAssertEqual(AdminChipsR8.tituloDelMenu(filtro: .reembolsoParcial), "Estado: Reembolso parcial")
+    }
+
+    func testElMenuTrae8EstadosYNingunoSeRepite() {
+        let ids: [String] = AdminFiltroEstado.allCases.map { (f: AdminFiltroEstado) -> String in f.id }
+        XCTAssertEqual(ids.count, 8)
+        XCTAssertEqual(Set(ids).count, 8)
     }
 
     func testEnUnTelefonoDePieLosChipsSeDeslizanConPista() {
@@ -262,6 +283,32 @@ final class AdminR8TarjetasYGraficaTests: XCTestCase {
     func testConEmpateLaHoraMasFuerteEsLaPrimera() {
         let puntos = horas([500, 500, 100], ahora: 2)
         XCTAssertEqual(AdminHistogramaR8.leyenda(puntos: puntos, idAhora: 2).pico, "Lo más fuerte: 0 h · $500.00")
+    }
+
+    func testElEjeDeLaGraficaSigueElOrdenDeLasHorasYNoElDeLaLineaDeAhora() {
+        // ADM-R7-01: con «ahora» = 8 el eje debe ser 0, 1, 2… y no «8, 0, 1, 2…».
+        let puntos = horas([0, 0, 0, 0, 5, 0, 0, 0, 9], ahora: 8)
+        let dominio = AdminHistogramaR8.dominioDelEje(puntos: puntos)
+        XCTAssertEqual(dominio, ["0", "1", "2", "3", "4", "5", "6", "7", "8"])
+        XCTAssertEqual(dominio.first, "0")
+        XCTAssertEqual(dominio.last, "8")
+    }
+
+    func testElEjeNoRepiteHorasNiSeAcomodaPorValor() {
+        let repetidos: [AdminPuntoGrafica] = [
+            AdminPuntoGrafica(id: 3, etiqueta: "3 h", valor: 1, esUltimo: false),
+            AdminPuntoGrafica(id: 1, etiqueta: "1 h", valor: 9, esUltimo: false),
+            AdminPuntoGrafica(id: 3, etiqueta: "3 h", valor: 2, esUltimo: true),
+        ]
+        XCTAssertEqual(AdminHistogramaR8.dominioDelEje(puntos: repetidos), ["3", "1"])
+        XCTAssertEqual(AdminHistogramaR8.dominioDelEje(puntos: []), [])
+    }
+
+    func testLaLineaDeAhoraSoloSeDibujaSobreUnaBarraQueExiste() {
+        let puntos = horas([1, 2, 3], ahora: 2)
+        XCTAssertEqual(AdminHistogramaR8.marcaEnElEje(puntos: puntos, idAhora: 2), 2)
+        XCTAssertNil(AdminHistogramaR8.marcaEnElEje(puntos: puntos, idAhora: 9))
+        XCTAssertNil(AdminHistogramaR8.marcaEnElEje(puntos: puntos, idAhora: nil))
     }
 
     func testElTituloDeLaPartidaNoRepiteAdmisionGeneral() {
@@ -326,5 +373,42 @@ final class AdminR8ColorZonaTests: XCTestCase {
             let indice: Int = ZonasMapa.tramoDe(tramos, precio: zona.precio)
             XCTAssertEqual(colores[zona.id], tramos[indice].color)
         }
+    }
+}
+
+// MARK: Hora de 12 horas y selector de eventos (ADM-R7-03, ADM-R7-04)
+
+final class AdminR8HoraYSelectorTests: XCTestCase {
+
+    func testLaFechaDeUnEventoLleva12HorasYNoVeinticuatro() {
+        // 02:00 UTC del 20 de diciembre es el sábado 19 a las 8:00 p. m. en la Ciudad de México.
+        let texto: String = AdminHoraR8.fechaEvento("2026-12-20T02:00:00.000Z")
+        XCTAssertTrue(texto.hasPrefix("sáb 19 dic · 8:00"), texto)
+        XCTAssertFalse(texto.contains("20:00"), texto)
+    }
+
+    func testUnaHoraDeLaTardeNoSeEscribeEnVeinticuatro() {
+        // 19:44 UTC es la 1:44 p. m. en México.
+        let texto: String = AdminHoraR8.fechaEvento("2026-12-19T19:44:00.000Z")
+        XCTAssertTrue(texto.hasPrefix("sáb 19 dic · 1:44"), texto)
+        XCTAssertFalse(texto.contains("13:44"), texto)
+    }
+
+    func testSinFechaNoSeEscribeNada() {
+        XCTAssertEqual(AdminHoraR8.fechaEvento(nil), "")
+        XCTAssertEqual(AdminHoraR8.fechaEvento("no es fecha"), "")
+    }
+
+    func testLaListaDeEventosUsaLaMismaHoraQueElDetalle() {
+        let ahora: Date = Formato.fecha("2026-12-19T18:00:00.000Z") ?? Date()
+        let lista: String = AdminFormato.fechaYCuando("2026-12-20T02:00:00.000Z", ahora: ahora)
+        XCTAssertTrue(lista.contains("8:00"), lista)
+        XCTAssertFalse(lista.contains("20:00"), lista)
+        XCTAssertTrue(lista.hasSuffix(" · hoy"), lista)
+    }
+
+    func testConLetraGrandeProximosYAnterioresVanEnColumna() {
+        XCTAssertTrue(AdminSelectorR8.enColumna(letraGrande: true))
+        XCTAssertFalse(AdminSelectorR8.enColumna(letraGrande: false))
     }
 }

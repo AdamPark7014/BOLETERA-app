@@ -37,24 +37,11 @@ struct AdminHoyView: View {
                 let anchoUtil: CGFloat = Adaptable.anchoUtil(geo.size.width, maximo: Adaptable.anchoContenido) - 2 * Esp.margen
                 let columnas: Int = AdminDisposicion.columnas(anchoUtil: anchoUtil, maximo: 2)
                 let fija: Bool = cabeceraFija
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Esp.m) {
-                        if fija {
-                            estadoEnVivo
-                        } else {
-                            cabecera
-                        }
-                        selectorPeriodo
-                        contenido(columnas: columnas)
-                    }
-                    .padding(.horizontal, Esp.margen)
-                    // Sin cabecera fija el título arranca más abajo que el degradado de 10 pt de la barra de estado.
-                    .padding(.top, fija ? Esp.s : AdminHoyR8.aireSuperior)
-                    .padding(.bottom, Esp.l)
-                    .frame(maxWidth: Adaptable.anchoContenido)
-                    .frame(maxWidth: .infinity)
-                }
-                .safeAreaInset(edge: .top, spacing: 0) {
+                // ADM-R7-02: la cabecera fija es un hermano del ScrollView, NO un `safeAreaInset` suyo. Con el inset, si la
+                // cabecera cambiaba de alto después del primer dibujo (el nombre de la organización llega con la sesión,
+                // el reloj de «En vivo» se actualiza), el ScrollView no recorría su inicio y «En vivo · 8:48 a. m.» quedaba
+                // a medias bajo la cabecera con la pantalla en reposo. Así el contenido siempre arranca bajo ella.
+                VStack(spacing: 0) {
                     if fija {
                         filaDeTitulo
                             .padding(.horizontal, Esp.margen)
@@ -64,9 +51,26 @@ struct AdminHoyView: View {
                             .frame(maxWidth: .infinity)
                             .background(piel.fondo)
                     }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Esp.m) {
+                            if fija {
+                                estadoEnVivo
+                            } else {
+                                cabecera
+                            }
+                            selectorPeriodo
+                            contenido(columnas: columnas)
+                        }
+                        .padding(.horizontal, Esp.margen)
+                        // Sin cabecera fija el título arranca más abajo que el degradado de 10 pt de la barra de estado.
+                        .padding(.top, fija ? Esp.s : AdminHoyR8.aireSuperior)
+                        .padding(.bottom, Esp.l)
+                        .frame(maxWidth: Adaptable.anchoContenido)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .refreshable { await modelo.cargarTodo(api: api) }
                 }
                 .background(piel.fondo.ignoresSafeArea())
-                .refreshable { await modelo.cargarTodo(api: api) }
             }
             // Lo que se desplaza no pasa por debajo del reloj ni de las señales sin un fondo que lo tape (ADM-07).
             .scrimBarraEstado()
@@ -159,11 +163,15 @@ struct AdminHoyView: View {
     private var selectorPeriodo: some View {
         HStack(spacing: 8) {
             ForEach(AdminPeriodo.allCases) { periodo in
-                AdminChip(titulo: periodo.titulo, activo: periodo == modelo.periodo, expandir: true) {
+                AdminChip(
+                    titulo: periodo.titulo, activo: periodo == modelo.periodo, expandir: true, igualarAlto: true
+                ) {
                     modelo.periodo = periodo
                 }
             }
         }
+        // Con letra grande «Hoy» cabe en un renglón y «7 días» en dos: los tres chips miden lo del más alto (ADM-R7-06).
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Contenido
@@ -547,8 +555,10 @@ struct AdminGraficaBarras: View {
     }
 
     var body: some View {
+        let dominioX: [String] = AdminHistogramaR8.dominioDelEje(puntos: puntos)
+        let marca: Int? = AdminHistogramaR8.marcaEnElEje(puntos: puntos, idAhora: idAhora)
         Chart {
-            if let ahora = idAhora {
+            if let ahora = marca {
                 RuleMark(x: .value("Periodo", String(ahora)))
                     .foregroundStyle(piel.sobreDestacado.opacity(0.7))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
@@ -565,6 +575,8 @@ struct AdminGraficaBarras: View {
         }
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
+        // ADM-R7-01: el orden del eje es el de los puntos, no el de aparición (la línea de «ahora» iba primero).
+        .chartXScale(domain: dominioX)
         .chartYScale(domain: 0.0...techo)
         .frame(height: alto)
         .overlay {

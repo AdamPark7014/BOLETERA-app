@@ -257,6 +257,10 @@ struct AdminChip: View {
     let titulo: String
     let activo: Bool
     var expandir = false
+    /// `true` en una fila de chips de igual ancho (el selector de periodo de Hoy): con letra grande uno puede llevar dos
+    /// renglones y otro uno, y todos deben medir lo mismo (ADM-R7-06). Quien lo use pone `.fixedSize(horizontal: false,
+    /// vertical: true)` a la fila.
+    var igualarAlto = false
     let accion: () -> Void
 
     var body: some View {
@@ -268,7 +272,10 @@ struct AdminChip: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Esp.m)
                 .padding(.vertical, Esp.mini)
-                .frame(maxWidth: expandir ? CGFloat.infinity : nil, minHeight: 44)
+                .frame(
+                    maxWidth: expandir ? CGFloat.infinity : nil,
+                    minHeight: 44,
+                    maxHeight: igualarAlto ? CGFloat.infinity : nil)
                 .background(activo ? piel.seleccionRelleno : piel.superficie, in: Capsule())
                 .overlay(Capsule().stroke(activo ? piel.seleccionRelleno : piel.borde, lineWidth: activo ? 2 : 1))
                 .contentShape(Capsule())
@@ -676,6 +683,7 @@ struct AdminBotonCerrar: View {
 
 struct AdminIndicadorVivo: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let texto: String
     let color: Color
 
@@ -691,7 +699,10 @@ struct AdminIndicadorVivo: View {
             Text(texto)
                 .font(Tipografia.texto(12, .semibold).monospacedDigit())
                 .foregroundStyle(colorDeLetra)
-                .lineLimit(1)
+                // Con letra grande «En vivo · 10:59 a. m.» pasa a dos renglones en vez de cortarse con «…» (ADM-R7-06).
+                .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 2 : 1)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

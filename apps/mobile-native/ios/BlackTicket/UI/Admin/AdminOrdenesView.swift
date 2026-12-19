@@ -166,6 +166,14 @@ struct AdminOrdenesView: View {
             .padding(.horizontal, Esp.margen)
             .padding(.vertical, Esp.s)
             .frame(maxWidth: .infinity, alignment: .leading)
+        case .menu:
+            AdminFlujoChips(espacio: Esp.s) {
+                botonFiltros
+                menuDeEstado
+            }
+            .padding(.horizontal, Esp.margen)
+            .padding(.vertical, Esp.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
         case .desplazar:
             ScrollViewReader { (lector: ScrollViewProxy) in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -182,6 +190,30 @@ struct AdminOrdenesView: View {
                 }
             }
         }
+    }
+
+    /// Con letra grande en el teléfono (ADM-R4-07) los ocho estados van en UN botón con menú: la lista de órdenes recupera
+    /// la pantalla que se llevaban los chips envueltos.
+    private var menuDeEstado: some View {
+        Menu {
+            ForEach(AdminFiltroEstado.allCases, id: \.id) { (filtro: AdminFiltroEstado) in
+                Button {
+                    modelo.filtro = filtro
+                } label: {
+                    if filtro == modelo.filtro {
+                        Label(filtro.titulo, systemImage: "checkmark")
+                    } else {
+                        Text(filtro.titulo)
+                    }
+                }
+            }
+        } label: {
+            AdminEtiquetaDeMenu(
+                titulo: AdminChipsR8.tituloDelMenu(filtro: modelo.filtro),
+                activo: modelo.filtro != .todas)
+        }
+        .accessibilityIdentifier("admin-ordenes-estado")
+        .accessibilityHint("Abre la lista de estados de las órdenes")
     }
 
     private func barraDeFiltros(ancho: CGFloat) -> some View {

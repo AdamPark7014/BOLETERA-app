@@ -158,7 +158,11 @@ struct PerfilEquipoView<Extra: View>: View {
         Text(usuario?.nombreCompleto ?? "Tu cuenta")
             .font(Tipo.grande).foregroundStyle(piel.tinta).lineLimit(2)
         if let correo = usuario?.email {
-            Text(correo).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).lineLimit(1)
+            // Con letra grande el correo pasa a dos renglones, con el corte en la arroba (antes: «scanner@ci.exa…»).
+            Text(CorreoPerfilR8.paraMostrar(correo))
+                .font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
+                .lineLimit(CorreoPerfilR8.renglones(letraGrande: Adaptable.esLetraGrande(tamanoLetra)))
+                .accessibilityLabel(correo)
         }
         // El comprador no ve su rol ni la organización (eso es del equipo).
         if !esComprador {
