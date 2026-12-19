@@ -46,6 +46,7 @@ import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.data.PromotorApi
+import mx.boletera.mobile.data.RotulosPerfilPromotor
 import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.perfilesDisponibles
@@ -185,12 +186,12 @@ private fun PromotorRaiz(
                     onSalir = onSalir,
                     cifras = listOf(
                         CifraPerfil(if (estadoEventos is EstadoCarga.Listo) FormatoEquipo.entero(lista.size) else "–", "Eventos"),
-                        CifraPerfil(if (estadoEventos is EstadoCarga.Listo) FormatoEquipo.entero(lista.sumOf { it.vendidos }) else "–", "Boletos vendidos"),
+                        CifraPerfil(if (estadoEventos is EstadoCarga.Listo) FormatoEquipo.entero(lista.sumOf { it.vendidos }) else "–", RotulosPerfilPromotor.boletos(lista.size)),
                         CifraPerfil(
                             if (estadoEventos is EstadoCarga.Listo && lista.isNotEmpty()) {
                                 FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(lista.sumOf { it.vendidos }, lista.sumOf { it.capacidad }))
                             } else "–",
-                            "Del aforo vendido",
+                            RotulosPerfilPromotor.aforo(lista.size),
                         ),
                     ),
                 )

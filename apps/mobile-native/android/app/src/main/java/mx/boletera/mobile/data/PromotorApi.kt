@@ -69,3 +69,23 @@ fun ritmoPromotor(r: ResumenEvento, ahora: Long): RitmoPromotor {
 /** Las zonas del promotor: lo que más dinero deja primero; a igualdad, las más vendidas. */
 fun zonasOrdenadas(zonas: List<ZonaResumen>): List<ZonaResumen> =
     zonas.sortedWith(compareByDescending<ZonaResumen> { it.ingreso }.thenByDescending { it.vendidos }.thenBy { it.nombre })
+
+/**
+ * Los rótulos de las cifras del Perfil del promotor dicen de qué están hechas (paridad con iOS b8a8d79, PR5-01): el Perfil
+ * suma TODOS sus eventos y Ventas enseña el evento elegido; sin el rótulo, «29 vendidos» y «12 de 60» parecían no cuadrar.
+ */
+object RotulosPerfilPromotor {
+    /** «Boletos en tus 3 eventos» / «Boletos en tu evento»; sin eventos todavía, el rótulo general. */
+    fun boletos(eventos: Int): String = when {
+        eventos <= 0 -> "Boletos vendidos"
+        eventos == 1 -> "Boletos en tu evento"
+        else -> "Boletos en tus ${FormatoEquipo.entero(eventos)} eventos"
+    }
+
+    /** «Del aforo de todos tus eventos» / «Del aforo de tu evento»; sin eventos todavía, el rótulo general. */
+    fun aforo(eventos: Int): String = when {
+        eventos <= 0 -> "Del aforo vendido"
+        eventos == 1 -> "Del aforo de tu evento"
+        else -> "Del aforo de todos tus eventos"
+    }
+}

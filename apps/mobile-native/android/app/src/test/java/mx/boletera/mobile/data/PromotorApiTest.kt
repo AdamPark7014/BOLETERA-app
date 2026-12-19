@@ -273,3 +273,15 @@ class PromotorApiTest {
         assertEquals("2:32 p. m.", FormatoEquipo.horaMx(ahora))
     }
 }
+
+class RotulosPerfilPromotorTest {
+    @org.junit.Test
+    fun losRotulosDicenDeCuantosEventosSon() {
+        org.junit.Assert.assertEquals("Boletos vendidos", RotulosPerfilPromotor.boletos(0))
+        org.junit.Assert.assertEquals("Boletos en tu evento", RotulosPerfilPromotor.boletos(1))
+        org.junit.Assert.assertEquals("Boletos en tus 3 eventos", RotulosPerfilPromotor.boletos(3))
+        org.junit.Assert.assertEquals("Del aforo vendido", RotulosPerfilPromotor.aforo(0))
+        org.junit.Assert.assertEquals("Del aforo de tu evento", RotulosPerfilPromotor.aforo(1))
+        org.junit.Assert.assertEquals("Del aforo de todos tus eventos", RotulosPerfilPromotor.aforo(4))
+    }
+}
