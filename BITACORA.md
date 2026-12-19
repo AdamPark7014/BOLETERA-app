@@ -179,6 +179,11 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   `sales-history.service.ts` (cliente Prisma local), eslint 0 errores. Pruebas nuevas: `public-order-guard.spec.ts`,
   `staging-hardening.spec.ts`, `staff-hardening.spec.ts`, turno obligatorio y corte Z en `taquilla-pos.org-scope.spec.ts`,
   reventa y puerta. Nada se probó contra producción (solo lectura por SSH para confirmar el entorno).
+- **`905f9dd` (pedido del hilo de la app):** pago mixto ya no rechaza una tarjeta cobrada (ajusta el efectivo, `cashDue`;
+  solo anula si la tarjeta cobró de más); buscador de la puerta con `enteredAt`, `enteredGate`, `lastScan` y correo
+  enmascarado; folios `ORD-XXXX-XXXX-XXXX`. Pendiente: los cargos por orden (`ORDER_FEE`, `DELIVERY_FEE`) no se cobran
+  ni en la cotización ni en la orden (solo el simulador los suma), y el total del tablero de Concierto Demo ($18,620)
+  contra «Ventas por día» ($11,700): falta revisar.
 - **Ojo panel:** Dinero → Comisiones ahora responde 403 a un ADMIN que cambie la comisión (solo SUPER_ADMIN).
 - **No desplegado.** Espera el sí de Adam. Pendiente de otra ronda: DTOs con clase en las rutas con cuerpo inline,
   `OptionalJwtAuthGuard` sin `purpose`/revocación, órdenes del ex-dueño mostrando boletos transferidos, carreras de
