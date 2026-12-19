@@ -98,7 +98,7 @@ export function MembershipBand() {
         src="/hero/04-experience.jpg"
         alt=""
         fill
-        sizes="(max-width: 767px) 100vw, 640px"
+        sizes="(max-width: 767px) 100vw, 50vw"
         className={styles.memberArt}
       />
       <span className={styles.memberShade} />

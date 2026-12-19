@@ -206,3 +206,34 @@
     display: inline;
   }
 }
+
+.channelMore {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .channelTable.channelTable tbody tr.channelExtra {
+    display: none;
+  }
+
+  .channelMore {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .channelMore:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
