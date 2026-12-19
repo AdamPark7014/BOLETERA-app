@@ -7,6 +7,8 @@ struct MapaDeFicha: View {
     @Environment(SessionStore.self) private var sesion
     let modelo: EventoModelo
     var alto: CGFloat? = nil
+    /// Qué va dentro de la sección del mapa (controles al lado o debajo, leyenda, tarjeta) y qué pone la ficha en otro sitio.
+    var disposicion: DisposicionMapa = .columnaBase
     /// Abre la lista de espera de una zona agotada («Avisarme si se libera» de la tarjeta de la zona). `nil`: no se ofrece.
     var pedirEspera: ((Oferta?) -> Void)? = nil
 
@@ -24,6 +26,8 @@ struct MapaDeFicha: View {
             asientosElegidos: modelo.asientosElegidos,
             enfoque: modelo.enfoque,
             maxAsientos: modelo.maximoAsientos,
+            panel: modelo.mapaPanel,
+            disposicion: disposicion,
             alto: alto,
             alElegirZona: { (zona: ZonaMapa) in modelo.elegirDelMapa(zona) },
             alElegirAsientos: { (lista: [AsientoElegido], zona: ZonaMapa) in
@@ -36,5 +40,41 @@ struct MapaDeFicha: View {
             alAvisarme: pedirEspera == nil ? nil : { (oferta: Oferta) in pedirEspera?(oferta) }
         )
         .id(Self.idDelMapa)
+    }
+}
+
+/// Lo que va debajo del plano cuando la ficha lo pone FUERA de la sección del mapa (`DisposicionMapa`): la tarjeta de la zona
+/// tocada y, si toca, el aviso y la leyenda. En iPad la tarjeta queda fija arriba de la lista; con el teléfono acostado y con
+/// letra grande va al principio de lo que se desplaza, para que el plano siga a la vista (MAPA-R6-01 y MAPA-R6-02).
+@MainActor
+struct PieDelMapaDeFicha: View {
+    @Environment(SessionStore.self) private var sesion
+    let modelo: EventoModelo
+    var conTarjeta: Bool = true
+    var conLeyenda: Bool = false
+    var tarjetaPrimero: Bool = false
+    var plegarLeyenda: Bool = false
+    /// Abre la lista de espera de una zona agotada; `nil`: no se ofrece.
+    var pedirEspera: ((Oferta?) -> Void)? = nil
+
+    var body: some View {
+        if modelo.mapaUi.fase == .listo, let mapa = modelo.mapaUi.mapa, let zonas = modelo.zonasMapa, !zonas.zonas.isEmpty {
+            PieDelMapa(
+                panel: modelo.mapaPanel, ui: modelo.mapaUi, zonas: zonas, elegidos: modelo.asientosElegidos,
+                ofertaElegidaId: modelo.ofertaId, conAsientos: mapa.tieneAsientos,
+                conTarjeta: conTarjeta, conLeyenda: conLeyenda,
+                tarjetaPrimero: tarjetaPrimero, plegarLeyenda: plegarLeyenda,
+                alVerAsientos: { (i: Int) -> Void in verAsientos(de: i, zonas: zonas) },
+                alAvisarme: pedirEspera == nil ? nil : { (oferta: Oferta) -> Void in pedirEspera?(oferta) }
+            )
+            .id(MapaDeFicha.idDeLaHoja)
+        }
+    }
+
+    /// «Elegir asientos» de la tarjeta: el mapa se acerca a los asientos de esa zona (el mismo camino que el botón de la lista).
+    private func verAsientos(de i: Int, zonas: MapaZonas) {
+        guard i >= 0, i < zonas.zonas.count, let oferta = zonas.zonas[i].oferta else { return }
+        if modelo.ofertaId != oferta.id { modelo.elegirOferta(oferta.id) }
+        modelo.pedirAsientosEnElMapa()
     }
 }

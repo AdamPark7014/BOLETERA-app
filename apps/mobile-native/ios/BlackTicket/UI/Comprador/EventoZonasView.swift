@@ -14,6 +14,9 @@ struct EventoZonasView: View {
     var altoMapa: CGFloat? = nil
     /// El mapa se dibuja fuera de esta vista (arriba, en la primera pantalla): aquí solo va la invitación a usarlo.
     var mapaAparte: Bool = false
+    /// La tarjeta de la zona del mapa está a la vista a la vez que esta lista (iPad: fija arriba de ella): su «Elegir asientos» y
+    /// su «Avisarme» no se repiten aquí, uno solo por zona (MAPA-R3-09 y MAPA-R5-02).
+    var conTarjetaDelMapa: Bool = false
     let pedirEspera: (Oferta?) -> Void
     @State private var abiertos: Set<String> = []
     @State private var verCodigo = false
@@ -37,12 +40,9 @@ struct EventoZonasView: View {
                 sinZonas
             } else {
                 if hayDisponibles, altoMapa != nil || mapaAparte {
-                    // El recinto va arriba de la lista: se ve dónde está cada zona antes de elegir.
-                    Text(
-                        modelo.mapaUi.fase == .sinMapa
-                            ? "Los precios ya incluyen cargos e impuestos."
-                            : "Toca una zona del mapa o elígela en la lista. Los precios ya incluyen cargos e impuestos."
-                    )
+                    // El recinto va arriba de la lista: se ve dónde está cada zona antes de elegir. El aviso de qué tocar es UNO
+                    // solo y vive bajo el mapa (`HintDelMapa`); aquí solo lo de los precios (MAPA-R6-04).
+                    Text("Los precios ya incluyen cargos e impuestos.")
                     .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
@@ -89,7 +89,9 @@ struct EventoZonasView: View {
                 dentroDeNivel: false,
                 seleccionada: zona.oferta.id == modelo.ofertaId,
                 elegir: { modelo.elegirOferta(zona.oferta.id) },
-                avisarme: { pedirEspera(zona.oferta) }
+                avisarme: { pedirEspera(zona.oferta) },
+                colorDeZona: colorDeLaZona(zona.oferta),
+                conAvisarme: !tarjetaMuestraLaZona(zona.oferta.id)
             )
             .id(Self.idDeFila(zona.oferta.id))
         } else {
@@ -115,13 +117,32 @@ struct EventoZonasView: View {
                             dentroDeNivel: true,
                             seleccionada: zona.oferta.id == modelo.ofertaId,
                             elegir: { modelo.elegirOferta(zona.oferta.id) },
-                            avisarme: { pedirEspera(zona.oferta) }
+                            avisarme: { pedirEspera(zona.oferta) },
+                            colorDeZona: colorDeLaZona(zona.oferta),
+                            conAvisarme: !tarjetaMuestraLaZona(zona.oferta.id)
                         )
                         .id(Self.idDeFila(zona.oferta.id))
                     }
                 }
             }
         }
+    }
+
+    /// El color con que el mapa pinta la zona (el de su tramo de precio; gris si está agotada): el punto de color de la fila
+    /// (MAPA-R6-11). `nil` si la zona no está en el mapa.
+    private func colorDeLaZona(_ oferta: Oferta) -> Color? {
+        guard let zonas = modelo.zonasMapa else { return nil }
+        if let hex = zonas.colorDeZona(ofertaId: oferta.id) { return Color(hex: hex) }
+        // Agotada: en el mapa va en gris con rayas; el punto lleva el gris de su contorno (el del relleno casi no se ve).
+        if oferta.agotada, zonas.indiceDeOferta(oferta.id) != nil { return Color(hex: PaletaMapa.agotadaBorde) }
+        return nil
+    }
+
+    /// La tarjeta del mapa, a la vista junto a esta lista, habla de la zona de esta oferta (no de uno de sus asientos).
+    private func tarjetaMuestraLaZona(_ ofertaId: String) -> Bool {
+        guard conTarjetaDelMapa, let p = modelo.mapaPanel.pastilla, p.asiento < 0 else { return false }
+        guard let zonas = modelo.zonasMapa, let i = zonas.indiceDeOferta(ofertaId) else { return false }
+        return p.zona == i
     }
 
     private func contieneElegida(_ nivel: CompradorNivel) -> Bool {
@@ -197,10 +218,13 @@ struct EventoZonasView: View {
     /// «Elegir asientos» (lleva el mapa a los asientos de la zona) y el enlace «Mejor lugar disponible» (sin tocar el mapa).
     private var caminoDeAsientos: some View {
         VStack(spacing: Esp.s) {
-            BotonBT(titulo: "Elegir asientos", estilo: .primario, alto: Alto.toque, tamano: 16) {
-                modelo.pedirAsientosEnElMapa()
+            // Con la tarjeta de la zona a la vista (iPad), su botón ya lleva a los asientos: aquí no se repite.
+            if !(modelo.ofertaId.map { (id: String) -> Bool in tarjetaMuestraLaZona(id) } ?? false) {
+                BotonBT(titulo: "Elegir asientos", estilo: .primario, alto: Alto.toque, tamano: 16) {
+                    modelo.pedirAsientosEnElMapa()
+                }
+                .accessibilityIdentifier("ficha.elegirAsientos")
             }
-            .accessibilityIdentifier("ficha.elegirAsientos")
             BotonTexto(titulo: "Mejor lugar disponible", color: Marca.doradoSuave, tamano: 15) {
                 modelo.mejorLugar = true
             }
@@ -383,6 +407,10 @@ struct EventoZonaFila: View {
     let seleccionada: Bool
     let elegir: () -> Void
     let avisarme: () -> Void
+    /// El mismo color con que el mapa pinta esta zona (un punto junto al nombre); `nil`: sin punto.
+    var colorDeZona: Color? = nil
+    /// «Avisarme si se libera» de una zona agotada: no se pone cuando la tarjeta del mapa, a la vista, ya lo ofrece.
+    var conAvisarme: Bool = true
 
     private var oferta: Oferta { zona.oferta }
     private var radio: CGFloat { dentroDeNivel ? Radio.boton : Radio.tarjeta }
@@ -394,11 +422,13 @@ struct EventoZonaFila: View {
             // suelto; con letra grande baja a dos renglones sin cortarse. Solo el dato de la zona va atenuado, no el botón.
             VStack(alignment: .leading, spacing: Esp.s) {
                 contenido.opacity(0.7)
-                BotonBT(
-                    titulo: "Avisarme si se libera", estilo: .secundario, icono: "bell.badge.fill",
-                    color: ColorModulo.ambar, alto: Alto.toque, tamano: 16, accion: avisarme
-                )
-                .accessibilityIdentifier("zona.avisarme")
+                if conAvisarme {
+                    BotonBT(
+                        titulo: "Avisarme si se libera", estilo: .secundario, icono: "bell.badge.fill",
+                        color: ColorModulo.ambar, alto: Alto.toque, tamano: 16, accion: avisarme
+                    )
+                    .accessibilityIdentifier("zona.avisarme")
+                }
             }
             .padding(Esp.m)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -454,11 +484,19 @@ struct EventoZonaFila: View {
                 .accessibilityHidden(true)
             disposicion {
                 VStack(alignment: .leading, spacing: Esp.mini) {
-                    Text(titulo)
-                        .font(Tipo.cuerpoNegrita)
-                        .foregroundStyle(piel.tinta)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
+                        if let colorDeZona {
+                            Circle()
+                                .fill(colorDeZona)
+                                .frame(width: 12, height: 12)
+                                .accessibilityHidden(true)
+                        }
+                        Text(titulo)
+                            .font(Tipo.cuerpoNegrita)
+                            .foregroundStyle(piel.tinta)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if zona.visibilidadLimitada {
                         Text("Visibilidad limitada")
                             .font(Tipo.secundario)

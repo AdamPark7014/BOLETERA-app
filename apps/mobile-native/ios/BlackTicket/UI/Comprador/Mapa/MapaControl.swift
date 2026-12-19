@@ -71,6 +71,10 @@ final class ControlMapa {
     private(set) var cercaDeAsientos = false
     /// … y ya llega a `asientoTocable`: desde aquí un toque elige un asiento.
     private(set) var asientosTocables = false
+    /// La escala de la cámara a la que «Elegir asientos» dejó el mapa (`nil`: no se pidió). Mientras la cámara siga cerca de
+    /// ella (`ModoDeAsientos.vigente`) los asientos se dibujan y se tocan solo por su paso en pantalla: con un mapa grande (iPad)
+    /// «Elegir asientos» deja el zoom casi igual al del recinto completo y la regla de zoom relativo los ocultaba (MAPA-R6-03).
+    private(set) var escalaDeModo: Double?
 
     @ObservationIgnored private(set) var ancho: Double = 0
     @ObservationIgnored private(set) var alto: Double = 0
@@ -88,6 +92,11 @@ final class ControlMapa {
 
     var pasoPx: Double { (camara?.escala ?? 0) * mapa.pasoAsiento }
 
+    /// ¿Sigue vigente el modo «asientos» con la cámara de ahora?
+    var modoDeAsientos: Bool {
+        ModoDeAsientos.vigente(escala: camara?.escala ?? 0, escalaDeEntrada: escalaDeModo)
+    }
+
     /// Cuánto se acercó el mapa respecto al recinto completo (1 = completo). Con él se decide si ya se ven los asientos.
     var zoomRelativo: Double {
         VistaAsientos.zoomRelativo(escala: camara?.escala ?? 0, escalaEncuadre: encuadreCam?.escala ?? 0)
@@ -100,6 +109,8 @@ final class ControlMapa {
         let h = Double(tamano.height)
         if w <= 0 || h <= 0 { return }
         if w == ancho && h == alto && camara != nil { return }
+        // Otro tamaño de marco (giro, letra, panel): la cámara de «Elegir asientos» ya no es la que se pidió.
+        if camara != nil && escalaDeModo != nil { escalaDeModo = nil }
         ancho = w
         alto = h
         let enc = CamaraMapa.encuadre(mapa.limites, ancho: w, alto: h)
@@ -112,10 +123,17 @@ final class ControlMapa {
         asignar(nueva)
     }
 
+    /// Cuánto puede entrar el borde del recinto al marco. En el modo de asientos, más: una zona pegada al borde del recinto tiene
+    /// que poder quedar con sus asientos de la punta ENTRE los carriles de las letras de fila, no debajo de ellos (MAPA-R6-03).
+    private var margenDeCamara: Double {
+        let base: Double = ReglasCamara.margen * densidad
+        return escalaDeModo == nil ? base : max(base, CarrilesDeFila.ancho + EncuadreAsientos.aireVertical * 2)
+    }
+
     private func limitarCam(_ c: Camara) -> Camara {
         CamaraMapa.limitar(
             c, limites: mapa.limites, ancho: ancho, alto: alto,
-            escalaMin: escMin, escalaMax: escMax, margen: ReglasCamara.margen * densidad
+            escalaMin: escMin, escalaMax: escMax, margen: margenDeCamara
         )
     }
 
@@ -133,7 +151,8 @@ final class ControlMapa {
         let cerca = paso >= ReglasCamara.asientoVisible * densidad
         if cerca != cercaDeAsientos { cercaDeAsientos = cerca }
         let zoom: Double = VistaAsientos.zoomRelativo(escala: c.escala, escalaEncuadre: encuadreCam?.escala ?? 0)
-        let tocables = VistaAsientos.asientosTocables(pasoPx: paso / densidad, zoomRelativo: zoom)
+        let modo: Bool = ModoDeAsientos.vigente(escala: c.escala, escalaDeEntrada: escalaDeModo)
+        let tocables = ModoDeAsientos.asientosTocables(pasoPx: paso / densidad, zoomRelativo: zoom, modo: modo)
         if tocables != asientosTocables { asientosTocables = tocables }
     }
 
@@ -173,15 +192,24 @@ final class ControlMapa {
     }
 
     func verTodo() {
+        escalaDeModo = nil
         if let enc = encuadreCam { volarA(enc) }
+    }
+
+    /// Si la cámara destino ya está bastante más lejos que la de «Elegir asientos», se sale de ese modo.
+    private func soltarModoSiSeAlejo(_ escala: Double) {
+        guard let entrada = escalaDeModo else { return }
+        if !ModoDeAsientos.vigente(escala: escala, escalaDeEntrada: entrada) { escalaDeModo = nil }
     }
 
     func acercar(_ factor: Double, fx: Double? = nil, fy: Double? = nil) {
         guard let c = camara else { return }
-        volarA(CamaraMapa.zoomAlrededor(
+        let destino: Camara = CamaraMapa.zoomAlrededor(
             c, factor: factor, fx: fx ?? ancho / 2, fy: fy ?? alto / 2,
             ancho: ancho, alto: alto, escalaMin: escMin, escalaMax: escMax
-        ))
+        )
+        soltarModoSiSeAlejo(destino.escala)
+        volarA(destino)
     }
 
     /// Pellizco y arrastre: sigue al dedo sin resorte.
@@ -194,6 +222,7 @@ final class ControlMapa {
             )
         }
         if pan != .zero { c = CamaraMapa.moverPantalla(c, dx: Double(pan.x), dy: Double(pan.y)) }
+        soltarModoSiSeAlejo(c.escala)
         poner(c)
     }
 
@@ -224,6 +253,7 @@ final class ControlMapa {
 
     /// Centra una zona y la deja ocupando algo más de la mitad del marco.
     func volarAZona(_ z: ZonaMapa) {
+        escalaDeModo = nil
         volarA(CamaraMapa.camaraParaRect(z.seccion.limites, ancho: ancho, alto: alto, fraccion: 0.62, escalaMin: escMin, escalaMax: escMax))
     }
 
@@ -233,12 +263,20 @@ final class ControlMapa {
         volarA(Camara(escala: actual.escala, cx: e.cx, cy: e.cy))
     }
 
-    /// Acerca hasta que los asientos de la zona queden cómodos para el dedo, centrado en ella.
+    /// Acerca hasta que TODOS los asientos de la zona queden a lo ancho, entre los carriles de las letras de fila, con el paso
+    /// más cómodo que permita el marco (de 14 a 36 pt; zona entera si cabe con 16 pt o más). El encuadre sale de los asientos,
+    /// no del contorno de la zona, y del tamaño del marco, no de un acercamiento fijo (MAPA-R6-03: en iPad la Platea quedaba
+    /// cortada y faltaban los asientos 1, 2 y 14).
     func volarAAsientos(_ z: ZonaMapa) {
-        let bruta = CamaraMapa.escalaParaElegirAsientos(
-            pasoAsiento: mapa.pasoAsiento, densidad: densidad, escalaEncuadre: encuadreCam?.escala ?? escMin
+        var limites: LimitesMapa = z.seccion.limites
+        if let a = z.seccion.asientos, let l = EncuadreAsientos.limites(xs: a.xs, ys: a.ys, paso: mapa.pasoAsiento) {
+            limites = l
+        }
+        let encuadre: EncuadreDeAsientos = EncuadreAsientos.camara(
+            asientos: limites, pasoAsiento: mapa.pasoAsiento, ancho: ancho, alto: alto, carril: CarrilesDeFila.ancho,
+            escalaMin: escMin, escalaMax: escMax
         )
-        let escala = min(max(bruta, escMin), max(escMin, escMax))
-        volarA(Camara(escala: escala, cx: z.seccion.cx, cy: z.seccion.cy))
+        escalaDeModo = encuadre.camara.escala
+        volarA(encuadre.camara)
     }
 }

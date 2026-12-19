@@ -127,6 +127,7 @@ struct EventoContenido: View {
     @Environment(\.piel) private var piel
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     @Bindable var modelo: EventoModelo
     let evento: EventoCatalogo
     @State private var espera: EsperaPeticion?
@@ -170,12 +171,24 @@ struct EventoContenido: View {
         CompradorMedidas.altoMapaEnFicha(alto: medida.height)
     }
 
+    /// Cómo se reparte la ficha con mapa según el tamaño de la ventana, la clase de tamaño y la letra (`DisposicionMapa`): una
+    /// columna, una columna con el plano fijo (letra grande), dos paneles en iPad o dos paneles con el teléfono acostado.
+    private var disposicion: DisposicionMapa {
+        DisposicionMapa.calcular(
+            ancho: Double(medida.width), alto: Double(medida.height),
+            claseCompacta: claseVertical == .compact,
+            escalaLetra: Double(Adaptable.escalaDeLetra(tamanoLetra))
+        )
+    }
+
     var body: some View {
         Group {
             if conPanelDeMapa {
                 dosPaneles
             } else if columnasSinMapa {
                 dosColumnasSinMapa
+            } else if mapaALaVista && disposicion.modo == .columnaLetraGrande {
+                columnaLetraGrande
             } else {
                 unaColumna
             }
@@ -200,25 +213,23 @@ struct EventoContenido: View {
         ScrollViewReader { (lector: ScrollViewProxy) in
             unaColumnaConDesplazamiento
                 .onChange(of: modelo.aperturasDeHoja) { _, _ in
-                    // La hoja de la zona queda bajo el mapa: al tocar una zona (también una agotada) se trae a la vista.
-                    if mapaALaVista { traerLaHoja(lector, altoMapa: altoMapaFicha) }
+                    // La tarjeta de la zona queda bajo el mapa: al tocar una zona (también una agotada) el mapa se pega arriba y
+                    // la tarjeta, la leyenda y los controles caen en la misma pantalla (el alto del plano ya los cuenta).
+                    if mapaALaVista { traerAlMapa(lector, destino: MapaDeFicha.idDelMapa, ancla: .top) }
                 }
         }
     }
 
-    /// Desplaza la ficha al mapa y su tarjeta sin dejar el cartel del evento cortado a la mitad (MAPA-R5-03): si caben juntos,
-    /// el mapa queda pegado arriba; si no, el fondo de la tarjeta queda encima de la barra de compra (`FichaConMapa`).
-    private func traerLaHoja(_ lector: ScrollViewProxy, altoMapa: CGFloat) {
+    /// Desplaza la ficha hasta `destino` sin dejar el cartel del evento cortado a la mitad (MAPA-R5-03): siempre se pega el
+    /// mapa arriba; el cartel sale entero de la pantalla en vez de quedar como una tira.
+    private func traerAlMapa(_ lector: ScrollViewProxy, destino: String, ancla: UnitPoint) {
         let animar: Bool = !sinMovimiento
-        let ancla: AnclaDeLaHoja = FichaConMapa.ancla(altoMapa: Double(altoMapa), altoVisible: Double(medida.height))
-        let destino: String = ancla == .mapaArriba ? MapaDeFicha.idDelMapa : MapaDeFicha.idDeLaHoja
-        let punto: UnitPoint = ancla == .mapaArriba ? .top : .bottom
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 140_000_000)
             if animar {
-                withAnimation(.easeOut(duration: 0.25)) { lector.scrollTo(destino, anchor: punto) }
+                withAnimation(.easeOut(duration: 0.25)) { lector.scrollTo(destino, anchor: ancla) }
             } else {
-                lector.scrollTo(destino, anchor: punto)
+                lector.scrollTo(destino, anchor: ancla)
             }
         }
     }
@@ -230,7 +241,7 @@ struct EventoContenido: View {
                     // Cartel bajo, una línea de cuándo y dónde y el MAPA en la primera pantalla; la información completa
                     // baja debajo de la lista de zonas (MAPA-R3-03).
                     EventoEncabezadoCompacto(evento: evento)
-                    cuerpoConMapa(altoMapa: altoMapaFicha)
+                    cuerpoConMapa(altoMapa: CGFloat(disposicion.altoPlano ?? Double(altoMapaFicha)))
                 } else {
                     EventoEncabezado(evento: evento)
                     cuerpo(altoMapa: altoDelMapa)
@@ -249,49 +260,106 @@ struct EventoContenido: View {
         }
     }
 
+    // MARK: Una columna con letra grande
+
+    /// Letra grande en el teléfono: el plano queda FIJO arriba, a la mitad del alto, con sus controles en una columna a un lado,
+    /// y la tarjeta de la zona, la leyenda, la lista y los datos se desplazan debajo. Antes todo iba en un solo scroll: con letra
+    /// grande la tarjeta, la leyenda y la barra de compra se comían la pantalla y el mapa quedaba en una tira (MAPA-R6-01).
+    private var columnaLetraGrande: some View {
+        ScrollViewReader { (lector: ScrollViewProxy) in
+            VStack(spacing: 0) {
+                MapaDeFicha(
+                    modelo: modelo, alto: CGFloat(disposicion.altoPlano ?? 300), disposicion: disposicion,
+                    pedirEspera: pedirEsperaDelMapa
+                )
+                .padding(.horizontal, Esp.margen)
+                .padding(.vertical, Esp.s)
+                .frame(maxWidth: Adaptable.anchoPanel)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        PieDelMapaDeFicha(
+                            modelo: modelo, conTarjeta: true, conLeyenda: true, tarjetaPrimero: true,
+                            plegarLeyenda: disposicion.leyendaPlegada, pedirEspera: pedirEsperaDelMapa
+                        )
+                        if let aviso = modelo.avisoRefresco {
+                            BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
+                        }
+                        EventoFilaView(modelo: modelo)
+                        EventoZonasView(
+                            modelo: modelo,
+                            evento: evento,
+                            altoMapa: nil,
+                            mapaAparte: true,
+                            pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
+                        )
+                        EventoDatos(evento: evento)
+                        EventoArtistas(artistas: evento.artists)
+                        EventoReventa(evento: evento)
+                    }
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.top, Esp.s)
+                    .padding(.bottom, Esp.l)
+                    .frame(maxWidth: Adaptable.anchoPanel)
+                    .frame(maxWidth: .infinity, alignment: .top)
+                }
+            }
+            .onChange(of: modelo.aperturasDeHoja) { _, _ in
+                traerAlMapa(lector, destino: MapaDeFicha.idDeLaHoja, ancla: .top)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            EventoBarraAccion(modelo: modelo, evento: evento)
+        }
+    }
+
     // MARK: Dos paneles
 
+    /// iPad (vertical y horizontal) y teléfono acostado: el plano llena su panel de alto a alto. La tarjeta de la zona no vive
+    /// bajo el plano (antes reservaba un hueco de 184 pt que dejaba un agujero negro): en iPad va fija arriba de la lista, en el
+    /// panel de la derecha; con el teléfono acostado, al principio de lo que se desplaza a la derecha.
     private var dosPaneles: some View {
-        HStack(alignment: .top, spacing: 0) {
-            panelDelMapa
+        let d: DisposicionMapa = disposicion
+        return HStack(alignment: .top, spacing: 0) {
+            MapaDeFicha(modelo: modelo, disposicion: d, pedirEspera: pedirEsperaDelMapa)
                 .padding(.leading, Esp.margen)
                 .padding(.trailing, Esp.s)
                 .padding(.vertical, Esp.s)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             VStack(spacing: 0) {
+                if d.modo == .panelesTableta && modelo.mapaPanel.pastilla != nil {
+                    PieDelMapaDeFicha(modelo: modelo, conTarjeta: true, conLeyenda: false, pedirEspera: pedirEsperaDelMapa)
+                        .padding(.horizontal, Esp.margen)
+                        .padding(.vertical, Esp.s)
+                }
                 ScrollViewReader { (lector: ScrollViewProxy) in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
+                            if d.modo == .panelesTelefono {
+                                PieDelMapaDeFicha(
+                                    modelo: modelo, conTarjeta: true, conLeyenda: true, tarjetaPrimero: true,
+                                    pedirEspera: pedirEsperaDelMapa
+                                )
+                                .padding(.horizontal, Esp.margen)
+                                .padding(.top, Esp.s)
+                            }
                             EventoEncabezado(evento: evento, altoCartel: 150)
-                            cuerpo(altoMapa: nil)
+                            cuerpo(altoMapa: nil, conTarjetaDelMapa: d.modo == .panelesTableta)
                         }
                     }
                     .onChange(of: modelo.eleccionDelMapa) { _, _ in
-                        irALaZona(modelo.ofertaId, lector: lector)
+                        // La zona se tocó en el mapa: en iPad la lista la trae a la vista. Con el teléfono acostado el panel
+                        // enseña la tarjeta de la zona, no la fila.
+                        if d.modo == .panelesTableta { irALaZona(modelo.ofertaId, lector: lector) }
+                    }
+                    .onChange(of: modelo.aperturasDeHoja) { _, _ in
+                        if d.modo == .panelesTelefono {
+                            traerAlMapa(lector, destino: MapaDeFicha.idDeLaHoja, ancla: .top)
+                        }
                     }
                 }
                 EventoBarraAccion(modelo: modelo, evento: evento)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    /// El mapa del panel izquierdo. En iPad llena todo el alto. Con el teléfono acostado casi no hay alto: el plano ocupa el
-    /// alto del panel y la hoja de la zona y la leyenda quedan debajo, en un scroll del panel (la hoja se trae a la vista
-    /// al tocar una zona), para que el plano no se encoja a una tira (capataz r4, horizontal).
-    @ViewBuilder
-    private var panelDelMapa: some View {
-        if claseVertical == .compact {
-            ScrollViewReader { (lector: ScrollViewProxy) in
-                ScrollView {
-                    MapaDeFicha(modelo: modelo, alto: max(medida.height - 2 * Esp.s, 200), pedirEspera: pedirEsperaDelMapa)
-                }
-                .onChange(of: modelo.aperturasDeHoja) { _, _ in
-                    traerLaHoja(lector, altoMapa: max(medida.height - 2 * Esp.s, 200))
-                }
-            }
-        } else {
-            MapaDeFicha(modelo: modelo, pedirEspera: pedirEsperaDelMapa)
         }
     }
 
@@ -388,7 +456,7 @@ struct EventoContenido: View {
         .padding(.bottom, Esp.l)
     }
 
-    private func cuerpo(altoMapa: CGFloat?) -> some View {
+    private func cuerpo(altoMapa: CGFloat?, conTarjetaDelMapa: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
@@ -401,6 +469,7 @@ struct EventoContenido: View {
                     modelo: modelo,
                     evento: evento,
                     altoMapa: altoMapa,
+                    conTarjetaDelMapa: conTarjetaDelMapa,
                     pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
                 )
             }

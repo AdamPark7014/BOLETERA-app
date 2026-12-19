@@ -63,6 +63,9 @@ final class EventoModelo {
     private(set) var eleccionDelMapa = 0
     /// Sube cada vez que un toque en el mapa abre la hoja de la zona (o del asiento): la ficha la trae a la vista.
     private(set) var aperturasDeHoja = 0
+    /// La tarjeta de la zona tocada y si el mapa está acercado: lo comparten el plano y la ficha (la tarjeta puede ir fuera del
+    /// plano, MAPA-R6-01). Una clase aparte: la cámara y la tarjeta no vuelven a armar toda la ficha.
+    let mapaPanel = EstadoDelMapa()
 
     @ObservationIgnored private var cargandoEvento = false
     @ObservationIgnored private var pedidosDeEnfoque = 0

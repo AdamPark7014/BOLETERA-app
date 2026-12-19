@@ -34,6 +34,9 @@ struct BotonMapa: View {
 /// «Ver todo»: vuelve al encuadre completo.
 struct ChipVerTodo: View {
     @Environment(\.piel) private var piel
+    /// Solo el ícono (el nombre sigue en la etiqueta de accesibilidad): lo elige la barra de controles cuando el texto no cabe
+    /// entero. Nunca se enseña un «Ver to…» cortado (MAPA-R6-05).
+    var soloIcono: Bool = false
     let accion: () -> Void
 
     var body: some View {
@@ -42,16 +45,19 @@ struct ChipVerTodo: View {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Marca.doradoSuave)
-                Text("Ver todo")
-                    .font(Tipo.secundarioSemi)
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(1)
+                if !soloIcono {
+                    Text("Ver todo")
+                        .font(Tipo.secundarioSemi)
+                        .foregroundStyle(piel.tinta)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
             .padding(.horizontal, Esp.s + Esp.mini)
-            .frame(minHeight: 44)
+            .frame(minWidth: 44, minHeight: 44)
             .background(Color(hex: 0x0F0F0F, opacidad: 0.9), in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Radio.chip, style: .continuous).stroke(piel.borde, lineWidth: 1))
-            .frame(minHeight: Alto.toque)
+            .frame(minWidth: Alto.toque, minHeight: Alto.toque)
             .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
@@ -83,6 +89,7 @@ struct ChipEscenario: View {
                         .font(Tipo.secundarioSemi)
                         .foregroundStyle(piel.tinta)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
             .padding(.horizontal, Esp.s + Esp.mini)
@@ -99,56 +106,46 @@ struct ChipEscenario: View {
 }
 
 /// La leyenda de colores: un cuadro por tramo de precio, más la trama de «Agotada». El color nunca va solo: lleva su precio.
+/// Solo explica lo que se ve (`LeyendaDelMapa`): «Ocupado» y «Apartado» con los asientos a la vista y «Tu elección» si ya hay una.
+/// El aviso de qué hacer ya no vive aquí: es uno solo, debajo del mapa (`HintDelMapa`, MAPA-R6-04).
 struct LeyendaMapa: View {
     @Environment(\.piel) private var piel
-    @Environment(\.verticalSizeClass) private var claseVertical
     let tramos: [TramoPrecio]
     let hayAgotadas: Bool
-    let conAsientos: Bool
-    /// Ya hay asientos elegidos: la instrucción de acercar el mapa deja de ser verdad y se quita (MAPA-R4-06).
-    var hayEleccion: Bool = false
+    /// Los estados de asiento que se explican (vacío: el mapa no tiene asientos a la vista).
+    var estados: [EstadoVisualAsiento] = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Esp.mini) {
-            CompradorFlujo {
-                ForEach(tramos, id: \.indice) { t in
-                    HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(Color(hex: t.color))
-                            .frame(width: 12, height: 12)
-                        Text(t.etiqueta)
-                            .font(Tipo.etiqueta)
-                            .monospacedDigit()
-                            .foregroundStyle(piel.tintaSuave)
-                            .lineLimit(1)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Color de \(t.etiqueta)")
+        CompradorFlujo {
+            ForEach(tramos, id: \.indice) { t in
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(Color(hex: t.color))
+                        .frame(width: 12, height: 12)
+                    Text(t.etiqueta)
+                        .font(Tipo.etiqueta)
+                        .monospacedDigit()
+                        .foregroundStyle(piel.tintaSuave)
+                        .lineLimit(1)
                 }
-                if hayAgotadas {
-                    HStack(spacing: 6) {
-                        MuestraRayada().frame(width: 12, height: 12)
-                        Text("Agotada")
-                            .font(Tipo.etiqueta)
-                            .foregroundStyle(piel.tintaSuave)
-                            .lineLimit(1)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Rayado: agotada")
-                }
-                // Cada estado del mapa acercado se explica con LA MISMA FORMA que lleva en el mapa (no solo el color):
-                // ocupado = contorno con raya, apartado = contorno de rayitas con reloj, tu elección = disco con aro.
-                if conAsientos {
-                    muestraDeLeyenda(estado: .ocupado, texto: "Ocupado")
-                    muestraDeLeyenda(estado: .apartado, texto: "Apartado")
-                    muestraDeLeyenda(estado: .elegido, texto: "Tu elección")
-                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Color de \(t.etiqueta)")
             }
-            if conAsientos && !hayEleccion && claseVertical != .compact {
-                Text("Acerca el mapa para ver y elegir tus asientos.")
-                    .font(Tipo.etiqueta)
-                    .foregroundStyle(piel.tintaSuave)
-                    .fixedSize(horizontal: false, vertical: true)
+            if hayAgotadas {
+                HStack(spacing: 6) {
+                    MuestraRayada().frame(width: 12, height: 12)
+                    Text("Agotada")
+                        .font(Tipo.etiqueta)
+                        .foregroundStyle(piel.tintaSuave)
+                        .lineLimit(1)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Rayado: agotada")
+            }
+            // Cada estado del mapa acercado se explica con LA MISMA FORMA que lleva en el mapa (no solo el color):
+            // ocupado = contorno con raya, apartado = contorno de rayitas con reloj, tu elección = disco con aro.
+            ForEach(estados, id: \.self) { (e: EstadoVisualAsiento) in
+                muestraDeLeyenda(estado: e, texto: LeyendaDelMapa.etiqueta(e))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -291,6 +288,7 @@ struct AvisoSinSenalAsientos: View {
                 .font(Tipo.secundario)
                 .foregroundStyle(piel.tinta)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("mapa.asientos.sinSenal")
             Button(action: reintentar) {
                 Text("Reintentar")
                     .font(Tipo.secundarioSemi)
@@ -300,6 +298,7 @@ struct AvisoSinSenalAsientos: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(EstiloPresionado())
+            .accessibilityIdentifier("mapa.asientos.reintentar")
         }
         .padding(.leading, Esp.m)
         .padding(.trailing, Esp.mini)
@@ -324,6 +323,7 @@ struct AvisoCargandoAsientos: View {
         .background(Color(hex: 0x141414), in: Capsule())
         .overlay(Capsule().stroke(piel.borde, lineWidth: 1))
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("mapa.asientos.cargando")
     }
 }
 
@@ -344,6 +344,16 @@ struct EsqueletoMapa: View {
         .background(Color(hex: 0x080808), in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+        // El estado de carga se dice con palabras, no solo con el brillo (MAPA-R6: estados visibles).
+        .overlay(alignment: .bottom) {
+            Text("Cargando el mapa del recinto…")
+                .font(Tipo.secundario)
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Esp.m)
+                .padding(.bottom, Esp.m)
+                .accessibilityHidden(true)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Cargando el mapa del recinto")
     }
