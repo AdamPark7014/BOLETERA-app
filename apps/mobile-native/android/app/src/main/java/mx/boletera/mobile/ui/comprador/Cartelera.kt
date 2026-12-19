@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.Hora12
 import mx.boletera.mobile.data.Wallet
 import mx.boletera.mobile.ui.Fuentes
 import org.json.JSONArray
@@ -152,11 +153,11 @@ fun diaCorto(iso: String?): String =
 fun diaLargo(iso: String?): String =
     FormatoEquipo.parseInstante(iso)?.let { mayuscula(fmt("EEE d MMM", it)) }.orEmpty()
 
-/** «20:30». */
+/** «8:30 p. m.». */
 fun horaDe(iso: String?): String =
-    FormatoEquipo.parseInstante(iso)?.let { fmt("HH:mm", it) }.orEmpty()
+    FormatoEquipo.parseInstante(iso)?.let { Hora12.formato(it, ZONA_MX) }.orEmpty()
 
-/** «Sáb 20 dic · 20:30». */
+/** «Sáb 20 dic · 8:30 p. m.». */
 fun diaYHora(iso: String?): String {
     val d = diaLargo(iso)
     return if (d.isEmpty()) "" else "$d · ${horaDe(iso)}"
@@ -188,7 +189,7 @@ fun etiquetaVenta(salesStartAt: String?, ahora: Long): String? {
     val hoy = fmt("yyyy-MM-dd", ahora)
     val manana = fmt("yyyy-MM-dd", ahora + 24L * 60 * 60 * 1000)
     val dia = fmt("yyyy-MM-dd", ms)
-    val hora = fmt("HH:mm", ms)
+    val hora = Hora12.formato(ms, ZONA_MX)
     return when (dia) {
         hoy -> "Venta abre hoy $hora"
         manana -> "Venta abre mañana $hora"

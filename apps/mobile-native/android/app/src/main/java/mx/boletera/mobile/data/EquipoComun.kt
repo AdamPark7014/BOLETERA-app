@@ -176,18 +176,18 @@ object FormatoEquipo {
         return c.get(Calendar.HOUR_OF_DAY)
     }
 
-    /** «14:32» en hora de México. */
-    fun horaMx(ms: Long): String = formato("HH:mm", zona()).format(ms)
+    /** «2:32 p. m.» en hora de México. */
+    fun horaMx(ms: Long): String = Hora12.formato(ms, zona())
 
-    /** «14:32» en el reloj del teléfono: para «actualizado a las…», que se compara con tu reloj. */
-    fun horaLocal(ms: Long): String = formato("HH:mm", TimeZone.getDefault()).format(ms)
+    /** «2:32 p. m.» en el reloj del teléfono: para «actualizado a las…», que se compara con tu reloj. */
+    fun horaLocal(ms: Long): String = Hora12.formato(ms, TimeZone.getDefault())
 
     private fun sinPuntos(s: String) = s.replace(".", "")
 
-    /** «sáb 14 dic · 20:00» en hora de México; vacío si no hay fecha. */
+    /** «sáb 14 dic · 8:00 p. m.» en hora de México; vacío si no hay fecha. */
     fun fechaEvento(iso: String?): String {
         val ms = parseInstante(iso) ?: return ""
-        return sinPuntos(formato("EEE d MMM '·' HH:mm", zona()).format(ms))
+        return sinPuntos(formato("EEE d MMM '·'", zona()).format(ms)) + " " + Hora12.formato(ms, zona())
     }
 
     /** Día y mes por separado para el cuadrito de fecha: «14» y «DIC». */

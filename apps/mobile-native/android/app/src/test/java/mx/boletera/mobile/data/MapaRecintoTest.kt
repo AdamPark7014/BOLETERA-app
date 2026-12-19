@@ -124,7 +124,7 @@ class MapaRecintoTest {
     fun `el lector de pantalla sabe donde esta el escenario y que hay botones`() {
         val t = mx.boletera.mobile.ui.mapa.textoDelMapa(MapaDePrueba.mapa())
         assertTrue(t, t.contains("El escenario está arriba"))
-        assertTrue(t, t.contains("acercar, alejar y ver todo"))
+        assertTrue(t, t.contains("acercar, alejar y, con el mapa acercado, ver todo"))
         assertTrue(mx.boletera.mobile.ui.mapa.textoDelMapa(MapaDePrueba.mapa("field")).contains("La cancha está arriba"))
     }
 

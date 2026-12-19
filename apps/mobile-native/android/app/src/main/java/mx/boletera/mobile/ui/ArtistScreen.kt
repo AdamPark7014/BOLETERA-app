@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import mx.boletera.mobile.data.ArtistProfile
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.enlaceSeguro
+import mx.boletera.mobile.ui.comprador.precio
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -168,7 +169,7 @@ fun ArtistScreen(
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    if (e.minPriceAllIn > 0) "Desde ${mx.boletera.mobile.data.Dinero.pesosAuto(e.minPriceAllIn)}" else "Ver zonas",
+                                    if (e.minPriceAllIn > 0) "Desde ${precio(e.minPriceAllIn)}" else "Ver zonas",
                                     color = Marca.Dorado,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp,

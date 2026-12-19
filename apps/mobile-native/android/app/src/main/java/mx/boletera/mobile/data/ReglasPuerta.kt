@@ -37,7 +37,7 @@ data class PresentacionPase(
 fun presentacionDePase(r: ResultadoPuerta.Pase, zona: TimeZone = TimeZone.getDefault()): PresentacionPase {
     val titulo = r.accion.titulo
     if (!r.sinRed) return PresentacionPase(titulo, null, titulo, TonoVeredicto.VERDE, null)
-    val lista = r.listaMs?.let { "la lista del teléfono de las ${horaDelDia(it, zona)}" } ?: "la lista del teléfono"
+    val lista = r.listaMs?.let { "la lista del teléfono (de las ${horaDelDia(it, zona)})" } ?: "la lista del teléfono"
     return if (r.firmaVerificada) {
         PresentacionPase(
             titulo, "SIN SEÑAL", "$titulo · SIN SEÑAL", TonoVeredicto.VERDE,
@@ -72,9 +72,8 @@ fun codigoLegible(codigo: String?): String {
     return if (cola.isEmpty()) "" else "BT-$cola"
 }
 
-/** «18:42» en la hora del dispositivo (no en UTC ni en otra zona). */
-fun horaDelDia(ms: Long, zona: TimeZone = TimeZone.getDefault()): String =
-    SimpleDateFormat("HH:mm", Locale.forLanguageTag("es-MX")).apply { timeZone = zona }.format(Date(ms))
+/** «6:42 p. m.» en la hora del dispositivo (no en UTC ni en otra zona). */
+fun horaDelDia(ms: Long, zona: TimeZone = TimeZone.getDefault()): String = Hora12.formato(ms, zona)
 
 /**
  * Hora del historial: «18:42» si fue hoy; «12 dic · 18:42» si fue otro día (a medianoche el supervisor no se confunde).

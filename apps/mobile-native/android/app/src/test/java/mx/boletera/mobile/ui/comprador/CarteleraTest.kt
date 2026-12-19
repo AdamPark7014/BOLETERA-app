@@ -112,10 +112,10 @@ class CarteleraTest {
     @Test
     fun etiquetaDeVentaDiceHoyMananaOLaFecha() {
         // 18:00 UTC = 12:00 en México (UTC-6, sin horario de verano).
-        assertEquals("Venta abre hoy 17:00", etiquetaVenta("2026-12-12T23:00:00Z", ahora))
-        assertEquals("Venta abre mañana 11:00", etiquetaVenta("2026-12-13T17:00:00Z", ahora))
+        assertEquals("Venta abre hoy 5:00 p. m.", etiquetaVenta("2026-12-12T23:00:00Z", ahora))
+        assertEquals("Venta abre mañana 11:00 a. m.", etiquetaVenta("2026-12-13T17:00:00Z", ahora))
         val lejos = etiquetaVenta("2026-12-20T17:00:00Z", ahora)
-        assertTrue(lejos, lejos!!.startsWith("Venta abre ") && lejos.endsWith("· 11:00"))
+        assertTrue(lejos, lejos!!.startsWith("Venta abre ") && lejos.endsWith("· 11:00 a. m."))
     }
 
     @Test

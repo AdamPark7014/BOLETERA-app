@@ -41,14 +41,14 @@ class LogicaCompradorTest {
     // ── Un solo formateador de precios (n.º 49) ──
 
     @Test
-    fun elPrecioNoLlevaCentavosCuandoSonCero() {
-        assertEquals("\$983", precio(983.0))
+    fun elPrecioSiempreLlevaCentavos() {
+        assertEquals("\$983.00", precio(983.0))
         assertEquals("\$982.80", precio(982.8))
         assertEquals("\$1,965.60", precio(1965.6))
-        assertEquals("\$2,000", precio(2000.0))
-        assertEquals("\$0", precio(0.0))
-        // Un redondeo que deja .00 tampoco enseña centavos.
-        assertEquals("\$100", precio(99.999))
+        assertEquals("\$2,000.00", precio(2000.0))
+        assertEquals("\$0.00", precio(0.0))
+        // Un redondeo que deja .00 también lleva los centavos: una sola regla en toda la compra (iOS d890ac2).
+        assertEquals("\$100.00", precio(99.999))
     }
 
     @Test
@@ -61,7 +61,7 @@ class LogicaCompradorTest {
 
     @Test
     fun lugarYPrecioEnUnaLinea() {
-        assertEquals("Arena CDMX · desde \$500", lugarYPrecio(card("a")))
+        assertEquals("Arena CDMX · desde \$500.00", lugarYPrecio(card("a")))
         assertEquals("Arena CDMX · Agotado", lugarYPrecio(card("a", agotado = true)))
         assertEquals("Arena CDMX", lugarYPrecio(card("a", precio = null)))
     }
@@ -87,8 +87,8 @@ class LogicaCompradorTest {
     @Test
     fun laUrgenciaDiceCuandoEsOCuandoAbreLaVenta() {
         // Hoy 20:00 en México = 02:00 UTC del 13.
-        assertEquals("Hoy 20:00", etiquetaUrgencia(card("a", inicio = "2026-12-13T02:00:00Z"), ahora))
-        assertEquals("Mañana 20:00", etiquetaUrgencia(card("a", inicio = "2026-12-14T02:00:00Z"), ahora))
+        assertEquals("Hoy 8:00 p. m.", etiquetaUrgencia(card("a", inicio = "2026-12-13T02:00:00Z"), ahora))
+        assertEquals("Mañana 8:00 p. m.", etiquetaUrgencia(card("a", inicio = "2026-12-14T02:00:00Z"), ahora))
         assertEquals("Esta semana", etiquetaUrgencia(card("a", inicio = "2026-12-17T02:00:00Z"), ahora))
         assertNull(etiquetaUrgencia(card("a", inicio = "2027-02-01T02:00:00Z"), ahora))
         assertEquals("Agotado", etiquetaUrgencia(card("a", agotado = true, inicio = "2027-02-01T02:00:00Z"), ahora))
@@ -267,19 +267,19 @@ class LogicaCompradorTest {
     @Test
     fun elBotonDeCompraDiceCuantosBoletosYCuantoCuesta() {
         assertEquals("Comprar · 2 boletos · \$1,965.60", textoComprar(2, 982.8 * 2))
-        assertEquals("Comprar · 1 boleto · \$983", textoComprar(1, 983.0))
+        assertEquals("Comprar · 1 boleto · \$983.00", textoComprar(1, 983.0))
     }
 
     @Test
     fun elDesgloseSumaBaseCargosEImpuestosPorBoleto() {
         val o = oferta("1", "A", 982.8).copy(desglose = DesgloseOferta(780.0, 78.0, 124.8, 982.8))
         val l = lineasDesglose(o, 2)
-        assertEquals(listOf("2 boletos × \$780", "Cargo por servicio", "IVA", "Total"), l.map { it.first })
-        assertEquals(listOf("\$1,560", "\$156", "\$249.60", "\$1,965.60"), l.map { it.second })
+        assertEquals(listOf("2 boletos × \$780.00", "Cargo por servicio", "IVA", "Total"), l.map { it.first })
+        assertEquals(listOf("\$1,560.00", "\$156.00", "\$249.60", "\$1,965.60"), l.map { it.second })
         // Sin desglose del API, una sola línea con el total.
         val sin = lineasDesglose(oferta("2", "B", 500.0), 3)
         assertEquals(1, sin.size)
-        assertEquals("\$1,500", sin[0].second)
+        assertEquals("\$1,500.00", sin[0].second)
     }
 
     // ── Boletos: un grupo por evento, sin repetir, con número (n.º 50) ──
@@ -394,12 +394,12 @@ class LogicaCompradorTest {
     @Test
     fun elResumenDelNivelDiceAgotadoOUnaSeccion() {
         val una = nivel("Pista General", oferta("1", "Pista General", 800.0))
-        assertEquals("1 sección · \$800", resumenNivel(una))
+        assertEquals("1 sección · \$800.00", resumenNivel(una))
         val agotada = nivel("Pista General", oferta("1", "Pista General", 800.0, quedan = 0))
         assertEquals("Agotado", resumenNivel(agotada))
         // Algunas agotadas: se cuentan solo las que quedan.
         val mixta = nivel("Nivel 200", oferta("1", "Nivel 200 · 201", 700.0, quedan = 0), oferta("2", "Nivel 200 · 202", 700.0), oferta("3", "Nivel 200 · 203", 700.0))
-        assertEquals("2 secciones · desde \$700", resumenNivel(mixta))
+        assertEquals("2 secciones · desde \$700.00", resumenNivel(mixta))
     }
 
     @Test

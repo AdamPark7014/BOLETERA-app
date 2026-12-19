@@ -27,11 +27,11 @@ private fun sinAcentos(s: String): String =
 
 /* ── Precios: un solo formateador para toda la interfaz del comprador ── */
 
-/** «$983», «$982.80», «$1,965.60»: sin centavos cuando son .00. */
-fun precio(valor: Double): String {
-    val centavos = Math.round(valor * 100)
-    return FormatoEquipo.pesos(valor, if (centavos % 100L == 0L) 0 else 2)
-}
+/**
+ * «$983.00», «$982.80», «$1,965.60»: SIEMPRE con centavos (paridad con iOS d890ac2, MAPA-R4-03). Con cargos e IVA los
+ * precios casi nunca son redondos y «$558» junto a «$1,227.60» eran dos formatos para lo mismo.
+ */
+fun precio(valor: Double): String = FormatoEquipo.pesos(valor, 2)
 
 /* ── Lugar ── */
 

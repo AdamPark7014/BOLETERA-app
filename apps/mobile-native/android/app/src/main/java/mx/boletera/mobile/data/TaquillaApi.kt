@@ -190,21 +190,21 @@ private val ZONA_MX: TimeZone = TimeZone.getTimeZone("America/Mexico_City")
 /** «vie 12 dic · 20:00» en hora de México. */
 fun fechaCorta(iso: String?): String {
     val ms = milisDeIso(iso) ?: return ""
-    return SimpleDateFormat("EEE d MMM · HH:mm", Locale("es", "MX"))
+    val dia = SimpleDateFormat("EEE d MMM ·", Locale("es", "MX"))
         .apply { timeZone = ZONA_MX }
         .format(java.util.Date(ms))
         .replace(".", "")
+    return "$dia ${Hora12.formato(ms, ZONA_MX)}"
 }
 
-/** «18:42» en hora de México. */
+/** «6:42 p. m.» en hora de México. */
 fun horaCorta(iso: String?): String {
     val ms = milisDeIso(iso) ?: return ""
-    return SimpleDateFormat("HH:mm", Locale("es", "MX")).apply { timeZone = ZONA_MX }.format(java.util.Date(ms))
+    return Hora12.formato(ms, ZONA_MX)
 }
 
-/** «18:42» en hora de México a partir de milisegundos. */
-fun horaDeMs(ms: Long): String =
-    SimpleDateFormat("HH:mm", Locale("es", "MX")).apply { timeZone = ZONA_MX }.format(java.util.Date(ms))
+/** «6:42 p. m.» en hora de México a partir de milisegundos. */
+fun horaDeMs(ms: Long): String = Hora12.formato(ms, ZONA_MX)
 
 /** «hace 5 min», «hace 2 h», «hace unos segundos». */
 fun haceCuanto(iso: String?, ahoraMs: Long = System.currentTimeMillis()): String? {
