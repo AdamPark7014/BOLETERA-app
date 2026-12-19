@@ -1,7 +1,7 @@
 'use client';
 
 import { venuePlace } from '@/lib/venue-place';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { StageArt, formatTime } from '@boletera/ui';
@@ -118,6 +118,17 @@ export function EventStage({
   const orderedOffers = sortOffersForDisplay(offers);
   const tones = offerTones(orderedOffers);
   const [stage, setStage] = useState<'ficha' | 'zona'>('ficha');
+  // La barra fija de abajo solo aparece cuando el botón principal de la portada ya salió de la
+  // pantalla: nunca dos botones dorados a la vez en el teléfono.
+  const heroActionsRef = useRef<HTMLDivElement>(null);
+  const [heroActionsVisible, setHeroActionsVisible] = useState(true);
+  useEffect(() => {
+    const el = heroActionsRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => setHeroActionsVisible(entry.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [stage]);
   // «Vista 3D» desde la ficha abre la compra con el recinto ya en 3D (antes el 3D solo se veía tras
   // «Comprar boletos» y nadie lo encontraba).
   const [open3d, setOpen3d] = useState(false);
@@ -246,7 +257,7 @@ export function EventStage({
             </p>
           ) : null}
           {canBuy ? (
-            <div className={styles.heroActions}>
+            <div ref={heroActionsRef} className={styles.heroActions}>
               <button type="button" className={styles.primary} onClick={() => setStage('zona')}>
                 Comprar boletos
               </button>
@@ -538,7 +549,11 @@ export function EventStage({
       </div>
 
       {canBuy ? (
-        <div className={ficha.fichaDock}>
+        <div
+          className={ficha.fichaDock}
+          data-oculto={heroActionsVisible ? 'true' : undefined}
+          inert={heroActionsVisible || undefined}
+        >
           <div className={ficha.fichaDockInner}>
             {announced > 0 ? (
               <span className={ficha.fichaDockFrom}>desde {priceLabel(announced)}</span>
