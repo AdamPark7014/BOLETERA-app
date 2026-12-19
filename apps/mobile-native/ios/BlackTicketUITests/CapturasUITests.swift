@@ -949,8 +949,9 @@ final class CapturasUITests: XCTestCase {
         // Una hoja que no se cerró taparía el perfil y la captura saldría con su nombre pero de otra pantalla: se cierra
         // y, si aun así sigue, no se guarda nada y se anota.
         func hayHojaAbierta() -> Bool {
-            let cerrar = app.buttons.matching(NSPredicate(format: "label == %@", "Cerrar"))
-            return cerrar.allElementsBoundByIndex.contains { (boton: XCUIElement) -> Bool in boton.exists && boton.tocable }
+            // Basta con que el botón «Cerrar» EXISTA: en el Perfil no hay ninguno, y con letra grande el de una hoja
+            // desplazada hasta el final queda fuera de la pantalla (existe, pero no se puede tocar).
+            app.buttons.matching(NSPredicate(format: "label == %@", "Cerrar")).firstMatch.exists
         }
         if hayHojaAbierta() {
             cerrarHoja()
@@ -2489,14 +2490,27 @@ final class CapturasUITests: XCTestCase {
     private func cerrarHoja() {
         // Primero un botón que se pueda tocar de verdad: otro con el mismo nombre puede quedar escondido bajo la hoja
         // (en iPhone acostado el toque al primero «Cerrar» no cerraba la hoja de la orden y el Perfil salía con ella encima).
-        for nombre in ["Cancelar", "Cerrar", "Listo", "Hecho", "Entendido"] {
-            let botones = app.buttons.matching(NSPredicate(format: "label == %@", nombre))
-            for boton in botones.allElementsBoundByIndex where boton.exists && boton.tocable {
-                if tocar(boton) {
-                    pausa(1)
-                    return
+        func tocarBotonDeCierre() -> Bool {
+            for nombre in ["Cancelar", "Cerrar", "Listo", "Hecho", "Entendido"] {
+                let botones = app.buttons.matching(NSPredicate(format: "label == %@", nombre))
+                for boton in botones.allElementsBoundByIndex where boton.exists && boton.tocable {
+                    if tocar(boton) {
+                        pausa(1)
+                        return true
+                    }
                 }
             }
+            return false
+        }
+        if tocarBotonDeCierre() { return }
+        // Con letra grande el «Cerrar» de las hojas va DENTRO del contenido que se desplaza: tras bajar hasta el final
+        // (para capturarlo) queda fuera de la pantalla y no hay nada que tocar. Se sube el contenido hasta el inicio, donde
+        // vuelve a verse, y se reintenta.
+        for _ in 0..<3 {
+            guard app.buttons.matching(NSPredicate(format: "label == %@", "Cerrar")).firstMatch.exists else { break }
+            deslizarAbajo(0.7)
+            pausa(0.6)
+            if tocarBotonDeCierre() { return }
         }
         for nombre in ["Cancelar", "Cerrar", "Listo", "Hecho", "Entendido"] {
             let boton = app.buttons.matching(NSPredicate(format: "label == %@", nombre)).firstMatch
