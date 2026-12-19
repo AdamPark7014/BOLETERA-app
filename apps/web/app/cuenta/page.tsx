@@ -30,6 +30,7 @@ import styles from './cuenta.module.scss';
 import tabStyles from './cuenta-tabs.module.scss';
 import { ResendTicketButton } from '@/app/orders/[publicId]/ResendTicketButton';
 import { MySalesSection } from './MySalesSection';
+import { DeleteAccountSection } from './DeleteAccountSection';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 const LOGIN_BACK = '/login?next=%2Fcuenta';
@@ -1041,6 +1042,7 @@ export default function CuentaPage() {
                 </ul>
               </section>
             )}
+            {state === 'ready' ? <DeleteAccountSection /> : null}
           </>
         )}
       </main>

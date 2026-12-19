@@ -1,0 +1,111 @@
+// Zona para eliminar la cuenta: al final de la página, sobria; el rojo solo en la acción que borra.
+.zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 48px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+
+  h2 {
+    margin: 0 0 4px;
+    font: var(--title);
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  p {
+    margin: 0;
+    font: var(--body-sm);
+    color: var(--text-secondary);
+  }
+}
+
+.form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 480px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font: var(--body-sm);
+  color: var(--text-secondary);
+
+  input {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong, var(--line));
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font-size: 16px;
+  }
+}
+
+.error {
+  color: var(--danger) !important;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.danger,
+.dangerGhost,
+.cancel {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.1s ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.danger {
+  border: 0;
+  background: var(--danger);
+  color: var(--text);
+}
+
+.dangerGhost {
+  border: 1px solid var(--line-strong, var(--line));
+  background: transparent;
+  color: var(--danger);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+}
+
+.cancel {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+}

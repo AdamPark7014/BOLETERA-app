@@ -34,7 +34,7 @@ export default async function ArtistsPage() {
   let artists: ArtistHit[] = [];
   let failed = false;
   try {
-    artists = await api<ArtistHit[]>('/discovery/artists?limit=120');
+    artists = await api<ArtistHit[]>('/discovery/artists?limit=200');
   } catch {
     failed = true;
   }
