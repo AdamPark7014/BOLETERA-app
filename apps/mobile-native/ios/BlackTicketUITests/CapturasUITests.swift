@@ -71,8 +71,21 @@ extension XCUIElement {
             DiagnosticoTocable.anotar("RECORTADO «\(nombre)» marco \(NSCoder.string(for: marco)) centro \(centro) por \(recortes.joined(separator: " | "))")
             return false
         }
-        DiagnosticoTocable.anotar("PREGUNTA isHittable de «\(nombre)» [\(ident)] tipo \(elementType.rawValue) marco \(NSCoder.string(for: marco)) ventana \(NSCoder.string(for: ventana))")
-        return isHittable
+        // `isHittable` NO se pregunta nunca: con un elemento cuyo punto de activación no vale (en la corrida de r6 fue la tarjeta
+        // «Concierto de Prueba…» de Inicio en horizontal, con el marco {{567, -3.5}, {320, 303.5}}, dentro de la ventana y de
+        // su columna) XCTest no contesta «no»: registra un fallo y detiene la prueba entera. En su lugar se busca al elemento
+        // entre los que el propio XCTest marca como `hittable` en la consulta (el predicado se evalúa sobre las fotos de la
+        // pantalla y no registra fallos), comparando el marco para no confundirlo con otro de la misma etiqueta.
+        DiagnosticoTocable.anotar("PREGUNTA predicado hittable de «\(nombre)» [\(ident)] tipo \(elementType.rawValue) marco \(NSCoder.string(for: marco)) ventana \(NSCoder.string(for: ventana))")
+        let predicado = NSPredicate(format: "label == %@ AND identifier == %@ AND hittable == true", nombre, ident)
+        for candidato in app.descendants(matching: elementType).matching(predicado).allElementsBoundByIndex where candidato.exists {
+            let m = candidato.frame
+            if abs(m.minX - marco.minX) < 1.5, abs(m.minY - marco.minY) < 1.5,
+               abs(m.width - marco.width) < 1.5, abs(m.height - marco.height) < 1.5 {
+                return true
+            }
+        }
+        return false
     }
 }
 
