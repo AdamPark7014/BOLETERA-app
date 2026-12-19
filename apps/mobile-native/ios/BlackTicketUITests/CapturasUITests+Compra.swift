@@ -1,0 +1,175 @@
+import UIKit
+import XCTest
+
+/// RONDA 7 · Compra completa del comprador hasta el boleto con su QR (`testCompra`).
+///
+/// Es la ÚNICA prueba que puede pulsar «Comprar», «Pagar» y «Simular pago», y solo si el script la lanza con `BT_COMPRA=1`. Corre en
+/// la base DESECHABLE del runner y contra el API del CI, que en `NODE_ENV=development` y sin credenciales del banco está en MODO
+/// DE DEMOSTRACIÓN de pagos (`payments/config` devuelve `demo: true`): no hay tarjeta real, no hay cargo, y «Simular pago» llama a
+/// `POST orders/:id/demo-confirm`. Aun así, la prueba NO paga si la pantalla de Pago no trae el aviso «Modo demostración» (si algún
+/// día el runner apunta a un API con pasarela real, aquí se detiene antes de tocar «Pagar»).
+///
+/// Va DESPUÉS de las demás pruebas de la variante (el script la pone al final) para que el boleto nuevo no cambie las cifras que
+/// ven Admin, Promotor, Taquilla y Puerta. El evento es «Concierto de Prueba» (sin mapa, sin asientos): no es la «Función de hoy»
+/// de la taquilla, la puerta y el promotor, ni la «Gala en el Foro» del mapa. El método de pago (`BT_COMPRA_METODO`) se reparte
+/// entre variantes: tarjeta, SPEI u OXXO.
+extension CapturasUITests {
+
+    /// Pulsa un botón de la compra que `tocar` negaría por su etiqueta («Comprar», «Pagar $…», «Simular pago»). Solo con `BT_COMPRA=1`.
+    @discardableResult
+    func pulsarDeCompra(_ elemento: XCUIElement) -> Bool {
+        guard compraAutorizada, elemento.exists else { return false }
+        _ = desplazarHasta(elemento, maximo: 6)
+        if elemento.tocable {
+            tocarVisible(elemento)
+        } else if elemento.isHittable {
+            elemento.tap()
+        } else {
+            // Botón fijo en el pie de la pantalla que `tocable` no da por visible: se toca por su centro (existe y está activo).
+            guard elemento.isEnabled else { return false }
+            elemento.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        return true
+    }
+
+    @objc func testCompra() {
+        sufijoResumen = "-compra"
+        perfil = "comprador"
+        guard compraAutorizada else {
+            omitir("compra: BT_COMPRA no vale 1; no se compra nada")
+            return
+        }
+        guard iniciar(rol: "comprador") else { return }
+
+        // 1. «Concierto de Prueba» (sin mapa): se busca por nombre y se abre su ficha.
+        var abrio = false
+        if irAPestana("Buscar"), buscarEnComprador("concierto") {
+            abrio = abrirEvento(["Concierto de Prueba"])
+        }
+        guard abrio else {
+            omitir("compra: no se abrió la ficha de «Concierto de Prueba»")
+            volcar("sin-ficha-compra")
+            return
+        }
+
+        // 2. La primera zona con boletos (cada zona es un botón «Nombre, $… por boleto, …»).
+        let zona = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " por boleto")).firstMatch
+        guard zona.waitForExistence(timeout: 10), desplazarHasta(zona, maximo: 8), tocar(zona) else {
+            omitir("compra: no se encontró ninguna zona con boletos para elegir")
+            volcar("sin-zona-compra")
+            return
+        }
+        pausa(1.5)
+
+        // 3. «Comprar» (el botón principal del pie de la ficha; apagado mientras no hay zona).
+        let comprar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Comprar")).firstMatch
+        let limiteComprar = Date().addingTimeInterval(15)
+        while !(comprar.exists && comprar.isEnabled) && Date() < limiteComprar { pausa(0.5) }
+        guard comprar.exists, comprar.isEnabled, pulsarDeCompra(comprar) else {
+            omitir("compra: «Comprar» no se pudo pulsar tras elegir la zona (etiqueta «\(comprar.label)»)")
+            volcar("sin-comprar")
+            return
+        }
+
+        // 4. Pago. Apartar los lugares puede tardar (reto de seguridad del API y apartado).
+        let pagar = porId("checkout.pagar")
+        guard pagar.waitForExistence(timeout: 90) else {
+            omitir("compra-pago: tras «Comprar» no apareció la pantalla de Pago (checkout.pagar) en 90 s")
+            volcar("sin-pago")
+            return
+        }
+        pausa(1.5)
+        // Solo se paga si la pantalla dice que es de demostración (sin cargo real).
+        guard buscar([porEtiqueta("Modo demostración")], timeout: 6) != nil else {
+            omitir("compra: la pantalla de Pago no trae «Modo demostración»; NO se paga (el API no está en modo demo)")
+            volcar("pago-sin-modo-demo")
+            return
+        }
+        // Método: tarjeta (por omisión), SPEI u OXXO.
+        switch metodoDeCompra {
+        case "spei":
+            if !tocarTexto("Transferencia SPEI", espera: 5) { omitir("compra-pago: no se encontró «Transferencia SPEI»") }
+        case "oxxo":
+            if !tocarTexto("Efectivo en OXXO", espera: 5) { omitir("compra-pago: no se encontró «Efectivo en OXXO»") }
+        default:
+            if !tocarTexto("Tarjeta", exacto: true, espera: 3) {
+                // La tarjeta ya viene elegida: no es un fallo.
+                pausa(0.2)
+            }
+        }
+        pausa(1.2)
+        subirAlInicio(2)
+        capturar("compra-pago", nota: "método \(metodoDeCompra), datos precargados y modo demostración")
+
+        // 5. «Pagar $…» / «Generar referencia»: crea la orden PENDIENTE.
+        let limitePagar = Date().addingTimeInterval(20)
+        while !(pagar.exists && pagar.isEnabled) && Date() < limitePagar { pausa(0.5) }
+        guard pagar.isEnabled, pulsarDeCompra(pagar) else {
+            omitir("compra-pago-pendiente: el botón de pagar no se pudo pulsar (etiqueta «\(pagar.label)»)")
+            volcar("sin-pagar")
+            return
+        }
+
+        // 6. Pendiente: con tarjeta «¿Ya pagaste?» (en DEBUG la hoja del banco no se abre sola); con SPEI/OXXO la referencia.
+        let yaPague = porId("checkout.ya-pague")
+        let revisar = porId("checkout.revisar-pago")
+        guard buscar([yaPague, revisar], timeout: 60) != nil else {
+            omitir("compra-pago-pendiente: tras pagar no apareció «Sí, ya pagué» ni «Revisar si ya se pagó»")
+            volcar("sin-pendiente")
+            return
+        }
+        pausa(1.5)
+        capturar("compra-pago-pendiente", nota: "orden PENDIENTE, método \(metodoDeCompra)")
+
+        // 7. «Simular pago (solo pruebas)»: confirma la orden sin banco (POST orders/:id/demo-confirm).
+        let simular = porId("checkout.simular-pago")
+        guard simular.waitForExistence(timeout: 10), pulsarDeCompra(simular) else {
+            omitir("compra-pago-confirmado: no se encontró «Simular pago (solo pruebas)» (¿el API no dijo demo: true?)")
+            volcar("sin-simular-pago")
+            return
+        }
+
+        // 8. «¡Pago confirmado!».
+        guard porId("checkout.pagado").waitForExistence(timeout: 60) else {
+            omitir("compra-pago-confirmado: tras simular el pago no apareció «¡Pago confirmado!»")
+            volcar("sin-pago-confirmado")
+            return
+        }
+        pausa(1.5)
+        capturar("compra-pago-confirmado")
+
+        // 9. «Ver mis boletos»: puede abrir el detalle de la orden nueva o la lista de Boletos.
+        let verBoletos = porId("checkout.ver-mis-boletos")
+        guard verBoletos.waitForExistence(timeout: 8), tocar(verBoletos) else {
+            omitir("compra-boleto-nuevo: no se encontró «Ver mis boletos»")
+            volcar("sin-ver-mis-boletos")
+            return
+        }
+        pausa(3)
+        let marcasDelDetalle: [XCUIElement] = [
+            porEtiqueta("El código se genera en este"), botonPorEtiqueta("Transferir"), botonPorEtiqueta("Poner en reventa")
+        ]
+        if buscar(marcasDelDetalle, timeout: 12) != nil {
+            // Fue directo al detalle del boleto nuevo.
+            pausa(2)
+            capturar("compra-boleto-detalle-qr")
+            volver()
+            pausa(1.5)
+            if buscar([porEtiqueta("Todavía no hay boletos aquí"), app.buttons.firstMatch], timeout: 6) != nil {
+                capturar("compra-boleto-nuevo")
+            }
+        } else {
+            // Se quedó en la lista de Boletos, con el boleto nuevo arriba.
+            _ = irAPestana("Boletos")
+            pausa(2)
+            capturarPantalla("compra-boleto-nuevo", esperando: [app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Concierto de Prueba")).firstMatch], timeout: 12)
+            if abrirBoleto(["Concierto de Prueba"]) {
+                capturar("compra-boleto-detalle-qr")
+                volver()
+            } else {
+                omitir("compra-boleto-detalle-qr: no se abrió el detalle del boleto nuevo")
+                volcar("sin-detalle-boleto-nuevo")
+            }
+        }
+    }
+}

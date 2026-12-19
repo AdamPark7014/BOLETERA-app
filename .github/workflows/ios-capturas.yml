@@ -10,21 +10,32 @@ name: iOS · capturas del simulador (capataz)
 #      obviamente falsos, sin contraseñas escritas) y `apps/api` compilado en http://localhost:4001 (la dirección que
 #      la app trae de fábrica). Así la app habla con el servidor de verdad, sin pantallas inventadas.
 #   3. Una prueba de UI entra con cada cuenta de prueba (comprador, admin, promotor, taquilla y scanner, correos
-#      @ci.example.com) y recorre las pantallas principales de su perfil. NO compra, NO registra cuentas, NO entrega
-#      boletos, NO cierra turno ni caja, NO admite a nadie en la puerta: solo navega y abre y cancela hojas. La ÚNICA
-#      escritura de negocio es UNA venta completa en efectivo en la taquilla, en la base desechable del runner, en la
-#      primera variante de cada grupo (`BT_VENTA_UNICA=1`), para ver la pantalla de éxito del cobro. En la puerta usa el
-#      modo de pruebas sin cámara (`demo:pase|rechazo|aviso|sinred`, solo en DEBUG). La siembra trae además un evento CON
-#      mapa del recinto («Gala en el Foro»: zonas, una agotada, asientos), uno sin mapa, órdenes por entregar y
-#      compradores que la puerta puede buscar («pruebas»): `api-ci.sh verificar` comprueba que esos datos existan.
+#      @ci.example.com) y recorre las pantallas principales de su perfil. NO registra cuentas desde la app, NO entrega
+#      boletos, NO cierra turno ni caja, NO admite a nadie en la puerta. Las ÚNICAS escrituras de negocio ocurren en la base
+#      desechable del runner (nada llega a producción ni al servidor) y con pagos de DEMOSTRACIÓN:
+#        · Taquilla: una lista ordenada de ventas por variante (`BT_VENTAS`: efectivo exacto, efectivo con cambio, tarjeta y
+#          mixto, con el cobro de pruebas y una referencia inventada) para ver cada pantalla de éxito y el Corte ya con ventas.
+#        · Comprador: UNA compra completa (`testCompra`, `BT_COMPRA=1`) en «Concierto de Prueba»: Pago → tarjeta, SPEI u OXXO
+#          (un método por variante) → «Simular pago (solo pruebas)» → «¡Pago confirmado!» → el boleto con su QR. Solo si la
+#          pantalla de Pago dice «Modo demostración» (el API del runner corre con NODE_ENV=development y sin banco).
+#        · Estados (`estados`): cargando, error, sin señal, sesión vencida y vacío de cada perfil, con el gancho de pruebas
+#          `-BT_SIMULAR_RED` de la app; el vacío del comprador usa la cuenta `vacio@…` que registra `api-ci.sh cuenta-vacia`.
+#      En la puerta usa el modo de pruebas sin cámara (`demo:xxx`, solo en DEBUG, un veredicto por código). La siembra trae
+#      además un evento CON mapa del recinto («Gala en el Foro»: zonas, una agotada, asientos), uno sin mapa, órdenes por
+#      entregar y compradores que la puerta puede buscar («pruebas»): `api-ci.sh verificar` comprueba que esos datos existan.
 #      Cada captura se guarda solo si antes aparece un elemento propio de su pantalla; lo omitido queda anotado en
 #      `resumen-<perfil>-<variante>.txt` y el árbol de accesibilidad en `debug/` (se suben con el artefacto).
-#   4. Repite en iPhone 16 Pro vertical y horizontal, con letra grande, en iPad (11" o 13") vertical y horizontal, y
-#      el admin en modo oscuro.
+#   4. Seis grupos, cada uno en su máquina con su propia base (la ronda 6 tardó 30-40 min por variante: así ninguno pasa de ~100):
+#      iphone-vertical (+ admin en oscuro y estados), iphone-letra-grande, iphone-horizontal, ipad-vertical, ipad-horizontal e
+#      iphone-accesibilidad (letra MÁXIMA XXXL en las pantallas clave y una pasada con «Reducir movimiento»). GitHub Free corre 5
+#      máquinas de macOS a la vez: el sexto grupo espera turno. `ipad` (vertical + horizontal juntos) sigue existiendo.
 #   5. Sube las capturas como artefacto (`ios-capturas-boletera`), con nombres `perfil-pantalla-variante.png`.
 #
 # Se lanza SOLO a mano:  gh workflow run ios-capturas.yml --ref main
-#   (entradas opcionales: `grupos` e `perfiles`, para repetir solo una parte mientras se afina).
+#   (entradas opcionales: `grupos` e `perfiles`, para repetir solo una parte mientras se afina). Ejemplos:
+#     solo la letra máxima y el movimiento reducido:  -f grupos=iphone-accesibilidad
+#     solo los estados del iPhone vertical:           -f grupos=iphone-vertical -f perfiles=estados
+#     solo la compra y la taquilla de iPad horizontal: -f grupos=ipad-horizontal -f perfiles=compra,taquilla
 #
 # Credenciales: ninguna va en este archivo ni en el repo. Los secretos del API y la contraseña de las cuentas de
 # prueba se inventan en el runner (`openssl rand`), se enmascaran en el log y mueren con la máquina. El seed con las
@@ -34,12 +45,12 @@ on:
   workflow_dispatch:
     inputs:
       grupos:
-        description: 'Grupos separados por coma: iphone-vertical, iphone-horizontal, ipad (vertical y horizontal), ipad-horizontal (solo acostado) (vacío = iphone-vertical, iphone-horizontal e ipad)'
+        description: 'Grupos separados por coma: iphone-vertical, iphone-letra-grande, iphone-horizontal, ipad-vertical, ipad-horizontal, iphone-accesibilidad, ipad (vertical y horizontal juntos) (vacío = los seis primeros)'
         required: false
         default: ''
         type: string
       perfiles:
-        description: 'Perfiles separados por coma: auth,comprador,admin,promotor,taquilla,puerta (vacío = todos)'
+        description: 'Perfiles separados por coma: auth,comprador,admin,promotor,taquilla,puerta,compra,estados,maxima,movimiento (vacío = lo que lleva cada variante); acepta perfil@variante'
         required: false
         default: ''
         type: string
@@ -65,8 +76,8 @@ jobs:
       - id: armar
         run: |
           set -euo pipefail
-          TODOS="iphone-vertical iphone-horizontal ipad"
-          VALIDOS="$TODOS ipad-horizontal"
+          TODOS="iphone-vertical iphone-letra-grande iphone-horizontal ipad-vertical ipad-horizontal iphone-accesibilidad"
+          VALIDOS="$TODOS ipad"
           ELEGIDOS=""
           if [ -z "${GRUPOS_ENTRADA// /}" ]; then
             ELEGIDOS="$TODOS"
@@ -188,6 +199,12 @@ jobs:
       - name: Comprobar las cinco cuentas de prueba contra el API
         run: bash "$IOS_DIR/scripts/api-ci.sh" verificar
 
+      # Ronda 7: la cuenta de comprador SIN boletos (estados «vacío») y la comprobación de que los pagos del runner son de demostración.
+      - name: Registrar la cuenta de comprador vacía y comprobar los pagos de demostración
+        run: |
+          bash "$IOS_DIR/scripts/api-ci.sh" cuenta-vacia
+          bash "$IOS_DIR/scripts/api-ci.sh" pagos-demo
+
       - name: Instalar XcodeGen y generar el proyecto
         working-directory: apps/mobile-native/ios
         run: |
@@ -196,11 +213,12 @@ jobs:
           xcodegen generate
           test -d BlackTicket.xcodeproj
           test -f BlackTicketUITests/CapturasUITests.swift
+          ls BlackTicketUITests/
           grep -q 'BlackTicketUITests' BlackTicket.xcodeproj/xcshareddata/xcschemes/BlackTicket.xcscheme \
             || { echo "::error::El esquema BlackTicket no incluye BlackTicketUITests"; exit 1; }
 
       - name: Sacar las capturas
-        timeout-minutes: 120
+        timeout-minutes: 135
         run: bash "$IOS_DIR/scripts/capturas-ios.sh" "$GRUPO"
 
       # Medidas, apariencia de «vacío» y repetidas: avisa sin tumbar el trabajo.
@@ -282,6 +300,10 @@ jobs:
             for p in auth comprador admin promotor taquilla puerta; do
               echo "| $p | $(ls reunidas/$p-*.png 2>/dev/null | wc -l | tr -d ' ') |"
             done
+            echo "| compra completa (comprador-compra-*) | $(ls reunidas/comprador-compra-*.png 2>/dev/null | wc -l | tr -d ' ') |"
+            echo "| estados (*-estado-*) | $(ls reunidas/*-estado-*.png 2>/dev/null | wc -l | tr -d ' ') |"
+            echo "| letra máxima (*-letra-maxima) | $(ls reunidas/*-letra-maxima.png 2>/dev/null | wc -l | tr -d ' ') |"
+            echo "| movimiento reducido (*-movimiento-reducido) | $(ls reunidas/*-movimiento-reducido.png 2>/dev/null | wc -l | tr -d ' ') |"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$N" -eq 0 ]; then
             echo "::error::Ningún grupo dejó capturas. Mira los logs de cada grupo."

@@ -41,16 +41,21 @@ ORDEN_COLUMNAS = [
     "iPhone horizontal",
     "iPhone letra-grande",
     "iPhone oscuro",
+    "iPhone letra-maxima",
+    "iPhone movimiento-reducido",
     "iPad vertical",
     "iPad horizontal",
 ]
+# Ronda 7: dos variantes nuevas (letra máxima AX XXXL y movimiento reducido) y resúmenes extra por perfil
+# (`resumen-comprador-estados-…`, `resumen-comprador-compra-…`, `resumen-comprador-movimiento-…`) que se suman al del perfil.
+ORIENTACIONES = "vertical|horizontal|letra-grande|letra-maxima|movimiento-reducido|oscuro"
 PATRON_PNG = re.compile(
     r"^(?P<perfil>[a-z]+)-(?P<pantalla>.+)-(?P<dispositivo>(?:iphone|ipad)[a-z0-9-]*?)-"
-    r"(?P<orientacion>vertical|horizontal|letra-grande|oscuro)\.png$"
+    rf"(?P<orientacion>{ORIENTACIONES})\.png$"
 )
 PATRON_RESUMEN = re.compile(
-    r"^resumen-(?P<perfil>[a-z]+)-(?P<dispositivo>(?:iphone|ipad)[a-z0-9-]*?)-"
-    r"(?P<orientacion>vertical|horizontal|letra-grande|oscuro)\.txt$"
+    r"^resumen-(?P<perfil>[a-z]+)(?:-(?:estados|compra|movimiento))?-(?P<dispositivo>(?:iphone|ipad)[a-z0-9-]*?)-"
+    rf"(?P<orientacion>{ORIENTACIONES})\.txt$"
 )
 
 
@@ -130,7 +135,8 @@ def leer_omitidas(carpeta: Path) -> dict[tuple[str, str], list[str]]:
                 continue
             if dentro and linea.startswith("  - "):
                 motivos.append(linea[4:].strip())
-        omitidas[(m["perfil"], variante)] = motivos
+        # Un perfil puede tener varios resúmenes en la misma variante (el principal, `-estados`, `-compra`): los motivos se suman.
+        omitidas.setdefault((m["perfil"], variante), []).extend(motivos)
     return omitidas
 
 

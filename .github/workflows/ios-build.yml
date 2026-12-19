@@ -141,18 +141,52 @@ jobs:
           while IFS= read -r linea; do
             [ -n "$linea" ] && EXTRA+=("$linea")
           done < "$RUNNER_TEMP/ajustes.txt"
+          mkdir -p "$DERIVED"
           xcodebuild build \
             -project BlackTicket.xcodeproj \
             -scheme BlackTicket \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
+            -derivedDataPath "$DERIVED" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY= \
             DEVELOPMENT_TEAM= \
             ${EXTRA[@]+"${EXTRA[@]}"} 2>&1 | tee "$LOGS_DIR/compilar-ios.log"
           exit "${PIPESTATUS[0]}"
+
+      # RONDA 7: la prueba de capturas (BlackTicketUITests/CapturasUITests*.swift) solo se compilaba dentro de
+      # «iOS · capturas», a los ~35 min de empezar, y un error de Swift la tiraba ahí. Aquí se compila en los ~14 min de
+      # esta corrida: mismo comando que usa `ios/scripts/capturas-ios.sh` (build-for-testing, SDK de simulador) y la misma
+      # carpeta DerivedData, así que la app ya compilada arriba se reutiliza y solo se suma el destino de las pruebas de
+      # interfaz. NO corre ninguna prueba: solo compila.
+      - name: Compilar las pruebas de interfaz (BlackTicketUITests, sin correrlas)
+        working-directory: apps/mobile-native/ios
+        run: |
+          set -uo pipefail
+          mkdir -p "$LOGS_DIR" "$DERIVED"
+          EXTRA=()
+          while IFS= read -r linea; do
+            [ -n "$linea" ] && EXTRA+=("$linea")
+          done < "$RUNNER_TEMP/ajustes.txt"
+          xcodebuild build-for-testing \
+            -project BlackTicket.xcodeproj \
+            -scheme BlackTicket \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            -derivedDataPath "$DERIVED" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= \
+            DEVELOPMENT_TEAM= \
+            ${EXTRA[@]+"${EXTRA[@]}"} 2>&1 | tee "$LOGS_DIR/compilar-pruebas-ui.log"
+          CODIGO="${PIPESTATUS[0]}"
+          if [ "$CODIGO" -ne 0 ]; then
+            echo "::error::BlackTicketUITests no compila (código $CODIGO): un error en las pruebas de capturas se vería aquí y no a los 35 min de ios-capturas."
+          fi
+          exit "$CODIGO"
 
       - name: Crear y arrancar el simulador
         run: |
@@ -212,7 +246,7 @@ jobs:
         continue-on-error: true
         run: |
           cd "$LOGS_DIR"
-          cat compilar-ios.log pruebas-ios.log 2>/dev/null \
+          cat compilar-ios.log compilar-pruebas-ui.log pruebas-ios.log 2>/dev/null \
             | grep -E "(fatal )?error: " \
             | sed -E 's#^.*/(BlackTicket[^/]*/)#\1#' | sort -u > errores.txt || true
           echo "Errores en el log: $(wc -l < errores.txt | tr -d ' ')"

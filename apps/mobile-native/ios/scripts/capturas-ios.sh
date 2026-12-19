@@ -2,21 +2,39 @@
 # Saca las capturas del simulador para el capataz: compila las pruebas de interfaz UNA vez y las corre por variante.
 #
 # Uso:  capturas-ios.sh <grupo>
-#   grupos:  iphone-vertical    iPhone 16 Pro vertical, con letra grande y admin en oscuro
-#            iphone-horizontal  iPhone 16 Pro horizontal
-#            ipad               iPad de 11" (o 13") vertical y horizontal
-#            ipad-horizontal    iPad de 11" (o 13") solo horizontal (para repetir esa parte sin rehacer la vertical)
+#   grupos (ronda 7; cada uno corre en su propia máquina con su propia base desechable):
+#            iphone-vertical      iPhone 16 Pro vertical (todos los perfiles, compra completa y estados) y admin en oscuro
+#            iphone-letra-grande  iPhone 16 Pro vertical con la letra grande (AX L)
+#            iphone-horizontal    iPhone 16 Pro horizontal
+#            ipad-vertical        iPad de 11" (o 13") vertical
+#            ipad-horizontal      iPad de 11" (o 13") horizontal
+#            iphone-accesibilidad iPhone 16 Pro con la letra MÁXIMA (AX XXXL) en las pantallas clave y una pasada con
+#                                 «Reducir movimiento» encendido
+#            ipad                 (compatibilidad) iPad vertical y horizontal en la misma máquina
 #
 # Entorno (lo pone el flujo): IOS_DIR, OUT_DIR (PNG), LOGS_DIR, RESULTS_DIR, DERIVED, BT_CLAVE (contraseña demo);
-# opcionales: PERFILES (lista separada por comas; vacío = todos: auth,comprador,admin,promotor,taquilla,puerta).
+# opcionales: PERFILES (lista separada por comas; vacío = lo que lleva cada variante por omisión).
+#   Perfiles (pruebas): auth, comprador, admin, promotor, taquilla, puerta  — el recorrido de cada uno;
+#                       compra     — la compra completa del comprador hasta el boleto con QR (modo demostración del API del CI);
+#                       estados    — cargando, error, sin señal, sesión vencida y vacío de cada perfil (gancho -BT_SIMULAR_RED);
+#                       maxima     — pantallas clave de cada perfil con la letra MÁXIMA (variante letra-maxima);
+#                       movimiento — una pasada corta con «Reducir movimiento» (variante movimiento-reducido).
 #   Cada elemento puede ser `perfil` (en todas las variantes que lo llevan) o `perfil@variante` (solo en esa variante:
-#   vertical, letra-grande, oscuro u horizontal). Sirve para partir un grupo que no cabe en el tiempo del trabajo, p. ej.
-#   `auth,comprador` en una corrida y `admin,promotor,taquilla,puerta` en otra, o `taquilla@letra-grande` para sacar solo
-#   la pantalla de éxito del cobro en letra grande.
+#   vertical, letra-grande, oscuro, horizontal, letra-maxima o movimiento-reducido). Sirve para partir un grupo que no cabe en el
+#   tiempo del trabajo, p. ej. `estados` solo para sacar los estados, o `taquilla@letra-grande` para repetir solo la taquilla.
+#
+# Cada variante corre en FASES, cada una con su propio `xcodebuild test-without-building` (XCTest ordena los métodos por nombre y
+# la compra tiene que ir DESPUÉS de las demás pruebas para no mover las cifras de Admin, Promotor, Taquilla y Puerta):
+#   1. recorridos (auth, comprador, admin, promotor, taquilla, puerta)   2. compra   3. estados   4. maxima   5. movimiento
+#
+# Presupuesto de tiempo: el paso del flujo tiene tope de 135 min y el trabajo de 150. Contados desde que arranca este script (con
+# la compilación), una fase que EMPEZARÍA pasado `PRESUPUESTO_MIN` (por omisión 90) se OMITE y queda escrita en
+# `resumen-tiempo-<grupo>.txt`: así lo que sí corrió se sube siempre y la fase omitida se repite aparte con `-f perfiles=<fase>`.
 #
 # NADA aborta el trabajo: si una variante falla a medias se sigue con las demás y se sube lo que haya. El veredicto
 # lo da `verificar_resultado` (al menos 1 captura por perfil pedido en cada variante).
 set -uo pipefail
+INICIO_SCRIPT=$SECONDS
 
 GRUPO="${1:-}"
 IOS_DIR="${IOS_DIR:?falta IOS_DIR}"
@@ -26,15 +44,16 @@ RESULTS_DIR="${RESULTS_DIR:?falta RESULTS_DIR}"
 DERIVED="${DERIVED:?falta DERIVED}"
 PERFILES="${PERFILES:-}"
 PERFILES="${PERFILES// /}"
-TODOS_LOS_PERFILES="auth,comprador,admin,promotor,taquilla,puerta"
-[ -n "$PERFILES" ] || PERFILES="$TODOS_LOS_PERFILES"
+PRESUPUESTO_MIN="${PRESUPUESTO_MIN:-90}"
+# Los perfiles de cada variante van en su propia entrada de VARIANTES (campo 5). Con PERFILES vacío corre todo lo que la variante
+# lleva; con PERFILES puesto, solo lo que coincide (`perfil` o `perfil@variante`).
+PERFILES_COMPLETOS="auth,comprador,admin,promotor,taquilla,puerta,compra"
+PERFILES_COMPLETOS_Y_ESTADOS="auth,comprador,admin,promotor,taquilla,puerta,compra,estados"
 
-# Perfiles que corren en una variante: lo que esa variante lleva normalmente (`$2`, o todos) filtrado por PERFILES
-# (`perfil` o `perfil@variante`).
+# Perfiles que corren en una variante: lo que esa variante lleva (`$2`) filtrado por PERFILES.
 perfiles_de() {
-  local var="$1" solo="$2" base lista="" p
-  base="${solo:-$TODOS_LOS_PERFILES}"
-  if [ "$PERFILES" = "$TODOS_LOS_PERFILES" ]; then
+  local var="$1" base="$2" lista="" p
+  if [ -z "$PERFILES" ]; then
     echo "$base"
     return 0
   fi
@@ -50,26 +69,51 @@ mkdir -p "$OUT_DIR" "$LOGS_DIR" "$RESULTS_DIR" "$DERIVED"
 if command -v xcbeautify > /dev/null 2>&1; then PRETTY=xcbeautify; else PRETTY=cat; fi
 
 # --- Qué simulador y qué variantes lleva cada grupo -----------------------------------------------------------
+# Campos de cada variante, separados por «|»:
+#   variante | orientación | letra (0 normal, 1 grande AX L, 2 máxima AX XXXL) | apariencia | perfiles | ventas de la taquilla | método de compra
+# Ventas de la taquilla (BT_VENTAS): exacto, cambio, tarjeta y mixto, en ese orden, en la base desechable de ESTA máquina
+# (cada grupo tiene la suya; las cifras «Quedan N» y el Corte de una variante no las toca otro grupo).
+VENTAS_COMPLETAS="exacto,cambio,tarjeta,mixto"
 case "$GRUPO" in
   iphone-vertical)
     FAMILIA=iphone
-    # variante|orientación|letra grande|apariencia|perfiles (vacío = todos)
-    VARIANTES=("vertical|vertical|0|light|" "letra-grande|vertical|1|light|" "oscuro|vertical|0|dark|admin")
+    VARIANTES=(
+      "vertical|vertical|0|light|$PERFILES_COMPLETOS_Y_ESTADOS|$VENTAS_COMPLETAS|tarjeta"
+      "oscuro|vertical|0|dark|admin||"
+    )
+    ;;
+  iphone-letra-grande)
+    FAMILIA=iphone
+    VARIANTES=("letra-grande|vertical|1|light|$PERFILES_COMPLETOS|$VENTAS_COMPLETAS|spei")
     ;;
   iphone-horizontal)
     FAMILIA=iphone
-    VARIANTES=("horizontal|horizontal|0|light|")
+    VARIANTES=("horizontal|horizontal|0|light|$PERFILES_COMPLETOS|$VENTAS_COMPLETAS|oxxo")
+    ;;
+  iphone-accesibilidad)
+    FAMILIA=iphone
+    VARIANTES=(
+      "letra-maxima|vertical|2|light|maxima|exacto,cambio|"
+      "movimiento-reducido|vertical|0|light|movimiento||"
+    )
     ;;
   ipad)
     FAMILIA=ipad
-    VARIANTES=("vertical|vertical|0|light|" "horizontal|horizontal|0|light|")
+    VARIANTES=(
+      "vertical|vertical|0|light|$PERFILES_COMPLETOS|$VENTAS_COMPLETAS|tarjeta"
+      "horizontal|horizontal|0|light|$PERFILES_COMPLETOS|$VENTAS_COMPLETAS|spei"
+    )
+    ;;
+  ipad-vertical)
+    FAMILIA=ipad
+    VARIANTES=("vertical|vertical|0|light|$PERFILES_COMPLETOS|$VENTAS_COMPLETAS|tarjeta")
     ;;
   ipad-horizontal)
     FAMILIA=ipad
-    VARIANTES=("horizontal|horizontal|0|light|")
+    VARIANTES=("horizontal|horizontal|0|light|$PERFILES_COMPLETOS|$VENTAS_COMPLETAS|spei")
     ;;
   *)
-    echo "::error::Grupo desconocido '$GRUPO' (usa iphone-vertical, iphone-horizontal, ipad o ipad-horizontal)"
+    echo "::error::Grupo desconocido '$GRUPO' (usa iphone-vertical, iphone-letra-grande, iphone-horizontal, iphone-accesibilidad, ipad, ipad-vertical o ipad-horizontal)"
     exit 2
     ;;
 esac
@@ -153,49 +197,71 @@ vigia_de_enlaces() {
 vigia_de_enlaces &
 VIGIA_PID=$!
 
-# --- Una vuelta por variante ----------------------------------------------------------------------------------
-TOTAL_VARIANTES=0
-VENTA_HECHA=0
-for ENTRADA in "${VARIANTES[@]}"; do
-  IFS='|' read -r VAR ORIENT LETRA APARIENCIA SOLO <<< "$ENTRADA"
-  VARIANTE="$SLUG-$VAR"
-  LISTA="$(perfiles_de "$VAR" "$SOLO")"
-  [ -n "$LISTA" ] || { echo "[$VARIANTE] ningún perfil pedido para esta variante; se omite"; continue; }
-  INICIO_VARIANTE=$SECONDS
+# --- Funciones de la vuelta por variante ------------------------------------------------------------------------
+INICIO_GRUPO=$INICIO_SCRIPT
+TIEMPO_OMITIDO="$OUT_DIR/resumen-tiempo-$GRUPO.txt"
+: > "$TIEMPO_OMITIDO"
 
-  echo "::group::[$VARIANTE] perfiles: $LISTA · apariencia $APARIENCIA · letra grande $LETRA · $ORIENT"
-  xcrun simctl ui "$UDID" appearance "$APARIENCIA" || echo "::warning::no se pudo fijar la apariencia $APARIENCIA"
+# Barra de estado de anuncio y ubicación (se repite tras reiniciar el simulador).
+fijar_barra_y_ubicacion() {
+  xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+    --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 \
+    || echo "::warning::status_bar override falló"
+  xcrun simctl location "$UDID" set 19.4326,-99.1332 || true
+}
 
-  ONLY=()
-  for P in $(echo "$LISTA" | tr ',' ' '); do
-    # auth -> testAuth, comprador -> testComprador, ...
-    CAP="$(echo "${P:0:1}" | tr '[:lower:]' '[:upper:]')${P:1}"
-    ONLY+=("-only-testing:BlackTicketUITests/CapturasUITests/test$CAP")
-  done
+# «Reducir movimiento» del sistema: se escribe la preferencia de accesibilidad del simulador y se reinicia para que la tome.
+# La prueba (`testMovimientoReducido`) lee UIAccessibility.isReduceMotionEnabled y anota en su resumen si lo tomó o no.
+reducir_movimiento() {
+  local valor="$1"
+  xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool "$valor" \
+    || echo "::warning::no se pudo escribir ReduceMotionEnabled=$valor"
+  xcrun simctl shutdown "$UDID" || true
+  sleep 5
+  xcrun simctl boot "$UDID" || true
+  xcrun simctl bootstatus "$UDID" -b || true
+  fijar_barra_y_ubicacion
+}
 
-  RESULT="$RESULTS_DIR/$VARIANTE.xcresult"
-  rm -rf "$RESULT"
-  export TEST_RUNNER_BT_SHOT_DIR="$OUT_DIR"
-  export TEST_RUNNER_BT_VARIANTE="$VARIANTE"
-  export TEST_RUNNER_BT_ORIENTACION="$ORIENT"
-  export TEST_RUNNER_BT_LETRA_GRANDE="$LETRA"
-  export TEST_RUNNER_BT_CLAVE="${BT_CLAVE:-}"
-  # La ÚNICA escritura de negocio de las capturas: una venta completa en efectivo en la base DESECHABLE de este runner,
-  # para ver la pantalla de éxito. Solo la hace la primera variante de cada corrida que lleva la taquilla (cada grupo
-  # tiene su propia base); las demás abren y cancelan la hoja de cobro. La prueba no vende si esta variable no vale 1.
-  export TEST_RUNNER_BT_VENTA_UNICA=0
-  if [ "$VENTA_HECHA" -eq 0 ]; then
-    case ",$LISTA," in
-      *",taquilla,"*)
-        export TEST_RUNNER_BT_VENTA_UNICA=1
-        VENTA_HECHA=1
-        ;;
+# Las pruebas de una fase: perfil -> testPerfil; compra -> testCompra; estados, maxima y movimiento son varias.
+pruebas_de() {
+  local p="$1" cap
+  case "$p" in
+    compra) echo "testCompra" ;;
+    estados) echo "testEstadosComprador testEstadosAdmin testEstadosPromotor testEstadosTaquilla testEstadosPuerta" ;;
+    maxima) echo "testMaximaAuth testMaximaComprador testMaximaAdmin testMaximaPromotor testMaximaTaquilla testMaximaPuerta" ;;
+    movimiento) echo "testMovimientoReducido" ;;
+    *)
+      cap="$(echo "${p:0:1}" | tr '[:lower:]' '[:upper:]')${p:1}"
+      echo "test$cap"
+      ;;
+  esac
+}
+
+# ¿Qué perfiles de la lista caen en esta fase? (1 recorridos, 2 compra, 3 estados, 4 maxima, 5 movimiento)
+perfiles_de_fase() {
+  local fase="$1" lista="$2" p salida=""
+  for p in $(echo "$lista" | tr ',' ' '); do
+    case "$fase:$p" in
+      1:auth|1:comprador|1:admin|1:promotor|1:taquilla|1:puerta|2:compra|3:estados|4:maxima|5:movimiento) salida="${salida:+$salida,}$p" ;;
     esac
-  fi
+  done
+  echo "$salida"
+}
 
-  INTENTO=1
+# Corre UNA fase de una variante (un xcodebuild). Variables: VARIANTE, RESULT, UDID, DERIVED (y las TEST_RUNNER_* ya exportadas).
+correr_fase() {
+  local fase="$1" lista="$2" nombre p t
+  ONLY=()
+  for p in $(echo "$lista" | tr ',' ' '); do
+    for t in $(pruebas_de "$p"); do
+      ONLY+=("-only-testing:BlackTicketUITests/CapturasUITests/$t")
+    done
+  done
+  nombre="$VARIANTE-fase$fase"
+  local intento=1
   while :; do
-    rm -rf "$RESULT"
+    rm -rf "$RESULTS_DIR/$nombre.xcresult"
     (
       cd "$IOS_DIR" || exit 99
       xcodebuild test-without-building \
@@ -203,34 +269,98 @@ for ENTRADA in "${VARIANTES[@]}"; do
         -scheme BlackTicket \
         -destination "id=$UDID" \
         -derivedDataPath "$DERIVED" \
-        -resultBundlePath "$RESULT" \
+        -resultBundlePath "$RESULTS_DIR/$nombre.xcresult" \
         "${ONLY[@]}" \
         -parallel-testing-enabled NO \
         -enableCodeCoverage NO \
-        "${FIRMA[@]}" 2>&1 | tee "$LOGS_DIR/$VARIANTE-pruebas.log" | $PRETTY
+        "${FIRMA[@]}" 2>&1 | tee "$LOGS_DIR/$nombre-pruebas.log" | $PRETTY
       exit "${PIPESTATUS[0]}"
     )
-    ESTADO=$?
-    echo "xcodebuild test-without-building terminó con código $ESTADO (intento $INTENTO)"
-    if [ "$ESTADO" -ne 0 ]; then
-      echo "::warning::[$VARIANTE] xcodebuild devolvió $ESTADO. Fallos:"
-      grep -E "error: |Test Case .* failed|XCTAssert|XCTFail|failed to launch" "$LOGS_DIR/$VARIANTE-pruebas.log" | head -30 || true
+    local estado=$?
+    echo "xcodebuild test-without-building (fase $fase: $lista) terminó con código $estado (intento $intento)"
+    if [ "$estado" -ne 0 ]; then
+      echo "::warning::[$VARIANTE · fase $fase] xcodebuild devolvió $estado. Fallos:"
+      grep -E "error: |Test Case .* failed|XCTAssert|XCTFail|failed to launch" "$LOGS_DIR/$nombre-pruebas.log" | head -30 || true
     fi
     # El simulador a veces no arranca el ejecutor de pruebas («failed to launch ...xctrunner»): no dejó ninguna captura,
     # se reinicia el simulador y se repite una vez.
-    HECHAS=$(find "$OUT_DIR" -maxdepth 1 -name "*-$VARIANTE.png" | wc -l | tr -d ' ')
-    if [ "$ESTADO" -ne 0 ] && [ "$HECHAS" -eq 0 ] && [ "$INTENTO" -lt 2 ]; then
-      echo "::warning::[$VARIANTE] sin ninguna captura; se reinicia el simulador y se repite (intento 2)"
+    local hechas
+    hechas=$(find "$OUT_DIR" -maxdepth 1 -name "*-$VARIANTE.png" | wc -l | tr -d ' ')
+    if [ "$estado" -ne 0 ] && [ "$hechas" -eq 0 ] && [ "$intento" -lt 2 ]; then
+      echo "::warning::[$VARIANTE · fase $fase] sin ninguna captura; se reinicia el simulador y se repite (intento 2)"
       xcrun simctl shutdown "$UDID" || true
       sleep 5
       xcrun simctl boot "$UDID" || true
       xcrun simctl bootstatus "$UDID" -b || true
-      INTENTO=$((INTENTO + 1))
+      fijar_barra_y_ubicacion
+      intento=$((intento + 1))
       continue
     fi
     break
   done
+}
+
+# --- Una vuelta por variante ----------------------------------------------------------------------------------
+TOTAL_VARIANTES=0
+for ENTRADA in "${VARIANTES[@]}"; do
+  IFS='|' read -r VAR ORIENT LETRA APARIENCIA BASE VENTAS METODO <<< "$ENTRADA"
+  VARIANTE="$SLUG-$VAR"
+  LISTA="$(perfiles_de "$VAR" "$BASE")"
+  [ -n "$LISTA" ] || { echo "[$VARIANTE] ningún perfil pedido para esta variante; se omite"; continue; }
+  INICIO_VARIANTE=$SECONDS
+
+  echo "::group::[$VARIANTE] perfiles: $LISTA · apariencia $APARIENCIA · letra $LETRA · $ORIENT · ventas: ${VENTAS:-ninguna} · compra: ${METODO:-no}"
+  xcrun simctl ui "$UDID" appearance "$APARIENCIA" || echo "::warning::no se pudo fijar la apariencia $APARIENCIA"
   echo "::endgroup::"
+
+  # «Reducir movimiento» solo en la variante que lo prueba (y se deshace al terminar para no contaminar otras variantes).
+  MOVIMIENTO=0
+  case ",$LISTA," in
+    *",movimiento,"*)
+      MOVIMIENTO=1
+      echo "::group::[$VARIANTE] encender «Reducir movimiento» y reiniciar el simulador"
+      reducir_movimiento true
+      xcrun simctl ui "$UDID" appearance "$APARIENCIA" || true
+      echo "::endgroup::"
+      ;;
+  esac
+
+  export TEST_RUNNER_BT_SHOT_DIR="$OUT_DIR"
+  export TEST_RUNNER_BT_VARIANTE="$VARIANTE"
+  export TEST_RUNNER_BT_ORIENTACION="$ORIENT"
+  export TEST_RUNNER_BT_LETRA_GRANDE="$LETRA"
+  export TEST_RUNNER_BT_CLAVE="${BT_CLAVE:-}"
+  export TEST_RUNNER_BT_MOVIMIENTO_REDUCIDO="$MOVIMIENTO"
+  # Las ventas de la taquilla (efectivo exacto, efectivo con cambio, tarjeta y mixto) en la base DESECHABLE de esta máquina, con
+  # el cobro de PRUEBAS: la lista va a BT_VENTAS y solo la lee la taquilla. BT_VENTA_UNICA queda en 0 (lo reemplaza BT_VENTAS).
+  export TEST_RUNNER_BT_VENTAS="$VENTAS"
+  export TEST_RUNNER_BT_VENTA_UNICA=0
+  # La compra de las capturas (testCompra) solo se autoriza en la fase 2; el método rota entre variantes.
+  export TEST_RUNNER_BT_COMPRA=0
+  export TEST_RUNNER_BT_COMPRA_METODO="${METODO:-tarjeta}"
+
+  for FASE in 1 2 3 4 5; do
+    DE_LA_FASE="$(perfiles_de_fase "$FASE" "$LISTA")"
+    [ -n "$DE_LA_FASE" ] || continue
+    if [ $(( (SECONDS - INICIO_GRUPO) / 60 )) -ge "$PRESUPUESTO_MIN" ]; then
+      echo "::warning::[$VARIANTE · fase $FASE] omitida: ya pasaron $(( (SECONDS - INICIO_GRUPO) / 60 )) min desde que arrancó el script (presupuesto $PRESUPUESTO_MIN)"
+      echo "[$VARIANTE] fase $FASE ($DE_LA_FASE) OMITIDA por tiempo: pasaron $(( (SECONDS - INICIO_GRUPO) / 60 )) min (presupuesto $PRESUPUESTO_MIN). Se repite con -f perfiles=$DE_LA_FASE" >> "$TIEMPO_OMITIDO"
+      continue
+    fi
+    if [ "$FASE" -eq 2 ]; then export TEST_RUNNER_BT_COMPRA=1; else export TEST_RUNNER_BT_COMPRA=0; fi
+    INICIO_FASE=$SECONDS
+    echo "::group::[$VARIANTE] fase $FASE: $DE_LA_FASE"
+    correr_fase "$FASE" "$DE_LA_FASE"
+    echo "::endgroup::"
+    echo "[$VARIANTE] fase $FASE ($DE_LA_FASE) terminó en $(( (SECONDS - INICIO_FASE) / 60 )) min"
+  done
+  export TEST_RUNNER_BT_COMPRA=0
+
+  if [ "$MOVIMIENTO" -eq 1 ]; then
+    echo "::group::[$VARIANTE] apagar «Reducir movimiento»"
+    reducir_movimiento false
+    echo "::endgroup::"
+  fi
   echo "[$VARIANTE] terminó en $(( (SECONDS - INICIO_VARIANTE) / 60 )) min"
   # Lo omitido de cada perfil queda a la vista en el log (el detalle completo va en los resumen-*.txt del artefacto).
   echo "::group::[$VARIANTE] capturas omitidas (con su motivo)"
@@ -242,6 +372,9 @@ for ENTRADA in "${VARIANTES[@]}"; do
   echo "::endgroup::"
   TOTAL_VARIANTES=$((TOTAL_VARIANTES + 1))
 done
+echo "Tiempo total del script de este grupo (con compilación y simulador): $(( (SECONDS - INICIO_GRUPO) / 60 )) min"
+[ -s "$TIEMPO_OMITIDO" ] && { echo "::warning::Hubo fases omitidas por tiempo:"; cat "$TIEMPO_OMITIDO"; }
+[ -s "$TIEMPO_OMITIDO" ] || rm -f "$TIEMPO_OMITIDO"
 
 kill "$VIGIA_PID" 2>/dev/null || true
 rm -f "$OUT_DIR/.abrir-url"
@@ -260,13 +393,20 @@ xcrun simctl shutdown "$UDID" || true
 xcrun simctl delete "$UDID" || true
 
 # --- Veredicto: cada variante y perfil pedido tiene que haber dejado al menos una captura ---------------------
+# (compra, estados, maxima y movimiento no son un perfil: se cuentan por el nombre de sus capturas.)
 FALTAN=0
 for ENTRADA in "${VARIANTES[@]}"; do
-  IFS='|' read -r VAR ORIENT LETRA APARIENCIA SOLO <<< "$ENTRADA"
+  IFS='|' read -r VAR ORIENT LETRA APARIENCIA BASE VENTAS METODO <<< "$ENTRADA"
   VARIANTE="$SLUG-$VAR"
-  LISTA="$(perfiles_de "$VAR" "$SOLO")"
+  LISTA="$(perfiles_de "$VAR" "$BASE")"
   for P in $(echo "$LISTA" | tr ',' ' '); do
-    N="$(ls "$OUT_DIR"/"$P"-*-"$VARIANTE".png 2>/dev/null | wc -l | tr -d ' ')"
+    case "$P" in
+      compra) PATRON="comprador-compra-*-$VARIANTE.png" ;;
+      estados) PATRON="*-estado-*-$VARIANTE.png" ;;
+      maxima | movimiento) PATRON="*-$VARIANTE.png" ;;
+      *) PATRON="$P-*-$VARIANTE.png" ;;
+    esac
+    N="$(ls "$OUT_DIR"/$PATRON 2>/dev/null | wc -l | tr -d ' ')"
     echo "  $VARIANTE · $P: $N capturas"
     if [ "$N" -eq 0 ]; then
       FALTAN=$((FALTAN + 1))

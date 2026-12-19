@@ -13,6 +13,11 @@
 #                        abonos, la liga de la lista de espera y las dos secciones del promotor)
 #   api-ci.sh rearmar-espera  renueva 55 min el plazo de la liga de la lista de espera de prueba (lo llama el vigía de
 #                        enlaces de `capturas-ios.sh` antes de abrir `boletera://espera/…`)
+#   api-ci.sh cuenta-vacia    (ronda 7) registra por el API la cuenta de comprador `vacio@<dominio>` SIN boletos ni órdenes,
+#                        con la misma contraseña inventada del runner: sirve para fotografiar los estados «vacío» del
+#                        comprador (Boletos sin boletos). No es siembra: es un registro normal contra la base desechable.
+#   api-ci.sh pagos-demo      (ronda 7) comprueba que el API del runner está en MODO DEMOSTRACIÓN de pagos (la compra de las
+#                        capturas necesita `payments/config` con demo=true y la ruta `orders/:id/demo-confirm`); solo avisa
 #
 # Endpoints públicos y organización: el API resuelve la organización por el Host (`tenant.service.ts`); con
 # `localhost` cae en «demo-boletera», la que crea la siembra. La app llama a `localhost:4001`, así que NO hace falta
@@ -339,6 +344,46 @@ etapa_rearmar_espera() {
     || echo "::warning::No se pudo renovar el plazo de la lista de espera."
 }
 
+# R7: la cuenta del comprador SIN nada (estados vacíos). Es el registro normal de la app (`POST auth/register`) contra la base
+# desechable; el correo es @ci.example.com y la contraseña la inventada del runner (BT_CLAVE, enmascarada). Idempotente.
+etapa_cuenta_vacia() {
+  : "${BT_CLAVE:?falta BT_CLAVE: corre antes la etapa clave}"
+  local dominio="${CI_SEED_DOMINIO:-ci.example.com}"
+  local salida="$TRABAJO/registro-vacio.json"
+  local cuerpo
+  cuerpo="$(printf '{"email":"vacio@%s","password":"%s","firstName":"Cuenta","lastName":"Vacia","acceptTerms":true}' "$dominio" "$BT_CLAVE")"
+  local codigo
+  codigo="$(curl -sS -m 30 -o "$salida" -w '%{http_code}' -H 'content-type: application/json' \
+    -d "$cuerpo" "http://127.0.0.1:${API_PUERTO}/api/v1/auth/register" || echo 000)"
+  case "$codigo" in
+    200|201) echo "Cuenta vacio@$dominio registrada (HTTP $codigo)." ;;
+    409) echo "La cuenta vacio@$dominio ya existía (HTTP 409): se usa tal cual." ;;
+    *) echo "::warning::No se pudo registrar vacio@$dominio (HTTP $codigo): los estados «vacío» del comprador saldrán con la cuenta normal." ;;
+  esac
+}
+
+# R7: la compra de las capturas (`testCompra`) solo funciona si el API dice que los pagos son de demostración. Con
+# NODE_ENV=development y sin credenciales del banco ni cuenta de pasarela en la siembra, lo es; si algún día la siembra crea una
+# pasarela real, esto avisa ANTES de gastar el simulador. Nunca falla: solo avisa.
+etapa_pagos_demo() {
+  local base="http://localhost:${API_PUERTO}/api/v1"
+  aviso "Comprobar que los pagos del runner son de demostración"
+  local salida="$TRABAJO/pagos-config.json"
+  local codigo
+  codigo="$(curl -sS -m 30 -o "$salida" -w '%{http_code}' "$base/payments/config" || echo 000)"
+  if [ "$codigo" = "200" ]; then
+    local demo
+    demo="$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); d=d.get('data', d); print(str(d.get('demo')).lower())" "$salida" 2>/dev/null || echo '?')"
+    echo "  payments/config -> HTTP 200, demo=$demo"
+    if [ "$demo" != "true" ]; then
+      echo "::warning::payments/config no dice demo=true: la compra completa de las capturas no podrá simular el pago (no hay «Simular pago» ni demo-confirm)."
+    fi
+  else
+    echo "::warning::payments/config devolvió HTTP $codigo: no se pudo comprobar el modo de pagos de demostración."
+  fi
+  fin
+}
+
 case "${1:-}" in
   clave) etapa_clave ;;
   bd) etapa_bd ;;
@@ -346,5 +391,7 @@ case "${1:-}" in
   arrancar) etapa_arrancar ;;
   verificar) etapa_verificar ;;
   rearmar-espera) etapa_rearmar_espera ;;
-  *) echo "Uso: api-ci.sh clave|bd|preparar|arrancar|verificar|rearmar-espera" >&2; exit 2 ;;
+  cuenta-vacia) etapa_cuenta_vacia ;;
+  pagos-demo) etapa_pagos_demo ;;
+  *) echo "Uso: api-ci.sh clave|bd|preparar|arrancar|verificar|rearmar-espera|cuenta-vacia|pagos-demo" >&2; exit 2 ;;
 esac
