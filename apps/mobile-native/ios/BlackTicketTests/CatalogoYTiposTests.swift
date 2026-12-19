@@ -159,7 +159,7 @@ final class CatalogoYTiposTests: XCTestCase {
     func testResumenDePreciosPorTipoSeLeeEnUnaLinea() throws {
         let ev = try ficha()
         let platea = try XCTUnwrap(ev.offers.first { $0.id == "of-platea" })
-        XCTAssertEqual(TiposComprador.resumenPrecios(platea.buyerTypePrices), "Niño $360 · INAPAM $504")
+        XCTAssertEqual(TiposComprador.resumenPrecios(platea.buyerTypePrices), "Niño $360.00 · INAPAM $504.00")
         XCTAssertEqual(TiposComprador.resumenPrecios([]), "")
     }
 

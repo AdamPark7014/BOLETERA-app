@@ -76,25 +76,25 @@ private func r2Ids(_ eventos: [EventoCatalogo]) -> [String] {
 final class CompradorRonda2PreciosTests: XCTestCase {
 
     func testUnSoloFormateadorDePrecios() {
-        XCTAssertEqual(Formato.precio(983), "$983")
+        XCTAssertEqual(Formato.precio(983), "$983.00")
         XCTAssertEqual(Formato.precio(982.80), "$982.80")
         XCTAssertEqual(Formato.precio(1965.60), "$1,965.60")
-        XCTAssertEqual(Formato.precio(2000), "$2,000", "Un importe redondo no lleva .00")
-        XCTAssertEqual(CompradorLogica.precio(3591), "$3,591")
-        XCTAssertEqual(CompradorLogica.precio(0), "$0")
+        XCTAssertEqual(Formato.precio(2000), "$2,000.00", "MAPA-R4-03: un importe redondo también lleva .00")
+        XCTAssertEqual(CompradorLogica.precio(3591), "$3,591.00")
+        XCTAssertEqual(CompradorLogica.precio(0), "$0.00")
     }
 
     func testElBotonDeComprarDiceCuantosBoletosYElTotal() {
         XCTAssertEqual(CompradorLogica.textoComprar(cantidad: 2, total: 1965.60), "Comprar · 2 boletos · $1,965.60")
-        XCTAssertEqual(CompradorLogica.textoComprar(cantidad: 1, total: 983), "Comprar · 1 boleto · $983")
+        XCTAssertEqual(CompradorLogica.textoComprar(cantidad: 1, total: 983), "Comprar · 1 boleto · $983.00")
     }
 
     func testDesgloseConCargosEIva() {
         let desglose = DesgloseOferta(base: 800, fees: 150, taxes: 32.80, total: 982.80)
         let zona = r2Oferta(precio: 982.80, desglose: desglose)
         let lineas = CompradorLogica.lineasDesglose(zona, cantidad: 2)
-        XCTAssertEqual(lineas.map { $0.etiqueta }, ["2 boletos × $800", "Cargo por servicio", "IVA", "Total"])
-        XCTAssertEqual(lineas.map { $0.valor }, ["$1,600", "$300", "$65.60", "$1,965.60"])
+        XCTAssertEqual(lineas.map { $0.etiqueta }, ["2 boletos × $800.00", "Cargo por servicio", "IVA", "Total"])
+        XCTAssertEqual(lineas.map { $0.valor }, ["$1,600.00", "$300.00", "$65.60", "$1,965.60"])
         XCTAssertEqual(lineas.last?.esTotal, true)
         XCTAssertEqual(CompradorLogica.totalVisible(zona, cantidad: 2), 1965.60, accuracy: 0.001)
     }
@@ -102,8 +102,8 @@ final class CompradorRonda2PreciosTests: XCTestCase {
     func testDesgloseSinCargosNiImpuestosSoloMuestraBaseYTotal() {
         let desglose = DesgloseOferta(base: 500, fees: 0, taxes: 0, total: 500)
         let lineas = CompradorLogica.lineasDesglose(r2Oferta(precio: 500, desglose: desglose), cantidad: 1)
-        XCTAssertEqual(lineas.map { $0.etiqueta }, ["1 boleto × $500", "Total"])
-        XCTAssertEqual(lineas.map { $0.valor }, ["$500", "$500"])
+        XCTAssertEqual(lineas.map { $0.etiqueta }, ["1 boleto × $500.00", "Total"])
+        XCTAssertEqual(lineas.map { $0.valor }, ["$500.00", "$500.00"])
     }
 
     func testSinDesgloseDelApiUsaElPrecioFinalPorBoleto() {

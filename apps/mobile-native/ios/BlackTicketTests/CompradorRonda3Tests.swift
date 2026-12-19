@@ -100,7 +100,7 @@ final class CompradorRonda3NivelesTests: XCTestCase {
 
     func testElResumenDelNivelDiceAgotadoOUnaSeccion() throws {
         let una: CompradorNivel = try r3Nivel([r3Oferta("1", "Pista General", 800)])
-        XCTAssertEqual(CompradorLogica.resumenNivel(una), "1 sección · $800")
+        XCTAssertEqual(CompradorLogica.resumenNivel(una), "1 sección · $800.00")
 
         let agotada: CompradorNivel = try r3Nivel([r3Oferta("1", "Pista General", 800, quedan: 0)])
         XCTAssertEqual(CompradorLogica.resumenNivel(agotada), "Agotado")
@@ -112,7 +112,7 @@ final class CompradorRonda3NivelesTests: XCTestCase {
             r3Oferta("3", "Nivel 200 · 203", 700),
         ])
         XCTAssertEqual(mixta.disponibles, 2)
-        XCTAssertEqual(CompradorLogica.resumenNivel(mixta), "2 secciones · desde $700")
+        XCTAssertEqual(CompradorLogica.resumenNivel(mixta), "2 secciones · desde $700.00")
     }
 
     func testLaEtiquetaDeRejillaCaeAlNivelCuandoNoHayDetalle() throws {

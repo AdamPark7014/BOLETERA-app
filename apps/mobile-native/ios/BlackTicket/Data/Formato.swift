@@ -57,10 +57,11 @@ enum Formato {
         return f.string(from: NSNumber(value: valor)) ?? "$\(valor)"
     }
 
-    /// EL formateador de precios del comprador: «$983», «$982.80», «$1,965.60». Sin centavos cuando son .00.
+    /// EL formateador de precios del comprador: «$983.00», «$982.80», «$1,965.60». SIEMPRE con centavos (MAPA-R4-03): con
+    /// cargos e IVA incluidos los precios casi nunca son redondos, y «$558» junto a «$1,227.60» en la misma pantalla eran dos
+    /// formatos para lo mismo (ficha, mapa, barra de compra, desglose y pago comparten esta regla).
     static func precio(_ valor: Double) -> String {
-        let centavos = (valor * 100).rounded()
-        return pesos(valor, decimales: centavos.truncatingRemainder(dividingBy: 100) == 0 ? 0 : 2)
+        return pesos(valor, decimales: 2)
     }
 
     /// «1,234» (miles con coma).
@@ -106,6 +107,10 @@ enum Formato {
         let f = DateFormatter()
         f.locale = idioma
         f.timeZone = zona
+        // PU3-07: la hora siempre dice «a. m.» / «p. m.» (con espacio), igual en todas las pantallas. Según la versión de iOS el
+        // idioma daba «p.m.» o «p. m.» y el promotor y la puerta mostraban formatos distintos para la misma hora.
+        f.amSymbol = "a. m."
+        f.pmSymbol = "p. m."
         f.setLocalizedDateFormatFromTemplate(plantilla)
         cacheFechas[plantilla] = f
         return f
