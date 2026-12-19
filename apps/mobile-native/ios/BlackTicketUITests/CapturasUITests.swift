@@ -341,6 +341,9 @@ final class CapturasUITests: XCTestCase {
         if clave.exists, llenar(clave, "corta") {
             let largo = ((clave.value as? String) ?? "").count
             let crear = porId("auth-registro-crear")
+            // Cómo se ve el campo con la contraseña corta YA escrita (antes de tocar «Crear cuenta»): en la captura del
+            // error el campo salía sin puntos y no se sabía si era el guion o la app.
+            if largo > 0 && largo < 8 { capturar("crear-cuenta-paso2-clave-escrita", nota: "\(largo) caracteres escritos") }
             if largo > 0 && largo < 8 && crear.waitForExistence(timeout: 4) {
                 _ = desplazarHasta(crear, maximo: 4)
                 // `tocar` se niega a todo lo que diga «Crear cuenta» (regla `prohibidos`): por eso el error de la contraseña corta
