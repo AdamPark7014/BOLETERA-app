@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { PurchaseLimitsService } from '../inventory/purchase-limits.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { WaitingRoomService } from '../inventory/waiting-room.service';
@@ -118,6 +118,16 @@ function toBuyerRefund<T extends { notes: string | null; payoutClabe?: string | 
 const CARD_RETRY_MAX = 3;
 /** Con menos de 3 minutos de apartado no se abre otra venta: no alcanzaría a llenar la tarjeta. */
 const CARD_RETRY_MIN_MS = 3 * 60_000;
+
+/** Alfabeto sin 0/O, 1/I/L ni U: se dicta por teléfono sin errores. */
+const FOLIO_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/** Folio legible: `ORD-7KQ2-MX9P-4TRB`. */
+export function newOrderFolio(): string {
+  let raw = '';
+  for (let i = 0; i < 12; i += 1) raw += FOLIO_ALPHABET[randomInt(FOLIO_ALPHABET.length)];
+  return `ORD-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8)}`;
+}
 
 @Injectable()
 export class OrdersService {
@@ -454,9 +464,10 @@ export class OrdersService {
     }
     const frozenLines = freezeChargeLines(chargeLines, totalAmount, isComp);
 
-    // 72 bits de aleatoriedad: `Date.now()` era monótono (adivinable) y además
-    // colisionaba contra el índice único en picos de venta (F1-28 / F2-01).
-    const publicId = `ORD-${randomBytes(9).toString('base64url').toUpperCase()}`;
+    // `Date.now()` era monótono (adivinable) y colisionaba en picos (F1-28 / F2-01).
+    // 19-12-2026: base64url en mayúsculas daba folios como «ORD--L_XOUV1UGKO» (guiones y
+    // guiones bajos sueltos). Ahora 12 letras y números sin confundibles (≈59 bits).
+    const publicId = newOrderFolio();
 
     const fraudResult = await this.fraud.analyzeFraud({
       userId,

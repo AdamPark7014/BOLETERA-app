@@ -160,7 +160,7 @@ describe('TaquillaPosService · pago mixto', () => {
     expect(receipt.cashReceived).toBe(200);
     expect(receipt.changeGiven).toBe(100);
   });
-  it('rechaza partes mixtas que no suman el total y aborta la orden', async () => {
+  it('partes mixtas que no suman: ajusta el efectivo, anula solo si la tarjeta cobró de más', async () => {
     const prisma = {
       posTerminal: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
       posCashierSession: {
@@ -213,7 +213,7 @@ describe('TaquillaPosService · pago mixto', () => {
       }),
     };
     const service = new TaquillaPosService(prisma as never, inventory as never, orders as never);
-    await expect(
+    const sell = (card: number) =>
       service.quickCheckout(
         'term',
         'ses',
@@ -224,12 +224,21 @@ describe('TaquillaPosService · pago mixto', () => {
           paymentMethod: 'CASH',
           paymentParts: [
             { method: 'CASH', amount: 40 },
-            { method: 'CARD', amount: 50 },
+            { method: 'CARD', amount: card },
           ],
         },
         'org-demo'
-      )
-    ).rejects.toThrow(/no suman el total/);
+      );
+    // La tarjeta ya se cobró en la terminal: no se rechaza, el efectivo cubre la diferencia.
+    const ok = await sell(50);
+    expect(ok.paymentParts).toEqual([
+      { method: 'CARD', amount: 50 },
+      { method: 'CASH', amount: 100 },
+    ]);
+    expect(ok.cashDue).toBe(100);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    // Solo si la tarjeta cobró más que la venta se anula y se pide cancelar el cobro.
+    await expect(sell(200)).rejects.toThrow(/Cancela ese cobro en la terminal/);
     expect(prisma.$transaction).toHaveBeenCalled();
   });
 

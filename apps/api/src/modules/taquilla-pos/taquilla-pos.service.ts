@@ -405,10 +405,28 @@ export class TaquillaPosService {
       const partsSum = roundMoney2(paymentParts.reduce((s, p) => s + p.amount, 0));
       if (Math.abs(partsSum - total) > 0.009) {
         if (paymentParts.length >= 2) {
-          await this.abortFreshPosSale(order.id);
-          throw new BadRequestException('Las partes del pago no suman el total cobrado');
+          // 19-12-2026: la terminal bancaria ya cobró la parte con tarjeta cuando llega
+          // esta venta. Rechazarla dejaba el cargo hecho y sin boletos. Si la tarjeta no
+          // pasa del total, la diferencia se ajusta en el efectivo (la pantalla la muestra
+          // con `cashDue`); solo si la tarjeta cobró de más se anula y se avisa.
+          const cardTotal = roundMoney2(
+            paymentParts.filter((p) => p.method === 'CARD').reduce((sum, p) => sum + p.amount, 0)
+          );
+          if (cardTotal > total + 0.009) {
+            await this.abortFreshPosSale(order.id);
+            throw new BadRequestException(
+              `Las partes del pago no suman el total cobrado: la tarjeta cobró $${cardTotal.toFixed(2)} ` +
+                `y la venta es de $${total.toFixed(2)}. Cancela ese cobro en la terminal.`
+            );
+          }
+          const cashNeeded = roundMoney2(total - cardTotal);
+          const adjusted = paymentParts
+            .filter((p) => p.method === 'CARD')
+            .concat(cashNeeded > 0 ? [{ method: 'CASH' as const, amount: cashNeeded }] : []);
+          paymentParts.splice(0, paymentParts.length, ...adjusted);
+        } else {
+          paymentParts[0] = { ...paymentParts[0], amount: total };
         }
-        paymentParts[0] = { ...paymentParts[0], amount: total };
         const prev = ((order as { posOps?: Record<string, unknown> }).posOps || {}) as Record<
           string,
           unknown
@@ -423,6 +441,7 @@ export class TaquillaPosService {
               paymentParts,
               cashPart: cashP,
               cardPart: cardP,
+              partsAdjustedFrom: partsSum,
             },
           } as never,
         });
@@ -485,6 +504,18 @@ export class TaquillaPosService {
       processingTime: `${processingTime.toFixed(2)}s`,
       paymentMethod: isComp ? 'COMP' : mixed ? 'MIXED' : primaryMethod,
       paymentParts: paymentParts.length ? paymentParts : undefined,
+      // Lo que el cajero debe tener en efectivo (total menos tarjeta), ya con el total real.
+      cashDue: isComp
+        ? 0
+        : roundMoney2(
+            Math.max(
+              0,
+              Number(order.totalAmount) -
+                paymentParts
+                  .filter((p) => p.method === 'CARD')
+                  .reduce((sum, p) => sum + p.amount, 0)
+            )
+          ),
       cashReceived: data.cashReceived,
       changeGiven,
       status: order.status,

@@ -73,6 +73,14 @@ type ScanContext = {
   channel: string;
 };
 
+/** `ana.ruiz@mail.com` → `a***@mail.com`. */
+function maskEmail(email: string | null | undefined): string | null {
+  if (!email) return null;
+  const at = email.indexOf('@');
+  if (at < 1) return '***';
+  return `${email[0]}***${email.slice(at)}`;
+}
+
 @Injectable()
 export class AccessService {
   constructor(
@@ -346,12 +354,44 @@ export class AccessService {
         orderItem: { select: { buyerTypeName: true, buyerTypeDoorNote: true } },
       },
     });
+    // 19-12-2026: la puerta pedía saber cuándo y por cuál puerta entró cada boleto.
+    const scans = rows.length
+      ? await this.prisma.ticketScan.findMany({
+          where: { ticketId: { in: rows.map((t) => t.id) }, success: true },
+          orderBy: { scannedAt: 'asc' },
+          select: {
+            ticketId: true,
+            scannedAt: true,
+            reason: true,
+            zone: { select: { name: true } },
+          },
+        })
+      : [];
+    const history = new Map<
+      string,
+      {
+        firstEntry?: { at: Date; gate: string | null };
+        last?: { action: string; at: Date; gate: string | null };
+      }
+    >();
+    for (const scan of scans) {
+      const entry = history.get(scan.ticketId) ?? {};
+      const action = scan.reason === 'EXIT' ? 'EXIT' : 'ENTRY';
+      const gate = scan.zone?.name ?? null;
+      if (action === 'ENTRY' && !entry.firstEntry) entry.firstEntry = { at: scan.scannedAt, gate };
+      entry.last = { action, at: scan.scannedAt, gate };
+      history.set(scan.ticketId, entry);
+    }
     return {
       tickets: rows.map((t) => ({
         id: t.id,
         code: t.code,
         buyerName: t.buyerName,
-        buyerEmail: t.buyerEmail,
+        // Enmascarado: un escáner no necesita el correo completo de cada asistente.
+        buyerEmail: maskEmail(t.buyerEmail),
+        enteredAt: history.get(t.id)?.firstEntry?.at ?? null,
+        enteredGate: history.get(t.id)?.firstEntry?.gate ?? null,
+        lastScan: history.get(t.id)?.last ?? null,
         section: t.section,
         row: t.row,
         seatNumber: t.seatNumber,
