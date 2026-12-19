@@ -12,31 +12,40 @@ struct CabeceraDePase: Equatable {
 }
 
 extension PresentacionPase {
-    /// Con el código SIN poder comprobar (tono ámbar) la palabra grande es «SIN SEÑAL» y debajo va «PASE SIN CONFIRMAR»: el
-    /// guardia lee primero que no hay confirmación y recién después qué dice la lista del teléfono. Antes «PASE» salía gigante
-    /// y «SIN SEÑAL» a la mitad de tamaño peleaba con ella (PU3-06). En todo lo demás nada cambia: con señal, «PASE»; con el
-    /// código comprobado, «PASE» y debajo «SIN SEÑAL» como dato.
+    /// Con el código SIN poder comprobar (tono ámbar) el titular dice la ACCIÓN y que no se confirmó: «PASA SIN CONFIRMAR»
+    /// (o «SALE SIN CONFIRMAR»), y debajo «SIN SEÑAL» como dato (PU6-03). Antes la palabra gigante era «SIN SEÑAL», la misma de
+    /// un aviso que pide REPETIR el escaneo: dos órdenes opuestas con el mismo titular. En todo lo demás nada cambia: con
+    /// señal, «PASE»; con el código comprobado, «PASE» y debajo «SIN SEÑAL» como dato.
     var cabecera: CabeceraDePase {
         if tono == .ambar, let sub = subpalabra {
-            return CabeceraDePase(palabra: sub, segunda: "\(palabra) SIN CONFIRMAR")
+            return CabeceraDePase(palabra: titularSinConfirmar, segunda: sub)
         }
         return CabeceraDePase(palabra: palabra, segunda: subpalabra)
+    }
+
+    /// «PASA SIN CONFIRMAR» / «SALE SIN CONFIRMAR» / «REINGRESA SIN CONFIRMAR» según la palabra de la acción.
+    private var titularSinConfirmar: String {
+        switch palabra {
+        case AccionPuerta.salida.titulo: return SinSenalPuerta.titularSinConfirmar(.salida)
+        case AccionPuerta.reingreso.titulo: return SinSenalPuerta.titularSinConfirmar(.reingreso)
+        default: return SinSenalPuerta.titularSinConfirmar(.entrada)
+        }
     }
 }
 
 extension PalabraDeVeredicto {
     /// La palabra más larga de lo que se pinta GRANDE en este veredicto (de ella depende el tamaño). Para un pase sin poder
-    /// comprobar es la de la cabecera nueva («SEÑAL»), no la del titular («PASE»).
+    /// comprobar es la del titular nuevo («CONFIRMAR»); para un aviso de sin señal, «ESCANEO» (de «REPITE EL ESCANEO»).
     static func masLarga(veredicto: VeredictoPuerta) -> String {
-        guard let presentacion = veredicto.presentacionDePase else { return masLarga(veredicto.resultado) }
-        let titular: String = presentacion.cabecera.palabra
-        let palabras: [String] = titular.split(separator: " ").map { (parte: Substring) -> String in String(parte) }
-        return palabras.max(by: { (a: String, b: String) -> Bool in a.count < b.count }) ?? titular
+        let completo: String = titular(veredicto: veredicto)
+        let palabras: [String] = completo.split(separator: " ").map { (parte: Substring) -> String in String(parte) }
+        return palabras.max(by: { (a: String, b: String) -> Bool in a.count < b.count }) ?? completo
     }
 
     /// El titular completo que se pinta grande, para medir la palabra de una sola línea en una tableta.
     static func titular(veredicto: VeredictoPuerta) -> String {
         if let presentacion = veredicto.presentacionDePase { return presentacion.cabecera.palabra }
+        if case .aviso(let aviso) = veredicto.resultado { return SinSenalPuerta.cabecera(de: aviso).palabra }
         return titular(veredicto.resultado)
     }
 }

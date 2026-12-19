@@ -16,6 +16,13 @@ struct RegistroEscaneoPuerta: Identifiable, Equatable {
     var firmaVerificada = false
     /// Cuándo se bajó la lista con la que se validó sin señal (ms desde 1970).
     var listaMs: Int64? = nil
+    /// El modo (Entrada/Salida) con el que se escaneó; `nil` en un registro viejo. Cada fila del historial lo dice (PU4-03).
+    var modo: ModoPuerta? = nil
+
+    /// «Entrada» o «Salida» de este renglón (de la acción si pasó; si no, del modo con que se escaneó).
+    var etiquetaDeModo: String? {
+        HistorialPuertaR8.etiquetaDeModo(resultado: resultado, modo: modo)
+    }
 
     /// Lo que enseña el renglón: nombre o lugar, código con un solo formato y señal.
     var renglon: RenglonHistorial {

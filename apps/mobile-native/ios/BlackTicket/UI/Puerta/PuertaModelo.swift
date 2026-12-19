@@ -41,8 +41,12 @@ final class PuertaModelo {
     /// La red del teléfono (la avisa `MonitorRedPuerta`). Sin red se valida en el teléfono si hay lista.
     private(set) var hayRed = true
     private(set) var lista: EstadoListaPuerta = .sinDescargar
-    /// Escaneos hechos sin señal que todavía no llegan al servidor.
+    /// Escaneos hechos sin señal que todavía no llegan al servidor (la cola del disco).
     private(set) var pendientes = 0
+    /// Pases de ESTE aparato que el servidor todavía no cuenta (PU6-02): la cola del disco, los enviados que la lectura de En
+    /// vivo aún no trae y, en la versión de pruebas, los de demostración. Un solo número para el envío («Todo enviado» solo si es
+    /// 0), para el «dentro» y para las tarjetas de En vivo.
+    private(set) var sinConfirmar = ConteoDeCola.vacio
     private(set) var conflictos: [ConflictoSync] = []
     private(set) var sincronizando = false
 
@@ -90,8 +94,11 @@ final class PuertaModelo {
     @ObservationIgnored private var generacionDeConteo = 0
     /// La cola del disco ya se leyó: antes de eso no se sabe cuánto falta por enviar.
     @ObservationIgnored private var colaLeida = false
-    /// Solo la versión de pruebas lo mueve (los pases de `demo:`, que nunca llegan al servidor); en tienda siempre es 0.
-    @ObservationIgnored private var ajusteDeDemo = 0
+    /// Solo la versión de pruebas lo mueve (los pases de `demo:`, que nunca llegan al servidor); en tienda siempre es vacío.
+    @ObservationIgnored private var demoLocal = ConteoDeCola.vacio
+    /// Pases que el servidor SÍ confirmó (en línea) o cola que ya se envió, pero que la última lectura de En vivo aplicada aún no
+    /// cuenta. Se vacía cuando llega una lectura pedida DESPUÉS de ellos (PU6-02).
+    @ObservationIgnored private var enEspera = ConteoDeCola.vacio
     #if DEBUG
     /// Solo para `demo:sinred`: los códigos que ya «entraron» sin señal en esta sesión de demostración.
     @ObservationIgnored private var demoSinRedEscaneados: Set<String> = []
@@ -123,10 +130,16 @@ final class PuertaModelo {
         )
     }
 
-    /// El estado del envío para Perfil y En vivo: «Todo enviado», «3 por enviar cuando vuelva la señal»…
-    var estadoDeEnvio: String {
-        ReglasPuerta.estadoDeSincronizacion(hayRed: hayRed, pendientes: pendientes, sincronizando: sincronizando)
+    /// El estado único del envío (PU6-01) para Perfil, En vivo y la hoja de cerrar sesión: «Todo enviado» SOLO sin nada
+    /// pendiente; con la cola vacía pero pases sin confirmar, «Enviado · esperando al servidor (2)».
+    var envio: EstadoDeEnvio {
+        EnvioPuerta.estado(
+            hayRed: hayRed, enCola: pendientes, sinConfirmar: sinConfirmar.total, sincronizando: sincronizando
+        )
     }
+
+    /// El texto de `envio`.
+    var estadoDeEnvio: String { envio.texto }
 
     // MARK: Arranque
 
@@ -257,9 +270,10 @@ final class PuertaModelo {
         trabajoDeLista = nil
         motor = nil
         lista = .sinDescargar
-        fijarCola(.vacio)
+        demoLocal = .vacio
+        enEspera = .vacio
+        fijarCola(.vacio, reiniciar: true)
         colaLeida = false
-        ajusteDeDemo = 0
         conflictos = []
         sincronizando = false
         if let anterior = previa, anterior != id {
@@ -337,7 +351,8 @@ final class PuertaModelo {
             ajustaAforo: evento == eventoId,
             validadoEnTelefono: enElTelefono != nil,
             firmaVerificada: enElTelefono?.firmaVerificada ?? false,
-            listaMs: enElTelefono != nil ? motor?.meta?.descargadoMs : nil
+            listaMs: enElTelefono != nil ? motor?.meta?.descargadoMs : nil,
+            origen: enElTelefono != nil ? .telefono : .servidor
         )
     }
 
@@ -367,10 +382,25 @@ final class PuertaModelo {
 
     /// Fija lo que hay en la cola (total y por modo) y avisa a las lecturas del servidor que van en camino que ya no
     /// están al día. Es el único lugar que cambia `pendientes`.
-    private func fijarCola(_ conteo: ConteoDeCola) {
+    /// Lo que salió de la cola (se envió) pasa a `enEspera`: el servidor ya lo tiene, pero la lectura de En vivo que se ve aún
+    /// no (PU3-01 y PU6-02). `reiniciar` es para cambiar de función o cerrar sesión: ahí no se envió nada a la función nueva.
+    private func fijarCola(_ conteo: ConteoDeCola, reiniciar: Bool = false) {
         if conteo != colaPorModo { generacionDeConteo += 1 }
+        if !reiniciar {
+            enEspera = enEspera.mas(ConteoDeCola.quePartio(antes: colaPorModo, despues: conteo))
+        }
         colaPorModo = conteo
         pendientes = conteo.total
+        recalcularSinConfirmar()
+    }
+
+    /// `sinConfirmar` = cola + enviado sin reflejar + demostración. Con una lectura de En vivo a la vista, el «dentro» sale de
+    /// la misma base que las tarjetas (`EnVivoPuerta.dentro`): el encabezado, «Adentro ahora» y la suma por puerta cuadran.
+    private func recalcularSinConfirmar() {
+        sinConfirmar = colaPorModo.mas(enEspera).mas(demoLocal)
+        if let datos = enVivo.valor {
+            dentro = EnVivoPuerta.dentro(entraron: datos.entraron, salieron: datos.salieron, sinConfirmar: sinConfirmar)
+        }
     }
 
     /// Enseña el veredicto, ajusta el aforo y las cifras, lo anota en el historial y suena y vibra distinto.
@@ -379,9 +409,10 @@ final class PuertaModelo {
         ajustaAforo: Bool = true,
         validadoEnTelefono: Bool = false,
         firmaVerificada: Bool = false,
-        listaMs: Int64? = nil
+        listaMs: Int64? = nil,
+        origen: OrigenDePase = .servidor
     ) {
-        if ajustaAforo, case .pase(let accion, _) = resultado { ajustarDentro(accion) }
+        if ajustaAforo, case .pase(let accion, _) = resultado { registrarPase(accion, origen: origen) }
         // Un veredicto que llega de una función que ya se cerró no suma a las cifras de la función nueva.
         if ajustaAforo { resumen.contar(resultado) }
         contadorVeredictos += 1
@@ -400,7 +431,8 @@ final class PuertaModelo {
             resultado: resultado,
             sinRed: nuevo.sinRed,
             firmaVerificada: firmaVerificada,
-            listaMs: listaMs
+            listaMs: listaMs,
+            modo: modo
         ))
         if ajustaAforo { guardarCifras() }
         retroalimentar(resultado)
@@ -411,9 +443,31 @@ final class PuertaModelo {
         if veredicto?.id == id { veredicto = nil }
     }
 
-    private func ajustarDentro(_ accion: AccionPuerta) {
-        dentro = ContadorDentro.tras(pase: accion, actual: dentro)
+    /// De dónde viene un pase: lo confirmó el servidor, se validó en el teléfono (ya está en la cola) o es de demostración.
+    private enum OrigenDePase {
+        case servidor
+        case telefono
+        case demo
+    }
+
+    /// Un pase de este aparato mueve las cifras al instante (PU6-02). Uno confirmado por el servidor queda «en espera» hasta
+    /// que una lectura pedida después lo cuente; uno de la cola ya está en `colaPorModo` (`encolado`); uno de demostración nunca
+    /// llega al servidor. Con una lectura de En vivo a la vista, el «dentro» se vuelve a calcular de la misma base que las
+    /// tarjetas; sin ella, el número se mueve ±1.
+    private func registrarPase(_ accion: AccionPuerta, origen: OrigenDePase) {
         generacionDeConteo += 1
+        switch origen {
+        case .servidor:
+            enEspera = enEspera.conPase(accion)
+        case .telefono:
+            break
+        case .demo:
+            demoLocal = demoLocal.conPase(accion)
+        }
+        if enVivo.valor == nil {
+            dentro = ContadorDentro.tras(pase: accion, actual: dentro)
+        }
+        recalcularSinConfirmar()
     }
 
     /// Un sonido y una vibración distintos por resultado: se reconocen sin mirar la pantalla. Respetan los
@@ -433,25 +487,27 @@ final class PuertaModelo {
     }
 
     #if DEBUG
-    /// SOLO EN LA VERSIÓN DE PRUEBAS: «demo:pase», «demo:rechazo», «demo:aviso» y «demo:sinred» enseñan cada
-    /// veredicto sin cámara. Cualquier otro texto no se atiende aquí (la pantalla lo manda como un QR leído).
+    /// SOLO EN LA VERSIÓN DE PRUEBAS: cada código `demo:xxx` enseña un veredicto sin cámara (la tabla vive en
+    /// `CodigoDemoPuerta`). Un texto que lleve «demo:» NUNCA se manda al servidor como si fuera un QR: si no es un código
+    /// conocido se ignora (antes los códigos se concatenaban y el servidor contestaba «NO ES UN BOLETO», PU6-04).
     /// En una versión de tienda este método no existe.
     @discardableResult
     func leidoDeDemostracion(_ texto: String) -> Bool {
-        let t = texto.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard t.hasPrefix("demo:") else { return false }
+        guard CodigoDemoPuerta.esDeDemostracion(texto) else { return false }
+        guard let codigo = CodigoDemoPuerta.interpretar(texto) else { return true }
         let resultado: ResultadoPuerta
         var enTelefono = false
         var listaMs: Int64?
-        switch String(t.dropFirst(5)) {
-        case "pase":
+        let accionDelModo: AccionPuerta = modo == .salida ? .salida : .entrada
+        switch codigo {
+        case .pase:
             // El pase de demostración sigue el modo elegido: en Salida enseña el veredicto de salida (capturas de PU3-05).
-            resultado = .pase(modo == .salida ? .salida : .entrada, PuertaBoleto(
-                codigo: "BT-7K2M9", seccion: "Cielo 301", fila: "C", asiento: "14",
-                funcion: "Final Regional", titular: "Ana López Pérez", tipo: "General",
-                tipoComprador: nil, nota: "Credencial INAPAM vigente"
-            ))
-        case "rechazo":
+            resultado = .pase(accionDelModo, boletoDeDemostracion())
+        case .entrada:
+            resultado = .pase(.entrada, boletoDeDemostracion())
+        case .salida:
+            resultado = .pase(.salida, boletoDeDemostracion())
+        case .yaEntro:
             resultado = .rechazo(RechazoPuerta(
                 titulo: "YA ENTRÓ",
                 // La hora de verdad (hace 4 min), no una fija: el demo nunca cuenta una hora que aún no pasó (PU-22).
@@ -462,38 +518,72 @@ final class PuertaModelo {
                 codigoBoleto: "BT-7K2M9",
                 yaEntro: true
             ))
-        case "aviso":
+        case .rechazo:
+            resultado = .rechazo(RechazoPuerta(
+                titulo: "BOLETO NO VÁLIDO",
+                detalle: "El boleto está cancelado, reembolsado o ya se transfirió.",
+                consejo: "Que el portador revise su boleto actual en su app.",
+                codigoBoleto: "BT-7K2M9"
+            ))
+        case .noEsBoleto:
+            resultado = .rechazo(RechazoPuerta(
+                titulo: "NO ES UN BOLETO",
+                detalle: "Ese código no es un boleto de Black Ticket."
+            ))
+        case .repite:
             resultado = .aviso(AvisoPuerta(
                 titulo: "SIN SEÑAL",
                 detalle: "No se pudo validar el boleto. No se marcó. Vuelve a escanear.",
                 tipo: .sinSenal
             ))
-        case "sinred":
-            // El mismo boleto dos veces sin señal: la segunda dice que ya entró, igual que el teléfono de verdad.
-            let codigo = ReglasPuerta.codigoLegible("cm4x9k2p7")
+        case .vencida:
+            resultado = .aviso(AvisoPuerta(
+                titulo: "SESIÓN VENCIDA",
+                detalle: "Tu sesión venció. Vuelve a entrar. El boleto no se marcó.",
+                tipo: .sesionVencida
+            ))
+        case .sinPermiso:
+            resultado = .aviso(AvisoPuerta(
+                titulo: "SIN PERMISO",
+                detalle: "Tu cuenta no tiene permiso para escanear en esta función. El boleto no se marcó.",
+                tipo: .sinPermiso
+            ))
+        case .sinConfirmar:
+            // Un pase validado en el teléfono sin poder comprobar el código: sigue el modo elegido y no guarda memoria.
             enTelefono = true
             listaMs = PuertaSinRed.ahoraMs() - 12 * 60_000
-            if demoSinRedEscaneados.contains(codigo) {
+            resultado = .pase(accionDelModo, PuertaBoleto(codigo: ReglasPuerta.codigoLegible("cm4x9k2p7")))
+        case .sinRed:
+            // El mismo boleto dos veces sin señal: la segunda dice que ya entró, igual que el teléfono de verdad.
+            let codigoLegible = ReglasPuerta.codigoLegible("cm4x9k2p7")
+            enTelefono = true
+            listaMs = PuertaSinRed.ahoraMs() - 12 * 60_000
+            if demoSinRedEscaneados.contains(codigoLegible) {
                 resultado = .rechazo(RechazoPuerta(
                     titulo: "YA ENTRÓ",
                     detalle: "Este boleto ya entró, en este teléfono.",
                     consejo: "Posible reventa o copia. Habla con la persona o llama a supervisión.",
-                    codigoBoleto: codigo,
+                    codigoBoleto: codigoLegible,
                     yaEntro: true,
                     sinRed: true
                 ))
             } else {
-                demoSinRedEscaneados.insert(codigo)
-                resultado = .pase(.entrada, PuertaBoleto(codigo: codigo))
+                demoSinRedEscaneados.insert(codigoLegible)
+                resultado = .pase(.entrada, PuertaBoleto(codigo: codigoLegible))
             }
-        default:
-            return false
         }
-        // Un pase de demostración nunca llega al servidor: se recuerda aparte para que el «dentro» de las capturas no
-        // vuelva atrás con la primera lectura (PU3-01).
-        if case .pase(let accion, _) = resultado { ajusteDeDemo += accion == .salida ? -1 : 1 }
-        mostrar(resultado, validadoEnTelefono: enTelefono, listaMs: listaMs)
+        // Un pase de demostración nunca llega al servidor: se recuerda aparte (`demoLocal`) para que el «dentro» de las capturas
+        // no vuelva atrás con la primera lectura (PU3-01) y para que el envío lo diga («esperando al servidor», PU6-01).
+        mostrar(resultado, validadoEnTelefono: enTelefono, listaMs: listaMs, origen: .demo)
         return true
+    }
+
+    private func boletoDeDemostracion() -> PuertaBoleto {
+        PuertaBoleto(
+            codigo: "BT-7K2M9", seccion: "Cielo 301", fila: "C", asiento: "14",
+            funcion: "Final Regional", titular: "Ana López Pérez", tipo: "General",
+            tipoComprador: nil, nota: "Credencial INAPAM vigente"
+        )
     }
     #endif
 
@@ -506,22 +596,25 @@ final class PuertaModelo {
         do {
             let datos = try await puertaApi.enVivo(eventId: evento)
             guard evento == eventoId else { return }
-            enVivo = .listo(datos)
             avisoEnVivo = nil
-            // PU-07: una sola fuente. «Dentro» = entraron − salieron del mismo payload que pinta En vivo, no el
-            // `insideNow` aparte del servidor (que podía contradecir las cifras de la misma pantalla).
-            // PU3-01: lo que este teléfono ya dejó pasar y aún no llega al servidor se suma encima, y una lectura que
-            // salió antes de un pase o de un envío no mueve el número (ver `ContadorDentro`).
+            // PU3-01: una lectura que salió antes de un pase, de un cambio de la cola o de un envío ya no refleja a este
+            // aparato (ver `ContadorDentro`).
             let alLlegar = MomentoDeLectura(generacion: generacionDeConteo, sincronizando: sincronizando)
             let desfasada = ContadorDentro.esDesfasada(alPedir: alPedir, alLlegar: alLlegar, colaLeida: colaLeida)
-            dentro = ContadorDentro.aplicar(
-                servidor: datos.dentroCoherente,
-                previo: dentro,
-                pendientesEntrada: colaPorModo.entradas,
-                pendientesSalida: colaPorModo.salidas,
-                desfasada: desfasada,
-                ajusteDeDemo: ajusteDeDemo
-            )
+            if desfasada, enVivo.valor != nil {
+                // PU6-02: una lectura vieja no reemplaza a la que se ve: las tarjetas y el «dentro» siguen de la misma base
+                // (la lectura buena llega en la siguiente vuelta, 7 s en En vivo o 15 s en Escanear).
+                return
+            }
+            enVivo = .listo(datos)
+            if !desfasada {
+                // Esta lectura se pidió DESPUÉS de todo lo de este aparato: ya lo cuenta el servidor.
+                enEspera = .vacio
+            }
+            // PU-07: una sola fuente. «Dentro» = entraron − salieron del mismo payload que pinta En vivo (más lo de este aparato
+            // que el servidor aún no cuenta), no el `insideNow` aparte del servidor.
+            sinConfirmar = colaPorModo.mas(enEspera).mas(demoLocal)
+            dentro = EnVivoPuerta.dentro(entraron: datos.entraron, salieron: datos.salieron, sinConfirmar: sinConfirmar)
             guardarCifras()
         } catch {
             if esCancelacion(error) { return }
@@ -851,7 +944,7 @@ final class PuertaModelo {
             self.motor?.olvidarLista()
             self.motor = nil
             self.lista = .sinDescargar
-            self.fijarCola(.vacio)
+            self.fijarCola(.vacio, reiniciar: true)
             self.conflictos = []
             self.sincronizando = false
             // Una descarga o un envío a medias termina de cancelarse antes de tocar los archivos.

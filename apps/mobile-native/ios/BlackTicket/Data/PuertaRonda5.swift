@@ -130,7 +130,7 @@ enum FranjaDeClaves {
         guard let motivoDado = motivo?.uppercased() else { return nil }
         if motivoDado == "NOT_EVENT_DAY" {
             if let inicio = inicioMs, esHoyOYaEmpezo(inicioMs: inicio, ahoraMs: ahoraMs, zona: zona) { return nil }
-            return "Aún no está lista la lista sin señal: se descarga el día del evento."
+            return TextosPuertaR8.listaSinSenalDelDiaDelEvento
         }
         return PuertaSinRed.avisoDeClaves(motivoDado)
     }

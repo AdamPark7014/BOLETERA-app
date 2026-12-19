@@ -95,7 +95,7 @@ struct PuertaEscanerView: View {
         } else {
             switch permiso {
             case .noDeterminado:
-                EstadoCargandoView(texto: "Pidiendo permiso de la cámara…")
+                EstadoCargandoPuertaView(texto: "Pidiendo permiso de la cámara…")
             case .negado:
                 SinPermisoCamaraPuertaView(modelo: modelo, irABuscar: irABuscar)
             case .permitido:
@@ -107,7 +107,7 @@ struct PuertaEscanerView: View {
     private var elegirFuncion: some View {
         VStack(spacing: 0) {
             TopBarBT(titulo: "Puerta")
-                .padding(.top, esApaisado ? Esp.l : 0)
+                .padding(.top, esApaisado ? Esp.l : Esp.s)
             ScrollView {
                 ListaFuncionesPuertaView(modelo: modelo)
             }
@@ -198,6 +198,8 @@ struct PuertaEscanerView: View {
                 // fijo de la tarjeta es «Ir a Buscar».
                 if !sinCamara {
                     controlesInferiores
+                } else {
+                    selectorSinCamara
                 }
             }
         case .ipad:
@@ -292,7 +294,8 @@ struct PuertaEscanerView: View {
                 .padding(.bottom, Esp.s)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            BandaSinRedPuertaView(modelo: modelo)
+            // El aviso de las claves («La lista para trabajar sin señal…») se dice aquí y solo aquí (PU6-07).
+            BandaSinRedPuertaView(modelo: modelo, conAvisoDeClaves: true)
         }
     }
 
@@ -434,6 +437,21 @@ struct PuertaEscanerView: View {
         )
     }
 
+    /// PU6-12: sin cámara (simulador) el selector Entrada/Salida se queda a la mano en iPhone vertical y con letra grande, SOLO
+    /// en la versión de pruebas con el campo de demostración disponible: así se captura cada veredicto de Salida sin cámara. En
+    /// una versión de tienda, sin cámara no hay nada que escanear y no se muestra.
+    @ViewBuilder private var selectorSinCamara: some View {
+        #if DEBUG
+        if demoDisponible {
+            SelectorModoPuerta(modelo: modelo, sobreCamara: true)
+                .padding(.horizontal, Esp.margen)
+                .padding(.vertical, Esp.s)
+        }
+        #else
+        EmptyView()
+        #endif
+    }
+
     /// Teléfono acostado: TODO lo que no es el visor va en una columna a la derecha (PU-05): la función, el aforo, el
     /// modo en grande, la señal, Entrada/Salida y la botonera. Se desplaza si la letra es muy grande.
     private var columnaApaisada: some View {
@@ -446,7 +464,9 @@ struct PuertaEscanerView: View {
                 SelectorModoPuerta(modelo: modelo, sobreCamara: true)
                 HStack(spacing: Esp.m - 4) { botonesRapidos }
             }
-            .padding(Esp.m - 4)
+            // PU3-12: nada pegado al borde de arriba ni de abajo (mínimo 16 pt) con el teléfono acostado.
+            .padding(.horizontal, Esp.m - 4)
+            .padding(.vertical, Esp.m)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
@@ -468,6 +488,7 @@ struct PuertaEscanerView: View {
             BotonCircularPuerta(
                 icono: linterna ? "flashlight.on.fill" : "flashlight.off.fill",
                 etiqueta: linterna ? "Apagar linterna" : "Encender linterna",
+                rotulo: "Linterna",
                 activo: linterna
             ) {
                 linterna.toggle()
@@ -475,13 +496,16 @@ struct PuertaEscanerView: View {
         }
         // En iPad el historial ES la columna «Esta sesión»: no hay botón ni hoja que lo repita (PU-14).
         if !esIpad {
-            BotonCircularPuerta(icono: "clock.arrow.circlepath", etiqueta: "Ver los últimos escaneos", activo: false) {
+            BotonCircularPuerta(
+                icono: "clock.arrow.circlepath", etiqueta: "Ver los últimos escaneos", rotulo: "Historial", activo: false
+            ) {
                 modelo.mostrandoHistorial = true
             }
         }
         BotonCircularPuerta(
             icono: ajustes.sonido ? "speaker.wave.2.fill" : "speaker.slash.fill",
             etiqueta: ajustes.sonido ? "Silenciar los sonidos" : "Activar los sonidos",
+            rotulo: ajustes.sonido ? "Sonido" : "Silencio",
             activo: false
         ) {
             ajustes.cambiarSonido(!ajustes.sonido)
@@ -499,12 +523,25 @@ struct PuertaEscanerView: View {
         demoVisible.toggle()
     }
 
-    /// SOLO EN LA VERSIÓN DE PRUEBAS (una pulsación larga sobre «Apunta al QR…» lo muestra): «demo:pase»,
-    /// «demo:rechazo», «demo:aviso» y «demo:sinred» enseñan cada veredicto sin cámara; cualquier otro texto entra por
-    /// el mismo camino que un QR leído. En una versión de tienda este campo no existe.
+    /// SOLO EN LA VERSIÓN DE PRUEBAS (una pulsación larga sobre «Apunta al QR…» lo muestra): cada «demo:xxx» de
+    /// `CodigoDemoPuerta` enseña un veredicto sin cámara (pase, entrada, salida, yaentro, rechazo, noboleto, repite,
+    /// sinconfirmar, sinred); cualquier otro texto entra por el mismo camino que un QR leído. Un texto con «demo:» NUNCA se
+    /// manda al servidor (PU6-04: antes «demo:pasedemo:rechazo» salía como QR real y daba «NO ES UN BOLETO»). En una versión de
+    /// tienda este campo no existe.
+    private func probarDemo() {
+        let texto: String = textoDemo
+        // El campo queda limpio: el siguiente código no se pega al anterior.
+        textoDemo = ""
+        if CodigoDemoPuerta.esDeDemostracion(texto) {
+            _ = modelo.leidoDeDemostracion(texto)
+        } else if !texto.isEmpty {
+            _ = modelo.leido(texto)
+        }
+    }
+
     private var campoDemo: some View {
         HStack(spacing: Esp.s) {
-            TextField("DEBUG · demo:pase / demo:rechazo / código", text: $textoDemo)
+            TextField(CodigoDemoPuerta.marcador, text: $textoDemo)
                 .font(Tipo.cuerpo)
                 .foregroundStyle(Color.white)
                 .textInputAutocapitalization(.never)
@@ -512,7 +549,7 @@ struct PuertaEscanerView: View {
                 .frame(minHeight: Alto.toque)
                 .accessibilityIdentifier(PuertaIdentificadores.demoCampo)
             Button {
-                if !modelo.leidoDeDemostracion(textoDemo) { modelo.leido(textoDemo) }
+                probarDemo()
             } label: {
                 Text("Probar")
                     .font(Tipo.cuerpoNegrita)
@@ -567,19 +604,35 @@ struct PuertaEscanerView: View {
 @MainActor
 private struct BotonCircularPuerta: View {
     let icono: String
+    /// Lo que lee VoiceOver («Encender linterna»).
     let etiqueta: String
+    /// La palabra VISIBLE debajo del círculo (PU4-07: antes eran tres círculos sin rótulo): «Linterna», «Historial», «Sonido».
+    let rotulo: String
     let activo: Bool
     let accion: () -> Void
     @Environment(\.piel) var piel
 
     var body: some View {
         Button(action: accion) {
-            Image(systemName: icono)
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(activo ? Color(hex: 0x1A1205) : Color.white)
-                .frame(width: Alto.boton, height: Alto.boton)
-                .background(activo ? Color(hex: 0xFFD58A) : Color.black.opacity(0.6), in: Circle())
-                .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 2))
+            VStack(spacing: 4) {
+                Image(systemName: icono)
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(activo ? Color(hex: 0x1A1205) : Color.white)
+                    .frame(width: Alto.boton, height: Alto.boton)
+                    .background(activo ? Color(hex: 0xFFD58A) : Color.black.opacity(0.6), in: Circle())
+                    .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 2))
+                Text(rotulo)
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(Color.black.opacity(0.6), in: Capsule())
+                    .accessibilityHidden(true)
+            }
+            .frame(minWidth: Alto.boton + 16)
+            .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityLabel(etiqueta)
@@ -606,7 +659,7 @@ struct PanelLateralPuertaView<Controles: View>: View {
                     .accessibilityAddTraits(.isHeader)
                 // El total del evento (todas las puertas) está en En vivo; aquí solo lo escaneado en este equipo.
                 Text("Lo escaneado en este equipo")
-                    .font(Tipo.secundario)
+                    .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
             }
             HStack(spacing: Esp.s) {
@@ -620,6 +673,27 @@ struct PanelLateralPuertaView<Controles: View>: View {
                 .foregroundStyle(piel.tinta)
             ScrollView {
                 ListaHistorialPuertaView(modelo: modelo)
+                    // Aire al pie para que la pista de «hay más» no tape la última fila.
+                    .padding(.bottom, hayMasEscaneos ? 40 : 0)
+            }
+            .scrollIndicators(.visible)
+            .overlay(alignment: .bottom) {
+                // PU6-09: con más de unas filas la lista se desplaza; un degradado y una flecha al pie lo dicen.
+                if hayMasEscaneos {
+                    LinearGradient(
+                        colors: [piel.superficie.opacity(0), piel.superficie],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 40)
+                    .overlay(alignment: .bottom) {
+                        Image(systemName: "chevron.compact.down")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(piel.tintaSuave)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
             }
         }
         .padding(Esp.m)
@@ -627,6 +701,8 @@ struct PanelLateralPuertaView<Controles: View>: View {
         .background(piel.superficie.ignoresSafeArea())
         .accessibilityIdentifier("puerta.escaner.panelSesion")
     }
+
+    private var hayMasEscaneos: Bool { modelo.historial.registros.count > 3 }
 
     private func cifra(_ valor: Int, _ titulo: String, _ color: Color) -> some View {
         VStack(spacing: 2) {
@@ -636,10 +712,10 @@ struct PanelLateralPuertaView<Controles: View>: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(titulo)
-                .font(Tipo.secundario)
+                .font(Tipo.cuerpo)
                 .foregroundStyle(piel.tintaSuave)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Esp.s)
@@ -762,7 +838,7 @@ private struct SinPermisoCamaraPuertaView: View {
                     .accessibilityIdentifier("puerta.sinPermiso.irABuscar")
                 }
                 Text("En Ajustes activa la Cámara para Black Ticket y regresa a la app. Mientras tanto puedes usar la pestaña Buscar.")
-                    .font(Tipo.secundario)
+                    .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
                     .multilineTextAlignment(.center)
             }

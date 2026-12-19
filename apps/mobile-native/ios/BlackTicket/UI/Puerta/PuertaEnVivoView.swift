@@ -4,9 +4,15 @@ import SwiftUI
 /// Pestaña EN VIVO: cuántos han entrado, cuántos faltan, cuántos hay adentro y por dónde entra la gente.
 /// Se actualiza sola cada 7 s mientras la pantalla se ve (la tarea se cancela al salir) y con jalar para refrescar.
 ///
-/// «Adentro ahora» es SIEMPRE entradas − salidas del mismo conteo que se pinta en la pantalla (PU-07): ya no sale de un
-/// campo aparte del servidor que podía contradecir «han entrado» y «salieron». Es el conteo de todo el evento (todas las
-/// puertas); lo de este teléfono está en «Esta sesión» y en el Perfil.
+/// UNA sola base para TODAS las cifras (PU6-02, `EnVivoPuerta.cifras`): lo que dice el servidor MÁS lo de este aparato que el
+/// servidor aún no cuenta, y lo dice («Incluye 2 sin confirmar»). Así el anillo («han entrado»), «Adentro ahora»
+/// (= entraron − salieron), «Faltan» (= esperados − entraron), «Salieron» y «Por puerta» cuadran entre sí y con el encabezado
+/// del escáner. Es el conteo de todo el evento (todas las puertas); lo de este teléfono está en «Esta sesión» y en el Perfil.
+///
+/// Letra de quiosco (PU6-…): nada baja de 16 pt.
+///
+/// Estados: cargando («Cargando el conteo…»), error con «Reintentar» (sin señal o del servidor), sin función elegida (la lista
+/// de funciones) y con datos viejos (banner «Sin actualizar: …» arriba de las últimas cifras).
 @MainActor
 struct PuertaEnVivoView: View {
     let modelo: PuertaModelo
@@ -33,10 +39,10 @@ struct PuertaEnVivoView: View {
         } else {
             switch modelo.enVivo {
             case .inicial, .cargando:
-                EstadoCargandoView(texto: "Cargando el conteo…")
+                EstadoCargandoPuertaView(texto: "Cargando el conteo…")
                 Spacer(minLength: 0)
             case .fallo(let mensaje, let sinSenal):
-                EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
+                EstadoErrorPuertaView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
                     Task { await modelo.refrescarEnVivo() }
                 })
                 Spacer(minLength: 0)
@@ -47,29 +53,28 @@ struct PuertaEnVivoView: View {
     }
 
     private func contenido(_ datos: PuertaEnVivo) -> some View {
-        ScrollView {
+        // La base única: servidor + lo de este aparato que el servidor aún no cuenta.
+        let cifras: CifrasEnVivo = EnVivoPuerta.cifras(datos, sinConfirmar: modelo.sinConfirmar)
+        return ScrollView {
             VStack(spacing: 16) {
                 if let aviso = modelo.avisoEnVivo {
-                    BannerAviso(texto: "Sin actualizar: \(aviso) Se muestran las últimas cifras.", tipo: .aviso)
+                    BannerAviso(texto: "Sin actualizar: \(aviso) Se muestran las últimas cifras.", tipo: .aviso, tamano: 16)
                 }
                 alcanceDelConteo
-                AnilloEnVivoPuerta(datos: datos)
-                // PU3-01: el mismo número del encabezado (el del servidor más lo de este teléfono por enviar).
-                CifrasEnVivoPuerta(
-                    datos: datos, dentro: modelo.dentro ?? datos.dentroCoherente, porEnviar: modelo.pendientes
-                )
+                AnilloEnVivoPuerta(cifras: cifras)
+                CifrasEnVivoPuerta(cifras: cifras)
                 EnvioEnVivoPuerta(modelo: modelo)
                 // PU3-13: sin entradas en 10 minutos no hay gráfica vacía, y sin desglose no hay tarjeta de relleno.
                 if datos.hayMovimientoReciente {
                     GraficaEnVivoPuerta(datos: datos)
                 } else {
                     Text("Sin entradas en los últimos 10 minutos.")
-                        .font(Tipo.secundario)
+                        .font(Tipo.cuerpo)
                         .foregroundStyle(piel.tintaSuave)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if !datos.porPuerta.isEmpty {
-                    PuertasEnVivoPuerta(datos: datos)
+                if !cifras.filas.isEmpty {
+                    PuertasEnVivoPuerta(filas: cifras.filas)
                 }
                 pieActualizado(datos)
             }
@@ -85,7 +90,7 @@ struct PuertaEnVivoView: View {
     /// Perfil, y por eso allí los números son distintos (PU3-14).
     private var alcanceDelConteo: some View {
         Text("Conteo de todo el evento · todas las puertas")
-            .font(Tipo.secundario)
+            .font(Tipo.cuerpo)
             .foregroundStyle(piel.tintaSuave)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -93,7 +98,7 @@ struct PuertaEnVivoView: View {
     @ViewBuilder private func pieActualizado(_ datos: PuertaEnVivo) -> some View {
         if Formato.fecha(datos.actualizado) != nil {
             Text("Actualizado a las \(PuertaFormatos.unificarHoras(Formato.hora(iso: datos.actualizado)))")
-                .font(Tipo.secundario)
+                .font(Tipo.cuerpo)
                 .foregroundStyle(piel.tintaSuave)
         }
     }
@@ -113,12 +118,12 @@ struct PuertaEnVivoView: View {
 
 @MainActor
 private struct AnilloEnVivoPuerta: View {
-    let datos: PuertaEnVivo
+    let cifras: CifrasEnVivo
     @Environment(\.piel) var piel
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     private var porcentaje: String {
-        Formato.porcentaje(datos.avance * 100)
+        Formato.porcentaje(cifras.avance * 100)
     }
 
     private var anillo: some View {
@@ -126,7 +131,7 @@ private struct AnilloEnVivoPuerta: View {
             Circle()
                 .stroke(piel.borde, lineWidth: 16)
             Circle()
-                .trim(from: 0, to: CGFloat(datos.avance))
+                .trim(from: 0, to: CGFloat(cifras.avance))
                 .stroke(ColoresPuerta.escanear, style: StrokeStyle(lineWidth: 16, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text(porcentaje)
@@ -141,7 +146,7 @@ private struct AnilloEnVivoPuerta: View {
 
     private func textos(centrado: Bool) -> some View {
         VStack(alignment: centrado ? HorizontalAlignment.center : HorizontalAlignment.leading, spacing: 4) {
-            Text(Formato.entero(datos.entraron))
+            Text(Formato.entero(cifras.entraron))
                 .font(Tipografia.cifra(54))
                 .foregroundStyle(ColoresPuerta.escanear)
                 .minimumScaleFactor(0.6)
@@ -149,11 +154,25 @@ private struct AnilloEnVivoPuerta: View {
             Text("han entrado")
                 .font(Tipografia.texto(18, .semibold))
                 .foregroundStyle(piel.tinta)
-            Text("de \(Formato.entero(datos.esperados)) esperados")
-                .font(Tipografia.texto(16))
+            Text("de \(Formato.entero(cifras.esperados)) esperados")
+                .font(Tipo.cuerpo)
                 .foregroundStyle(piel.tintaSuave)
+            // PU6-02: si lo de este aparato que el servidor aún no cuenta está sumado, se dice.
+            if cifras.sinConfirmar.entradas > 0, let rotulo = EnVivoPuerta.rotulo(cifras.sinConfirmar.entradas) {
+                Text(rotulo)
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(piel.tintaSuave)
+            }
         }
         .multilineTextAlignment(centrado ? TextAlignment.center : TextAlignment.leading)
+    }
+
+    private var etiquetaAccesible: String {
+        var texto = "Han entrado \(cifras.entraron) de \(cifras.esperados) esperados, \(porcentaje)"
+        if cifras.sinConfirmar.entradas > 0, let rotulo = EnVivoPuerta.rotulo(cifras.sinConfirmar.entradas) {
+            texto += ". \(rotulo)"
+        }
+        return texto
     }
 
     /// El anillo y las cifras van juntos y centrados en la tarjeta (en iPad la mitad derecha quedaba vacía, PU3-13); con
@@ -177,7 +196,7 @@ private struct AnilloEnVivoPuerta: View {
         }
         .tarjeta(piel)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Han entrado \(datos.entraron) de \(datos.esperados) esperados, \(porcentaje)")
+        .accessibilityLabel(etiquetaAccesible)
     }
 }
 
@@ -191,7 +210,7 @@ private struct CifraPuerta: View {
     /// La cifra que manda («Adentro ahora») lleva el color de la marca; las demás van en tinta neutra: un solo acento
     /// por pantalla, no uno por cifra (PU3-13).
     var destacada = false
-    /// Una aclaración corta debajo del número (por ejemplo lo de este teléfono que aún no llega al servidor).
+    /// Una aclaración corta debajo del número («Incluye 2 sin confirmar»).
     var nota: String? = nil
     @Environment(\.piel) var piel
 
@@ -224,7 +243,7 @@ private struct CifraPuerta: View {
                 .lineLimit(1)
             if let aclaracion = nota {
                 Text(aclaracion)
-                    .font(Tipo.secundario)
+                    .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -238,11 +257,7 @@ private struct CifraPuerta: View {
 
 @MainActor
 private struct CifrasEnVivoPuerta: View {
-    let datos: PuertaEnVivo
-    /// El aforo: lo del servidor más lo de este teléfono que aún no llega (el del servidor llega cada 7 s).
-    let dentro: Int
-    /// Escaneos de este teléfono que siguen sin enviar y ya cuentan en `dentro`.
-    var porEnviar = 0
+    let cifras: CifrasEnVivo
 
     @Environment(\.dynamicTypeSize) private var tamanoDeLetra
 
@@ -254,21 +269,23 @@ private struct CifrasEnVivoPuerta: View {
     }
 
     /// «Adentro ahora» manda: tarjeta a todo lo ancho y con el color de la marca. «Faltan» y «Salieron» van debajo, en tinta
-    /// neutra (PU3-13: antes cuatro tarjetas con tres colores sin lógica y una huérfana, «Últimos 10 min»).
+    /// neutra. Las tres salen de la misma base que el anillo: «Adentro» = entraron − salieron y entraron + faltan = esperados;
+    /// cada una dice cuánto de lo que suma el servidor aún no cuenta (PU6-02).
     var body: some View {
         VStack(spacing: 12) {
-            // PU5-02: si el número incluye algo que el servidor aún no cuenta (escaneos por enviar o pases de este aparato por
-            // confirmar), la tarjeta lo dice con las dos cifras; si coinciden, no dice nada.
             CifraPuerta(
-                valor: dentro, titulo: "Adentro ahora", icono: "person.3.fill", destacada: true,
-                nota: PuertaFormatos.notaDeAlcance(
-                    mostrado: dentro, servidor: datos.dentroCoherente, porEnviar: porEnviar,
-                    aparato: TextosSalida.aparatoActual()
-                )
+                valor: cifras.dentro, titulo: "Adentro ahora", icono: "person.3.fill", destacada: true,
+                nota: cifras.rotulo
             )
             LazyVGrid(columns: columnas, spacing: 12) {
-                CifraPuerta(valor: datos.faltan, titulo: "Faltan", icono: "person.badge.clock.fill")
-                CifraPuerta(valor: datos.salieron, titulo: "Salieron", icono: "rectangle.portrait.and.arrow.right.fill")
+                CifraPuerta(
+                    valor: cifras.faltan, titulo: "Faltan", icono: "person.badge.clock.fill",
+                    nota: EnVivoPuerta.rotulo(cifras.sinConfirmar.entradas)
+                )
+                CifraPuerta(
+                    valor: cifras.salieron, titulo: "Salieron", icono: "rectangle.portrait.and.arrow.right.fill",
+                    nota: EnVivoPuerta.rotulo(cifras.sinConfirmar.salidas)
+                )
             }
         }
     }
@@ -276,15 +293,16 @@ private struct CifrasEnVivoPuerta: View {
 
 // MARK: Envío de lo escaneado sin señal
 
-/// UN solo estado de envío («Todo enviado», «3 por enviar cuando vuelva la señal»…): el mismo texto del Perfil y del
-/// chip del encabezado (`ReglasPuerta.estadoDeSincronizacion`). Ámbar si falta algo, verde si todo llegó.
+/// UN solo estado de envío (`EnvioPuerta.estado`): el mismo texto del Perfil y de la hoja de cerrar sesión. «Todo enviado» solo
+/// sin nada pendiente (PU6-01); con la cola vacía pero pases sin confirmar dice «Enviado · esperando al servidor (2)».
+/// Ámbar si falta algo, verde si todo llegó.
 @MainActor
 private struct EnvioEnVivoPuerta: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
 
     private var color: Color {
-        modelo.pendientes > 0 || modelo.sincronizando ? ColoresPuerta.marcoAviso : ColoresPuerta.escanear
+        modelo.envio.hayPendiente ? ColoresPuerta.marcoAviso : ColoresPuerta.escanear
     }
 
     var body: some View {
@@ -300,12 +318,13 @@ private struct EnvioEnVivoPuerta: View {
                 Text(modelo.estadoDeEnvio)
                     .font(Tipo.cuerpoNegrita)
                     .foregroundStyle(piel.tinta)
-                    .lineLimit(2)
+                    .lineLimit(3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .tarjeta(piel)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("puerta.enVivo.envio")
     }
 }
 
@@ -326,7 +345,7 @@ private struct GraficaEnVivoPuerta: View {
                 .font(Tipografia.texto(17, .bold))
                 .foregroundStyle(piel.tinta)
             Text("\(Formato.entero(datos.ultimosDiezMin)) en los últimos 10 minutos; a la derecha, el minuto actual.")
-                .font(Tipo.secundario)
+                .font(Tipo.cuerpo)
                 .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
             grafica
@@ -354,7 +373,7 @@ private struct GraficaEnVivoPuerta: View {
 
 @MainActor
 private struct PuertasEnVivoPuerta: View {
-    let datos: PuertaEnVivo
+    let filas: [FilaDePuertaEnVivo]
     @Environment(\.piel) var piel
 
     var body: some View {
@@ -363,42 +382,42 @@ private struct PuertasEnVivoPuerta: View {
                 .font(Tipografia.texto(17, .bold))
                 .foregroundStyle(piel.tinta)
             // Sin desglose la pantalla ni muestra esta tarjeta (PU3-13): un texto de relleno no ayuda a decidir.
-            ForEach(datos.porPuerta) { (puerta: PuertaPorPuerta) in
-                FilaPuertaPuerta(puerta: puerta)
+            ForEach(filas) { (fila: FilaDePuertaEnVivo) in
+                FilaPuertaPuerta(fila: fila)
             }
         }
         .tarjeta(piel)
     }
 }
 
+/// Una puerta: su nombre y UN renglón con TODO rotulado, «Entraron 5 · Salieron 1 · Dentro 4» (PU6-10: antes un «4» verde a la
+/// derecha sin rótulo). La suma de «Dentro» de todas las filas es «Adentro ahora».
 @MainActor
 private struct FilaPuertaPuerta: View {
-    let puerta: PuertaPorPuerta
+    let fila: FilaDePuertaEnVivo
     @Environment(\.piel) var piel
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "door.left.hand.open")
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: fila.esteAparato ? "iphone" : "door.left.hand.open")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(piel.tintaSuave)
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(puerta.nombre)
+                Text(fila.nombre)
                     .font(Tipografia.texto(16, .semibold))
                     .foregroundStyle(piel.tinta)
-                    .lineLimit(1)
-                Text("Salieron \(Formato.entero(puerta.salieron)) · Dentro \(Formato.entero(puerta.dentro))")
-                    .font(Tipo.secundario)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(EnVivoPuerta.renglonDePuerta(fila))
+                    .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(Formato.entero(puerta.entraron))
-                .font(Tipografia.cifra(26))
-                .foregroundStyle(ColoresPuerta.escanear)
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(puerta.nombre): entraron \(puerta.entraron), salieron \(puerta.salieron), dentro \(puerta.dentro)")
+        .accessibilityLabel("\(fila.nombre): \(EnVivoPuerta.renglonDePuerta(fila))")
     }
 }

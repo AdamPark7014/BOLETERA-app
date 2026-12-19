@@ -17,6 +17,9 @@ enum ColoresPuerta {
     static let fondoPase = Color(hex: 0x0B5A29)
     static let fondoRechazo = Color(hex: 0x9B1111)
     static let fondoAviso = Color(hex: 0x8A3D06)
+    /// PU6-03: el pase que se dejó pasar SIN poder confirmarlo («PASA SIN CONFIRMAR»): verde oliva, ni el verde pleno de PASE ni
+    /// el café de «REPITE EL ESCANEO». Blanco sobre 0x3F5B12: 7.7:1.
+    static let fondoSinConfirmar = Color(hex: SinSenalPuerta.fondoSinConfirmar)
     /// PU4-02: el modo Salida era café (0x8A3D06), el mismo fondo del veredicto de aviso y de «Sin señal»: en la puerta, con
     /// prisa, un veredicto café se confundía con el color del modo. Salida es azul y el café queda solo para avisos.
     /// Blanco sobre 0x1D4F8C: contraste de 8.6:1.
@@ -113,7 +116,7 @@ struct BarraFuncionPuerta: View {
                         // Hasta tres renglones: la fecha y la sede se leen completas, sin «Aren…» (PU-21). En la columna
                         // angosta del iPad el detalle ocupa tres y con dos salía «Arena Ci…».
                         TextoPorDatosPuerta(texto: PuertaFormatos.unificarHoras(detalle), lineasPorDato: 2)
-                            .font(Tipo.secundario)
+                            .font(Tipo.cuerpo)
                             .foregroundStyle(sobreCamara ? piel.tinta.opacity(0.85) : piel.tintaSuave)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -240,12 +243,15 @@ struct BandaModoPuerta: View {
 @MainActor
 struct BandaSinRedPuertaView: View {
     let modelo: PuertaModelo
+    /// El aviso callado de las claves («La lista para trabajar sin señal se descarga el día del evento.») se dice UNA vez, en
+    /// Escanear; En vivo, Buscar y Perfil no lo repiten (PU6-07).
+    var conAvisoDeClaves = false
     @Environment(\.piel) var piel
 
     var body: some View {
         if let banda = modelo.banda {
             fila(banda)
-        } else if let aviso = modelo.avisoClaves {
+        } else if conAvisoDeClaves, let aviso = modelo.avisoClaves {
             filaDeClaves(aviso)
         }
     }
@@ -258,9 +264,10 @@ struct BandaSinRedPuertaView: View {
                 .foregroundStyle(piel.tintaSuave)
                 .accessibilityHidden(true)
             Text(aviso)
-                .font(Tipo.secundario)
+                .font(Tipo.cuerpo)
                 .foregroundStyle(piel.tintaSuave)
-                .lineLimit(2)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, Esp.m)
@@ -351,7 +358,7 @@ struct ChipSenalPuertaView: View {
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 10, height: 10).accessibilityHidden(true)
             Text(PuertaFormatos.delAparato(chip.texto, aparato: TextosSalida.aparatoActual()))
-                .font(Tipo.secundarioSemi)
+                .font(Tipo.cuerpoSemi)
                 .foregroundStyle(Color.white)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
@@ -386,7 +393,8 @@ struct CabeceraPuerta: View {
                 }
             }
         }
-        .padding(.top, altoClase == .compact ? Esp.l : 0)
+        // PU3-12 / PU4-11 / PU3-15: el título nunca queda a menos de 16 pt del borde, ni en iPad ni con el teléfono acostado.
+        .padding(.top, altoClase == .compact ? Esp.l : Esp.s)
         .padding(.bottom, Esp.s + 4)
         .columnaPuerta()
     }
@@ -410,7 +418,7 @@ struct ListaFuncionesPuertaView: View {
                     .foregroundStyle(piel.acento)
                     .accessibilityAddTraits(.isHeader)
                 Text("Elígela una vez; la app la recuerda.")
-                    .font(Tipo.secundario)
+                    .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
             }
             estado
@@ -422,21 +430,22 @@ struct ListaFuncionesPuertaView: View {
     @ViewBuilder private var estado: some View {
         switch modelo.funciones {
         case .inicial, .cargando:
-            EstadoCargandoView(texto: "Cargando funciones…")
+            EstadoCargandoPuertaView(texto: "Cargando funciones…")
         case .fallo(let mensaje, let sinSenal):
-            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
+            EstadoErrorPuertaView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
                 Task { await modelo.cargarFunciones() }
             })
         case .listo(let lista):
             if lista.isEmpty {
-                EstadoVacioView(
-                    icono: "calendar.badge.exclamationmark",
-                    titulo: "No hay funciones para escanear",
-                    detalle: "Cuando tu organización tenga una función a la venta, aparece aquí.",
-                    color: ColoresPuerta.buscar,
-                    accionTitulo: "Actualizar",
-                    accion: { Task { await modelo.cargarFunciones() } }
-                )
+                VStack(spacing: Esp.m) {
+                    EstadoVacioPuertaView(
+                        icono: "calendar.badge.exclamationmark",
+                        titulo: "No hay funciones para escanear",
+                        detalle: "Cuando tu organización tenga una función a la venta, aparece aquí."
+                    )
+                    BotonBT(titulo: "Actualizar", estilo: .secundario) { Task { await modelo.cargarFunciones() } }
+                        .frame(maxWidth: 280)
+                }
             } else {
                 filas(MomentoFuncionPuerta.ordenar(lista))
             }
@@ -446,7 +455,7 @@ struct ListaFuncionesPuertaView: View {
     private func filas(_ lista: [PuertaFuncion]) -> some View {
         VStack(spacing: Esp.m - 4) {
             if let aviso = modelo.avisoFunciones {
-                BannerAviso(texto: aviso, tipo: .aviso)
+                BannerAviso(texto: aviso, tipo: .aviso, tamano: 16)
             }
             ForEach(lista) { funcion in
                 fila(funcion)
@@ -465,10 +474,9 @@ struct ListaFuncionesPuertaView: View {
             HStack(spacing: Esp.m - 4) {
                 VStack(alignment: .leading, spacing: 4) {
                     if let etiqueta = momento.etiqueta {
-                        Insignia(
+                        ChipEstadoPuerta(
                             texto: etiqueta,
-                            color: momento == .enCurso ? ColoresPuerta.escanear : ColoresPuerta.buscar,
-                            tamano: 12
+                            colorHex: momento == .enCurso ? 0x4ADE80 : 0xF2B54A
                         )
                     }
                     Text(funcion.titulo)
@@ -478,7 +486,7 @@ struct ListaFuncionesPuertaView: View {
                         .lineLimit(2)
                     if !funcion.detalle.isEmpty {
                         TextoPorDatosPuerta(texto: PuertaFormatos.unificarHoras(funcion.detalle), lineasPorDato: 2)
-                            .font(Tipo.secundario)
+                            .font(Tipo.cuerpo)
                             .foregroundStyle(piel.tintaSuave)
                             .multilineTextAlignment(.leading)
                     }
@@ -499,6 +507,31 @@ struct ListaFuncionesPuertaView: View {
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityLabel("\(etiquetaVoz)\(funcion.titulo). \(funcion.detalle)")
+    }
+}
+
+// MARK: Chip de estado
+
+/// Una etiqueta de estado de 16 pt («En curso», «Sin usar») con el texto aclarado hasta llegar a 7:1 contra SU fondo (el color al
+/// 16 % sobre la tarjeta) y siempre con palabra, no solo color (PU6-06).
+@MainActor
+struct ChipEstadoPuerta: View {
+    let texto: String
+    /// El color de la marca en 0xRRGGBB.
+    let colorHex: UInt32
+    @Environment(\.piel) private var piel
+
+    var body: some View {
+        let superficie: UInt32 = piel.hex.superficie
+        let tinta: UInt32 = QuioscoPuerta.textoDeChip(color: colorHex, superficie: superficie)
+        Text(texto)
+            .font(Tipo.cuerpoNegrita)
+            .foregroundStyle(Color(hex: tinta))
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+            .background(Color(hex: QuioscoPuerta.fondoDeChip(color: colorHex, superficie: superficie)), in: Capsule())
+            .accessibilityLabel(texto)
     }
 }
 
@@ -529,7 +562,7 @@ struct ListaHistorialPuertaView: View {
                 escaneosDelEquipo: modelo.resumen.escaneos, filasEnLista: modelo.historial.registros.count
             ) {
                 Text(nota)
-                    .font(Tipo.secundario)
+                    .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, Esp.s)
@@ -613,22 +646,34 @@ private struct FilaHistorialPuertaView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let apoyo = renglon.apoyo {
                     ApoyoDeHistorialView(apoyo: apoyo)
-                        .font(Tipo.secundario)
+                        .font(Tipo.cuerpo)
                         .foregroundStyle(piel.tintaSuave)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(hora)
-                .font(Tipo.secundarioSemi)
-                .foregroundStyle(piel.tinta)
-                .lineLimit(2)
-                .multilineTextAlignment(.trailing)
+            // PU4-03 / PU3-08: cada fila dice «Entrada» o «Salida» (no solo el color) y la hora.
+            VStack(alignment: .trailing, spacing: 2) {
+                if let modo = registro.etiquetaDeModo {
+                    Text(modo)
+                        .font(Tipo.cuerpoNegrita)
+                        .foregroundStyle(piel.tinta)
+                        .lineLimit(1)
+                }
+                Text(hora)
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.trailing)
+            }
         }
         .frame(minHeight: Alto.fila)
-        .padding(.vertical, 2)
+        // Separación pareja: el mismo aire arriba y abajo de cada fila y una línea entre filas.
+        .padding(.vertical, Esp.s + 2)
+        .overlay(alignment: .bottom) { Rectangle().fill(piel.borde).frame(height: 1) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "\(hora). \(renglon.titulo). \(renglon.principal)" + (renglon.apoyo.map { ". " + $0 } ?? "")
+            "\(registro.etiquetaDeModo.map { $0 + ". " } ?? "")\(hora). \(renglon.titulo). \(renglon.principal)"
+                + (renglon.apoyo.map { ". " + $0 } ?? "")
         )
     }
 }

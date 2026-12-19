@@ -8,14 +8,15 @@ import SwiftUI
 /// lleva el modo con que se escaneó («ENTRADA» / «SALIDA», PU-01). No depende solo del color: lleva ícono y palabra, y el
 /// ícono sale también con la hoja baja del teléfono acostado (PU-19).
 ///
-/// Un PASE sin señal NUNCA se ve verde completo si el código no se pudo comprobar: sale ámbar con «SIN SEÑAL» como palabra
-/// grande y «PASE SIN CONFIRMAR» debajo (PU3-06), con la hora de la lista del teléfono y la pista de pedir identificación.
-/// Verde con «SIN SEÑAL» debajo de «PASE» solo si el código se comprobó.
+/// Dos órdenes que NO se parecen (PU6-03): «REPITE EL ESCANEO» (aviso sin señal: café, wifi tachado; el pase NO se registró)
+/// y «PASA SIN CONFIRMAR» (el pase sí se dejó pasar sin poder comprobar el código: verde oliva, candado y borde de rayas).
+/// «SIN SEÑAL» es solo un chip debajo. Un pase con el código comprobado y sin señal sigue verde.
 ///
 /// Tamaños (`ReglasVeredicto.medidas`): la palabra se mide con el ancho y el alto reales de la hoja y no crece con la
-/// letra del teléfono (ya es enorme); el resto crece con la letra del sistema hasta 1.3 veces. Con letra grande la hoja
-/// sube a 0.86 del alto y se desplaza: con letra enorme nada queda fuera. Deja libre el resto de arriba para que la
-/// cámara siga viéndose y un código DISTINTO pueda leerse sin esperar.
+/// letra del teléfono (ya es enorme); el resto crece con la letra del sistema hasta 1.3 veces. En tableta, con el teléfono
+/// acostado o con letra grande la hoja cubre TODA la pantalla (`HojaVeredicto`, PU6-08/PU4-11) y se desplaza si hace falta;
+/// «Toca para cerrar» va fijo debajo del desplazamiento. De pie y con letra normal deja libre el resto de arriba para que
+/// la cámara siga viéndose y un código DISTINTO pueda leerse sin esperar.
 @MainActor
 struct VeredictoPuertaView: View {
     let veredicto: VeredictoPuerta
@@ -37,12 +38,21 @@ struct VeredictoPuertaView: View {
         )
     }
 
+    /// El fondo. Un PASE que no se pudo comprobar (ámbar) NO usa el café del aviso «REPITE EL ESCANEO» ni el verde pleno de
+    /// «PASE»: es un verde oliva con candado y borde de rayas (PU6-03), para que las dos órdenes opuestas no se confundan.
     private var color: Color {
         switch veredicto.tono {
         case .verde: return ColoresPuerta.fondoPase
-        case .ambar: return ColoresPuerta.fondoAviso
+        case .ambar:
+            if veredicto.presentacionDePase != nil { return ColoresPuerta.fondoSinConfirmar }
+            return ColoresPuerta.fondoAviso
         case .rojo: return ColoresPuerta.fondoRechazo
         }
+    }
+
+    /// ¿Es el pase que se dejó pasar sin poder confirmarlo? Lleva borde de rayas.
+    private var esSinConfirmar: Bool {
+        veredicto.tono == .ambar && veredicto.presentacionDePase != nil
     }
 
     var body: some View {
@@ -59,21 +69,32 @@ struct VeredictoPuertaView: View {
                 ? ReglasVeredicto.anchoHojaApaisada(
                     total: geo.size.width - margenDerecho, columnaLateral: MedidasPuerta.columnaLateral)
                 : geo.size.width
-            let fraccion = ReglasVeredicto.fraccionDeAlto(
-                apaisado: apaisado, escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra), tableta: tableta,
-                conAviso: traeCajaDeTexto
+            let escala = Adaptable.escalaDeLetra(tamanoDeLetra)
+            // PU6-08 / PU4-11: en tableta, con el teléfono acostado o con letra grande la hoja cubre TODA la pantalla: una hoja
+            // parcial dejaba asomar cortados el chip «Función de hoy», los contadores y «Perfil».
+            let completa = HojaVeredicto.cubreTodo(apaisado: apaisado, escalaDeLetra: escala, tableta: tableta)
+            let margenArriba: CGFloat = completa ? margenDeVentana(\.top) : 0
+            let margenAbajo: CGFloat = margenDeVentana(\.bottom)
+            let fraccion = HojaVeredicto.fraccion(
+                apaisado: apaisado, escalaDeLetra: escala, tableta: tableta, conAviso: traeCajaDeTexto
             )
             let altoHoja = geo.size.height * fraccion
+            let altoUtil = HojaVeredicto.altoUtil(
+                altoHoja: altoHoja, margenArriba: margenArriba, margenAbajo: margenAbajo
+            )
             // En tableta la palabra se mide con el titular completo: «SIN SEÑAL» y «YA ENTRÓ» van en UNA línea (PU-15).
             let palabra = tableta
                 ? PalabraDeVeredicto.titular(veredicto: veredicto)
                 : PalabraDeVeredicto.masLarga(veredicto: veredicto)
-            let medidas = ReglasVeredicto.medidas(ancho: anchoHoja - margenIzquierdo, alto: altoHoja, palabra: palabra)
+            let medidas = ReglasVeredicto.medidas(ancho: anchoHoja - margenIzquierdo, alto: altoUtil, palabra: palabra)
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 HStack(spacing: 0) {
-                    tarjeta(medidas: medidas, altoHoja: altoHoja, margenIzquierdo: margenIzquierdo)
-                        .frame(width: sobreElVisor ? anchoHoja : nil, height: altoHoja)
+                    tarjeta(
+                        medidas: medidas, altoHoja: altoHoja, altoUtil: altoUtil, margenIzquierdo: margenIzquierdo,
+                        margenArriba: margenArriba, margenAbajo: margenAbajo, completa: completa
+                    )
+                    .frame(width: sobreElVisor ? anchoHoja : nil, height: altoHoja)
                     if sobreElVisor { Spacer(minLength: 0) }
                 }
             }
@@ -102,42 +123,69 @@ struct VeredictoPuertaView: View {
         return ventana?.safeAreaInsets[keyPath: lado] ?? 0
     }
 
-    private func tarjeta(medidas: MedidasVeredicto, altoHoja: CGFloat, margenIzquierdo: CGFloat) -> some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
+    private func tarjeta(
+        medidas: MedidasVeredicto,
+        altoHoja: CGFloat,
+        altoUtil: CGFloat,
+        margenIzquierdo: CGFloat,
+        margenArriba: CGFloat,
+        margenAbajo: CGFloat,
+        completa: Bool
+    ) -> some View {
+        // «Toca para cerrar» va FIJO debajo del desplazamiento (PU6-04): con letra enorme el contenido se desplaza y la pista
+        // nunca queda fuera de la pantalla. Lo que queda para el contenido es el alto útil menos esa franja.
+        let altoDePista: CGFloat = medidas.compacta ? 44 : 60
+        let altoDelContenido: CGFloat = max(altoUtil - altoDePista, 120)
+        return VStack(spacing: 0) {
+            ScrollView {
                 VStack(spacing: 0) {
-                    if let modo = veredicto.modoMostrado {
-                        ModoEnVeredicto(modo: modo, compacta: medidas.compacta)
+                    Spacer(minLength: 0)
+                    VStack(spacing: 0) {
+                        if let modo = veredicto.modoMostrado {
+                            ModoEnVeredicto(modo: modo, compacta: medidas.compacta)
+                        }
+                        contenido(medidas: medidas, conIcono: HojaVeredicto.iconoArriba(altoUtil: altoUtil))
                     }
-                    contenido(medidas: medidas, conIcono: altoHoja >= 380)
-                    Spacer().frame(height: medidas.compacta ? 8 : 14)
-                    // Se cierra con un toque en cualquier parte; el pase además se cierra solo y lo dice.
-                    // PU3-05: blanco pleno (el 92 % daba 6.7:1 sobre el café del aviso); ahora 7.6:1 o más sobre los tres fondos.
-                    Text(CierreDeVeredicto.pista(cierraSolo: segundosParaCerrar != nil))
-                        .font(Tipografia.texto(.subtitulo, .semibold))
-                        .foregroundStyle(Color.white)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: medidas.anchoTexto)
+                    Spacer(minLength: 0)
                 }
-                .frame(maxWidth: medidas.anchoTexto)
-                Spacer(minLength: 0)
+                .padding(.leading, 24 + margenIzquierdo)
+                .padding(.trailing, 24)
+                .padding(.top, margenArriba + (medidas.compacta ? 12 : 20))
+                .padding(.bottom, medidas.compacta ? 6 : 10)
+                .frame(maxWidth: .infinity, minHeight: altoDelContenido + margenArriba)
             }
-            .padding(.leading, 24 + margenIzquierdo)
-            .padding(.trailing, 24)
-            .padding(.vertical, medidas.compacta ? 12 : 20)
-            .frame(maxWidth: .infinity, minHeight: altoHoja)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            // Se cierra con un toque en cualquier parte; el pase además se cierra solo y lo dice.
+            // PU3-05: blanco pleno (el 92 % daba 6.7:1 sobre el café del aviso); ahora 7.6:1 o más sobre los fondos.
+            Text(CierreDeVeredicto.pista(cierraSolo: segundosParaCerrar != nil))
+                .font(Tipografia.texto(.subtitulo, .semibold))
+                .foregroundStyle(Color.white)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: altoDePista - 16)
+                .padding(.top, 6)
+                .padding(.bottom, 10 + margenAbajo)
+                .accessibilityIdentifier("puerta.veredicto.pista")
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollIndicators(.hidden)
         .background {
             UnevenRoundedRectangle(
-                topLeadingRadius: 32, bottomLeadingRadius: 0,
-                bottomTrailingRadius: 0, topTrailingRadius: 32,
+                topLeadingRadius: completa ? 0 : 32, bottomLeadingRadius: 0,
+                bottomTrailingRadius: 0, topTrailingRadius: completa ? 0 : 32,
                 style: .continuous
             )
             .fill(color)
             .ignoresSafeArea(edges: .bottom)
+        }
+        .overlay {
+            // El pase sin confirmar lleva un borde de rayas blancas: además del color, la forma lo distingue (PU6-03).
+            if esSinConfirmar {
+                Rectangle()
+                    .strokeBorder(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 5, dash: [16, 10]))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture { alCerrar() }
@@ -345,6 +393,32 @@ private struct CajaDeVeredicto<Contenido: View>: View {
     }
 }
 
+/// «SIN SEÑAL» como dato chico del veredicto (cápsula con borde blanco), nunca como la palabra gigante.
+@MainActor
+private struct ChipDeVeredicto: View {
+    let texto: String
+    var icono: String? = nil
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let icono {
+                Image(systemName: icono)
+                    .font(.system(size: 18, weight: .bold))
+                    .accessibilityHidden(true)
+            }
+            Text(texto)
+                .font(letra(18, .bold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .background(Color.black.opacity(0.32), in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.6), lineWidth: 1.5))
+        .accessibilityIdentifier("puerta.veredicto.chip")
+    }
+}
+
 // MARK: Pase
 
 @MainActor
@@ -362,21 +436,18 @@ private struct ContenidoPasePuerta: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // PU3-06: sin poder comprobar el código, la palabra grande es «SIN SEÑAL» y «PASE SIN CONFIRMAR» va debajo; antes
-            // «PASE» gigante se leía primero y «SIN SEÑAL» a la mitad de tamaño peleaba con ella.
+            // PU6-03: sin poder comprobar el código el titular es «PASA SIN CONFIRMAR» (con candado) y «SIN SEÑAL» va debajo como
+            // chip; «REPITE EL ESCANEO» es otro veredicto, con otro color y otro ícono.
             let cabecera: CabeceraDePase = presentacion.cabecera
             CabezaDeVeredicto(
-                icono: presentacion.tono == .ambar ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
+                icono: presentacion.tono == .ambar ? SinSenalPuerta.iconoSinConfirmar : "checkmark.circle.fill",
                 palabra: cabecera.palabra,
                 puntos: m.palabra,
                 conIcono: conIcono
             )
             if let sub = cabecera.segunda {
-                Text(sub)
-                    .font(letra(m.titular * 0.9, .bold))
-                    .foregroundStyle(Color.white)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 2)
+                ChipDeVeredicto(texto: sub, icono: nil)
+                    .padding(.top, 6)
             }
             // Lo que hay que revisar va justo debajo de la palabra: es lo que cambia lo que hace la persona de la puerta.
             if let nota = boleto.nota, !nota.isEmpty {
@@ -492,19 +563,27 @@ private struct ContenidoAvisoPuerta: View {
     let conIcono: Bool
 
     private var icono: String {
-        aviso.tipo == .sinSenal ? "wifi.slash" : "exclamationmark.triangle.fill"
+        aviso.tipo == .sinSenal ? SinSenalPuerta.iconoRepite : "exclamationmark.triangle.fill"
     }
 
     var body: some View {
+        // PU6-03: sin señal el titular es la ORDEN («REPITE EL ESCANEO») y «SIN SEÑAL» un chip chico; los demás avisos conservan
+        // su titular y llevan la orden en una caja.
+        let cabecera: CabeceraDeAviso = SinSenalPuerta.cabecera(de: aviso)
         VStack(spacing: 0) {
-            CabezaDeVeredicto(icono: icono, palabra: aviso.titulo, puntos: m.palabra, conIcono: conIcono)
-            CajaDeVeredicto(opacidad: 0.32, radio: 16) {
-                Text(ReglasPuerta.accionDeAviso(aviso.tipo))
-                    .font(letra(m.titular, .bold))
-                    .foregroundStyle(Color.white)
-                    .multilineTextAlignment(.center)
+            CabezaDeVeredicto(icono: icono, palabra: cabecera.palabra, puntos: m.palabra, conIcono: conIcono)
+            if let chip = cabecera.chip {
+                ChipDeVeredicto(texto: chip, icono: nil).padding(.top, 6)
             }
-            .padding(.top, 12)
+            if let accion = cabecera.accion {
+                CajaDeVeredicto(opacidad: 0.32, radio: 16) {
+                    Text(accion)
+                        .font(letra(m.titular, .bold))
+                        .foregroundStyle(Color.white)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.top, 12)
+            }
             Text(PuertaFormatos.unificarHoras(aviso.detalle))
                 .font(letra(m.detalle * 0.95, .semibold))
                 .foregroundStyle(Color.white)

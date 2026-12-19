@@ -17,7 +17,16 @@ import SwiftUI
 struct PuertaBuscarView: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
+    @Environment(\.verticalSizeClass) var altoClase
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
     @State var tecladoAbierto = false
+
+    /// Con el teléfono acostado o con letra grande no cabe cabecera + campo + resultados en una pantalla: todo vive en UN solo
+    /// desplazamiento que arranca arriba, con aire arriba (PU3-12 / PU3-15: antes la columna se desbordaba hacia arriba y el
+    /// título quedaba a ~9 pt del borde).
+    private var usaScrollUnico: Bool {
+        modelo.eventoId != nil && (altoClase == .compact || Adaptable.esLetraGrande(tamanoDeLetra))
+    }
 
     private var idBusqueda: String {
         "\(modelo.eventoId ?? "-")|\(modelo.consulta)"
@@ -34,20 +43,27 @@ struct PuertaBuscarView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                if tecladoAbierto && modelo.eventoId != nil {
-                    // Con el teclado abierto solo queda el modo (en una línea), el campo y los resultados.
-                    BandaModoPuerta(modo: modelo.modo, compacta: true)
-                        .padding(.horizontal, Esp.margen)
-                        .padding(.vertical, Esp.s)
+            Group {
+                if usaScrollUnico {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            cabeceraDeBuscar
+                            CampoBusquedaPuerta(modelo: modelo)
+                            resultados(conScroll: false)
+                        }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollDismissesKeyboard(.interactively)
                 } else {
-                    CabeceraPuerta(titulo: "Buscar", modelo: modelo, conModo: true)
-                }
-                if modelo.eventoId == nil {
-                    ScrollView { ListaFuncionesPuertaView(modelo: modelo, conTitulo: false) }
-                } else {
-                    CampoBusquedaPuerta(modelo: modelo)
-                    resultados
+                    VStack(spacing: 0) {
+                        cabeceraDeBuscar
+                        if modelo.eventoId == nil {
+                            ScrollView { ListaFuncionesPuertaView(modelo: modelo, conTitulo: false) }
+                        } else {
+                            CampoBusquedaPuerta(modelo: modelo)
+                            resultados(conScroll: true)
+                        }
+                    }
                 }
             }
             .columnaPuerta()
@@ -62,21 +78,36 @@ struct PuertaBuscarView: View {
         }
     }
 
+    // MARK: Cabecera
+
+    /// La cabecera con su aire arriba. Con el teclado abierto solo queda el modo (en una línea).
+    @ViewBuilder private var cabeceraDeBuscar: some View {
+        if tecladoAbierto && modelo.eventoId != nil {
+            BandaModoPuerta(modo: modelo.modo, compacta: true)
+                .padding(.horizontal, Esp.margen)
+                .padding(.top, altoClase == .compact ? Esp.m : Esp.s)
+                .padding(.bottom, Esp.s)
+        } else {
+            CabeceraPuerta(titulo: "Buscar", modelo: modelo, conModo: true)
+        }
+    }
+
     // MARK: Resultados
 
-    @ViewBuilder private var resultados: some View {
+    /// `conScroll`: con el desplazamiento único (teléfono acostado o letra grande) la lista no lleva el suyo.
+    @ViewBuilder private func resultados(conScroll: Bool) -> some View {
         if let estado = modelo.busqueda {
             switch estado {
             case .inicial, .cargando:
-                EstadoCargandoView(texto: "Buscando…")
+                EstadoCargandoPuertaView(texto: "Buscando…")
                 Spacer(minLength: 0)
             case .fallo(let mensaje, let sinSenal):
-                EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
+                EstadoErrorPuertaView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
                     Task { await modelo.buscar() }
                 })
                 Spacer(minLength: 0)
             case .listo(let lista):
-                listaDeBoletos(lista)
+                listaDeBoletos(lista, conScroll: conScroll)
             }
         } else {
             ayudaInicial
@@ -86,47 +117,51 @@ struct PuertaBuscarView: View {
 
     private var ayudaInicial: some View {
         let faltan = modelo.consultaLimpia.count == 1
-        return EstadoVacioView(
+        return EstadoVacioPuertaView(
             icono: "magnifyingglass",
             titulo: faltan ? "Escribe una letra más" : "Busca un boleto",
-            detalle: "Escribe al menos 2 letras del nombre, el correo o el código del boleto.",
-            color: ColoresPuerta.buscar
+            detalle: "Escribe al menos 2 letras del nombre, el correo o el código del boleto."
         )
         .accessibilityIdentifier("puerta.buscar.ayuda")
     }
 
-    @ViewBuilder private func listaDeBoletos(_ lista: [PuertaBoletoBuscado]) -> some View {
+    @ViewBuilder private func listaDeBoletos(_ lista: [PuertaBoletoBuscado], conScroll: Bool) -> some View {
         if lista.isEmpty {
-            EstadoVacioView(
+            EstadoVacioPuertaView(
                 icono: "person.crop.circle.badge.questionmark",
                 titulo: "No encontramos boletos",
-                detalle: "Revisa cómo escribiste el nombre o prueba con el correo o el código.",
-                color: ColoresPuerta.buscar
+                detalle: "Revisa cómo escribiste el nombre o prueba con el correo o el código."
             )
             .accessibilityIdentifier("puerta.buscar.sinResultados")
             Spacer(minLength: 0)
-        } else {
+        } else if conScroll {
             ScrollView {
-                LazyVStack(spacing: 10) {
-                    if modelo.buscando {
-                        ProgressView().tint(piel.acento).padding(.vertical, 4)
-                    }
-                    ForEach(lista) { (boleto: PuertaBoletoBuscado) in
-                        FilaBoletoPuerta(boleto: boleto, alTocar: { modelo.pedirAdmision(boleto) })
-                    }
-                    if lista.count >= 20 {
-                        Text("Se muestran 20 resultados. Escribe más del nombre para afinar.")
-                            .font(Tipografia.texto(16))
-                            .foregroundStyle(piel.tintaSuave)
-                            .multilineTextAlignment(.center)
-                            .padding(.top, 6)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+                filasDeBoletos(lista)
             }
             .scrollDismissesKeyboard(.interactively)
+        } else {
+            filasDeBoletos(lista)
         }
+    }
+
+    private func filasDeBoletos(_ lista: [PuertaBoletoBuscado]) -> some View {
+        LazyVStack(spacing: 10) {
+            if modelo.buscando {
+                ProgressView().tint(piel.acento).padding(.vertical, 4)
+            }
+            ForEach(lista) { (boleto: PuertaBoletoBuscado) in
+                FilaBoletoPuerta(boleto: boleto, alTocar: { modelo.pedirAdmision(boleto) })
+            }
+            if lista.count >= 20 {
+                Text("Se muestran 20 resultados. Escribe más del nombre para afinar.")
+                    .font(Tipografia.texto(16))
+                    .foregroundStyle(piel.tintaSuave)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 6)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 24)
     }
 
     // MARK: Espera antes de buscar
@@ -148,12 +183,16 @@ struct PuertaBuscarView: View {
 struct CampoBusquedaPuerta: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
-    @Environment(\.dynamicTypeSize) var tamanoDeLetra
     @FocusState var enfocado: Bool
 
-    /// Con letra grande el texto de ayuda se acorta para que no se pegue al borde derecho (PU-25).
-    private var marcador: String {
-        Adaptable.esLetraGrande(tamanoDeLetra) ? "Nombre o código" : "Nombre, correo o código"
+    /// El MISMO texto de ayuda en toda letra (PU6-05: antes el de letra grande decía «Nombre o código», sin «correo»). Lo que
+    /// evita que se corte con letra enorme es el tope de letra del campo (abajo), no acortar el texto.
+    private var marcador: String { QuioscoPuerta.marcadorDeBusqueda }
+
+    /// El marcador va con el color de la piel aclarado hasta 7:1 contra la superficie del campo (PU6-05: el gris por omisión
+    /// daba 2.47:1).
+    private var colorDelMarcador: Color {
+        Color(hex: QuioscoPuerta.marcadorLegible(sobre: piel.hex.superficie))
     }
 
     private var texto: Binding<String> {
@@ -169,9 +208,10 @@ struct CampoBusquedaPuerta: View {
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(ColoresPuerta.buscar)
                 .accessibilityHidden(true)
-            TextField(marcador, text: texto)
+            TextField("", text: texto, prompt: Text(marcador).foregroundStyle(colorDelMarcador))
                 .focused($enfocado)
                 .lineLimit(1)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityIdentifier("puerta.buscar.campo")
                 .font(Tipografia.texto(18))
                 .foregroundStyle(piel.tinta)
@@ -187,7 +227,8 @@ struct CampoBusquedaPuerta: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 22))
                         .foregroundStyle(piel.tintaSuave)
-                        .frame(width: 44, height: 44)
+                        .frame(width: Alto.toque, height: Alto.toque)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Borrar búsqueda")
             }
@@ -278,17 +319,18 @@ struct FilaBoletoPuerta: View {
 struct EstadoBoletoPuerta: View {
     let boleto: PuertaBoletoBuscado
 
-    private var color: Color {
+    /// El color de marca de cada estado en 0xRRGGBB (el chip lo aclara hasta 7:1 contra SU fondo, PU6-06).
+    private var colorHex: UInt32 {
         switch boleto.estado.uppercased() {
-        case "SOLD": return ColoresPuerta.escanear
-        case "USED": return ColoresPuerta.buscar
-        case "RESOLD": return ColoresPuerta.enVivo
-        default: return ColoresPuerta.marcoRechazo
+        case "SOLD": return 0x4ADE80
+        case "USED": return 0xF2B54A
+        case "RESOLD": return 0x7FC4FF
+        default: return 0xFF6B6B
         }
     }
 
     var body: some View {
-        Insignia(texto: boleto.estadoLegible, color: color, tamano: 13)
+        ChipEstadoPuerta(texto: boleto.estadoLegible, colorHex: colorHex)
     }
 }
 
@@ -366,13 +408,26 @@ struct HojaAdmisionPuertaView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
-                .padding(.bottom, Esp.m)
+                // Aire al pie para que el degradado no tape lo último del cuerpo.
+                .padding(.bottom, Esp.l + Esp.s)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
                 .background(medidorDeAlto)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
+            .overlay(alignment: .bottom) {
+                // PU6-11: el cuerpo termina sobre el pie fijo con un degradado: lo que sigue desplazándose se desvanece en vez
+                // de quedar cortado a media línea contra la barra.
+                LinearGradient(
+                    colors: [piel.fondo.opacity(0), piel.fondo],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 28)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             pie
         }
         .onPreferenceChange(AltoDeHojaAdmisionClave.self) { (alto: CGFloat) in
@@ -576,11 +631,11 @@ struct HojaAdmisionPuertaView: View {
             BannerAviso(
                 texto: "Este boleto no tiene nombre registrado, así que no se puede dejar pasar a mano. Escanea su QR.",
                 tipo: .error,
-                tamano: 15
+                tamano: 16
             )
         }
         if let error = modelo.errorAdmision {
-            BannerAviso(texto: error, tipo: .error, tamano: 15)
+            BannerAviso(texto: error, tipo: .error, tamano: 16)
         }
     }
 

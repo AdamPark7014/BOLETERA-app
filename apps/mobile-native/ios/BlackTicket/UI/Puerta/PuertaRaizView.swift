@@ -60,7 +60,9 @@ struct PuertaContenedorView: View {
     }
 
     var body: some View {
-        MarcoConBarra(items: Self.items, seleccion: $seleccion, alto: 60, tamanoTexto: 13, tamanoIcono: 24) {
+        MarcoConBarra(
+            items: Self.items, seleccion: $seleccion, alto: 64, tamanoTexto: QuioscoPuerta.letraMinima, tamanoIcono: 24
+        ) {
             destinoActual
         }
         .overlay { DestelloPuertaView(veredicto: modelo.veredicto) }
@@ -121,11 +123,13 @@ struct PuertaContenedorView: View {
 
     // MARK: Perfil de puerta
 
-    /// Lo que se pierde al salir de la cuenta de la puerta: los escaneos sin enviar y la lista sin señal del aparato
-    /// (PU-20). `nil` si no hay nada que perder.
+    /// Lo que se pierde al salir de la cuenta de la puerta (PU-20): los escaneos sin enviar, los pases que el servidor aún no
+    /// cuenta y la lista sin señal del aparato. HONESTO (PU6-01): «Todo lo escaneado ya se envió» solo sin nada pendiente; es la
+    /// misma cuenta del Perfil y de En vivo (`EnvioPuerta`). `nil` si no hay nada que decir.
     private var avisoDeCierre: String? {
-        ReglasPuerta.avisoDeCierreConCola(
-            pendientes: modelo.pendientes, hayLista: modelo.lista.tieneLista, aparato: TextosSalida.aparatoActual()
+        EnvioPuerta.avisoDeCierre(
+            enCola: modelo.pendientes, sinConfirmar: modelo.sinConfirmar.total,
+            hayLista: modelo.lista.tieneLista, aparato: TextosSalida.aparatoActual()
         )
     }
 

@@ -329,11 +329,11 @@ final class PuertaRonda5Tests: XCTestCase {
         let pasado = marcaR5(2026, 12, 14, 21, 0)
         XCTAssertEqual(
             FranjaDeClaves.texto(motivo: "NOT_EVENT_DAY", inicioMs: pasado, ahoraMs: ahora, zona: zonaR5),
-            "Aún no está lista la lista sin señal: se descarga el día del evento."
+            "La lista para trabajar sin señal se descarga el día del evento."
         )
         XCTAssertEqual(
             FranjaDeClaves.texto(motivo: "not_event_day", inicioMs: nil, ahoraMs: ahora, zona: zonaR5),
-            "Aún no está lista la lista sin señal: se descarga el día del evento."
+            "La lista para trabajar sin señal se descarga el día del evento."
         )
     }
 

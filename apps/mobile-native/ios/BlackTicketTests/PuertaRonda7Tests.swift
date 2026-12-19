@@ -22,17 +22,19 @@ final class PuertaR7CabeceraDelPaseTests: XCTestCase {
         XCTAssertEqual(p.cabecera, CabeceraDePase(palabra: "PASE", segunda: nil))
     }
 
-    func testSinPoderComprobarElCodigoLaPalabraGrandeEsSinSenal() {
+    /// R8 (PU6-03): el titular grande ya no es «SIN SEÑAL» (era el mismo de «REPITE EL ESCANEO»): dice la acción y que no se
+    /// confirmó; «SIN SEÑAL» queda como dato chico debajo.
+    func testSinPoderComprobarElCodigoElTitularEsPasaSinConfirmar() {
         let p: PresentacionPase = ReglasPuerta.presentacionDePase(accion: .entrada, sinRed: true, firmaVerificada: false)
         XCTAssertEqual(p.tono, .ambar)
-        XCTAssertEqual(p.cabecera.palabra, "SIN SEÑAL")
-        XCTAssertEqual(p.cabecera.segunda, "PASE SIN CONFIRMAR")
+        XCTAssertEqual(p.cabecera.palabra, "PASA SIN CONFIRMAR")
+        XCTAssertEqual(p.cabecera.segunda, "SIN SEÑAL")
     }
 
-    func testLaSalidaSinComprobarTambienLeeSinSenalPrimero() {
+    func testLaSalidaSinComprobarDiceSaleSinConfirmar() {
         let p: PresentacionPase = ReglasPuerta.presentacionDePase(accion: .salida, sinRed: true, firmaVerificada: false)
-        XCTAssertEqual(p.cabecera.palabra, "SIN SEÑAL")
-        XCTAssertEqual(p.cabecera.segunda, "SALIDA SIN CONFIRMAR")
+        XCTAssertEqual(p.cabecera.palabra, "SALE SIN CONFIRMAR")
+        XCTAssertEqual(p.cabecera.segunda, "SIN SEÑAL")
     }
 
     /// Con el código comprobado el pase SÍ es un pase: sigue «PASE» y «SIN SEÑAL» queda como dato debajo.
@@ -54,19 +56,24 @@ final class PuertaR7CabeceraDelPaseTests: XCTestCase {
         let sinComprobar = VeredictoPuerta(
             id: 1, resultado: .pase(.entrada, PuertaR7Ayuda.boleto()), validadoEnTelefono: true, firmaVerificada: false
         )
-        XCTAssertEqual(PalabraDeVeredicto.masLarga(veredicto: sinComprobar), "SEÑAL")
-        XCTAssertEqual(PalabraDeVeredicto.titular(veredicto: sinComprobar), "SIN SEÑAL")
+        XCTAssertEqual(PalabraDeVeredicto.masLarga(veredicto: sinComprobar), "CONFIRMAR")
+        XCTAssertEqual(PalabraDeVeredicto.titular(veredicto: sinComprobar), "PASA SIN CONFIRMAR")
         let conSenal = VeredictoPuerta(id: 2, resultado: .pase(.entrada, PuertaR7Ayuda.boleto()))
         XCTAssertEqual(PalabraDeVeredicto.masLarga(veredicto: conSenal), "PASE")
         XCTAssertEqual(PalabraDeVeredicto.titular(veredicto: conSenal), "PASE")
     }
 
-    func testUnRechazoYUnAvisoConservanSuTitular() {
+    func testUnRechazoConservaSuTitularYElAvisoSinSenalDiceRepiteElEscaneo() {
         let rechazo = VeredictoPuerta(id: 3, resultado: .rechazo(RechazoPuerta(titulo: "YA ENTRÓ", detalle: "x")))
         XCTAssertEqual(PalabraDeVeredicto.titular(veredicto: rechazo), "YA ENTRÓ")
         XCTAssertEqual(PalabraDeVeredicto.masLarga(veredicto: rechazo), "ENTRÓ")
+        // R8 (PU6-03): el aviso de sin señal ya no pinta «SIN SEÑAL» gigante: la orden es el titular.
         let aviso = VeredictoPuerta(id: 4, resultado: .aviso(AvisoPuerta(titulo: "SIN SEÑAL", detalle: "x", tipo: .sinSenal)))
-        XCTAssertEqual(PalabraDeVeredicto.titular(veredicto: aviso), "SIN SEÑAL")
+        XCTAssertEqual(PalabraDeVeredicto.titular(veredicto: aviso), "REPITE EL ESCANEO")
+        XCTAssertEqual(PalabraDeVeredicto.masLarga(veredicto: aviso), "ESCANEO")
+        // Los otros avisos conservan su titular.
+        let vencida = VeredictoPuerta(id: 5, resultado: .aviso(AvisoPuerta(titulo: "SESIÓN VENCIDA", detalle: "x", tipo: .sesionVencida)))
+        XCTAssertEqual(PalabraDeVeredicto.titular(veredicto: vencida), "SESIÓN VENCIDA")
     }
 }
 
