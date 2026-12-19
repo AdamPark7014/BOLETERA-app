@@ -3197,3 +3197,48 @@ button.kpi:focus-visible {
   :is(input, select, textarea) {
   width: 100%;
 }
+
+/* Buscador de arriba con grupos (Pantallas, Eventos, Órdenes), como la paleta de Linear o Stripe. */
+.searchResults ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.searchResults {
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.searchGroup + .searchGroup {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.searchGroupLabel {
+  margin: 0;
+  padding: 8px 12px 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.searchLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchHit .searchSection {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* El anillo de foco lo pinta la caja del buscador; el campo de adentro no dibuja otro. */
+.search:focus-within .searchInput:focus-visible {
+  outline: none;
+  box-shadow: none;
+}

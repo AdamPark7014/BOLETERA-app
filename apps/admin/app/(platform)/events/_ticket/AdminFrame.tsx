@@ -29,6 +29,7 @@ import {
   type IndexItem,
 } from './catalog';
 import { NoAccess } from './NoAccess';
+import { useGlobalSearch, type SearchHit } from './useGlobalSearch';
 import styles from './frame.module.scss';
 
 type FrameValue = {
@@ -101,6 +102,22 @@ export function AdminFrame({ children }: { children: ReactNode }) {
       )
       .slice(0, 8);
   }, [query, sections]);
+
+  const data = useGlobalSearch(query, searchOpen, session.token, role);
+  const hits: SearchHit[] = useMemo(
+    () => [
+      ...matches.map((item) => ({
+        key: `p-${item.id}`,
+        href: item.href,
+        label: item.label,
+        meta: item.section,
+        group: 'Pantallas' as const,
+      })),
+      ...data.events,
+      ...data.orders,
+    ],
+    [matches, data.events, data.orders]
+  );
 
   const dayHref = hasAnyCapability(role, ['access.scan', 'safety.view'])
     ? hasCapability(role, 'safety.view')
@@ -364,7 +381,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
                   type="search"
                   className={styles.searchInput}
                   aria-label="Buscar en esta pantalla y en el menú"
-                  placeholder="Busca un evento o una pantalla"
+                  placeholder="Busca un evento, una orden o una pantalla"
                   value={query}
                   autoComplete="off"
                   onFocus={() => setSearchOpen(true)}
@@ -374,28 +391,44 @@ export function AdminFrame({ children }: { children: ReactNode }) {
                     setSearchOpen(true);
                   }}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' && matches[0]) {
+                    if (event.key === 'Enter' && hits[0]) {
                       event.preventDefault();
-                      router.push(matches[0].href);
+                      router.push(hits[0].href);
                       setQuery('');
                     }
                   }}
                 />
-                {searchOpen && matches.length > 0 ? (
-                  <ul className={styles.searchResults} aria-label="Pantallas que coinciden">
-                    {matches.map((item) => (
-                      <li key={item.id}>
-                        <Link
-                          href={item.href}
-                          className={styles.searchHit}
-                          onClick={() => setQuery('')}
-                        >
-                          <span>{item.label}</span>
-                          <span className={styles.searchSection}>{item.section}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+                {searchOpen && (hits.length > 0 || data.searching) ? (
+                  <div className={styles.searchResults} role="listbox" aria-label="Resultados">
+                    {(['Pantallas', 'Eventos', 'Órdenes'] as const).map((group) => {
+                      const rows = hits.filter((hit) => hit.group === group);
+                      if (rows.length === 0) return null;
+                      return (
+                        <div key={group} className={styles.searchGroup}>
+                          <p className={styles.searchGroupLabel}>{group}</p>
+                          <ul>
+                            {rows.map((hit) => (
+                              <li key={hit.key}>
+                                <Link
+                                  href={hit.href}
+                                  className={styles.searchHit}
+                                  onClick={() => setQuery('')}
+                                >
+                                  <span className={styles.searchLabel}>{hit.label}</span>
+                                  <span className={styles.searchSection}>{hit.meta}</span>
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      );
+                    })}
+                    {data.searching ? (
+                      <p className={styles.searchGroupLabel} role="status">
+                        Buscando órdenes…
+                      </p>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
               <LiveStatus />
