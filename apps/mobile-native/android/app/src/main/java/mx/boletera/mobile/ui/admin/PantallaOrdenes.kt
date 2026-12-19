@@ -387,7 +387,7 @@ internal fun OrdenesPantalla(
                                         frase = vacio.second,
                                         color = AzulOrdenes,
                                         acciones = if (f.hayFiltros) {
-                                            { BotonBT("Quitar filtros", { lista.quitarFiltros() }, anchoCompleto = false) }
+                                            { BotonBT(textoParaQuitarFiltros(f), { lista.quitarFiltros() }, anchoCompleto = false) }
                                         } else null,
                                     )
                                 }
@@ -500,6 +500,10 @@ internal fun OrdenesPantalla(
 }
 
 /** Lo que dice la lista cuando no hay órdenes: nunca culpa a «los filtros» cuando lo que no apareció fue un texto. */
+/** «Borrar búsqueda» cuando lo único aplicado es el texto; «Quitar filtros» si hay algún filtro (ADM-A4-15). */
+internal fun textoParaQuitarFiltros(f: FiltroOrdenes): String =
+    if (f.texto.isNotBlank() && f.copy(texto = "").hayFiltros.not()) "Borrar búsqueda" else "Quitar filtros"
+
 internal fun mensajeDeOrdenesVacias(f: FiltroOrdenes): Pair<String, String> {
     if (!f.hayFiltros) return "Todavía no hay órdenes" to "Cuando alguien compre, su orden aparecerá aquí."
     val texto = f.texto.trim()

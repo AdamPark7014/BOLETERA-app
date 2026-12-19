@@ -372,6 +372,19 @@ internal fun textoDeIngreso(z: ZonaResumen, mostrarIngreso: Boolean): String? = 
     else -> FormatoEquipo.pesos(z.ingreso)
 }
 
+/** Las zonas del ranking de «Zonas»: las que más y las que menos se vendieron, solo entre las que tienen ventas. */
+internal data class RankingDeZonas(val masVendidas: List<ZonaResumen>, val menosVendidas: List<ZonaResumen>)
+
+internal fun rankingDeZonas(zonas: List<ZonaResumen>): RankingDeZonas {
+    val conVentas = zonas.filter { it.capacidad > 0 && it.vendidos > 0 }
+        .sortedWith(compareByDescending<ZonaResumen> { it.porcentaje }.thenByDescending { it.vendidos })
+    // Con una sola zona vendida no hay ranking que decir.
+    if (conVentas.size < 2) return RankingDeZonas(emptyList(), emptyList())
+    val mas = conVentas.take(3)
+    val menos = conVentas.drop(mas.size).takeLast(3).reversed()
+    return RankingDeZonas(mas, menos)
+}
+
 @Composable
 private fun SeccionZonas(r: ResumenEvento, onZona: (ZonaResumen) -> Unit) {
     val piel = LocalPiel.current
@@ -388,17 +401,20 @@ private fun SeccionZonas(r: ResumenEvento, onZona: (ZonaResumen) -> Unit) {
         return
     }
     val conAforo = r.zonas.filter { it.capacidad > 0 }
-    val ordenadas = conAforo.sortedWith(compareByDescending<ZonaResumen> { it.porcentaje }.thenByDescending { it.vendidos })
+    // El ranking solo cuenta zonas con ventas y no repite una zona en las dos listas (ADM-A4-06): con 0 vendidos no dice nada.
+    val ranking = if (conAforo.size > 6) rankingDeZonas(conAforo) else RankingDeZonas(emptyList(), emptyList())
     Column(verticalArrangement = Arrangement.spacedBy(Esp.S), modifier = Modifier.padding(top = Esp.S)) {
-        if (conAforo.size > 6) {
+        if (ranking.masVendidas.isNotEmpty()) {
             Carta {
                 Texto("Las más vendidas", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
-                ordenadas.take(3).forEach { z -> FilaResumenZona(z) { onZona(z) } }
-                Spacer(Modifier.height(Esp.S))
-                Divisor()
-                Spacer(Modifier.height(Esp.S))
-                Texto("Las menos vendidas", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
-                ordenadas.takeLast(3).reversed().forEach { z -> FilaResumenZona(z) { onZona(z) } }
+                ranking.masVendidas.forEach { z -> FilaResumenZona(z) { onZona(z) } }
+                if (ranking.menosVendidas.isNotEmpty()) {
+                    Spacer(Modifier.height(Esp.S))
+                    Divisor()
+                    Spacer(Modifier.height(Esp.S))
+                    Texto("Las menos vendidas", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
+                    ranking.menosVendidas.forEach { z -> FilaResumenZona(z) { onZona(z) } }
+                }
             }
         }
         val grupos = r.zonas.groupBy { it.grupo }
@@ -431,10 +447,11 @@ private fun FilaResumenZona(z: ZonaResumen, onClick: () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = Alto.Toque).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Texto(z.nombre, Modifier.weight(1f).padding(end = Esp.S), maxLineas = 1)
+        // Dos renglones para el nombre: a letra grande «Nivel 300 · 301» y «Nivel 300 · 302» no se confunden (ADM-A4-05).
+        Texto(z.nombre, Modifier.weight(1f).padding(end = Esp.S), maxLineas = 2)
         Texto("${FormatoEquipo.entero(z.vendidos)} de ${FormatoEquipo.entero(z.capacidad)}", tam = 14.sp, color = piel.tintaSuave, tabular = true, maxLineas = 1)
         Spacer(Modifier.width(Esp.S))
-        Texto(FormatoEquipo.pctTexto(z.porcentaje), peso = FontWeight.Bold, tabular = true, maxLineas = 1, modifier = Modifier.widthIn(min = 56.dp), alineacion = androidx.compose.ui.text.style.TextAlign.End)
+        Texto(FormatoEquipo.pctSuave(z.vendidos, z.capacidad), peso = FontWeight.Bold, tabular = true, maxLineas = 1, modifier = Modifier.widthIn(min = 56.dp), alineacion = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 
@@ -454,7 +471,7 @@ private fun FilaGrupo(nombre: String, zonas: List<ZonaResumen>, abierto: Boolean
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Texto(nombre, peso = FontWeight.SemiBold, maxLineas = 1)
+                Texto(nombre, peso = FontWeight.SemiBold, maxLineas = 2)
                 Texto("${zonas.size} zonas · ${FormatoEquipo.entero(vendidos)} de ${FormatoEquipo.entero(capacidad)}", tam = 14.sp, color = piel.tintaSuave, maxLineas = 1, tabular = true)
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -498,7 +515,7 @@ private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = M
             }
             Spacer(Modifier.width(Esp.S))
             Column(horizontalAlignment = Alignment.End) {
-                Texto(FormatoEquipo.pctTexto(z.porcentaje), peso = FontWeight.Bold, tabular = true)
+                Texto(FormatoEquipo.pctSuave(z.vendidos, z.capacidad), peso = FontWeight.Bold, tabular = true)
                 textoDeIngreso(z, conIngreso)?.let { Texto(it, tam = 14.sp, color = piel.tintaSuave, tabular = true, maxLineas = 1) }
             }
         }

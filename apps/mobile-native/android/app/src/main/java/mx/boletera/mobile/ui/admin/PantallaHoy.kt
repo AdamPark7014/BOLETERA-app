@@ -210,7 +210,7 @@ private fun EncabezadoHoy(hoy: Carga<HoyAdmin>, nombre: String?, organizacion: S
             Spacer(Modifier.width(Esp.S - 2.dp))
             Texto(
                 if (sinSenal) "Sin señal · ${FormatoEquipo.horaLocal(e.actualizadoMs)}"
-                else "En vivo · ${FormatoEquipo.horaLocal(e.actualizadoMs)}",
+                else "Actualizado ${FormatoEquipo.horaLocal(e.actualizadoMs)}",
                 tam = 12.sp,
                 color = colorDeTextoSobreTinte(color, piel.oscura),
                 peso = FontWeight.SemiBold,

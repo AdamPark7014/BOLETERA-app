@@ -140,11 +140,11 @@ private fun PromotorRaiz(
     // Se vuelve a preguntar cada minuto: si el equipo le da acceso o cambia un evento, se entera solo.
     val eventos = rememberCarga("eventos", REFRESCO_EVENTOS_MS, alSinSesion) { promotor.eventos() }
     val estadoEventos = eventos.estado
-    val sinEventos = (estadoEventos is EstadoCarga.Listo && estadoEventos.dato.isEmpty()) || estadoEventos is EstadoCarga.Fallo
     val lista = (estadoEventos as? EstadoCarga.Listo)?.dato.orEmpty()
 
-    // Sin eventos solo hay Ventas (la pantalla de inicio) y Perfil; si estaba en Entradas, vuelve a Ventas.
-    val visibles = if (sinEventos) listOf(PESTANA_VENTAS, PESTANA_PERFIL) else listOf(PESTANA_VENTAS, PESTANA_ENTRADAS, PESTANA_PERFIL)
+    // Las tres pestañas siempre (PR-A4-10): en error o sin señal la barra pasaba de 3 a 2 y «Entradas» desaparecía. Sin eventos,
+    // Ventas y Entradas muestran la misma pantalla de inicio con su salida («Actualizar» y «Escribir a Black Ticket»).
+    val visibles = listOf(PESTANA_VENTAS, PESTANA_ENTRADAS, PESTANA_PERFIL)
     val pestanaActual = if (pestana in visibles) pestana else PESTANA_VENTAS
     val destinos = listOf(
         DestinoEquipo("Ventas", Icons.AutoMirrored.Outlined.ShowChart, VerdePromotor, iconoInactivo = piel.tintaSuave),
@@ -404,7 +404,11 @@ private fun ConEvento(
     }
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
         AnimatedVisibility(visible = barraDeEventoVisible(scroll.value, altoTarjeta)) {
-            BarraDeEvento(actual, puedeCambiar = lista.size > 1) { hoja = true }
+            Column {
+                BarraDeEvento(actual, puedeCambiar = lista.size > 1) { hoja = true }
+                // Un filete bajo la banda fija: lo que pasa por debajo ya no se corta sin separador (PR-A4-04).
+                Box(Modifier.fillMaxWidth().height(1.dp).background(piel.borde))
+            }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (pestana == PESTANA_VENTAS) {

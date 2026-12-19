@@ -182,7 +182,8 @@ fun PerfilEquipoScreen(
             /* Encabezado, alineado a la izquierda. */
             Spacer(Modifier.height(Esp.M))
             // Avatar a la izquierda y los datos a su lado: el espacio de la derecha ya no queda vacío.
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Con letra grande los datos suman cuatro renglones: el avatar se alinea con el primero, no con el centro (PR-A4-06).
+            Row(verticalAlignment = if (LocalDensity.current.fontScale > 1.3f) Alignment.Top else Alignment.CenterVertically) {
                 AvatarBT(inicialesDe(nombre, correo), colorAvatar)
                 Spacer(Modifier.width(Esp.M))
                 Column(Modifier.weight(1f)) {
