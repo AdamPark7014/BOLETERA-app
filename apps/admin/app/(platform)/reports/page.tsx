@@ -10,6 +10,7 @@ import { getEgressOverview, type EgressOverviewVenue } from '@/lib/platform-api'
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import styles from '../events/_ticket/frame.module.scss';
+import rep from './reports.module.scss';
 import { channelLabel } from '../events/_ticket/holds';
 import { asRecord, formatCount, readNumber, readString } from '../events/_ticket/read';
 
@@ -241,7 +242,7 @@ function ReportesBody() {
             data-scroll-x
             style={{ border: 0, background: 'transparent' }}
           >
-            <table className={styles.table}>
+            <table className={`${styles.table} ${rep.channelTable}`}>
               <thead>
                 <tr>
                   <th scope="col">Canal</th>
@@ -273,7 +274,12 @@ function ReportesBody() {
                           <span className={styles.shareNum}>{share.toFixed(0)}%</span>
                         </div>
                       </td>
-                      <td className={styles.num}>{formatCount(row.orders)}</td>
+                      <td className={`${styles.num} ${rep.channelOrders}`}>
+                        {formatCount(row.orders)}
+                        <span className={rep.channelOrdersUnit}>
+                          {row.orders === 1 ? ' orden' : ' órdenes'}
+                        </span>
+                      </td>
                       <td className={styles.num}>
                         <strong>{formatTicketAmount(row.total)}</strong>
                       </td>

@@ -3447,3 +3447,37 @@ button.kpi:focus-visible {
 .search {
   border-color: #5f5f68;
 }
+
+/* Escala de letra única del panel (capataz 19-12): 12 · 14 · 16 · 30 · 32, y dos familias (Inter + Archivo). */
+.root.root {
+  --brand-word-font: var(--font-ui);
+}
+
+.kpiLabel,
+.groupLabel,
+.bellBadge {
+  font-size: 12px;
+}
+
+.quiet {
+  font-size: 14px;
+}
+
+.sectionTitle {
+  font-size: 32px;
+}
+
+@media (max-width: 640px) {
+  .sectionTitle {
+    font-size: 30px;
+  }
+}
+
+.root.root {
+  /* Los botones del paquete de UI leen Roboto: dentro del panel, la misma Inter del texto. */
+  --font-roboto: var(--font-inter, 'Inter');
+}
+
+.bellBadgeDanger {
+  font-size: 12px;
+}

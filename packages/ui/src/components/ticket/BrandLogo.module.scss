@@ -17,7 +17,7 @@
 }
 
 .word {
-  font-family: var(--font-roboto, 'Roboto'), sans-serif;
+  font-family: var(--brand-word-font, var(--font-roboto, 'Roboto'), sans-serif);
   font-weight: 500;
   font-size: calc(var(--logo-size) * 0.3);
   letter-spacing: 0.42em;
