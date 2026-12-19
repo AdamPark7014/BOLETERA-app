@@ -55,7 +55,12 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Pruebas:** dos archivos nuevos que fallaban antes (canal y cambio); pricing, inventory, taquilla, charges y orders:
   25 suites, 195 pruebas en verde. Android no lo compilé (una línea).
 - **Gravedad en producción (solo lectura):** 0 órdenes de taquilla en producción; ninguna afectada.
-- **Pendiente:** publicar espera el sí de Adam.
+- **Desplegado (00:25 UTC del 19-12):** con el sí de Adam («Sí, publícalo»), respaldo
+  `respaldos/blackticket-20261219-antes-taquilla.dump` y `env-20261219-antes-taquilla`; imagen `blackticket:cea3285`.
+  El primer intento se detuvo solo (4.0 GB libres, el script pide 6): borré la imagen `ea994d4` y la caché de build
+  (rehacibles); la anterior `10ff4ee` queda para volver atrás. Quedan 4.5 GB libres en el servidor: hay que limpiar
+  antes del siguiente despliegue. CENTUMPAY_LIVE=1 intacto; API, tienda, panel y taquilla 200. Cotización en
+  producción, sin vender: oferta de $500 → WEB $558 (cargo 50 + IVA 8), TAQUILLA $500.
 
 ## 18-12-2026, 16:45 (México) · claude-code · cupos aplicados y selector de recintos que se encimaba
 

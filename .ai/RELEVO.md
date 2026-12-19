@@ -28,7 +28,8 @@
   crear la orden), taquilla web `venta/page.tsx` y Android `TaquillaApi.cotizar` mandan `channel: TAQUILLA`.
 - Pruebas nuevas: `pricing.controller.channel.spec.ts`, `taquilla-pos.change.spec.ts`.
 - `tsc` de la API marca 8 errores en `sales-history.service.ts`: cliente Prisma local viejo (no es de este cambio).
-- Producción: 0 órdenes de taquilla. Publicar: espera sí de Adam.
+- Producción: 0 órdenes de taquilla. Desplegado `blackticket:cea3285` (respaldo `antes-taquilla`), anterior
+  `10ff4ee`. Servidor con 4.5 GB libres: limpiar antes del próximo despliegue.
 
 ## 18-12-2026 16:45 · claude-code · cupos aplicados en prod; SheetSelect flotante, en producción (10ff4ee)
 
