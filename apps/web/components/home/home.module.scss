@@ -742,11 +742,11 @@
 .memberArt {
   left: 52% !important;
   width: 48% !important;
+  border-left: 1px solid var(--line);
 }
 
 .memberShade {
-  left: 52%;
-  background: linear-gradient(90deg, #0c0c0e 0%, rgba(12, 12, 14, 0) 40%);
+  display: none;
 }
 
 .memberCopy {

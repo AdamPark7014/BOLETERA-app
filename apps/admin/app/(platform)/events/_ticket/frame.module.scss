@@ -3505,3 +3505,8 @@ button.kpi:focus-visible {
 .pageHead .quiet {
   font-size: 14px;
 }
+
+/* Párrafos a un largo de lectura cómodo en todo el panel (45–75 caracteres). */
+.root.root p {
+  max-width: 70ch;
+}

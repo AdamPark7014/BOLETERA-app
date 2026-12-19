@@ -65,7 +65,7 @@ function ReportesBody() {
   const session = useSession();
   const [sales, setSales] = useState<SalesRow[] | null>(null);
   const [salesNote, setSalesNote] = useState<string | null>(null);
-  // En el teléfono el corte enseña los 5 canales que más venden; el resto, al pedirlo.
+  // El corte enseña los 5 canales que más venden; el resto, al pedirlo.
   const [allChannels, setAllChannels] = useState(false);
   const [venues, setVenues] = useState<EgressOverviewVenue[] | null>(null);
   // Los recintos sin pasillos dibujados no tienen nada que calcular: van juntos en un solo aviso, no un renglón vacío cada uno.
@@ -258,13 +258,10 @@ function ReportesBody() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row, index) => {
+                {(allChannels ? rows : rows.slice(0, 5)).map((row) => {
                   const share = total > 0 ? (row.total / total) * 100 : 0;
                   return (
-                    <tr
-                      key={row.channel}
-                      className={index >= 5 && !allChannels ? rep.channelExtra : undefined}
-                    >
+                    <tr key={row.channel}>
                       <td>
                         <strong>{channelLabel(row.channel)}</strong>
                       </td>

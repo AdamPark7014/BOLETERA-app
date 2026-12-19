@@ -156,6 +156,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 12px;
+    min-height: 56px;
     margin: 0;
     padding: 10px 0;
     border: 0;
@@ -208,32 +209,22 @@
 }
 
 .channelMore {
-  display: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-@media (max-width: 640px) {
-  .channelTable.channelTable tbody tr.channelExtra {
-    display: none;
-  }
-
-  .channelMore {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    min-height: 44px;
-    margin-top: 8px;
-    border: 1px solid var(--line-strong);
-    border-radius: 10px;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .channelMore:hover {
-    background: rgba(255, 255, 255, 0.05);
-  }
+.channelMore:hover {
+  background: rgba(255, 255, 255, 0.05);
 }

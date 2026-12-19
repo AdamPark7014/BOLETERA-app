@@ -129,3 +129,29 @@
     gap: 12px;
   }
 }
+
+/* Teléfono (capataz 19-12): cada evento es un renglón con la portada a un lado, como una lista nativa;
+   antes cada tarjeta ocupaba 39 % de la pantalla y se veían dos eventos a la vez. */
+@media (max-width: 640px) {
+  .grid {
+    gap: 8px;
+  }
+
+  .card {
+    flex-direction: row;
+    align-items: stretch;
+    border-radius: 14px;
+  }
+
+  .art {
+    flex: 0 0 96px;
+    aspect-ratio: auto;
+    min-height: 96px;
+  }
+
+  .body {
+    min-width: 0;
+    gap: 6px;
+    padding: 12px 14px;
+  }
+}

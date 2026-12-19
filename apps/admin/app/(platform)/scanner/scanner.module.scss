@@ -772,3 +772,9 @@ $border: var(--bl-gray-300);
 .nextBtn:hover {
   background: #e9e6e1;
 }
+
+/* Pesos de letra en escala (400 · 500 · 600 · 700): los títulos del escáner en 700, como el resto del panel. */
+.gateTitle,
+.idleTitle {
+  font-weight: 700;
+}
