@@ -46,7 +46,13 @@ extension XCUIElement {
         } else if !ventana.insetBy(dx: -1, dy: -1).contains(marco) {
             return false
         }
-        for dueno in duenos where dueno.exists {
+        // Dos elementos con la MISMA etiqueta en dos paneles (iPad vertical: «Elegir asientos» en la tarjeta del mapa, a la izquierda,
+        // y en la lista de zonas, a la derecha) hacen que cada uno parezca contenido en el ScrollView del otro, y ninguno se podía
+        // tocar (el mapa nunca se acercaba y no había asientos que elegir). Solo cuentan los ScrollView que tocan el marco del
+        // elemento; si ninguno lo toca (todo recortado), se conservan todos y el centro decide.
+        let cruzan = duenos.filter { $0.exists && $0.frame.intersects(marco) }
+        let responsables = cruzan.isEmpty ? duenos : cruzan
+        for dueno in responsables where dueno.exists {
             let marcoDueno = dueno.frame
             if marcoDueno.isEmpty || marcoDueno.isNull || marcoDueno.isInfinite { continue }
             if !marcoDueno.insetBy(dx: -1, dy: -1).contains(centro) { return false }
@@ -1137,6 +1143,21 @@ final class CapturasUITests: XCTestCase {
         let puntos: [(Double, Double)] = [
             (-11, 0), (11, 0), (-33, 0), (33, 0), (-11, 26), (11, 26), (-11, -26), (11, -26), (-55, 0), (55, 0)
         ]
+        // Con letra grande la ficha es más larga y, al acercar, la página puede quedar desplazada con el centro del mapa fuera de
+        // la pantalla: tocar «a 11 pt del centro» caía arriba, en el encabezado (ningún toque cayó en un asiento). Se desplaza
+        // la ficha, por el borde, hasta que el centro del mapa quede entre el encabezado y el pie de compra.
+        for _ in 0..<5 {
+            let centro = mapa.frame.midY
+            let techo = techoDelPieDeCompra() - 40
+            if centro < 170 {
+                deslizarAbajo(0.25)
+            } else if centro > techo {
+                deslizarArriba(0.25)
+            } else {
+                break
+            }
+            pausa(0.7)
+        }
         var elegidos = 0
         for (dx, dy) in puntos where elegidos < 2 {
             let coordenada = puntoDesdeElCentro(mapa, dx: dx, dy: dy)
