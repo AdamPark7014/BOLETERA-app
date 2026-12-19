@@ -170,6 +170,7 @@ fun interpretarErrorEscaneo(e: Throwable, ahoraMs: Long = System.currentTimeMill
             detalle = "El código venció o fue alterado.",
             consejo = "Pide que abra su boleto de nuevo en su app, o que lo descargue otra vez.",
         )
+        mensaje.contains("ticketCode inv", ignoreCase = true) -> codigoEscritoInvalido()
         mensaje.contains("Malformed QR", ignoreCase = true) -> ResultadoPuerta.Rechazo(
             titulo = "NO ES UN BOLETO",
             detalle = "Ese código no es un boleto de Black Ticket.",
@@ -191,6 +192,15 @@ fun interpretarErrorEscaneo(e: Throwable, ahoraMs: Long = System.currentTimeMill
         )
     }
 }
+
+/** El código escrito de un boleto mide a lo más 64 caracteres (el API lo exige desde el 19-12-2026). */
+internal const val LARGO_MAXIMO_CODIGO_ESCRITO = 64
+
+internal fun codigoEscritoInvalido(): ResultadoPuerta = ResultadoPuerta.Rechazo(
+    titulo = "NO ES UN BOLETO",
+    detalle = "Ese código no es un boleto de Black Ticket.",
+    consejo = "Escríbelo de nuevo tal como viene en el boleto, o busca a la persona por su nombre.",
+)
 
 /** QR de Black Ticket = JSON `{v,t,e,s}`. Cualquier otro texto se manda como código escrito del boleto. */
 fun esPayloadQr(texto: String): Boolean = texto.trim().startsWith("{")
@@ -280,7 +290,18 @@ data class PuertaBoletoBuscado(
     val estado: String,
     val tipo: String?,
     val nota: String?,
+    /** Cuándo entró por primera vez (ISO) y por qué puerta; vacíos si aún no entra o el servidor no los manda (19-12-2026). */
+    val entroEn: String? = null,
+    val puertaDeEntrada: String? = null,
+    /** Último movimiento del boleto: «ENTRY» o «EXIT», cuándo (ISO) y por qué puerta. */
+    val ultimoMovimiento: MovimientoDeBoleto? = null,
 ) {
+    /**
+     * «Entró a las 7:42 p. m. por Puerta Norte» o «Salió a las 9:10 p. m. por Puerta Sur»: lo que el portero necesita para
+     * decidir con «ya entró» sin adivinar. Sin datos del servidor, `null` (la pastilla «Ya entró» ya lo dice).
+     */
+    val movimiento: String? get() = textoDeMovimiento(estado, entroEn, puertaDeEntrada, ultimoMovimiento)
+
     /** El API compara este nombre (sin mayúsculas) con lo que escribe quien está en la puerta. */
     val nombreParaConfirmar: String get() = titular.orEmpty()
 
@@ -322,6 +343,30 @@ data class PuertaBoletoBuscado(
         }
 }
 
+/** Último escaneo exitoso de un boleto (`lastScan` del lookup). */
+data class MovimientoDeBoleto(val accion: String, val cuando: String?, val puerta: String?) {
+    val esSalida: Boolean get() = accion.equals("EXIT", ignoreCase = true)
+}
+
+/**
+ * «Entró a las 7:42 p. m. por Puerta Norte». Si el último movimiento fue una salida: «Salió a las 9:10 p. m. por Puerta Sur».
+ * Solo habla de boletos que ya se usaron (`USED`); con un boleto sin usar no hay nada que contar.
+ */
+internal fun textoDeMovimiento(estado: String, entroEn: String?, puertaDeEntrada: String?, ultimo: MovimientoDeBoleto?): String? {
+    if (!estado.equals("USED", ignoreCase = true)) return null
+    fun frase(verbo: String, iso: String?, puerta: String?): String? {
+        val hora = horaCorta(iso).takeIf { it.isNotBlank() }
+        val donde = puerta?.trim()?.takeIf { it.isNotEmpty() }?.let { " por $it" }.orEmpty()
+        return when {
+            hora != null -> "$verbo a las $hora$donde"
+            donde.isNotEmpty() -> "$verbo$donde"
+            else -> null
+        }
+    }
+    if (ultimo != null && ultimo.esSalida) return frase("Salió", ultimo.cuando, ultimo.puerta)
+    return frase("Entró", entroEn ?: ultimo?.cuando, puertaDeEntrada ?: ultimo?.puerta)
+}
+
 /** `GET access/events/:id/lookup?q=` → `{ tickets: [...] }`. */
 internal fun parsePuertaBusqueda(raw: String): List<PuertaBoletoBuscado> {
     val arr: JSONArray = runCatching { JSONObject(raw).optJSONArray("tickets") }.getOrNull() ?: return emptyList()
@@ -339,6 +384,11 @@ internal fun parsePuertaBusqueda(raw: String): List<PuertaBoletoBuscado> {
             estado = t.optString("status"),
             tipo = t.optStringOrNull("ticketType"),
             nota = t.optStringOrNull("doorNote"),
+            entroEn = t.optStringOrNull("enteredAt"),
+            puertaDeEntrada = t.optStringOrNull("enteredGate"),
+            ultimoMovimiento = t.optJSONObject("lastScan")?.let { m ->
+                MovimientoDeBoleto(m.optString("action"), m.optStringOrNull("at"), m.optStringOrNull("gate"))
+            },
         )
     }
 }
@@ -350,7 +400,13 @@ class PuertaApi(private val api: ApiClient) {
     /** Mismas funciones que vende la taquilla de la organización (`GET taquilla/events`). */
     suspend fun funciones(): List<PosFuncion> = funcionesParaHoy(parsePosFunciones(api.get("taquilla/events")))
 
-    suspend fun escanear(texto: String, eventId: String, modo: ModoPuerta): ResultadoPuerta =
+    suspend fun escanear(texto: String, eventId: String, modo: ModoPuerta): ResultadoPuerta {
+        // El API (19-12-2026) rechaza un `ticketCode` que no sea texto o pase de 64 caracteres: no se manda y se dice en la puerta.
+        if (!esPayloadQr(texto) && texto.trim().length > LARGO_MAXIMO_CODIGO_ESCRITO) return codigoEscritoInvalido()
+        return escanearEnElServidor(texto, eventId, modo)
+    }
+
+    private suspend fun escanearEnElServidor(texto: String, eventId: String, modo: ModoPuerta): ResultadoPuerta =
         try {
             interpretarEscaneo(api.post("access/scan", cuerpoDeEscaneo(texto, eventId, modo)))
         } catch (e: ApiException) {

@@ -108,6 +108,14 @@ class PuertaViewModel(
     /** La UI avisa si hay red (ConnectivityManager). Sin red se valida en el teléfono si hay lista. */
     var hayRed by mutableStateOf(true)
         private set
+    /** La persona ya ocultó el aviso «Las claves se descargan el día del evento» de esta función (A6-PUERTA-04). */
+    var avisoDeClavesDescartado by mutableStateOf(false)
+        private set
+
+    fun descartarAvisoDeClaves() {
+        avisoDeClavesDescartado = true
+    }
+
     var lista by mutableStateOf<EstadoLista>(EstadoLista.SinDescargar)
         private set
 
@@ -247,6 +255,7 @@ class PuertaViewModel(
         antirrebote.olvidar()
         validador = null
         lista = EstadoLista.SinDescargar
+        avisoDeClavesDescartado = false
         pendientes = 0
         sinConfirmar = ConteoDeCola()
         conflictos = emptyList()

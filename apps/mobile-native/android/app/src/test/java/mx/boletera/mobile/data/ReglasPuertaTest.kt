@@ -43,9 +43,11 @@ class ReglasPuertaTest {
         val p = presentacionDePase(pase(sinRed = true, firma = false, listaMs = ms("2026-12-13T18:42:00Z")), utc)
         assertEquals(TonoVeredicto.AMBAR, p.tono)
         assertEquals("PASE", p.palabra)
-        assertEquals("SIN SEÑAL", p.subpalabra)
-        assertEquals("PASE · SIN SEÑAL", p.completa)
+        assertEquals("SIN VERIFICAR", p.subpalabra)
+        assertEquals("PASE · SIN VERIFICAR", p.completa)
         val texto = p.explicacion!!
+        // «Sin señal» se dice UNA vez (en la caja), no tres (A6-PUERTA-02).
+        assertEquals(1, Regex("sin señal", RegexOption.IGNORE_CASE).findAll(p.subpalabra + " " + texto).count())
         assertTrue(texto, texto.contains("6:42 p. m."))
         assertTrue(texto, texto.contains("No se pudo comprobar el código"))
         assertTrue("sin jerga de firma", !texto.contains("firma"))
@@ -81,7 +83,7 @@ class ReglasPuertaTest {
         val salida = ResultadoPuerta.Pase(AccionPuerta.SALIDA, boleto(), sinRed = true, firmaVerificada = false)
         val p = presentacionDePase(salida, utc)
         assertEquals("SALIDA", p.palabra)
-        assertEquals("SALIDA · SIN SEÑAL", p.completa)
+        assertEquals("SALIDA · SIN VERIFICAR", p.completa)
         assertEquals("REINGRESO", presentacionDePase(ResultadoPuerta.Pase(AccionPuerta.REINGRESO, boleto()), utc).palabra)
     }
 
@@ -143,7 +145,7 @@ class ReglasPuertaTest {
     @Test
     fun elRenglonDelPaseSinSenalYSinTitularUsaElCodigo() {
         val r = renglonDeHistorial(pase(sinRed = true, firma = false, titular = null), utc)
-        assertEquals("PASE · SIN SEÑAL", r.titulo)
+        assertEquals("PASE · SIN VERIFICAR", r.titulo)
         assertEquals("Boleto BT-7K2M9", r.principal)
         assertEquals(TonoVeredicto.AMBAR, r.tono)
     }
@@ -369,7 +371,8 @@ class PuertaRonda5Test {
     @org.junit.Test fun laPildoraDeFuncionDeCamaraLleva2RenglonesDePie() {
         org.junit.Assert.assertEquals(2, ReglasFuncion.lineasDeNombreEnPildora(1.0f, acostado = false))
         org.junit.Assert.assertEquals(2, ReglasFuncion.lineasDeNombreEnPildora(2.0f, acostado = false))
-        org.junit.Assert.assertEquals(1, ReglasFuncion.lineasDeNombreEnPildora(1.0f, acostado = true))
+        // Ronda 7 (A6-PUERTA-04): también acostado caben dos renglones en los 56 dp de la píldora; «Función de Ho…» ya no se corta.
+        org.junit.Assert.assertEquals(2, ReglasFuncion.lineasDeNombreEnPildora(1.0f, acostado = true))
     }
 }
 

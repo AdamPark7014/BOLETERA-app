@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -189,12 +190,16 @@ internal fun VeredictoPuerta(
                         .padding(top = 16.dp, bottom = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // Si el contenido es más alto que la hoja se desplaza, y un degradado abajo lo dice: la última caja ya no parece
+                    // «recortada» (A6-PUERTA-03).
+                    val desplazamiento = remember(v.id) { androidx.compose.foundation.ScrollState(0) }
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Column(
                             Modifier
                                 .widthIn(max = medidas.anchoTextoDp.dp)
                                 .fillMaxWidth()
-                                .verticalScroll(rememberScrollState()),
+                                .verticalScroll(desplazamiento)
+                                .padding(bottom = if (desplazamiento.canScrollForward || desplazamiento.canScrollBackward) 28.dp else 0.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             when (val r = v.resultado) {
@@ -202,6 +207,15 @@ internal fun VeredictoPuerta(
                                 is ResultadoPuerta.Rechazo -> ContenidoDeRechazo(r, medidas, conIcono = altoHoja >= 380.dp)
                                 is ResultadoPuerta.Aviso -> ContenidoDeAviso(r, medidas, conIcono = altoHoja >= 380.dp)
                             }
+                        }
+                        if (desplazamiento.canScrollForward) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(32.dp)
+                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, color))),
+                            )
                         }
                     }
                     // La hoja se cierra con un toque en cualquier parte, también el pase y el aviso (que se cierran solos).
@@ -289,7 +303,7 @@ private fun ContenidoDePase(r: ResultadoPuerta.Pase, m: MedidasVeredicto, conIco
     }
     Spacer(Modifier.height(10.dp))
     Texto(
-        b.titular ?: if (r.sinRed) "Sin datos del titular (sin señal)" else "Sin nombre en el boleto",
+        b.titular ?: if (r.sinRed) "Sin nombre del titular" else "Sin nombre en el boleto",
         color = Color.White,
         tamano = titularSp,
         peso = FontWeight.Bold,
@@ -298,7 +312,7 @@ private fun ContenidoDePase(r: ResultadoPuerta.Pase, m: MedidasVeredicto, conIco
     )
     if (!r.sinRed) {
         Spacer(Modifier.height(6.dp))
-        Texto(b.lugar, color = Color.White, tamano = (m.detalleSp * 1.05f).sp, alineacion = TextAlign.Center, maxLineas = 2)
+        Texto(lugarSinPartir(b.lugar), color = Color.White, tamano = (m.detalleSp * 1.05f).sp, alineacion = TextAlign.Center, maxLineas = 2)
         b.tipo?.let { Texto(it, color = Color.White, tamano = (m.detalleSp * 0.9f).sp, alineacion = TextAlign.Center, maxLineas = 2) }
         b.funcion?.let { Texto(it, color = Color.White, tamano = 17.sp, alineacion = TextAlign.Center, maxLineas = 1) }
     } else {
@@ -612,7 +626,9 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
     // resultados, el encabezado pasa a ser el primer renglón de la lista y se desplaza con ella.
     val letraGrande = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     val hayLista = (vm.busqueda as? CargaPersonal.Listo)?.datos?.isNotEmpty() == true
-    val encabezadoEnLista = letraGrande && hayLista
+    // A6-PUERTA-05: también a 1x en vertical (≈46 % de la pantalla antes del primer resultado): el modo y el campo se
+    // desplazan con la lista. Acostado el encabezado ya es una sola fila baja y se queda fijo, salvo con letra grande.
+    val encabezadoEnLista = hayLista && (letraGrande || !apaisado)
     val encabezado: @Composable (Boolean) -> Unit = { conMargen ->
         Column(
             Modifier.fillMaxWidth()
@@ -709,6 +725,8 @@ private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, onElegir: () ->
                 Spacer(Modifier.width(8.dp))
                 Texto(b.estadoLegible, color = colorEstado, maxLineas = 1)
             }
+            // Cuándo y por dónde entró (o salió): lo que el portero necesita para decidir con un «ya entró».
+            b.movimiento?.let { Texto(it, color = colorEstado, maxLineas = 2, modifier = Modifier.padding(start = 20.dp, bottom = 3.dp)) }
         }
         Spacer(Modifier.height(12.dp))
         if (pasan.isNotEmpty()) {
@@ -755,6 +773,7 @@ private fun TarjetaDeBoleto(b: PuertaBoletoBuscado, modo: ModoPuerta, onCambiarM
         }
         Spacer(Modifier.height(4.dp))
         Texto(b.descripcion, color = piel.tintaSuave, maxLineas = 3)
+        b.movimiento?.let { Texto(it, color = colorEstado, peso = FontWeight.SemiBold, maxLineas = 2) }
         Texto("Código ${codigoLegible(b.codigo)}", color = piel.tintaSuave, maxLineas = 1)
         if (!b.nota.isNullOrBlank()) Texto("Revisa: ${b.nota}", color = Color(0xFFFFB347), modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(12.dp))
@@ -789,8 +808,14 @@ private fun TarjetaDeBoleto(b: PuertaBoletoBuscado, modo: ModoPuerta, onCambiarM
 }
 
 /**
- * Confirmar la identidad. El nombre ya viene escrito con el del boleto (se puede corregir si su identificación lo
- * escribe distinto) y el botón solo se activa cuando se marca «Vi su identificación».
+ * Confirmar la identidad (A6-PUERTA-01). El nombre ya viene escrito con el del boleto (se puede corregir si su identificación
+ * lo escribe distinto) y el botón solo se activa cuando se marca «Vi su identificación».
+ *
+ * La tarea (nombre, «Vi su identificación», botón) siempre se puede terminar:
+ *  - vertical: lo que se hace va FIJO al pie (campo, casilla y botón) y lo que se lee (quién es y qué boletos) se desplaza arriba;
+ *  - teléfono acostado: dos columnas, lo que se lee a la izquierda y lo que se hace a la derecha, todo en el desplazamiento;
+ *  - la letra se acota a 1.5 dentro de la hoja: con 2.0 el pie se comía toda la altura y el campo y la casilla no se veían.
+ * El botón apagado dice QUÉ falta («Marca «Vi su identificación»») en vez de una línea de aviso aparte.
  */
 @Composable
 private fun HojaDeAdmision(vm: PuertaViewModel, boletos: List<PuertaBoletoBuscado>) {
@@ -801,28 +826,12 @@ private fun HojaDeAdmision(vm: PuertaViewModel, boletos: List<PuertaBoletoBuscad
     var vioIdentificacion by rememberSaveable(b.id) { mutableStateOf(false) }
     val entrada = vm.modo == ModoPuerta.ENTRADA
     val verbo = if (entrada) "Dejar pasar" else "Registrar salida"
+    val apaisado = LocalConfiguration.current.screenHeightDp < 480
+    val motivo = ReglasAdmision.motivoApagado(nombre, vioIdentificacion, vm.admitiendo, salida = !entrada)
+    val etiqueta = ReglasAdmision.etiquetaDelBoton(verbo, boletos.size, nombre, vioIdentificacion, vm.admitiendo)
 
-    HojaInferior(
-        onCerrar = vm::cancelarAdmision,
-        // El botón y Cancelar van fijos al pie: con el teclado, letra grande o acostado siguen a la vista.
-        pie = {
-            // El motivo va pegado al botón apagado (PU-A4-08): antes la casilla estaba arriba y el botón no decía qué faltaba.
-            ReglasAdmision.motivoApagado(nombre, vioIdentificacion, vm.admitiendo, salida = !entrada)?.let {
-                Texto(it, color = Color(0xFFFFB347), peso = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
-            }
-            BotonGrande(
-                if (boletos.size > 1) "$verbo a los ${boletos.size}" else verbo,
-                onClick = { vm.admitir(nombre) },
-                habilitado = nombre.isNotBlank() && vioIdentificacion,
-                cargando = vm.admitiendo,
-                fondo = fondoDelModo(vm.modo),
-                tinta = Color.White,
-                alto = AlturaBotonPrincipal,
-            )
-            Spacer(Modifier.height(10.dp))
-            BotonContorno("Cancelar", vm::cancelarAdmision, habilitado = !vm.admitiendo)
-        },
-    ) {
+    // Lo que se lee: quién es y qué boletos.
+    val quienEs: @Composable ColumnScope.() -> Unit = {
         Texto(
             if (entrada) "Confirma quién es" else "Confirma la salida",
             tamano = 22.sp,
@@ -831,24 +840,28 @@ private fun HojaDeAdmision(vm: PuertaViewModel, boletos: List<PuertaBoletoBuscad
         )
         Texto(b.titular ?: "Sin nombre en el boleto", tamano = 20.sp, peso = FontWeight.SemiBold, maxLineas = 2)
         if (boletos.size > 1) {
-            Texto("${boletos.size} boletos, una sola confirmación:", color = piel.tintaSuave, modifier = Modifier.padding(top = 2.dp))
-            boletos.forEach { x ->
-                Texto("· " + x.descripcion, color = piel.tintaSuave, maxLineas = 3)
-            }
-        } else {
-            Texto(b.descripcion, color = piel.tintaSuave)
+            Texto("${boletos.size} boletos, una sola confirmación", color = piel.tintaSuave, modifier = Modifier.padding(top = 2.dp))
+        }
+        ReglasAdmision.resumenDeBoletos(boletos).forEach { linea ->
+            Texto(linea, color = piel.tintaSuave, maxLineas = 3)
         }
         boletos.mapNotNull { it.nota?.takeIf { n -> n.isNotBlank() } }.distinct().forEach { n ->
             Texto("Revisa: $n", color = Color(0xFFFFB347), modifier = Modifier.padding(top = 6.dp))
         }
-        Spacer(Modifier.height(14.dp))
-        Texto("Nombre en su identificación (corrígelo si lo escribe distinto):", color = piel.tintaSuave)
-        Spacer(Modifier.height(8.dp))
+        Texto(
+            "Si su identificación lo escribe distinto, corrige el nombre.",
+            color = piel.tintaSuave,
+            modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+        )
+    }
+
+    // Lo que se hace: nombre y «Vi su identificación».
+    val campos: @Composable ColumnScope.() -> Unit = {
         OutlinedTextField(
             value = nombre,
             onValueChange = { nombre = it },
             modifier = Modifier.fillMaxWidth().heightIn(min = AlturaBoton),
-            placeholder = { Texto("Nombre del titular", color = piel.tintaSuave) },
+            label = { Texto("Nombre en su identificación", color = piel.tintaSuave, maxLineas = 1) },
             singleLine = true,
             textStyle = TextStyle(color = piel.tinta, fontSize = 20.sp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
@@ -859,12 +872,15 @@ private fun HojaDeAdmision(vm: PuertaViewModel, boletos: List<PuertaBoletoBuscad
                 cursorColor = piel.acento,
             ),
         )
-        Spacer(Modifier.height(10.dp))
         Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .clickable(role = Role.Checkbox, onClickLabel = "Vi su identificación") { vioIdentificacion = !vioIdentificacion },
+                .toggleable(
+                    value = vioIdentificacion,
+                    role = Role.Checkbox,
+                    onValueChange = { vioIdentificacion = it },
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
@@ -877,8 +893,50 @@ private fun HojaDeAdmision(vm: PuertaViewModel, boletos: List<PuertaBoletoBuscad
                 ),
             )
             Spacer(Modifier.width(10.dp))
-            Texto("Vi su identificación", peso = FontWeight.SemiBold, tamano = 18.sp)
+            Texto("Vi su identificación", peso = FontWeight.SemiBold, tamano = 18.sp, maxLineas = 2)
         }
-        vm.errorAdmision?.let { Texto(it, color = Color(0xFFFF8A80), modifier = Modifier.padding(top = 8.dp)) }
+        vm.errorAdmision?.let { Texto(it, color = Color(0xFFFF8A80), modifier = Modifier.padding(bottom = 6.dp)) }
+    }
+
+    val acciones: @Composable ColumnScope.() -> Unit = {
+        BotonGrande(
+            etiqueta,
+            onClick = { vm.admitir(nombre) },
+            modifier = Modifier.semantics { if (motivo != null) stateDescription = motivo },
+            habilitado = nombre.isNotBlank() && vioIdentificacion,
+            cargando = vm.admitiendo,
+            fondo = fondoDelModo(vm.modo),
+            tinta = Color.White,
+            alto = AlturaBotonPrincipal,
+        )
+        Spacer(Modifier.height(8.dp))
+        BotonContorno("Cancelar", vm::cancelarAdmision, habilitado = !vm.admitiendo)
+    }
+
+    if (apaisado) {
+        HojaInferior(onCerrar = vm::cancelarAdmision) {
+            ConLetraAcotada(LETRA_TOPE_HOJA) {
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Column(Modifier.weight(1f)) { quienEs() }
+                    Column(Modifier.weight(1f)) {
+                        Spacer(Modifier.height(8.dp))
+                        campos()
+                        Spacer(Modifier.height(4.dp))
+                        acciones()
+                    }
+                }
+            }
+        }
+    } else {
+        HojaInferior(
+            onCerrar = vm::cancelarAdmision,
+            // La tarea va fija al pie: con el teclado o letra grande siguen a la vista el campo, la casilla y el botón.
+            pie = { ConLetraAcotada(LETRA_TOPE_HOJA) { campos(); acciones() } },
+        ) {
+            ConLetraAcotada(LETRA_TOPE_HOJA) { quienEs() }
+        }
     }
 }
+
+/** Letra más grande que se dibuja en la hoja de admisión: con 2.0 el campo, la casilla y el botón no caben juntos (A6-PUERTA-01). */
+private const val LETRA_TOPE_HOJA = 1.5f

@@ -375,10 +375,20 @@ internal fun Pastilla(texto: String, color: Color, modifier: Modifier = Modifier
 @Composable
 internal fun EstadoCargando(modifier: Modifier = Modifier, texto: String = "Cargando…") {
     val piel = LocalPiel.current
+    // Tras 8 s sin respuesta se dice con palabras propias (no cambia a un texto de «sin señal» que parece otra pantalla).
+    var tarda by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(8_000)
+        tarda = true
+    }
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         CircularProgressIndicator(color = piel.acento, strokeWidth = 4.dp, modifier = Modifier.size(44.dp))
         Spacer(Modifier.height(16.dp))
-        Texto(texto, color = piel.tintaSuave)
+        Texto(texto, color = piel.tintaSuave, alineacion = TextAlign.Center)
+        if (tarda) {
+            Spacer(Modifier.height(6.dp))
+            Texto("Está tardando más de lo normal. Sigue intentando…", color = piel.aviso, alineacion = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+        }
     }
 }
 
@@ -451,16 +461,28 @@ internal fun HojaInferior(
                 .imePadding()
                 .padding(horizontal = 20.dp),
         ) {
-            Column(
-                Modifier
-                    .weight(1f, fill = false)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    // Con pie fijo, 20 dp de aire al final del desplazamiento: el último campo («Referencia de la terminal») nunca queda
-                    // pegado ni escondido detrás de los botones (TQ-A4-14).
-                    .padding(top = if (apaisado) 12.dp else 0.dp, bottom = 20.dp),
-                content = content,
-            )
+            // Si hay más abajo, un degradado lo dice: la última fila ya no parece «cortada» sin pista de desplazamiento (A6-PUERTA-13).
+            val desplazamiento = rememberScrollState()
+            Box(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(desplazamiento)
+                        // Con pie fijo, 20 dp de aire al final del desplazamiento: el último campo («Referencia de la terminal») nunca queda
+                        // pegado ni escondido detrás de los botones (TQ-A4-14).
+                        .padding(top = if (apaisado) 12.dp else 0.dp, bottom = 20.dp),
+                    content = content,
+                )
+                if (desplazamiento.canScrollForward) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, piel.superficie))),
+                    )
+                }
+            }
             if (pie != null) {
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = if (apaisado) 8.dp else 16.dp), content = pie)
             }

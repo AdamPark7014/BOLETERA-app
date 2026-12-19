@@ -16,13 +16,13 @@ import java.util.TimeZone
 /** Los tres tonos del veredicto. Verde solo cuando de verdad pasa y se pudo comprobar. */
 enum class TonoVeredicto { VERDE, AMBAR, ROJO }
 
-/** Cómo se enseña un PASE: palabra grande, palabra chica debajo (sin señal), tono y una explicación sin jerga. */
+/** Cómo se enseña un PASE: palabra grande, palabra chica debajo (sin señal o sin verificar), tono y una explicación sin jerga. */
 data class PresentacionPase(
     /** La palabra grande: «PASE», «SALIDA», «REINGRESO». */
     val palabra: String,
-    /** «SIN SEÑAL» cuando se validó en el teléfono; null con señal. */
+    /** «SIN SEÑAL» (validado en el teléfono y comprobado) o «SIN VERIFICAR» (validado sin poder comprobar el código); null con señal. */
     val subpalabra: String?,
-    /** Todo junto, para el historial y para lectores de pantalla: «PASE · SIN SEÑAL». */
+    /** Todo junto, para el historial y para lectores de pantalla: «PASE · SIN VERIFICAR». */
     val completa: String,
     val tono: TonoVeredicto,
     /** Una o dos frases claras para quien está en la puerta; null con señal. */
@@ -31,8 +31,11 @@ data class PresentacionPase(
 
 /**
  * Un PASE con señal es verde. Sin señal se validó con la lista del teléfono: si el QR se pudo comprobar con la clave del
- * boleto (solo el día del evento) lo dice; si no, NUNCA es verde completo: sale ámbar «PASE · SIN SEÑAL» con la hora de
+ * boleto (solo el día del evento) lo dice; si no, NUNCA es verde completo: sale ámbar «PASE · SIN VERIFICAR» con la hora de
  * la lista y la pista de revisar la identificación.
+ *
+ * Un solo mensaje (A6-PUERTA-02): el color ya dice «cuidado» y la palabra chica dice QUÉ falta («SIN VERIFICAR»); «sin señal»
+ * se dice una vez, en la caja de explicación. Antes salía tres veces y el café con «PASE» enorme se leía como «pasa».
  */
 fun presentacionDePase(r: ResultadoPuerta.Pase, zona: TimeZone = TimeZone.getDefault()): PresentacionPase {
     val titulo = r.accion.titulo
@@ -41,11 +44,11 @@ fun presentacionDePase(r: ResultadoPuerta.Pase, zona: TimeZone = TimeZone.getDef
     return if (r.firmaVerificada) {
         PresentacionPase(
             titulo, "SIN SEÑAL", "$titulo · SIN SEÑAL", TonoVeredicto.VERDE,
-            "Sin señal. El código se comprobó y el boleto está en $lista.",
+            "El código se comprobó y el boleto está en $lista.",
         )
     } else {
         PresentacionPase(
-            titulo, "SIN SEÑAL", "$titulo · SIN SEÑAL", TonoVeredicto.AMBAR,
+            titulo, "SIN VERIFICAR", "$titulo · SIN VERIFICAR", TonoVeredicto.AMBAR,
             "Sin señal: pasa según $lista. No se pudo comprobar el código; si dudas, pide su identificación.",
         )
     }
@@ -59,6 +62,10 @@ fun accionDeAviso(tipo: TipoErrorPersonal): String = when (tipo) {
 }
 
 // ───────────────────────── Código y hora ─────────────────────────
+
+/** «Sección A · Fila 3 · Asiento 14» con cada pareja pegada por un espacio duro: «14» nunca queda huérfano en su línea (A6-PUERTA-12). */
+fun lugarSinPartir(lugar: String): String =
+    lugar.replace("Sección ", "Sección\u00A0").replace("Fila ", "Fila\u00A0").replace("Asiento ", "Asiento\u00A0")
 
 /**
  * Un solo formato para el código de un boleto: `BT-` y las últimas 6 letras o números, en mayúsculas. «BT-7K2M9» se queda
@@ -267,11 +274,10 @@ object ReglasFuncion {
     fun conDetalle(fontScale: Float): Boolean = fontScale < 1.3f
 
     /**
-     * Renglones del nombre en la píldora de la cámara (PU-A4-04): de pie caben dos (el nombre completo se lee y el detalle
-     * conserva fecha y sede); acostado la píldora es de una línea para no comerse el visor.
+     * Renglones del nombre en la píldora de la cámara (PU-A4-04, A6-PUERTA-04): caben dos, de pie y acostado. Dos renglones de 17 sp
+     * caben en los 56 dp de la píldora: el visor no pierde alto y «Función de Ho…» ya no se corta.
      */
-    fun lineasDeNombreEnPildora(fontScale: Float, acostado: Boolean): Int =
-        if (acostado) 1 else maxOf(2, lineasDeNombre(fontScale))
+    fun lineasDeNombreEnPildora(fontScale: Float, acostado: Boolean): Int = maxOf(2, lineasDeNombre(fontScale))
 
 
     const val LINEAS_DE_DETALLE = 2
@@ -287,6 +293,40 @@ object ReglasAdmision {
     const val MARCA_IDENTIFICACION = "Marca «Vi su identificación» para poder dejar pasar."
     const val ESCRIBE_NOMBRE = "Escribe el nombre del titular para poder dejar pasar."
     const val NOMBRE_E_IDENTIFICACION = "Escribe el nombre del titular y marca «Vi su identificación» para poder dejar pasar."
+
+    /**
+     * Lo que dice el botón de la hoja (A6-PUERTA-01): con todo listo, el verbo («Dejar pasar a los 3»); si falta algo, QUÉ
+     * falta, en el propio botón apagado, sin una línea de aviso aparte que se coma la hoja con letra grande o acostado.
+     */
+    fun etiquetaDelBoton(verbo: String, cantidad: Int, nombre: String, identificacionVista: Boolean, enviando: Boolean): String {
+        if (!enviando) {
+            if (nombre.isBlank() && !identificacionVista) return "Falta el nombre y la identificación"
+            if (nombre.isBlank()) return "Escribe el nombre del titular"
+            if (!identificacionVista) return "Marca «Vi su identificación»"
+        }
+        return if (cantidad > 1) "$verbo a los $cantidad" else verbo
+    }
+
+    /**
+     * Los boletos de la hoja en pocas líneas: «3 boletos» y, por cada tipo/sección/fila, «General · Fila GA · Asientos 2, 5, 3»
+     * (antes eran N líneas de 3 renglones que se comían la hoja). Un boleto solo conserva su descripción de siempre.
+     */
+    fun resumenDeBoletos(boletos: List<PuertaBoletoBuscado>): List<String> {
+        if (boletos.size <= 1) return boletos.map { it.descripcion }
+        val junto = '\u00A0'
+        return boletos.groupBy { Triple(it.tipo?.trim().orEmpty(), it.seccion?.trim().orEmpty(), it.fila?.trim().orEmpty()) }
+            .map { (llave, grupo) ->
+                val asientos = grupo.mapNotNull { it.asiento?.trim()?.takeIf { a -> a.isNotEmpty() } }
+                val base = descripcionDeBoleto(llave.first.ifEmpty { null }, llave.second.ifEmpty { null }, llave.third.ifEmpty { null }, null)
+                    .takeUnless { it == "Entrada general" && asientos.isNotEmpty() }
+                val partes = listOfNotNull(
+                    base,
+                    asientos.takeIf { it.isNotEmpty() }?.let { (if (it.size == 1) "Asiento$junto" else "Asientos$junto") + it.joinToString(", ") },
+                    if (base == null && asientos.isEmpty()) "Entrada general" else null,
+                )
+                (if (boletos.size == grupo.size) "" else "${grupo.size} × ") + partes.joinToString(" · ")
+            }
+    }
 
     fun motivoApagado(nombre: String, identificacionVista: Boolean, enviando: Boolean, salida: Boolean = false): String? {
         if (enviando) return null

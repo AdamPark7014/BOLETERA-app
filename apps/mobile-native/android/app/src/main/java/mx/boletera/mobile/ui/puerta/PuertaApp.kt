@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.EventBusy
@@ -242,8 +243,8 @@ private fun cifrasDeLaPuerta(vm: PuertaViewModel, enLinea: Boolean): List<Pair<S
     vm.dentro?.let { add("Dentro ahora" to miles(it)) }
     // Palabras de la puerta, sin jerga (PU-A4-13): «Escaneos» contaba también las admisiones a mano.
     add("Boletos revisados" to miles(vm.escaneos))
-    add("Entradas en este teléfono" to miles(vm.entradas))
-    add("Salidas en este teléfono" to miles(vm.salidas))
+    add("Entradas que registraste" to miles(vm.entradas))
+    add("Salidas que registraste" to miles(vm.salidas))
     add("Rechazos" to miles(vm.rechazos))
     if (vm.avisos > 0) add("Avisos (no se marcó)" to miles(vm.avisos))
     // Mismo estado que dice el encabezado y En vivo: un solo origen (`estadoDeSincronizacion`).
@@ -318,7 +319,16 @@ private fun BarraSuperior(
         if (chip != null) {
             Spacer(Modifier.width(8.dp))
             // Dos renglones y un ancho tope: «Sin señal · sin lista descargada» ya no se corta con «…» (PU-A4-11).
-            Pastilla(chip.texto, colorDeTono(chip.tono), Modifier.widthIn(max = 220.dp), conPunto = true, maxLineas = 2)
+            // Con letra grande el chip largo dejaba el título en «P…» (A6-PUERTA-14): en la barra va corto («Sin señal») y el detalle
+            // («· sin lista descargada») lo dice la banda de abajo.
+            val corto = LocalDensity.current.fontScale > 1.15f
+            Pastilla(
+                if (corto) chip.texto.substringBefore(" · ") else chip.texto,
+                colorDeTono(chip.tono),
+                Modifier.widthIn(max = 220.dp),
+                conPunto = true,
+                maxLineas = 2,
+            )
         }
         if (!atras) {
             Spacer(Modifier.width(12.dp))
@@ -419,8 +429,10 @@ private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
         )
         else -> {
             // Sin nada urgente: si la lista bajó sin claves de firma, un aviso discreto dice por qué.
+            // A6-PUERTA-04: era una franja PERMANENTE (≈27 % del alto); ahora se puede descartar y no vuelve en esta función.
+            if (vm.avisoDeClavesDescartado) return
             val aviso = ((lista as? EstadoLista.Lista)?.meta?.sinClavesMotivo).let(::avisoDeClaves) ?: return
-            AvisoDeClaves(aviso)
+            AvisoDeClaves(aviso, onDescartar = vm::descartarAvisoDeClaves)
             return
         }
     }
@@ -472,12 +484,12 @@ private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
 
 /** Aviso pequeño y callado: no es una falla, solo explica por qué esta lista no comprueba la firma del QR sin señal. */
 @Composable
-private fun AvisoDeClaves(texto: String) {
+private fun AvisoDeClaves(texto: String, onDescartar: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .background(Color.White.copy(alpha = 0.06f))
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Info, contentDescription = null, tint = Color(0xFFB6BDC8), modifier = Modifier.size(18.dp))
@@ -491,6 +503,12 @@ private fun AvisoDeClaves(texto: String) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        Box(
+            Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Ocultar este aviso", onClick = onDescartar),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.Close, contentDescription = "Ocultar este aviso", tint = Color(0xFFB6BDC8), modifier = Modifier.size(20.dp))
+        }
     }
 }
 

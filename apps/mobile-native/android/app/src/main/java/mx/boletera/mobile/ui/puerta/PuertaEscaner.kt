@@ -58,6 +58,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -163,6 +164,9 @@ internal fun EscanerScreen(
     // Solo en la versión de pruebas: una pulsación larga sobre la ayuda muestra el campo de códigos de demostración.
     var demo by rememberSaveable { mutableStateOf(false) }
     var libre by remember { mutableStateOf(Rect.Zero) }
+    // Alto real del aviso de abajo («Apunta al QR…», con letra 2.0 son dos renglones): el marco deja sitio a ESE alto y no a 56 dp
+    // fijos, así el aviso nunca se monta sobre la esquina del marco (A6-PUERTA-07).
+    var altoDelAviso by remember { mutableStateOf(0) }
     var origen by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
 
     Box(
@@ -178,7 +182,7 @@ internal fun EscanerScreen(
             modifier = Modifier.fillMaxSize(),
             comoTextura = conRiel,
         )
-        MarcoDeLectura(color = color, libre = libre.translate(-origen.x, -origen.y), modifier = Modifier.fillMaxSize())
+        MarcoDeLectura(color = color, libre = libre.translate(-origen.x, -origen.y), reservaAbajoPx = altoDelAviso, modifier = Modifier.fillMaxSize())
 
         val centro: @Composable BoxScope.() -> Unit = {
             if (vm.validando) {
@@ -191,6 +195,7 @@ internal fun EscanerScreen(
                 alineacion = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .onSizeChanged { altoDelAviso = it.height }
                     // Aire bajo el aviso: acostado quedaba a ~12 px de la barra de gestos (PU-A4-15).
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)
                     // Con fondo oscuro: sobre una cámara clara el texto blanco no se perdía.
@@ -408,7 +413,7 @@ private fun abrirAjustesDeLaApp(ctx: Context) {
  * oscurecida alrededor y una línea que sube y baja. Con las animaciones apagadas en el teléfono, la línea queda quieta.
  */
 @Composable
-private fun MarcoDeLectura(color: Color, libre: Rect, modifier: Modifier = Modifier) {
+private fun MarcoDeLectura(color: Color, libre: Rect, reservaAbajoPx: Int = 0, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val sinMovimiento = remember {
         runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
@@ -424,11 +429,13 @@ private fun MarcoDeLectura(color: Color, libre: Rect, modifier: Modifier = Modif
         val zona = if (libre.width > 1f && libre.height > 1f) libre else Rect(0f, 0f, size.width, size.height)
         // Deja sitio al texto de ayuda de abajo: el cuadrado nunca lo tapa.
         // Nunca pasa de 480 dp (en tableta el marco no se estira a todo el espacio) y siempre queda centrado.
-        val lado = (minOf(zona.width, zona.height - 56.dp.toPx()) * 0.82f)
+        // Lo que pide el aviso medido (más 8 dp de aire), y nunca menos que los 56 dp de siempre.
+        val reserva = maxOf(56.dp.toPx(), reservaAbajoPx + 8.dp.toPx())
+        val lado = (minOf(zona.width, zona.height - reserva) * 0.82f)
             .coerceAtMost(MedidasEquipo.ESCANER_MAX_DP.dp.toPx())
             .coerceAtLeast(0f)
         val izquierda = zona.left + (zona.width - lado) / 2f
-        val arriba = zona.top + (zona.height - 56.dp.toPx() - lado) / 2f + 4.dp.toPx()
+        val arriba = zona.top + (zona.height - reserva - lado) / 2f + 4.dp.toPx()
         val radio = 28.dp.toPx()
 
         val hueco = Path().apply {

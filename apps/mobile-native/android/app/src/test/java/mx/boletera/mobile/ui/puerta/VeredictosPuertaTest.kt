@@ -39,7 +39,7 @@ class VeredictosPuertaTest {
     @Test fun sinSenalYSinPoderComprobarElCodigoNuncaEsVerde() {
         val r = ResultadoPuerta.Pase(AccionPuerta.ENTRADA, boleto(), sinRed = true, firmaVerificada = false, listaMs = 1_000L)
         assertEquals(TonoVeredicto.AMBAR, tonoDeResultado(r))
-        assertEquals("PASE · SIN SEÑAL", presentacionDePase(r).completa)
+        assertEquals("PASE · SIN VERIFICAR", presentacionDePase(r).completa)
         assertEquals(4000L, duracionDelVeredicto(r))
     }
 
