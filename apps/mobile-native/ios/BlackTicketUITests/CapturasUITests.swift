@@ -1733,7 +1733,13 @@ final class CapturasUITests: XCTestCase {
             // falta, se sube) hasta que exista y se pueda tocar, también con el gesto del centro.
             // Primero con pasos cortos DENTRO de la lista (con el teléfono acostado mide ~130 pt y cada fila ~118: un gesto
             // normal se pasa de largo y la fila nunca queda a la vista); si no hay lista identificable, el camino de siempre.
-            let enLista = acomodarFilaEnLista(fila)
+            var enLista = acomodarFilaEnLista(fila)
+            if !enLista {
+                // La lista perezosa descarga las filas que quedan lejos: en vez de perseguirlas a gestos, se afina la búsqueda
+                // con el nombre (la búsqueda de la puerta es en vivo) y la fila queda arriba, a la vista.
+                refinarBusquedaDePuerta(caso.texto)
+                enLista = acomodarFilaEnLista(fila)
+            }
             if !enLista { traerFilaDeResultados(fila) }
             guard fila.exists else {
                 omitir("\(caso.captura): no apareció el boleto de «\(caso.texto)»")
@@ -1783,6 +1789,22 @@ final class CapturasUITests: XCTestCase {
         }
     }
 
+    /// Cambia la búsqueda de la puerta por `nombre` (borra lo escrito y escribe el nombre; la búsqueda consulta en vivo).
+    private func refinarBusquedaDePuerta(_ nombre: String) {
+        guard let campo = campoDeBusqueda(), campo.exists else { return }
+        let borrar = botonPorEtiqueta("Borrar búsqueda")
+        if borrar.exists && borrar.tocable {
+            borrar.tap()
+            pausa(0.8)
+        }
+        tocar(campo)
+        pausa(0.8)
+        escribir(campo, nombre)
+        pausa(0.8)
+        cerrarTeclado()
+        pausa(3)
+    }
+
     /// Desliza la lista de resultados `puntos` puntos (un paso corto, sin inercia que se pase de largo).
     private func deslizarLista(_ lista: XCUIElement, puntos: CGFloat, haciaElFinal: Bool) {
         let zona = lista.frame
@@ -1818,7 +1840,7 @@ final class CapturasUITests: XCTestCase {
     /// Toca una fila de la lista de resultados: con `tocar` si se puede; si asoma por un borde de la lista (más del 60 % a la
     /// vista), por coordenada en la parte visible. Solo abre la hoja del boleto: la hoja se cancela después.
     private func tocarFilaDeLista(_ fila: XCUIElement) -> Bool {
-        if fila.tocable { return tocar(fila) }
+        // Siempre por coordenada en la parte visible: `tocar` desplaza la pantalla para «traer a la vista» y movía la lista.
         guard let lista = listaDeResultados() else { return false }
         let marco = fila.frame
         let visible = marco.intersection(lista.frame)
