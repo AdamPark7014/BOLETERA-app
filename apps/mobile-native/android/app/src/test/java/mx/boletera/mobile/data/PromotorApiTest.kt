@@ -285,3 +285,72 @@ class RotulosPerfilPromotorTest {
         org.junit.Assert.assertEquals("Del aforo de todos tus eventos", RotulosPerfilPromotor.aforo(4))
     }
 }
+
+class BarraDeEventoTest {
+    @org.junit.Test
+    fun laBarraSoloApareceCuandoLaTarjetaYaSalio() {
+        // Antes de medir la tarjeta o con ella a la vista: no hay barra (el nombre se dice una sola vez).
+        org.junit.Assert.assertFalse(mx.boletera.mobile.ui.promotor.barraDeEventoVisible(0, 0))
+        org.junit.Assert.assertFalse(mx.boletera.mobile.ui.promotor.barraDeEventoVisible(0, 220))
+        org.junit.Assert.assertFalse(mx.boletera.mobile.ui.promotor.barraDeEventoVisible(100, 220))
+        org.junit.Assert.assertTrue(mx.boletera.mobile.ui.promotor.barraDeEventoVisible(212, 220))
+        org.junit.Assert.assertTrue(mx.boletera.mobile.ui.promotor.barraDeEventoVisible(900, 220))
+    }
+}
+
+/** PR-A4-08: la proyección de venta no pasa de la fecha del evento. */
+class FraseDeRitmoTest {
+    private fun resumen(dias: List<DiaVenta>, disponibles: Int, empieza: String) = ResumenEvento(
+        "e1", "Rock", "rock", "SCHEDULED", empieza, null, null, null,
+        TotalesEvento(1000, 1000 - disponibles, 0, disponibles, 10, 0.0, 0.0, 0, 0), emptyList(), dias, null,
+    )
+
+    private val semana = listOf(
+        DiaVenta("2026-12-06", 1, 14, 0.0), DiaVenta("2026-12-10", 1, 21, 0.0), DiaVenta("2026-12-11", 1, 7, 0.0),
+    )
+
+    @org.junit.Test
+    fun conElEventoDeHoyNoDicePorDias() {
+        // 19-dic 14:00 en México; el evento es 19-dic 20:00 en México (20-dic 02:00 UTC).
+        val ahora = FormatoEquipo.parseInstante("2026-12-19T20:00:00.000Z")!!
+        val dias = listOf(DiaVenta("2026-12-14", 1, 14, 0.0), DiaVenta("2026-12-15", 1, 21, 0.0), DiaVenta("2026-12-16", 1, 7, 0.0))
+        val r = resumen(dias, disponibles = 70, empieza = "2026-12-20T02:00:00.000Z")
+        val frase = fraseDeRitmo(r, ritmoPromotor(r, ahora), ahora, "hoy")
+        org.junit.Assert.assertEquals("El evento es hoy y todavía faltan 70 boletos por vender.", frase)
+    }
+
+    @org.junit.Test
+    fun siNoAlcanzaAntesDelEventoDiceCuantosQuedarian() {
+        val ahora = FormatoEquipo.parseInstante("2026-12-13T03:00:00.000Z")!!
+        val r = resumen(semana, disponibles = 70, empieza = "2026-12-20T02:00:00.000Z")
+        val ritmo = ritmoPromotor(r, ahora)
+        org.junit.Assert.assertEquals(6.0, ritmo.promedioSemana, 0.001)
+        val frase = fraseDeRitmo(r, ritmo, ahora, "en 7 días")!!
+        org.junit.Assert.assertTrue(frase, frase.contains("quedarán sin vender unos 34 boletos"))
+        org.junit.Assert.assertFalse(frase, frase.contains("12 días"))
+    }
+
+    @org.junit.Test
+    fun siAlcanzaDiceEnCuantosDias() {
+        val ahora = FormatoEquipo.parseInstante("2026-12-13T03:00:00.000Z")!!
+        val r = resumen(semana, disponibles = 20, empieza = "2026-12-20T02:00:00.000Z")
+        val frase = fraseDeRitmo(r, ritmoPromotor(r, ahora), ahora, "en 7 días")!!
+        org.junit.Assert.assertTrue(frase, frase.contains("se vende en 4 días"))
+    }
+
+    @org.junit.Test
+    fun sinRitmoOConElEventoYaEmpezadoNoHayFrase() {
+        val ahora = FormatoEquipo.parseInstante("2026-12-13T03:00:00.000Z")!!
+        val sinVentas = resumen(emptyList(), disponibles = 70, empieza = "2026-12-20T02:00:00.000Z")
+        org.junit.Assert.assertNull(fraseDeRitmo(sinVentas, ritmoPromotor(sinVentas, ahora), ahora, ""))
+        val empezado = resumen(semana, disponibles = 70, empieza = "2026-12-01T02:00:00.000Z")
+        org.junit.Assert.assertNull(fraseDeRitmo(empezado, ritmoPromotor(empezado, ahora), ahora, ""))
+    }
+
+    @org.junit.Test
+    fun menosDeUnoPorCientoDiceMenosDeUno() {
+        org.junit.Assert.assertEquals("<1 %", FormatoEquipo.pctSuave(69, 30000))
+        org.junit.Assert.assertEquals("0 %", FormatoEquipo.pctSuave(0, 30000))
+        org.junit.Assert.assertEquals("12 %", FormatoEquipo.pctSuave(12, 100))
+    }
+}

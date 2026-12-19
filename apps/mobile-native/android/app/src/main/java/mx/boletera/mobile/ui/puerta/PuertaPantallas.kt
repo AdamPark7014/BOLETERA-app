@@ -586,9 +586,16 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
         }
     }
 
-    ColumnaCentrada(Modifier, maximo = (if (apaisado) 760 else MedidasEquipo.COLUMNA_MAX_DP).dp) {
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (apaisado) 6.dp else 12.dp)) {
+    // Con letra grande el modo y el campo ocupaban ~45 % de la pantalla y los resultados quedaban en una franja (PU-A4-02): con
+    // resultados, el encabezado pasa a ser el primer renglón de la lista y se desplaza con ella.
+    val letraGrande = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+    val hayLista = (vm.busqueda as? CargaPersonal.Listo)?.datos?.isNotEmpty() == true
+    val encabezadoEnLista = letraGrande && hayLista
+    val encabezado: @Composable (Boolean) -> Unit = { conMargen ->
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = if (conMargen) 16.dp else 0.dp, vertical = if (apaisado) 6.dp else 12.dp),
+        ) {
             if (apaisado) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     InterruptorDeModo(vm, Modifier.weight(0.8f), sobreCamara = false)
@@ -604,6 +611,11 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
                 }
             }
         }
+    }
+
+    ColumnaCentrada(Modifier, maximo = (if (apaisado) 760 else MedidasEquipo.COLUMNA_MAX_DP).dp) {
+    Column(Modifier.fillMaxSize()) {
+        if (!encabezadoEnLista) encabezado(true)
 
         when (val r = vm.busqueda) {
             null -> EstadoVacio(
@@ -624,6 +636,7 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        if (encabezadoEnLista) item(key = "encabezado") { encabezado(false) }
                         items(grupos, key = { g -> g.boletos.first().id }) { g ->
                             if (g.boletos.size == 1) {
                                 val b = g.boletos.first()

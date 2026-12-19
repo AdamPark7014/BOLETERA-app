@@ -286,7 +286,7 @@ fun PerfilEquipoScreen(
                         add(
                             DatosFila(
                                 "Baja de esta cuenta", Icons.Outlined.AdminPanelSettings,
-                                subtitulo = "La da de baja tu administrador. Pídesela a él.",
+                                subtitulo = "La da de baja el administrador de tu cuenta. Pídesela a esa persona.",
                                 chevron = false,
                             ),
                         )

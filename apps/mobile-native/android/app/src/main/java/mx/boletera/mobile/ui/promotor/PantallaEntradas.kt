@@ -41,7 +41,11 @@ import mx.boletera.mobile.ui.comun.Radio
  * Es el conteo de boletos escaneados en el acceso (`totals.checkedIn` y `checkedInLastHour`).
  */
 @Composable
-internal fun EntradasPantalla(resumen: Carga<ResumenEvento>, encabezado: @Composable () -> Unit = {}) {
+internal fun EntradasPantalla(
+    resumen: Carga<ResumenEvento>,
+    encabezado: @Composable () -> Unit = {},
+    scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
+) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
     PullTodo(
@@ -53,9 +57,9 @@ internal fun EntradasPantalla(resumen: Carga<ResumenEvento>, encabezado: @Compos
             Modifier
                 .fillMaxSize()
                 .background(piel.fondo)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = Esp.Margen)
-                .padding(bottom = Esp.L),
+                .padding(top = Esp.S, bottom = Esp.L),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             encabezado()
@@ -141,7 +145,13 @@ private fun ContenidoEntradas(r: ResumenEvento) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
-            Dato("Última hora", "+${FormatoEquipo.entero(t.adentroUltimaHora)}", VerdePromotor, Modifier.weight(1f))
+            // El color es del tipo de dato, no del valor: con 0 entradas en la hora no es una buena noticia (PR-A4-18).
+            Dato(
+                "Última hora",
+                if (t.adentroUltimaHora > 0) "+${FormatoEquipo.entero(t.adentroUltimaHora)}" else "0",
+                if (t.adentroUltimaHora > 0) VerdePromotor else piel.tintaSuave,
+                Modifier.weight(1f),
+            )
             Dato("Por entrar", FormatoEquipo.entero(porEntrar), piel.tinta, Modifier.weight(1f))
         }
         if (t.adentro == 0) {

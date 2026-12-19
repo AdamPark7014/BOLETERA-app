@@ -31,6 +31,7 @@ import mx.boletera.mobile.data.ZonaResumen
 import mx.boletera.mobile.data.clasificarError
 import mx.boletera.mobile.data.eventShareUrl
 import mx.boletera.mobile.data.nombreArchivoVentas
+import mx.boletera.mobile.data.fraseDeRitmo
 import mx.boletera.mobile.data.ritmoPromotor
 import mx.boletera.mobile.data.zonasOrdenadas
 import mx.boletera.mobile.ui.LocalPiel
@@ -72,6 +73,8 @@ internal fun VentasPantalla(
     snackbar: SnackbarHostState,
     /** La tarjeta del evento: va como primer elemento de lo que se desplaza, no fija (capataz r3, P3-G1). */
     encabezado: @Composable () -> Unit = {},
+    /** El desplazamiento sube a quien lo creó: la barra fija del evento solo aparece cuando la tarjeta ya salió (PR-A4-01). */
+    scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
@@ -88,9 +91,10 @@ internal fun VentasPantalla(
             Modifier
                 .fillMaxSize()
                 .background(piel.fondo)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = Esp.Margen)
-                .padding(bottom = Esp.L),
+                // Aire bajo «Hola, …» (PR-A4-03): la tarjeta ya no queda pegada al saludo.
+                .padding(top = Esp.S, bottom = Esp.L),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             encabezado()
@@ -193,11 +197,11 @@ private fun RitmoDeVenta(r: ResumenEvento) {
             "Promedio de los últimos 7 días",
             if (ritmo.promedioSemana > 0.0) "${FormatoEquipo.entero(Math.round(ritmo.promedioSemana).toInt())} al día" else "Sin ventas",
         )
-        if (ritmo.diasParaAgotar != null) {
+        val frase = fraseDeRitmo(r, ritmo, ahora, cuando)
+        if (frase != null) {
             Divisor()
             Texto(
-                "Si sigue este ritmo, lo que falta se vende en ${cuantos(ritmo.diasParaAgotar, "día", "días")}" +
-                    (if (cuando.isNotBlank()) " (el evento es $cuando)." else "."),
+                frase,
                 tam = 14.sp,
                 color = piel.tintaSuave,
                 modifier = Modifier.padding(top = Esp.S),

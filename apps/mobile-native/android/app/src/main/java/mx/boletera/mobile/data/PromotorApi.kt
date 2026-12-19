@@ -66,6 +66,32 @@ fun ritmoPromotor(r: ResumenEvento, ahora: Long): RitmoPromotor {
     return RitmoPromotor(porDia[hoy]?.boletos ?: 0, porDia[ayer]?.boletos ?: 0, promedio, dias)
 }
 
+/**
+ * La frase de «Ritmo de venta» (PR-A4-08): la proyección no puede pasar de la fecha del evento. Para un evento de hoy decía
+ * «lo que falta se vende en 90 días». Ahora: hoy → cuánto falta; si no alcanza antes del evento → cuántos quedarían sin
+ * vender; si alcanza → en cuántos días. `null` si no hay ritmo o el evento ya empezó.
+ */
+fun fraseDeRitmo(r: ResumenEvento, ritmo: RitmoPromotor, ahora: Long, cuando: String): String? {
+    val dias = ritmo.diasParaAgotar ?: return null
+    val faltan = r.totales.disponibles
+    val inicio = FormatoEquipo.parseInstante(r.empieza) ?: return textoSinFecha(dias, cuando)
+    val falta = inicio - ahora
+    if (falta <= 0L) return null
+    val diasHasta = (falta / (24L * 60 * 60 * 1000)).toInt()
+    return when {
+        diasHasta == 0 -> "El evento es hoy y todavía faltan ${FormatoEquipo.boletos(faltan)} por vender."
+        dias <= diasHasta -> textoSinFecha(dias, cuando)
+        else -> {
+            val sinVender = Math.max(1, Math.round(faltan - ritmo.promedioSemana * diasHasta).toInt())
+            "Si sigue este ritmo, para el evento (${if (diasHasta == 1) "mañana" else "en $diasHasta días"}) quedarán sin vender unos ${FormatoEquipo.boletos(sinVender)}."
+        }
+    }
+}
+
+private fun textoSinFecha(dias: Int, cuando: String): String =
+    "Si sigue este ritmo, lo que falta se vende en ${if (dias == 1) "1 día" else "$dias días"}" +
+        (if (cuando.isNotBlank()) " (el evento es $cuando)." else ".")
+
 /** Las zonas del promotor: lo que más dinero deja primero; a igualdad, las más vendidas. */
 fun zonasOrdenadas(zonas: List<ZonaResumen>): List<ZonaResumen> =
     zonas.sortedWith(compareByDescending<ZonaResumen> { it.ingreso }.thenByDescending { it.vendidos }.thenBy { it.nombre })

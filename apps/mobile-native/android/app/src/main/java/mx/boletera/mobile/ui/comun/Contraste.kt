@@ -30,3 +30,12 @@ fun peligroLegible(peligro: Color, fondo: Color, minimo: Double = 4.5): Color {
 @Composable
 fun peligroLegible(fondo: Color = LocalPiel.current.superficie): Color =
     peligroLegible(LocalPiel.current.peligro, fondo)
+
+/**
+ * El borde de un botón o campo debe verse como borde: al menos 3:1 contra lo que tiene detrás (WCAG 1.4.11). El gris suave
+ * al 50 % de «Cerrar sesión» daba 2.19:1 y parecía un renglón (PR-A4-12). Se prueba contra los dos fondos de la piel.
+ */
+fun bordeLegible(base: Color, fondos: List<Color>): Color =
+    fondos.fold(base.copy(alpha = 1f)) { color, fondo -> peligroLegible(color, fondo, 3.0) }
+
+fun bordeLegible(base: Color, fondo: Color): Color = bordeLegible(base, listOf(fondo))

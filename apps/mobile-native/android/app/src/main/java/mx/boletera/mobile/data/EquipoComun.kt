@@ -101,6 +101,12 @@ object FormatoEquipo {
     /** «42 %» con el espacio fino de la maqueta. */
     fun pctTexto(pct: Int): String = "$pct %"
 
+    /** Como [pctTexto] pero con ventas y menos de 1 % dice «<1 %»: «0 %» con 69 boletos vendidos parecía un error (PR-A4-07). */
+    fun pctSuave(parte: Int, total: Int): String {
+        val pct = porcentaje(parte, total)
+        return if (parte > 0 && pct == 0) "<1 %" else pctTexto(pct)
+    }
+
     /** «▲ 12 %» o «▼ 8 %»; null cuando no hay con qué comparar. Más de 999 % se dice «más de 999 %» (capataz r3, A3-M1: «▲ 606153 %»). */
     fun variacion(pct: Double?): String? {
         if (pct == null) return null

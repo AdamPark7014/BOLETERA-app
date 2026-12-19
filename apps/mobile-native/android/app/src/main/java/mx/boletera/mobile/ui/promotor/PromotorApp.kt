@@ -7,7 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -189,7 +191,7 @@ private fun PromotorRaiz(
                         CifraPerfil(if (estadoEventos is EstadoCarga.Listo) FormatoEquipo.entero(lista.sumOf { it.vendidos }) else "–", RotulosPerfilPromotor.boletos(lista.size)),
                         CifraPerfil(
                             if (estadoEventos is EstadoCarga.Listo && lista.isNotEmpty()) {
-                                FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(lista.sumOf { it.vendidos }, lista.sumOf { it.capacidad }))
+                                FormatoEquipo.pctSuave(lista.sumOf { it.vendidos }, lista.sumOf { it.capacidad })
                             } else "–",
                             RotulosPerfilPromotor.aforo(lista.size),
                         ),
@@ -389,16 +391,26 @@ private fun ConEvento(
 
     // Fija solo una barra de 48 dp con el nombre del evento y el cambio; la tarjeta completa va dentro de lo que se
     // desplaza. Antes el selector se comía entre el 29 y el 46 % de la pantalla (capataz r3, P3-G1).
+    // El nombre del evento se dice UNA vez (PR-A4-01): la tarjeta va al inicio de lo que se desplaza y la barra fija de 48 dp
+    // solo aparece cuando la tarjeta ya salió de la vista; antes las dos estaban siempre, con el mismo nombre.
+    val scrollVentas = rememberScrollState()
+    val scrollEntradas = rememberScrollState()
+    val scroll = if (pestana == PESTANA_VENTAS) scrollVentas else scrollEntradas
+    var altoTarjeta by remember { mutableStateOf(0) }
     val tarjetaDelEvento: @Composable () -> Unit = {
-        SelectorEvento(actual, indice = lista.indexOf(actual) + 1, total = lista.size, margen = false) { hoja = true }
+        Box(Modifier.onSizeChanged { altoTarjeta = it.height }) {
+            SelectorEvento(actual, indice = lista.indexOf(actual) + 1, total = lista.size, margen = false) { hoja = true }
+        }
     }
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        BarraDeEvento(actual, puedeCambiar = lista.size > 1) { hoja = true }
+        AnimatedVisibility(visible = barraDeEventoVisible(scroll.value, altoTarjeta)) {
+            BarraDeEvento(actual, puedeCambiar = lista.size > 1) { hoja = true }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (pestana == PESTANA_VENTAS) {
-                VentasPantalla(resumen, tipos, promotor, snackbar, encabezado = tarjetaDelEvento)
+                VentasPantalla(resumen, tipos, promotor, snackbar, encabezado = tarjetaDelEvento, scroll = scrollVentas)
             } else {
-                EntradasPantalla(resumen, encabezado = tarjetaDelEvento)
+                EntradasPantalla(resumen, encabezado = tarjetaDelEvento, scroll = scrollEntradas)
             }
         }
     }
@@ -452,6 +464,10 @@ private fun ConEvento(
         }
     }
 }
+
+/** ¿Ya salió la tarjeta del evento de la vista? Entonces (y solo entonces) aparece la barra fija con su nombre. */
+internal fun barraDeEventoVisible(desplazadoPx: Int, altoTarjetaPx: Int): Boolean =
+    altoTarjetaPx > 0 && desplazadoPx >= altoTarjetaPx - 8
 
 /** La barra fija de 48 dp: el nombre del evento en un renglón y el ícono de cambio. */
 @Composable

@@ -106,7 +106,7 @@ fun BotonBT(
             modifier = base,
             shape = forma,
             contentPadding = padding,
-            border = BorderStroke(1.dp, (if (peligro) rojoLegible else piel.tintaSuave).copy(alpha = 0.5f)),
+            border = BorderStroke(1.dp, bordeLegible(if (peligro) rojoLegible else piel.tintaSuave, listOf(piel.fondo, piel.superficie))),
             colors = ButtonDefaults.outlinedButtonColors(
                 contentColor = rojoLegible,
                 disabledContentColor = piel.tintaSuave,
