@@ -79,6 +79,42 @@ final class AdminR8CabeceraTests: XCTestCase {
         XCTAssertGreaterThan(AdminHoyR8.aireSuperior, AdminHoyR8.degradadoDelScrim)
     }
 
+    /// ADM-R7-02: cada pieza que hace crecer la cabecera anclada tras el primer dibujo cambia la clave, y con ella el
+    /// ScrollView se arma de nuevo arriba del todo.
+    func testLaClaveDeLaCabeceraCambiaCuandoLlegaCadaPieza() {
+        var claves: Set<String> = []
+        for nombre in [false, true] {
+            for organizacion in [false, true] {
+                for enVivo in [false, true] {
+                    claves.insert(
+                        AdminHoyR8.claveDeLaCabecera(
+                            tieneNombre: nombre, tieneOrganizacion: organizacion, tieneEstadoEnVivo: enVivo))
+                }
+            }
+        }
+        XCTAssertEqual(claves.count, 8, "ocho combinaciones, ocho claves distintas")
+    }
+
+    func testLaMismaCabeceraDaLaMismaClaveYNoReconstruyeElScroll() {
+        let a = AdminHoyR8.claveDeLaCabecera(tieneNombre: true, tieneOrganizacion: true, tieneEstadoEnVivo: true)
+        let b = AdminHoyR8.claveDeLaCabecera(tieneNombre: true, tieneOrganizacion: true, tieneEstadoEnVivo: true)
+        XCTAssertEqual(a, b)
+    }
+
+    func testSoloConLaCabeceraAncladaElScrollCambiaDeIdentidad() {
+        let sinOrganizacion = AdminHoyR8.claveDeLaCabecera(
+            tieneNombre: true, tieneOrganizacion: false, tieneEstadoEnVivo: false)
+        let conOrganizacion = AdminHoyR8.claveDeLaCabecera(
+            tieneNombre: true, tieneOrganizacion: true, tieneEstadoEnVivo: false)
+        XCTAssertNotEqual(
+            AdminHoyR8.identidadDelScroll(cabeceraFija: true, clave: sinOrganizacion),
+            AdminHoyR8.identidadDelScroll(cabeceraFija: true, clave: conOrganizacion))
+        // Con letra grande o acostado la cabecera se desplaza con el contenido: la identidad no cambia nunca.
+        XCTAssertEqual(
+            AdminHoyR8.identidadDelScroll(cabeceraFija: false, clave: sinOrganizacion),
+            AdminHoyR8.identidadDelScroll(cabeceraFija: false, clave: conOrganizacion))
+    }
+
     func testLaTarjetaDeVendidoNoRepiteLosBoletosNiLasOrdenes() {
         XCTAssertFalse(AdminHoyR8.repiteConteoEnLaTarjeta)
     }

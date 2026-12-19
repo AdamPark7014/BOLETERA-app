@@ -41,8 +41,9 @@ struct AdminHoyView: View {
                 // ScrollView (`pinnedViews`), no una vista de fuera. Antes, hermana o `safeAreaInset`, su alto cambiaba
                 // después del primer dibujo (llega el nombre de la organización, aparece la pastilla), el ScrollView se
                 // movía hacia abajo conservando la posición visual de su contenido y «En vivo · 1:27 p. m.» quedaba ≈22 pt
-                // cortada bajo la cabecera. Así ningún cambio de alto mueve el ScrollView, y lo que se desplaza empieza
-                // en el selector Hoy / 7 días / 30 días. La pastilla vive en un solo sitio: la cabecera.
+                // cortada bajo la cabecera. Anclada, lo que se desplaza empieza en el selector Hoy / 7 días / 30 días y la
+                // pastilla vive en un solo sitio: la cabecera. Aun así, UIKit/SwiftUI conserva la posición visual del
+                // selector cuando la cabecera crece, y lo deja ≈22 pt bajo ella (visto en captura): por eso el `.id` de abajo.
                 ScrollView {
                     if fija {
                         LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
@@ -76,6 +77,9 @@ struct AdminHoyView: View {
                 }
                 .refreshable { await modelo.cargarTodo(api: api) }
                 .background(piel.fondo.ignoresSafeArea())
+                // ADM-R7-02: si la cabecera anclada cambia de alto después del primer dibujo, el ScrollView se arma otra vez
+                // arriba del todo en vez de quedarse un renglón desplazado (con letra grande o acostado no cambia nada).
+                .id(AdminHoyR8.identidadDelScroll(cabeceraFija: fija, clave: claveDeCabecera))
             }
             // Lo que se desplaza no pasa por debajo del reloj ni de las señales sin un fondo que lo tape (ADM-07).
             .scrimBarraEstado()
@@ -138,6 +142,16 @@ struct AdminHoyView: View {
             filaDeTitulo
             estadoEnVivo
         }
+    }
+
+    /// Lo que, al aparecer, hace crecer la cabecera después del primer dibujo (nombre, organización, pastilla «En vivo»).
+    private var claveDeCabecera: String {
+        let organizacion: String = sesion.usuario?.organizationName ?? ""
+        return AdminHoyR8.claveDeLaCabecera(
+            tieneNombre: nombrePila != nil,
+            tieneOrganizacion: !organizacion.isEmpty,
+            tieneEstadoEnVivo: modelo.actualizadoEn != nil
+        )
     }
 
     /// La cabecera cuando va fija (título, buscar y «En vivo»): con su propio fondo para que lo que se desplaza pase por

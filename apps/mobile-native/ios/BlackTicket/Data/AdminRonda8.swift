@@ -68,6 +68,21 @@ enum AdminHoyR8 {
     /// La tarjeta de «Vendido hoy» ya no repite «7 boletos · 3 órdenes»: las tarjetas de Órdenes y Boletos que van debajo
     /// dicen lo mismo con su comparación (ADM-R3-05).
     static let repiteConteoEnLaTarjeta = false
+
+    /// Clave de lo que hace crecer la cabecera anclada DESPUÉS del primer dibujo (ADM-R7-02): llega el nombre («HOY» pasa a
+    /// «HOLA, ADMIN»), llega la organización (el subtítulo pasa de un renglón a dos en el teléfono) y aparece la pastilla
+    /// «En vivo» al terminar la primera carga. Con la cabecera anclada, el ScrollView conservaba la posición visual de lo que
+    /// tenía debajo y el selector Hoy / 7 días / 30 días quedaba ≈22 pt bajo ella. La vista usa esta clave como `.id` del
+    /// ScrollView: cada vez que cambia, el ScrollView se arma de nuevo, arriba del todo y con la cabecera ya a su alto final.
+    static func claveDeLaCabecera(tieneNombre: Bool, tieneOrganizacion: Bool, tieneEstadoEnVivo: Bool) -> String {
+        "cabecera-\(tieneNombre ? 1 : 0)\(tieneOrganizacion ? 1 : 0)\(tieneEstadoEnVivo ? 1 : 0)"
+    }
+
+    /// Clave de identidad del ScrollView de Hoy: con la cabecera anclada, la de arriba; con la cabecera que se desplaza
+    /// (letra grande, teléfono acostado) una constante, para que nada cambie ahí.
+    static func identidadDelScroll(cabeceraFija: Bool, clave: String) -> String {
+        cabeceraFija ? clave : "cabecera-libre"
+    }
 }
 
 // MARK: Raya de «lo que debería ir» (ADM-R6-02)
