@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 14:25 (México) · claude-code · desplegada la auditoría de seguridad (rondas 1 a 4)
+
+- **Adam:** «Publica» (19-12, 13:56), en respuesta a si se subían las entregas de seguridad.
+- **Desplegado:** imagen `blackticket:dc617046` (main completo: incluye también lo de tienda, panel y taquilla de los otros
+  hilos desde `cea3285`) con `infra/servidor/desplegar.sh`; sin migraciones pendientes. Respaldos:
+  `respaldos/blackticket-20261219-antes-seguridad.dump` (19 MB, 86 tablas) y `env-20261219-antes-seguridad`. Para volver
+  atrás: `BT_TAG=cea3285` en `.env` y `docker compose up -d` (la imagen sigue en el servidor).
+- **Verificado dentro del servidor:** API sana (base, Redis), web/panel/taquilla 200; «olvidé mi contraseña» ya no da
+  enlace; `POST /taquilla/checkout` sin sesión 401; reventa pública sin códigos. SPEI/OXXO quedan apagados hasta Banorte real.
+- **Disco del servidor: 2.3 GB libres (97 %)**. Antes del siguiente despliegue hay que liberar (la imagen `cea3285`
+  ocupa ~2.5 GB y ya no se necesitará cuando esta se confirme); pedir el sí de Adam para borrar.
+
 ## 19-12-2026, 08:00 (México) · claude-code · «impresionante»: funciones y rondas del capataz en panel y tienda
 
 - **Pedido de Adam:** «Se ve mejor, pero no me convence… autocalifícate como si esto fuera un 2 de 10… cómo hacer algo
