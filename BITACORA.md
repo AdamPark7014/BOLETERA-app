@@ -21,6 +21,12 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   `MAIL_FROM="Black Ticket <noreply@blackticketapp.com>"`, desplegar main con `infra/servidor/desplegar.sh` y ver en el log
   «Correo por la API de Brevo». Ojo: disco del servidor al 97 %, liberar antes (ver entrada de 14:25).
 
+- **15:05 · boleto «muy padre» (Adam: «Si me llegó ahora mándame un boleto muy padre vale»):** diseño premium negro y dorado
+  (foto, fecha, zona/fila/asiento, talón dorado con QR del código) hecho en HTML → PDF con Chromium, fuera del repo en
+  `C:\dev\datos\proyectos-claude\black-ticket\correo-brevo-2026-12-19\diseno\` (`generar.cjs`). Mandado solo a Adam:
+  entregado y abierto. **Hallazgo:** el PDF y el correo reales (`ticket-pdf.service.ts`, `email-layout.ts`) dicen
+  «BOLETERA» y son grises; pasar este diseño al PDF real espera el sí de Adam.
+
 ## 19-12-2026, 14:25 (México) · claude-code · desplegada la auditoría de seguridad (rondas 1 a 4)
 
 - **Adam:** «Publica» (19-12, 13:56), en respuesta a si se subían las entregas de seguridad.
