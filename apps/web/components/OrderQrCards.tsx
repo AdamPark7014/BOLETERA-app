@@ -179,6 +179,7 @@ export function OrderQrCards({
                 code={t.code}
                 left={left}
                 progress={progress}
+                now={now}
                 allowTransfer={allowTransfer}
                 allowResale={allowResale}
                 holderName={seat?.holderName ?? holderName}
@@ -245,6 +246,7 @@ function Stub({
   code,
   left,
   progress,
+  now = 0,
   loading = false,
   allowTransfer = true,
   allowResale = true,
@@ -260,6 +262,8 @@ function Stub({
   code?: string;
   left: number | null;
   progress: number;
+  /** Hora actual (ms) para el reloj «En vivo»; 0 mientras no hay reloj. */
+  now?: number;
   loading?: boolean;
   allowTransfer?: boolean;
   allowResale?: boolean;
@@ -314,7 +318,8 @@ function Stub({
 
       <dl className={styles.facts}>
         {facts.map((f) => (
-          <div key={f.k}>
+          // Titular y tipo van en su propio renglón: junto a la butaca se encimaban.
+          <div key={f.k} data-wide={f.k === 'Titular' || f.k === 'Tipo' ? '' : undefined}>
             <dt>{f.k}</dt>
             <dd>{f.v}</dd>
           </div>
@@ -324,6 +329,17 @@ function Stub({
       <div className={styles.perforation} aria-hidden="true" />
 
       <div className={styles.qrArea}>
+        {qr && now ? (
+          // Reloj con segundos: en la puerta se ve que la pantalla está viva y no es
+          // una captura (junto con la franja de luz sobre el QR).
+          <span className={styles.livePill}>
+            <i aria-hidden="true" />
+            En vivo
+            <time dateTime={new Date(now).toISOString()}>
+              {new Date(now).toLocaleTimeString('es-MX', { hour12: false })}
+            </time>
+          </span>
+        ) : null}
         <div className={ring.qrRingWrap}>
           <svg className={ring.qrRing} viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r={RING_R} className={ring.qrRingTrack} />
@@ -339,6 +355,7 @@ function Stub({
             />
           </svg>
           <div className={styles.qrFrame}>
+            {qr ? <span className={styles.liveSheen} aria-hidden="true" /> : null}
             {qr ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={qr} alt={`Código QR del boleto ${code ?? ''}`} width={220} height={220} />

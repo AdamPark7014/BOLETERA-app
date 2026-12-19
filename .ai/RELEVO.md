@@ -1,5 +1,6 @@
 # RELEVO
 
+> 19-12 15:30 · claude-code · correos, PDF y QR web con la marca Black Ticket en main sin desplegar (ya no dicen «BOLETERA»); temas por evento y apps pendientes; ver `BITACORA.md`.
 > 19-12 14:45 · claude-code · correo por la API de Brevo en main sin desplegar; dominio blackticketapp.com autenticado (SPF/DKIM/DMARC en Cloudflare) y remitente «Black Ticket <noreply@blackticketapp.com>»; prueba entregada a Adam; falta su sí para poner `BREVO_API_KEY` en el `.env` del servidor y desplegar; ver `BITACORA.md`.
 > 19-12 14:25 · claude-code · desplegada `dc617046` (seguridad rondas 1–4 + main de los otros hilos); respaldo `blackticket-20261219-antes-seguridad.dump`; servidor con 2.3 GB libres: liberar con el sí de Adam antes del próximo despliegue.
 > 19-12 08:00 · claude-code · panel y tienda «impresionante»: funciones (sesiones, órdenes paginadas y ordenables, Ctrl+K, campana, eliminar cuenta, esqueletos) y rondas 1–2 del capataz (tienda 8.2, panel 7.1) en main sin desplegar; ver `BITACORA.md`.

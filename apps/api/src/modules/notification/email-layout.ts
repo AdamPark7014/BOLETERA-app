@@ -18,20 +18,34 @@
 /** Ancho canónico del cuerpo. Más de 600 px se recorta en Outlook. */
 const BODY_WIDTH = 600;
 
+/**
+ * Marca Black Ticket: cabecera negra con el logo, cuerpo claro (los clientes de
+ * correo en modo oscuro invierten mal los fondos negros largos) y dorado de
+ * marca solo en el botón y los acentos. Mismos valores que `@boletera/ui`.
+ */
 const COLOR = {
-  page: '#f4f4f5',
+  page: '#eeebe6',
   card: '#ffffff',
-  border: '#e4e4e7',
-  ink: '#18181b',
-  muted: '#52525b',
-  faint: '#71717a',
-  accent: '#6d28d9',
-  accentInk: '#ffffff',
+  border: '#e7e2da',
+  ink: '#141312',
+  muted: '#4f4a44',
+  faint: '#7a736b',
+  night: '#0b0b0c',
+  nightInk: '#f3efe9',
+  gold: '#A68A6B',
+  goldSoft: '#D9C2A3',
+  /** Dorado oscurecido para enlaces sobre blanco (contraste ≥ 4.5:1). */
+  link: '#6f573d',
+  accent: '#A68A6B',
+  accentInk: '#0b0b0c',
 } as const;
+
+/** Nombre de la marca en el texto plano y en los títulos. */
+export const BRAND_NAME = 'Black Ticket';
 
 /** Paleta de los avisos destacados. El texto siempre es legible en blanco y negro. */
 const TONE = {
-  info: { bg: '#eef2ff', border: '#c7d2fe', ink: '#3730a3' },
+  info: { bg: '#f7f2ea', border: '#e6d8c3', ink: '#5c4630' },
   success: { bg: '#ecfdf5', border: '#a7f3d0', ink: '#065f46' },
   warning: { bg: '#fffbeb', border: '#fde68a', ink: '#92400e' },
   danger: { bg: '#fef2f2', border: '#fecaca', ink: '#991b1b' },
@@ -49,7 +63,18 @@ export type EmailBlock =
   | { kind: 'list'; title?: string; items: string[]; ordered?: boolean }
   | { kind: 'callout'; tone: EmailTone; title?: string; text: string }
   | { kind: 'code'; label?: string; value: string; helper?: string }
-  | { kind: 'divider' };
+  | { kind: 'divider' }
+  /** Tarjeta del evento: título, fecha y recinto sobre negro con la fecha en dorado. */
+  | {
+      kind: 'event';
+      title: string;
+      when: string;
+      venue?: string;
+      /** Línea corta en dorado arriba del título («Tus boletos», «Recordatorio»). */
+      eyebrow?: string;
+    }
+  /** Boletos de la orden, uno por renglón: «Platea VIP · Fila C · Asiento 14». */
+  | { kind: 'tickets'; title?: string; items: { label: string; tag?: string }[] };
 
 export type EmailDocument = {
   subject: string;
@@ -183,7 +208,7 @@ function renderDetails(block: Extract<EmailBlock, { kind: 'details' }>): string 
 function renderCta(block: Extract<EmailBlock, { kind: 'cta' }>): string {
   const href = safeUrl(block.url);
   const helper = block.helper
-    ? `<p style="margin:12px 0 0;color:${COLOR.muted};font-size:12px;line-height:1.5">${escapeHtml(block.helper)}</p>`
+    ? `<p style="margin:0 0 12px;color:${COLOR.muted};font-size:12px;line-height:1.5">${escapeHtml(block.helper)}</p>`
     : '';
   /*
    * El botón es una tabla con `bgcolor`: Outlook ignora `background` en un <a>
@@ -191,10 +216,10 @@ function renderCta(block: Extract<EmailBlock, { kind: 'cta' }>): string {
    * texto porque hay clientes (y reenvíos a WhatsApp) que descartan el enlace.
    */
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px">
-<tr><td bgcolor="${COLOR.accent}" style="border-radius:8px">
-<a href="${href}" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;color:${COLOR.accentInk};text-decoration:none;border-radius:8px">${escapeHtml(block.label)}</a>
+<tr><td bgcolor="${COLOR.accent}" style="border-radius:999px">
+<a href="${href}" style="display:inline-block;padding:15px 34px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;color:${COLOR.accentInk};text-decoration:none;border-radius:999px">${escapeHtml(block.label)}</a>
 </td></tr></table>
-<p style="margin:0 0 20px;color:${COLOR.faint};font-size:12px;line-height:1.5;word-break:break-all">Si el botón no funciona, copia esta dirección en tu navegador:<br/><a href="${href}" style="color:${COLOR.accent}">${href}</a></p>${helper}`;
+${helper}<p style="margin:0 0 20px;color:${COLOR.faint};font-size:12px;line-height:1.5;word-break:break-all">Si el botón no funciona, copia esta dirección en tu navegador:<br/><a href="${href}" style="color:${COLOR.link}">${href}</a></p>`;
 }
 
 function renderList(block: Extract<EmailBlock, { kind: 'list' }>): string {
@@ -235,8 +260,41 @@ function renderCode(block: Extract<EmailBlock, { kind: 'code' }>): string {
 </td></tr></table>${helper}`;
 }
 
+function renderEvent(block: Extract<EmailBlock, { kind: 'event' }>): string {
+  const eyebrow = block.eyebrow
+    ? `<p style="margin:0 0 8px;color:${COLOR.goldSoft};font-size:11px;font-weight:700;letter-spacing:.24em;text-transform:uppercase">${escapeHtml(block.eyebrow)}</p>`
+    : '';
+  const venue = block.venue
+    ? `<p style="margin:4px 0 0;color:#b9b0a5;font-size:14px;line-height:1.5">${escapeHtml(block.venue)}</p>`
+    : '';
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 22px">
+<tr><td bgcolor="${COLOR.night}" style="padding:22px 22px 20px;border-radius:14px;border-left:4px solid ${COLOR.gold}">
+${eyebrow}<p style="margin:0;color:#ffffff;font-size:24px;font-weight:800;line-height:1.2">${escapeHtml(block.title)}</p>
+<p style="margin:10px 0 0;color:${COLOR.goldSoft};font-size:15px;font-weight:700;line-height:1.4">${escapeHtml(block.when)}</p>${venue}
+</td></tr></table>`;
+}
+
+function renderTickets(block: Extract<EmailBlock, { kind: 'tickets' }>): string {
+  const title = block.title
+    ? `<p style="margin:0 0 8px;color:${COLOR.faint};font-size:12px;letter-spacing:.08em;text-transform:uppercase">${escapeHtml(block.title)}</p>`
+    : '';
+  const rows = block.items
+    .map(
+      (item, index) => `<tr>
+<td style="padding:12px 14px;border-top:${index === 0 ? '0' : `1px dashed ${COLOR.border}`};color:${COLOR.ink};font-size:15px;font-weight:700;vertical-align:middle"><span style="color:${COLOR.gold}">&#9733;</span>&nbsp; ${escapeHtml(item.label)}</td>
+<td align="right" style="padding:12px 14px;border-top:${index === 0 ? '0' : `1px dashed ${COLOR.border}`};color:${COLOR.link};font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle;white-space:nowrap">${escapeHtml(item.tag ?? '')}</td>
+</tr>`
+    )
+    .join('');
+  return `${title}<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border:1px solid ${COLOR.border};border-radius:12px;border-collapse:separate;background-color:#faf8f5;margin:0 0 20px">${rows}</table>`;
+}
+
 function renderBlockHtml(block: EmailBlock): string {
   switch (block.kind) {
+    case 'event':
+      return renderEvent(block);
+    case 'tickets':
+      return renderTickets(block);
     case 'paragraph':
       return renderParagraph(block);
     case 'details':
@@ -260,6 +318,21 @@ function renderBlockHtml(block: EmailBlock): string {
 
 function renderBlockText(block: EmailBlock): string[] {
   switch (block.kind) {
+    case 'event':
+      return [
+        ...(block.eyebrow ? [block.eyebrow.toUpperCase()] : []),
+        block.title,
+        block.when,
+        ...(block.venue ? [block.venue] : []),
+        '',
+      ];
+    case 'tickets': {
+      const lines = block.title ? [block.title.toUpperCase()] : [];
+      for (const item of block.items)
+        lines.push(`  * ${item.label}${item.tag ? ` (${item.tag})` : ''}`);
+      lines.push('');
+      return lines;
+    }
     case 'paragraph':
       return [block.text, ''];
     case 'details': {
@@ -300,7 +373,7 @@ function renderBlockText(block: EmailBlock): string[] {
  *
  * El `preheader` va en un span oculto al principio del cuerpo: es el texto que
  * la bandeja enseña junto al asunto. Sin él, Gmail muestra el primer contenido
- * que encuentre (normalmente "BOLETERA") y todos los correos se ven iguales.
+ * que encuentre (normalmente el logo) y todos los correos se ven iguales.
  */
 export function renderEmailDocument(doc: EmailDocument): RenderedEmail {
   const body = doc.blocks.map(renderBlockHtml).join('\n');
@@ -320,10 +393,13 @@ export function renderEmailDocument(doc: EmailDocument): RenderedEmail {
 <span style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all">${escapeHtml(doc.preheader)}</span>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;background-color:${COLOR.page}">
 <tr><td align="center" style="padding:24px 12px">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${BODY_WIDTH}" style="width:100%;max-width:${BODY_WIDTH}px;background-color:${COLOR.card};border:1px solid ${COLOR.border};border-radius:12px">
-<tr><td style="padding:24px 28px 8px;font-family:Arial,Helvetica,sans-serif">
-<p style="margin:0 0 20px;font-size:18px;font-weight:800;letter-spacing:.14em;color:${COLOR.ink}">BOLETERA</p>
-<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:${COLOR.ink}">${escapeHtml(doc.heading)}</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${BODY_WIDTH}" style="width:100%;max-width:${BODY_WIDTH}px;background-color:${COLOR.card};border:1px solid ${COLOR.border};border-radius:16px;overflow:hidden">
+<tr><td bgcolor="${COLOR.night}" align="center" style="padding:22px 28px 18px;border-radius:16px 16px 0 0;border-bottom:3px solid ${COLOR.gold}">
+<p style="margin:0;font-family:'Snell Roundhand','Apple Chancery','Brush Script MT',cursive;font-size:38px;line-height:1;font-style:italic;color:#ffffff">Black</p>
+<p style="margin:4px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:.5em;color:${COLOR.goldSoft}">&#9733; TICKET &#9733;</p>
+</td></tr>
+<tr><td style="padding:28px 28px 8px;font-family:Arial,Helvetica,sans-serif">
+<h1 style="margin:0 0 18px;font-size:24px;line-height:1.25;color:${COLOR.ink}">${escapeHtml(doc.heading)}</h1>
 ${body}
 </td></tr>
 <tr><td style="padding:8px 28px 24px;font-family:Arial,Helvetica,sans-serif;border-top:1px solid ${COLOR.border}">
@@ -331,13 +407,14 @@ ${footer}
 <p style="margin:8px 0 0;color:${COLOR.faint};font-size:12px;line-height:1.5">Este es un correo transaccional relacionado con tu compra; no es publicidad y no puede darse de baja.</p>
 </td></tr>
 </table>
+<p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;color:${COLOR.faint};font-size:11px;letter-spacing:.06em">${BRAND_NAME} · blackticketapp.com</p>
 </td></tr>
 </table>
 </body>
 </html>`;
 
   const textLines = [
-    'BOLETERA',
+    BRAND_NAME.toUpperCase(),
     '',
     doc.heading,
     '',

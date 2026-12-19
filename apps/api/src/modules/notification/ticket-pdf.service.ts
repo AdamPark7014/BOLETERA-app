@@ -68,7 +68,16 @@ export type TicketPdfOptions = {
 
 /** Medidas del documento. A4 en puntos (72 pt = 1 pulgada). */
 const MARGIN = 42;
-const QR_SIZE = 116;
+
+/** Colores de la marca Black Ticket (mismos valores que `@boletera/ui`). */
+const PDF = {
+  night: '#141312',
+  gold: '#A68A6B',
+  goldDeep: '#8B7053',
+  goldSoft: '#D9C2A3',
+  paper: '#f6f3ee',
+  faint: '#7a736b',
+} as const;
 
 @Injectable()
 export class TicketPdfService {
@@ -87,7 +96,7 @@ export class TicketPdfService {
       margin: MARGIN,
       info: {
         Title: `Boletos ${opts.publicId} · ${context.event.title}`,
-        Author: 'BOLETERA',
+        Author: 'Black Ticket',
         Subject: `Boletos de la orden ${opts.publicId}`,
       },
     });
@@ -193,10 +202,12 @@ export class TicketPdfService {
   }
 
   /**
-   * Una página = un boleto.
+   * Una página = un boleto, con la marca Black Ticket.
    *
-   * Todo el diseño es en escala de grises y con etiquetas de texto: impreso en
-   * blanco y negro no se pierde ni un dato (nada depende del color).
+   * El boleto es una tarjeta: cuerpo negro con evento y butaca, línea de corte
+   * con muescas y talón dorado con el QR del código. La hoja es blanca (no se
+   * gasta tinta de más al imprimir) y todo dato va en texto con su etiqueta: en
+   * blanco y negro el negro sigue negro y el dorado sale gris, sin perder nada.
    */
   private async drawTicketPage(
     doc: PDFKit.PDFDocument,
@@ -217,161 +228,223 @@ export class TicketPdfService {
     const event = context.event;
     const offerName = ticket.offerName ?? context.offerByTicketCode.get(ticket.code) ?? null;
 
-    // --- Cabecera
-    doc.fillColor('#000000').font('Helvetica-Bold').fontSize(15).text('BOLETERA', left, MARGIN);
+    // --- Cabecera: logo y número de boleto
+    this.drawLogo(doc, left, MARGIN - 4);
     doc
       .font('Helvetica')
-      .fontSize(9)
-      .fillColor('#444444')
-      .text(`Boleto ${index + 1} de ${total} · Orden ${opts.publicId}`, left, MARGIN + 3, {
-        width,
-        align: 'right',
-      });
+      .fontSize(8.5)
+      .fillColor(PDF.faint)
+      .text(`Boleto ${index + 1} de ${total}`, left, MARGIN + 2, { width, align: 'right' })
+      .text(`Orden ${opts.publicId}`, left, doc.y + 1, { width, align: 'right' });
 
-    let y = MARGIN + 26;
-    doc.moveTo(left, y).lineTo(right, y).lineWidth(1).strokeColor('#111111').stroke();
-    y += 16;
+    // --- Tarjeta del boleto
+    const top = MARGIN + 58;
+    const cardH = 300;
+    const stubW = 158;
+    const bodyW = width - stubW;
+    const cutX = left + bodyW;
 
-    // --- Evento y recinto
+    doc.save();
+    doc.roundedRect(left, top, width, cardH, 14).clip();
+    doc.rect(left, top, bodyW, cardH).fill(PDF.night);
+    doc.rect(cutX, top, stubW, cardH).fill(PDF.gold);
+    doc.restore();
+
+    // Muescas y línea de corte
+    doc.circle(cutX, top, 9).fill('#ffffff');
+    doc.circle(cutX, top + cardH, 9).fill('#ffffff');
     doc
-      .fillColor('#000000')
-      .font('Helvetica-Bold')
-      .fontSize(20)
-      .text(event.title, left, y, { width });
-    y = doc.y + 6;
+      .moveTo(cutX, top + 14)
+      .lineTo(cutX, top + cardH - 14)
+      .lineWidth(1.2)
+      .dash(4, { space: 3 })
+      .strokeColor('#ffffff')
+      .stroke()
+      .undash();
 
+    // Cuerpo: evento
+    const pad = 22;
+    const innerW = bodyW - pad * 2;
+    let y = top + pad;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(PDF.goldSoft)
+      .text('BLACK TICKET PRESENTA', left + pad, y, { width: innerW, characterSpacing: 2.2 });
+    y = doc.y + 6;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(21)
+      .fillColor('#ffffff')
+      .text(event.title, left + pad, y, { width: innerW, height: 54, ellipsis: true, lineGap: 1 });
+    y = Math.min(doc.y, y + 54) + 8;
     doc
       .font('Helvetica-Bold')
       .fontSize(11)
-      .fillColor('#111111')
-      .text(formatEventDateTime(event.startsAt, event.timezone), left, y, { width });
-    y = doc.y + 2;
-
+      .fillColor(PDF.goldSoft)
+      .text(formatEventDateTime(event.startsAt, event.timezone), left + pad, y, { width: innerW });
+    y = doc.y + 3;
     const venueName = event.venueName ?? 'Recinto por confirmar';
     const venueAddress = [event.venueAddress, event.venueCity, event.venueState]
       .filter(Boolean)
       .join(', ');
-    doc.font('Helvetica').fontSize(11).fillColor('#111111').text(venueName, left, y, { width });
-    y = doc.y;
+    doc
+      .font('Helvetica')
+      .fontSize(10)
+      .fillColor('#e7dccd')
+      .text(venueName, left + pad, y, {
+        width: innerW,
+      });
     if (venueAddress) {
       doc
-        .font('Helvetica')
-        .fontSize(9.5)
-        .fillColor('#444444')
-        .text(venueAddress, left, y, { width });
-      y = doc.y;
+        .fontSize(8.5)
+        .fillColor('#a79c90')
+        .text(venueAddress, left + pad, doc.y + 1, { width: innerW, height: 22, ellipsis: true });
     }
-    y += 14;
 
-    // --- Bloque principal: butaca a la izquierda, código a la derecha
-    const boxTop = y;
-    const boxHeight = 168;
-    const qrX = right - QR_SIZE - 16;
-    doc.roundedRect(left, boxTop, width, boxHeight, 8).lineWidth(1).strokeColor('#111111').stroke();
-
-    const infoWidth = qrX - left - 32;
-    let infoY = boxTop + 16;
-    const field = (label: string, value: string, size = 13) => {
-      doc
-        .font('Helvetica')
-        .fontSize(8)
-        .fillColor('#555555')
-        .text(label.toUpperCase(), left + 16, infoY, {
-          width: infoWidth,
-          characterSpacing: 0.6,
-        });
-      infoY = doc.y + 1;
+    // Cuerpo: butaca en grande
+    const gridY = top + cardH - 118;
+    doc
+      .moveTo(left + pad, gridY)
+      .lineTo(cutX - pad, gridY)
+      .lineWidth(0.6)
+      .strokeColor('#3a352f')
+      .stroke();
+    const general = !ticket.section && !ticket.row && !ticket.seatNumber;
+    const cells = general
+      ? [{ k: 'ACCESO', v: 'General', w: 1 }]
+      : [
+          { k: 'SECCIÓN', v: ticket.section || '—', w: 0.46 },
+          { k: 'FILA', v: ticket.row || '—', w: 0.22 },
+          { k: 'ASIENTO', v: ticket.seatNumber || '—', w: 0.32 },
+        ];
+    let cx = left + pad;
+    for (const cell of cells) {
+      const cw = innerW * cell.w;
       doc
         .font('Helvetica-Bold')
-        .fontSize(size)
-        .fillColor('#000000')
-        .text(value, left + 16, infoY, {
-          width: infoWidth,
-        });
-      infoY = doc.y + 8;
-    };
+        .fontSize(7)
+        .fillColor('#8f857a')
+        .text(cell.k, cx, gridY + 12, { width: cw - 6, characterSpacing: 1.6 });
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(20)
+        .fillColor('#ffffff')
+        .text(cell.v, cx, gridY + 24, { width: cw - 6, height: 26, ellipsis: true });
+      cx += cw;
+    }
+    const footY = gridY + 62;
+    doc
+      .moveTo(left + pad, footY)
+      .lineTo(cutX - pad, footY)
+      .lineWidth(0.6)
+      .strokeColor('#3a352f')
+      .stroke();
+    doc
+      .font('Helvetica')
+      .fontSize(8.5)
+      .fillColor('#a79c90')
+      .text('Titular ', left + pad, footY + 12, { continued: true })
+      .font('Helvetica-Bold')
+      .fillColor('#f3efe9')
+      .text(opts.buyerName || 'Sin nombre');
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.5)
+      .fillColor(PDF.goldSoft)
+      .text((offerName ?? 'Entrada general').toUpperCase(), left + pad, footY + 12, {
+        width: innerW,
+        align: 'right',
+        characterSpacing: 1,
+      });
 
-    // Sin `offerName`: el tipo de boleto ya va en su propio campo y repetirlo
-    // aquí daba "General · Entrada general".
-    field('Ubicación', seatLabel({ ...ticket, offerName: null }), 15);
-    field('Tipo de boleto', offerName ?? 'Entrada general', 12);
-    field('Titular', opts.buyerName || 'Sin nombre', 12);
-
-    // QR estático: contiene el código del boleto, nada más. Sin firma y sin
-    // credencial de la orden — este papel puede acabar impreso o reenviado.
+    // Talón: QR estático con el código, nada más. Sin firma y sin credencial de
+    // la orden — este papel puede acabar impreso o reenviado.
+    const qrBox = 118;
+    const qrX = cutX + (stubW - qrBox) / 2;
+    const qrY = top + 52;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7)
+      .fillColor(PDF.night)
+      .text('CÓDIGO DEL BOLETO', cutX, top + 28, {
+        width: stubW,
+        align: 'center',
+        characterSpacing: 1.6,
+      });
+    doc.roundedRect(qrX, qrY, qrBox, qrBox, 10).fill('#ffffff');
     const qrDataUrl = await QRCode.toDataURL(ticket.code, {
       width: 320,
-      margin: 1,
+      margin: 0,
       errorCorrectionLevel: 'M',
-      color: { dark: '#000000', light: '#FFFFFF' },
+      color: { dark: '#0b0b0c', light: '#FFFFFF' },
     });
     const qrBuffer = Buffer.from(qrDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64');
-    doc.image(qrBuffer, qrX, boxTop + 14, { width: QR_SIZE, height: QR_SIZE });
+    doc.image(qrBuffer, qrX + 9, qrY + 9, { width: qrBox - 18, height: qrBox - 18 });
+    doc
+      .font('Courier-Bold')
+      .fontSize(11)
+      .fillColor(PDF.night)
+      .text(ticket.code, cutX + 6, qrY + qrBox + 12, { width: stubW - 12, align: 'center' });
     doc
       .font('Helvetica')
       .fontSize(7.5)
-      .fillColor('#444444')
-      .text('Validación en taquilla', qrX, boxTop + QR_SIZE + 18, {
-        width: QR_SIZE,
-        align: 'center',
-      });
+      .fillColor('#2a241e')
+      .text('Validación en taquilla', cutX, doc.y + 4, { width: stubW, align: 'center' });
+    this.drawStar(doc, cutX + stubW / 2, top + cardH - 26, 5, '#2a241e');
 
-    // --- Código legible: es el dato con el que trabaja el personal de taquilla.
-    let codeY = boxTop + boxHeight + 14;
-    doc
-      .font('Helvetica')
-      .fontSize(8)
-      .fillColor('#555555')
-      .text('CÓDIGO DEL BOLETO', left, codeY, { characterSpacing: 0.6 });
-    codeY = doc.y + 2;
-    doc
-      .font('Courier-Bold')
-      .fontSize(20)
-      .fillColor('#000000')
-      .text(ticket.code, left, codeY, { width });
-    let y2 = doc.y + 14;
-
-    // --- Cómo entrar. Es la parte que evita discusiones en la puerta.
+    // --- Cómo entrar: tres pasos. Es la parte que evita discusiones en la puerta.
     const webUrl = String(
       this.config.get('WEB_URL') ?? process.env.WEB_URL ?? 'http://localhost:3000'
     ).replace(/\/$/, '');
-    const orderUrl = `${webUrl}/orders/${opts.publicId}`;
-    doc
-      .roundedRect(left, y2, width, 96, 8)
-      .lineWidth(1)
-      .strokeColor('#777777')
-      .dash(3, { space: 2 })
-      .stroke();
-    doc.undash();
-    doc
-      .font('Helvetica-Bold')
-      .fontSize(10)
-      .fillColor('#000000')
-      .text('Cómo entrar al evento', left + 14, y2 + 12, { width: width - 28 });
-    doc
-      .font('Helvetica')
-      .fontSize(9)
-      .fillColor('#111111')
-      .text(
-        `1. Abre tus boletos en ${orderUrl} (usa el enlace de tu correo de confirmación) y muestra el código QR que aparece en pantalla: se renueva cada pocos segundos y es el único válido en el acceso automático.\n` +
-          '2. Este documento es tu respaldo impreso: el código de arriba se valida en taquilla, no en la puerta automática.\n' +
-          '3. Lleva identificación oficial con el mismo nombre de la compra.',
-        left + 14,
-        doc.y + 3,
-        { width: width - 28, lineGap: 1.5 }
-      );
-    y2 += 106;
+    const steps = [
+      {
+        t: 'Entra con tu teléfono',
+        d: `Abre tus boletos en ${webUrl.replace(/^https?:\/\//, '')} o en la app: el QR de acceso se renueva solo y es el que lee la puerta.`,
+      },
+      {
+        t: 'Este PDF es tu respaldo',
+        d: 'El código de arriba se valida en taquilla, no en la puerta automática.',
+      },
+      {
+        t: 'Llega con tiempo',
+        d: 'Trae identificación oficial con el nombre de la compra. Cada código vale por una sola entrada.',
+      },
+    ];
+    const stepsY = top + cardH + 26;
+    const gap = 12;
+    const stepW = (width - gap * 2) / 3;
+    const stepH = 118;
+    steps.forEach((step, i) => {
+      const sx = left + i * (stepW + gap);
+      doc.roundedRect(sx, stepsY, stepW, stepH, 10).fill(PDF.paper);
+      doc.circle(sx + 22, stepsY + 22, 10).fill(PDF.gold);
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(10)
+        .fillColor(PDF.night)
+        .text(String(i + 1), sx + 12, stepsY + 17, { width: 20, align: 'center' });
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(9.5)
+        .fillColor(PDF.night)
+        .text(step.t, sx + 14, stepsY + 42, { width: stepW - 28 });
+      doc
+        .font('Helvetica')
+        .fontSize(8.5)
+        .fillColor('#4f4a44')
+        .text(step.d, sx + 14, doc.y + 3, { width: stepW - 28, lineGap: 1.2 });
+    });
 
     // --- Condiciones y pie
-    const conditions = policyLine(event);
     doc
       .font('Helvetica')
       .fontSize(8)
-      .fillColor('#444444')
-      .text(`Condiciones: ${conditions}`, left, y2, { width });
+      .fillColor(PDF.faint)
+      .text(`Condiciones: ${policyLine(event)}`, left, stepsY + stepH + 18, { width });
 
     const footerY = doc.page.height - MARGIN - 26;
-    doc.moveTo(left, footerY).lineTo(right, footerY).lineWidth(0.5).strokeColor('#999999').stroke();
+    doc.moveTo(left, footerY).lineTo(right, footerY).lineWidth(0.5).strokeColor('#d8d2c8').stroke();
     const paid =
       context.totalAmount !== undefined && context.totalAmount !== null
         ? ` · Total de la orden ${formatMoney(context.totalAmount, context.currency)}`
@@ -379,13 +452,39 @@ export class TicketPdfService {
     doc
       .font('Helvetica')
       .fontSize(7.5)
-      .fillColor('#555555')
+      .fillColor(PDF.faint)
       .text(
-        `Orden ${opts.publicId} · ${opts.buyerName}${paid} · Documento generado el ${formatEventDateTime(new Date(), event.timezone)}. ` +
+        `Orden ${opts.publicId} · ${opts.buyerName}${paid} · Generado el ${formatEventDateTime(new Date(), event.timezone)}. ` +
           'La reproducción de este boleto no otorga accesos adicionales: cada código admite una sola entrada.',
         left,
         footerY + 6,
         { width }
       );
+  }
+
+  /** Logo de texto: «Black» en cursiva sobre «TICKET» espaciado entre estrellas. */
+  private drawLogo(doc: PDFKit.PDFDocument, x: number, y: number) {
+    doc.font('Times-BoldItalic').fontSize(30).fillColor(PDF.night).text('Black', x, y, {
+      lineBreak: false,
+    });
+    const wordY = y + 32;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(7.5)
+      .fillColor(PDF.goldDeep)
+      .text('TICKET', x + 13, wordY, { characterSpacing: 3, lineBreak: false });
+    this.drawStar(doc, x + 6, wordY + 3.5, 3, PDF.goldDeep);
+    this.drawStar(doc, x + 62, wordY + 3.5, 3, PDF.goldDeep);
+  }
+
+  /** Estrella de cinco puntas (Helvetica estándar no trae el carácter ★). */
+  private drawStar(doc: PDFKit.PDFDocument, cx: number, cy: number, r: number, color: string) {
+    const points: [number, number][] = [];
+    for (let i = 0; i < 10; i++) {
+      const radius = i % 2 === 0 ? r : r * 0.45;
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      points.push([cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)]);
+    }
+    doc.polygon(...points).fill(color);
   }
 }

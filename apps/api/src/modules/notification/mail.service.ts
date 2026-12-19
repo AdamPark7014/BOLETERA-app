@@ -98,7 +98,7 @@ export class MailService implements OnModuleInit {
   }
 
   private from() {
-    return this.config.get('MAIL_FROM') ?? 'noreply@boletera.com';
+    return this.config.get('MAIL_FROM') ?? 'Black Ticket <noreply@blackticketapp.com>';
   }
 
   /**
@@ -113,7 +113,7 @@ export class MailService implements OnModuleInit {
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td align="center">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;background:#fff;border:1px solid #e4e4e7;border-radius:12px">
 <tr><td style="padding:24px">
-<p style="font-weight:800;font-size:18px;letter-spacing:.14em;margin:0 0 16px;color:#18181b">BOLETERA</p>
+<p style="font-weight:800;font-size:18px;letter-spacing:.14em;margin:0 0 16px;color:#141312">BLACK TICKET</p>
 ${body}
 <p style="color:#71717a;font-size:12px;margin-top:24px">Este correo es transaccional.</p>
 </td></tr></table>

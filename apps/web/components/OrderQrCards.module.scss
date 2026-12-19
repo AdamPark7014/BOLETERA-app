@@ -96,8 +96,18 @@
 
 .facts {
   display: flex;
+  flex-wrap: wrap;
+  gap: 12px 10px;
   margin: 0;
   padding: 14px 18px;
+
+  div[data-wide] {
+    flex: 1 1 100%;
+
+    dd {
+      font-size: 18px;
+    }
+  }
 
   div {
     flex: 1;
@@ -158,11 +168,14 @@
 }
 
 .qrFrame {
+  position: relative;
+  overflow: hidden;
   padding: 12px;
   background: #fff;
   border-radius: 16px;
   border: 3px solid var(--gold);
   line-height: 0;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 
   img {
     display: block;
@@ -230,4 +243,75 @@
   @include bt.pill-secondary;
   flex: 1 1 calc(50% - 5px);
   min-height: 48px;
+}
+
+/* Pastilla «En vivo» con reloj: la pantalla real cambia cada segundo. */
+.livePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(166, 138, 107, 0.45);
+  background: rgba(166, 138, 107, 0.14);
+  color: #d9c2a3;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+
+  i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3ddc84;
+    animation: liveDot 1.2s ease-in-out infinite;
+  }
+
+  time {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #f3efe9;
+  }
+}
+
+/*
+ * Franja de luz que cruza el QR sin parar. Una captura de pantalla la deja
+ * quieta: el personal de la puerta lo ve de un vistazo. Es tenue y en
+ * multiplicar para no apagar los módulos negros que lee el escáner.
+ */
+.liveSheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -50%;
+  width: 40%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(217, 194, 163, 0.55), transparent);
+  mix-blend-mode: multiply;
+  animation: liveSheen 2.6s linear infinite;
+}
+
+@keyframes liveSheen {
+  to {
+    left: 115%;
+  }
+}
+
+@keyframes liveDot {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveSheen,
+  .livePill i {
+    animation: none;
+  }
+  .liveSheen {
+    display: none;
+  }
 }

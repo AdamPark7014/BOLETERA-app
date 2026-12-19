@@ -14,6 +14,7 @@
  */
 
 import {
+  EmailBlock,
   EmailDocument,
   EmailDetailRow,
   formatDate,
@@ -93,9 +94,40 @@ function orderDetailRows(ctx: OrderEmailContext, extra: EmailDetailRow[] = []): 
   ];
 }
 
-/** Lista "Boleto · butaca · código" para el cuerpo del correo. */
-function ticketItems(ctx: OrderEmailContext): string[] {
-  return ctx.tickets.map((t) => `${seatLabel(t)} — código ${t.code}`);
+/** Tarjeta negra del evento con la que abren los correos de una orden. */
+function eventCard(ctx: OrderEmailContext, eyebrow: string): EmailBlock {
+  const venue = venueLine(ctx.event);
+  return {
+    kind: 'event',
+    eyebrow,
+    title: ctx.event.title,
+    when: formatEventDateTime(ctx.event.startsAt, ctx.event.timezone),
+    venue: venue === 'Recinto por confirmar' ? undefined : venue,
+  };
+}
+
+/** Boletos como renglones «★ Sección · Fila · Asiento» con su tipo a la derecha. */
+function ticketsBlock(ctx: OrderEmailContext): EmailBlock {
+  return {
+    kind: 'tickets',
+    title: `Tus boletos (${ctx.tickets.length})`,
+    items: ctx.tickets.map((t) => {
+      const general = !t.section && !t.row && !t.seatNumber;
+      return {
+        label: general ? 'Entrada general' : seatLabel(t),
+        tag: t.offerName ?? undefined,
+      };
+    }),
+  };
+}
+
+/** Ficha de la compra sin repetir lo que ya dice la tarjeta del evento. */
+function purchaseRows(ctx: OrderEmailContext, extra: EmailDetailRow[] = []): EmailDetailRow[] {
+  return [
+    { label: 'Orden', value: ctx.publicId },
+    { label: 'Códigos', value: ctx.tickets.map((t) => t.code).join(', ') || '—' },
+    ...extra,
+  ];
 }
 
 /**
@@ -127,22 +159,24 @@ export function orderConfirmationEmail(ctx: OrderEmailContext): EmailDocument {
     preheader: `Orden ${ctx.publicId} · ${ctx.tickets.length} boleto(s) · ${formatEventDateTime(ctx.event.startsAt, ctx.event.timezone)}`,
     heading: `¡Listo, ${ctx.buyerName}! Tu compra está confirmada`,
     blocks: [
-      {
-        kind: 'paragraph',
-        text: `Ya tienes ${ctx.tickets.length} boleto(s) para ${ctx.event.title}. Guarda este correo: es la única forma de llegar a tus boletos si compraste sin cuenta.`,
-      },
+      eventCard(ctx, 'Compra confirmada'),
+      ticketsBlock(ctx),
+      { kind: 'cta', url: ctx.accessUrl, label: 'Ver mis boletos', helper: accessHelper(ctx) },
       {
         kind: 'details',
         title: 'Tu compra',
-        rows: orderDetailRows(ctx, [
+        rows: purchaseRows(ctx, [
           { label: 'Total pagado', value: formatMoney(ctx.totalAmount, ctx.currency) },
           ...(ctx.paymentMethod
             ? [{ label: 'Método de pago', value: paymentMethodLabel(ctx.paymentMethod) }]
             : []),
         ]),
       },
-      { kind: 'cta', url: ctx.accessUrl, label: 'Ver mis boletos', helper: accessHelper(ctx) },
-      { kind: 'list', title: `Tus boletos (${ctx.tickets.length})`, items: ticketItems(ctx) },
+      {
+        kind: 'paragraph',
+        muted: true,
+        text: 'Guarda este correo: si compraste sin cuenta, es tu llave para volver a tus boletos.',
+      },
       {
         kind: 'callout',
         tone: 'info',
@@ -168,10 +202,12 @@ export function ticketsPdfEmail(ctx: OrderEmailContext): EmailDocument {
     preheader: `Adjuntamos ${ctx.tickets.length} boleto(s) de la orden ${ctx.publicId}.`,
     heading: 'Tus boletos en PDF',
     blocks: [
+      eventCard(ctx, 'Tus boletos en PDF'),
       {
         kind: 'paragraph',
-        text: `Adjuntamos el PDF con tus ${ctx.tickets.length} boleto(s) para ${ctx.event.title}. Sirve como respaldo imprimible y se lee bien en blanco y negro.`,
+        text: `Adjuntamos el PDF con tus ${ctx.tickets.length} boleto(s). Es tu respaldo para imprimir o guardar en el teléfono.`,
       },
+      ticketsBlock(ctx),
       {
         kind: 'callout',
         tone: 'warning',
@@ -179,7 +215,7 @@ export function ticketsPdfEmail(ctx: OrderEmailContext): EmailDocument {
         text: 'El PDF trae el código de cada boleto para validarlo en taquilla. Para entrar directo por el acceso automático usa "Ver mis boletos": ese QR se renueva solo y es el que leen los escáneres de la puerta.',
       },
       { kind: 'cta', url: ctx.accessUrl, label: 'Ver mis boletos', helper: accessHelper(ctx) },
-      { kind: 'details', title: 'Tu compra', rows: orderDetailRows(ctx) },
+      { kind: 'details', title: 'Tu compra', rows: purchaseRows(ctx) },
       { kind: 'paragraph', muted: true, text: policyLine(ctx.event) },
     ],
     footerNote: `Orden ${ctx.publicId}.`,
@@ -558,8 +594,9 @@ export function eventReminderEmail(ctx: OrderEmailContext): EmailDocument {
     preheader: `${formatEventDateTime(ctx.event.startsAt, ctx.event.timezone)} · ${venueLine(ctx.event)}`,
     heading: `Se acerca ${ctx.event.title}`,
     blocks: [
+      eventCard(ctx, 'Es mañana'),
       { kind: 'paragraph', text: 'Deja todo listo para no batallar en la entrada.' },
-      { kind: 'details', title: 'Los datos que necesitas', rows: orderDetailRows(ctx) },
+      ticketsBlock(ctx),
       { kind: 'cta', url: ctx.accessUrl, label: 'Ver mis boletos', helper: accessHelper(ctx) },
       { kind: 'list', title: 'Antes de salir', items: doorInstructions(), ordered: true },
     ],

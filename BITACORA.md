@@ -3,6 +3,23 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 15:30 (México) · claude-code · correos, PDF y QR dinámico con la marca Black Ticket (en main, sin desplegar)
+
+- **Adam:** «Ve como hacerlo más profesional visualmente y profesional y en los correos» (tras la maqueta de temas del QR).
+- **Correos** (`email-layout.ts`, `email-templates.ts`): cabecera negra con el logo «Black ★ TICKET ★» y filo dorado, cuerpo
+  claro, botón dorado en píldora, aviso informativo en tono cálido; bloques nuevos `event` (tarjeta negra del evento) y
+  `tickets` (renglones de butaca con su tipo). Confirmación, PDF y recordatorio abren con la tarjeta del evento. Ya no dice
+  «BOLETERA» en ningún correo (`wrapHtml` y `MAIL_FROM` por omisión también).
+- **PDF** (`ticket-pdf.service.ts`): tarjeta negra con evento y butaca en grande, línea de corte con muescas, talón dorado
+  con el QR del código (sigue sin firma, solo taquilla) y tres pasos de «cómo entrar». Hoja blanca para imprimir.
+- **Web** (`OrderQrCards`): pastilla «En vivo» con reloj en segundos y franja de luz que cruza el QR (una captura se ve
+  quieta); se apaga con movimiento reducido. Titular en su propio renglón (antes se encimaba con la sección a 390).
+- **Verificado:** 64 pruebas de notification, tsc de web y API (solo los 8 errores viejos de `sales-history`), eslint y
+  prettier; capturas a 390/1366 con la API simulada en `C:\dev\datos\proyectos-claude\black-ticket\correo-brevo-2026-12-19\v2`.
+  Muestras mandadas solo a Adam por Brevo.
+- **Pendiente:** temas por evento (Noche/Holográfico/Póster/Puerta) esperan que Adam elija; paridad en Android e iOS (la
+  pantalla del QR de las apps no se tocó); capataz con la matriz completa antes de desplegar.
+
 ## 19-12-2026, 14:45 (México) · claude-code · correo de boletos conectado a Brevo (en main, sin desplegar)
 
 - **Adam:** «Ya tengo brevo en el servidor búscalo y conéctate porfa».
