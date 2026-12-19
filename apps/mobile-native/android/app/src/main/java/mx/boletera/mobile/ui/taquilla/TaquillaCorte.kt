@@ -165,14 +165,14 @@ private fun FilaDeVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
     ).joinToString(" · ")
     if (LocalDensity.current.fontScale > 1.3f) {
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            Texto(v.folio, peso = FontWeight.SemiBold, fuente = androidx.compose.ui.text.font.FontFamily.Monospace)
+            Folio(v.folio, Modifier.fillMaxWidth())
             Texto(detalle, color = piel.tintaSuave)
             Monto(dinero(v.total), tamano = 22.sp)
         }
     } else {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Texto(v.folio, peso = FontWeight.SemiBold, fuente = androidx.compose.ui.text.font.FontFamily.Monospace)
+                Folio(v.folio, Modifier.fillMaxWidth())
                 Texto(detalle, color = piel.tintaSuave)
             }
             Spacer(Modifier.width(10.dp))

@@ -176,7 +176,7 @@ private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Texto(orden.comprador, tamano = 20.sp, peso = FontWeight.Bold, maxLineas = 2)
-                Texto("Folio ${orden.folio}", color = piel.tintaSuave)
+                Folio(orden.folio, Modifier.fillMaxWidth(), color = piel.tintaSuave, peso = FontWeight.Normal)
             }
             Monto(dinero(orden.total), tamano = 24.sp, color = piel.acento)
         }
@@ -220,7 +220,8 @@ private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
     ) {
         Texto("¿Entregar estos boletos?", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
         Texto(orden.comprador, tamano = 20.sp, peso = FontWeight.SemiBold)
-        Texto("Folio ${orden.folio} · ${orden.funcion}", color = piel.tintaSuave)
+        Folio(orden.folio, Modifier.fillMaxWidth(), color = piel.tintaSuave, peso = FontWeight.Normal)
+        Texto(orden.funcion, color = piel.tintaSuave)
         Spacer(Modifier.height(12.dp))
         orden.boletos.forEach { b ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -109,6 +109,42 @@ internal fun Texto(
     )
 }
 
+/**
+ * Folio de una orden (`ORD-7K2M-Q9XB-4TNA`): monoespaciado con cifras de ancho fijo (la O y el 0 se distinguen) y en UNA línea,
+ * sin partirse ni cortarse. Si no cabe al tamaño pedido, la letra baja lo justo (A6-TAQUILLA-16; folios nuevos de 18 caracteres).
+ */
+@Composable
+internal fun Folio(
+    folio: String,
+    modifier: Modifier = Modifier,
+    tamano: TextUnit = 16.sp,
+    color: Color = LocalPiel.current.tinta,
+    peso: FontWeight = FontWeight.SemiBold,
+) {
+    val texto = folio.ifBlank { "—" }
+    BoxWithConstraints(modifier) {
+        val escala = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val sp = tamanoDeFolio(texto.length, maxWidth.value, escala, tamano.value)
+        Text(
+            texto,
+            color = color,
+            fontSize = sp.sp,
+            fontWeight = peso,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            style = NumerosTabulares,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** Tamaño (sp) con el que un folio de [caracteres] cabe en [anchoDp] sin partirse; una monoespaciada mide ≈ 0.62 em por carácter. */
+internal fun tamanoDeFolio(caracteres: Int, anchoDp: Float, escalaLetra: Float, pedidoSp: Float): Float {
+    if (caracteres <= 0 || anchoDp <= 0f) return pedidoSp
+    val cabe = anchoDp / (caracteres * 0.62f * escalaLetra.coerceAtLeast(1f))
+    return minOf(pedidoSp, cabe).coerceAtLeast(10f)
+}
+
 /** Interlineado de las letras grandes: 1.2 veces su tamaño desde 22 sp; el cuerpo usa el de la fuente. */
 internal fun interlineadoDeTitulo(tamano: TextUnit): TextUnit =
     if (tamano.isSp && tamano.value >= 22f) (tamano.value * 1.2f).sp else TextUnit.Unspecified

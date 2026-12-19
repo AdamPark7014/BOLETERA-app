@@ -162,6 +162,23 @@ class TaquillaViewModel(
     var exito by mutableStateOf<ExitoVenta?>(null)
         private set
 
+    /**
+     * El cobro falló porque no hay un turno activo de este cajero en esta caja (A6-TAQUILLA-04): se dice en «Abrir turno»,
+     * con un solo mensaje, hasta que se abra uno.
+     */
+    var avisoSinTurno by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * Firma de la venta que la terminal del banco ya cobró (tarjeta o mixto) pero el servidor no pudo registrar (sin turno):
+     * mientras la venta sea la misma, la hoja dice que solo falta registrarla y NO cobrar otra vez.
+     */
+    private var firmaCobradaEnTerminal by mutableStateOf<String?>(null)
+
+    /** ¿La terminal ya cobró esta venta y solo falta registrarla? */
+    val terminalYaCobro: Boolean
+        get() = firmaCobradaEnTerminal != null && ventaActual()?.firma() == firmaCobradaEnTerminal
+
     private var cotizarJob: Job? = null
 
     /** `clientSaleId` del cobro en curso: el mismo mientras la venta no cambie, para no cobrar doble. */
@@ -238,6 +255,7 @@ class TaquillaViewModel(
                 local.guardarTurno(userId, nuevo)
                 retomado = if (abierto.retomado) RetomadoInfo(abierto.inicio, abierto.fondo, fondoPedido = fondo) else null
                 cierreMostrado = null
+                avisoSinTurno = null
                 turno = nuevo
                 cargarFunciones()
             } catch (e: CancellationException) {
@@ -763,7 +781,9 @@ class TaquillaViewModel(
                     total = total,
                 )
                 intento = null
-                // Todo lo que se enseña sale de lo que cobró el servidor: el total final y el cambio (que él calcula).
+                firmaCobradaEnTerminal = null
+                // Todo lo que se enseña sale de la ORDEN que creó el servidor: su total final, lo que pide en efectivo (`cashDue`)
+                // y un cambio que se calcula aquí (entregado − lo debido) y solo se contrasta con el del servidor.
                 val cierre = cierreDeVenta(
                     metodo = venta.metodo,
                     cortesia = venta.cortesia,
@@ -772,12 +792,13 @@ class TaquillaViewModel(
                     recibido = cambio?.recibido,
                     efectivoMixto = venta.efectivoMixto,
                     cambioServidor = cobro.cambio?.takeIf { venta.metodo != MetodoPago.TARJETA && !venta.cortesia },
+                    cashDue = cobro.cashDue?.takeIf { venta.metodo == MetodoPago.MIXTO && !venta.cortesia },
                 )
                 if (referencia.isNotBlank() && venta.metodo != MetodoPago.EFECTIVO && !venta.cortesia) {
                     local.guardarReferencia(cobro.orderId, referencia)
                 }
                 if (venta.metodo == MetodoPago.MIXTO && !venta.cortesia) {
-                    val efectivo = venta.efectivoMixto ?: 0.0
+                    val efectivo = cierre.debidoEnEfectivo ?: venta.efectivoMixto ?: 0.0
                     local.guardarMixto(cobro.orderId, efectivo, redondear2(cierre.totalFinal - efectivo))
                 }
                 exito = ExitoVenta(
@@ -787,8 +808,9 @@ class TaquillaViewModel(
                     cambio = cierre.cambio,
                     aviso = cierre.aviso,
                     cortesia = venta.cortesia,
-                    efectivoMixto = venta.efectivoMixto,
+                    efectivoMixto = if (venta.metodo == MetodoPago.MIXTO) cierre.debidoEnEfectivo ?: venta.efectivoMixto else venta.efectivoMixto,
                     referencia = referencia.takeIf { it.isNotBlank() && venta.metodo != MetodoPago.EFECTIVO && !venta.cortesia },
+                    incidente = cierre.aviso != null && venta.metodo != MetodoPago.EFECTIVO,
                 )
                 hojaCobro = false
                 Retroalimentacion.cobroListo(contexto)
@@ -797,22 +819,63 @@ class TaquillaViewModel(
                 throw e
             } catch (e: Throwable) {
                 val err = avisoDe(e, "No se pudo cobrar. Revisa la venta e inténtalo de nuevo.")
+                val api = e as? ApiException
                 errorCobro = when {
                     err.sinSenal -> "Sin señal. No sabemos si llegó el cobro: toca «Cobrar» otra vez, no se cobra doble."
+                    // Sin turno activo (400/403 con su texto en español): la orden no existe; se abre turno y se registra.
+                    api != null && TurnoDeCaja.esSinTurnoActivo(api.code, api.message) -> {
+                        val yaCobroLaTerminal = venta.metodo != MetodoPago.EFECTIVO && !venta.cortesia
+                        if (yaCobroLaTerminal) firmaCobradaEnTerminal = firma
+                        perderTurno(if (yaCobroLaTerminal) TurnoDeCaja.SIN_TURNO_TARJETA else TurnoDeCaja.SIN_TURNO)
+                        null
+                    }
+                    // La tarjeta cobró de más: el servidor anuló la orden. Es un incidente; el siguiente intento es otra orden.
+                    TotalConfirmado.esTarjetaCobroDeMas(err.mensaje) -> {
+                        intento = null
+                        claveVerificada = null
+                        TotalConfirmado.avisoTarjetaDeMas(err.mensaje)
+                    }
                     TotalConfirmado.esPartesNoSuman(err.mensaje) -> {
-                        // El total de la orden no es el que se enseñaba: se vuelve a confirmar antes de tocar la terminal.
+                        // El total de la orden no es el que se enseñaba: se vuelve a calcular antes de tocar la terminal.
                         claveVerificada = null
                         intento = null
                         verificarTotal()
                         TotalConfirmado.NO_SUMAN
                     }
-                    else -> err.mensaje
+                    else -> {
+                        // Un rechazo definitivo (400/403/404/422) no dejó orden: el siguiente intento es otra venta. Un 5xx o
+                        // un corte sí pudo dejarla, y se reintenta con el mismo `clientSaleId` para no cobrar doble.
+                        if (api != null && api.code in listOf(400, 403, 404, 422)) intento = null
+                        err.mensaje
+                    }
                 }
                 Retroalimentacion.fallo(contexto)
             } finally {
                 cobrando = false
             }
         }
+    }
+
+    /**
+     * El servidor no reconoce un turno activo de este cajero en esta caja: se olvida el turno de este teléfono, se cierra la
+     * hoja (la venta queda armada) y «Abrir turno» lo dice con una sola frase.
+     */
+    private fun perderTurno(mensaje: String) {
+        local.borrarTurno(userId)
+        turno = null
+        hojaCobro = false
+        verificarJob?.cancel()
+        mantenerJob?.cancel()
+        verificando = false
+        errorCobro = null
+        avisoSinTurno = mensaje
+        funciones = CargaPersonal.Cargando
+        resumen = CargaPersonal.Cargando
+        exito = null
+    }
+
+    fun descartarAvisoSinTurno() {
+        avisoSinTurno = null
     }
 
     /** «Nueva venta»: vuelve a empezar conservando función y zona. */
@@ -1043,6 +1106,8 @@ data class ExitoVenta(
     val efectivoMixto: Double? = null,
     /** Referencia que tecleó la persona (últimos 4 o autorización); no viaja al servidor. */
     val referencia: String? = null,
+    /** La terminal del banco quedó con otra cifra que la orden (o el efectivo se ajustó): se lee ANTES que el total. */
+    val incidente: Boolean = false,
 )
 
 /** Lo que se le dice a la persona cuando el servidor le devolvió un turno que ya estaba abierto. */

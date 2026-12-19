@@ -282,6 +282,8 @@ private fun ColumnScope.PieDeApertura(vm: TaquillaViewModel, enLinea: Boolean, f
     val piel = LocalPiel.current
     val estado = estadoDeApertura(vm.abriendoTurno, enLinea, vm.errorAbrir, vm.servidor)
     val servidor = vm.servidor
+    // El cobro falló porque no hay un turno activo de este cajero en esta caja: se dice aquí, una vez, y el botón de abajo abre uno.
+    vm.avisoSinTurno?.let { AvisoDeApertura(it, piel.aviso, Icons.Outlined.ErrorOutline) }
     when (estado) {
         EstadoApertura.COMPROBANDO -> AvisoDeApertura(
             if (servidor is EstadoServidor.Lento) "El servidor tarda en contestar. Espera un momento o toca Reintentar." else "Conectando con el servidor…",

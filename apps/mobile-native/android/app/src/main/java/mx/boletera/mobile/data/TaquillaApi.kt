@@ -258,6 +258,12 @@ data class PosCobro(
     val metodo: String,
     val recibido: Double?,
     val cambio: Double?,
+    /** `cashDue`: lo que la orden pide en efectivo (total − tarjeta). Null en una API anterior. */
+    val cashDue: Double? = null,
+    /** Partes del pago que quedaron en la orden (el mixto ajustado trae el efectivo nuevo). */
+    val partes: List<Pair<String, Double>> = emptyList(),
+    /** `status` de la orden («COMPLETED»…), si el servidor lo manda. */
+    val estado: String? = null,
 )
 
 data class PosVentaReciente(
@@ -398,17 +404,38 @@ internal fun parsePosTurno(raw: String): PosTurnoAbierto {
     )
 }
 
+/** Un número del API que puede venir como número o como texto («450.00»); ausente o ilegible = null. */
+internal fun JSONObject.optNumeroOrNull(clave: String): Double? {
+    if (!has(clave) || isNull(clave)) return null
+    val v = opt(clave)
+    val n = when (v) {
+        is Number -> v.toDouble()
+        is String -> v.trim().toDoubleOrNull()
+        else -> null
+    }
+    return n?.takeIf { !it.isNaN() && !it.isInfinite() }
+}
+
 internal fun parsePosCobro(raw: String): PosCobro {
     val o = JSONObject(raw)
     val publicId = o.optStringOrNull("publicId") ?: o.optStringOrNull("orderId") ?: ""
     return PosCobro(
         orderId = o.optStringOrNull("orderId") ?: "",
         folio = publicId,
-        total = o.optDouble("total", 0.0),
+        total = o.optNumeroOrNull("total") ?: 0.0,
         boletos = o.optInt("quantity", 0),
         metodo = o.optStringOrNull("paymentMethod") ?: "",
-        recibido = if (o.has("cashReceived") && !o.isNull("cashReceived")) o.optDouble("cashReceived") else null,
-        cambio = if (o.has("changeGiven") && !o.isNull("changeGiven")) o.optDouble("changeGiven") else null,
+        recibido = o.optNumeroOrNull("cashReceived"),
+        cambio = o.optNumeroOrNull("changeGiven"),
+        cashDue = o.optNumeroOrNull("cashDue"),
+        partes = o.optJSONArray("paymentParts")?.let { arr ->
+            (0 until arr.length()).mapNotNull { j ->
+                val p = arr.optJSONObject(j) ?: return@mapNotNull null
+                val monto = p.optNumeroOrNull("amount") ?: return@mapNotNull null
+                if (monto > 0) p.optString("method").uppercase() to monto else null
+            }
+        } ?: emptyList(),
+        estado = o.optStringOrNull("status"),
     )
 }
 

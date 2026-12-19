@@ -70,17 +70,31 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
     val accion = when {
         venta.cortesia -> AccionDeCobro("Registrar cortesía", true) { vm.confirmarCobro("") }
         !confirmado -> AccionDeCobro(textoEspera, false) {}
-        // Con letra 2.0 el renglón corto: «Cobrar $502.20» cabe en uno solo (TQ-A4-11).
-        venta.metodo == MetodoPago.EFECTIVO -> AccionDeCobro(
-            if (LocalDensity.current.fontScale > 1.3f) "Cobrar ${dinero(total)}" else "Confirmar cobro ${dinero(total)}",
-            cambio.suficiente,
-        ) { vm.confirmarCobro(recibidoTexto) }
+        // Un solo texto a cualquier tamaño de letra (A6-TAQUILLA-05): «Cobrar $450.00» cabe en un renglón también a 2.0.
+        venta.metodo == MetodoPago.EFECTIVO -> AccionDeCobro("Cobrar ${dinero(total)}", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
         venta.metodo == MetodoPago.MIXTO -> AccionDeCobro("Aprobada: registrar venta mixta", faltaMixto == null) { vm.confirmarCobro("", total) }
         else -> AccionDeCobro("Aprobada: registrar venta", true) { vm.confirmarCobro("", total) }
     }
     val enCurso = vm.cobrando
 
-    HojaInferior(onCerrar = vm::cerrarCobro, pie = { PieDeCobro(vm, accion) }) {
+    // El cambio (o lo que falta) es la cifra que el cajero necesita al cobrar en efectivo: vive en el pie fijo, encima del botón,
+    // para que a letra 2.0 no quede a medias detrás de él (A6-TAQUILLA-05).
+    val filaCambio: (@Composable () -> Unit)? = if (venta.metodo == MetodoPago.EFECTIVO && !venta.cortesia) {
+        {
+            if (cambio.suficiente) FilaMonto("Cambio", dinero(cambio.cambio), color = piel.exito, grande = true)
+            else FilaMonto("Faltan", dinero(cambio.falta), color = piel.peligro, grande = true)
+        }
+    } else null
+
+    HojaInferior(onCerrar = vm::cerrarCobro, pie = { PieDeCobro(vm, accion, filaCambio) }) {
+        if (vm.terminalYaCobro) {
+            Texto(
+                "La terminal del banco ya cobró esta venta; solo falta registrarla. No la cobres otra vez.",
+                color = piel.aviso,
+                peso = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
         when {
             venta.cortesia -> {
                 Texto("Cortesía", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
@@ -114,12 +128,6 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                     if (otroMonto) {
                         Spacer(Modifier.height(4.dp))
                         TecladoNumerico(onTecla = { recibidoTexto = teclear(recibidoTexto, it) })
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    if (cambio.suficiente) {
-                        FilaMonto("Cambio", dinero(cambio.cambio), color = piel.exito, grande = true)
-                    } else {
-                        FilaMonto("Faltan", dinero(cambio.falta), color = piel.peligro, grande = true)
                     }
                 }
                 DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
@@ -161,7 +169,8 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                     Spacer(Modifier.height(8.dp))
                     if (confirmado) {
                         Texto(
-                            "Cobra ${dinero(maxOf(0.0, tarjeta))} en la terminal y toca el botón solo cuando diga «Aprobada».",
+                            "Cobra ${dinero(maxOf(0.0, tarjeta))} en la terminal y toca el botón solo cuando diga «Aprobada». " +
+                                TotalConfirmado.LA_ORDEN_MANDA,
                             color = piel.tintaSuave,
                         )
                     }
@@ -178,7 +187,8 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                 val derecha: @Composable ColumnScope.() -> Unit = {
                     if (confirmado) {
                         Texto(
-                            "Cobra ${dinero(total)} en la terminal bancaria. Toca el botón de abajo solo cuando la terminal diga «Aprobada».",
+                            "Cobra ${dinero(total)} en la terminal bancaria. Toca el botón de abajo solo cuando la terminal diga «Aprobada». " +
+                                TotalConfirmado.LA_ORDEN_MANDA,
                             color = piel.tintaSuave,
                             tamano = 17.sp,
                         )
@@ -250,9 +260,10 @@ private fun EstadoDelTotal(vm: TaquillaViewModel) {
             peso = FontWeight.SemiBold,
             modifier = Modifier.padding(vertical = 6.dp),
         )
+        // Una cotización no es la orden: se dice qué es, sin llamarla «confirmada» (A6-TAQUILLA-02).
         exige && vm.totalConfirmado -> Texto(
-            TotalConfirmado.confirmado((vm.cotizacion as? Cotizacion.Lista)?.total ?: 0.0),
-            color = piel.exito,
+            TotalConfirmado.CALCULADO,
+            color = piel.tintaSuave,
             modifier = Modifier.padding(vertical = 4.dp),
         )
     }
@@ -260,11 +271,12 @@ private fun EstadoDelTotal(vm: TaquillaViewModel) {
 
 /** Pie fijo de la hoja: el error del cobro, el botón de confirmar y «Cancelar» (lado a lado si el teléfono está acostado). */
 @Composable
-private fun ColumnScope.PieDeCobro(vm: TaquillaViewModel, accion: AccionDeCobro) {
+private fun ColumnScope.PieDeCobro(vm: TaquillaViewModel, accion: AccionDeCobro, filaCambio: (@Composable () -> Unit)? = null) {
     val cfg = LocalConfiguration.current
-    // Botones del pie: la letra se acota a 1.5 para que «Confirmar cobro $502.20» no pase a dos renglones ni se corte.
+    // Botones del pie: la letra se acota a 1.5 para que «Cobrar $450.00» no pase a dos renglones ni se corte.
     mx.boletera.mobile.ui.comun.ConLetraAcotada(1.5f) {
     Column {
+    filaCambio?.invoke()
     ErrorDeCobro(vm)
     if (cfg.screenWidthDp > cfg.screenHeightDp) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -450,6 +462,20 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit, onEntreg
     val escala = LocalDensity.current.fontScale.coerceAtLeast(1f)
     fun cifra(sp: Float) = (sp / escala).sp
     val encabezado: @Composable ColumnScope.() -> Unit = {
+        // Si la terminal del banco quedó con otra cifra que la orden, eso se lee ANTES que el total (A6-TAQUILLA-03).
+        if (exito.incidente && exito.aviso != null) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .background(piel.aviso.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                    .border(2.dp, piel.aviso, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+            ) {
+                Texto("Revisa la terminal", peso = FontWeight.Bold, tamano = 20.sp, color = piel.aviso)
+                Texto(exito.aviso, peso = FontWeight.SemiBold)
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = piel.exito, modifier = Modifier.size(if (disp.apaisado) 40.dp else 56.dp))
             Spacer(Modifier.width(12.dp))
@@ -465,7 +491,7 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit, onEntreg
         )
     }
     val detalle: @Composable ColumnScope.() -> Unit = {
-        exito.aviso?.let {
+        exito.aviso?.takeIf { !exito.incidente }?.let {
             Texto(
                 it,
                 color = piel.aviso,
@@ -489,15 +515,8 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit, onEntreg
             exito.referencia?.let { FilaMonto("Referencia", it) }
             Spacer(Modifier.height(6.dp))
             Texto("Folio", color = piel.tintaSuave)
-            // Monoespaciado: la O y el 0 se distinguen al dictar o comparar el folio (TQ-A4-21).
-            Text(
-                cobro.folio.ifBlank { "—" },
-                color = piel.tinta,
-                fontSize = cifra(26f),
-                fontWeight = FontWeight.Bold,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+            // Monoespaciado y en una línea: la O y el 0 se distinguen y el folio nuevo (ORD-XXXX-XXXX-XXXX) no se parte.
+            Folio(cobro.folio, Modifier.fillMaxWidth().padding(top = 2.dp), tamano = cifra(26f), peso = FontWeight.Bold)
         }
     }
 

@@ -8,8 +8,11 @@ import org.json.JSONObject
 //  - La cotización viaja con `channel: TAQUILLA` y `paymentMethod` (CASH en efectivo y mixto, CARD en tarjeta): sin canal
 //    el servidor ponía los cargos de la web y el cajero cobraba de más.
 //  - Con tarjeta o mixto el cajero teclea una cifra en la terminal del banco y eso no se deshace desde la app. Por eso la
-//    cifra no se enseña ni se registra hasta que el servidor la confirme para ESTA venta y ESTA forma de pago.
-//  - El cambio lo calcula el servidor al crear la orden; la pantalla de éxito enseña ese y avisa si difiere de lo cotizado.
+//    cifra no se enseña ni se registra hasta que el servidor la calcule para ESTA venta y ESTA forma de pago (vale 2 min).
+//  - Ronda 7 (A6-TAQUILLA-01 a 04): una COTIZACIÓN no es la ORDEN. La pantalla nunca dice «confirmado» sobre una cotización
+//    (la orden no existe hasta registrar la venta) y, ya creada la orden, TODO sale de su total: el cambio es
+//    `entregado − total de la orden` y el del servidor solo sirve para contrastarlo (si difieren manda la cuenta de la orden
+//    y se avisa una vez). Con pago mixto el servidor ajusta el efectivo (`cashDue`) cuando la tarjeta ya cobró.
 
 /** Forma de pago de la cotización: efectivo y mixto comparten total (CASH); la tarjeta pide el suyo (CARD). */
 fun formaDeCotizacion(metodo: MetodoPago): String = if (metodo == MetodoPago.TARJETA) "CARD" else "CASH"
@@ -60,30 +63,34 @@ fun confirmacionVigente(momentoMs: Long, ahoraMs: Long): Boolean =
 fun tocaRenovarTotal(momentoMs: Long, ahoraMs: Long): Boolean =
     !confirmacionVigente(momentoMs, ahoraMs) || ahoraMs - momentoMs >= RENOVAR_TOTAL_CADA_MS
 
-/** Textos de la confirmación del total con el servidor. */
+/** Textos del total que calcula el servidor para la venta (una cotización: la orden se crea al registrar el cobro). */
 object TotalConfirmado {
-    const val CONFIRMANDO = "Confirmando el total con el servidor…"
-    const val NO_SE_PUDO = "No pudimos confirmar el total con el servidor."
-    const val BOTON_CONFIRMANDO = "Confirmando el total…"
-    const val BOTON_SIN_CONFIRMAR = "Total sin confirmar"
-    const val FALTA_CONFIRMAR = "Confirma el total con el servidor antes de registrar el cobro."
-    const val ESPERA = "Espera a que se confirme el total antes de cobrar en la terminal del banco."
+    const val CONFIRMANDO = "Calculando el total con el servidor…"
+    const val NO_SE_PUDO = "No pudimos calcular el total con el servidor."
+    const val BOTON_CONFIRMANDO = "Calculando el total…"
+    const val BOTON_SIN_CONFIRMAR = "Total sin calcular"
+    const val FALTA_CONFIRMAR = "Calcula el total con el servidor antes de registrar el cobro."
+    const val ESPERA = "Espera a que el servidor calcule el total antes de cobrar en la terminal del banco."
     const val NO_SUMAN =
         "El total de la orden ya no coincide con las partes del pago. No se registró nada: no cobres en la terminal " +
-            "hasta que se confirme el total otra vez."
+            "hasta que se calcule el total otra vez."
+
+    /** La cotización NO es la orden: el total final lo fija la orden al registrarse (nunca se llama «confirmado»). */
+    const val CALCULADO = "Total calculado por el servidor. La orden fija el total final al registrar la venta."
+
+    /** Lo que se dice junto a la cifra de la terminal: lo cotizado vale hasta que la orden diga otra cosa. */
+    const val LA_ORDEN_MANDA = "Si el total final de la orden cambia, la pantalla te dice cuánto ajustar."
 
     /** El total cambió entre que la persona lo vio y el envío: no se registra nada (iOS 366d8ab). */
     fun cambioMientrasConfirmaba(esperado: Double, ahora: Double): String =
-        "El total cambió a ${dinero(ahora)} (confirmaste ${dinero(esperado)}). No se registró nada: revisa la cifra y confirma otra vez."
-
-    fun confirmado(total: Double): String = "Total confirmado por el servidor: ${dinero(total)}"
+        "El total cambió a ${dinero(ahora)} (calculaste ${dinero(esperado)}). No se registró nada: revisa la cifra y calcula otra vez."
 
     /**
-     * El servidor confirmó otra cifra que la que se enseñaba. `enTerminal` es lo que se teclea en la terminal del banco:
+     * El servidor calculó otra cifra que la que se enseñaba. `enTerminal` es lo que se teclea en la terminal del banco:
      * con tarjeta, el total; en mixto, solo la parte de tarjeta (el efectivo se cobra aparte).
      */
     fun avisoDeCambio(antes: Double, ahora: Double, enTerminal: Double, esParteDeTarjeta: Boolean): String {
-        val base = "El servidor confirmó otro total: ${dinero(ahora)} y no ${dinero(antes)}. "
+        val base = "El servidor calculó otro total: ${dinero(ahora)} y no ${dinero(antes)}. "
         return if (esParteDeTarjeta) {
             base + "En la terminal cobra solo la parte de tarjeta: ${dinero(enTerminal)}."
         } else {
@@ -96,14 +103,52 @@ object TotalConfirmado {
         val m = sinAcentos(mensaje.orEmpty()).lowercase()
         return "no suman" in m
     }
+
+    /**
+     * ¿La tarjeta ya cobró más que la venta? El servidor anuló la orden y pide cancelar ese cobro en la terminal
+     * («…la tarjeta cobró $X y la venta es de $Y. Cancela ese cobro en la terminal.»): es un incidente, no un reintento.
+     */
+    fun esTarjetaCobroDeMas(mensaje: String?): Boolean {
+        val m = sinAcentos(mensaje.orEmpty()).lowercase()
+        return "no suman" in m && ("tarjeta cobro" in m || "cancela ese cobro" in m)
+    }
+
+    /** Lo que ve el cajero cuando la tarjeta cobró de más: sin orden, con la cifra a cancelar y sin «Reintentar». */
+    fun avisoTarjetaDeMas(mensajeServidor: String): String =
+        "No se registró la venta. $mensajeServidor Cancela ese cobro en la terminal y vuelve a cobrar con el total de la pantalla."
+}
+
+/** Turno de la caja (A6-TAQUILLA-04, API 19-12): el cobro exige un turno ACTIVO de este cajero en esta terminal. */
+object TurnoDeCaja {
+    const val SIN_TURNO = "No hay un turno activo en esta caja. Abre turno para cobrar."
+    const val SIN_TURNO_TARJETA =
+        "No hay un turno activo en esta caja. Abre turno y registra esta venta: la tarjeta ya cobró, no la cobres otra vez."
+    const val BOTON_ABRIR = "Abrir turno"
+
+    /**
+     * `POST taquilla/checkout` sin turno responde (taquilla-pos.service.ts): 400 «Abre tu turno en esta terminal antes de
+     * vender.», 400 «El turno está cerrado. Abre uno nuevo para vender.», 403 «Ese turno es de otro cajero.» y, de otras
+     * rutas, 400 «Session not found».
+     */
+    fun esSinTurnoActivo(codigo: Int, mensaje: String?): Boolean {
+        val m = sinAcentos(mensaje.orEmpty())
+        return when (codigo) {
+            400 -> "abre tu turno" in m || "el turno esta cerrado" in m || "session not found" in m || "turno no encontrado" in m
+            403 -> "turno es de otro cajero" in m
+            else -> false
+        }
+    }
 }
 
 /**
- * Cuenta de cierre de una venta contra el total FINAL que devolvió el servidor.
+ * Cuenta de cierre de una venta contra el total FINAL de la ORDEN que devolvió el servidor.
  *
  * - `entregado`: el efectivo que dio la persona (en mixto, solo la parte en efectivo). Null si no pagó en efectivo.
- * - `cambio`: lo que se devuelve (el del servidor si lo mandó; si no, `entregado − totalFinal`). Null sin efectivo.
- * - `falta`: lo que falta cobrar si el total final salió más alto que lo entregado.
+ * - `efectivoADevolver`… `cambio`: SIEMPRE `entregado − lo que se debe en efectivo` con el total de la orden. El `cambio` que
+ *   manda el servidor solo se contrasta: si difiere (una API vieja calculó sobre la cotización) manda la cuenta de la orden,
+ *   `cambioDelServidor` guarda lo que dijo y `aviso` lo avisa una sola vez (A6-TAQUILLA-03).
+ * - `debidoEnEfectivo`: lo que la orden pide en efectivo (el total; en mixto, `cashDue` del servidor). Null sin efectivo.
+ * - `falta`: lo que falta cobrar si lo entregado no alcanza.
  * - `aviso`: lo que hay que hacer si lo cobrado difiere de lo que se enseñó. Null si todo coincide.
  */
 data class CierreDeVenta(
@@ -112,6 +157,10 @@ data class CierreDeVenta(
     val cambio: Double?,
     val falta: Double,
     val aviso: String?,
+    val debidoEnEfectivo: Double? = null,
+    val cambioDelServidor: Double? = null,
+    /** El cambio que dijo el servidor no es entregado − total de la orden: se usó la cuenta de la orden. */
+    val servidorDifiere: Boolean = false,
 )
 
 fun cierreDeVenta(
@@ -122,6 +171,8 @@ fun cierreDeVenta(
     recibido: Double?,
     efectivoMixto: Double?,
     cambioServidor: Double?,
+    /** `cashDue` de la respuesta: lo que la orden pide en efectivo (total − tarjeta). Null si la API no lo manda. */
+    cashDue: Double? = null,
 ): CierreDeVenta {
     val cotizado = redondear2(totalCotizado)
     // Un total vacío o en cero del servidor no es un total: se queda el cotizado.
@@ -129,6 +180,7 @@ fun cierreDeVenta(
     if (cortesia) return CierreDeVenta(final, null, null, 0.0, null)
     val hayDiferencia = Math.abs(final - cotizado) > 0.009
     val base = "El total final fue ${dinero(final)} y no ${dinero(cotizado)}. "
+    val delServidor = cambioServidor?.let { redondear2(it) }
 
     return when (metodo) {
         MetodoPago.TARJETA -> CierreDeVenta(
@@ -141,34 +193,91 @@ fun cierreDeVenta(
         MetodoPago.MIXTO -> {
             val efectivo = efectivoMixto ?: 0.0
             val entregado = recibido ?: efectivo
-            val tarjeta = redondear2(maxOf(0.0, final - efectivo))
-            val calculado = redondear2(maxOf(0.0, entregado - efectivo))
-            CierreDeVenta(
-                totalFinal = final,
-                entregado = entregado,
-                cambio = cambioServidor?.let { redondear2(it) } ?: calculado,
-                falta = redondear2(maxOf(0.0, efectivo - entregado)),
-                aviso = if (hayDiferencia) base + "En la terminal cobra solo la parte de tarjeta: ${dinero(tarjeta)}." else null,
-            )
+            if (cashDue != null) {
+                // La tarjeta ya cobró lo que se tecleó en la terminal: el servidor ajusta el EFECTIVO (total − tarjeta).
+                val debido = redondear2(maxOf(0.0, cashDue))
+                val tarjeta = redondear2(maxOf(0.0, final - debido))
+                val cambio = redondear2(maxOf(0.0, entregado - debido))
+                val falta = redondear2(maxOf(0.0, debido - entregado))
+                val difiere = delServidor != null && Math.abs(delServidor - cambio) > 0.009
+                val ajustado = Math.abs(debido - efectivo) > 0.009
+                val cola = when {
+                    cambio > 0.009 -> " Devuelve ${dinero(cambio)} de cambio."
+                    falta > 0.009 -> " Faltan ${dinero(falta)} por recibir en efectivo."
+                    else -> ""
+                }
+                val aviso = when {
+                    hayDiferencia ->
+                        base + "La tarjeta ya cobró ${dinero(tarjeta)}: el efectivo a recibir quedó en ${dinero(debido)}." + cola
+                    ajustado -> "El efectivo a recibir quedó en ${dinero(debido)}." + cola
+                    else -> null
+                }
+                CierreDeVenta(
+                    totalFinal = final,
+                    entregado = entregado,
+                    cambio = cambio,
+                    falta = falta,
+                    aviso = unirAvisos(aviso, if (difiere) avisoDeCambioDistinto(delServidor!!, cambio) else null),
+                    debidoEnEfectivo = debido,
+                    cambioDelServidor = delServidor,
+                    servidorDifiere = difiere,
+                )
+            } else {
+                // Una API anterior (sin `cashDue`) rechazaba el mixto que no sumaba: lo que llega aquí sumaba.
+                val tarjeta = redondear2(maxOf(0.0, final - efectivo))
+                val calculado = redondear2(maxOf(0.0, entregado - efectivo))
+                val cambio = calculado
+                val difiere = delServidor != null && Math.abs(delServidor - calculado) > 0.009
+                CierreDeVenta(
+                    totalFinal = final,
+                    entregado = entregado,
+                    cambio = cambio,
+                    falta = redondear2(maxOf(0.0, efectivo - entregado)),
+                    aviso = unirAvisos(
+                        if (hayDiferencia) base + "En la terminal cobra solo la parte de tarjeta: ${dinero(tarjeta)}." else null,
+                        if (difiere) avisoDeCambioDistinto(delServidor!!, cambio) else null,
+                    ),
+                    debidoEnEfectivo = efectivo,
+                    cambioDelServidor = delServidor,
+                    servidorDifiere = difiere,
+                )
+            }
         }
         MetodoPago.EFECTIVO -> {
             // Lo que entregó la persona se define contra lo que se le cotizó: «exacto» era el total cotizado, no el final.
             val entregado = recibido ?: cotizado
-            val calculado = redondear2(maxOf(0.0, entregado - final))
+            // El cambio es lo entregado menos el total de la ORDEN, nunca el de la cotización ni el que diga el servidor.
+            val cambio = redondear2(maxOf(0.0, entregado - final))
             val falta = redondear2(maxOf(0.0, final - entregado))
-            val cambio = cambioServidor?.let { redondear2(it) } ?: calculado
+            val difiere = delServidor != null && Math.abs(delServidor - cambio) > 0.009
             val aviso = when {
                 hayDiferencia && falta > 0.009 ->
                     base + "Recibiste ${dinero(entregado)}: faltan ${dinero(falta)} por cobrar."
                 hayDiferencia && cambio > 0.009 ->
                     base + "Recibiste ${dinero(entregado)}: devuelve ${dinero(cambio)}."
                 hayDiferencia -> base.trim()
-                // El servidor calculó otro cambio que la pantalla: manda el del servidor.
-                Math.abs(cambio - calculado) > 0.009 ->
-                    "El servidor calculó el cambio: devuelve ${dinero(cambio)}."
                 else -> null
             }
-            CierreDeVenta(final, entregado, cambio, falta, aviso)
+            CierreDeVenta(
+                totalFinal = final,
+                entregado = entregado,
+                cambio = cambio,
+                falta = falta,
+                aviso = unirAvisos(aviso, if (difiere) avisoDeCambioDistinto(delServidor!!, cambio) else null),
+                debidoEnEfectivo = final,
+                cambioDelServidor = delServidor,
+                servidorDifiere = difiere,
+            )
         }
     }
 }
+
+/** El servidor y la cuenta de la orden no coinciden: manda la cuenta de la orden y se dice una sola vez. */
+internal fun avisoDeCambioDistinto(delServidor: Double, calculado: Double): String =
+    "El servidor calculó otro cambio (${dinero(delServidor)}). Devuelve ${dinero(calculado)}: lo recibido menos el total de la orden."
+
+/** Junta avisos con un espacio, sin renglones vacíos. */
+internal fun unirAvisos(primero: String?, segundo: String?): String? =
+    listOfNotNull(primero?.trim()?.takeIf { it.isNotEmpty() }, segundo?.trim()?.takeIf { it.isNotEmpty() })
+        .joinToString(" ")
+        .ifEmpty { null }

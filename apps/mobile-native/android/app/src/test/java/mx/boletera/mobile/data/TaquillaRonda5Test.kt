@@ -74,11 +74,11 @@ class TaquillaRonda5Test {
     @Test
     fun elAvisoDeCambioDeTotalDiceQueCobrarEnLaTerminal() {
         assertEquals(
-            "El servidor confirmó otro total: \$450.00 y no \$502.20. Cobra \$450.00 en la terminal.",
+            "El servidor calculó otro total: \$450.00 y no \$502.20. Cobra \$450.00 en la terminal.",
             TotalConfirmado.avisoDeCambio(502.20, 450.0, 450.0, esParteDeTarjeta = false),
         )
         assertEquals(
-            "El servidor confirmó otro total: \$450.00 y no \$502.20. En la terminal cobra solo la parte de tarjeta: \$350.00.",
+            "El servidor calculó otro total: \$450.00 y no \$502.20. En la terminal cobra solo la parte de tarjeta: \$350.00.",
             TotalConfirmado.avisoDeCambio(502.20, 450.0, 350.0, esParteDeTarjeta = true),
         )
     }
@@ -124,10 +124,17 @@ class TaquillaRonda5Test {
     }
 
     @Test
-    fun siElServidorCalculaOtroCambioQueLaPantallaManda_elDelServidor() {
+    fun siElServidorCalculaOtroCambio_mandaLaCuentaDeLaOrdenYSeAvisaUnaVez() {
+        // Ronda 7 (A6-TAQUILLA-03): el cambio es entregado − total de la ORDEN. El del servidor solo se contrasta: si difiere
+        // (una API vieja lo calculó sobre la cotización) manda la cuenta de la orden y se dice una sola vez.
         val c = cierreDeVenta(MetodoPago.EFECTIVO, false, 450.0, 450.0, recibido = 1000.0, efectivoMixto = null, cambioServidor = 540.0)
-        assertEquals(540.0, c.cambio!!, 0.001)
-        assertEquals("El servidor calculó el cambio: devuelve \$540.00.", c.aviso)
+        assertEquals(550.0, c.cambio!!, 0.001)
+        assertEquals(540.0, c.cambioDelServidor!!, 0.001)
+        assertTrue(c.servidorDifiere)
+        assertEquals(
+            "El servidor calculó otro cambio (\$540.00). Devuelve \$550.00: lo recibido menos el total de la orden.",
+            c.aviso,
+        )
     }
 
     @Test
