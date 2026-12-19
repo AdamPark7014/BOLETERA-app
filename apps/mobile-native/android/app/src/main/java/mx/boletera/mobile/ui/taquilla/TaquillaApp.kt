@@ -123,79 +123,72 @@ fun TaquillaApp(
     // El perfil enseña las cifras del turno: se piden al abrirlo.
     LaunchedEffect(verPerfil) { if (verPerfil && hayTurno) vm.cargarResumen() }
 
-    ConLetraDeTableta {
-        Scaffold(
-            containerColor = piel.fondo,
-            topBar = {
-                Cabecera(
-                    titulo = if (verPerfil) "Perfil" else tituloDeCaja(vm.terminal?.nombre, session.userName(), hayTurno),
-                    enLinea = enLinea,
-                    iniciales = iniciales(session.userName() ?: session.userEmail()),
-                    verPerfil = verPerfil,
-                    compacta = disp.apaisado,
-                    onPerfil = { verPerfil = !verPerfil },
-                )
-            },
-            bottomBar = {
-                if (mostrarNavegacion && !disp.usarRiel) {
-                    BarraPestanas(pestana) { pestanaNombre = it.name }
-                }
-            },
-        ) { pad ->
-            // `consumeWindowInsets`: las barras ya van en `pad`; así el teclado (imePadding) no suma la barra dos veces.
-            Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
-                if (mostrarNavegacion && disp.usarRiel) {
-                    RielPestanas(pestana) { pestanaNombre = it.name }
-                }
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    val rol = session.userRole()
-                    when {
-                        verPerfil -> PerfilEquipoScreen(
-                            nombre = session.userName(),
-                            correo = session.userEmail(),
-                            rol = nombreDeRol(rol),
-                            organizacion = session.organizationName(),
-                            perfilActual = Perfil.TAQUILLA,
-                            disponibles = perfilesDisponibles(rol),
-                            onCambiar = onCambiarPerfil,
-                            onSalir = onSalir,
-                            // La cabecera ya dice «Perfil» con su flecha: no se repite el título.
-                            conTitulo = false,
-                            extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
-                        )
-                        vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
-                        !hayTurno -> AbrirTurnoScreen(vm)
-                        else -> when (pestana) {
-                            PestanaTaquilla.VENDER -> VenderScreen(vm, enLinea, disp, onIrACorte = {
+    Scaffold(
+        containerColor = piel.fondo,
+        topBar = {
+            Cabecera(
+                titulo = if (verPerfil) "Perfil" else tituloDeCaja(vm.terminal?.nombre, session.userName(), hayTurno),
+                enLinea = enLinea,
+                iniciales = iniciales(session.userName() ?: session.userEmail()),
+                verPerfil = verPerfil,
+                compacta = disp.apaisado,
+                onPerfil = { verPerfil = !verPerfil },
+            )
+        },
+        bottomBar = {
+            if (mostrarNavegacion && !disp.usarRiel) {
+                BarraPestanas(pestana) { pestanaNombre = it.name }
+            }
+        },
+    ) { pad ->
+        // `consumeWindowInsets`: las barras ya van en `pad`; así el teclado (imePadding) no suma la barra dos veces.
+        Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+            if (mostrarNavegacion && disp.usarRiel) {
+                RielPestanas(pestana) { pestanaNombre = it.name }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                val rol = session.userRole()
+                when {
+                    verPerfil -> PerfilEquipoScreen(
+                        nombre = session.userName(),
+                        correo = session.userEmail(),
+                        rol = nombreDeRol(rol),
+                        organizacion = session.organizationName(),
+                        perfilActual = Perfil.TAQUILLA,
+                        disponibles = perfilesDisponibles(rol),
+                        onCambiar = onCambiarPerfil,
+                        onSalir = onSalir,
+                        // La cabecera ya dice «Perfil» con su flecha: no se repite el título.
+                        conTitulo = false,
+                        extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
+                    )
+                    vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
+                    !hayTurno -> AbrirTurnoScreen(vm)
+                    else -> when (pestana) {
+                        PestanaTaquilla.VENDER -> VenderScreen(
+                            vm, enLinea, disp,
+                            onIrACorte = {
                                 pestanaNombre = PestanaTaquilla.CORTE.name
                                 vm.cargarResumen()
-                            })
-                            PestanaTaquilla.ENTREGAR -> EntregarScreen(vm)
-                            PestanaTaquilla.CORTE -> CorteScreen(vm, enLinea)
-                        }
+                            },
+                            // «Entregar boletos» desde el éxito: va a Entregar con el folio ya buscado (TQ-A4-21).
+                            onEntregarOrden = { folio ->
+                                vm.nuevaVenta()
+                                vm.consulta = folio
+                                pestanaNombre = PestanaTaquilla.ENTREGAR.name
+                                vm.buscarOrdenes()
+                            },
+                        )
+                        PestanaTaquilla.ENTREGAR -> EntregarScreen(vm)
+                        PestanaTaquilla.CORTE -> CorteScreen(vm, enLinea)
                     }
                 }
             }
         }
-
-        if (hayTurno && !verPerfil) {
-            vm.retomado?.let { HojaTurnoRetomado(vm, it) }
-        }
     }
-}
 
-/**
- * Tableta (lado corto ≥ 600 dp): la letra sube un 20 % para que el cuerpo pase de 18 sp (vara del quiosco, TQ-A4-07),
- * salvo que la persona ya haya pedido letra grande en el sistema. Los botones ya miden 64–72 dp.
- */
-@Composable
-private fun ConLetraDeTableta(content: @Composable () -> Unit) {
-    val cfg = LocalConfiguration.current
-    val d = LocalDensity.current
-    if (cfg.smallestScreenWidthDp >= 600 && d.fontScale < 1.15f) {
-        CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * 1.2f)) { content() }
-    } else {
-        content()
+    if (hayTurno && !verPerfil) {
+        vm.retomado?.let { HojaTurnoRetomado(vm, it) }
     }
 }
 
@@ -268,17 +261,26 @@ private fun Cabecera(
             MarcaBT()
             Spacer(Modifier.width(12.dp))
         }
-        Text(
-            titulo,
-            color = piel.tinta,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = Fuentes.Texto,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (!enLinea) {
+        // Con letra grande el título puede ir en dos renglones y el aviso «Sin señal» baja debajo de él: ya no lo empuja ni lo
+        // corta («Caja 1 · Turno …», TQ-A4-09/16/19). En el teléfono acostado (una fila de 56 dp) sigue a un lado.
+        val letraGrande = LocalDensity.current.fontScale > 1.15f
+        val avisoDebajo = !enLinea && !compacta
+        Column(Modifier.weight(1f)) {
+            Text(
+                titulo,
+                color = piel.tinta,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = Fuentes.Texto,
+                maxLines = if (letraGrande || avisoDebajo) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (avisoDebajo) {
+                Spacer(Modifier.height(2.dp))
+                Pastilla("Sin señal", piel.aviso, conPunto = true)
+            }
+        }
+        if (!enLinea && compacta) {
             Spacer(Modifier.width(8.dp))
             Pastilla("Sin señal", piel.aviso, conPunto = true)
         }

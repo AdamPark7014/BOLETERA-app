@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +50,8 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                 value = vm.consulta,
                 onValueChange = { vm.consulta = it },
                 modifier = Modifier.weight(1f).heightIn(min = AlturaBoton),
-                placeholder = { Texto("Folio, correo o nombre", color = piel.tintaSuave) },
+                // Con letra grande el texto de ayuda se acorta: en un renglón y sin cortarse (TQ-A4-17).
+                placeholder = { Texto(if (LocalDensity.current.fontScale > 1.15f) "Folio o correo" else "Folio, correo o nombre", color = piel.tintaSuave, maxLineas = 1) },
                 singleLine = true,
                 textStyle = TextStyle(color = piel.tinta, fontSize = 18.sp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
@@ -85,37 +87,37 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
             }
         }
 
-        // Solo lo del evento del turno (lo normal en ventanilla). «Ver todas» abre a cualquier función.
+        // Solo lo del evento del turno (lo normal en ventanilla). Dos opciones de verdad, no una palabra en un aviso: «Esta
+        // función» y «Todas» (TQ-A4-17).
         val tituloTurno = vm.funcionActual()?.titulo
         if (!tituloTurno.isNullOrBlank()) {
-            Row(
-                Modifier
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 8.dp)
-                    .heightIn(min = 48.dp)
-                    .background(if (vm.soloFuncionDelTurno) piel.destacado else piel.superficie, RoundedCornerShape(14.dp))
-                    .tocable(if (vm.soloFuncionDelTurno) "Ver órdenes de todas las funciones" else "Ver solo ${tituloTurno}") {
-                        vm.cambiarFiltroDeEntrega(!vm.soloFuncionDelTurno)
-                    }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+                SelectorSegmentado(
+                    opciones = listOf("Esta función" to Icons.Outlined.Inventory2, "Todas" to Icons.Outlined.Inventory2),
+                    elegida = if (vm.soloFuncionDelTurno) 0 else 1,
+                    onElegir = { vm.cambiarFiltroDeEntrega(it == 0) },
+                    conIconos = false,
+                )
                 Texto(
-                    if (vm.soloFuncionDelTurno) "Solo $tituloTurno · Ver todas" else "Todas las funciones · Solo $tituloTurno",
-                    color = piel.tinta,
-                    peso = FontWeight.SemiBold,
+                    if (vm.soloFuncionDelTurno) "Órdenes de $tituloTurno" else "Órdenes de todas las funciones",
+                    color = piel.tintaSuave,
                     maxLineas = 2,
+                    modifier = Modifier.padding(top = 6.dp, start = 4.dp),
                 )
             }
         }
 
         when (val r = vm.ordenes) {
-            null -> EstadoVacio(
-                Icons.Outlined.Inventory2,
-                "Busca la orden del cliente",
-                "Escribe su folio, su correo o su nombre para entregarle sus boletos.",
-                ColorEntregar,
-            )
+            // Desplazable: con letra 2.0 o el teléfono acostado el mensaje no se corta por el borde de abajo (TQ-A4-17).
+            null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                EstadoVacio(
+                    Icons.Outlined.Inventory2,
+                    "Busca la orden del cliente",
+                    "Escribe su folio, su correo o su nombre para entregarle sus boletos.",
+                    ColorEntregar,
+                    modifier = Modifier.padding(vertical = 0.dp),
+                )
+            }
             CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando…")
             is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::buscarOrdenes)
             is CargaPersonal.Listo -> {

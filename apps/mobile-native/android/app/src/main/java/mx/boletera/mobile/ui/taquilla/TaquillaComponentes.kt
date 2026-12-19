@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 
 /*
@@ -419,7 +420,9 @@ internal fun HojaInferior(
                     .weight(1f, fill = false)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = if (apaisado) 12.dp else 0.dp, bottom = if (pie == null) 20.dp else 8.dp),
+                    // Con pie fijo, 20 dp de aire al final del desplazamiento: el último campo («Referencia de la terminal») nunca queda
+                    // pegado ni escondido detrás de los botones (TQ-A4-14).
+                    .padding(top = if (apaisado) 12.dp else 0.dp, bottom = 20.dp),
                 content = content,
             )
             if (pie != null) {
@@ -482,12 +485,28 @@ internal fun FilaMonto(
         }
         return
     }
+    // Con letra 2.0 una etiqueta larga y un importe de cinco cifras no caben lado a lado: la etiqueta sube y el importe queda
+    // a la derecha en su propio renglón; ya no se parte «Ventas con / tarjeta» en tres líneas (TQ-A4-18).
+    if (filaMontoNumericaApilada(etiqueta, monto, LocalDensity.current.fontScale)) {
+        Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Texto(etiqueta, color = LocalPiel.current.tintaSuave, tamano = if (grande) 18.sp else 16.sp, maxLineas = 3)
+            Monto(monto, color = color, tamano = if (grande) 30.sp else 22.sp, modifier = Modifier.fillMaxWidth(), alineacion = TextAlign.End)
+        }
+        return
+    }
     Row(modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Texto(etiqueta, modifier = Modifier.weight(1f), color = LocalPiel.current.tintaSuave, tamano = if (grande) 18.sp else 16.sp, maxLineas = 2)
         Spacer(Modifier.width(8.dp))
         Monto(monto, color = color, tamano = if (grande) 30.sp else 22.sp)
     }
 }
+
+/**
+ * ¿Un importe va debajo de su etiqueta? Solo con letra grande (1.5 o más) y cuando entre los dos suman más de 18 caracteres:
+ * «Ventas con tarjeta» + «$10,714.80» sí; «Ventas» + «12», no. Función pura: se prueba en la JVM.
+ */
+internal fun filaMontoNumericaApilada(etiqueta: String, valor: String, fontScale: Float): Boolean =
+    fontScale >= 1.5f && etiqueta.trim().length + valor.trim().length > 18
 
 /**
  * ¿Este valor va debajo de su etiqueta? Los montos y conteos («$1,234.50», «12») se quedan a la derecha; un valor largo o en
@@ -553,6 +572,9 @@ internal fun SelectorSegmentado(
 ) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(16.dp)
+    // Las tres opciones comparten el ancho de la hoja: con letra 2.0 «Efectivo» no cabe en un tercio. La letra de las
+    // opciones se acota a 1.15 (18 sp, bien legible) y el nombre completo se ve siempre (TQ-A4-11).
+    ConLetraAcotada(1.15f) {
     BoxWithConstraints(modifier) {
         // Con poco ancho por opción (teléfono acostado, letra grande) se quitan los íconos: el nombre nunca se corta.
         val iconos = conIconos && maxWidth / opciones.size.coerceAtLeast(1) >= 130.dp && LocalDensity.current.fontScale <= 1.3f
@@ -573,7 +595,7 @@ internal fun SelectorSegmentado(
                         .background(if (activa) piel.acento else Color.Transparent, RoundedCornerShape(13.dp))
                         .semantics { selected = activa }
                         .clickable(role = Role.RadioButton, onClickLabel = texto) { onElegir(i) }
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -593,5 +615,6 @@ internal fun SelectorSegmentado(
                 }
             }
         }
+    }
     }
 }

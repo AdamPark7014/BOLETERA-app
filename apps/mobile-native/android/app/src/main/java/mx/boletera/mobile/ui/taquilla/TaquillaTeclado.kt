@@ -32,14 +32,16 @@ internal fun TecladoOCampo(
         val cabeza = subcompose("cabeza", encabezado).map { it.measure(sueltas) }
         val altoCabeza = cabeza.sumOf { it.height }
         val separacion = 12.dp.roundToPx()
-        val libre = alto - altoCabeza - separacion
+        // Aire bajo la última fila (0 · ⌫): nunca queda pegada a la barra de «Abrir turno» (TQ-A4-24).
+        val aireAbajo = 12.dp.roundToPx()
+        val libre = alto - altoCabeza - separacion - aireAbajo
         if (libre > 0 && ReglasTeclado.cabe(libre.toDp().value)) {
             val altoTeclado = minOf(libre, ReglasTeclado.altoMaximoDp.dp.roundToPx())
             val teclas = subcompose("teclado") { teclado(altoTeclado.toDp()) }
                 .map { it.measure(Constraints.fixed(ancho, altoTeclado)) }
             val bloque = altoCabeza + separacion + altoTeclado
             layout(ancho, alto) {
-                var y = ((alto - bloque) / 2).coerceAtLeast(0)
+                var y = ((alto - aireAbajo - bloque) / 2).coerceAtLeast(0)
                 cabeza.forEach { it.placeRelative(0, y); y += it.height }
                 y += separacion
                 teclas.forEach { it.placeRelative(0, y) }

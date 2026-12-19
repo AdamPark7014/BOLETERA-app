@@ -232,7 +232,8 @@ private fun TarjetaDeZona(oferta: PosOferta, titulo: String, elegida: Boolean, m
         val colorEstado = if (agotada) piel.peligro else piel.tintaSuave
         // Si el precio y los libres no caben en una línea (tarjeta angosta o letra grande), los libres bajan: nunca se encimen.
         BoxWithConstraints {
-            if (maxWidth < 200.dp || LocalDensity.current.fontScale > 1.15f) {
+            // El texto crece con la letra: el umbral de «caben lado a lado» también (200 dp a 1.0; 300 a 1.5).
+            if (maxWidth < 200.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
                 Column {
                     Monto(precio, tamano = 26.sp, color = if (agotada) piel.tintaSuave else piel.acento)
                     Texto(estado, color = colorEstado, maxLineas = 1)

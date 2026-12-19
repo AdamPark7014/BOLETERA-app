@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,12 +37,28 @@ import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 
+/**
+ * Con letra del sistema enorme (2.0) la lista de zonas se dibuja como mucho a 1.5: así caben dos tarjetas junto a la barra de
+ * cobro y no una y media (TQ-A4-09/10). La barra y la navegación ya se acotan a 1.3.
+ */
+private const val LETRA_TOPE_ZONAS = 1.5f
+
 /** Vender: zona, cantidad y cobro. Se acomoda según el aparato (ver `Disposicion`). */
 @Composable
-internal fun VenderScreen(vm: TaquillaViewModel, enLinea: Boolean, disp: Disposicion, onIrACorte: () -> Unit = {}) {
+internal fun VenderScreen(
+    vm: TaquillaViewModel,
+    enLinea: Boolean,
+    disp: Disposicion,
+    onIrACorte: () -> Unit = {},
+    onEntregarOrden: (folio: String) -> Unit = {},
+) {
     val exito = vm.exito
     if (exito != null) {
-        VentaCobradaScreen(exito, onNueva = vm::nuevaVenta)
+        VentaCobradaScreen(
+            exito,
+            onNueva = vm::nuevaVenta,
+            onEntregar = exito.cobro.folio.takeIf { it.isNotBlank() }?.let { folio -> { onEntregarOrden(folio) } },
+        )
         return
     }
     when (val f = vm.funciones) {
@@ -97,13 +114,15 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
-                BannerTurnoLargo(vm, onIrACorte)
-                SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.apaisado) { eligiendoFuncion = true }
-                Spacer(Modifier.height(if (disp.apaisado) 10.dp else 16.dp))
-                if (funcion.ofertas.isEmpty()) {
-                    Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
-                } else {
-                    SelectorDeZonas(vm, funcion.ofertas, columnasZonas)
+                ConLetraAcotada(LETRA_TOPE_ZONAS) {
+                    BannerTurnoLargo(vm, onIrACorte)
+                    SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.apaisado || disp.letraGrande) { eligiendoFuncion = true }
+                    Spacer(Modifier.height(if (disp.apaisado) 10.dp else 16.dp))
+                    if (funcion.ofertas.isEmpty()) {
+                        Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
+                    } else {
+                        SelectorDeZonas(vm, funcion.ofertas, columnasZonas)
+                    }
                 }
             }
             Box(Modifier.width(1.dp).fillMaxHeight().background(LocalPiel.current.borde))
@@ -130,16 +149,19 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    BannerTurnoLargo(vm, onIrACorte)
-                    SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.letraGrande) { eligiendoFuncion = true }
-                    Spacer(Modifier.height(12.dp))
-                    TituloDeSeccion("Zona")
-                    if (funcion.ofertas.isEmpty()) {
-                        Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
-                    } else {
-                        SelectorDeZonas(vm, funcion.ofertas, columnasZonas)
+                    ConLetraAcotada(LETRA_TOPE_ZONAS) {
+                        BannerTurnoLargo(vm, onIrACorte)
+                        SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.letraGrande) { eligiendoFuncion = true }
+                        Spacer(Modifier.height(12.dp))
+                        // Con letra grande el rótulo «Zona» sobra: las tarjetas se explican solas y el espacio es de ellas.
+                        if (!disp.letraGrande) TituloDeSeccion("Zona")
+                        if (funcion.ofertas.isEmpty()) {
+                            Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
+                        } else {
+                            SelectorDeZonas(vm, funcion.ofertas, columnasZonas)
+                        }
+                        BloqueDeDescuentos(vm, funcion)
                     }
-                    BloqueDeDescuentos(vm, funcion)
                     Spacer(Modifier.height(8.dp))
                 }
                 BarraDeCobro(vm, enLinea, conCantidad = true, onOpciones = { verOpciones = true })
@@ -181,7 +203,8 @@ private fun BannerTurnoLargo(vm: TaquillaViewModel, onIrACorte: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Texto(
-                if (largo) "${etiquetaDeTurno(inicio)} · más de $HORAS_TURNO_LARGO h" else etiquetaDeTurno(inicio),
+                // La duración real («lleva 7 días»), no un «más de 12 h» fijo (TQ-A4-15).
+                if (largo) "${etiquetaDeTurno(inicio)} · lleva ${duracionDeTurnoLargo(inicio) ?: "más de $HORAS_TURNO_LARGO h"}" else etiquetaDeTurno(inicio),
                 color = piel.aviso,
                 peso = FontWeight.SemiBold,
                 maxLineas = 2,
@@ -211,9 +234,11 @@ private fun SelectorDeFuncion(funcion: PosFuncion, puedeCambiar: Boolean, compac
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Texto(funcion.titulo, tamano = if (compacta) 18.sp else 20.sp, peso = FontWeight.Bold, maxLineas = if (compacta) 1 else 2)
+            // El nombre y el lugar completos: con la letra grande o el teléfono acostado pasan a dos renglones, no a «Arena Ciud…» (TQ-A4-10).
+            val letraGrande = LocalDensity.current.fontScale > 1.15f
+            Texto(funcion.titulo, tamano = if (compacta) 18.sp else 20.sp, peso = FontWeight.Bold, maxLineas = if (compacta && !letraGrande) 1 else 2)
             val detalle = listOfNotNull(fechaCorta(funcion.inicio).takeIf { it.isNotBlank() }, funcion.recinto).joinToString(" · ")
-            if (detalle.isNotBlank()) Texto(detalle, color = piel.tintaSuave, maxLineas = 1)
+            if (detalle.isNotBlank()) Texto(detalle, color = piel.tintaSuave, maxLineas = 2)
         }
         if (puedeCambiar) {
             Spacer(Modifier.width(8.dp))

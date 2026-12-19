@@ -13,11 +13,14 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -28,6 +31,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
@@ -66,7 +70,11 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
     val accion = when {
         venta.cortesia -> AccionDeCobro("Registrar cortesía", true) { vm.confirmarCobro("") }
         !confirmado -> AccionDeCobro(textoEspera, false) {}
-        venta.metodo == MetodoPago.EFECTIVO -> AccionDeCobro("Confirmar cobro ${dinero(total)}", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
+        // Con letra 2.0 el renglón corto: «Cobrar $502.20» cabe en uno solo (TQ-A4-11).
+        venta.metodo == MetodoPago.EFECTIVO -> AccionDeCobro(
+            if (LocalDensity.current.fontScale > 1.3f) "Cobrar ${dinero(total)}" else "Confirmar cobro ${dinero(total)}",
+            cambio.suficiente,
+        ) { vm.confirmarCobro(recibidoTexto) }
         venta.metodo == MetodoPago.MIXTO -> AccionDeCobro("Aprobada: registrar venta mixta", faltaMixto == null) { vm.confirmarCobro("", total) }
         else -> AccionDeCobro("Aprobada: registrar venta", true) { vm.confirmarCobro("", total) }
     }
@@ -254,6 +262,9 @@ private fun EstadoDelTotal(vm: TaquillaViewModel) {
 @Composable
 private fun ColumnScope.PieDeCobro(vm: TaquillaViewModel, accion: AccionDeCobro) {
     val cfg = LocalConfiguration.current
+    // Botones del pie: la letra se acota a 1.5 para que «Confirmar cobro $502.20» no pase a dos renglones ni se corte.
+    mx.boletera.mobile.ui.comun.ConLetraAcotada(1.5f) {
+    Column {
     ErrorDeCobro(vm)
     if (cfg.screenWidthDp > cfg.screenHeightDp) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -267,6 +278,8 @@ private fun ColumnScope.PieDeCobro(vm: TaquillaViewModel, accion: AccionDeCobro)
         BotonGrande(accion.texto, accion.onClick, habilitado = accion.habilitada, cargando = vm.cobrando, alto = AlturaBotonPrincipal)
         Spacer(Modifier.height(8.dp))
         BotonContorno("Cancelar", vm::cerrarCobro, habilitado = !vm.cobrando)
+    }
+    }
     }
 }
 
@@ -293,13 +306,22 @@ private fun ErrorDeCobro(vm: TaquillaViewModel) {
  * Últimos 4 dígitos o número de autorización de la terminal. Opcional. El API de cobro todavía no tiene un campo para
  * guardarlo, así que queda solo en este teléfono (se ve en el comprobante de aquí y en el Corte).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun CampoReferenciaTarjeta(vm: TaquillaViewModel) {
     val piel = LocalPiel.current
+    // Al tocar el campo se desplaza hasta quedar a la vista, sobre el pie fijo y el teclado (TQ-A4-14).
+    val aVista = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val alcance = rememberCoroutineScope()
     OutlinedTextField(
         value = vm.referenciaTarjeta,
         onValueChange = { vm.referenciaTarjeta = it.filter { c -> c.isLetterOrDigit() }.take(12) },
-        modifier = Modifier.fillMaxWidth().heightIn(min = AlturaBoton),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = AlturaBoton)
+            .padding(top = 6.dp)
+            .bringIntoViewRequester(aVista)
+            .onFocusEvent { if (it.isFocused) alcance.launch { aVista.bringIntoView() } },
         label = { Texto("Referencia de la terminal (opcional)", color = piel.tintaSuave, tamano = 16.sp) },
         placeholder = { Texto("Últimos 4 o autorización", color = piel.tintaSuave) },
         singleLine = true,
@@ -327,7 +349,10 @@ private fun FichaDeBillete(texto: String, elegida: Boolean, modifier: Modifier, 
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Monto(texto, tamano = 22.sp, color = if (elegida) piel.acento else piel.tinta, alineacion = TextAlign.Center)
+        // Los billetes («$500», «Exacto», «Otro») no pasan de 1.3: en un tercio del ancho no caben a 2.0 y se cortaban (TQ-A4-11).
+        mx.boletera.mobile.ui.comun.ConLetraAcotada {
+            Monto(texto, tamano = 22.sp, color = if (elegida) piel.acento else piel.tinta, alineacion = TextAlign.Center)
+        }
     }
 }
 
@@ -416,7 +441,7 @@ internal fun CampoDeAutorizacion(
  * tarjeta, el total cobrado. El folio y el resto del detalle van debajo, y «Nueva venta» queda fija abajo sin tapar nada.
  */
 @Composable
-internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit) {
+internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit, onEntregar: (() -> Unit)? = null) {
     val piel = LocalPiel.current
     val disp = rememberDisposicion()
     val cobro = exito.cobro
@@ -464,7 +489,15 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit) {
             exito.referencia?.let { FilaMonto("Referencia", it) }
             Spacer(Modifier.height(6.dp))
             Texto("Folio", color = piel.tintaSuave)
-            Monto(cobro.folio.ifBlank { "—" }, tamano = cifra(28f), color = piel.tinta)
+            // Monoespaciado: la O y el 0 se distinguen al dictar o comparar el folio (TQ-A4-21).
+            Text(
+                cobro.folio.ifBlank { "—" },
+                color = piel.tinta,
+                fontSize = cifra(26f),
+                fontWeight = FontWeight.Bold,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
 
@@ -479,7 +512,7 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center, content = detalle)
                 Spacer(Modifier.height(10.dp))
-                BotonGrande("Nueva venta", onClick = onNueva, alto = AlturaBotonPrincipal)
+                AccionesDeExito(onNueva, onEntregar)
             }
         }
     } else {
@@ -496,9 +529,22 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit) {
                     Spacer(Modifier.height(24.dp))
                 }
                 Column(Modifier.fillMaxWidth().background(piel.superficie).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                    BotonGrande("Nueva venta", onClick = onNueva, alto = AlturaBotonPrincipal)
+                    AccionesDeExito(onNueva, onEntregar)
                 }
             }
         }
+    }
+}
+
+/**
+ * Lo que sigue después de cobrar: «Nueva venta» (lo más común) y, aparte, «Entregar boletos» de esta misma orden, sin
+ * volver a buscar el folio (TQ-A4-21).
+ */
+@Composable
+private fun AccionesDeExito(onNueva: () -> Unit, onEntregar: (() -> Unit)?) {
+    BotonGrande("Nueva venta", onClick = onNueva, alto = AlturaBotonPrincipal)
+    if (onEntregar != null) {
+        Spacer(Modifier.height(8.dp))
+        BotonContorno("Entregar boletos de esta orden", onEntregar, color = ColorEntregar)
     }
 }
