@@ -428,6 +428,72 @@ final class MapaR8DisposicionTests: XCTestCase {
         XCTAssertFalse(corto.leyendaPlegada)
     }
 
+    // MARK: MAPA-R6-01 y R4-06 (7b) · letra grande: «Elegir asientos» sobre la barra de compra
+
+    /// Letra grande (o de accesibilidad) sin plano fijo, iPhone vertical: la tarjeta de la zona va ANTES del aviso y la leyenda, y con
+    /// una zona elegida la leyenda se pliega a una línea. Sin zona se ve completa (no hay tarjeta que dejar sobre la barra).
+    func testConLetraGrandeSinPlanoFijoLaTarjetaVaPrimeroYLaLeyendaSePliegaAlElegirZona() {
+        let casos: [(escala: Double, alto: Double)] = [(1.35, 600), (1.65, 852), (2.35, 750), (3.12, 750), (3.12, 932)]
+        for c in casos {
+            let d: DisposicionMapa = DisposicionMapa.calcular(ancho: 393, alto: c.alto, claseCompacta: false, escalaLetra: c.escala)
+            let donde: String = "letra \(c.escala), alto \(c.alto)"
+            XCTAssertEqual(d.modo, .columna, donde)
+            XCTAssertTrue(d.tarjetaDentro, donde)
+            XCTAssertTrue(d.leyendaDentro, donde)
+            XCTAssertTrue(d.tarjetaPrimero, donde)
+            XCTAssertTrue(d.leyendaPlegadaConZona, donde)
+            XCTAssertFalse(d.leyendaPlegada, "sin zona la leyenda se ve completa: \(donde)")
+            XCTAssertFalse(
+                DisposicionMapa.leyendaPlegadaAhora(plegada: d.leyendaPlegada, plegadaConZona: d.leyendaPlegadaConZona, hayZona: false),
+                "sin zona: \(donde)"
+            )
+            XCTAssertTrue(
+                DisposicionMapa.leyendaPlegadaAhora(plegada: d.leyendaPlegada, plegadaConZona: d.leyendaPlegadaConZona, hayZona: true),
+                "con zona elegida: \(donde)"
+            )
+        }
+    }
+
+    func testLaLeyendaPlegadaAhoraSigueLaTablaDeVerdad() {
+        // Plegada siempre (plano fijo con letra grande): con o sin zona.
+        XCTAssertTrue(DisposicionMapa.leyendaPlegadaAhora(plegada: true, plegadaConZona: false, hayZona: false))
+        XCTAssertTrue(DisposicionMapa.leyendaPlegadaAhora(plegada: true, plegadaConZona: false, hayZona: true))
+        // Plegada solo con zona.
+        XCTAssertFalse(DisposicionMapa.leyendaPlegadaAhora(plegada: false, plegadaConZona: true, hayZona: false))
+        XCTAssertTrue(DisposicionMapa.leyendaPlegadaAhora(plegada: false, plegadaConZona: true, hayZona: true))
+        // Nunca plegada (letra normal, iPad).
+        XCTAssertFalse(DisposicionMapa.leyendaPlegadaAhora(plegada: false, plegadaConZona: false, hayZona: false))
+        XCTAssertFalse(DisposicionMapa.leyendaPlegadaAhora(plegada: false, plegadaConZona: false, hayZona: true))
+    }
+
+    /// Con letra normal nada cambia (aviso, leyenda completa y luego la tarjeta); en iPad la tarjeta no se ordena con el aviso;
+    /// con el plano fijo la tarjeta ya iba primero y la leyenda plegada; con el teléfono acostado la tarjeta va primero.
+    func testElOrdenDeLaTarjetaNoCambiaFueraDeLetraGrandeSinPlanoFijo() {
+        for escala in [0.82, normal, 1.24] {
+            for alto in [600.0, 852.0] {
+                let d: DisposicionMapa = DisposicionMapa.calcular(ancho: 393, alto: alto, claseCompacta: false, escalaLetra: escala)
+                XCTAssertEqual(d.modo, .columna, "letra \(escala), alto \(alto)")
+                XCTAssertFalse(d.tarjetaPrimero, "letra \(escala), alto \(alto)")
+                XCTAssertFalse(d.leyendaPlegadaConZona, "letra \(escala), alto \(alto)")
+            }
+        }
+        let fijo: DisposicionMapa = DisposicionMapa.calcular(ancho: 393, alto: 852, claseCompacta: false, escalaLetra: letraGrande)
+        XCTAssertEqual(fijo.modo, .columnaLetraGrande)
+        XCTAssertTrue(fijo.tarjetaPrimero)
+        XCTAssertTrue(fijo.leyendaPlegada)
+        XCTAssertFalse(fijo.leyendaPlegadaConZona)
+        let tableta: DisposicionMapa = DisposicionMapa.calcular(ancho: 834, alto: 1194, claseCompacta: false, escalaLetra: normal)
+        XCTAssertEqual(tableta.modo, .panelesTableta)
+        XCTAssertFalse(tableta.tarjetaPrimero)
+        XCTAssertFalse(tableta.leyendaPlegadaConZona)
+        let acostado: DisposicionMapa = DisposicionMapa.calcular(ancho: 852, alto: 393, claseCompacta: true, escalaLetra: normal)
+        XCTAssertEqual(acostado.modo, .panelesTelefono)
+        XCTAssertTrue(acostado.tarjetaPrimero)
+        XCTAssertFalse(acostado.leyendaPlegadaConZona)
+        XCTAssertFalse(DisposicionMapa.columnaBase.tarjetaPrimero)
+        XCTAssertFalse(DisposicionMapa.columnaBase.leyendaPlegadaConZona)
+    }
+
     /// Para cualquier alto y letra grande sin accesibilidad: el modo fijo solo sale con el 40 % libre, y la disposición coincide con
     /// la función pura.
     func testElModoFijoSoloSaleConElEspacioLibreSuficiente() {
@@ -638,9 +704,12 @@ final class MapaR8TarjetaTests: XCTestCase {
         )
         XCTAssertTrue(t.esDeAsiento)
         XCTAssertEqual(t.titulo, "2 asientos elegidos")
+        // MAPA-R6-08 (7b): la lista de lugares ya la dan los chips «Tus asientos» y la barra; la tarjeta solo cuenta y nombra la zona.
         let lugares: String = TextoBarraMapa.asientosCompactos(elegidos)
         XCTAssertEqual(lugares, "C7, C8")
-        XCTAssertEqual(t.subtitulo, ZonasMapa.nombreDeNegocio(platea) + " · " + lugares)
+        XCTAssertEqual(t.subtitulo, ZonasMapa.nombreDeNegocio(platea))
+        XCTAssertFalse((t.subtitulo ?? "").contains("C7"))
+        XCTAssertFalse((t.subtitulo ?? "").contains("C8"))
         XCTAssertEqual(t.precio, "$1,227.60")
         XCTAssertEqual(t.estado, "por boleto")
         XCTAssertNil(t.nota)
@@ -654,7 +723,8 @@ final class MapaR8TarjetaTests: XCTestCase {
                 zona: platea, indiceAsiento: indice, estadoAsiento: nil, elegido: true, mensaje: nil, elegidos: elegidos
             )
             XCTAssertEqual(t.titulo, "4 asientos elegidos", "con el asiento \(indice)")
-            XCTAssertTrue((t.subtitulo ?? "").hasSuffix("C7–9, D7"))
+            // La zona sola: «C7–9, D7» ya está en los chips y en la barra de compra (MAPA-R6-08, 7b).
+            XCTAssertEqual(t.subtitulo, ZonasMapa.nombreDeNegocio(platea), "con el asiento \(indice)")
         }
     }
 
@@ -962,20 +1032,126 @@ final class MapaR8FranjaDelEscenarioTests: XCTestCase {
         }
     }
 
-    func testHayFranjaExactamenteCuandoElEscenarioNoTocaElMarco() {
+    /// Antes (MAPA-R6-09, 7b) bastaba con que el escenario TOCARA el marco; ahora debe verse lo bastante: el 60 % de su ancho y, de
+    /// su alto, el 60 % o lo que mide una píldora (28 pt) lo que sea menos. El oráculo cuenta en el mundo del mapa con el rectángulo
+    /// visible de la cámara y con los números escritos a mano (0.6 y 28), no con las funciones de la franja.
+    func testHayFranjaExactamenteCuandoElEscenarioNoSeVeLoSuficiente() {
         let mapa: MapaRecinto = MapaDePrueba.mapa()
         guard let e = mapa.escenario else { return XCTFail("el mapa de prueba tiene escenario") }
         let l: LimitesMapa = e.limitesMundo
         for plano in planosDePrueba {
             for caso in camaras(mapa, ancho: plano.ancho, alto: plano.alto) {
                 let v: LimitesMapa = CamaraMapa.rectVisible(caso.camara, ancho: plano.ancho, alto: plano.alto)
-                let seVe: Bool = l.maxX >= v.minX && l.minX <= v.maxX && l.maxY >= v.minY && l.minY <= v.maxY
+                let esc: Double = caso.camara.escala
+                let toca: Bool = l.maxX >= v.minX && l.minX <= v.maxX && l.maxY >= v.minY && l.minY <= v.maxY
+                let anchoPx: Double = (l.maxX - l.minX) * esc
+                let altoPx: Double = (l.maxY - l.minY) * esc
+                let visibleX: Double = (min(l.maxX, v.maxX) - max(l.minX, v.minX)) * esc
+                let visibleY: Double = (min(l.maxY, v.maxY) - max(l.minY, v.minY)) * esc
+                let requeridoX: Double = 0.6 * min(anchoPx, plano.ancho)
+                let requeridoY: Double = min(0.6 * min(altoPx, plano.alto), 28)
+                // Un caso que cae justo sobre el umbral se salta: el redondeo del doble no es lo que se prueba.
+                if toca && (abs(visibleX - requeridoX) < 0.01 || abs(visibleY - requeridoY) < 0.01) { continue }
+                let seVe: Bool = toca && visibleX >= requeridoX && visibleY >= requeridoY
                 let activa: Bool = FranjaDelEscenario.activa(
                     escenario: l, camara: caso.camara, marcoAncho: plano.ancho, marcoAlto: plano.alto
                 )
                 XCTAssertEqual(activa, !seVe, "\(plano.nombre), \(caso.nombre)")
             }
         }
+    }
+
+    // MAPA-R6-09 y R4-05 (7b): una rendija del escenario no es «escenario a la vista» (iPad horizontal con asientos elegidos).
+
+    private let marcoRendija: (ancho: Double, alto: Double) = (400, 300)
+
+    /// Una cámara con `escala` y el centro vertical tal que el borde de abajo del escenario de prueba (y = 80) cae en `bordeAbajo`
+    /// de la pantalla; a lo ancho el escenario (x 100 a 300) queda centrado en el marco de 400.
+    private func camaraConElBordeDeAbajoEn(_ bordeAbajo: Double, escala: Double) -> Camara {
+        let cy: Double = 80 + (marcoRendija.alto / 2 - bordeAbajo) / escala
+        return Camara(escala: escala, cx: 200, cy: cy)
+    }
+
+    private func hayFranja(_ camara: Camara, marco: (ancho: Double, alto: Double)) -> Bool {
+        FranjaDelEscenario.activa(
+            escenario: MapaDePrueba.mapa().escenario?.limitesMundo, camara: camara, marcoAncho: marco.ancho, marcoAlto: marco.alto
+        )
+    }
+
+    func testUnaRendijaDeOchoPuntosDelEscenarioNoLoDaPorVisto() {
+        let cam: Camara = camaraConElBordeDeAbajoEn(8, escala: 2)
+        // La preparación: el escenario mide 120 pt de alto y solo asoman 8 por arriba del marco.
+        XCTAssertEqual(CamaraMapa.mundoAPantallaY(cam, 80, alto: marcoRendija.alto), 8, accuracy: 0.0001)
+        XCTAssertEqual(CamaraMapa.mundoAPantallaY(cam, 20, alto: marcoRendija.alto), -112, accuracy: 0.0001)
+        XCTAssertTrue(hayFranja(cam, marco: marcoRendija), "8 pt de borde sin texto: va la franja con su píldora")
+    }
+
+    func testConElEscenarioEnteroNoHayFranja() {
+        let cam: Camara = Camara(escala: 2, cx: 200, cy: 50)
+        XCTAssertEqual(CamaraMapa.mundoAPantallaY(cam, 20, alto: marcoRendija.alto), 90, accuracy: 0.0001)
+        XCTAssertEqual(CamaraMapa.mundoAPantallaY(cam, 80, alto: marcoRendija.alto), 210, accuracy: 0.0001)
+        XCTAssertFalse(hayFranja(cam, marco: marcoRendija))
+    }
+
+    /// El escenario mide 120 pt en pantalla: con una píldora de alto a la vista (28 pt) ya cabe la placa «ESCENARIO» y no hace falta franja.
+    func testUnEscenarioAltoBastaConVerLoQueMideLaPildora() {
+        XCTAssertEqual(FranjaDelEscenario.altoMinimoVisible, 28, accuracy: 0.0001)
+        let justo: Camara = camaraConElBordeDeAbajoEn(FranjaDelEscenario.altoMinimoVisible, escala: 2)
+        XCTAssertFalse(hayFranja(justo, marco: marcoRendija), "28 pt a la vista: la placa cabe")
+        let casi: Camara = camaraConElBordeDeAbajoEn(FranjaDelEscenario.altoMinimoVisible - 1, escala: 2)
+        XCTAssertTrue(hayFranja(casi, marco: marcoRendija), "27 pt: ya no cabe la píldora")
+        // Con la mitad del escenario visible (60 pt de 120) tampoco hay franja.
+        let mitad: Camara = camaraConElBordeDeAbajoEn(60, escala: 2)
+        XCTAssertFalse(hayFranja(mitad, marco: marcoRendija))
+    }
+
+    /// Un escenario bajo (30 pt en pantalla): manda el 60 % de su alto (18 pt), que es menos que una píldora.
+    func testUnEscenarioBajoNecesitaVerElSesentaPorCientoDeSuAlto() {
+        let bajo17: Camara = camaraConElBordeDeAbajoEn(17, escala: 0.5)
+        XCTAssertEqual(CamaraMapa.mundoAPantallaY(bajo17, 20, alto: marcoRendija.alto), -13, accuracy: 0.0001)
+        XCTAssertTrue(hayFranja(bajo17, marco: marcoRendija), "17 de 30 pt es menos del 60 %")
+        let bajo19: Camara = camaraConElBordeDeAbajoEn(19, escala: 0.5)
+        XCTAssertFalse(hayFranja(bajo19, marco: marcoRendija), "19 de 30 pt pasa del 60 %")
+        XCTAssertEqual(FranjaDelEscenario.altoVisibleRequerido(altoEscenario: 30, marcoAlto: 300), 18, accuracy: 0.0001)
+        XCTAssertEqual(FranjaDelEscenario.altoVisibleRequerido(altoEscenario: 120, marcoAlto: 300), 28, accuracy: 0.0001)
+        // Un escenario más alto que el marco: manda el 60 % del marco, y no pasa de la píldora.
+        XCTAssertEqual(FranjaDelEscenario.altoVisibleRequerido(altoEscenario: 900, marcoAlto: 20), 12, accuracy: 0.0001)
+        XCTAssertEqual(FranjaDelEscenario.altoVisibleRequerido(altoEscenario: 900, marcoAlto: 300), 28, accuracy: 0.0001)
+    }
+
+    /// A lo ancho cuenta igual: con solo una rendija del escenario por un lado del marco, va la franja.
+    func testUnaRendijaDeLadoTampocoLoDaPorVisto() {
+        // El borde izquierdo del escenario (x = 100) cae a 392 pt de 400: asoman 8 pt por la derecha.
+        let derecha: Camara = Camara(escala: 2, cx: 4, cy: 50)
+        XCTAssertEqual(CamaraMapa.mundoAPantallaX(derecha, 100, ancho: marcoRendija.ancho), 392, accuracy: 0.0001)
+        XCTAssertTrue(hayFranja(derecha, marco: marcoRendija))
+        // El 60 % del ancho (240 de 400 pt) ya se cuenta como visto.
+        XCTAssertEqual(FranjaDelEscenario.anchoVisibleRequerido(anchoEscenario: 400, marcoAncho: 400), 240, accuracy: 0.0001)
+        // Con el borde izquierdo en x = 170 asoman 230 de los 240 pt que hacen falta (franja); en x = 150 asoman 250 y ya no.
+        let casi: Camara = Camara(escala: 2, cx: 115, cy: 50)
+        XCTAssertEqual(CamaraMapa.mundoAPantallaX(casi, 100, ancho: marcoRendija.ancho), 170, accuracy: 0.0001)
+        XCTAssertTrue(hayFranja(casi, marco: marcoRendija))
+        let suficiente: Camara = Camara(escala: 2, cx: 125, cy: 50)
+        XCTAssertEqual(CamaraMapa.mundoAPantallaX(suficiente, 100, ancho: marcoRendija.ancho), 150, accuracy: 0.0001)
+        XCTAssertFalse(hayFranja(suficiente, marco: marcoRendija))
+    }
+
+    /// Un escenario más grande que el marco (muy acercado y centrado en él) llena el marco: se ve, sin franja; solo con una rendija
+    /// de su lado más lejano habría franja.
+    func testUnEscenarioMasGrandeQueElMarcoSeVeSiLlenaElMarco() {
+        let marco: (ancho: Double, alto: Double) = (100, 100)
+        let centrado: Camara = Camara(escala: 6, cx: 200, cy: 50)
+        XCTAssertFalse(hayFranja(centrado, marco: marco))
+        // El borde derecho del escenario (x = 300) cae a 20 pt del marco de 100: solo asoman 20 de los 60 que hacen falta.
+        let rendija: Camara = Camara(escala: 6, cx: 305, cy: 50)
+        XCTAssertEqual(CamaraMapa.mundoAPantallaX(rendija, 300, ancho: marco.ancho), 20, accuracy: 0.0001)
+        XCTAssertTrue(hayFranja(rendija, marco: marco))
+    }
+
+    func testElEscenarioFueraDelMarcoSigueTeniendoFranja() {
+        // El borde de abajo del escenario justo en y = 0 y más arriba: nada que ver.
+        XCTAssertTrue(hayFranja(camaraConElBordeDeAbajoEn(0, escala: 2), marco: marcoRendija))
+        XCTAssertTrue(hayFranja(camaraConElBordeDeAbajoEn(-40, escala: 2), marco: marcoRendija))
     }
 
     func testSinEscenarioNuncaHayFranja() {

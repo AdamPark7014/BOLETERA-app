@@ -197,7 +197,9 @@ private struct MapaLienzo: View {
             panel: panel, ui: ui, zonas: zonas, elegidos: elegidos, ofertaElegidaId: ofertaElegidaId,
             conAsientos: mapa.tieneAsientos,
             conTarjeta: disposicion.tarjetaDentro, conLeyenda: disposicion.leyendaDentro,
+            tarjetaPrimero: disposicion.tarjetaPrimero,
             plegarLeyenda: disposicion.leyendaPlegada,
+            plegarLeyendaConZona: disposicion.leyendaPlegadaConZona,
             alVerAsientos: { (i: Int) -> Void in verAsientos(de: i) },
             alAvisarme: alAvisarme
         )

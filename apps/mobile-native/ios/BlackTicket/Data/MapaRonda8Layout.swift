@@ -36,13 +36,25 @@ struct DisposicionMapa: Equatable {
     let leyendaDentro: Bool
     /// La leyenda se pliega en una fila de un renglón (letra grande).
     let leyendaPlegada: Bool
+    /// La tarjeta de la zona va ANTES del aviso y la leyenda (letra grande): «Elegir asientos» / «Avisarme si se libera» queda justo
+    /// debajo del plano y sobre la barra de compra, sin desplazar (MAPA-R6-01 y R4-06, 7b).
+    let tarjetaPrimero: Bool
+    /// Con una zona elegida la leyenda se pliega en una fila de un renglón aunque sin zona se vea completa (letra grande): la tarjeta
+    /// necesita el sitio y la leyenda sigue a un toque (`leyendaPlegadaAhora`).
+    let leyendaPlegadaConZona: Bool
 
     var tarjetaFuera: Bool { !tarjetaDentro }
     var leyendaFuera: Bool { !leyendaDentro }
 
+    /// ¿La leyenda va plegada ahora? Si la disposición la pliega siempre, o la pliega al haber una zona elegida y ya la hay.
+    static func leyendaPlegadaAhora(plegada: Bool, plegadaConZona: Bool, hayZona: Bool) -> Bool {
+        plegada || (plegadaConZona && hayZona)
+    }
+
     /// La disposición de siempre (una columna, todo dentro): la que usan las llamadas que fijan su propio alto.
     static let columnaBase = DisposicionMapa(
-        modo: .columna, altoPlano: nil, controlesEnColumna: false, tarjetaDentro: true, leyendaDentro: true, leyendaPlegada: false
+        modo: .columna, altoPlano: nil, controlesEnColumna: false, tarjetaDentro: true, leyendaDentro: true, leyendaPlegada: false,
+        tarjetaPrimero: false, leyendaPlegadaConZona: false
     )
 
     // Lo que se come cada pieza (pt), a ojo: la barra de compra, los controles, la leyenda y la tarjeta de la zona.
@@ -134,12 +146,14 @@ struct DisposicionMapa: Equatable {
             if claseCompacta {
                 return DisposicionMapa(
                     modo: .panelesTelefono, altoPlano: nil, controlesEnColumna: true,
-                    tarjetaDentro: false, leyendaDentro: false, leyendaPlegada: false
+                    tarjetaDentro: false, leyendaDentro: false, leyendaPlegada: false,
+                    tarjetaPrimero: true, leyendaPlegadaConZona: false
                 )
             }
             return DisposicionMapa(
                 modo: .panelesTableta, altoPlano: nil, controlesEnColumna: false,
-                tarjetaDentro: false, leyendaDentro: true, leyendaPlegada: false
+                tarjetaDentro: false, leyendaDentro: true, leyendaPlegada: false,
+                tarjetaPrimero: false, leyendaPlegadaConZona: false
             )
         }
         if escalaLetra >= Double(Adaptable.letraGrande) {
@@ -147,19 +161,24 @@ struct DisposicionMapa: Equatable {
             if fijaElPlano(altoContenedor: alto, escalaLetra: escalaLetra) {
                 return DisposicionMapa(
                     modo: .columnaLetraGrande, altoPlano: altoLetraGrande, controlesEnColumna: true,
-                    tarjetaDentro: false, leyendaDentro: false, leyendaPlegada: true
+                    tarjetaDentro: false, leyendaDentro: false, leyendaPlegada: true,
+                    tarjetaPrimero: true, leyendaPlegadaConZona: false
                 )
             }
             // Poco espacio libre o letra de accesibilidad: el mapa (moderado) entra en el scroll con todo lo demás, sus controles
-            // en una fila debajo, y la tarjeta y la leyenda completas bajo ellos; la barra de compra se queda abajo.
+            // en una fila debajo. MAPA-R6-01 y R4-06 (7b): la tarjeta de la zona va ANTES del aviso y la leyenda, y con una zona
+            // elegida la leyenda se pliega a una línea, para que «Elegir asientos» quede sobre la barra de compra sin desplazar
+            // (antes la leyenda de siete renglones y el aviso empujaban la tarjeta debajo de la barra). Sin zona la leyenda se ve completa.
             return DisposicionMapa(
                 modo: .columna, altoPlano: altoLetraGrande, controlesEnColumna: false,
-                tarjetaDentro: true, leyendaDentro: true, leyendaPlegada: false
+                tarjetaDentro: true, leyendaDentro: true, leyendaPlegada: false,
+                tarjetaPrimero: true, leyendaPlegadaConZona: true
             )
         }
         return DisposicionMapa(
             modo: .columna, altoPlano: altoPlanoColumna(altoContenedor: alto), controlesEnColumna: false,
-            tarjetaDentro: true, leyendaDentro: true, leyendaPlegada: false
+            tarjetaDentro: true, leyendaDentro: true, leyendaPlegada: false,
+            tarjetaPrimero: false, leyendaPlegadaConZona: false
         )
     }
 }
@@ -225,7 +244,8 @@ enum TarjetaDeZona {
     ///   - elegido: ese asiento ya está entre los elegidos.
     ///   - mensaje: un aviso que reemplaza lo demás («Máximo 6 asientos por compra.»).
     ///   - elegidos: todos los asientos elegidos de la compra. Si el tocado es uno de ellos y hay dos o más, la tarjeta dice cuántos
-    ///     son y cuáles («2 asientos elegidos» · «Platea · D7, D8») en vez de nombrar solo el último que se tocó.
+    ///     son («2 asientos elegidos» · «Platea») en vez de nombrar solo el último que se tocó; cuáles son lo dicen los chips de
+    ///     «Tus asientos» y la barra de compra.
     static func contenido(
         zona: ZonaMapa, indiceAsiento: Int?, estadoAsiento: EstadoAsiento?, elegido: Bool, mensaje: String?,
         elegidos: [AsientoElegido] = []
@@ -236,10 +256,11 @@ enum TarjetaDeZona {
         if let i = indiceAsiento, let a = zona.seccion.asientos, i >= 0, i < a.cantidad {
             if elegido && mensaje == nil && elegidos.count >= 2 {
                 // Con dos o más elegidos, nombrar solo el último tocado confundía («Fila D · Asiento 8» con D7 y D8 elegidos): la
-                // tarjeta resume la elección entera. Los chips «Quitar» de «Tus asientos» siguen donde estaban.
-                let lugares: String = TextoBarraMapa.asientosCompactos(elegidos)
+                // tarjeta resume la elección entera. Los chips «Quitar» de «Tus asientos» siguen donde estaban. MAPA-R6-08 (7b): la
+                // lista de lugares («C7, C8») YA la dan los chips de «Tus asientos» y la barra de compra: la tarjeta solo cuenta y
+                // nombra la zona («2 asientos elegidos» · «Platea» · «$ por boleto»), sin repetir la elección una tercera vez.
                 return ContenidoDeTarjeta(
-                    titulo: "\(elegidos.count) asientos elegidos", subtitulo: nombre + " · " + lugares, precio: precio,
+                    titulo: "\(elegidos.count) asientos elegidos", subtitulo: nombre, precio: precio,
                     estado: precio == nil ? "" : "por boleto", nota: nil, esDeAsiento: true
                 )
             }
@@ -326,16 +347,43 @@ enum FranjaDelEscenario {
     /// Aire (pt) arriba y abajo de la píldora dentro de la franja.
     static let aireDeLaPildora: Double = 2
 
-    /// ¿Hay franja? Sí cuando el escenario quedó fuera del marco con esta cámara: es la MISMA cuenta con la que la pintura decide
-    /// si el escenario se ve (`pintarLetreros`), así que nunca hay franja y escenario a la vez.
+    /// Qué parte del escenario (a lo ancho y a lo alto) debe verse en el marco para contarlo «a la vista». MAPA-R6-09 y R4-05 (7b):
+    /// con solo 8 pt del borde de abajo del escenario dentro del marco (iPad horizontal con asientos elegidos) no había franja ni
+    /// cabía la placa, y quedaba una banda dorada sin texto. Ahora una rendija no cuenta: se ve la franja con su píldora.
+    static let fraccionVisibleMinima: Double = 0.6
+
+    /// Alto (pt) que basta con ver del escenario aunque no llegue al 60 %: lo que mide la píldora más alta (letra ×1.3) dentro de la
+    /// franja, con su aire. Si se ve tanto como la píldora, la placa «ESCENARIO» cabe sobre el dibujo.
+    static let altoMinimoVisible: Double = altoDeLaFranja - 2 * aireDeLaPildora
+
+    /// Alto del escenario que debe verse: el 60 % de su alto (o del marco, si el escenario es más alto que él), con tope en lo que
+    /// mide la píldora (`altoMinimoVisible`): lo que se cumpla primero.
+    static func altoVisibleRequerido(altoEscenario: Double, marcoAlto: Double) -> Double {
+        min(fraccionVisibleMinima * min(altoEscenario, marcoAlto), altoMinimoVisible)
+    }
+
+    /// Ancho del escenario que debe verse: el 60 % de su ancho (o del marco, si el escenario es más ancho que él).
+    static func anchoVisibleRequerido(anchoEscenario: Double, marcoAncho: Double) -> Double {
+        fraccionVisibleMinima * min(anchoEscenario, marcoAncho)
+    }
+
+    /// ¿Hay franja? Sí cuando el escenario no se ve lo bastante en el marco con esta cámara: queda fuera, solo asoma una rendija
+    /// (menos del 60 % de su ancho o de su alto y menos que una píldora) o apenas lo toca. Es la MISMA cuenta con la que la pintura
+    /// decide si pone la placa sobre el escenario (`pintarLetreros` recibe este resultado), así que nunca hay franja y placa a la
+    /// vez ni una banda del escenario sin texto.
     static func activa(escenario: LimitesMapa?, camara: Camara, marcoAncho: Double, marcoAlto: Double) -> Bool {
         guard let e = escenario, marcoAncho > 0, marcoAlto > 0 else { return false }
         let x0: Double = CamaraMapa.mundoAPantallaX(camara, e.minX, ancho: marcoAncho)
         let x1: Double = CamaraMapa.mundoAPantallaX(camara, e.maxX, ancho: marcoAncho)
         let y0: Double = CamaraMapa.mundoAPantallaY(camara, e.minY, alto: marcoAlto)
         let y1: Double = CamaraMapa.mundoAPantallaY(camara, e.maxY, alto: marcoAlto)
-        let dentro: Bool = x1 >= 0 && x0 <= marcoAncho && y1 >= 0 && y0 <= marcoAlto
-        return !dentro
+        let toca: Bool = x1 >= 0 && x0 <= marcoAncho && y1 >= 0 && y0 <= marcoAlto
+        if !toca { return true }
+        let anchoVisible: Double = min(x1, marcoAncho) - max(x0, 0)
+        let altoVisible: Double = min(y1, marcoAlto) - max(y0, 0)
+        let anchoBasta: Bool = anchoVisible >= anchoVisibleRequerido(anchoEscenario: x1 - x0, marcoAncho: marcoAncho)
+        let altoBasta: Bool = altoVisible >= altoVisibleRequerido(altoEscenario: y1 - y0, marcoAlto: marcoAlto)
+        return !(anchoBasta && altoBasta)
     }
 
     /// Cuánto se come la franja del alto del marco: 0 sin franja.

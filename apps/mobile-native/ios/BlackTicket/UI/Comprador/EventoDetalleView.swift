@@ -416,7 +416,9 @@ struct EventoContenido: View {
         }
     }
 
-    /// La zona se tocó en el mapa: la lista la trae a la vista (si se eligió en la lista, ya está a la vista).
+    /// La zona se tocó en el mapa: la lista la trae a la vista (si se eligió en la lista, ya está a la vista). La fila se pega ARRIBA
+    /// de lo que se desplaza (R5-03, 7b): centrada, el cartel del evento quedaba cortado como una tira bajo la tarjeta fija de la
+    /// zona en iPad; pegada arriba, el cartel sale entero de la vista (y la fila, con su nivel abierto, tiene todo el alto debajo).
     private func irALaZona(_ id: String?, lector: ScrollViewProxy) {
         guard let id else { return }
         let animar: Bool = !sinMovimiento
@@ -424,9 +426,9 @@ struct EventoContenido: View {
             // El nivel de la zona se abre con la misma elección: se espera a que exista su fila.
             try? await Task.sleep(nanoseconds: 260_000_000)
             if animar {
-                withAnimation(.easeOut(duration: 0.3)) { lector.scrollTo(EventoZonasView.idDeFila(id), anchor: .center) }
+                withAnimation(.easeOut(duration: 0.3)) { lector.scrollTo(EventoZonasView.idDeFila(id), anchor: .top) }
             } else {
-                lector.scrollTo(EventoZonasView.idDeFila(id), anchor: .center)
+                lector.scrollTo(EventoZonasView.idDeFila(id), anchor: .top)
             }
         }
     }

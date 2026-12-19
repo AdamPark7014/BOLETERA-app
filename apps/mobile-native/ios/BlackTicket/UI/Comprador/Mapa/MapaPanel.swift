@@ -221,10 +221,18 @@ struct PieDelMapa: View {
     var tarjetaPrimero: Bool = false
     /// La leyenda se pliega en una fila de un renglón (letra grande).
     var plegarLeyenda: Bool = false
+    /// La leyenda se pliega en una fila de un renglón solo cuando hay una zona elegida (letra grande, MAPA-R6-01 y R4-06).
+    var plegarLeyendaConZona: Bool = false
     let alVerAsientos: (Int) -> Void
     let alAvisarme: ((Oferta) -> Void)?
 
     @State private var leyendaAbierta: Bool = false
+
+    private var leyendaPlegada: Bool {
+        DisposicionMapa.leyendaPlegadaAhora(
+            plegada: plegarLeyenda, plegadaConZona: plegarLeyendaConZona, hayZona: indiceDeLaZona != nil
+        )
+    }
 
     /// La zona de la que se habla: la de la tarjeta o, si no hay, la elegida en la lista.
     private var indiceDeLaZona: Int? {
@@ -285,7 +293,7 @@ struct PieDelMapa: View {
                         .padding(.top, Esp.s)
                         .accessibilityIdentifier("mapa.aviso")
                 }
-                if plegarLeyenda {
+                if leyendaPlegada {
                     leyendaPlegable
                 } else {
                     leyenda
