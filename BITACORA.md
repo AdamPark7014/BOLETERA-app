@@ -3,6 +3,33 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 12:30 (México) · claude-code · Android comprador, Fase 1 del sistema v2 (sin desplegar, sin publicar)
+
+Encargo de Adam: la jerarquía visual de la app nativa estaba en 2/10; aprobó el sistema v2 y «aplica todo de la forma más profesional».
+Solo `apps/mobile-native/android` (iOS lo trabaja otro agente en paralelo; API, web, admin, taquilla y base de datos no se tocaron).
+
+- Commits (en main, subidos junto con esta entrada): `c87a2db2` tema v2, íconos Phosphor, botón en pastilla con oro, chips,
+  barra de pestañas y letra por roles; `f327fadd` Inicio v2; `3ffba0ac` ficha del evento y mapa a pantalla completa con hoja de
+  tres alturas; `868d79d7` Mi boleto como pase de Wallet, confirmación del pedido y mapa recortado; `68d3c77f` pulido tras las
+  capturas (letra 2.0, barra de estado en Marfil, botón del héroe); `e14b0067` boleto horizontal y acciones tonales en Marfil.
+- Qué cambió: Noche por omisión y Marfil elegibles en Perfil (Automática/Clara/Oscura); una sola marca; Inicio con héroe a sangre
+  y UN botón dorado; ficha con cartel a sangre y barra fija; mapa con rampa dorada, aro crema y hoja inferior (reposo/media/alta)
+  con UN botón dorado; Mi boleto con talón dorado «EN VIVO», placa blanca de 264 dp y barra de renovación (el QR se sigue firmando
+  en el teléfono, `RotatingTicketCode`; el aviso dice 15 s, la constante real); confirmación del pedido con referencia para copiar.
+  Ninguna regla de negocio ni contrato de API cambió: la lógica sigue en la API.
+- Verificado: `./gradlew :app:testDebugUnitTest :app:assembleDebug` verde (776 pruebas, 0 fallas; se actualizaron pruebas viejas
+  sin debilitarlas: barra de pestañas, una sola marca, rampa de 5 tramos). `pnpm check-movil`: tokens e íconos ✓; **`lint:movil`
+  falla solo por archivos de iOS ajenos** (`BtSistema.swift`, `Temas.swift`, `MapaZonas.swift`); en Android no hay colores sueltos
+  nuevos y el piso bajó, pero no se selló porque `--sellar` se niega mientras iOS suba.
+- Capturas: `C:\dev\datos\capataz\boletera-app\2026-12-20-fase1-android\` (75 archivos, con `INDICE.md` y la nota de jerarquía):
+  Inicio, ficha, mapa (reposo/media/alta), boletos, boleto y confirmación en Noche y Marfil, letra 1.0 y 2.0, 411 y 360 dp, más
+  horizontal. Lo que se vio mal en ellas se corrigió y se volvió a capturar (letra 2.0 cortando el precio y la hoja, íconos de la
+  barra de estado invisibles sobre la foto en Marfil, botón del héroe invisible en Marfil, hoja vieja del mapa oscura en Marfil).
+- Pendiente (honesto): mapa horizontal sigue con el reparto de dos paneles de antes (repintado, no el v2 a pantalla completa);
+  chips de filtro del mapa (N boletos / Precio / Accesible); miniatura real del recinto en la tarjeta de la ficha; título grande que
+  colapsa al desplazar; destello sobre el QR; confirmación con tarjeta (abre el banco) no probada en el emulador; el capataz
+  automático con matriz completa no se corrió; sellar el piso del lint cuando iOS lo permita. Paridad: iOS lo hace el otro agente.
+
 ## 19-12-2026, 23:55 (México) · claude-code · publicado `ab33c705`: entrar con código al correo (y el diseño del teléfono que ya estaba en main)
 
 Adam: «Si» (a «¿Lo publico en el servidor?»).
