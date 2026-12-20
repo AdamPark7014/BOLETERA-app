@@ -136,6 +136,65 @@ extension CapturasUITests {
     /// «Elegir asiento» en Vender: abre el plano, lo fotografía, prueba tocar un asiento, lo usa en la venta y lo quita. Nada se cobra
     /// ni se aparta (los asientos solo se apartan al abrir la hoja de cobro, que aquí no se abre).
     func capturarAsientosDeVender() {
+        // La función de hoy de la siembra no tiene plano: el que sí lo trae es «Gala en el Foro» (VIP, Platea y Balcón con asientos
+        // numerados). Se cambia a esa función solo para esta parte y se vuelve a la de siempre, con una zona elegida, al terminar.
+        let original: String? = tituloDeLaFuncionEnVender()
+        var cambio = false
+        if !porId("taquilla.vender.elegir-asiento").waitForExistence(timeout: 3), elegirFuncionEnVender("Gala en el Foro") {
+            cambio = true
+            _ = tocarTextoConDesplazamiento("Quedan", intentos: 3)
+            pausa(1.5)
+        }
+        planoDeAsientosDeVender()
+        if cambio {
+            if let original = original, elegirFuncionEnVender(original) {
+                _ = tocarTextoConDesplazamiento("Quedan", intentos: 3)
+                pausa(1.5)
+            } else {
+                omitir("asientos: no se pudo volver a la función de siempre; las ventas siguientes salen en la gala")
+            }
+        }
+    }
+
+    /// El título de la función de arriba de Vender («Evento: Función de hoy, dom 20…» → «Función de hoy»).
+    func tituloDeLaFuncionEnVender() -> String? {
+        let tarjeta = porId("taquilla.vender.funcion")
+        guard tarjeta.waitForExistence(timeout: 3) else { return nil }
+        let etiqueta: String = tarjeta.label
+        guard etiqueta.hasPrefix("Evento: ") else { return nil }
+        let resto: String = String(etiqueta.dropFirst("Evento: ".count))
+        let titulo: String = resto.components(separatedBy: ", ").first ?? resto
+        return titulo.isEmpty ? nil : titulo
+    }
+
+    /// Abre la lista de funciones desde la tarjeta de arriba de Vender y toca la que se llama `titulo`. No cobra ni confirma nada.
+    func elegirFuncionEnVender(_ titulo: String) -> Bool {
+        subirAlInicio(2)
+        let tarjeta = porId("taquilla.vender.funcion")
+        guard tarjeta.waitForExistence(timeout: 4), tocar(tarjeta) else {
+            omitir("funcion: no se pudo abrir la lista de funciones de Vender (¿una sola función?)")
+            return false
+        }
+        // La tarjeta de Vender sigue debajo de la hoja y también dice el título: se descarta (su etiqueta empieza con «Evento: »).
+        let fila = app.buttons.matching(NSPredicate(format: "label CONTAINS[cd] %@ AND NOT (label BEGINSWITH %@)", titulo, "Evento: ")).firstMatch
+        guard fila.waitForExistence(timeout: 6) else {
+            omitir("funcion: la lista de funciones no trae «\(titulo)»")
+            volcar("sin-funcion-\(titulo.count)")
+            cerrarHojasAbiertas()
+            return false
+        }
+        pausa(0.6)
+        guard tocar(fila) else {
+            omitir("funcion: «\(titulo)» no se pudo tocar")
+            cerrarHojasAbiertas()
+            return false
+        }
+        pausa(1.8)
+        return true
+    }
+
+    /// El plano: abre «Elegir asiento», fotografía, prueba tocar un asiento, lo usa y lo quita.
+    private func planoDeAsientosDeVender() {
         let elegir = porId("taquilla.vender.elegir-asiento")
         guard elegir.waitForExistence(timeout: 3) else {
             omitir("asientos-plano: la zona elegida no ofrece «Elegir asiento» (sin plano, sin señal o no se vio el botón)")

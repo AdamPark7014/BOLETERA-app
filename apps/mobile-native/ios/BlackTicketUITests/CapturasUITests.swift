@@ -1814,6 +1814,8 @@ final class CapturasUITests: XCTestCase {
         if nuevaVenta.waitForExistence(timeout: 40) {
             pausa(1)
             capturar("cobro-exito")
+            // Ola 2: la primera venta también deja ver «Dar el boleto» y «Anular venta» (solo se abren y se cierran).
+            hojasDelExito()
             _ = tocar(nuevaVenta)
             pausa(1.5)
         } else {

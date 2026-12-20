@@ -50,6 +50,14 @@ struct AdminEventosServicio {
 
     /// La IA lee el texto (y el cartel) y arma el borrador. No guarda nada.
     func borradorConIA(texto: String, cartel: AdminEvImagen?) async throws -> AdminEvBorrador {
+        #if DEBUG
+        // Capturas del simulador (`-BT_DEMO_IA 1`): un borrador de prueba, sin llamar a la IA real.
+        if AdminEvDemoParaCapturas.activo {
+            try await Task.sleep(nanoseconds: 3_000_000_000)
+            let lista: [AdminEvRecinto] = (try? await recintos()) ?? []
+            return AdminEvDemoParaCapturas.borrador(recinto: lista.first)
+        }
+        #endif
         let datos: Data = try await pedir("POST", "events/ai/draft", AdminEvCuerpos.borradorIA(texto: texto, cartel: cartel))
         guard let borrador = AdminEvBorrador.desde(datos) else { throw ApiError.sinConexion }
         return borrador
