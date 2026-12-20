@@ -2,8 +2,8 @@
 ## Se instala con /opt/traefik/bin/install-route.sh como blackticket.yml. Solo este archivo.
 ##
 ## Todo pasa por el portero (forwardAuth), menos /_acceso, que es su propia pantalla.
-## El navegador llama al API en su mismo origen (/api/v1); el API también vive en
-## api.blackticketapp.com para las apps, igual detrás del portero.
+## El navegador llama al API en su mismo origen (/api/v1), detrás del portero; el API también vive en
+## api.blackticketapp.com para las apps, sin portero (20-12-2026).
 
 http:
   routers:
@@ -36,10 +36,13 @@ http:
       service: bt-api
       tls: { certResolver: letsencrypt }
 
+    # Sin portero desde el 20-12-2026 (Adam: «si»): las apps no pasan el candado del navegador y lo
+    # veían como «contraseña incorrecta» o «sesión vencida». El API pide su propia sesión para todo
+    # lo privado. La tienda, el panel, la taquilla y su /api/v1 del mismo origen siguen con portero.
     bt-api:
       rule: Host(`api.blackticketapp.com`)
       entryPoints: [websecure]
-      middlewares: [bt-portero-auth, bt-noindex]
+      middlewares: [bt-noindex]
       service: bt-api
       tls: { certResolver: letsencrypt }
 

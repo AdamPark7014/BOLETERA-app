@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 02:45 (México) · claude-code · api.blackticketapp.com sin el candado de pruebas
+
+Adam: «si» a quitar el candado solo de la API. Las apps chocaban con el portero, que se veía como «contraseña
+incorrecta» o «sesión vencida».
+- `infra/servidor/traefik-blackticket.yml`: el router `bt-api` (api.blackticketapp.com) quedó sin `bt-portero-auth`,
+  con `bt-noindex`. Instalado con `install-route.sh`; respaldo `respaldos/traefik-blackticket-20261220-antes-api-abierta.yml`.
+- Verificado: `api…/api/v1/health` 200; `auth/login` con datos malos 401 del API («Invalid credentials»); `auth/me`
+  401 sin sesión; `/api/docs` 404. Siguen con candado (401): boletos, admin, taquilla y su `/api/v1` del mismo origen.
+- No se publicó código ni migraciones: las olas 2, 3 y 4 de la API siguen sin publicar.
+
 ## 20-12-2026, 03:30 (México) · claude-code · API: «avísame cuando abra la venta» (sin publicar; migración `sale_alerts`)
 
 Pedido por el coordinador después de la ola 3: guardar el aviso en la tabla con el correo apagado y sin push.
