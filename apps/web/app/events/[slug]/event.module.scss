@@ -2271,3 +2271,10 @@ button.textLink {
   background: var(--bt-pro-text, #f5f5f7);
   color: var(--bt-pro-on-light, #0a0a0c);
 }
+
+/* En el teléfono la barra fija de abajo ya lleva «Continuar»: el botón bajo las zonas era el tercero para lo mismo. */
+@include bt.phone {
+  .zonesContinue {
+    display: none;
+  }
+}

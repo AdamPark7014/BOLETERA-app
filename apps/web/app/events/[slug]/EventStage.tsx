@@ -439,7 +439,11 @@ export function EventStage({
                 </p>
               ) : null}
               {/* El botón dorado de la página es «Comprar boletos» de la portada; aquí, secundario. */}
-              <button type="button" className={styles.secondary} onClick={() => setStage('zona')}>
+              <button
+                type="button"
+                className={`${styles.secondary} ${styles.zonesContinue}`}
+                onClick={() => setStage('zona')}
+              >
                 Continuar
               </button>
             </aside>
