@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 01:15 (México) · claude-code · publicado `fa0ba1c7`: las 7 funciones de la app y la migración `push_devices`
+
+Adam: «si» a publicar las 7 funciones, y luego: «continua reinicie mi pc… continua llevandola a 10».
+
+- Respaldo antes: `respaldos/blackticket-20261220-antes-funciones-app.dump` y `env-20261220-antes-funciones-app`.
+- El primer intento falló porque Docker Desktop de la laptop estaba apagado tras el reinicio. Lo relancé y se repitió.
+- `desplegar.sh` con main `fa0ba1c7`: se aplicó la migración `20261220060000_push_devices`.
+- Verificado en el servidor: health ok; `app/config` 200; `auth/refresh` con un token malo 401; `me/favorites`,
+  `me/devices`, `access/…/gates`, `undo-entry` y `announcements/audience` piden sesión (401); `BUYER_EMAILS_ENABLED` sigue
+  apagado; tienda, panel y taquilla abren. API sin errores en los registros.
+- Disco del servidor: 5.4 GB libres. **El próximo despliegue necesita 6 GB**: queda solo la imagen anterior
+  (`ab33c705`, de respaldo). Liberar espacio pide el sí de Adam (las 5 copias de ExperienceBT, ~5.6 GB).
+
 ## 20-12-2026, 01:10 (México) · claude-code · teléfono a 10: ronda 7 y procesos de punta a punta (sin desplegar)
 
 Adam: «Continúa llevándolo a 10. Hasta que no llegues a 10 no pares… para mí es un 5 de 10» y, tras reiniciar su PC,
