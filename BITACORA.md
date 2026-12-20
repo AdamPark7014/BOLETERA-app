@@ -3,6 +3,23 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 05:10 (México) · claude-code · iOS: ver, CREAR y editar los mapas de los recintos desde la app (agente M-RECINTOS)
+
+Adam (20-12): «falta poder ver y CREAR los mapas del recinto desde la app, "crearlos con IA y demás"».
+- **Qué hay** (todo nuevo, en `ios/BlackTicket/UI/Recintos/` y `Data/Recintos*.swift`; no toqué `UI/Admin`): lista de recintos con miniatura,
+  aforo y estado del mapa; recinto nuevo; crear el mapa con **plantilla**, **descripción dictada o escrita** o **foto/escaneo/PDF del plano**
+  (cámara de documentos, Fotos o Archivos); mapa en 2D con zoom, arrastre y toque por zona; chat «Editar con IA» con propuesta que se ve antes
+  de aplicar; edición directa de zona (nombre, color, nivel de precio, proteger de la IA); bloquear/liberar lugares por evento; Borrador →
+  Revisión → Publicado → Archivo con versiones y restaurar (con confirmación). «Ver en 3D» queda como punto de integración.
+- Motor de edición del mapa portado de `packages/venue-engine` (`MotorMapa`); las pruebas `RecintosTests` comparan sus resultados contra los del
+  motor web corrido en Node con el mismo mapa.
+- Cliente de red propio (`RecintosRed`): el `ApiClient` compartido no tiene `PUT` ni tiempos largos (el mapa pesa ~7 MB y la IA tarda hasta 40 s).
+- **Falta en el API**: `POST admin/venues` (crear recinto) responde 404, también en la web; la app manda el contrato de la web y dice con claridad
+  que no está disponible. No hay miniatura liviana: la lista baja el mapa completo, una vez, y lo guarda en el disco.
+- `Info.plist`: permisos de micrófono y reconocimiento de voz (dictado) y el texto de cámara también menciona escanear planos.
+- Entrada para quien edite el Admin: `C:\dev\datos\capataz\boletera-app\2026-12-20-mapas-3d\INTEGRAR-RECINTOS-IOS.md`.
+- Pendiente: la corrida de Actions `ios-build.yml` (build + pruebas) y la fila «Recintos y mapas» del Perfil (Admin).
+
 ## 20-12-2026, 03:55 (México) · claude-code · publicadas las funciones nuevas del servidor (olas 2 a 4, taquilla y admin)
 
 Adam, en respuesta al resumen del coordinador que pedía su OK para publicar: «tienes mi ok».
