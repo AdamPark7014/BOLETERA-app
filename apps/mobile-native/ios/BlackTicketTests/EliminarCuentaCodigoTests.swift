@@ -35,6 +35,7 @@ private func sinProveedor(_ proveedor: ProveedorSocial) async -> ResultadoProvee
 
 /// Cuentas sin contraseña (entran con el código del correo): borran con ese código. `POST auth/code/request` y luego la baja con
 /// `{ code }`; el API gasta el código antes de revisar el resto, así que un rechazo de negocio pide uno nuevo.
+@MainActor
 final class EliminarCuentaConCodigoTests: XCTestCase {
 
     func testElMetodoCodigoSeLlamaComoLoGuardaLaSesionYComoLoPideElApi() {
