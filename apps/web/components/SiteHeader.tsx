@@ -21,6 +21,9 @@ export const NAV_CATEGORIES = [
   { href: '/membresias', label: 'Membresías' },
 ];
 
+/** Raíces de las pestañas de abajo: ahí no hay «atrás». */
+const TAB_ROOTS = new Set(['/', '/buscar', '/cuenta', '/login']);
+
 type SiteHeaderProps = {
   /** Compacto (pago, fila): sin navegación ni buscador. */
   compact?: boolean;
@@ -107,8 +110,9 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
         data-site-header=""
       >
         <div className={styles.inner}>
-          {/* Teléfono, pantallas de detalle (sin barra inferior): «‹» de app a la izquierda, como iOS. */}
-          {!compact && !tabBarShown(pathname) ? <BackButton /> : null}
+          {/* Teléfono: «‹» de app a la izquierda en toda pantalla que no sea la raíz de una pestaña, como iOS
+              (revisión r9: en una categoría no había cómo volver salvo la barra de abajo). */}
+          {!compact && !TAB_ROOTS.has(pathname) ? <BackButton /> : null}
           <Link href="/" className={styles.logo} aria-label="Black Ticket, inicio">
             <BrandLogo size={30} />
           </Link>

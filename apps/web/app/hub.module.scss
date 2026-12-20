@@ -398,3 +398,10 @@
     }
   }
 }
+
+/* En el teléfono el «‹» de la cabecera ya vuelve: la ruta «‹ Cartelera» repetía la navegación (revisión r9). */
+@include bt.phone {
+  .crumb.crumb {
+    display: none;
+  }
+}
