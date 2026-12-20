@@ -428,3 +428,27 @@
     color: var(--bt-pro-text, #f5f5f7);
   }
 }
+
+/* Flecha de menú: sin ella el selector se leía como texto suelto (revisión r11 en Órdenes, Escáner y Equipo). */
+.trigger {
+  position: relative;
+  padding-right: 36px;
+}
+
+.trigger::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--text-secondary);
+  border-bottom: 1.5px solid var(--text-secondary);
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform 0.15s ease;
+  pointer-events: none;
+}
+
+.selectOpen .trigger::after {
+  transform: translateY(-30%) rotate(-135deg);
+}
