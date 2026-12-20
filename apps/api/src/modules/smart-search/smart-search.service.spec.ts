@@ -67,6 +67,7 @@ describe('SmartSearchService', () => {
           organizationId: 'org-1',
           ticketVatTreatment: 'EXEMPT',
           organization: { settings },
+          offers: [{ basePrice: 780 }, { basePrice: 900 }],
         },
       ]);
     const svc = new SmartSearchService({ event: { findMany } } as never, {} as never, {} as never);

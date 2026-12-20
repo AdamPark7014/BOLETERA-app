@@ -59,12 +59,17 @@ export class SmartSearchService {
         organizationId: true,
         ticketVatTreatment: true,
         organization: { select: { settings: true } },
+        // El «desde» sale de las ofertas a la venta, igual que en la cartelera (la columna minPrice puede ir atrasada).
+        offers: { where: { isAvailable: true }, select: { basePrice: true } },
       },
     });
     const byId = new Map(rows.map((r) => [r.id, r]));
     return Promise.all(
       list.map(async (e) => {
-        const base = Number(e.minPrice) || 0;
+        const prices = (byId.get(e.id)?.offers ?? [])
+          .map((o) => Number(o.basePrice))
+          .filter((n) => Number.isFinite(n) && n > 0);
+        const base = prices.length ? Math.min(...prices) : Number(e.minPrice) || 0;
         const row = byId.get(e.id);
         if (!row || base <= 0) return { ...e, minPriceAllIn: base };
         let rates = ratesFromSettings(row.organization.settings);

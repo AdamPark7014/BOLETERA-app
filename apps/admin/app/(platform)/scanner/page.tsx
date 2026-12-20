@@ -637,9 +637,12 @@ function ScannerBody() {
             )}
           </div>
 
-          <button type="button" className={styles.nextBtn} onClick={nextScan}>
-            Escanear siguiente
-          </button>
+          {/* Solo después de un veredicto: sin escaneo competía con la cámara como segundo botón principal. */}
+          {verdict ? (
+            <button type="button" className={styles.nextBtn} onClick={nextScan}>
+              Escanear siguiente
+            </button>
+          ) : null}
 
           {syncReport ? (
             <p className={styles.quiet} role="status">
