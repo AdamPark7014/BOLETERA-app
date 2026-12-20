@@ -17,8 +17,9 @@ const HIDDEN_PREFIXES = [
   '/cart',
   '/espera',
   '/orders',
-  // Abonos lleva su propia barra de total y compra fija abajo.
-  '/abonos',
+  // El pago de un abono o una membresía es un paso de compra: sin pestañas que distraigan.
+  '/abonos/pago',
+  '/membresias/pago',
 ];
 
 /** ¿La barra inferior se ve en esta ruta? El encabezado lo usa para no repetir la lupa donde ya está «Buscar». */
