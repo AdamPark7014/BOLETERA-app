@@ -32,4 +32,4 @@ data class MapaUi(
 }
 
 /** «Centra esta zona»: se manda al mapa cuando la zona se elige desde la lista. `n` cambia en cada pedido. */
-data class EnfoqueMapa(val ofertaId: String, val n: Int)
+data class EnfoqueMapa(val ofertaId: String, val n: Int, val asientos: Boolean = false)

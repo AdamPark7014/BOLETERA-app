@@ -1,9 +1,11 @@
 package mx.boletera.mobile.ui.mapa
 
+import androidx.compose.ui.graphics.toArgb
 import mx.boletera.mobile.data.AsientosMapa
 import mx.boletera.mobile.data.MapaRecinto
 import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.data.SeccionMapa
+import mx.boletera.mobile.ui.BtMapa
 import mx.boletera.mobile.ui.comprador.interpretarZona
 import mx.boletera.mobile.ui.comprador.precio
 import java.util.Locale
@@ -23,22 +25,16 @@ import kotlin.math.roundToInt
 
 /** Colores de la maqueta del mapa, de la zona más barata (azul) a la más cara (rosa), pensados para fondo negro. */
 object PaletaMapa {
-    val NIVELES: LongArray = longArrayOf(
-        0xFF6C8EBF, // azul acero
-        0xFF45B3A6, // turquesa
-        0xFF93C56A, // verde
-        0xFFE8B84D, // ámbar
-        0xFFF08A5D, // coral
-        0xFFE67AA3, // rosa (más claro que el primer intento: con D95F8D ninguna tinta llegaba a 4.5:1)
-    )
+    /** SISTEMA-V2 §5.3: una rampa dorada de 5 niveles (BtMapa); cuanto más claro, más caro. El color solo ordena el precio. */
+    val NIVELES: LongArray = BtMapa.Rampa.map { it.toArgb().toLong() and 0xFFFFFFFFL }.toLongArray()
     const val FONDO: Long = 0xFF050505
     const val AGOTADA: Long = 0xFF1C1C1C
     const val AGOTADA_BORDE: Long = 0xFF3A3A3A
     const val SIN_VENTA: Long = 0xFF161616
     const val TINTA_CLARA: Long = 0xFFF5F2EB
     const val TINTA_OSCURA: Long = 0xFF0B0B0B
-    /** El contorno de lo elegido: el dorado claro de la marca. */
-    const val ELEGIDA: Long = 0xFFF5E6C8
+    /** El aro de lo elegido: crema (BtMapa.AroElegida). */
+    val ELEGIDA: Long = BtMapa.AroElegida.toArgb().toLong() and 0xFFFFFFFFL
 }
 
 /** Un tramo de precio de la leyenda («$450» o «$780 – $1,150») y su color. */

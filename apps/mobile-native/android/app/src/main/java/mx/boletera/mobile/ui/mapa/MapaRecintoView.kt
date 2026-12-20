@@ -245,6 +245,10 @@ fun MapaSeccion(
     onReintentarAsientos: () -> Unit,
     modifier: Modifier = Modifier,
     alto: Dp? = null,
+    /** Mapa a pantalla completa (SISTEMA-V2 §5.3): sin marco ni esquinas, sin leyenda; la hoja de la zona la pone quien llama. */
+    aSangre: Boolean = false,
+    /** Qué tanto bajan los botones de acercar/alejar para no quedar bajo los controles de arriba (solo a sangre). */
+    controlesArriba: Dp = 0.dp,
 ) {
     val lienzo = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize()
     when {
@@ -267,8 +271,10 @@ fun MapaSeccion(
                 onReintentarAsientos = onReintentarAsientos,
                 alto = alto,
                 onAsientosALaVista = { asientosALaVista = it },
+                aSangre = aSangre,
+                controlesArriba = controlesArriba,
             )
-            LeyendaMapa(
+            if (!aSangre) LeyendaMapa(
                 zonas.tramos, zonas.hayAgotadas, ui.mapa.tieneAsientos,
                 nombresPorTramo = nombresDeTramos(zonas),
                 // Acostado en un teléfono no hay alto para una pista: el mapa y la tarjeta ya lo dicen todo (A6-MAPA-04, A6-MAPA-06).
@@ -295,6 +301,8 @@ private fun ColumnScope.MapaLienzo(
     alto: Dp?,
     /** Avisa cuando el mapa se acerca lo bastante para ver los asientos (o se aleja de nuevo). */
     onAsientosALaVista: (Boolean) -> Unit = {},
+    aSangre: Boolean = false,
+    controlesArriba: Dp = 0.dp,
 ) {
     val densidad = LocalDensity.current
     val d = densidad.density
@@ -328,7 +336,11 @@ private fun ColumnScope.MapaLienzo(
         val e = enfoque ?: return@LaunchedEffect
         val i = zs.indexOfFirst { it.ofertaId == e.ofertaId }
         if (i >= 0 && control.camara != null) {
-            control.volarAZona(zs[i])
+            // «Elegir asientos» de la hoja: el mapa baja hasta los asientos de la zona; si no, solo la centra.
+            if (e.asientos && zs[i].seccion.tieneAsientos) {
+                necesitaActual()
+                control.volarAAsientos(zs[i])
+            } else control.volarAZona(zs[i])
             pastilla = EstadoPastilla(i)
         }
     }
@@ -410,8 +422,10 @@ private fun ColumnScope.MapaLienzo(
     // La tarjeta: el plano arriba y, debajo, los controles de 48 dp FUERA del plano (capataz r3, M-04): ya no tapan zonas.
     Column(
         (if (alto != null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().weight(1f))
-            .clip(RoundedCornerShape(Radio.Tarjeta))
-            .border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(Radio.Tarjeta)),
+            .then(
+                if (aSangre) Modifier
+                else Modifier.clip(RoundedCornerShape(Radio.Tarjeta)).border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(Radio.Tarjeta)),
+            ),
     ) {
     Box(
         (if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxWidth().weight(1f))
@@ -502,7 +516,7 @@ private fun ColumnScope.MapaLienzo(
 
         // Los controles flotan dentro del plano (MAPA-A4-01): la barra de compra de la página ya no los tapa. Acercar y
         // alejar, en la esquina de arriba a la derecha; «Ver todo» solo cuando hay algo que volver a ver (con zoom).
-        Column(Modifier.align(Alignment.TopEnd).padding(Esp.Mini), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+        Column(Modifier.align(Alignment.TopEnd).padding(Esp.Mini).padding(top = controlesArriba), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
             BotonMapa(Ph.Plus, "Acercar el mapa", { control.acercar(1.8f) })
             BotonMapa(Ph.Minus, "Alejar el mapa", { control.acercar(1f / 1.8f) })
         }
@@ -510,7 +524,7 @@ private fun ColumnScope.MapaLienzo(
             ChipVerTodo(
                 Ph.ArrowsOut,
                 onClick = { pastilla = null; control.verTodo() },
-                modifier = Modifier.align(Alignment.TopStart).padding(Esp.Mini),
+                modifier = Modifier.align(Alignment.TopStart).padding(Esp.Mini).padding(top = controlesArriba),
             )
         }
 
@@ -522,7 +536,9 @@ private fun ColumnScope.MapaLienzo(
 
     // La hoja de la zona tocada: opaca, debajo del plano (el recinto queda visible por completo) y con el botón de 48 dp o más.
     val p = pastilla
-    if (p != null && p.zona in zs.indices) {
+    // A sangre, la hoja de las zonas que se pueden comprar es la de la ficha (con cantidad y botón); aquí solo salen los
+    // avisos: zona agotada o sin venta, un asiento tocado y los mensajes («Máximo 8 asientos», «Cargando…»).
+    if (p != null && p.zona in zs.indices && (!aSangre || !zs[p.zona].elegible || p.asiento >= 0 || p.mensaje != null)) {
         val zona = zs[p.zona]
         key(p.zona, p.asiento) {
             HojaDeZona(

@@ -68,7 +68,7 @@ class MapaZonasTest {
     }
 
     @Test
-    fun `hasta seis tramos de precio, repartidos parejo`() {
+    fun `hasta cinco tramos de precio (la rampa dorada), repartidos parejo`() {
         assertTrue(tramosDePrecio(emptyList()).isEmpty())
         assertEquals(1, tramosDePrecio(listOf(450.0, 450.0)).size)
         val tres = tramosDePrecio(listOf(300.0, 500.0, 900.0))
@@ -76,8 +76,12 @@ class MapaZonasTest {
         assertEquals(PaletaMapa.NIVELES.first(), tres.first().color)
         assertEquals(PaletaMapa.NIVELES.last(), tres.last().color)
         val diez = tramosDePrecio((1..10).map { it * 100.0 })
-        assertEquals(6, diez.size)
-        assertEquals(6, diez.map { it.color }.distinct().size)
+        // Cinco niveles dorados (SISTEMA-V2 §5.3): el color solo ordena el precio, más claro = más caro.
+        assertEquals(5, PaletaMapa.NIVELES.size)
+        assertEquals(5, diez.size)
+        assertEquals(5, diez.map { it.color }.distinct().size)
+        assertEquals(PaletaMapa.NIVELES.toList(), diez.map { it.color })
+        for (i in 1 until PaletaMapa.NIVELES.size) assertTrue(luminancia(PaletaMapa.NIVELES[i]) > luminancia(PaletaMapa.NIVELES[i - 1]))
         // Ordenados y sin huecos: cada precio cae en algun tramo y el tramo crece con el precio.
         var anterior = -1
         for (p in (1..10).map { it * 100.0 }) {
@@ -86,7 +90,7 @@ class MapaZonasTest {
             anterior = t
         }
         assertEquals(0, tramoDe(diez, 100.0))
-        assertEquals(5, tramoDe(diez, 1000.0))
+        assertEquals(4, tramoDe(diez, 1000.0))
     }
 
     @Test

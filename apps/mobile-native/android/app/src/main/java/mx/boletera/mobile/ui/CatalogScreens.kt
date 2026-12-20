@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +74,9 @@ import mx.boletera.mobile.ui.comprador.lineasDesglose
 import mx.boletera.mobile.ui.comprador.maximoBoletos
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.textoComprar
+import mx.boletera.mobile.ui.comprador.diaLargo
+import mx.boletera.mobile.ui.comprador.horaDe
+import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comprador.tintaDeEvento
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.CampoBT
@@ -154,6 +159,8 @@ fun EventDetailScreen(
         )
     }
     var busy by remember { mutableStateOf(false) }
+    // Teléfono con mapa: el mapa se abre a pantalla completa desde la tarjeta de la ficha (SISTEMA-V2 §5.2 y §5.3).
+    var verMapa by rememberSaveable(event.id) { mutableStateOf(false) }
     // Mapa: asientos elegidos en él y «centra esta zona» cuando la zona se elige desde la lista.
     var asientos by remember(event.id) { mutableStateOf<List<AsientoElegido>>(emptyList()) }
     var enfoque by remember(event.id) { mutableStateOf<EnfoqueMapa?>(null) }
@@ -296,10 +303,16 @@ fun EventDetailScreen(
         Spacer(Modifier.height(Esp.M))
     }
 
-    val barra: @Composable () -> Unit = {
+    val desde = remember(event.offers) { event.offers.filter { !it.agotada }.minOfOrNull { it.allInPrice } }
+    val barra: @Composable (Boolean) -> Unit = { conMapaCompacto ->
         if (!agotado && offer == null) {
-            // Explorando el mapa: la barra es de una línea y el botón no se puede tocar hasta elegir zona.
-            BarraElegirZona()
+            if (conMapaCompacto) {
+                // Teléfono con mapa: «desde $X» y el botón dorado que abre el mapa a pantalla completa.
+                BarraElegirBoletos(desde = desde, onClick = { verMapa = true })
+            } else {
+                // Explorando la lista: la barra es de una línea y el botón no se puede tocar hasta elegir zona.
+                BarraElegirZona()
+            }
         } else if (!agotado && offer != null) {
             BarraCompra(
                 // Con letra grande el botón dice «Comprar · $1,339.20» (el resumen de arriba ya trae cuántos boletos).
@@ -370,7 +383,7 @@ fun EventDetailScreen(
                             Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S + Esp.Mini, bottom = Esp.S), content = informacion)
                             Column(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S)) { zonas(null) }
                         }
-                        barra()
+                        barra(false)
                     }
                 }
             } else if (dosColumnas && !(mapaALaVista && tabletaVertical)) {
@@ -384,32 +397,90 @@ fun EventDetailScreen(
                             // Sin mapa de recinto el aviso va arriba de la lista (el alto no se usa: solo es el aviso).
                             zonas(0.dp)
                         }
-                        barra()
+                        barra(false)
                     }
                 }
+            } else if (mapaALaVista && verMapa) {
+                val zonaMapa = zonasMapa?.deOferta(offer?.id)
+                val elegidaHoja = offer?.let { o ->
+                    ZonaElegidaHoja(
+                        oferta = o,
+                        nombre = resumenZona(niveles, o),
+                        color = zonaMapa?.let { z -> zonasMapa?.tramos?.getOrNull(z.tramo)?.let { Color(it.color) } },
+                        tieneAsientos = zonaMapa?.seccion?.tieneAsientos == true,
+                        cantidad = qty,
+                        tope = tope,
+                        total = totalPagar,
+                        asientos = asientos,
+                    )
+                }
+                PantallaMapa(
+                    event = event,
+                    mapaUi = mapaUi ?: MapaUi.SinMapa,
+                    zonas = zonasMapa,
+                    elegida = elegidaHoja,
+                    enfoque = enfoque,
+                    maxAsientos = tope,
+                    asientosElegidos = asientos,
+                    onElegirZona = elegirDelMapa,
+                    onAsientos = elegirAsientos,
+                    onNecesitaAsientos = onNecesitaAsientos,
+                    onReintentarAsientos = onReintentarAsientos,
+                    onCantidad = { qty = it.coerceIn(1, tope) },
+                    onQuitarAsientos = { asientos = emptyList() },
+                    onCerrarZona = { selected = null; asientos = emptyList(); enfoque = null },
+                    onVolver = { verMapa = false },
+                    onVerAsientos = {
+                        val o = offer ?: return@PantallaMapa
+                        pedidosDeEnfoque += 1
+                        enfoque = EnfoqueMapa(o.id, pedidosDeEnfoque, asientos = true)
+                    },
+                    onComprar = { _ ->
+                        val o = offer
+                        if (o != null && !busy && !cargando) {
+                            busy = true
+                            onApartar(o, cantidad, code, mejorLugar, asientos.map { it.id })
+                            busy = false
+                        }
+                    },
+                    cargando = cargando,
+                    error = error,
+                    codigo = code,
+                    onCodigo = { code = it },
+                    pideCodigo = pideCodigo,
+                    resumenZonas = resumenDeZonas(event.offers),
+                    listaDeZonas = { alElegir ->
+                        SeccionZonas(
+                            niveles = niveles,
+                            seleccionada = offer,
+                            abiertos = abiertos,
+                            edadEvento = event.eventMinAge ?: 0,
+                            onAbrir = { n -> abiertos = if (n in abiertos) abiertos - n else abiertos + n },
+                            onElegir = { o -> elegirDeLista(o); alElegir() },
+                            mapa = null,
+                            hayMapa = false,
+                        )
+                    },
+                )
             } else {
                 Column(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         if (mapaALaVista) {
-                            // Cartel bajo, una línea de cuándo y dónde, y el MAPA: la ficha ya no abre con la foto ocupando
-                            // el 40 % ni con el mapa fuera de vista. La información completa va debajo de la lista.
-                            FichaCartel(event, tinta, (130f * factor).dp, guardado, onVolver, onGuardar, compartir, compacto = true)
-                            val cuando = listOfNotNull(diaYHora(event.startsAt).takeIf { it.isNotEmpty() }, event.venueName).joinToString(" · ")
-                            if (cuando.isNotEmpty()) {
-                                Text(
-                                    cuando,
-                                    color = Marca.TintaSuave,
-                                    style = Tipo.Secundario,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S),
-                                )
-                            }
+                            // Ficha v2 (SISTEMA-V2 §5.2): cartel a sangre, la fecha primero, una tarjeta compacta que abre el mapa a
+                            // pantalla completa, y la información debajo. La compra vive en el mapa (hoja inferior) y en la barra.
+                            FichaCartel(event, tinta, (340f * factor).dp, guardado, onVolver, onGuardar, compartir, compacto = true)
                             if (event.fechas.size > 1) {
-                                Column(Modifier.padding(horizontal = Adaptable.Margen)) { EligeFecha(event.fechas, event.id, onFecha) }
+                                Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M)) { EligeFecha(event.fechas, event.id, onFecha) }
                             }
-                            Column(Modifier.padding(horizontal = Adaptable.Margen)) { zonas(altoMapa) }
-                            Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.S), content = informacionSinFecha)
+                            TarjetaMapa(
+                                resumen = resumenDeZonas(event.offers),
+                                zonaElegida = offer?.let { resumenZona(niveles, it) },
+                                onClick = { verMapa = true },
+                            )
+                            Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S), content = informacionSinFecha)
+                            if (event.allowResale) {
+                                Column(Modifier.padding(horizontal = Adaptable.Margen).padding(bottom = Esp.M)) { TarjetaReventa(onReventa) }
+                            }
                         } else {
                             FichaCartel(event, tinta, (260f * factor).dp, guardado, onVolver, onGuardar, compartir)
                             Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.S), content = informacion)
@@ -417,7 +488,7 @@ fun EventDetailScreen(
                             Column(Modifier.padding(horizontal = Adaptable.Margen)) { zonas(altoMapa) }
                         }
                     }
-                    barra()
+                    barra(mapaALaVista)
                 }
             }
         }
@@ -428,6 +499,11 @@ private val FondoTarjeta = MedidasComprador.FondoTarjeta
 
 /* ── Cartel con las tres acciones: volver, compartir y guardar ── */
 
+/**
+ * El cartel de la ficha, a sangre (SISTEMA-V2 §5.2): llega hasta arriba, bajo la barra de estado, con los tres botones de
+ * cristal; abajo, un velo que lo funde con el fondo y sobre él la fecha en oro, el nombre y el lugar. Su letra es siempre la
+ * de Noche porque va sobre una foto.
+ */
 @Composable
 private fun FichaCartel(
     event: CatalogEvent,
@@ -440,53 +516,150 @@ private fun FichaCartel(
     /** Cartel bajo (con el mapa a la vista): crece lo que pida el título en vez de cortarlo y no se encima con los botones. */
     compacto: Boolean = false,
 ) {
-    Box(Modifier.fillMaxWidth().then(if (compacto) Modifier.heightIn(min = alto) else Modifier.height(alto))) {
-        CartelEvento(event.image, tinta, Modifier.matchParentSize(), anchoPx = 1000)
+    val n = BtTemas.Noche
+    val bt = LocalBt.current
+    val forma = if (bt.oscuro) RoundedCornerShape(0.dp) else RoundedCornerShape(bottomStart = BtRadio.Xl, bottomEnd = BtRadio.Xl)
+    val barraEstado = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(Modifier.fillMaxWidth().clip(forma).then(if (compacto) Modifier.heightIn(min = alto) else Modifier.height(alto))) {
+        CartelEvento(event.image, tinta, Modifier.matchParentSize(), anchoPx = 1000, titulo = event.title)
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent, Color.Black.copy(alpha = 0.92f)),
+                    colorStops = arrayOf(
+                        0f to n.canvas.copy(alpha = 0.62f),
+                        0.22f to n.canvas.copy(alpha = 0f),
+                        0.42f to n.canvas.copy(alpha = 0.34f),
+                        0.66f to n.canvas.copy(alpha = 0.90f),
+                        1f to n.canvas.copy(alpha = if (bt.oscuro) 1f else 0.94f),
+                    ),
                 ),
             ),
         )
-        BotonCartel(Ph.ArrowLeft, "Volver", onVolver, Modifier.align(Alignment.TopStart).padding(Esp.S))
-        Row(Modifier.align(Alignment.TopEnd).padding(Esp.S), horizontalArrangement = Arrangement.spacedBy(Esp.Mini)) {
-            BotonCartel(Ph.Export, "Compartir", onCompartir)
-            BotonCartel(
-                if (guardado) Ph.HeartFill else Ph.Heart,
-                if (guardado) "Quitar de guardados" else "Guardar el evento",
-                onGuardar,
-                tinta = if (guardado) Marca.DoradoSuave else Marca.Tinta,
-            )
+        Row(
+            Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(Esp.S),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            BotonCartel(Ph.ArrowLeft, "Volver", onVolver)
+            Row(horizontalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+                BotonCartel(Ph.Export, "Compartir", onCompartir)
+                BotonCartel(
+                    if (guardado) Ph.HeartFill else Ph.Heart,
+                    if (guardado) "Quitar de guardados" else "Guardar el evento",
+                    onGuardar,
+                    tinta = if (guardado) n.gold else n.text1,
+                )
+            }
         }
-        // El título empieza en el mismo margen que el resto de la ficha (16 dp), no 4 dp más adentro.
-        Text(
-            event.title,
-            modifier = Modifier
+        Column(
+            Modifier
                 .align(Alignment.BottomStart)
-                .padding(Adaptable.Margen)
-                .then(if (compacto) Modifier.padding(top = Alto.Toque + Esp.S) else Modifier)
-                .semantics { heading() },
-            style = Tipo.Titulo,
-            color = Marca.Tinta,
-            maxLines = 4,
-            overflow = TextOverflow.Ellipsis,
-        )
+                .fillMaxWidth()
+                .padding(horizontal = Adaptable.Margen)
+                .padding(bottom = Esp.M)
+                // El título nunca sube hasta los botones: deja libre la barra de estado y la fila de botones.
+                .padding(top = barraEstado + Alto.Toque + Esp.M),
+            verticalArrangement = Arrangement.spacedBy(Esp.Mini),
+        ) {
+            val cuando = listOfNotNull(diaLargo(event.startsAt).uppercase().takeIf { it.isNotEmpty() }, horaDe(event.startsAt).takeIf { it.isNotEmpty() }).joinToString(" · ")
+            if (cuando.isNotEmpty()) Text(cuando, color = n.gold, style = BtLetra.Overline.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                event.title.uppercase(),
+                style = BtLetra.Hero.estilo,
+                color = n.text1,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            val lugar = listOfNotNull(event.venueName, event.city?.takeIf { event.venueName != null }).joinToString(", ").ifEmpty { event.city.orEmpty() }
+            if (lugar.isNotEmpty()) Text(lugar, color = n.text2, style = BtLetra.Callout.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
-/** Botón redondo sobre el cartel: 48 dp táctiles, 44 dp visibles con velo oscuro. */
+/** Botón redondo de cristal sobre el cartel: 48 dp táctiles, 44 dp visibles. */
 @Composable
 private fun BotonCartel(
     icono: androidx.compose.ui.graphics.vector.ImageVector,
     descripcion: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tinta: Color = Marca.Tinta,
+    tinta: Color = BtTemas.Noche.text1,
 ) {
     IconButton(onClick = onClick, modifier = modifier.size(Alto.Toque)) {
-        Box(Modifier.size(44.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icono, contentDescription = descripcion, tint = tinta)
+        Box(
+            Modifier.size(44.dp).background(Color.Black.copy(alpha = 0.42f), CircleShape).border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icono, contentDescription = descripcion, tint = tinta, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+/** «6 zonas · de $320 a $2,180» (o «desde $320» si todas valen lo mismo); vacío si no hay zonas a la venta. */
+internal fun resumenDeZonas(ofertas: List<OfferCard>): String {
+    val vivas = ofertas.filter { !it.agotada }
+    if (vivas.isEmpty()) return ""
+    val min = vivas.minOf { it.allInPrice }
+    val max = vivas.maxOf { it.allInPrice }
+    val zonas = if (vivas.size == 1) "1 zona" else "${vivas.size} zonas"
+    return if (max - min < 0.005) "$zonas · ${precio(min)}" else "$zonas · de ${precio(min)} a ${precio(max)}"
+}
+
+/** La tarjeta compacta del mapa (SISTEMA-V2 §5.2): un toque abre el mapa a pantalla completa. */
+@Composable
+private fun TarjetaMapa(resumen: String, zonaElegida: String?, onClick: () -> Unit) {
+    val bt = LocalBt.current
+    val forma = RoundedCornerShape(BtRadio.Lg)
+    Row(
+        Modifier
+            .padding(horizontal = Adaptable.Margen, vertical = Esp.M)
+            .fillMaxWidth()
+            .clip(forma)
+            .background(bt.surface2)
+            .border(1.dp, bt.line, forma)
+            .clickable(role = Role.Button, onClickLabel = "Ver el mapa y elegir tu lugar", onClick = onClick)
+            .padding(Esp.S + Esp.Mini),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(80.dp).clip(RoundedCornerShape(BtRadio.Md)).background(bt.goldWash), contentAlignment = Alignment.Center) {
+            Icon(Ph.MapTrifold, contentDescription = null, tint = bt.gold, modifier = Modifier.size(40.dp))
+        }
+        Spacer(Modifier.width(Esp.M))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                zonaElegida ?: "Elige tu lugar en el mapa",
+                color = bt.text1,
+                style = BtLetra.BodyStrong.estilo,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (resumen.isNotEmpty()) Text(resumen, color = bt.text2, style = BtLetra.Callout.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.padding(top = Esp.Mini), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (zonaElegida != null) "Cambiar lugar" else "Ver mapa y elegir", color = bt.goldText, style = BtLetra.BodyStrong.estilo)
+                Icon(Ph.CaretRight, contentDescription = null, tint = bt.goldText, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+/** La barra de la ficha en teléfono con mapa: «desde $X» y el botón dorado que abre el mapa. */
+@Composable
+private fun BarraElegirBoletos(desde: Double?, onClick: () -> Unit) {
+    val bt = LocalBt.current
+    Column(Modifier.fillMaxWidth().background(bt.glass)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(bt.hairline))
+        Row(
+            Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S + Esp.Mini),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                if (desde != null) {
+                    Text("desde", color = bt.text2, style = BtLetra.Caption.estilo)
+                    Text(precio(desde), color = bt.text1, style = BtLetra.Figure.estilo, maxLines = 2)
+                }
+            }
+            Spacer(Modifier.width(Esp.M))
+            BotonBT("Elegir boletos", onClick, anchoCompleto = false, modifier = Modifier.widthIn(min = 168.dp))
         }
     }
 }
@@ -564,14 +737,15 @@ private fun FichaInformacion(
     }
 }
 
-/** «Elige tu fecha»: se desliza de lado; la que se está viendo va con contorno dorado y no se toca. */
+/** «Elige tu fecha»: se desliza de lado; la que se está viendo va con borde dorado y lavado y no se toca. */
 @Composable
 private fun EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (String) -> Unit) {
+    val bt = LocalBt.current
     Column(Modifier.padding(bottom = Esp.S)) {
         Text(
             "Elige tu fecha",
-            color = Marca.Tinta,
-            style = Tipo.Cuerpo.seminegrita(),
+            color = bt.text1,
+            style = BtLetra.Headline.estilo,
             modifier = Modifier.padding(vertical = Esp.Mini).semantics { heading() },
         )
         Row(
@@ -582,23 +756,23 @@ private fun EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (St
                 val actual = f.id == actualId
                 Surface(
                     onClick = { if (!actual) onFecha(f.slug) },
-                    shape = RoundedCornerShape(16.dp),
-                    color = Marca.Carbon,
-                    border = BorderStroke(if (actual) 2.dp else 1.dp, if (actual) Marca.Dorado else Marca.Borde),
-                    modifier = Modifier.widthIn(min = 160.dp, max = 260.dp).fillMaxHeight().heightIn(min = Alto.Toque)
+                    shape = RoundedCornerShape(BtRadio.Md),
+                    color = if (actual) bt.goldWash else bt.surface2,
+                    border = BorderStroke(if (actual) 2.dp else 1.dp, if (actual) bt.gold else bt.line),
+                    modifier = Modifier.widthIn(min = 132.dp, max = 260.dp).fillMaxHeight().heightIn(min = Alto.Toque)
                         .semantics { selected = actual },
                 ) {
                     Column(Modifier.padding(horizontal = Esp.M, vertical = Esp.S)) {
                         Text(
                             diaYHora(f.inicio),
-                            color = if (f.agotada) Marca.TintaSuave else Marca.Tinta,
-                            style = Tipo.Cuerpo.seminegrita().tnum(),
+                            color = if (f.agotada) bt.text2 else bt.text1,
+                            style = BtLetra.BodyStrong.estilo.tnum(),
                         )
                         val lugar = listOfNotNull(f.recinto, f.ciudad).joinToString(", ")
-                        if (lugar.isNotEmpty()) Text(lugar, color = Marca.TintaSuave, style = Tipo.Secundario)
+                        if (lugar.isNotEmpty()) Text(lugar, color = bt.text2, style = BtLetra.Caption.estilo)
                         val nota = if (f.agotada) "Agotado" else f.marca
                         if (nota != null) {
-                            Text(nota, color = if (f.agotada) Marca.TintaSuave else Marca.DoradoSuave, style = Tipo.Secundario.seminegrita())
+                            Text(nota, color = if (f.agotada) bt.text2 else bt.warn, style = BtLetra.Caption.estilo.seminegrita())
                         }
                     }
                 }

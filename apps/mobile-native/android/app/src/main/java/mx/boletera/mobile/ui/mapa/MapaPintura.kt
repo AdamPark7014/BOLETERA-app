@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
+import mx.boletera.mobile.ui.BtMapa
 import mx.boletera.mobile.data.EscenarioMapa
 import mx.boletera.mobile.data.EstadoAsiento
 import mx.boletera.mobile.data.MapaRecinto
@@ -100,6 +101,8 @@ internal class PinturaMapa(
     val variantes: List<List<VarianteMedida>> = zonas.zonas.map { z ->
         val relleno = 10f * d
         val estado = if (z.agotada) "Agotada" else null
+        // SISTEMA-V2 §5.3: la píldora de cada zona dice su precio («$1,380»); el nombre completo vive en la hoja de abajo.
+        val precioCorto = z.oferta?.takeIf { !z.agotada }?.let { "$" + mx.boletera.mobile.data.miles(Math.round(it.allInPrice).toInt()) }
         fun forma(nombre: String, conEstado: Boolean): VarianteMedida {
             val capas = buildList {
                 add(medir(nombre, estiloNombre))
@@ -111,6 +114,7 @@ internal class PinturaMapa(
         }
         val corto = z.nombreCorto
         buildList {
+            if (precioCorto != null) add(forma(precioCorto, false))
             if (estado != null) add(forma(z.nombre, true))
             add(forma(z.nombre, false))
             if (corto != z.nombre) {
@@ -259,7 +263,8 @@ internal class PinturaMapa(
             // Relleno de cada zona. Con los asientos a la vista el relleno baja para que ellos se lean.
             zonas.zonas.forEachIndexed { i, z ->
                 if (!enVentana(z, ventana) || i == datos.zonaElegida) return@forEachIndexed
-                val atenuar = if (hayElegida && z.elegible) 0.8f else 1f
+                // Con una zona elegida, las demás bajan al 42 % (SISTEMA-V2 §5.3): la elegida manda y el resto queda de contexto.
+                val atenuar = if (hayElegida && z.elegible) BtMapa.ZonaReposoAlfa else 1f
                 val conAsientos = if (z.seccion.tieneAsientos) 1f - 0.74f * t else 1f
                 // Relleno SÓLIDO: se atenúa mezclando con el fondo, no con transparencia, para que dos zonas que se tocan
                 // no se mezclen en un color turbio (capataz r3, M-03).
@@ -283,9 +288,13 @@ internal class PinturaMapa(
             if (datos.zonaElegida in zonas.zonas.indices) {
                 val z = zonas.zonas[datos.zonaElegida]
                 val ruta = rutas[datos.zonaElegida]
-                drawPath(ruta, lerp(fondo, Color(z.relleno), 1f - 0.72f * t * (if (z.seccion.tieneAsientos) 1f else 0f)))
-                drawPath(ruta, Color(PaletaMapa.ELEGIDA).copy(alpha = 0.22f), style = Stroke(width = 9f * d / s, join = StrokeJoin.Round))
-                drawPath(ruta, Color(PaletaMapa.ELEGIDA), style = Stroke(width = 2.6f * d / s, join = StrokeJoin.Round))
+                // Crece un 9 % sobre su centro (BtMapa.ElegidaEscala); con los asientos a la vista vuelve a su tamaño para no desalinearlos.
+                val k = 1f + (BtMapa.ElegidaEscala - 1f) * (1f - t)
+                withTransform({ scale(k, k, Offset(z.seccion.cx, z.seccion.cy)) }) {
+                    drawPath(ruta, lerp(fondo, Color(z.relleno), 1f - 0.72f * t * (if (z.seccion.tieneAsientos) 1f else 0f)))
+                    drawPath(ruta, Color(PaletaMapa.ELEGIDA).copy(alpha = 0.22f), style = Stroke(width = 9f * d / s, join = StrokeJoin.Round))
+                    drawPath(ruta, Color(PaletaMapa.ELEGIDA), style = Stroke(width = BtMapa.AroAncho.value * d / s, join = StrokeJoin.Round))
+                }
             }
         }
 
@@ -562,15 +571,17 @@ internal class PinturaMapa(
         for (p in puestos) {
             val i = p.clave.toInt()
             val v = variantes[i][indicesDeForma.getValue(p.clave)[p.variante]]
-            // Placa oscura opaca detrás del texto claro: contraste de sobra sobre cualquier color de zona.
+            // Píldora: oscura opaca con letra clara (contraste de sobra sobre cualquier zona); la de la zona elegida es crema con letra oscura.
+            val elegida = i == datos.zonaElegida
             drawRoundRect(
-                Color(0xE6101010),
+                if (elegida) BtMapa.AroElegida else Color(0xE6101010),
                 Offset(p.x - p.ancho / 2f, p.y - p.alto / 2f),
                 Size(p.ancho, p.alto),
-                CornerRadius(5f * d),
+                CornerRadius(p.alto / 2f),
             )
             var y = p.y - v.medida.alto / 2f + 2.5f * d
-            val color = Color(PaletaMapa.TINTA_CLARA).copy(alpha = if (zonas.zonas[i].elegible) 1f else 0.78f)
+            val color = if (elegida) BtMapa.PrecioSobreClaro
+            else BtMapa.PrecioSobreOscuro.copy(alpha = if (zonas.zonas[i].elegible) 1f else 0.78f)
             for (capa in v.capas) {
                 drawText(capa, color, Offset(p.x - capa.size.width / 2f, y))
                 y += capa.size.height
