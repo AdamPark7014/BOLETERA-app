@@ -1,0 +1,21 @@
+{
+  "_comentario": "Textos de tienda de Black Ticket (es-MX). Los lee scripts/asc_ficha.py. Sin datos personales ni secretos: el contacto y la cuenta de revisión viven en C:\\dev\\secrets\\boletera-store.",
+  "app": {
+    "bundleId": "mx.boletera.mobile",
+    "nombre": "Black Ticket",
+    "subtitulo": "Boletos con QR que abre",
+    "categoriaPrincipal": "ENTERTAINMENT",
+    "categoriaSecundaria": "LIFESTYLE",
+    "copyright": "2026 Black Ticket"
+  },
+  "es-MX": {
+    "textoPromocional": "Compra boletos de conciertos y eventos, guárdalos en tu teléfono y entra con un QR que cambia cada 15 segundos y abre aunque no tengas señal.",
+    "descripcion": "Black Ticket es la app para comprar boletos de conciertos, teatro, deportes y festivales, y para entrar al evento con tu teléfono.\n\nPARA QUIEN VA AL EVENTO\n• Descubre la cartelera y busca por artista, recinto o ciudad.\n• Elige tu lugar en el mapa del recinto y paga con tarjeta en la página segura de tu banco.\n• Tu boleto vive en el teléfono: un QR que cambia cada 15 segundos, para que una captura de pantalla no sirva a nadie más.\n• El QR se genera en tu propio teléfono: abre en la puerta aunque no tengas señal.\n• Transfiere un boleto a otra persona o ponlo a la venta en la reventa oficial si no puedes ir.\n• Abonos: paga a plazos y consulta todos tus pases en un solo lugar.\n• Lista de espera cuando un evento se agota.\n• Entra con un código que te llega al correo, con Google o con Apple. Sin contraseñas que recordar.\n• Tu cuenta es tuya: puedes eliminarla desde la app, en dos pasos.\n\nPARA ORGANIZADORES Y SU EQUIPO\n• Panel del evento: ventas, órdenes y cifras al día, en el teléfono.\n• Taquilla: vende en la puerta y haz tu corte de caja.\n• Puerta: lee los boletos con la cámara, avisa con vibración distinta en pase y en rechazo, y sigue funcionando sin señal; lo que escaneaste se envía al volver la conexión.\n• Cada persona del equipo ve solo lo que le toca.\n\nBlack Ticket no pide ubicación, no usa publicidad y no rastrea lo que haces en otras apps. Tus datos de pago nunca pasan por la app: el cobro con tarjeta se hace en la página del banco.\n\n¿Dudas? Escríbenos desde Perfil > Ayuda.",
+    "palabrasClave": "boletos,eventos,conciertos,entradas,QR,taquilla,teatro,festival,cartelera,abonos,reventa,puerta",
+    "urlSoporte": "",
+    "urlMarketing": "",
+    "urlPrivacidad": "",
+    "novedadesPrimeraVersion": ""
+  },
+  "notasRevision": ""
+}

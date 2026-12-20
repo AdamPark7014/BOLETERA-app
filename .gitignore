@@ -24,3 +24,12 @@ coverage
 packages/database/scripts/seed.ts
 packages/database/scripts/seed.js
 packages/database/scripts/seed.js.map
+
+# Llaves de tienda: nunca al repo (viven en C:/dev/secrets/boletera-store y son secretos de GitHub Actions)
+*.jks
+*.keystore
+key.properties
+*.p8
+*.mobileprovision
+apps/mobile-native/store/**/cuenta-revision*
+apps/mobile-native/store/**/contacto-revision*

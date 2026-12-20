@@ -1,0 +1,237 @@
+name: Android · Google Play
+
+# Compila el AAB de Black Ticket (mx.boletera.mobile), lo firma con la llave de SUBIDA y lo sube a Google Play
+# con la cuenta de servicio, sin abrir Play Console. Regla de Adam (02-12-2026): las apps se publican solo
+# desde GitHub Actions y nunca antes de que el capataz las apruebe con 10/10.
+# Guía: apps/mobile-native/store/PUBLICAR-DESDE-GITHUB.md (modelo: ARTA-app/docs/store/PUBLICAR-DESDE-GITHUB.md).
+#
+# Se lanza SOLO a mano (workflow_dispatch). Canal «internal» = prueba interna: no pasa por revisión larga y sirve
+# para el humo en teléfono. Cualquier otro canal (alpha, beta, production) entra a revisión de Google y por eso exige
+# marcar «confirmo_envio» (el «sí» de Adam por versión) y corre el pre-vuelo en modo ESTRICTO.
+#
+# Secretos del repo (los carga apps/mobile-native/store/scripts/subir-secretos-android.ps1 desde la PC de Adam):
+#   ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   PLAY_SERVICE_ACCOUNT_JSON   cuenta de servicio de Play (administradora de la cuenta de desarrollador)
+#
+# Primera vez de una app nueva: la app tiene que existir en Play Console (se crea a mano) y, mientras le falten
+# pasos de «Configurar la app», Play solo admite versiones en BORRADOR (entrada `borrador`, activada por omisión).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Versión visible (versionName), p. ej. 1.0.0"
+        required: true
+        default: "1.0.0"
+      version_code:
+        description: "versionCode, mayor que el último subido a Play (vacío = número de ejecución de este flujo)"
+        required: false
+        default: ""
+      canal:
+        description: "Canal de Play (internal = prueba interna, sin revisión de Google)"
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      novedades:
+        description: "Novedades de la versión (español de México, máximo 500 caracteres)"
+        required: true
+        default: "Primera versión de Black Ticket: compra de boletos, cartera con QR que funciona sin señal y puerta."
+      subir:
+        description: "Subir a Google Play (desmarca para solo compilar y firmar: no toca Play y no pide la llave de Play)"
+        type: boolean
+        default: true
+      borrador:
+        description: "Dejarla como borrador en Play Console en vez de lanzarla (obligatorio mientras la app esté en borrador)"
+        type: boolean
+        default: true
+      confirmo_envio:
+        description: "Confirmo que Adam dio el sí para mandar ESTA versión a revisión (solo alpha, beta y production)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: android-play
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    name: Compilar, firmar y subir
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PAQUETE: mx.boletera.mobile
+      ANDROID_DIR: apps/mobile-native/android
+      STORE_DIR: apps/mobile-native/store
+    steps:
+      - name: Solo desde main
+        run: |
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "::error::Se publica solo desde main (regla de Adam). Este flujo corrió en ${{ github.ref }}."; exit 1
+          fi
+
+      - name: Pedir confirmación si va a revisión
+        env:
+          CANAL: ${{ inputs.canal }}
+          CONFIRMO: ${{ inputs.confirmo_envio }}
+          BORRADOR: ${{ inputs.borrador }}
+          SUBIR: ${{ inputs.subir }}
+        run: |
+          if [ "$SUBIR" = "true" ] && [ "$CANAL" != "internal" ] && [ "$BORRADOR" != "true" ] && [ "$CONFIRMO" != "true" ]; then
+            echo "::error::El canal $CANAL entra a revisión de Google. Marca «confirmo_envio» solo cuando Adam haya dado el sí para esta versión."; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Valores de producción (produccion.env)
+        run: |
+          set -euo pipefail
+          grep -E '^[A-Z_]+=' "$STORE_DIR/produccion.env" >> "$GITHUB_ENV"
+
+      - name: Pre-vuelo (URLs vivas, sin marcadores, sin entorno de prueba)
+        env:
+          CANAL: ${{ inputs.canal }}
+          BORRADOR: ${{ inputs.borrador }}
+          SUBIR: ${{ inputs.subir }}
+        run: |
+          set -euo pipefail
+          # Estricto cuando la versión va a revisión (no es la prueba interna, ni un borrador, ni solo compilar).
+          ESTRICTO=0
+          if [ "$SUBIR" = "true" ] && [ "$CANAL" != "internal" ] && [ "$BORRADOR" != "true" ]; then ESTRICTO=1; fi
+          echo "Pre-vuelo estricto: $ESTRICTO"
+          set -a; . "$STORE_DIR/produccion.env"; set +a
+          bash "$STORE_DIR/scripts/preflight.sh" "$ESTRICTO"
+
+      - name: Revisar secretos
+        env:
+          KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PJ: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          miss=()
+          [ -n "$KS" ] || miss+=(ANDROID_UPLOAD_KEYSTORE_BASE64)
+          [ -n "$KSP" ] || miss+=(ANDROID_KEYSTORE_PASSWORD)
+          [ -n "$KA" ] || miss+=(ANDROID_KEY_ALIAS)
+          [ -n "$KP" ] || miss+=(ANDROID_KEY_PASSWORD)
+          [ -n "$PJ" ] || [ "${{ inputs.subir }}" != "true" ] || miss+=(PLAY_SERVICE_ACCOUNT_JSON)
+          if [ ${#miss[@]} -gt 0 ]; then
+            printf 'Faltan secretos del repo: %s\nCórrelos con: pwsh -File apps/mobile-native/store/scripts/subir-secretos-android.ps1\n' "${miss[@]}"; exit 1
+          fi
+
+      - name: Llave de subida y llave de Play
+        env:
+          KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          PJ: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          umask 177
+          printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          if [ -n "$PJ" ]; then
+            printf '%s' "$PJ" > "$RUNNER_TEMP/play.json"
+            echo "PLAY_JSON=$RUNNER_TEMP/play.json" >> "$GITHUB_ENV"
+          fi
+          echo "UPLOAD_JKS=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      - name: Versión
+        env:
+          IN_NAME: ${{ inputs.version_name }}
+          IN_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          [[ "$IN_NAME" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || { echo "version_name inválido: $IN_NAME"; exit 1; }
+          code="${IN_CODE:-${{ github.run_number }}}"
+          [[ "$code" =~ ^[0-9]+$ ]] || { echo "version_code inválido: $code"; exit 1; }
+          echo "VERSION_NAME=$IN_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "Versión $IN_NAME (código $code)"
+
+      # No hay signingConfig en build.gradle.kts (otro agente lo está editando): el AAB sale sin firmar y se firma
+      # aquí con jarsigner, que Play acepta para AAB. La llave de subida nunca toca el repo.
+      - name: Compilar AAB de release (R8 activo)
+        run: |
+          set -euo pipefail
+          cd "$ANDROID_DIR"
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:bundleRelease \
+            -PVERSION_CODE="$VERSION_CODE" -PVERSION_NAME="$VERSION_NAME" \
+            -PAPI_BASE_URL="$API_BASE_URL" -PWEB_BASE_URL="$WEB_BASE_URL" \
+            -PSOPORTE_EMAIL="$SOPORTE_EMAIL" -PSOPORTE_WHATSAPP="$SOPORTE_WHATSAPP" \
+            -PGOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID"
+
+      - name: Firmar con la llave de subida
+        env:
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          AAB="$(ls "$ANDROID_DIR"/app/build/outputs/bundle/release/*.aab | head -1)"
+          jarsigner -keystore "$UPLOAD_JKS" -storepass:env KSP -keypass:env KP \
+            -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" "$KA"
+          jarsigner -verify "$AAB" > "$RUNNER_TEMP/verificacion.txt"
+          head -3 "$RUNNER_TEMP/verificacion.txt"
+          CERT="$(keytool -printcert -jarfile "$AAB")"
+          if echo "$CERT" | grep -q "CN=Android Debug"; then
+            echo "::error::El AAB salió firmado con la llave de debug"; exit 1
+          fi
+          echo "$CERT" | grep -E "Propietario|Owner|SHA256" | head -3 || true
+          echo "AAB=$PWD/$AAB" >> "$GITHUB_ENV"
+          echo "MAPPING=$PWD/$ANDROID_DIR/app/build/outputs/mapping/release/mapping.txt" >> "$GITHUB_ENV"
+
+      - name: Permisos del manifiesto fusionado
+        run: |
+          set -euo pipefail
+          M="$(find "$ANDROID_DIR/app/build/intermediates" -path '*merged_manifest*' -path '*elease*' -name AndroidManifest.xml | head -1)"
+          test -n "$M" || { echo "::error::No encontré el manifiesto fusionado de release"; exit 1; }
+          echo "Manifiesto: $M"
+          echo "::group::Permisos declarados"
+          grep -o 'uses-permission[^>]*android:name="[^"]*"' "$M" | sed 's/.*android:name="//; s/"//' | sort -u
+          echo "::endgroup::"
+          # Regla del skill: nada de ubicación en segundo plano ni permisos que la app no usa.
+          if grep -qE 'ACCESS_BACKGROUND_LOCATION|READ_SMS|RECEIVE_SMS|READ_CONTACTS|RECORD_AUDIO|READ_CALL_LOG|AD_ID' "$M"; then
+            echo "::error::El manifiesto trae un permiso sensible que Black Ticket no declara en la ficha."; exit 1
+          fi
+          if grep -q 'usesCleartextTraffic="true"' "$M"; then
+            echo "::warning::El manifiesto de release permite tráfico HTTP sin cifrar (usesCleartextTraffic=true). Para tienda debería ser solo HTTPS."
+          fi
+          if grep -qE 'android:host="(localhost|10\.0\.2\.2)"' "$M"; then
+            echo "::warning::El manifiesto de release trae enlaces de localhost/10.0.2.2: son de desarrollo."
+          fi
+
+      - name: Subir a Google Play
+        if: inputs.subir
+        env:
+          CANAL: ${{ inputs.canal }}
+          NOTAS: ${{ inputs.novedades }}
+          BORRADOR: ${{ inputs.borrador }}
+        run: |
+          set -euo pipefail
+          [ "${#NOTAS}" -le 500 ] || { echo "::error::Las novedades pasan de 500 caracteres (${#NOTAS})."; exit 1; }
+          pip install --quiet google-auth requests
+          extra=()
+          [ "$BORRADOR" = "true" ] && extra+=(--borrador)
+          [ -f "$MAPPING" ] && extra+=(--mapping "$MAPPING")
+          python "$STORE_DIR/scripts/subir-play.py" --paquete "$PAQUETE" --aab "$AAB" \
+            --canal "$CANAL" --notas "$NOTAS" "${extra[@]}"
+          python "$STORE_DIR/scripts/subir-play.py" --paquete "$PAQUETE" --ver
+
+      - name: Guardar el AAB y el mapping
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blackticket-${{ inputs.version_name }}-${{ env.VERSION_CODE }}
+          path: |
+            ${{ env.AAB }}
+            ${{ env.MAPPING }}
+          retention-days: 7

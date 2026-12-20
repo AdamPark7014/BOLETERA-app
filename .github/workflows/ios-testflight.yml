@@ -1,0 +1,393 @@
+name: iOS · TestFlight
+
+# Archiva, firma y sube Black Ticket (mx.boletera.mobile) a TestFlight desde el equipo de Adam (AHNW9K8745,
+# el mismo de NEXARA, ARTA, Ágora y Finanvoz), sin Mac. Basado en ARTA-app/.github/workflows/ios-testflight.yml,
+# con un solo target (sin extensiones) y la firma pasada por línea de comandos: project.yml no se toca.
+# Regla de Adam (02-12-2026): se publica solo desde GitHub Actions y nunca antes del 10/10 del capataz.
+# Guía: apps/mobile-native/store/PUBLICAR-DESDE-GITHUB.md.
+#
+# Se lanza SOLO a mano. Con `revision` marcada, al terminar manda la versión a revisión de Apple (exige además
+# `confirmo_envio` = el «sí» de Adam para ESA versión y corre el pre-vuelo en modo estricto). Sin `revision`, solo
+# llega a TestFlight (no es revisión pública).
+#
+# Secretos del repo (los carga apps/mobile-native/store/scripts/subir-secretos-ios.ps1):
+#   APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_PRIVATE_KEY
+#   CERTIFICATE_PRIVATE_KEY (PEM) + DISTRIBUTION_CERT_CER_BASE64 (.cer en base64)
+#     o BUILD_CERTIFICATE_BASE64 (.p12 en base64) + P12_PASSWORD
+# Antes de la primera subida, la app «Black Ticket» con bundle mx.boletera.mobile tiene que existir en
+# App Store Connect (se crea a mano; la API no puede). El Bundle ID ya está registrado con «Iniciar sesión con Apple».
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión de App Store (CFBundleShortVersionString)"
+        required: true
+        default: "1.0.0"
+      build:
+        description: "Número de build (CFBundleVersion). Vacío = número de ejecución del flujo"
+        required: false
+        default: ""
+      upload:
+        description: "Subir a TestFlight (desmarca para solo compilar y firmar)"
+        type: boolean
+        required: true
+        default: true
+      revision:
+        description: "Al terminar, mandar esta versión a REVISIÓN de la App Store (pide confirmo_envio)"
+        type: boolean
+        required: false
+        default: false
+      confirmo_envio:
+        description: "Confirmo que Adam dio el sí para mandar ESTA versión a revisión"
+        type: boolean
+        required: false
+        default: false
+      novedades:
+        description: "Novedades de la versión (obligatorias si se manda a revisión; la primera versión no las admite)"
+        required: false
+        default: ""
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    name: Archivar, firmar y subir
+    runs-on: macos-15
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    env:
+      IOS_DIR: ${{ github.workspace }}/apps/mobile-native/ios
+      STORE_DIR: ${{ github.workspace }}/apps/mobile-native/store
+      PROJECT: ${{ github.workspace }}/apps/mobile-native/ios/BlackTicket.xcodeproj
+      SCHEME: BlackTicket
+      ARCHIVE_PATH: ${{ github.workspace }}/build/BlackTicket.xcarchive
+      EXPORT_DIR: ${{ github.workspace }}/build/export
+      TEAM_ID: AHNW9K8745
+      APP_BUNDLE_ID: mx.boletera.mobile
+      MARKETING_VERSION: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ inputs.build || github.run_number }}
+      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+      DISTRIBUTION_CERT_CER_BASE64: ${{ secrets.DISTRIBUTION_CERT_CER_BASE64 }}
+      BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+      P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+    steps:
+      - name: Solo desde main y con confirmación si va a revisión
+        env:
+          REVISION: ${{ inputs.revision }}
+          CONFIRMO: ${{ inputs.confirmo_envio }}
+        run: |
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "::error::Se publica solo desde main (regla de Adam). Este flujo corrió en ${{ github.ref }}."; exit 1
+          fi
+          if [ "$REVISION" = "true" ] && [ "$CONFIRMO" != "true" ]; then
+            echo "::error::Mandar a revisión pide marcar «confirmo_envio» (el sí de Adam para esta versión)."; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Valores de producción (produccion.env)
+        run: |
+          set -euo pipefail
+          grep -E '^[A-Z_]+=' "$STORE_DIR/produccion.env" >> "$GITHUB_ENV"
+
+      - name: Pre-vuelo (URLs vivas, sin marcadores, sin entorno de prueba)
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          ESTRICTO=0
+          if [ "$REVISION" = "true" ]; then ESTRICTO=1; fi
+          echo "Pre-vuelo estricto: $ESTRICTO"
+          set -a; . "$STORE_DIR/produccion.env"; set +a
+          bash "$STORE_DIR/scripts/preflight.sh" "$ESTRICTO"
+
+      - name: Xcode más reciente (App Store exige el SDK de iOS 26)
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      # App Store Connect rechaza binarios compilados con un SDK anterior a iOS 26. Se corta aquí, en el primer
+      # minuto, y no tras archivar y subir. Nunca una Xcode beta: Apple tampoco acepta lo compilado con betas.
+      - name: Exigir SDK de iOS 26 o mayor
+        run: |
+          set -euo pipefail
+          sdk_ok() {
+            case "${1:-}" in ''|*[!0-9.]*) return 1 ;; esac
+            [ "${1%%.*}" -ge 26 ]
+          }
+          SDK="$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true)"
+          echo "Xcode elegida: $(xcode-select -p) · SDK iPhoneOS ${SDK:-<ninguno>}"
+          if ! sdk_ok "$SDK"; then
+            for X in /Applications/Xcode*.app; do
+              case "$X" in *[Bb]eta*) continue ;; esac
+              [ -d "$X/Contents/Developer" ] || continue
+              V="$(DEVELOPER_DIR="$X/Contents/Developer" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true)"
+              echo "  $X: SDK ${V:-<ninguno>}"
+              if sdk_ok "$V"; then
+                sudo xcode-select -s "$X/Contents/Developer"
+                SDK="$V"
+                break
+              fi
+            done
+          fi
+          if ! sdk_ok "$SDK"; then
+            echo "::error::No hay Xcode estable con SDK de iOS 26 o mayor en el runner (hay ${SDK:-ninguno}). App Store Connect rechazaría la subida."
+            exit 1
+          fi
+          echo "OK: SDK iPhoneOS $SDK con $(xcode-select -p)"
+
+      # Apple rechaza el icono de 1024 con canal alfa (ITMS-90717, «Invalid App Store Icon»).
+      - name: Icono de App Store sin transparencia
+        run: |
+          set -euo pipefail
+          ICONSET="$IOS_DIR/Resources/Assets.xcassets/AppIcon.appiconset"
+          ICON="$ICONSET/AppIcon-1024.png"
+          test -f "$ICON" || { echo "::error::Falta $ICON"; exit 1; }
+          W="$(sips -g pixelWidth "$ICON" | awk -F': ' '/pixelWidth/ {print $2}')"
+          H="$(sips -g pixelHeight "$ICON" | awk -F': ' '/pixelHeight/ {print $2}')"
+          echo "AppIcon-1024.png: ${W}x${H}"
+          if [ "$W" != "1024" ] || [ "$H" != "1024" ]; then
+            echo "::error::AppIcon-1024.png debe medir 1024x1024 (mide ${W}x${H})."; exit 1
+          fi
+          fail=0
+          for f in "$ICONSET"/*.png; do
+            a="$(sips -g hasAlpha "$f" | awk -F': ' '/hasAlpha/ {print $2}')"
+            echo "$(basename "$f") hasAlpha: ${a:-desconocido}"
+            if [ "$a" != "no" ]; then fail=1; fi
+          done
+          if [ $fail -ne 0 ]; then
+            echo "::error::El icono tiene canal alfa: App Store lo rechaza (ITMS-90717). Expórtalo como PNG RGB sin transparencia."
+            exit 1
+          fi
+
+      # El manifiesto de privacidad lo exige Apple desde mayo de 2024. Un plist mal formado o con rastreo
+      # activado se descubre aquí y no en el correo de rechazo.
+      - name: Plists y manifiesto de privacidad válidos
+        working-directory: apps/mobile-native/ios
+        run: |
+          set -euo pipefail
+          MANIFEST=Resources/PrivacyInfo.xcprivacy
+          /usr/bin/plutil -lint Resources/Info.plist BlackTicket/BlackTicket.entitlements "$MANIFEST"
+          /usr/libexec/PlistBuddy -c 'Print :NSPrivacyAccessedAPITypes' "$MANIFEST" >/dev/null || { echo "::error::Falta NSPrivacyAccessedAPITypes en $MANIFEST"; exit 1; }
+          /usr/libexec/PlistBuddy -c 'Print :NSPrivacyCollectedDataTypes:0' "$MANIFEST" >/dev/null || { echo "::error::NSPrivacyCollectedDataTypes vacío en $MANIFEST"; exit 1; }
+          TRACKING="$(/usr/libexec/PlistBuddy -c 'Print :NSPrivacyTracking' "$MANIFEST")"
+          if [ "$TRACKING" != "false" ]; then
+            echo "::error::NSPrivacyTracking debe ser false (Black Ticket no rastrea): vale «$TRACKING»."; exit 1
+          fi
+          if /usr/libexec/PlistBuddy -c 'Print :NSPrivacyTrackingDomains:0' "$MANIFEST" >/dev/null 2>&1; then
+            echo "::error::NSPrivacyTrackingDomains debe ir vacío si NSPrivacyTracking es false."; exit 1
+          fi
+          echo "Datos declarados:"
+          /usr/bin/plutil -p "$MANIFEST" | grep '"NSPrivacyCollectedDataType" =>' || true
+
+      - name: Versiones
+        run: |
+          xcodebuild -version
+          echo "SDK iPhoneOS: $(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "Versión ${MARKETING_VERSION} · build ${BUILD_NUMBER}"
+
+      - name: Comprobar secretos
+        run: |
+          set -euo pipefail
+          miss=()
+          [ -n "$ASC_KEY_ID" ] || miss+=(APP_STORE_CONNECT_KEY_ID)
+          [ -n "$ASC_ISSUER_ID" ] || miss+=(APP_STORE_CONNECT_ISSUER_ID)
+          [ -n "$ASC_PRIVATE_KEY" ] || miss+=(APP_STORE_CONNECT_PRIVATE_KEY)
+          if [ -z "$CERTIFICATE_PRIVATE_KEY$DISTRIBUTION_CERT_CER_BASE64" ] && [ -z "$BUILD_CERTIFICATE_BASE64" ]; then
+            miss+=("CERTIFICATE_PRIVATE_KEY+DISTRIBUTION_CERT_CER_BASE64 o BUILD_CERTIFICATE_BASE64+P12_PASSWORD")
+          fi
+          if [ ${#miss[@]} -gt 0 ]; then
+            printf 'Faltan secretos del repo: %s\nCórrelos con: pwsh -File apps/mobile-native/store/scripts/subir-secretos-ios.ps1\n' "${miss[@]}"; exit 1
+          fi
+
+      - name: Llave de App Store Connect
+        run: |
+          set -euo pipefail
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          umask 177
+          printf '%s' "$ASC_PRIVATE_KEY" > "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+          echo "API_PRIVATE_KEYS_DIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - name: Certificado de distribución al llavero
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/codesign.keychain-db"
+          KC_PASS="$(openssl rand -hex 12)"
+          security create-keychain -p "$KC_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KC_PASS" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          security default-keychain -s "$KEYCHAIN"
+          CERT_DER="$RUNNER_TEMP/dist.cer"
+          if [ -n "${CERTIFICATE_PRIVATE_KEY:-}" ] && [ -n "${DISTRIBUTION_CERT_CER_BASE64:-}" ]; then
+            printf '%s' "$CERTIFICATE_PRIVATE_KEY" > "$RUNNER_TEMP/dist.key.pem"
+            echo "$DISTRIBUTION_CERT_CER_BASE64" | base64 --decode > "$CERT_DER"
+            openssl x509 -inform DER -in "$CERT_DER" -out "$RUNNER_TEMP/dist.pem"
+            P12="$RUNNER_TEMP/dist.p12"
+            P12_PASS="$(openssl rand -hex 16)"
+            (openssl pkcs12 -export -inkey "$RUNNER_TEMP/dist.key.pem" -in "$RUNNER_TEMP/dist.pem" \
+              -out "$P12" -passout pass:"$P12_PASS" \
+              -macalg sha1 -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES) || \
+            (openssl pkcs12 -export -legacy -inkey "$RUNNER_TEMP/dist.key.pem" -in "$RUNNER_TEMP/dist.pem" \
+              -out "$P12" -passout pass:"$P12_PASS")
+          else
+            P12="$RUNNER_TEMP/dist.p12"
+            P12_PASS="$P12_PASSWORD"
+            echo "$BUILD_CERTIFICATE_BASE64" | base64 --decode > "$P12"
+            (openssl pkcs12 -in "$P12" -clcerts -nokeys -passin pass:"$P12_PASS" 2>/dev/null || \
+             openssl pkcs12 -legacy -in "$P12" -clcerts -nokeys -passin pass:"$P12_PASS") \
+              | openssl x509 -outform DER -out "$CERT_DER"
+          fi
+          security import "$P12" -k "$KEYCHAIN" -P "$P12_PASS" -A -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -k "$KC_PASS" "$KEYCHAIN" >/dev/null
+          security find-identity -v -p codesigning
+          echo "CERT_DER_BASE64=$(base64 < "$CERT_DER" | tr -d '\n')" >> "$GITHUB_ENV"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+      - name: Bundle id, capacidades y perfil (App Store Connect)
+        run: python3 "$STORE_DIR/scripts/asc_signing.py"
+
+      # El perfil tiene que traer «Iniciar sesión con Apple»: el entitlement de la app lo pide y, sin él, la
+      # firma falla tarde (en la exportación). Se corta aquí con un mensaje claro.
+      - name: El perfil trae Iniciar sesión con Apple
+        run: |
+          set -euo pipefail
+          PROFILE="$HOME/Library/MobileDevice/Provisioning Profiles/${APP_PROFILE_UUID}.mobileprovision"
+          security cms -D -i "$PROFILE" > "$RUNNER_TEMP/app-profile.plist"
+          /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.applesignin' "$RUNNER_TEMP/app-profile.plist" \
+            || { echo "::error::El perfil no trae com.apple.developer.applesignin: activa «Sign in with Apple» en el App ID mx.boletera.mobile."; exit 1; }
+
+      - name: Generar BlackTicket.xcodeproj
+        working-directory: apps/mobile-native/ios
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Archivar (Release, dispositivo)
+        working-directory: apps/mobile-native/ios
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            API_BASE_URL="$API_BASE_URL" \
+            WEB_BASE_URL="$WEB_BASE_URL" \
+            SOPORTE_EMAIL="$SOPORTE_EMAIL" \
+            SOPORTE_WHATSAPP="$SOPORTE_WHATSAPP" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$APP_PROFILE_NAME" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" \
+            2>&1 | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*[Ss]ign|ARCHIVE (SUCCEEDED|FAILED)"
+
+      # Lo que se compiló es lo que se quiere enviar: direcciones de producción dentro del Info.plist, manifiesto
+      # de privacidad dentro de la app y versión y build correctos.
+      - name: Comprobar el archivo
+        run: |
+          set -euo pipefail
+          APP="$ARCHIVE_PATH/Products/Applications/BlackTicket.app"
+          test -f "$APP/PrivacyInfo.xcprivacy" || { echo "::error::Falta PrivacyInfo.xcprivacy en la app"; exit 1; }
+          /usr/bin/plutil -lint "$APP/PrivacyInfo.xcprivacy"
+          PL="$APP/Info.plist"
+          echo "Versión: $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$PL") ($(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$PL"))"
+          API="$(/usr/libexec/PlistBuddy -c 'Print API_BASE_URL' "$PL")"
+          WEB="$(/usr/libexec/PlistBuddy -c 'Print WEB_BASE_URL' "$PL")"
+          echo "API_BASE_URL dentro de la app: $API"
+          echo "WEB_BASE_URL dentro de la app: $WEB"
+          if echo "$API $WEB" | grep -qiE 'localhost|127\.0\.0\.1|10\.0\.2\.2|dominio\.mx'; then
+            echo "::error::La app salió apuntando a una dirección de desarrollo."; exit 1
+          fi
+          echo "UIDeviceFamily: $(/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$PL" | tr -s ' \n' ' ')"
+          codesign -d --entitlements :- "$APP" 2>/dev/null | head -n 30
+
+      - name: Opciones de exportación
+        run: |
+          set -euo pipefail
+          DEST=export
+          if [ "${{ inputs.upload }}" = "true" ]; then DEST=upload; fi
+          mkdir -p "$(dirname "$ARCHIVE_PATH")"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>${DEST}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${APP_BUNDLE_ID}</key><string>${APP_PROFILE_NAME}</string>
+            </dict>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          cat "$RUNNER_TEMP/ExportOptions.plist"
+
+      - name: Exportar y subir a TestFlight
+        run: |
+          set -o pipefail
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$EXPORT_DIR" \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$RUNNER_TEMP/export.log"
+          status=${PIPESTATUS[0]}
+          ls -lah "$EXPORT_DIR" 2>/dev/null || true
+          if [ $status -ne 0 ]; then
+            grep -E "error|Error" "$RUNNER_TEMP/export.log" | tail -n 40
+            exit $status
+          fi
+          if [ "${{ inputs.upload }}" = "true" ]; then
+            echo "Subida entregada a App Store Connect: versión ${MARKETING_VERSION} (${BUILD_NUMBER}). Aparece en TestFlight tras el procesado de Apple."
+          fi
+
+      - name: Mandar a revisión de la App Store
+        if: success() && inputs.upload && inputs.revision && inputs.confirmo_envio
+        env:
+          BUNDLE_ID: mx.boletera.mobile
+          APP_VERSION: ${{ inputs.version }}
+          WHATS_NEW: ${{ inputs.novedades }}
+        run: python3 "$STORE_DIR/scripts/asc_enviar_revision.py"
+
+      - name: Guardar logs si falló
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-testflight-logs
+          path: |
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/export.log
+          retention-days: 7
+
+      - name: Guardar el IPA (solo compilar)
+        if: success() && inputs.upload == false
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlackTicket-ipa
+          path: ${{ github.workspace }}/build/export/*.ipa
+          retention-days: 14

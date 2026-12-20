@@ -90,7 +90,9 @@ val copiarLicencias by tasks.registering(Copy::class) {
     from(rootProject.projectDir.resolve("../licencias")) { include("*.txt") }
     into(layout.buildDirectory.dir("generated/licencias/assets/licencias"))
 }
-tasks.matching { it.name.matches(Regex("merge.*Assets")) || it.name.matches(Regex("lintVitalAnalyze.*")) || it.name.matches(Regex("lintAnalyze.*")) }
+// Toda tarea de lint (también «generateReleaseLintVitalReportModel», que bundleRelease corre) lee ese directorio:
+// con el filtro anterior la build de release de tienda fallaba por dependencia implícita (20-12-2026).
+tasks.matching { it.name.matches(Regex("merge.*Assets")) || it.name.matches(Regex(".*[Ll]int.*")) }
     .configureEach { dependsOn(copiarLicencias) }
 
 dependencies {
