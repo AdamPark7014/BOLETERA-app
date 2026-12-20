@@ -18,6 +18,16 @@ import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.GuardadosScreen
+import mx.boletera.mobile.ui.comprador.DatosYSeguridadScreen
+import mx.boletera.mobile.ui.comprador.MisComprasScreen
+import mx.boletera.mobile.ui.comprador.BloqueoDeBoletoScreen
+import mx.boletera.mobile.avisos.BloqueoDeBoletos
+import mx.boletera.mobile.avisos.Recordatorios
+import mx.boletera.mobile.data.eventosRecordables
+import mx.boletera.mobile.ui.comprador.HojaDeTitular
+import mx.boletera.mobile.ui.comprador.HojaDeTransferencia
+import mx.boletera.mobile.ui.comprador.TransferenciasScreen
+import mx.boletera.mobile.data.CuentaApi
 import mx.boletera.mobile.ui.comprador.AcercaDeScreen
 import mx.boletera.mobile.ui.comprador.ActualizarAppScreen
 import mx.boletera.mobile.ui.comprador.AvisoDeVersion
@@ -107,6 +117,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.comun.escribirCorreo
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -262,6 +273,13 @@ private fun RaizApp(initialIntent: Intent?) {
 private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val ctx = LocalContext.current
     val nav = rememberNavController()
+    // Compras, transferencias y datos de la cuenta: un solo cliente por pantalla abierta, con la sesión del teléfono.
+    val cuentaApi = remember(vm) { CuentaApi(vm.api) }
+    // Los recordatorios (un día y dos horas antes) se ajustan solos cada vez que la cartera cambia.
+    val cartera0 by vm.cartera.collectAsState()
+    LaunchedEffect(cartera0.carteras) {
+        Recordatorios.actualizarEventos(ctx.applicationContext, eventosRecordables(cartera0.carteras, System.currentTimeMillis()))
+    }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route.orEmpty()
     val cartera by vm.cartera.collectAsState()
@@ -711,10 +729,13 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         onAbonos = { nav.navigate("abonos?tab=mis") },
                         onReventa = { nav.navigate("reventa?tab=ventas") },
                         onGuardados = { nav.navigate("guardados") },
+                        onMisCompras = { nav.navigate("compras") },
+                        onTransferencias = { nav.navigate("transferencias") },
+                        onDatos = { nav.navigate("datos") },
                         onPuntosDeVenta = { nav.navigate("puntos") },
                         onAjustes = { nav.navigate("ajustes") },
                         onAcercaDe = { nav.navigate("acerca") },
-                        onSalir = vm::logout,
+                        onSalir = vm::salir,
                         onEliminar = { pasoEliminar = 1 },
                     )
                 }
@@ -740,6 +761,40 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onQuitar = { vm.alternarGuardado(it.eventId) },
                     onReintentar = vm::sincronizarGuardados,
                     onExplorar = { irATab(Tab.Inicio.route) },
+                )
+            }
+            composable("compras") {
+                MisComprasScreen(
+                    cuenta = cuentaApi,
+                    onVolver = { nav.popBackStack() },
+                    onVerBoletos = { irATab(Tab.Boletos.route) },
+                )
+            }
+            composable("transferencias") {
+                TransferenciasScreen(
+                    cuenta = cuentaApi,
+                    onVolver = { nav.popBackStack() },
+                    onVerBoletos = { irATab(Tab.Boletos.route) },
+                    // Un boleto entró a la cuenta: la cartera se vuelve a leer para que ya salga en «Boletos».
+                    onAceptada = { vm.cargarCartera() },
+                )
+            }
+            composable("datos") {
+                DatosYSeguridadScreen(
+                    cuenta = cuentaApi,
+                    correo = vm.session.userEmail(),
+                    nombreInicial = vm.session.userName(),
+                    celularInicial = vm.session.userPhone(),
+                    onVolver = { nav.popBackStack() },
+                    onPerfilGuardado = { vm.session.guardarPerfilEditado(it) },
+                    onSesionNueva = { vm.session.guardarSesionNueva(it) },
+                    onSalirDeTodos = vm::logout,
+                    onEscribirASoporte = {
+                        escribirCorreo(
+                            ctx, BuildConfig.SOPORTE_EMAIL, "Cambiar el correo de mi cuenta",
+                            "Hola, quiero cambiar el correo de mi cuenta de Black Ticket (${vm.session.userEmail().orEmpty()}) por: \n\n",
+                        )
+                    },
                 )
             }
             composable("ajustes") { AjustesScreen(onVolver = { nav.popBackStack() }) }
@@ -867,8 +922,17 @@ private fun DetalleDeBoleto(
     onNoEncontrado: () -> Unit,
     onVender: (String) -> Unit,
 ) {
+    // Opcional (Ajustes → Privacidad): antes del QR se pide huella, rostro o PIN; después de desbloquear hay 2 minutos de gracia.
+    val contextoDelBoleto = LocalContext.current
+    var desbloqueado by remember { mutableStateOf(!BloqueoDeBoletos.hayQueDesbloquear(contextoDelBoleto)) }
+    if (!desbloqueado) {
+        BloqueoDeBoletoScreen(onVolver = onVolver, onDesbloqueado = { desbloqueado = true })
+        return
+    }
     val ticketUi by vm.ticketUi.collectAsState()
+    val cuenta = remember(vm) { CuentaApi(vm.api) }
     var transfer by remember { mutableStateOf<WalletTicket?>(null) }
+    var titularDe by remember { mutableStateOf<WalletTicket?>(null) }
     val hallado = remember(cartera.carteras, ticketId) {
         cartera.carteras.firstNotNullOfOrNull { w ->
             w.tickets.firstOrNull { it.id == ticketId }?.let { w to it }
@@ -905,19 +969,29 @@ private fun DetalleDeBoleto(
             onVender = { onVender(it.id) },
             onDescargarPdf = { vm.descargarPdf(wallet, it) },
             onReenviar = { vm.reenviarDesdeBoleto(wallet) },
+            onTitular = { titularDe = it },
         )
     }
-    TransferDialog(
-        open = transfer != null,
-        ticketLabel = transfer?.ubicacion.orEmpty(),
-        busy = cartera.cargando,
-        error = cartera.error,
-        onDismiss = { transfer = null },
-        onConfirm = { email, msg ->
-            val t = transfer ?: return@TransferDialog
-            vm.transferir(t.id, email, msg) { transfer = null }
-        },
-    )
+    val enTransferencia = transfer
+    if (enTransferencia != null) {
+        val cartera0 = hallado?.first
+        HojaDeTransferencia(
+            cuenta = cuenta,
+            boleto = enTransferencia,
+            hermanos = cartera0?.tickets?.filter { it.esUtilizable }.orEmpty().ifEmpty { listOf(enTransferencia) },
+            onCerrar = { transfer = null },
+            onEnviado = { aviso -> transfer = null; vm.avisarEnBoleto(aviso); vm.cargarCartera() },
+        )
+    }
+    titularDe?.let { t ->
+        HojaDeTitular(
+            cuenta = cuenta,
+            boleto = t,
+            nombreActual = t.holderName,
+            onCerrar = { titularDe = null },
+            onGuardado = { titularDe = null; vm.avisarEnBoleto("Guardamos el nombre del titular."); vm.cargarCartera() },
+        )
+    }
 }
 
 private fun deepLinkEspera(uri: Uri?): String? {
@@ -2178,6 +2252,11 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         _ticketUi.value = TicketUiState()
     }
 
+    /** Un aviso verde en Mi boleto («Mandamos el boleto a…», «Guardamos el nombre»). */
+    fun avisarEnBoleto(texto: String) {
+        _ticketUi.value = TicketUiState(aviso = texto)
+    }
+
     fun descargarPdf(wallet: Wallet, ticket: WalletTicket) {
         viewModelScope.launch {
             _ticketUi.value = TicketUiState(pdfBusy = true)
@@ -2260,10 +2339,23 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         }
     }
 
+    /**
+     * «Cerrar sesión» del Perfil: avisa al servidor (para que el token de renovación de este teléfono deje de servir) y,
+     * pase lo que pase —sin señal, servidor caído—, sale. Nunca deja a la persona colgada: dos segundos y medio de espera.
+     */
+    fun salir() {
+        if (!session.isLoggedIn()) { logout(); return }
+        viewModelScope.launch {
+            runCatching { kotlinx.coroutines.withTimeout(2_500) { CuentaApi(api).avisarSalida() } }
+            logout()
+        }
+    }
+
     fun logout() {
         // Si venimos de «Eliminar mi cuenta», la sesión ya se borró por completo (ver `LimpiezaLocal`): otro aviso y
         // nada que conservar en memoria (los boletos guardados también se fueron del teléfono).
         val cuentaEliminada = session.tomarCuentaEliminada()
+        BloqueoDeBoletos.olvidar()
         session.logout()
         abonos.limpiar()
         // Los guardados son de la cuenta: otra persona que entre en este teléfono no debe ver los de la anterior.

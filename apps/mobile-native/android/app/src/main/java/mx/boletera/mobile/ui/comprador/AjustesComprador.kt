@@ -1,6 +1,18 @@
 package mx.boletera.mobile.ui.comprador
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.core.content.ContextCompat
+import mx.boletera.mobile.avisos.BloqueoDeBoletos
+import mx.boletera.mobile.avisos.Recordatorios
+import mx.boletera.mobile.data.DisponibilidadDelBloqueo
+import mx.boletera.mobile.data.textoDelBloqueo
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -108,7 +120,27 @@ private fun notificacionesEncendidas(): Boolean {
 fun AjustesScreen(onVolver: () -> Unit) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
+    val actividad = androidx.activity.compose.LocalActivity.current
     val encendidas = notificacionesEncendidas()
+    // Un número que sube para releer lo que depende del teléfono (permiso concedido, bloqueo configurado).
+    var refresco by remember { mutableIntStateOf(0) }
+    var recordatorios by remember { mutableStateOf(Recordatorios.activos(contexto)) }
+    var bloqueo by remember { mutableStateOf(BloqueoDeBoletos.activo(contexto)) }
+    val disponibilidad = remember(refresco, encendidas) { BloqueoDeBoletos.disponibilidad(contexto) }
+    val puedeAvisar = remember(refresco, encendidas) { Recordatorios.puedeAvisar(contexto) }
+    val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
+        refresco += 1
+        if (!concedido) {
+            Toast.makeText(contexto, "Sin el permiso no podemos avisarte. Lo activas en los ajustes de tu teléfono.", Toast.LENGTH_LONG).show()
+        }
+    }
+    // Al volver de los ajustes del teléfono (donde se puso un PIN o se dio el permiso) se vuelve a leer.
+    val dueno = LocalLifecycleOwner.current
+    DisposableEffect(dueno) {
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) refresco += 1 }
+        dueno.lifecycle.addObserver(o)
+        onDispose { dueno.lifecycle.removeObserver(o) }
+    }
     Column(Modifier.fillMaxSize().background(Marca.Fondo), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = Adaptable.AnchoForma).fillMaxSize()) {
             BarraTitulo("Ajustes", onVolver = onVolver)
@@ -144,6 +176,26 @@ fun AjustesScreen(onVolver: () -> Unit) {
                             colorIcono = if (encendidas) Color(0xFF2E8B67) else Color(0xFFC45F3E),
                             onClick = { abrirAjustesDeNotificacionesDeLaApp(contexto) },
                         ),
+                        DatosFila(
+                            "Recordatorios de mis eventos", Ph.CalendarDots,
+                            subtitulo = when {
+                                !recordatorios -> "Apagados · no te avisamos antes de tus eventos"
+                                !puedeAvisar -> "Encendidos, pero el teléfono no nos deja avisarte: activa las notificaciones"
+                                else -> "Un día antes y dos horas antes de cada evento con boleto"
+                            },
+                            colorIcono = Color(0xFF3F6FB5),
+                            interruptor = recordatorios,
+                            onClick = {
+                                val nuevo = !recordatorios
+                                recordatorios = nuevo
+                                Recordatorios.fijarActivos(contexto, nuevo)
+                                if (nuevo && Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    pedirPermiso.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                        ),
                     ),
                 )
                 if (!encendidas) {
@@ -152,6 +204,36 @@ fun AjustesScreen(onVolver: () -> Unit) {
                         style = Tipo.Etiqueta,
                         color = piel.tintaSuave,
                         modifier = Modifier.padding(start = Esp.M, top = Esp.S),
+                    )
+                }
+                if (disponibilidad != DisponibilidadDelBloqueo.NoSoportado) {
+                    Spacer(Modifier.height(Esp.L))
+                    GrupoBT(
+                        titulo = "Privacidad",
+                        filas = listOf(
+                            DatosFila(
+                                "Abrir mis boletos con huella", Ph.LockFill,
+                                subtitulo = textoDelBloqueo(disponibilidad, bloqueo),
+                                colorIcono = Color(0xFF7657B4),
+                                interruptor = if (disponibilidad == DisponibilidadDelBloqueo.Listo) bloqueo else null,
+                                onClick = {
+                                    val a = actividad
+                                    when {
+                                        disponibilidad == DisponibilidadDelBloqueo.SinConfigurar ->
+                                            runCatching { contexto.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                        a != null -> {
+                                            // Encender o apagar pide el desbloqueo: quien tenga el teléfono prestado no lo quita.
+                                            val nuevo = !bloqueo
+                                            BloqueoDeBoletos.pedir(
+                                                a, if (nuevo) "Proteger mis boletos" else "Quitar la protección", "Confirma que eres tú",
+                                                alOk = { BloqueoDeBoletos.fijarActivo(contexto, nuevo); bloqueo = nuevo; if (nuevo) BloqueoDeBoletos.marcarDesbloqueado() },
+                                                alFallar = { texto -> if (texto != null) Toast.makeText(contexto, texto, Toast.LENGTH_SHORT).show() },
+                                            )
+                                        }
+                                    }
+                                },
+                            ),
+                        ),
                     )
                 }
             }

@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -44,6 +46,8 @@ data class DatosFila(
     val colorIcono: Color? = null,
     /** Fila elegida o abierta: lleva una palomita a la derecha en lugar del chevron. */
     val marcada: Boolean = false,
+    /** Fila con interruptor: `true`/`false` es cómo está; el toque a la fila lo cambia (`onClick`). `null` = fila normal. */
+    val interruptor: Boolean? = null,
     val onClick: (() -> Unit)? = null,
 )
 
@@ -66,6 +70,7 @@ fun FilaBT(
     divisor: Boolean = true,
     colorIcono: Color? = null,
     marcada: Boolean = false,
+    interruptor: Boolean? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val piel = LocalPiel.current
@@ -79,7 +84,7 @@ fun FilaBT(
                 .fillMaxWidth()
                 .heightIn(min = if (subtitulo != null) 72.dp else Alto.Fila)
                 .then(
-                    if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier,
+                    if (onClick != null) Modifier.clickable(role = if (interruptor != null) Role.Switch else Role.Button, onClick = onClick) else Modifier,
                 )
                 // Con letra grande el texto crece: más aire arriba y abajo, no pegado al borde de la tarjeta (P3-M10).
                 .padding(horizontal = Esp.M, vertical = if (LocalDensity.current.fontScale > 1.15f) Esp.M else Esp.S),
@@ -124,7 +129,22 @@ fun FilaBT(
                     modifier = Modifier.widthIn(max = 160.dp),
                 )
             }
-            if (marcada) {
+            if (interruptor != null) {
+                Spacer(Modifier.width(Esp.S))
+                // El interruptor solo se dibuja: el toque lo recibe la fila entera (zona táctil de 56 dp, un solo foco para TalkBack).
+                Switch(
+                    checked = interruptor,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = piel.acento,
+                        checkedThumbColor = piel.sobreAcento,
+                        checkedBorderColor = piel.acento,
+                        uncheckedTrackColor = piel.fondo,
+                        uncheckedThumbColor = piel.tintaSuave,
+                        uncheckedBorderColor = piel.tintaSuave,
+                    ),
+                )
+            } else if (marcada) {
                 Spacer(Modifier.width(Esp.S))
                 Icon(
                     Ph.Check,
@@ -191,6 +211,7 @@ fun GrupoBT(
                     peligro = f.peligro,
                     colorIcono = f.colorIcono,
                     marcada = f.marcada,
+                    interruptor = f.interruptor,
                     divisor = i < filas.lastIndex,
                     onClick = f.onClick,
                 )

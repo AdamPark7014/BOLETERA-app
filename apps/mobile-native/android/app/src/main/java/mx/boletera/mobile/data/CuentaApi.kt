@@ -73,6 +73,49 @@ fun validarContrasenaNueva(actual: String, nueva: String, repetida: String, conC
     else -> null
 }
 
+
+/** Un boleto que se manda a una persona. */
+data class EnvioDeBoleto(val ticketId: String, val correo: String, val mensaje: String? = null)
+
+data class ResultadoDeEnvio(val ticketId: String, val ok: Boolean, val error: String?)
+
+data class ResultadoDeReparto(val enviados: Int, val fallidos: Int, val resultados: List<ResultadoDeEnvio>) {
+    /** Lo que se le dice a la persona al terminar de repartir. */
+    val resumen: String
+        get() = when {
+            fallidos == 0 && enviados == 1 -> "Mandamos 1 boleto. Le llegó un correo con el código."
+            fallidos == 0 -> "Mandamos $enviados boletos. Cada quien recibió su correo con el código."
+            enviados == 0 -> "No pudimos mandar ningún boleto."
+            else -> "Mandamos $enviados y $fallidos no salieron. Revisa los correos marcados."
+        }
+}
+
+fun parseReparto(raw: String): ResultadoDeReparto {
+    val o = runCatching { JSONObject(raw) }.getOrNull() ?: return ResultadoDeReparto(0, 0, emptyList())
+    val a = o.optJSONArray("results")
+    val resultados = (0 until (a?.length() ?: 0)).mapNotNull { i ->
+        val r = a?.optJSONObject(i) ?: return@mapNotNull null
+        ResultadoDeEnvio(r.optString("ticketId"), r.optBoolean("ok"), r.optStringOrNull("error"))
+    }
+    return ResultadoDeReparto(o.optInt("sent", resultados.count { it.ok }), o.optInt("failed", resultados.count { !it.ok }), resultados)
+}
+
+/** Nombre del titular del boleto: lo mismo que pide el servidor (2 a 120 letras, sin espacios de más). */
+fun validarTitular(nombre: String): String? {
+    val n = nombre.replace(Regex("\\s+"), " ").trim()
+    return if (n.length < 2 || n.length > 120) "Escribe el nombre completo de quien va a entrar." else null
+}
+
+/** Cuántos boletos caben en un reparto (lo manda el servidor: 20). */
+const val MAXIMO_DE_REPARTO = 20
+
+/**
+ * Revisa los correos de un reparto antes de mandarlo. Devuelve, por boleto, el error del correo (o null si está bien); los
+ * boletos sin correo se dejan fuera (el reparto manda solo los que tienen uno). `null` en toda la lista = nada que mandar.
+ */
+fun correosDeReparto(correos: Map<String, String>): Map<String, String?> =
+    correos.filterValues { it.isNotBlank() }.mapValues { (_, c) -> if (correoPlausible(c)) null else "Revisa este correo." }
+
 /**
  * Llamadas de «Mi cuenta»: compras, facturas, reembolsos, transferencias, perfil y sesiones. Todas pasan por [ApiClient], que ya
  * renueva la sesión sola y devuelve los errores en español.
@@ -126,6 +169,25 @@ class CuentaApi(private val api: ApiClient) {
         if (!actual.isNullOrEmpty()) body.put("currentPassword", actual)
         if (!codigo.isNullOrEmpty()) body.put("code", codigo.filter { it.isDigit() })
         return api.post("auth/me/password", body)
+    }
+
+
+    suspend fun ponerTitular(ticketId: String, nombre: String) {
+        api.patch("tickets/transfer/holder/$ticketId", JSONObject().put("name", nombre.replace(Regex("\\s+"), " ").trim()))
+    }
+
+    suspend fun transferirUno(ticketId: String, correo: String, mensaje: String?) {
+        val body = JSONObject().put("ticketId", ticketId).put("toEmail", correo.trim())
+        if (!mensaje.isNullOrBlank()) body.put("message", mensaje.trim())
+        api.post("tickets/transfer", body)
+    }
+
+    suspend fun repartir(envios: List<EnvioDeBoleto>): ResultadoDeReparto {
+        val arr = org.json.JSONArray()
+        envios.forEach { e ->
+            arr.put(JSONObject().put("ticketId", e.ticketId).put("toEmail", e.correo.trim()).also { o -> if (!e.mensaje.isNullOrBlank()) o.put("message", e.mensaje.trim()) })
+        }
+        return parseReparto(api.post("tickets/transfer/bulk", JSONObject().put("transfers", arr)))
     }
 
     suspend fun cerrarSesionEnTodosLados() {

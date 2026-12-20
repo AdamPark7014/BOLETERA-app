@@ -57,3 +57,29 @@ fun abrirWhatsApp(contexto: Context, digitos: String, mensaje: String) {
         abrirEnNavegador(contexto, url)
     }
 }
+
+/** Abre la app de calendario con el evento ya escrito (3 horas por omisión: el API no trae la hora de fin). */
+fun abrirEnCalendario(contexto: Context, titulo: String, lugar: String?, inicioMs: Long, duracionMs: Long = 3 * 60 * 60 * 1000L) {
+    val intent = Intent(Intent.ACTION_INSERT).apply {
+        data = android.provider.CalendarContract.Events.CONTENT_URI
+        putExtra(android.provider.CalendarContract.Events.TITLE, titulo)
+        if (!lugar.isNullOrBlank()) putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION, lugar)
+        putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, inicioMs)
+        putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, inicioMs + duracionMs)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        contexto.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(contexto, "No encontramos una app de calendario en este teléfono.", Toast.LENGTH_LONG).show()
+    }
+}
+
+/** Abre el mapa del teléfono en el lugar; sin app de mapas, el mapa en el navegador. */
+fun abrirEnMapa(contexto: Context, lugar: String) {
+    try {
+        contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(lugar)}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        abrirEnNavegador(contexto, "https://www.google.com/maps/search/?api=1&query=${Uri.encode(lugar)}")
+    }
+}

@@ -203,4 +203,27 @@ class CuentaTest {
         assertEquals("https://pago.example/abc", r.urlDePago)
         assertNull(parseReintentoDePago("{}").urlDePago)
     }
+
+    @Test fun `el reparto lee lo que salio y lo que no`() {
+        val raw = """{"sent":1,"failed":1,"results":[{"ticketId":"a","ok":true,"transferId":"x"},{"ticketId":"b","ok":false,"error":"Correo inválido"}]}"""
+        val r = parseReparto(raw)
+        assertEquals(1, r.enviados)
+        assertEquals(1, r.fallidos)
+        assertEquals("Correo inválido", r.resultados[1].error)
+        assertEquals("Mandamos 1 y 1 no salieron. Revisa los correos marcados.", r.resumen)
+        assertEquals("Mandamos 3 boletos. Cada quien recibió su correo con el código.", ResultadoDeReparto(3, 0, emptyList()).resumen)
+        assertEquals("Mandamos 1 boleto. Le llegó un correo con el código.", ResultadoDeReparto(1, 0, emptyList()).resumen)
+        assertEquals("No pudimos mandar ningún boleto.", ResultadoDeReparto(0, 2, emptyList()).resumen)
+        assertEquals(0, parseReparto("basura").enviados)
+    }
+
+    @Test fun `el titular pide nombre completo y los correos del reparto se revisan`() {
+        assertEquals(null, validarTitular("  Ana   López "))
+        assertEquals("Escribe el nombre completo de quien va a entrar.", validarTitular("A"))
+        assertEquals("Escribe el nombre completo de quien va a entrar.", validarTitular("   "))
+        val revisados = correosDeReparto(mapOf("a" to "ana@correo.com", "b" to "mal", "c" to "  "))
+        assertEquals(setOf("a", "b"), revisados.keys)
+        assertEquals(null, revisados["a"])
+        assertEquals("Revisa este correo.", revisados["b"])
+    }
 }
