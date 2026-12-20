@@ -93,9 +93,8 @@ export function ReconciliationSection({ data, now }: Props) {
         {data.source === 'worker'
           ? 'Chequeo de toda la plataforma, de cualquier fecha'
           : 'Chequeo de tu organización, de cualquier fecha'}{' '}
-        · {relativeTime(data.generatedAt, now)}. La pantalla Conciliación revisa{' '}
-        {data.source === 'worker' ? 'una sola organización, ' : ''}solo el periodo que elijas (30
-        días al abrir) y deja fuera las cortesías de $0.00, por eso sus cifras pueden ser menores.
+        · {relativeTime(data.generatedAt, now)}.
+        {/* La explicación larga de por qué difiere de Conciliación confundía más de lo que ayudaba (revisión r13). */}
       </p>
     </section>
   );

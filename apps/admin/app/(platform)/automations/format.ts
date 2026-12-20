@@ -62,6 +62,8 @@ export function sortJobs(jobs: JobView[]): JobView[] {
   return [...jobs].sort(
     (a, b) =>
       STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+      // Entre los que están al día, primero los que fallaron hoy.
+      Number(b.failures24h > 0) - Number(a.failures24h > 0) ||
       jobTitle(a.name).localeCompare(jobTitle(b.name), 'es')
   );
 }

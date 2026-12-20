@@ -65,7 +65,13 @@ export function JobsTable({ jobs, now, selected, detailVisible, onSelect, findin
         <tbody>
           {jobs.map((job) => {
             const found = job.status === 'ok' ? findings?.[job.name] : undefined;
-            const meta = found ?? STATUS_META[job.status];
+            // «Al día» en verde junto a «2 fallas» en rojo se contradecía (revisión r13): si falló hoy y la última
+            // corrida ya salió bien, dice «Se recuperó» en ámbar.
+            const meta =
+              found ??
+              (job.status === 'ok' && job.failures24h > 0
+                ? { label: 'Se recuperó', tone: 'warn' as const }
+                : STATUS_META[job.status]);
             const title = jobTitle(job.name);
             return (
               <tr

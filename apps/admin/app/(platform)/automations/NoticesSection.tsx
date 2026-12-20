@@ -147,12 +147,16 @@ export function NoticesSection({ token, notifications, onRetried }: Props) {
           </div>
         ) : (
           <TicketButton
-            variant="secondary"
+            variant={failedTotal > 0 ? 'primary' : 'secondary'}
             disabled={failedTotal === 0 || busy}
             aria-busy={busy}
             onClick={() => setPhase({ kind: 'confirm' })}
           >
-            {busy ? 'Reintentando…' : 'Reintentar fallidos'}
+            {busy
+              ? 'Reintentando…'
+              : failedTotal > 0
+                ? `Reintentar ${formatCount(failedTotal)} ${failedTotal === 1 ? 'fallido' : 'fallidos'}`
+                : 'Sin fallidos'}
           </TicketButton>
         )}
         <p
