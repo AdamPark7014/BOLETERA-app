@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -16,9 +17,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import mx.boletera.mobile.data.ApiException
 import mx.boletera.mobile.data.ResultadoDeReembolso
+import mx.boletera.mobile.data.SalidaDeReembolso
 import mx.boletera.mobile.data.AdminNegocioApi
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.MOTIVOS_DE_REEMBOLSO
@@ -27,7 +28,9 @@ import mx.boletera.mobile.data.OrdenDetalle
 import mx.boletera.mobile.data.avisoDeReembolsoPedido
 import mx.boletera.mobile.data.confirmaElMonto
 import mx.boletera.mobile.data.etiquetaDeMotivoDeReembolso
+import mx.boletera.mobile.data.huellaDeReembolso
 import mx.boletera.mobile.data.interpretarMontoDeReembolso
+import mx.boletera.mobile.data.llavesDeReembolso
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
@@ -36,9 +39,13 @@ import mx.boletera.mobile.ui.comun.Esp
 
 /**
  * Reembolsar una orden, total o una parte. Lo que se puede devolver sale de lo cobrado menos lo ya devuelto y lo que va en camino
- * (el API no lo revisa: aquí no se deja pasar de ahí). Antes de mandar nada hay una confirmación fuerte: hay que escribir el
- * importe. En producción el banco no devuelve el dinero por API: el reembolso queda «por cerrar» y se marca como completado en
+ * (el API también lo revisa; aquí se avisa antes). Antes de mandar nada hay una confirmación fuerte: hay que escribir el importe.
+ * En producción el banco no devuelve el dinero por API: el reembolso queda «por cerrar» y se marca como completado en
  * Reembolsos cuando el dinero ya salió del portal de pagos.
+ *
+ * Cada solicitud lleva una `Idempotency-Key` ([llavesDeReembolso]): si se pierde la señal se repite hasta tres veces con la
+ * misma llave y, si aun así no hay respuesta, la llave se queda guardada: volver a pedir lo mismo la reutiliza y el API devuelve
+ * el primer reembolso (`replayed`) en vez de devolver dos veces.
  */
 @Composable
 internal fun HojaDeReembolso(
@@ -65,6 +72,8 @@ internal fun HojaDeReembolso(
     var nota by remember(d.id) { mutableStateOf("") }
     var confirmando by remember(d.id) { mutableStateOf(false) }
     var escrito by remember(d.id) { mutableStateOf("") }
+    // Qué intento va cuando se pierde la señal (1 = el primero): el botón lo dice para que no parezca colgado.
+    var intento by remember(d.id) { mutableIntStateOf(1) }
 
     val restante = d.porDevolver
     val monto = interpretarMontoDeReembolso(if (parcial) texto else "", restante)
@@ -74,9 +83,6 @@ internal fun HojaDeReembolso(
         is MontoDeReembolso.Parcial -> monto.monto
         is MontoDeReembolso.Invalido -> 0.0
     }
-    // La llave cambia con lo que se manda: reintentar lo MISMO no devuelve dos veces; cambiar el importe es otra solicitud.
-    val llave = remember(d.id, importe, motivo, nota) { java.util.UUID.randomUUID().toString() }
-
     HojaDeGestion(
         titulo = "Reembolsar",
         subtitulo = "Orden ${d.folio} · ${d.titulo}",
@@ -85,7 +91,8 @@ internal fun HojaDeReembolso(
         fija = {
             if (restante > 0.004) {
                 BotonBT(
-                    if (valido) "Revisar reembolso de ${FormatoEquipo.pesos(importe, 2)}" else "Revisar reembolso",
+                    if (accion.trabajando && intento > 1) "Sin respuesta · intento $intento de 3"
+                    else if (valido) "Revisar reembolso de ${FormatoEquipo.pesos(importe, 2)}" else "Revisar reembolso",
                     { escrito = ""; confirmando = true },
                     habilitado = valido && !accion.trabajando,
                     cargando = accion.trabajando,
@@ -175,15 +182,31 @@ internal fun HojaDeReembolso(
                                         "La orden cambió mientras la revisabas: ahora se pueden devolver ${FormatoEquipo.pesos(restanteFresco, 2)}. Revisa y vuelve a intentarlo.",
                                     )
                                 }
-                                try {
-                                    resultado = negocio.reembolsar(d.id, fresco, motivo, nota, fresca.cobrado, llave)
-                                } catch (e: ApiException) {
-                                    // Un rechazo claro (400 a 499) no registró nada; un 5xx o un 0 puede haberlo hecho antes de fallar.
-                                    if (e.code !in 400..499) dudoso = true
-                                    throw e
-                                } catch (e: IOException) {
-                                    dudoso = true
-                                    throw e
+                                // La llave sale del importe: pedir LO MISMO la reutiliza, aunque la hoja se haya cerrado a media petición,
+                                // y el API devuelve el primero si ya existe. Otro importe es otra solicitud. Un envío por orden a la vez.
+                                intento = 1
+                                when (
+                                    val salida = llavesDeReembolso.pedir(d.id, huellaDeReembolso(fresco)) { llave ->
+                                        negocio.reembolsar(d.id, fresco, motivo, nota, fresca.cobrado, llave, alReintentar = { intento = it })
+                                    }
+                                ) {
+                                    is SalidaDeReembolso.Registrado -> resultado = salida.resultado
+                                    SalidaDeReembolso.YaEnCamino -> throw ApiException(
+                                        409,
+                                        "Ya hay un reembolso de esta orden en camino. Espera a que termine y revisa la orden.",
+                                    )
+                                    // Un rechazo claro (400 a 499) no registró nada. El API rechaza lo que ya no cabe (400) y lo que cambió
+                                    // (404, 409): que la orden se vuelva a leer.
+                                    is SalidaDeReembolso.Rechazado -> {
+                                        val e = salida.error
+                                        if (e is ApiException && e.code in listOf(400, 404, 409)) alActualizar()
+                                        throw e
+                                    }
+                                    // Sin señal, tiempo agotado o 5xx tras los reintentos: pudo registrarse; la llave se quedó guardada.
+                                    is SalidaDeReembolso.SinCerteza -> {
+                                        dudoso = true
+                                        throw salida.error
+                                    }
                                 }
                             }
                         } finally {
@@ -195,8 +218,9 @@ internal fun HojaDeReembolso(
                             onCerrar()
                         } else if (dudoso) {
                             alTerminar(
-                                "No supimos si el reembolso quedó registrado. Antes de pedirlo otra vez, mira «Reembolsos» en Órdenes " +
-                                    "o los reembolsos de esta orden: puede que ya exista.",
+                                "No supimos si el reembolso quedó registrado (se intentó tres veces). Mira los reembolsos de esta orden: " +
+                                    "si ya aparece, no hace falta pedirlo. Si no, puedes pedirlo otra vez con el mismo importe: " +
+                                    "no se devolverá dos veces.",
                                 false,
                             )
                             onCerrar()

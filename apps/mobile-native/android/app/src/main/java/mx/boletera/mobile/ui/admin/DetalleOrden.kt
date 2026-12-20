@@ -306,15 +306,15 @@ internal fun DetalleOrden(
                                 if (letraGrande) {
                                     // Con letra grande el estado baja debajo del código: ya no se pegan entre sí.
                                     Column(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = Esp.Mini)) {
-                                        Texto(b.codigo, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
-                                        Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
+                                        Texto(b.codigo ?: b.lugar, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
+                                        if (b.codigo != null) Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
                                         Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
                                     }
                                 } else {
                                     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f).padding(end = Esp.S)) {
-                                            Texto(b.codigo, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
-                                            Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
+                                            Texto(b.codigo ?: b.lugar, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
+                                            if (b.codigo != null) Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
                                         }
                                         Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
                                     }

@@ -1,10 +1,16 @@
 package mx.boletera.mobile.data
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import java.io.IOException
+import java.net.SocketTimeoutException
 
 /**
  * M-ADMIN-2 · reembolsos, liquidaciones y conciliación. Las formas salen de `PaymentService.listRefunds`, `createRefund`,
@@ -137,6 +143,244 @@ class AdminDineroTest {
         assertEquals("Sin reembolso por API", pendiente.errorDePasarela)
         assertTrue(avisoDeReembolsoPedido(pendiente).contains("marcarlo como completado"))
         assertTrue(avisoDeReembolsoPedido(pendiente).contains("$250.50"))
+    }
+
+    @Test
+    fun `un reembolso repetido con la misma llave cuenta como exito y no dice que se devolvio otra vez`() {
+        // Lo que contesta el API cuando la misma Idempotency-Key ya había registrado el reembolso (createRefund → replay).
+        val cerrado = parseResultadoDeReembolso(
+            """{"refund":{"id":"r1","status":"COMPLETED","amount":"250"},"banorte":null,"replayed":true,"nextStep":null}""",
+        )
+        assertTrue(cerrado.repetido)
+        assertTrue(cerrado.cerrado)
+        assertNull("sin pasarela no hay error de pasarela", cerrado.errorDePasarela)
+        val avisoCerrado = avisoDeReembolsoPedido(cerrado)
+        assertTrue(avisoCerrado, avisoCerrado.startsWith("Reembolso de $250.00 registrado y cerrado."))
+        assertTrue(avisoCerrado, avisoCerrado.contains("no se devolvió dos veces"))
+
+        val pendiente = parseResultadoDeReembolso(
+            """{"refund":{"id":"r2","status":"PENDING","amount":"250.5"},"banorte":null,"replayed":true,"nextStep":"Process refund in Banorte portal"}""",
+        )
+        assertTrue(pendiente.repetido)
+        assertFalse(pendiente.cerrado)
+        val aviso = avisoDeReembolsoPedido(pendiente)
+        assertTrue(aviso, aviso.contains("$250.50"))
+        assertTrue(aviso, aviso.contains("no se devolvió dos veces"))
+        assertTrue(aviso, aviso.contains("portal de pagos"))
+        assertFalse("no culpa a quien lo pidió una sola vez", aviso.contains("ya estaba registrado"))
+
+        // Sin `replayed` es un reembolso nuevo y el aviso no habla de peticiones anteriores.
+        val nuevo = parseResultadoDeReembolso("""{"refund":{"id":"r3","status":"COMPLETED","amount":"1"},"banorte":{"success":true}}""")
+        assertFalse(nuevo.repetido)
+        assertFalse(avisoDeReembolsoPedido(nuevo).contains("anterior"))
+    }
+
+    @Test
+    fun `un 2xx sin cuerpo legible no inventa importes`() {
+        val desconocido = ResultadoDeReembolso(id = null, estado = "", importe = 250.0, errorDePasarela = null)
+        assertEquals("Reembolso de $250.00 enviado. Mira su estado en Órdenes › Reembolsos.", avisoDeReembolsoPedido(desconocido))
+        // Un cuerpo sin `refund` se lee como importe 0 y sin estado: la capa de red lo completa con lo pedido.
+        val vacio = parseResultadoDeReembolso("{}")
+        assertEquals("", vacio.estado)
+        assertEquals(0.0, vacio.importe, 0.0)
+    }
+
+    // ── La llave del reembolso ──
+
+    @Test
+    fun `la misma solicitud reutiliza la llave y otra solicitud estrena una`() {
+        var n = 0
+        val llaves = LlavesDeReembolso(nueva = { "k${++n}" })
+        val h = huellaDeReembolso(MontoDeReembolso.Parcial(250.0))
+        val primera = llaves.para("o1", h, ahoraMs = 1_000)
+        assertEquals("pedir lo mismo otra vez (hoja cerrada y vuelta a abrir) manda la misma llave", primera, llaves.para("o1", h, ahoraMs = 5_000))
+        assertEquals(1, n)
+        // Otro importe es otra solicitud.
+        assertNotEquals(primera, llaves.para("o1", huellaDeReembolso(MontoDeReembolso.Parcial(300.0)), ahoraMs = 6_000))
+        // Otra orden no comparte llave.
+        assertNotEquals(primera, llaves.para("o2", h, ahoraMs = 7_000))
+    }
+
+    @Test
+    fun `la huella es el importe en centavos y no depende de lo que falta por devolver`() {
+        assertEquals("25050", huellaDeReembolso(MontoDeReembolso.Parcial(250.5)))
+        assertEquals(huellaDeReembolso(MontoDeReembolso.Total(0.1 + 0.2)), huellaDeReembolso(MontoDeReembolso.Total(0.3)))
+        // Un parcial y un «todo» del mismo importe son la misma solicitud.
+        assertEquals(huellaDeReembolso(MontoDeReembolso.Parcial(250.0)), huellaDeReembolso(MontoDeReembolso.Total(250.0)))
+    }
+
+    @Test
+    fun `un parcial repetido tras perder la respuesta sale con la misma llave aunque el primero si haya quedado`() = runBlocking {
+        var n = 0
+        val llaves = LlavesDeReembolso(nueva = { "k${++n}" })
+        val usadas = mutableListOf<String>()
+        val h = huellaDeReembolso(MontoDeReembolso.Parcial(250.0))
+        // Primer envío: los tres intentos se agotan sin respuesta (el servidor pudo haber reservado el reembolso).
+        val primera = llaves.pedir("o1", h) { llave -> usadas += llave; throw SocketTimeoutException("sin respuesta") }
+        assertTrue(primera is SalidaDeReembolso.SinCerteza)
+        // La orden vuelve a leerse: si el primero quedó, «se puede devolver» bajó $250, pero la huella no mira eso.
+        val segunda = llaves.pedir("o1", huellaDeReembolso(MontoDeReembolso.Parcial(250.0))) { llave ->
+            usadas += llave
+            parseResultadoDeReembolso("""{"refund":{"id":"r1","status":"PENDING","amount":"250"},"banorte":null,"replayed":true}""")
+        }
+        assertTrue(segunda is SalidaDeReembolso.Registrado)
+        assertTrue((segunda as SalidaDeReembolso.Registrado).resultado.repetido)
+        assertEquals("las dos peticiones llevan la misma Idempotency-Key", 1, usadas.distinct().size)
+        assertEquals(1, n)
+    }
+
+    @Test
+    fun `una respuesta clara olvida la llave y el siguiente reembolso estrena una`() = runBlocking {
+        var n = 0
+        val llaves = LlavesDeReembolso(nueva = { "k${++n}" })
+        val h = huellaDeReembolso(MontoDeReembolso.Parcial(100.0))
+        val ok = parseResultadoDeReembolso("""{"refund":{"id":"r1","status":"COMPLETED","amount":"100"},"banorte":{"success":true}}""")
+        val llavesVistas = mutableListOf<String>()
+
+        assertTrue(llaves.pedir("o1", h) { llavesVistas += it; ok } is SalidaDeReembolso.Registrado)
+        // Otro reembolso de lo mismo después de uno que sí salió: llave nueva (si no, el API devolvería el viejo).
+        assertTrue(llaves.pedir("o1", h) { llavesVistas += it; ok } is SalidaDeReembolso.Registrado)
+        assertEquals(listOf("k1", "k2"), llavesVistas)
+
+        // Un rechazo claro también la olvida.
+        val rechazo = llaves.pedir("o1", h) { llavesVistas += it; throw ApiException(400, "El reembolso excede lo pendiente de devolver") }
+        assertTrue(rechazo is SalidaDeReembolso.Rechazado)
+        assertTrue(llaves.pedir("o1", h) { llavesVistas += it; ok } is SalidaDeReembolso.Registrado)
+        assertEquals(listOf("k1", "k2", "k3", "k4"), llavesVistas)
+    }
+
+    @Test
+    fun `un fallo sin certeza conserva la llave y un envio en vuelo bloquea otro de la misma orden`() = runBlocking {
+        var n = 0
+        val llaves = LlavesDeReembolso(nueva = { "k${++n}" })
+        val h = huellaDeReembolso(MontoDeReembolso.Parcial(50.0))
+        val ok = parseResultadoDeReembolso("""{"refund":{"id":"r1","status":"COMPLETED","amount":"50"},"banorte":{"success":true}}""")
+
+        // 503 tras los reintentos: sin certeza; la misma llave en la siguiente petición.
+        assertTrue(llaves.pedir("o1", h) { throw ApiException(503, "saturado") } is SalidaDeReembolso.SinCerteza)
+        assertFalse("ya no hay nada en vuelo", llaves.enCamino("o1"))
+        val vistas = mutableListOf<String>()
+        assertTrue(llaves.pedir("o1", h) { vistas += it; ok } is SalidaDeReembolso.Registrado)
+        assertEquals(listOf("k1"), vistas)
+
+        // Mientras un envío sigue vivo (hoja cerrada y orden reabierta), otro de la MISMA orden no sale; el de otra orden sí.
+        var otro: SalidaDeReembolso? = null
+        var deOtraOrden: SalidaDeReembolso? = null
+        val primero = llaves.pedir("o1", h) {
+            assertTrue(llaves.enCamino("o1"))
+            otro = llaves.pedir("o1", h) { error("no debe enviarse") }
+            deOtraOrden = llaves.pedir("o2", h) { ok }
+            ok
+        }
+        assertTrue(primero is SalidaDeReembolso.Registrado)
+        assertEquals(SalidaDeReembolso.YaEnCamino, otro)
+        assertTrue(deOtraOrden is SalidaDeReembolso.Registrado)
+        assertFalse(llaves.enCamino("o1"))
+    }
+
+    @Test
+    fun `una cancelacion sube tal cual, suelta la orden y no toca la llave`() = runBlocking {
+        var n = 0
+        val llaves = LlavesDeReembolso(nueva = { "k${++n}" })
+        val h = huellaDeReembolso(MontoDeReembolso.Parcial(70.0))
+        try {
+            llaves.pedir("o1", h) { throw CancellationException("se cerró") }
+            fail("debía subir la cancelación")
+        } catch (e: CancellationException) {
+            assertFalse(llaves.enCamino("o1"))
+        }
+        assertEquals("k1", llaves.para("o1", h))
+        assertEquals(1, n)
+    }
+
+    @Test
+    fun `una respuesta clara o el paso del tiempo olvidan la llave`() {
+        var n = 0
+        val llaves = LlavesDeReembolso(nueva = { "k${++n}" }, vigenciaMs = 60_000)
+        val h = huellaDeReembolso(MontoDeReembolso.Parcial(10.0))
+        val a = llaves.para("o1", h, ahoraMs = 0)
+        llaves.olvidar("o1")
+        val b = llaves.para("o1", h, ahoraMs = 1)
+        assertNotEquals("tras olvidar, una solicitud igual (otro reembolso del mismo importe) estrena llave", a, b)
+        assertEquals(b, llaves.para("o1", h, ahoraMs = 59_999))
+        assertNotEquals("pasada la vigencia ya no se reutiliza", b, llaves.para("o1", h, ahoraMs = 70_000))
+    }
+
+    @Test
+    fun `solo un fallo sin certeza se repite con la misma llave`() {
+        assertTrue(fallaSinCertezaDeReembolso(IOException("sin señal")))
+        assertTrue(fallaSinCertezaDeReembolso(SocketTimeoutException("timeout")))
+        assertTrue(fallaSinCertezaDeReembolso(ApiException(503, "saturado")))
+        assertTrue(fallaSinCertezaDeReembolso(ApiException(500, "error")))
+        assertTrue(fallaSinCertezaDeReembolso(ApiException(408, "tiempo")))
+        assertTrue(fallaSinCertezaDeReembolso(ApiException(0, "sin respuesta")))
+        // Un rechazo claro no registró nada.
+        listOf(400, 403, 404, 409, 422, 429).forEach { assertFalse(it.toString(), fallaSinCertezaDeReembolso(ApiException(it, "x"))) }
+        assertFalse(fallaSinCertezaDeReembolso(CancellationException("cerrada")))
+        assertFalse(fallaSinCertezaDeReembolso(IllegalStateException("bug")))
+    }
+
+    @Test
+    fun `tres intentos con la misma llave y solo el ultimo fallo sube`() = runBlocking {
+        val esperas = mutableListOf<Int>()
+        var llamadas = 0
+        val r = conLaMismaLlave(espera = { esperas += it }) { n ->
+            llamadas++
+            if (n < 3) throw IOException("se cayó la señal") else "listo"
+        }
+        assertEquals("listo", r)
+        assertEquals(3, llamadas)
+        assertEquals("espera tras el 1.º y el 2.º intento", listOf(1, 2), esperas)
+
+        llamadas = 0
+        try {
+            conLaMismaLlave<String>(espera = { }) { llamadas++; throw ApiException(503, "saturado") }
+            fail("debía subir el último fallo")
+        } catch (e: ApiException) {
+            assertEquals(503, e.code)
+        }
+        assertEquals(3, llamadas)
+    }
+
+    @Test
+    fun `un rechazo claro no se repite y la cancelacion tampoco`() = runBlocking {
+        var llamadas = 0
+        try {
+            conLaMismaLlave<String>(espera = { }) { llamadas++; throw ApiException(400, "El reembolso excede lo pendiente de devolver") }
+            fail("debía subir el rechazo")
+        } catch (e: ApiException) {
+            assertEquals(400, e.code)
+        }
+        assertEquals(1, llamadas)
+
+        llamadas = 0
+        try {
+            conLaMismaLlave<String>(espera = { }) { llamadas++; throw CancellationException("se cerró") }
+            fail("debía subir la cancelación")
+        } catch (e: CancellationException) {
+            assertEquals(1, llamadas)
+        }
+    }
+
+    // ── La orden de Finanzas: sin el código de cada boleto ──
+
+    @Test
+    fun `una orden sin codigos de boleto no escribe la palabra null`() {
+        val raw = """
+            {"id":"o1","publicId":"ORD-9","status":"COMPLETED","totalAmount":"500.00",
+             "event":{"id":"e1","title":"Final"},
+             "items":[{"quantity":2,"tickets":[
+                {"code":null,"status":"SOLD","section":"Platino","row":"A","seatNumber":"3"},
+                {"code":null,"status":"SOLD","section":null,"row":null,"seatNumber":null}]}],
+             "payment":{"status":"COMPLETED","amount":"500.00","metadata":null},"refunds":[]}
+        """.trimIndent()
+        val d = parseOrdenDetalle(raw)
+        assertEquals(2, d.boletos.size)
+        assertNull(d.boletos[0].codigo)
+        assertNull(d.boletos[1].codigo)
+        assertEquals("Sección Platino · Fila A · Asiento 3", d.boletos[0].lugar)
+        assertEquals("GA", d.boletos[1].lugar)
+        assertEquals(500.0, d.cobrado!!, 0.001)
     }
 
     // ── La cola ──

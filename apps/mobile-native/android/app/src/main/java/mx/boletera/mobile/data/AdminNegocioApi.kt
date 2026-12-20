@@ -1,8 +1,8 @@
 package mx.boletera.mobile.data
 
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.net.URLEncoder
-import java.util.UUID
 
 /**
  * Las llamadas de M-ADMIN-2: reportes, reembolsos, liquidaciones, conciliación, calendario y organizaciones.
@@ -74,20 +74,38 @@ class AdminNegocioApi(private val api: ApiClient) {
     }
 
     /**
-     * Pide el reembolso de una orden (total o parcial). Sin reintento automático y con llave de idempotencia: un 503 a medias no
-     * debe devolver el dinero dos veces. `llave` es la misma mientras la hoja siga abierta.
+     * Pide el reembolso de una orden (total o parcial) con `Idempotency-Key`: el API (desde el 20-12) devuelve el primer reembolso
+     * si la misma llave llega otra vez (`replayed: true`), así que una caída de señal se puede repetir con la misma llave sin
+     * devolver dos veces. Hasta tres intentos con esa llave; solo el último fallo sube («no supimos»). `llave` sale de
+     * [llavesDeReembolso]: es la misma mientras la solicitud no tenga respuesta clara. `alReintentar(n)` avisa que viene el
+     * intento n. Un 2xx cuyo cuerpo no se puede leer cuenta como registrado (el servidor ya contestó que sí): estado desconocido.
      */
-    suspend fun reembolsar(ordenId: String, monto: MontoDeReembolso, motivo: String, nota: String, cobrado: Double?, llave: String = UUID.randomUUID().toString()): ResultadoDeReembolso {
+    suspend fun reembolsar(
+        ordenId: String,
+        monto: MontoDeReembolso,
+        motivo: String,
+        nota: String,
+        cobrado: Double?,
+        llave: String,
+        alReintentar: (Int) -> Unit = {},
+    ): ResultadoDeReembolso {
         require(monto !is MontoDeReembolso.Invalido) { "El importe no es válido." }
-        val raw = api.post(
-            "admin/orders/${enc(ordenId)}/refund",
-            cuerpoDeReembolso(monto, motivo, nota, cobrado),
-            idempotencyKey = llave,
-            reintentar503 = false,
-            // El API no reconoce la llave en esta ruta: un reenvío silencioso de OkHttp podría devolver el dinero dos veces.
-            sinReintentoDeRed = true,
-        )
-        return parseResultadoDeReembolso(raw)
+        require(llave.isNotBlank()) { "Falta la llave del reembolso." }
+        val cuerpo = cuerpoDeReembolso(monto, motivo, nota, cobrado)
+        val raw = conLaMismaLlave(espera = { n -> alReintentar(n + 1); delay(1500L * n) }) {
+            api.post("admin/orders/${enc(ordenId)}/refund", cuerpo, idempotencyKey = llave, reintentar503 = false)
+        }
+        val pedido = when (monto) {
+            is MontoDeReembolso.Total -> monto.monto
+            is MontoDeReembolso.Parcial -> monto.monto
+            is MontoDeReembolso.Invalido -> 0.0
+        }
+        val leido = runCatching { parseResultadoDeReembolso(raw) }.getOrNull()
+        return when {
+            leido == null -> ResultadoDeReembolso(id = null, estado = "", importe = pedido, errorDePasarela = null)
+            leido.importe <= 0.0 -> leido.copy(importe = pedido)
+            else -> leido
+        }
     }
 
     /** Cierra un reembolso pendiente: el dinero ya salió del portal de pagos. Libera el inventario de la orden. */

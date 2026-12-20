@@ -33,8 +33,11 @@ class AdminReportesTest {
         assertFalse(puedeVerReembolsos("VENUE_MANAGER"))
 
         assertTrue(puedeVerOrdenes("VENUE_MANAGER"))
-        assertFalse(puedeVerOrdenes("FINANCE"))
+        // Desde el 20-12 el API abre la lista y el detalle de órdenes a Finanzas (para reembolsar); el directorio de compradores no.
+        assertTrue(puedeVerOrdenes("FINANCE"))
         assertFalse(puedeVerCompradores("FINANCE"))
+        assertTrue(puedeVerCompradores("VENUE_MANAGER"))
+        listOf("MARKETING", "AUDITOR", "SUPPORT", "PROMOTER", null).forEach { assertFalse(it.toString(), puedeVerOrdenes(it)) }
 
         assertTrue(puedeVerCalendario("ADMIN"))
         assertFalse(puedeVerCalendario("VENUE_MANAGER"))
@@ -50,7 +53,7 @@ class AdminReportesTest {
         assertEquals(todas, pestanasDeAdmin("ADMIN"))
         assertEquals(todas, pestanasDeAdmin("SUPER_ADMIN"))
         assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.ORDENES, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("VENUE_MANAGER"))
-        // Finanzas: sin lista de órdenes, pero sí la cola de reembolsos dentro de la pestaña Órdenes.
+        // Finanzas: la lista de órdenes y la cola de reembolsos dentro de la pestaña Órdenes.
         assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.ORDENES, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("FINANCE"))
         assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("MARKETING"))
         assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("AUDITOR"))
@@ -67,7 +70,7 @@ class AdminReportesTest {
             seccionesDeOrdenes("ADMIN"),
         )
         assertEquals(listOf(SeccionDeOrdenes.ORDENES, SeccionDeOrdenes.COMPRADORES), seccionesDeOrdenes("VENUE_MANAGER"))
-        assertEquals(listOf(SeccionDeOrdenes.REEMBOLSOS), seccionesDeOrdenes("FINANCE"))
+        assertEquals(listOf(SeccionDeOrdenes.ORDENES, SeccionDeOrdenes.REEMBOLSOS), seccionesDeOrdenes("FINANCE"))
         assertTrue(seccionesDeOrdenes("MARKETING").isEmpty())
         assertEquals(listOf(SeccionDeOrdenes.ORDENES), seccionesDeOrdenes(null))
     }

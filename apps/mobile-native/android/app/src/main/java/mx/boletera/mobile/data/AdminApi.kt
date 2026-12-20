@@ -93,7 +93,8 @@ data class RitmoEvento(
         get() = FormatoEquipo.porcentaje(((ritmoEsperado - ritmoReal) * 100.0).coerceAtLeast(0.0))
 }
 
-data class TicketOrden(val codigo: String, val estado: String, val lugar: String)
+/** `codigo` es null cuando el API no lo manda (Finanzas ve la orden sin el código de cada boleto). */
+data class TicketOrden(val codigo: String?, val estado: String, val lugar: String)
 
 /** Estado de la orden en palabras de la operación. */
 fun etiquetaEstadoOrden(estado: String): String = when (estado) {
@@ -399,13 +400,15 @@ class AdminApi(
 
     /**
      * Registra el reembolso completo de la orden. El dinero se devuelve después, en el portal de pagos:
-     * aquí solo se deja la solicitud (igual que el panel web).
+     * aquí solo se deja la solicitud (igual que el panel web). `llave` va como `Idempotency-Key`: repetir el envío con la misma
+     * no devuelve dos veces (el API contesta `replayed: true`). La hoja de reembolsos usa [AdminNegocioApi.reembolsar].
      */
-    suspend fun solicitarReembolso(id: String) {
+    suspend fun solicitarReembolso(id: String, llave: String) {
+        require(llave.isNotBlank()) { "Falta la llave del reembolso." }
         val body = JSONObject()
             .put("reason", "CUSTOMER_REQUEST")
             .put("notes", "Solicitado desde la app del equipo")
-        api.post("admin/orders/${enc(id)}/refund", body)
+        api.post("admin/orders/${enc(id)}/refund", body, idempotencyKey = llave)
     }
 }
 
@@ -629,7 +632,7 @@ internal fun parseOrdenDetalle(raw: String): OrdenDetalle {
                 t.optStringOrNull("seatNumber")?.let { "Asiento $it" },
             ).joinToString(" · ")
             boletos += TicketOrden(
-                codigo = t.optString("code"),
+                codigo = t.optStringOrNull("code"),
                 estado = t.optString("status"),
                 lugar = lugar.ifBlank { "GA" },
             )

@@ -1,14 +1,20 @@
 package mx.boletera.mobile.data
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.util.Locale
+import java.util.UUID
 
 // ───────────────────────── M-ADMIN-2 · Reembolsos ─────────────────────────
 //
 // La cola sale de `GET payments/refunds` (la misma que usa el panel web) y se cierra con
 // `POST payments/refunds/:id/complete`. Pedir un reembolso es `POST admin/orders/:id/refund`.
-// El API NO revisa que el importe quepa en lo que falta por devolver: la app lo valida antes de mandar nada.
+// Desde el 20-12 el API reserva el importe bajo el candado de la orden, no deja pasar de lo que falta (400) y reconoce
+// la cabecera `Idempotency-Key`: repetir el mismo envío devuelve el primer reembolso (`replayed: true`). La app igual valida
+// antes de mandar para avisar en el momento y con el número a la vista.
 
 /** Los motivos del panel web (`REFUND_REASON_OPTIONS`), en el mismo orden. */
 val MOTIVOS_DE_REEMBOLSO: List<Pair<String, String>> = listOf(
@@ -212,12 +218,16 @@ fun cuerpoDeReembolso(monto: MontoDeReembolso, motivo: String, nota: String, cob
     return o
 }
 
-/** Lo que contestó el API al pedir el reembolso: si ya quedó cerrado o falta el portal de pagos. */
+/**
+ * Lo que contestó el API al pedir el reembolso: si ya quedó cerrado o falta el portal de pagos. `repetido` es `replayed: true`:
+ * esa misma llave ya había registrado el reembolso (un envío anterior llegó pero la respuesta se perdió) y se devolvió el primero.
+ */
 data class ResultadoDeReembolso(
     val id: String?,
     val estado: String,
     val importe: Double,
     val errorDePasarela: String?,
+    val repetido: Boolean = false,
 ) {
     val cerrado: Boolean get() = estado == "COMPLETED"
 }
@@ -231,13 +241,161 @@ fun parseResultadoDeReembolso(raw: String): ResultadoDeReembolso {
         estado = r?.optString("status").orEmpty(),
         importe = r?.optString("amount")?.toDoubleOrNull() ?: 0.0,
         errorDePasarela = b?.takeIf { it.has("success") && !it.optBoolean("success", true) }?.optStringOrNull("error"),
+        repetido = o.optBoolean("replayed", false),
     )
 }
 
-/** Lo que se le dice a la persona después de pedir el reembolso. */
-fun avisoDeReembolsoPedido(r: ResultadoDeReembolso): String = when {
-    r.cerrado -> "Reembolso de ${FormatoEquipo.pesos(r.importe, 2)} registrado y cerrado."
-    else -> "Reembolso de ${FormatoEquipo.pesos(r.importe, 2)} registrado. Falta devolver el dinero en el portal de pagos y marcarlo como completado en Reembolsos."
+/**
+ * Lo que se le dice a la persona después de pedir el reembolso. Un envío repetido cuenta como éxito y se dice sin culpar a nadie:
+ * puede ser un reintento de la propia app (la respuesta de la primera vez se perdió) o una petición anterior; en los dos casos el
+ * dinero se devuelve una sola vez.
+ */
+fun avisoDeReembolsoPedido(r: ResultadoDeReembolso): String {
+    val importe = FormatoEquipo.pesos(r.importe, 2)
+    val yaLlego = if (r.repetido) " Una petición anterior ya había llegado: no se devolvió dos veces." else ""
+    return when {
+        r.estado.isBlank() -> "Reembolso de $importe enviado. Mira su estado en Órdenes › Reembolsos.$yaLlego"
+        r.cerrado -> "Reembolso de $importe registrado y cerrado.$yaLlego"
+        else -> "Reembolso de $importe registrado.$yaLlego Falta devolver el dinero en el portal de pagos y marcarlo como completado en Reembolsos."
+    }
+}
+
+// ───────────────────────── La llave de un reembolso ─────────────────────────
+
+/** Los centavos de lo que se va a devolver: la base de la huella (los dos importes comparan en enteros, sin decimales flotantes). */
+private fun centavosDeMonto(monto: MontoDeReembolso): Long = when (monto) {
+    is MontoDeReembolso.Total -> Math.round(monto.monto * 100.0)
+    is MontoDeReembolso.Parcial -> Math.round(monto.monto * 100.0)
+    is MontoDeReembolso.Invalido -> -1L
+}
+
+/**
+ * Qué reembolso es este: el importe, en centavos. NO incluye lo que faltaba por devolver: si el primer envío SÍ quedó registrado,
+ * lo que falta baja y, de entrar en la huella, la repetición saldría con llave nueva y devolvería dos veces. Con la misma llave el
+ * API contesta el primero (`replayed`) si existe y crea uno si no. Otro importe es otra solicitud.
+ */
+fun huellaDeReembolso(monto: MontoDeReembolso): String = centavosDeMonto(monto).toString()
+
+/** Cómo terminó pedir un reembolso: lo que decide qué se le dice a la persona y si la llave se queda para repetirlo. */
+sealed interface SalidaDeReembolso {
+    /** El API contestó 2xx (incluido `replayed`). */
+    data class Registrado(val resultado: ResultadoDeReembolso) : SalidaDeReembolso
+
+    /** Respuesta clara de rechazo (4xx): no se registró nada y la llave se olvidó. */
+    data class Rechazado(val error: Exception) : SalidaDeReembolso
+
+    /** Sin señal, tiempo agotado o 5xx tras los reintentos: pudo registrarse. La llave se conserva. */
+    data class SinCerteza(val error: Exception) : SalidaDeReembolso
+
+    /** Ya hay un envío de esta orden en vuelo en esta app (por ejemplo, tras cerrar y volver a abrir la orden). No se manda otro. */
+    data object YaEnCamino : SalidaDeReembolso
+}
+
+/**
+ * Una llave de idempotencia por solicitud de reembolso, guardada en memoria mientras no se sepa cómo terminó. Si se pierde la
+ * señal y la hoja se cierra, al volver a pedir lo mismo se manda la MISMA llave: el API devuelve el primero en vez de devolver dos
+ * veces. Se olvida cuando hay respuesta clara (éxito o rechazo) o pasa `vigenciaMs`. Además lleva la cuenta de las órdenes con un
+ * envío en vuelo: la hoja puede cerrarse y volver a abrirse mientras la petición sigue viva y no debe salir otra.
+ */
+class LlavesDeReembolso(
+    private val nueva: () -> String = { UUID.randomUUID().toString() },
+    private val vigenciaMs: Long = 30L * 60_000L,
+) {
+    private class Entrada(val huella: String, val llave: String, val desdeMs: Long)
+
+    private val porOrden = HashMap<String, Entrada>()
+    private val enVuelo = HashSet<String>()
+
+    @Synchronized
+    fun para(ordenId: String, huella: String, ahoraMs: Long = System.currentTimeMillis()): String {
+        val e = porOrden[ordenId]
+        if (e != null && e.huella == huella && ahoraMs - e.desdeMs < vigenciaMs) return e.llave
+        val llave = nueva()
+        porOrden[ordenId] = Entrada(huella, llave, ahoraMs)
+        return llave
+    }
+
+    @Synchronized
+    fun olvidar(ordenId: String) {
+        porOrden.remove(ordenId)
+    }
+
+    @Synchronized
+    private fun tomar(ordenId: String): Boolean = enVuelo.add(ordenId)
+
+    @Synchronized
+    private fun soltar(ordenId: String) {
+        enVuelo.remove(ordenId)
+    }
+
+    @Synchronized
+    fun enCamino(ordenId: String): Boolean = ordenId in enVuelo
+
+    /**
+     * Pide el reembolso con la llave de esta solicitud. Un envío por orden a la vez; con respuesta clara (éxito o rechazo) la llave
+     * se olvida; con un fallo sin certeza se conserva para repetirlo igual. Una cancelación sube tal cual y no toca la llave.
+     */
+    suspend fun pedir(
+        ordenId: String,
+        huella: String,
+        ahoraMs: Long = System.currentTimeMillis(),
+        enviar: suspend (llave: String) -> ResultadoDeReembolso,
+    ): SalidaDeReembolso {
+        if (!tomar(ordenId)) return SalidaDeReembolso.YaEnCamino
+        try {
+            val llave = para(ordenId, huella, ahoraMs)
+            return try {
+                val r = enviar(llave)
+                olvidar(ordenId)
+                SalidaDeReembolso.Registrado(r)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (fallaSinCertezaDeReembolso(e)) {
+                    SalidaDeReembolso.SinCerteza(e)
+                } else {
+                    olvidar(ordenId)
+                    SalidaDeReembolso.Rechazado(e)
+                }
+            }
+        } finally {
+            soltar(ordenId)
+        }
+    }
+}
+
+/** Las llaves de los reembolsos que esta app pidió y de los que aún puede faltar una respuesta. Una sola por proceso. */
+val llavesDeReembolso = LlavesDeReembolso()
+
+/**
+ * Un fallo que no dice si el servidor llegó a registrar el reembolso: sin conexión, tiempo agotado o un 5xx. Con la misma llave se
+ * puede repetir sin devolver dos veces. Un rechazo claro (400 a 499) no registró nada.
+ */
+fun fallaSinCertezaDeReembolso(e: Throwable): Boolean = when (e) {
+    is CancellationException -> false
+    is ApiException -> e.code == 0 || e.code == 408 || e.code in 500..599
+    is IOException -> true
+    else -> false
+}
+
+/**
+ * Repite `bloque` (siempre con la misma llave) hasta `intentos` veces mientras falle sin certeza; el último fallo sube tal cual y
+ * es el único que se explica con «no supimos». Entre intentos espera `espera(n)` (1.5 s, 3 s…).
+ */
+suspend fun <T> conLaMismaLlave(
+    intentos: Int = 3,
+    espera: suspend (Int) -> Unit = { n -> delay(1500L * n) },
+    bloque: suspend (Int) -> T,
+): T {
+    var n = 1
+    while (true) {
+        try {
+            return bloque(n)
+        } catch (e: Exception) {
+            if (n >= intentos || !fallaSinCertezaDeReembolso(e)) throw e
+        }
+        espera(n)
+        n++
+    }
 }
 
 // ───────────────────────── M-ADMIN-2 · Liquidaciones (solo lectura) ─────────────────────────

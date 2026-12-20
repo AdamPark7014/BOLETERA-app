@@ -26,11 +26,14 @@ fun puedeVerConciliacion(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADM
 /** `payments/refunds`: la cola de reembolsos. */
 fun puedeVerReembolsos(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN", "FINANCE")
 
-/** `admin/orders`: la lista de órdenes y, con ella, el directorio de compradores. */
-fun puedeVerOrdenes(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN", "VENUE_MANAGER")
+/**
+ * `admin/orders` y `admin/orders/:id`: la lista de órdenes y su detalle. Finanzas entra desde el 20-12 para reembolsar; su
+ * detalle llega sin el código de cada boleto ni la respuesta cruda de la pasarela.
+ */
+fun puedeVerOrdenes(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE")
 
-/** Compradores se arma con las órdenes: mismos roles. */
-fun puedeVerCompradores(rol: String?): Boolean = puedeVerOrdenes(rol)
+/** El directorio de compradores se arma con las órdenes (nombres, correos y teléfonos): Finanzas ve las órdenes, no el directorio. */
+fun puedeVerCompradores(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN", "VENUE_MANAGER")
 
 /** `events/manage/calendar`: el calendario de la organización. */
 fun puedeVerCalendario(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN")
