@@ -574,6 +574,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             mapaUi = if (mapaUi.eventId == ev.id) mapaUi else MapaUi(),
                             onNecesitaAsientos = { vm.cargarAsientos() },
                             onReintentarAsientos = { vm.cargarAsientos(forzar = true) },
+                            onEstados3D = { vm.estados3D(ev.id) },
                             onEspera = { offer ->
                                 vm.unirseEspera(ev.id, offer.id) {
                                     val c = vm.cuenta.value
@@ -2089,9 +2090,12 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             return
         }
         _mapa.value = MapaUi(eventId = eventId, fase = FaseMapa.CARGANDO)
-        val leido = withContext(Dispatchers.Default) { runCatching { parseMapaRecinto(snapshot) }.getOrNull() }
+        // Además del mapa leído se guarda el texto tal cual: el visor 3D lo lee sin que la app lo arme otra vez.
+        val (leido, texto) = withContext(Dispatchers.Default) {
+            runCatching { parseMapaRecinto(snapshot) }.getOrNull() to runCatching { snapshot.toString() }.getOrNull()
+        }
         if (_mapa.value.eventId != eventId) return
-        _mapa.value = if (leido == null) MapaUi(eventId, FaseMapa.SIN_MAPA) else MapaUi(eventId, FaseMapa.LISTO, leido)
+        _mapa.value = if (leido == null) MapaUi(eventId, FaseMapa.SIN_MAPA) else MapaUi(eventId, FaseMapa.LISTO, leido, snapshotJson = texto)
     }
 
     /**
@@ -2127,6 +2131,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             }
         }
     }
+
+    /** El estado de cada asiento para el visor 3D (texto crudo; null si no se pudo leer: el 3D sirve sin él). */
+    suspend fun estados3D(eventId: String): String? = buyer.estadosParaVisor3D(eventId)
 
     fun sondearFila() {
         val ev = _detalle.value.event ?: return

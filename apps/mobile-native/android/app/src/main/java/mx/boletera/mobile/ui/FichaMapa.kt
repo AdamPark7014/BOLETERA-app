@@ -65,7 +65,6 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.mapa.AsientoElegido
 import mx.boletera.mobile.ui.mapa.EnfoqueMapa
-import mx.boletera.mobile.ui.mapa.MapaSeccion
 import mx.boletera.mobile.ui.mapa.MapaUi
 import mx.boletera.mobile.ui.mapa.MapaZonas
 import mx.boletera.mobile.ui.mapa.ZonaMapa
@@ -105,6 +104,11 @@ internal fun PantallaMapa(
     onAsientos: (List<AsientoElegido>, ZonaMapa) -> Unit,
     onNecesitaAsientos: () -> Unit,
     onReintentarAsientos: () -> Unit,
+    /** Plano 2D o recinto 3D; solo cambia algo si el evento trae mapa (ver `hayVista3D`). */
+    en3D: Boolean,
+    onEn3D: (Boolean) -> Unit,
+    /** El estado vivo de cada asiento para la escena 3D (texto crudo; null si no se pudo leer). */
+    onEstados3D: suspend () -> String?,
     onCantidad: (Int) -> Unit,
     onQuitarAsientos: () -> Unit,
     onCerrarZona: () -> Unit,
@@ -135,12 +139,16 @@ internal fun PantallaMapa(
     // arriba y la hoja de abajo, el mapa se quedaba en una tira de ~200 dp inservible (SISTEMA-V2 §5.3, horizontal).
     val pantalla = LocalConfiguration.current
     val acostado = pantalla.screenWidthDp > pantalla.screenHeightDp && pantalla.screenHeightDp < 480
+    val con3D = hayVista3D(mapaUi, zonas)
     if (acostado) {
         Row(Modifier.fillMaxSize().background(bt.canvas)) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                MapaSeccion(
+            // El mapa empieza bajo la barra de estado: la hora y los íconos quedan sobre el fondo de la pantalla (legibles en Noche
+            // y en Marfil) y no sobre el lienzo oscuro del mapa.
+            Box(Modifier.weight(1f).fillMaxHeight().statusBarsPadding()) {
+                MapaConVista3D(
                     ui = mapaUi,
                     zonas = zonas,
+                    evento = event,
                     ofertaElegidaId = elegida?.oferta?.id,
                     asientosElegidos = asientosElegidos,
                     enfoque = enfoque,
@@ -149,12 +157,34 @@ internal fun PantallaMapa(
                     onAsientos = onAsientos,
                     onNecesitaAsientos = onNecesitaAsientos,
                     onReintentarAsientos = onReintentarAsientos,
+                    en3D = en3D,
+                    onEn3D = onEn3D,
+                    onEstados3D = onEstados3D,
                     modifier = Modifier.fillMaxSize(),
                     aSangre = true,
+                    // Con 3D, el segmentado «Plano · 3D» ocupa la esquina de arriba a la izquierda y «Volver» pasa a la derecha;
+                    // los botones de zoom bajan debajo de «Volver» (botón + márgenes).
+                    controlesArriba = if (con3D) Esp.M else 0.dp,
+                    acostado = con3D,
+                    pausado = destino == AlturaHoja.Alta,
                 )
+                if (con3D) {
+                    // Volver, a la derecha, en cristal: el visor tiene sus controles a la izquierda y abajo.
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(Esp.S)
+                            .size(Alto.Toque)
+                            .clip(CircleShape)
+                            .background(bt.glass)
+                            .border(1.dp, bt.hairline, CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = "Volver al evento", onClick = onVolver),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = bt.text1, modifier = Modifier.size(22.dp)) }
+                } else {
                 // Volver y el nombre del evento flotan en cristal sobre el mapa: no le quitan alto.
                 Row(
-                    Modifier.align(Alignment.TopStart).statusBarsPadding().padding(Esp.S),
+                    Modifier.align(Alignment.TopStart).padding(Esp.S),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Esp.S),
                 ) {
@@ -182,6 +212,7 @@ internal fun PantallaMapa(
                             .semantics { heading() },
                     )
                 }
+                }
             }
             HojaMapa(
                 altura = destino,
@@ -191,7 +222,8 @@ internal fun PantallaMapa(
                 onCantidad = onCantidad,
                 onQuitarAsientos = onQuitarAsientos,
                 onCerrarZona = { altura = AlturaHoja.Reposo; onCerrarZona() },
-                onVerAsientos = onVerAsientos,
+                // «Elegir asientos» lleva al plano, acercado a los asientos de la zona (en 3D se eligen tocándolos).
+                onVerAsientos = { if (en3D) onEn3D(false); onVerAsientos() },
                 onComprar = onComprar,
                 cargando = cargando,
                 error = error,
@@ -241,9 +273,10 @@ internal fun PantallaMapa(
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            MapaSeccion(
+            MapaConVista3D(
                 ui = mapaUi,
                 zonas = zonas,
+                evento = event,
                 ofertaElegidaId = elegida?.oferta?.id,
                 asientosElegidos = asientosElegidos,
                 enfoque = enfoque,
@@ -252,8 +285,12 @@ internal fun PantallaMapa(
                 onAsientos = onAsientos,
                 onNecesitaAsientos = onNecesitaAsientos,
                 onReintentarAsientos = onReintentarAsientos,
+                en3D = en3D,
+                onEn3D = onEn3D,
+                onEstados3D = onEstados3D,
                 modifier = Modifier.fillMaxSize(),
                 aSangre = true,
+                pausado = destino == AlturaHoja.Alta,
             )
             if (destino == AlturaHoja.Alta) {
                 // La hoja alta cubre el mapa: un velo para que se note que está detrás y un toque lo baja.
@@ -272,7 +309,7 @@ internal fun PantallaMapa(
             onCantidad = onCantidad,
             onQuitarAsientos = onQuitarAsientos,
             onCerrarZona = { altura = AlturaHoja.Reposo; onCerrarZona() },
-            onVerAsientos = onVerAsientos,
+            onVerAsientos = { if (en3D) onEn3D(false); onVerAsientos() },
             onComprar = onComprar,
             cargando = cargando,
             error = error,

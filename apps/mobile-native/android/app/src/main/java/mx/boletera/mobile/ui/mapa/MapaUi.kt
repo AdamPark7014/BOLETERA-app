@@ -25,6 +25,11 @@ data class MapaUi(
     val mapa: MapaRecinto? = null,
     val faseAsientos: FaseAsientos = FaseAsientos.NINGUNA,
     val asientos: Map<String, EstadoAsiento> = emptyMap(),
+    /**
+     * El `seatMap.snapshotData` tal como llegó del API (texto): el visor 3D lo lee tal cual, sin armarlo otra vez. Null si
+     * el evento no trae mapa; entonces no se ofrece el 3D.
+     */
+    val snapshotJson: String? = null,
 ) {
     companion object {
         val SinMapa = MapaUi(fase = FaseMapa.SIN_MAPA)

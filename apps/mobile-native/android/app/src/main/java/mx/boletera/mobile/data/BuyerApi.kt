@@ -230,6 +230,18 @@ class BuyerApi(
         return withContext(Dispatchers.Default) { parsePaginaAsientos(raw) }
     }
 
+    /**
+     * `GET 3d/events/{id}/interactive`: el estado vivo de cada asiento (`statusBySeat`) para el visor 3D, como texto crudo.
+     * Es opcional: sin señal o con un error responde null y el 3D se dibuja igual, sin vendidos ni apartados.
+     */
+    suspend fun estadosParaVisor3D(eventId: String): String? = try {
+        api.get("3d/events/${java.net.URLEncoder.encode(eventId, "UTF-8")}/interactive", auth = false)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
     /** Aparta los asientos elegidos en el mapa: el servidor revisa cada uno y responde 409 si alguien se adelantó. */
     suspend fun createSeatHold(
         eventId: String,

@@ -89,12 +89,12 @@ import mx.boletera.mobile.ui.mapa.AsientoElegido
 import mx.boletera.mobile.ui.mapa.EnfoqueMapa
 import mx.boletera.mobile.ui.mapa.FaseAsientos
 import mx.boletera.mobile.ui.mapa.FaseMapa
-import mx.boletera.mobile.ui.mapa.MapaSeccion
 import mx.boletera.mobile.ui.mapa.MapaUi
 import mx.boletera.mobile.ui.mapa.ZonaMapa
 import mx.boletera.mobile.ui.mapa.asientosDeZona
 import mx.boletera.mobile.ui.mapa.construirZonas
 import mx.boletera.mobile.ui.mapa.resumenDeAsientos
+import mx.boletera.mobile.ui.visor3d.GestosVisor3D
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 
@@ -135,6 +135,8 @@ fun EventDetailScreen(
     /** Se pide cuando el mapa se acerca lo bastante para ver asientos: ahí se leen sus estados. */
     onNecesitaAsientos: () -> Unit = {},
     onReintentarAsientos: () -> Unit = {},
+    /** El estado vivo de cada asiento para el recinto en 3D (texto crudo; null si no se pudo leer: el 3D sirve sin él). */
+    onEstados3D: suspend () -> String? = { null },
     /**
      * Solo desde el aviso de la lista de espera: la zona y los boletos que se ofrecieron llegan ya elegidos. La
      * compra sigue siendo la de siempre (apartar → pago con «¿Quiénes van?»); si la zona ya se agotó, queda la de siempre.
@@ -166,6 +168,8 @@ fun EventDetailScreen(
     var asientos by remember(event.id) { mutableStateOf<List<AsientoElegido>>(emptyList()) }
     var enfoque by remember(event.id) { mutableStateOf<EnfoqueMapa?>(null) }
     var pedidosDeEnfoque by remember(event.id) { mutableIntStateOf(0) }
+    // Plano o recinto en 3D: la misma vista en la ficha, en el mapa a pantalla completa y en el panel de tableta.
+    var vista3D by rememberSaveable(event.id) { mutableStateOf(false) }
     val zonasMapa = remember(mapaUi?.mapa, event.offers) { mapaUi?.mapa?.let { construirZonas(it, event.offers) } }
 
     val offer = selected
@@ -245,9 +249,10 @@ fun EventDetailScreen(
 
     // El mapa (o el aviso de que no hay) va arriba de la lista; `altoMapa` null = no va en la lista (dos paneles).
     val mapaEnLista: @Composable (Dp) -> Unit = { alto ->
-        MapaSeccion(
+        MapaConVista3D(
             ui = mapaUi ?: MapaUi.SinMapa,
             zonas = zonasMapa,
+            evento = event,
             ofertaElegidaId = offer?.id,
             asientosElegidos = asientos,
             enfoque = enfoque,
@@ -256,7 +261,12 @@ fun EventDetailScreen(
             onAsientos = elegirAsientos,
             onNecesitaAsientos = onNecesitaAsientos,
             onReintentarAsientos = onReintentarAsientos,
+            en3D = vista3D,
+            onEn3D = { vista3D = it },
+            onEstados3D = onEstados3D,
             alto = alto,
+            // Dentro de la página con scroll: el 3D no estorba al desplazarte hasta que tocas «Explorar en 3D».
+            gestos = GestosVisor3D.TOCAR_PARA_EXPLORAR,
         )
     }
 
@@ -385,6 +395,9 @@ fun EventDetailScreen(
                 onAsientos = elegirAsientos,
                 onNecesitaAsientos = onNecesitaAsientos,
                 onReintentarAsientos = onReintentarAsientos,
+                en3D = vista3D,
+                onEn3D = { vista3D = it },
+                onEstados3D = onEstados3D,
                 onCantidad = { qty = it.coerceIn(1, tope) },
                 onQuitarAsientos = { asientos = emptyList() },
                 onCerrarZona = { selected = null; asientos = emptyList(); enfoque = null },
@@ -433,9 +446,10 @@ fun EventDetailScreen(
                             .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
                             .padding(start = Adaptable.Margen, end = Esp.S, top = Esp.S, bottom = Esp.S),
                     ) {
-                        MapaSeccion(
+                        MapaConVista3D(
                             ui = mapaUi ?: MapaUi.SinMapa,
                             zonas = zonasMapa,
+                            evento = event,
                             ofertaElegidaId = offer?.id,
                             asientosElegidos = asientos,
                             enfoque = enfoque,
@@ -444,6 +458,9 @@ fun EventDetailScreen(
                             onAsientos = elegirAsientos,
                             onNecesitaAsientos = onNecesitaAsientos,
                             onReintentarAsientos = onReintentarAsientos,
+                            en3D = vista3D,
+                            onEn3D = { vista3D = it },
+                            onEstados3D = onEstados3D,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -505,7 +522,7 @@ fun EventDetailScreen(
                 Column(Modifier.fillMaxSize()) {
                     val desplazamiento = rememberScrollState()
                     // El cartel es una foto oscura bajo la barra de estado: íconos claros hasta que el cartel sube y sale.
-                    if (mapaALaVista) IconosDeEstadoClaros(desplazamiento.value < 500)
+                    IconosDeEstadoClaros(desplazamiento.value < 500)
                     Column(Modifier.weight(1f).verticalScroll(desplazamiento)) {
                         if (mapaALaVista) {
                             // Ficha v2 (SISTEMA-V2 §5.2): cartel a sangre, la fecha primero, una tarjeta compacta que abre el mapa a
