@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,12 +81,22 @@ internal fun EntradasPantalla(
 /** El anillo crece con la letra (hasta 1.5×) para que la cifra de dentro no toque el aro (capataz r3, P3-G4). */
 internal fun ladoDelAnillo(fontScale: Float): Float = 176f * fontScale.coerceIn(1f, 1.5f)
 
-/** Tamaño en sp de la cifra del anillo: 48 como mucho y el que haga falta para que quepa en el 80 % del aro, con la letra del sistema. */
-internal fun tamCifraDelAnillo(caracteres: Int, fontScale: Float): Float {
+/**
+ * El lado del anillo que de verdad se dibuja: el de [ladoDelAnillo] con tope en dp (200 vertical, 152 acostado). A 2.0 el anillo de
+ * 264 dp empujaba «personas dentro» debajo del pliegue y la primera pantalla era un número sin rótulo (A6-PROMOTOR-07).
+ */
+internal fun ladoDelAnilloAcotado(fontScale: Float, apaisado: Boolean): Float =
+    minOf(ladoDelAnillo(fontScale), if (apaisado) 152f else 200f)
+
+/** Tamaño en sp de la cifra del anillo de [lado] dp: 48 como mucho y el que haga falta para que quepa en el 80 % del aro. */
+internal fun tamCifraDelAnilloEn(lado: Float, caracteres: Int, fontScale: Float): Float {
     val escala = fontScale.coerceAtLeast(1f)
-    val ancho = ladoDelAnillo(fontScale) * 0.8f
-    return minOf(48f, ancho / (0.56f * caracteres.coerceAtLeast(1) * escala))
+    return minOf(48f, lado * 0.8f / (0.56f * caracteres.coerceAtLeast(1) * escala))
 }
+
+/** Tamaño en sp de la cifra del anillo: 48 como mucho y el que haga falta para que quepa en el 80 % del aro, con la letra del sistema. */
+internal fun tamCifraDelAnillo(caracteres: Int, fontScale: Float): Float =
+    tamCifraDelAnilloEn(ladoDelAnillo(fontScale), caracteres, fontScale)
 
 @Composable
 private fun ContenidoEntradas(r: ResumenEvento) {
@@ -103,7 +114,46 @@ private fun ContenidoEntradas(r: ResumenEvento) {
         return
     }
     val porEntrar = (t.vendidos - t.adentro).coerceAtLeast(0)
+    val fontScale = LocalDensity.current.fontScale
+    // Acostado (menos de 480 dp de alto) el anillo va a la izquierda y las cifras a la derecha: la primera pantalla ya trae el rótulo.
+    val apaisado = LocalConfiguration.current.screenHeightDp < 480
     Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+        val anillo: @Composable () -> Unit = {
+            val lado = ladoDelAnilloAcotado(fontScale, apaisado)
+            Anillo(
+                progreso = t.adentro.toFloat() / t.vendidos,
+                color = MentaPromotor,
+                pista = Color.White.copy(alpha = 0.16f),
+                modifier = Modifier.size(lado.dp),
+                grosor = 14.dp,
+            ) {
+                // Dentro del anillo solo la cifra; la etiqueta va debajo, centrada, y con letra grande ya no se encima
+                // sobre el trazo (capataz r3, P3-G4). La cifra se encoge para no tocar el aro con cinco dígitos.
+                val cifra = FormatoEquipo.entero(t.adentro)
+                Cifra(cifra, tamCifraDelAnilloEn(lado, cifra.length, fontScale).sp, Color.White, maxLineas = 1)
+            }
+        }
+        val alineacion = if (apaisado) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center
+        val rotulos: @Composable () -> Unit = {
+            Texto(
+                "personas dentro",
+                color = piel.sobreDestacado,
+                tam = 14.sp,
+                alineacion = alineacion,
+                modifier = Modifier.fillMaxWidth(),
+                maxLineas = 2,
+            )
+            Spacer(Modifier.height(Esp.Mini))
+            Texto(
+                "${FormatoEquipo.pctSuave(t.adentro, t.vendidos).replace(' ', '\u00A0')} de los ${FormatoEquipo.entero(t.vendidos)} boletos vendidos",
+                color = piel.sobreDestacado,
+                tam = 14.sp,
+                tabular = true,
+                alineacion = alineacion,
+                modifier = Modifier.fillMaxWidth(),
+                maxLineas = 3,
+            )
+        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -111,37 +161,16 @@ private fun ContenidoEntradas(r: ResumenEvento) {
                 .padding(vertical = Esp.L, horizontal = Esp.L),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Anillo(
-                progreso = t.adentro.toFloat() / t.vendidos,
-                color = MentaPromotor,
-                pista = Color.White.copy(alpha = 0.16f),
-                modifier = Modifier.size(ladoDelAnillo(LocalDensity.current.fontScale).dp),
-                grosor = 14.dp,
-            ) {
-                // Dentro del anillo solo la cifra; la etiqueta va debajo, centrada, y con letra grande ya no se encima
-                // sobre el trazo (capataz r3, P3-G4). La cifra se encoge para no tocar el aro con cinco dígitos.
-                val cifra = FormatoEquipo.entero(t.adentro)
-                Cifra(cifra, tamCifraDelAnillo(cifra.length, LocalDensity.current.fontScale).sp, Color.White, maxLineas = 1)
+            if (apaisado) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.L)) {
+                    anillo()
+                    Column(Modifier.weight(1f)) { rotulos() }
+                }
+            } else {
+                anillo()
+                Spacer(Modifier.height(Esp.S + Esp.Mini))
+                rotulos()
             }
-            Spacer(Modifier.height(Esp.S + Esp.Mini))
-            Texto(
-                "personas dentro",
-                color = piel.sobreDestacado,
-                tam = 14.sp,
-                alineacion = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-                maxLineas = 2,
-            )
-            Spacer(Modifier.height(Esp.Mini))
-            Texto(
-                "${FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(t.adentro, t.vendidos))} de los ${FormatoEquipo.entero(t.vendidos)} boletos vendidos",
-                color = piel.sobreDestacado,
-                tam = 14.sp,
-                tabular = true,
-                alineacion = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-                maxLineas = 3,
-            )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {

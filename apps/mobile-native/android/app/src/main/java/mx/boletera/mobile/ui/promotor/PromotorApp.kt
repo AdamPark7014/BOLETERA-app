@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.ApiClient
+import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Perfil
@@ -57,6 +58,8 @@ import mx.boletera.mobile.ui.CifraPerfil
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
+import mx.boletera.mobile.ui.admin.AvisoAmbar
+import mx.boletera.mobile.ui.admin.AvisoDeActualizacion
 import mx.boletera.mobile.ui.admin.BarraEquipo
 import mx.boletera.mobile.ui.admin.Carga
 import mx.boletera.mobile.ui.admin.Cifra
@@ -136,6 +139,7 @@ private fun PromotorRaiz(
     }
     var pestana by rememberSaveable { mutableIntStateOf(PESTANA_VENTAS) }
     var elegido by rememberSaveable { mutableStateOf<String?>(null) }
+    var contenidoDesplazado by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     // Se vuelve a preguntar cada minuto: si el equipo le da acceso o cambia un evento, se entera solo.
     val eventos = rememberCarga("eventos", REFRESCO_EVENTOS_MS, alSinSesion) { promotor.eventos() }
@@ -198,16 +202,32 @@ private fun PromotorRaiz(
                             RotulosPerfilPromotor.aforo(lista.size),
                         ),
                     ),
+                    // Sin señal las cifras no quedan mudas en «–»: se dice por qué y, si hubo un dato antes, de cuándo es (A6-PROMOTOR-04).
+                    avisoDeCifras = when (estadoEventos) {
+                        is EstadoCarga.Fallo -> ({
+                            AvisoAmbar(
+                                if (estadoEventos.error is ErrorEquipo.SinSenal) "Sin señal: todavía no hay cifras. Aparecen solas al volver."
+                                else "No pudimos cargar tus cifras. Se intentan de nuevo solas.",
+                            )
+                        })
+                        is EstadoCarga.Listo -> estadoEventos.aviso?.let { aviso -> { AvisoDeActualizacion(aviso, estadoEventos.actualizadoMs) } }
+                        else -> null
+                    },
                 )
                 }
             } else {
                 // El contenido no pasa de 720 dp y va centrado: en tableta ya no son botones y tarjetas de 1,450 px.
                 ColumnaCentrada(Modifier.background(piel.fondo), maximo = ANCHO_MAXIMO_CONTENIDO_DP.dp) {
                 Column(Modifier.fillMaxSize()) {
+                    // Con eventos a la vista el saludo viaja dentro de lo que se desplaza: la banda fija es solo el título y deja de
+                    // comerse una línea permanente de alto (A6-PROMOTOR-02). En los estados de una sola pantalla se queda en la banda.
+                    val saludoEnLaBanda = if (lista.isEmpty() || estadoEventos !is EstadoCarga.Listo) saludo else null
                     TopBarBT(
                         titulo = if (pestanaActual == PESTANA_ENTRADAS) "Entradas" else "Ventas",
-                        subtitulo = saludo,
+                        subtitulo = saludoEnLaBanda,
                     )
+                    // Filete y sombra tenue bajo la banda cuando el contenido ya se desplazó: lo que pasa por debajo no se corta sin separador.
+                    SeparadorDeBanda(visible = contenidoDesplazado)
                     when (val e = estadoEventos) {
                         EstadoCarga.Cargando -> Column(
                             Modifier.fillMaxSize().padding(horizontal = Esp.Margen, vertical = Esp.S),
@@ -235,6 +255,8 @@ private fun PromotorRaiz(
                                     promotor = promotor,
                                     snackbar = snackbar,
                                     alSinSesion = alSinSesion,
+                                    saludo = saludo,
+                                    alDesplazar = { contenidoDesplazado = it },
                                 )
                             }
                         }
@@ -317,6 +339,8 @@ private fun SinEventos(eventos: Carga<List<EventoLista>>, error: String?, nombre
                     Spacer(Modifier.height(Esp.L))
                     mensaje(TextAlign.Center)
                 }
+                // Aire bajo el último botón: con letra 2.0 «Escribir a Black Ticket» ya no queda pegado a la barra de abajo (A6-PROMOTOR-09).
+                Spacer(Modifier.height(Esp.L))
             }
         }
     }
@@ -382,6 +406,8 @@ private fun ConEvento(
     promotor: PromotorApi,
     snackbar: SnackbarHostState,
     alSinSesion: () -> Unit,
+    saludo: String? = null,
+    alDesplazar: (Boolean) -> Unit = {},
 ) {
     val piel = LocalPiel.current
     val actual = eventoActual(lista, elegido)
@@ -401,10 +427,15 @@ private fun ConEvento(
     val scroll = if (pestana == PESTANA_VENTAS) scrollVentas else scrollEntradas
     var altoTarjeta by remember { mutableStateOf(0) }
     val tarjetaDelEvento: @Composable () -> Unit = {
-        Box(Modifier.onSizeChanged { altoTarjeta = it.height }) {
+        Column(Modifier.onSizeChanged { altoTarjeta = it.height }) {
+            if (saludo != null) Texto(saludo, color = piel.tintaSuave, tam = 14.sp, maxLineas = 1, modifier = Modifier.padding(bottom = Esp.S))
             SelectorEvento(actual, indice = lista.indexOf(actual) + 1, total = lista.size, margen = false) { hoja = true }
         }
     }
+    // La banda fija de arriba lleva filete y sombra desde el primer píxel de desplazamiento (A6-PROMOTOR-02).
+    val hayDesplazamiento = scroll.value > 0
+    LaunchedEffect(hayDesplazamiento) { alDesplazar(hayDesplazamiento) }
+    DisposableEffect(Unit) { onDispose { alDesplazar(false) } }
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
         AnimatedVisibility(visible = barraDeEventoVisible(scroll.value, altoTarjeta)) {
             Column {
@@ -454,7 +485,7 @@ private fun ConEvento(
                         Column(Modifier.weight(1f)) {
                             Texto(e.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
                             Texto(
-                                listOf(FormatoEquipo.fechaEvento(e.empieza), "${FormatoEquipo.pctTexto(e.porcentaje)} vendido")
+                                listOf(FormatoEquipo.fechaEvento(e.empieza), "${FormatoEquipo.pctTexto(e.porcentaje).replace(' ', '\u00A0')}\u00A0vendido")
                                     .filter { it.isNotBlank() }.joinToString(" · "),
                                 color = piel.tintaSuave,
                                 tam = 14.sp,
@@ -470,6 +501,21 @@ private fun ConEvento(
                 }
             }
         }
+    }
+}
+
+/** Filete de 1 dp y una sombra de 6 dp bajo la banda fija; solo cuando el contenido ya se desplazó (A6-PROMOTOR-02). */
+@Composable
+private fun SeparadorDeBanda(visible: Boolean) {
+    val piel = LocalPiel.current
+    Box(Modifier.fillMaxWidth().height(1.dp).background(if (visible) piel.borde else Color.Transparent))
+    if (visible) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.10f), Color.Transparent))),
+        )
     }
 }
 

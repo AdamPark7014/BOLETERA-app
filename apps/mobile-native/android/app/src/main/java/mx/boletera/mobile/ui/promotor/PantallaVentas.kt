@@ -135,7 +135,7 @@ private fun ContenidoVentas(r: ResumenEvento, tipos: Carga<VentasPorTipo>, promo
                     pista = Color.White.copy(alpha = 0.16f),
                     modifier = Modifier.size(120.dp),
                     grosor = 12.dp,
-                ) { Cifra(FormatoEquipo.pctTexto(t.porcentajeVendido), 24.sp, Color.White) }
+                ) { Cifra(FormatoEquipo.pctSuave(t.vendidos, t.capacidad), 24.sp, Color.White) }
                 Spacer(Modifier.width(Esp.L - Esp.S))
                 Column(Modifier.weight(1f)) {
                     Texto("Boletos vendidos", color = apagado, tam = 14.sp)
@@ -296,7 +296,8 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
 
     val botonExcel: @Composable (Modifier) -> Unit = { modificador ->
         BotonBT(
-            "Ventas en Excel",
+            // «CSV» y no «Excel»: es lo que se descarga (Excel lo abre igual); el nombre sale del título del evento (A6-PROMOTOR-11).
+            "Ventas en CSV",
             {
                 if (bajando) return@BotonBT
                 bajando = true
@@ -305,7 +306,7 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
                         val bytes = promotor.ventasCsv(r.id)
                         val archivo = guardarCsv(
                             contexto,
-                            nombreArchivoVentas(r.slug ?: r.titulo, System.currentTimeMillis()),
+                            nombreArchivoVentas(r.titulo, System.currentTimeMillis()),
                             bytes,
                         )
                         bajando = false
@@ -336,7 +337,8 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
     }
     val botonCompartir: @Composable (Modifier) -> Unit = { modificador ->
         BotonBT(
-            "Compartir",
+            // Comparte la ficha del evento (título, fecha, lugar y enlace), no el reporte de ventas: se dice (A6-PROMOTOR-12).
+            "Compartir evento",
             {
                 val slug = r.slug
                 val cuando = FormatoEquipo.fechaEvento(r.empieza)

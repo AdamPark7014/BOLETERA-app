@@ -30,7 +30,8 @@ class PromotorApi(private val api: ApiClient) {
 
 /** Nombre del archivo de «Ventas en Excel»: solo letras, números y guiones, con la fecha de hoy. */
 fun nombreArchivoVentas(slug: String?, ahora: Long): String {
-    val limpio = (slug ?: "evento")
+    // Sin acentos antes de limpiar: «Función de Hoy» es «funcion-de-hoy», no «funci-n-de-hoy».
+    val limpio = sinAcentos(slug ?: "evento")
         .lowercase()
         .replace(Regex("[^a-z0-9]+"), "-")
         .trim('-')

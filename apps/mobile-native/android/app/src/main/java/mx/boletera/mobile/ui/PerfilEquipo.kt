@@ -43,6 +43,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,7 +112,7 @@ private val ANCHO_MAXIMO_PERFIL = 640.dp
 /** Una cifra del encabezado del perfil: «12» / «Boletos vendidos». Cada perfil pasa las suyas (hasta tres). */
 data class CifraPerfil(val valor: String, val etiqueta: String)
 
-/** Grupo de filas propio de un perfil (por ejemplo «Compras» en el comprador). Va después de «Cambiar de interfaz». */
+/** Grupo de filas propio de un perfil (por ejemplo «Compras» en el comprador). Va después de «Cambiar de perfil». */
 data class GrupoPerfil(val titulo: String?, val filas: List<DatosFila>)
 
 /**
@@ -118,7 +120,7 @@ data class GrupoPerfil(val titulo: String?, val filas: List<DatosFila>)
  *
  * De arriba abajo: título «Perfil», encabezado alineado a la izquierda (avatar con iniciales del
  * NOMBRE, nombre a 24 sp, correo; el equipo ve además su rol en español, el comprador no), las
- * tres cifras del perfil, «Cambiar de interfaz», los grupos propios del perfil, Mi cuenta
+ * tres cifras del perfil, «Cambiar de perfil», los grupos propios del perfil, Mi cuenta
  * (celular, Apariencia y «Eliminar mi cuenta»), Ayuda, Legal, «Cerrar sesión» y la versión.
  *
  * Qué pasa con cada acción:
@@ -146,6 +148,8 @@ fun PerfilEquipoScreen(
     gruposExtra: List<GrupoPerfil> = emptyList(),
     conTitulo: Boolean = true,
     extra: @Composable ColumnScope.() -> Unit = {},
+    /** Franja bajo las cifras: «Sin señal: son las de las 6:25 p. m.» (A6-PROMOTOR-04). */
+    avisoDeCifras: (@Composable () -> Unit)? = null,
 ) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
@@ -168,7 +172,10 @@ fun PerfilEquipoScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (conTitulo) {
-            TopBarBT("Perfil")
+            // Acostado el título ocupa una sola fila de 48 dp y lleva un filete debajo: al desplazar, lo que pasa por abajo ya no se
+            // corta sin separador (A6-PROMOTOR-03).
+            TopBarBT("Perfil", compacto = raizEnDosColumnas)
+            if (raizEnDosColumnas) Box(Modifier.fillMaxWidth().height(1.dp).background(piel.borde))
         } else {
             Spacer(Modifier.height(Esp.M))
         }
@@ -183,41 +190,44 @@ fun PerfilEquipoScreen(
             Spacer(Modifier.height(Esp.M))
             // Avatar a la izquierda y los datos a su lado: el espacio de la derecha ya no queda vacío.
             // Con letra grande los datos suman cuatro renglones: el avatar se alinea con el primero, no con el centro (PR-A4-06).
-            Row(verticalAlignment = if (LocalDensity.current.fontScale > 1.3f) Alignment.Top else Alignment.CenterVertically) {
-                AvatarBT(inicialesDe(nombre, correo), colorAvatar)
-                Spacer(Modifier.width(Esp.M))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        nombre?.takeIf { it.isNotBlank() } ?: "Tu cuenta",
-                        style = Tipo.Grande,
-                        color = piel.tinta,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    correo?.let {
-                        // Con letra grande el correo baja a un segundo renglón en vez de cortarse con puntos (P3-G5, TQ-M9).
+            // Con letra muy grande (más de 1.3) el avatar va arriba y los datos usan todo el ancho: el nombre, el correo y el rol ya no
+            // se parten en la columna angosta que dejaba el avatar (A6-PROMOTOR-08, A6-PUERTA-06, A6-TAQUILLA-23).
+            val apilado = LocalDensity.current.fontScale > 1.3f
+            val datos: @Composable ColumnScope.() -> Unit = {
+                Text(
+                    nombre?.takeIf { it.isNotBlank() } ?: "Tu cuenta",
+                    style = Tipo.Grande,
+                    color = piel.tinta,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                correo?.let { CorreoDelPerfil(it) }
+                // El comprador no ve su rol ni la organización (eso es del equipo).
+                if (!esComprador) {
+                    val linea = listOfNotNull(rol.takeIf { it.isNotBlank() }, organizacion?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    if (linea.isNotEmpty()) {
                         Text(
-                            it,
+                            linea,
                             style = Tipo.Secundario,
                             color = piel.tintaSuave,
-                            maxLines = if (LocalDensity.current.fontScale > 1.15f) 2 else 1,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = Esp.Mini),
                         )
                     }
-                    // El comprador no ve su rol ni la organización (eso es del equipo).
-                    if (!esComprador) {
-                        val linea = listOfNotNull(rol.takeIf { it.isNotBlank() }, organizacion?.takeIf { it.isNotBlank() }).joinToString(" · ")
-                        if (linea.isNotEmpty()) {
-                            Text(
-                                linea,
-                                style = Tipo.Secundario,
-                                color = piel.tintaSuave,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = Esp.Mini),
-                            )
-                        }
-                    }
+                }
+            }
+            if (apilado) {
+                Column(Modifier.fillMaxWidth()) {
+                    AvatarBT(inicialesDe(nombre, correo), colorAvatar)
+                    Spacer(Modifier.height(Esp.S))
+                    datos()
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AvatarBT(inicialesDe(nombre, correo), colorAvatar)
+                    Spacer(Modifier.width(Esp.M))
+                    Column(Modifier.weight(1f), content = datos)
                 }
             }
 
@@ -225,15 +235,19 @@ fun PerfilEquipoScreen(
             if (cifras.isNotEmpty()) {
                 Spacer(Modifier.height(Esp.L))
                 CifrasDelPerfil(cifras.take(3))
+                if (avisoDeCifras != null) {
+                    Spacer(Modifier.height(Esp.S))
+                    avisoDeCifras()
+                }
             }
 
         }
         val bloqueB: @Composable ColumnScope.() -> Unit = {
-            /* Cambiar de interfaz. */
+            /* Cambiar de perfil (antes «de interfaz»: jerga, A6-PROMOTOR-13). */
             if (disponibles.size > 1) {
                 Spacer(Modifier.height(Esp.L))
                 GrupoBT(
-                    titulo = "Cambiar de interfaz",
+                    titulo = "Cambiar de perfil",
                     filas = disponibles.map { p ->
                         val activo = p == perfilActual
                         DatosFila(
@@ -459,6 +473,25 @@ internal fun formatoCelular(crudo: String): String {
     val d = crudo.filter { it.isDigit() }
     val nacional = if (d.length >= 10) d.takeLast(10) else return crudo
     return "+52 ${nacional.substring(0, 3)} ${nacional.substring(3, 6)} ${nacional.substring(6)}"
+}
+
+/**
+ * El correo en un renglón; si no cabe (letra grande, columna angosta) se parte en la «@» («promotor» / «@demo.boletera.com»),
+ * no en un punto del dominio ni con puntos suspensivos. Se mide de verdad: `hasVisualOverflow` decide, no una regla a ojo.
+ */
+@Composable
+private fun CorreoDelPerfil(correo: String) {
+    val piel = LocalPiel.current
+    var partido by remember(correo) { mutableStateOf(false) }
+    Text(
+        if (partido) correo.replaceFirst("@", "\n@") else correo,
+        style = Tipo.Secundario,
+        color = piel.tintaSuave,
+        maxLines = if (partido) 2 else 1,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (!partido && it.hasVisualOverflow && correo.contains('@')) partido = true },
+        modifier = Modifier.semantics { contentDescription = correo },
+    )
 }
 
 /** Con el teléfono acostado (o una pantalla ancha y baja) el perfil va en dos columnas; vertical y tableta alta, en una. */

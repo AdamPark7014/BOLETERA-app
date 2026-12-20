@@ -772,15 +772,21 @@ internal fun EstadoError(error: ErrorEquipo, alReintentar: (() -> Unit)?, modifi
 /** Franja ámbar: el último refresco falló y lo que se ve es de antes. */
 @Composable
 internal fun AvisoDeActualizacion(error: ErrorEquipo, actualizadoMs: Long) {
-    val piel = LocalPiel.current
     val hora = FormatoEquipo.horaLocal(actualizadoMs)
     val texto = when (error) {
         is ErrorEquipo.SinSenal -> "Sin señal. Mostrando lo último de las $hora."
         is ErrorEquipo.SinPermiso, is ErrorEquipo.SinSesion -> error.mensaje
         else -> "No se pudo actualizar. Mostrando lo último de las $hora."
     }
+    AvisoAmbar(texto)
+}
+
+/** La franja ámbar con nube tachada y un texto: lo usan el aviso de actualización y el Perfil sin cifras. */
+@Composable
+internal fun AvisoAmbar(texto: String, modifier: Modifier = Modifier) {
+    val piel = LocalPiel.current
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .background(piel.aviso.copy(alpha = 0.14f), RoundedCornerShape(Radio.Campo))
             .padding(horizontal = Esp.M, vertical = Esp.S + 2.dp),
