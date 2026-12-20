@@ -432,10 +432,15 @@ export class ResaleService {
     limit?: number;
     offset?: number;
   }) {
-    const where: any = { status: ResaleStatus.ACTIVE };
+    // Solo boletos de funciones por venir: la lista ofrecía «Comprar» un boleto de una función ya pasada
+    // (auditoría de procesos, 20-12-2026).
+    const where: any = {
+      status: ResaleStatus.ACTIVE,
+      ticket: { event: { startsAt: { gt: new Date() } } },
+    };
 
     if (params.eventId) {
-      where.ticket = { eventId: params.eventId };
+      where.ticket = { ...where.ticket, eventId: params.eventId };
     }
 
     if (params.offerId) {
