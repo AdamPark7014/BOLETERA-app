@@ -12,6 +12,7 @@ describe('AdminService.listOrders: filtros de la app', () => {
     { order: { findMany }, $queryRaw: queryRaw } as never,
     {} as never,
     {} as never,
+    {} as never,
     {} as never
   );
 

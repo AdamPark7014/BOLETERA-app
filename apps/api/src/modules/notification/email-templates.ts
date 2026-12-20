@@ -844,6 +844,50 @@ export function eventAnnouncementEmail(ctx: {
   };
 }
 
+const TEAM_ROLE_LABEL: Record<string, string> = {
+  ADMIN: 'administración',
+  PROMOTER: 'promotor',
+  VENUE_MANAGER: 'encargado del recinto',
+  TAQUILLA: 'taquilla',
+  TAQUILLA_SUPERVISOR: 'supervisor de taquilla',
+  SCANNER: 'acceso (puerta)',
+  FINANCE: 'finanzas',
+  MARKETING: 'mercadotecnia',
+  AUDITOR: 'auditoría',
+};
+
+export function teamInvitationEmail(ctx: {
+  organizationName: string;
+  role: string;
+  loginUrl?: string | null;
+  expiresAt?: string | null;
+}): EmailDocument {
+  const role = TEAM_ROLE_LABEL[ctx.role] ?? ctx.role.toLowerCase();
+  const until = ctx.expiresAt
+    ? new Date(ctx.expiresAt).toLocaleDateString('es-MX', {
+        day: 'numeric',
+        month: 'long',
+        timeZone: 'America/Mexico_City',
+      })
+    : null;
+  return {
+    subject: `Te invitaron al equipo de ${ctx.organizationName}`,
+    preheader: `Entra con este correo para unirte como ${role}.`,
+    heading: `Únete a ${ctx.organizationName}`,
+    blocks: [
+      {
+        kind: 'paragraph' as const,
+        text: `Te invitaron a trabajar en ${ctx.organizationName} con el puesto de ${role}. Entra con este mismo correo, en la app o en el panel, y la invitación se aplica sola.`,
+      },
+      ...(ctx.loginUrl ? [{ kind: 'cta' as const, url: ctx.loginUrl, label: 'Entrar' }] : []),
+      ...(until
+        ? [{ kind: 'paragraph' as const, muted: true, text: `La invitación vence el ${until}.` }]
+        : []),
+    ],
+    footerNote: 'Si no esperabas esta invitación, ignora este correo.',
+  };
+}
+
 export function ticketTransferEmail(ctx: {
   eventTitle: string;
   transferCode: string;

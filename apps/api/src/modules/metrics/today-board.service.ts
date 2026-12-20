@@ -14,7 +14,40 @@ export function mexicoDayStart(now: Date): Date {
   );
 }
 
-type Sale = { at: Date; amount: number; tickets: number };
+type Sale = {
+  at: Date;
+  amount: number;
+  tickets: number;
+  channel?: string;
+  commission?: number;
+};
+
+/** Grupos que enseña la app: web, app, taquilla y lo demás (cortesías, API, corporativo…). */
+export function channelGroup(
+  channel: string | null | undefined
+): 'web' | 'app' | 'taquilla' | 'other' {
+  if (channel === 'WEB') return 'web';
+  if (channel === 'MOBILE') return 'app';
+  if (channel === 'TAQUILLA') return 'taquilla';
+  return 'other';
+}
+
+export function salesByChannel(sales: Sale[]) {
+  const out = {
+    web: { amount: 0, tickets: 0, orders: 0 },
+    app: { amount: 0, tickets: 0, orders: 0 },
+    taquilla: { amount: 0, tickets: 0, orders: 0 },
+    other: { amount: 0, tickets: 0, orders: 0 },
+  };
+  for (const s of sales) {
+    const g = out[channelGroup(s.channel)];
+    g.amount += s.amount;
+    g.tickets += s.tickets;
+    g.orders += 1;
+  }
+  for (const g of Object.values(out)) g.amount = Math.round(g.amount * 100) / 100;
+  return out;
+}
 
 /** Ventas por hora (0–23, hora de México) de un día que empieza en `dayStart`. */
 export function hourlyCurve(sales: Sale[], dayStart: Date) {
@@ -45,18 +78,40 @@ export class TodayBoardService {
     const sameTimeYesterday = new Date(now.getTime() - 24 * HOUR_MS);
     const scope = { organizationId, ...(eventId ? { eventId } : {}) };
 
-    const [orders, pending] = await Promise.all([
+    const [orders, pending, org, refundsToday] = await Promise.all([
       this.prisma.order.findMany({
         where: { ...scope, status: 'COMPLETED', completedAt: { gte: yesterdayStart, lte: now } },
-        select: { totalAmount: true, completedAt: true, items: { select: { quantity: true } } },
+        select: {
+          totalAmount: true,
+          commissionAmount: true,
+          channel: true,
+          completedAt: true,
+          items: { select: { quantity: true } },
+        },
       }),
       this.pending(organizationId, eventId, now),
+      this.prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { commissionRate: true },
+      }),
+      this.prisma.refund.aggregate({
+        _sum: { amount: true },
+        where: { status: 'COMPLETED', processedAt: { gte: todayStart, lte: now }, order: scope },
+      }),
     ]);
-    const sales: Sale[] = orders.map((o) => ({
-      at: o.completedAt!,
-      amount: Number(o.totalAmount),
-      tickets: o.items.reduce((s, i) => s + i.quantity, 0),
-    }));
+    const rate = Number(org?.commissionRate ?? 0);
+    const sales: Sale[] = orders.map((o) => {
+      const amount = Number(o.totalAmount);
+      const stored = Number(o.commissionAmount ?? 0);
+      return {
+        at: o.completedAt!,
+        amount,
+        tickets: o.items.reduce((s, i) => s + i.quantity, 0),
+        channel: o.channel,
+        // Misma regla que el resumen ejecutivo (sumOrderCommission): la guardada o la tasa.
+        commission: stored > 0 ? stored : amount * rate,
+      };
+    });
     const today = sales.filter((s) => s.at >= todayStart);
     const yesterday = sales.filter((s) => s.at < todayStart);
     const ytdSoFar = yesterday.filter((s) => s.at <= sameTimeYesterday);
@@ -64,6 +119,8 @@ export class TodayBoardService {
     const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 1000) / 10 : null);
 
     const todayAmount = Math.round(sum(today, 'amount') * 100) / 100;
+    const todayCommission = today.reduce((a, x) => a + (x.commission ?? 0), 0);
+    const todayRefunds = Number(refundsToday._sum.amount ?? 0);
     const ytdAmount = Math.round(sum(ytdSoFar, 'amount') * 100) / 100;
     return {
       at: now.toISOString(),
@@ -74,6 +131,11 @@ export class TodayBoardService {
         tickets: sum(today, 'tickets'),
         orders: today.length,
         avgOrder: today.length ? Math.round((todayAmount / today.length) * 100) / 100 : 0,
+        /** Neto = ventas − comisión de la plataforma − reembolsos hechos hoy (igual que el ejecutivo). */
+        commission: Math.round(todayCommission * 100) / 100,
+        refunds: Math.round(todayRefunds * 100) / 100,
+        net: Math.round((todayAmount - todayCommission - todayRefunds) * 100) / 100,
+        byChannel: salesByChannel(today),
         byHour: hourlyCurve(today, todayStart),
       },
       yesterday: {

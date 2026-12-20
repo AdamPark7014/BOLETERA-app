@@ -129,14 +129,15 @@ export class AdminController {
   @Post('orders/:id/cancel')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'TAQUILLA_SUPERVISOR')
   cancelOrder(
-    @Request() req: { user: { organizationId?: string } },
+    @Request() req: { user: { organizationId?: string; sub?: string } },
     @Param('id') id: string,
     @Body() body: { reason?: string }
   ) {
     return this.admin.cancelOrderForOrg(
       req.user.organizationId!,
       id,
-      body.reason || 'Admin cancel'
+      String(body?.reason || 'Admin cancel').slice(0, 300),
+      req.user.sub
     );
   }
 

@@ -28,9 +28,11 @@ describe('Tablero Hoy', () => {
 
   it('compara con ayer a la misma hora y cuenta lo pendiente', async () => {
     const now = new Date('2026-12-20T18:00:00Z'); // 12:00 en México
-    const order = (iso: string, amount: number) => ({
+    const order = (iso: string, amount: number, channel = 'WEB') => ({
       completedAt: new Date(iso),
       totalAmount: amount,
+      commissionAmount: 0,
+      channel,
       items: [{ quantity: 1 }],
     });
     const prisma = {
@@ -42,11 +44,19 @@ describe('Tablero Hoy', () => {
         ]),
         count: jest.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(1),
       },
-      refund: { count: jest.fn().mockResolvedValue(3) },
+      refund: {
+        count: jest.fn().mockResolvedValue(3),
+        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 20 } }),
+      },
+      organization: { findUnique: jest.fn().mockResolvedValue({ commissionRate: 0.1 }) },
       payment: { count: jest.fn().mockResolvedValue(0) },
     };
     const b = await new TodayBoardService(prisma as never).board('org1', undefined, now);
     expect(b.today.amount).toBe(300);
+    // 300 − 10 % de comisión − 20 de reembolsos
+    expect(b.today.net).toBe(250);
+    expect(b.today.byChannel.web).toEqual({ amount: 300, tickets: 1, orders: 1 });
+    expect(b.today.byChannel.taquilla.orders).toBe(0);
     expect(b.yesterday.amountSoFar).toBe(200);
     expect(b.yesterday.amountFullDay).toBe(1199);
     expect(b.vsYesterdayPct).toBe(50);

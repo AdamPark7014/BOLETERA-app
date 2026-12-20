@@ -1,4 +1,5 @@
 import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@prisma/client';
+import { InventoryService } from '../inventory/inventory.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import {
   Injectable,
@@ -110,7 +111,8 @@ export class AdminService {
     private prisma: PrismaService,
     private payments: PaymentService,
     private notifications: NotificationService,
-    private audit: AuditService
+    private audit: AuditService,
+    private inventory: InventoryService
   ) {}
 
   // ==================== ADMIN DASHBOARD ====================
@@ -705,16 +707,62 @@ export class AdminService {
     return { ok: true, email: order.buyerEmail };
   }
 
-  async cancelOrderForOrg(orgId: string, orderId: string, reason: string) {
+  /**
+   * Cancela una orden sin cobrar (PENDING o FAILED) y devuelve a la venta lo que tenía
+   * apartado (Adam, 20-12-2026: antes solo cambiaba el estado y las butacas quedaban
+   * retenidas hasta que venciera el apartado; con OXXO o SPEI, días). Las reservas están en
+   * la metadata del intento de pago; `releaseHold` es CAS y no toca un apartado ya convertido.
+   * Si después el banco avisa que sí cobró, el pago queda como «pagado sin emitir».
+   */
+  async cancelOrderForOrg(orgId: string, orderId: string, reason: string, actorId?: string) {
     const order = await this.getOrder(orgId, orderId);
-    if (order.status === 'COMPLETED' || order.status === 'REFUNDED') {
-      throw new BadRequestException('Use refund for completed orders');
+    if (order.status !== 'PENDING' && order.status !== 'FAILED') {
+      throw new BadRequestException(
+        order.status === 'COMPLETED' || order.status === 'PARTIALLY_REFUNDED'
+          ? 'Use refund for completed orders'
+          : `La orden ya está ${order.status}`
+      );
     }
-    this.logger.log(`Cancel order ${order.id}: ${reason}`);
-    return this.prisma.order.update({
-      where: { id: order.id },
+    const claimed = await this.prisma.order.updateMany({
+      where: { id: order.id, status: { in: ['PENDING', 'FAILED'] } },
       data: { status: 'CANCELLED' },
     });
+    if (!claimed.count)
+      throw new BadRequestException('La orden cambió de estado; vuelve a cargarla.');
+
+    const intents = await this.prisma.paymentIntent.findMany({
+      where: { orderId: order.id },
+      select: { metadata: true },
+    });
+    const holdIds = [
+      ...new Set(
+        intents.flatMap((i) => {
+          const ids = (i.metadata as { holdIds?: unknown } | null)?.holdIds;
+          return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [];
+        })
+      ),
+    ];
+    let released = 0;
+    for (const holdId of holdIds) {
+      try {
+        const r = await this.inventory.releaseHold(holdId);
+        if (r.released) released += 1;
+      } catch (error) {
+        this.logger.warn(
+          `Cancelar ${order.id}: no se liberó el apartado ${holdId}: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+    }
+    await this.audit.log({
+      action: 'order.cancelled',
+      entityType: 'Order',
+      entityId: order.id,
+      organizationId: orgId,
+      userId: actorId,
+      metadata: { reason, previousStatus: order.status, holdsReleased: released },
+    });
+    this.logger.log(`Cancel order ${order.id}: ${reason} (apartados liberados: ${released})`);
+    return { id: order.id, publicId: order.publicId, status: 'CANCELLED', holdsReleased: released };
   }
 
   /**

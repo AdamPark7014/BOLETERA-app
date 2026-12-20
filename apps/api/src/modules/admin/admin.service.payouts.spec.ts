@@ -51,6 +51,7 @@ function build(rows: PayoutRow[], opts: { orgEmail?: string | null; enqueueFails
     prisma as never,
     {} as never,
     notifications as never,
+    {} as never,
     {} as never
   );
   return { service, prisma, notifications, rows };

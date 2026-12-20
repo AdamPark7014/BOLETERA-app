@@ -46,7 +46,13 @@ describe('Organización: solo campos de la ficha', () => {
 describe('Marca: sin dominio propio ni subdominios de la plataforma', () => {
   function build() {
     const prisma = { tenantTheme: { upsert: jest.fn().mockResolvedValue({}) } };
-    const service = new AdminService(prisma as never, {} as never, {} as never, {} as never);
+    const service = new AdminService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never
+    );
     return { service, prisma };
   }
 

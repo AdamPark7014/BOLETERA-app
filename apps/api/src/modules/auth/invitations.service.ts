@@ -1,4 +1,6 @@
 import {
+  Logger,
+  Optional,
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -6,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationService } from '../notification/notification.service';
 import { invalidateUserAuthCache } from './jwt.strategy';
 // Jerarquía única de roles (nadie concede por encima de su rango): la comparte
 // el cambio de rol del personal en organization/team-role.
@@ -51,7 +54,12 @@ export interface CreateInvitationInput {
 
 @Injectable()
 export class InvitationsService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(InvitationsService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private notifications?: NotificationService
+  ) {}
 
   /**
    * Aplica la invitación viva que corresponda al correo del usuario.
@@ -160,7 +168,45 @@ export class InvitationsService {
           },
         });
 
-    return this.toDto(invitation);
+    const emailed = await this.sendInvitationEmail(organizationId, email, input.role, expiresAt);
+    return { ...this.toDto(invitation), emailed };
+  }
+
+  /**
+   * Correo de la invitación (Adam, 20-12-2026). Sale solo con TEAM_INVITE_EMAILS_ENABLED=true;
+   * apagado, la invitación igual queda y se aplica cuando esa persona entra con su correo.
+   */
+  private async sendInvitationEmail(
+    organizationId: string,
+    email: string,
+    role: string,
+    expiresAt: Date
+  ): Promise<boolean> {
+    if (process.env.TEAM_INVITE_EMAILS_ENABLED !== 'true' || !this.notifications) return false;
+    try {
+      const org = await this.prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { name: true },
+      });
+      const adminUrl = String(process.env.ADMIN_URL || '').replace(/\/$/, '');
+      await this.notifications.enqueueEmail({
+        to: email,
+        subject: `Te invitaron al equipo de ${org?.name ?? 'Black Ticket'}`,
+        template: 'team-invitation',
+        data: {
+          organizationName: org?.name ?? 'Black Ticket',
+          role,
+          loginUrl: adminUrl ? `${adminUrl}/login` : null,
+          expiresAt: expiresAt.toISOString(),
+        },
+      });
+      return true;
+    } catch (error) {
+      this.logger.warn(
+        `Invitación a ${organizationId}: no salió el correo (${error instanceof Error ? error.message : String(error)})`
+      );
+      return false;
+    }
   }
 
   /** Invitaciones de una organización, más recientes primero. */

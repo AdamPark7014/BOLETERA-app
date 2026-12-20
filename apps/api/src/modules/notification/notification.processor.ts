@@ -18,6 +18,7 @@ import {
   orderConfirmationEmail,
   passwordResetEmail,
   eventAnnouncementEmail,
+  teamInvitationEmail,
   paymentPendingEmail,
   paymentReceivedEmail,
   payoutReadyEmail,
@@ -820,6 +821,13 @@ export class NotificationProcessor {
             subject: String(d.subject ?? 'Aviso del evento'),
             message: String(d.message ?? ''),
             eventUrl: (d.eventUrl as string) ?? null,
+          });
+        case 'team-invitation':
+          return teamInvitationEmail({
+            organizationName: String(d.organizationName ?? 'Black Ticket'),
+            role: String(d.role ?? ''),
+            loginUrl: (d.loginUrl as string) ?? null,
+            expiresAt: (d.expiresAt as string) ?? null,
           });
         case 'ticket-transfer':
           return ticketTransferEmail({
