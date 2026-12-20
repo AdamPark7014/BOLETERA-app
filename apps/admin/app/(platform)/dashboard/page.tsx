@@ -645,7 +645,8 @@ function Ritmo({ data }: { data: DashboardData }) {
           {payload && summary.total > 0 ? (
             <p className={styles.quiet} style={{ marginTop: 4 }}>
               {summary.rows.length < summary.total
-                ? `Los ${formatCount(summary.rows.length)} más urgentes de ${formatCount(summary.total)} eventos por venir`
+                ? // Sin cifra: el teléfono enseña menos renglones que la computadora y «Los 6» no cuadraba (revisión r13).
+                  `Los más urgentes de ${formatCount(summary.total)} eventos por venir`
                 : `${formatCount(summary.total)} ${summary.total === 1 ? 'evento por venir' : 'eventos por venir'}`}
             </p>
           ) : null}
