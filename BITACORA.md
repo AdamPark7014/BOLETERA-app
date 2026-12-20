@@ -3,6 +3,20 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:55 (México) · claude-code · publicadas las funciones nuevas del servidor (olas 2 a 4, taquilla y admin)
+
+Adam, en respuesta al resumen del coordinador que pedía su OK para publicar: «tienes mi ok».
+- Respaldo antes: `respaldos/blackticket-20261220-antes-olas-2a4.dump` (19 MB, encabezado PGDMP) y
+  `env-20261220-antes-olas-2a4`. Nota: `pg_dump` dentro del contenedor necesita `PGPASSWORD="$POSTGRES_PASSWORD"` y
+  `-h 127.0.0.1`; sin eso se queda pidiendo la contraseña.
+- `check-types` del repo: 12 de 12 en verde. Pruebas de la API: 118 suites, 1,058 pruebas en verde.
+- `desplegar.sh` publicó la imagen `blackticket:66a52857` y aplicó las migraciones `20261220090000_follows` y
+  `20261220100000_sale_alerts`.
+- Comprobación: `api/v1/health` respondió 200; metrics/today, me/follows, me/sale-alerts y PATCH taquilla/orders/:id/buyer
+  respondieron 401 sin sesión, o sea que existen; los 8 servicios están arriba; en los registros de la API no hay errores.
+- Los correos siguen apagados: el `.env` no trae BUYER_EMAILS_ENABLED, SALE_ALERT_EMAILS_ENABLED ni
+  TEAM_INVITE_EMAILS_ENABLED.
+
 ## 20-12-2026, 03:55 (México) · claude-code · Admin y Promotor Android ola 3b: arregla main (choque `correoValido`), neto y canales en Hoy, API de la ola 5, Promotor solo `promoter/*`, póster en eventos, tema vivo
 
 Pedidos del coordinador sobre mis archivos (`ui/admin`, `ui/promotor`, `data/Admin*`).

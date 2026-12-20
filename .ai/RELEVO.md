@@ -1,5 +1,6 @@
 # RELEVO
 
+> 20-12 03:55 · claude-code · PRODUCCIÓN: 66a52857 publicado con el OK de Adam (olas 2–4, taquilla, admin; migraciones follows y sale_alerts). Respaldo antes-olas-2a4. Correos apagados.
 > 20-12 03:55 · claude-code · Android Admin/Promotor ola 3b: arreglado el choque `correoValido` que rompía la compilación de main, neto y canales en Hoy, Promotor solo `promoter/*`, póster 3:4 en eventos, colores del tema sin congelar; 1,034 pruebas verdes en clon limpio, sin capturas; ver `BITACORA.md`.
 > 20-12 03:50 · claude-code · iOS comprador: Fase 1 hecha (capturas e `INDICE.md` en `C:\dev\datos\capataz\boletera-app\2026-12-20-fase1-ios\`; Inicio AX 375 con defecto abierto) y TestFlight b2: entrada con código y registro de 2 campos (`965cb1c4`), cartelera con `X-Tenant-Host` (la causa del «error» al entrar a Comprador era el host `api.`, no el rol) y modos por rol (`ab1ef0eb`). Pendiente: alta de `api.blackticketapp.com` como dominio de la organización en el servidor; Android debe mandar `X-Tenant-Host`. Ver `BITACORA.md`.
 > 20-12 03:40 · claude-code · Taquilla Android: hoja «Enviar boletos» con campo de correo cuando falta (PATCH buyer → share-link → mensaje con enlace), `buyerEmail` en Últimas ventas; 982 pruebas JVM, 33–38 del guion probados por HTTP contra :4000. Sin emulador ni capturas. Sin publicar.
