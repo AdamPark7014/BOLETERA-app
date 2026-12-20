@@ -43,7 +43,7 @@
         <string>ArchivoCondensed-ExtraBold.ttf</string>
     </array>
     <key>NSCameraUsageDescription</key>
-    <string>Black Ticket usa la cámara para leer el código QR de los boletos en la puerta del evento y para escanear el plano de un recinto.</string>
+    <string>Black Ticket usa la cámara para leer el código QR de los boletos en la puerta y en taquilla, y para escanear el plano de un recinto.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>Black Ticket usa el micrófono solo cuando tú lo activas, para dictar cómo es un recinto o qué cambiar en su mapa.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
