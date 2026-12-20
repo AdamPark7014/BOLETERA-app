@@ -2132,3 +2132,48 @@ button.textLink {
     text-overflow: ellipsis;
   }
 }
+
+/* Ficha en el teléfono, ronda 3 (revisor 19-12: «foto inset, tres niveles de botones, precio más débil que el
+   botón»): la foto va a sangre de orilla a orilla, sin tarjeta alrededor; el precio en blanco; y calendario,
+   cómo llegar y compartir quedan como una fila pareja de botones de 44 px. */
+@include bt.phone {
+  .hero {
+    margin-inline: -16px;
+    border-radius: 0;
+    background: transparent;
+
+    &::after {
+      display: none;
+    }
+  }
+
+  .heroMedia {
+    aspect-ratio: 4 / 3;
+  }
+
+  .heroCopy {
+    padding: 20px 16px 8px;
+  }
+
+  .heroFrom {
+    color: var(--text);
+    font-size: 17px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .heroLinks.heroLinks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > :not(.sr-only):not([role='status']) {
+      min-width: 0;
+      border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.2));
+      border-radius: 12px;
+    }
+
+    > :nth-last-child(2):nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+}
