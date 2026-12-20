@@ -32,6 +32,9 @@ struct AdminRaizView: View {
     @State private var enfocarBusqueda = false
     /// «Equipo» del Perfil: quién tiene cuenta, altas y bajas (M9).
     @State private var equipoAbierto = false
+    /// «Recintos y mapas» del Perfil: los mapas de cada recinto, con IA, voz o la foto de un plano (solo quien administra o es
+    /// gerente de recinto; el Promotor no).
+    @State private var recintosAbierto = false
 
     init() {}
 
@@ -56,6 +59,9 @@ struct AdminRaizView: View {
         }
         .sheet(isPresented: $equipoAbierto) {
             AdminEquipoView()
+        }
+        .fullScreenCover(isPresented: $recintosAbierto) {
+            RecintosRaizView()
         }
         // Sistema v2 (Noche / Marfil): al final, para que las hojas de arriba también lo hereden.
         .pielV2()
@@ -86,15 +92,28 @@ struct AdminRaizView: View {
             ventasHoy: hoy.ventasHoy, ordenesHoy: hoy.ordenesHoy, eventosProximos: proximos)
     }
 
-    /// «Administración» del Perfil: el equipo, solo para quien puede manejarlo.
+    /// «Administración» del Perfil: «Recintos y mapas» (quien administra o gerencia un recinto) y el equipo (quien lo maneja).
     private var gruposDelPerfil: [GrupoPerfil] {
-        guard AdminEquipoCalculo.puedeAdministrar(rol: sesion.usuario?.role) else { return [] }
-        var equipo = DatosFila(titulo: "Equipo")
-        equipo.icono = "ph_users"
-        equipo.subtitulo = "Altas, bajas y quién puede entrar"
-        equipo.subtituloCompleto = true
-        equipo.accion = { equipoAbierto = true }
-        return [GrupoPerfil(titulo: "Administración", filas: [equipo])]
+        let rol: String? = sesion.usuario?.role
+        var filas: [DatosFila] = []
+        if AdminEvPermisos.puedeVerRecintos(rol: rol) {
+            var recintos = DatosFila(titulo: "Recintos y mapas")
+            recintos.icono = "ph_map_trifold"
+            recintos.subtitulo = "Crea y edita los mapas con IA, voz o la foto de un plano"
+            recintos.subtituloCompleto = true
+            recintos.accion = { recintosAbierto = true }
+            filas.append(recintos)
+        }
+        if AdminEquipoCalculo.puedeAdministrar(rol: rol) {
+            var equipo = DatosFila(titulo: "Equipo")
+            equipo.icono = "ph_users"
+            equipo.subtitulo = "Altas, bajas y quién puede entrar"
+            equipo.subtituloCompleto = true
+            equipo.accion = { equipoAbierto = true }
+            filas.append(equipo)
+        }
+        if filas.isEmpty { return [] }
+        return [GrupoPerfil(titulo: "Administración", filas: filas)]
     }
 
     /// Un `NavigationStack` por destino (cada vista de pestaña trae el suyo; Perfil lo recibe aquí).

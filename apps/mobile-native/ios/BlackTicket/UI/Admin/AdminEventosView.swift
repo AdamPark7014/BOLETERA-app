@@ -23,7 +23,17 @@ struct AdminEventosView: View {
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetraSelector
+    @Environment(SessionStore.self) private var sesion
     @State private var fichaAbierta: AdminEventoFicha?
+    /// «Crear» de la barra (solo quien administra eventos) y, al terminar, el evento nuevo en su edición.
+    @State private var creando = false
+    @State private var edicionNueva: AdminEvEdicionPedida?
+
+    private var puedeCrear: Bool { AdminEvPermisos.puedeAdministrarEventos(rol: sesion.usuario?.role) }
+
+    private func recargarLista() {
+        Task { await modelo.cargar(api: api) }
+    }
 
     private var busquedaEnlazada: Binding<String> {
         Binding<String>(
@@ -45,6 +55,8 @@ struct AdminEventosView: View {
         .onChange(of: claveDeSeleccion, initial: true) { _, _ in
             elegirPrimeroSiHaceFalta()
         }
+        .adminEvPresentaCreacion($creando, edicion: $edicionNueva, alCambiar: { recargarLista() })
+        .adminEvPresentaEdicion($edicionNueva, alCambiar: { recargarLista() })
     }
 
     private var idsVisibles: [String] {
@@ -73,6 +85,13 @@ struct AdminEventosView: View {
             }
             .background(piel.fondo.ignoresSafeArea())
             .adminTituloBarra("Eventos")
+            .toolbar {
+                if puedeCrear {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        AdminEvBotonCrear { creando = true }
+                    }
+                }
+            }
             .searchable(
                 text: busquedaEnlazada,
                 placement: .navigationBarDrawer(displayMode: .always),
@@ -83,7 +102,7 @@ struct AdminEventosView: View {
                 }
             }
             .sheet(item: $fichaAbierta) { (ficha: AdminEventoFicha) in
-                AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes)
+                AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes, alCambiar: { recargarLista() })
             }
         }
     }
@@ -246,7 +265,8 @@ struct AdminEventosView: View {
 
     @ViewBuilder private var panelDetalle: some View {
         if let ficha = modelo.fichaElegida {
-            AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes, incrustado: true)
+            AdminEventoDetalleView(
+                ficha: ficha, alVerOrdenes: alVerOrdenes, incrustado: true, alCambiar: { recargarLista() })
                 .id(ficha.id)
                 .contenidoCentrado(maximo: Adaptable.anchoPanel)
         } else {
@@ -457,6 +477,11 @@ struct AdminEventoDetalleView: View {
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
     /// Va en un panel al lado de la lista (tableta): sin botón de cerrar y sin cerrar nada al saltar a las órdenes.
     var incrustado = false
+    /// Se llama cuando se editó, publicó, duplicó o canceló el evento: la lista se recarga.
+    var alCambiar: (() -> Void)? = nil
+    @Environment(SessionStore.self) private var sesion
+    /// La edición del evento (pantalla completa), con la hoja que debe abrirse sola.
+    @State private var edicion: AdminEvEdicionPedida?
     @State private var resumen = AdminEventoDetalleModelo()
     @State private var gruposAbiertos: Set<String> = []
     /// La pestaña elegida. Cada una enseña solo lo suyo (ADM-R3-04): ya no son anclas de una sola página.
@@ -528,6 +553,10 @@ struct AdminEventoDetalleView: View {
         .sheet(isPresented: $operacionAbierta) {
             AdminOperacionEventoHoja(eventoId: ficha.id, titulo: ficha.titulo)
         }
+        .adminEvPresentaEdicion($edicion, alCambiar: {
+            alCambiar?()
+            Task { await resumen.cargar(api: api, id: ficha.id) }
+        })
     }
 
     // MARK: Fila fija: pestañas y cerrar
@@ -655,6 +684,9 @@ struct AdminEventoDetalleView: View {
             }
             BotonBT(titulo: "Operación del evento", estilo: .secundario, icono: "ph_sliders_horizontal") {
                 operacionAbierta = true
+            }
+            AdminEvGrupoEvento(rol: sesion.usuario?.role) { (hoja: AdminEvEditarHoja?) in
+                edicion = AdminEvEdicionPedida(eventoId: ficha.id, inicial: hoja)
             }
             datosGenerales
         }
