@@ -194,6 +194,11 @@ function TableroDatos({ canChannels, canCreate }: { canChannels: boolean; canCre
 
       <Indicadores data={data} range={range} withProjection={canChannels} />
 
+      {/* Lo urgente primero: las alertas críticas quedaban al final de casi 5,000 px en el teléfono (revisión r9). */}
+      <div className={styles.panel}>
+        <Alertas data={data} />
+      </div>
+
       <div className={styles.split}>
         <div className={`${styles.panel} ${styles.splitWide} ${own.chartPanel}`}>
           <Serie data={data} range={range} metric={metric} onMetric={setMetric} />
@@ -213,10 +218,6 @@ function TableroDatos({ canChannels, canCreate }: { canChannels: boolean; canCre
             <Actividad data={data} />
           </div>
         )}
-      </div>
-
-      <div className={styles.panel}>
-        <Alertas data={data} />
       </div>
     </section>
   );
