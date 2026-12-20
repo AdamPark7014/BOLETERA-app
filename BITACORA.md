@@ -3,6 +3,24 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 05:40 (México) · claude-code · Android: ver, CREAR y editar los mapas de los recintos desde la app (agente M-RECINTOS)
+
+Adam (20-12): «falta poder ver y CREAR los mapas del recinto desde la app, "crearlos con IA y demás"». Misma función y mismos textos que iOS.
+- **Qué hay** (todo nuevo, en `ui/recintos/` y `data/Recintos*.kt`; no toqué `ui/admin`, `MainActivity`, `PerfilEquipo`, gradle ni el Manifest): lista con miniatura,
+  aforo y estado; recinto nuevo; crear el mapa con **plantilla**, **descripción escrita o dictada** o **foto/PDF del plano** (cámara con permiso explícito, Photo Picker y
+  selector de documentos; la imagen se reduce a 2000 px y JPEG ≤ 5 MB); mapa 2D con zoom, arrastre y toque por zona (reusa el lector del comprador, sin cambiarlo);
+  chat «Editar con IA» con propuesta que se ve antes de aplicar; deshacer y rehacer (50 pasos); renombrar y recolorear zona; Borrador → Revisión → Publicado → Archivo con
+  versiones y restaurar (confirmación en rojo en lo irreversible); bloquear y devolver lugares por evento. `RecintosRaiz` es la entrada; «Ver en 3D» es `onVer3D` (null = oculto).
+- El motor de edición de `packages/venue-engine/ai-edit` está portado a Kotlin (`RecintosEdicion.kt`); `ai-edit` solo devuelve `{reply, ops}` y las aplica el cliente.
+  `rebuild` no se porta: pide confirmación y se hace con `from-template`.
+- Cliente de red propio (`RecintosHttp`): el `ApiClient` espera 12 s y el mapa pesa ~7 MB (viene dos veces) y la IA tarda hasta 40 s; avisa los MB reales, se cancela con la corrutina.
+- **Falta en el API**: `POST admin/venues` (crear recinto) responde 404, también en la web; la app lo dice con claridad. `from-template` y `suggest` guardan al momento.
+- Verificado: clon limpio de `main`, `:app:testDebugUnitTest :app:assembleDebug` en verde (1,120 pruebas; 74 son de Recintos), `pnpm check-movil` sin colores sueltos nuevos míos,
+  probes contra la API local (login, lista, mapa de 8,000 butacas, workflow, eventos y bloqueos; los ids de butaca del mapa son los de la base). **Sin emulador ni capturas**
+  (el 5554 es de otro agente): lo visual está sin ver; guion y entrada en `C:\dev\datos\capataz\boletera-app\2026-12-20-mapas-3d\` (`GUION-RECINTOS-ANDROID.md`, `INTEGRAR-RECINTOS-ANDROID.md`).
+- Pendiente: la fila «Recintos y mapas» en el Perfil del Admin (agente de Admin), las capturas y el Capataz, `POST admin/venues`, el visor 3D (`onVer3D`), y «Proteger de la IA» y
+  «Nivel de precio» por zona que iOS sí trae.
+
 ## 20-12-2026, 05:10 (México) · claude-code · iOS: ver, CREAR y editar los mapas de los recintos desde la app (agente M-RECINTOS)
 
 Adam (20-12): «falta poder ver y CREAR los mapas del recinto desde la app, "crearlos con IA y demás"».
