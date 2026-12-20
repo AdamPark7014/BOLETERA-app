@@ -3541,3 +3541,12 @@ button.kpi:focus-visible {
     padding-block: 0;
   }
 }
+
+/* Tableta (capataz 19-12): estado y canal de la orden en un renglón, para que la fila no pase de 48 px. */
+@media (pointer: coarse) and (min-width: 641px) and (max-width: 1279px) {
+  .orderState {
+    flex-wrap: nowrap;
+    gap: 6px;
+    white-space: nowrap;
+  }
+}

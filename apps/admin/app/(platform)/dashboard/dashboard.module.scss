@@ -634,13 +634,14 @@
   border-radius: 14px;
 }
 
-/* Teléfono (capataz 19-12): el ritmo enseña los 3 eventos más urgentes; el resto, en «Ver los N eventos». */
+/* Teléfono (capataz 19-12): el ritmo enseña los 2 eventos más urgentes (la tarjeta cabe en media pantalla); el resto,
+   en «Ver los N eventos». */
 @media (max-width: 640px) {
   .paceHead {
     display: none;
   }
 
-  .paceItem:nth-child(n + 5) {
+  .paceItem:nth-child(n + 4) {
     display: none;
   }
 }

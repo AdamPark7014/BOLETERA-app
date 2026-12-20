@@ -65,8 +65,17 @@ function ReportesBody() {
   const session = useSession();
   const [sales, setSales] = useState<SalesRow[] | null>(null);
   const [salesNote, setSalesNote] = useState<string | null>(null);
-  // El corte enseña los 5 canales que más venden; el resto, al pedirlo.
+  // El corte enseña los canales que más venden (5, o 4 en el teléfono); el resto, al pedirlo.
   const [allChannels, setAllChannels] = useState(false);
+  // En el teléfono, 4: la tarjeta cabe en media pantalla y deja ver lo que sigue (capataz 19-12).
+  const [channelCap, setChannelCap] = useState(5);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)');
+    const apply = () => setChannelCap(mq.matches ? 4 : 5);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
   const [venues, setVenues] = useState<EgressOverviewVenue[] | null>(null);
   // Los recintos sin pasillos dibujados no tienen nada que calcular: van juntos en un solo aviso, no un renglón vacío cada uno.
   const sinRutas = (venues ?? []).filter(
@@ -258,7 +267,7 @@ function ReportesBody() {
                 </tr>
               </thead>
               <tbody>
-                {(allChannels ? rows : rows.slice(0, 5)).map((row) => {
+                {(allChannels ? rows : rows.slice(0, channelCap)).map((row) => {
                   const share = total > 0 ? (row.total / total) * 100 : 0;
                   return (
                     <tr key={row.channel}>
@@ -290,7 +299,7 @@ function ReportesBody() {
                 })}
               </tbody>
             </table>
-            {rows.length > 5 && !allChannels ? (
+            {rows.length > channelCap && !allChannels ? (
               <button
                 type="button"
                 className={rep.channelMore}
