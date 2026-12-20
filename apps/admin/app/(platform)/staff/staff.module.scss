@@ -508,3 +508,48 @@ td.roleCell {
     background: var(--card);
   }
 }
+
+/* Revisor r5: filas de 120 px con el 40 % derecho vacío. El rol vuelve a la derecha del nombre, como el valor de
+   una fila de Ajustes de iOS, con un ancho tope para que el nombre siga legible. */
+@media (max-width: 640px) {
+  .teamTable.teamTable {
+    tr {
+      grid-template-columns: minmax(0, 1fr) 128px;
+      column-gap: 8px;
+      min-height: 64px;
+    }
+
+    .roleCell {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+      width: 128px;
+      min-width: 0;
+      max-width: 128px;
+      padding-left: 0;
+
+      > * {
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      button {
+        display: inline-flex;
+        max-width: 128px;
+        overflow: hidden;
+        white-space: nowrap;
+
+        > span:first-child {
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        > svg,
+        > span:last-child:not(:first-child) {
+          flex: none;
+        }
+      }
+    }
+  }
+}
