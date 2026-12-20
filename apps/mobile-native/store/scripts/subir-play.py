@@ -109,7 +109,7 @@ def main() -> None:
         if not a.mapping.is_file():
             sys.exit(f"No existe el mapping {a.mapping}")
         with a.mapping.open("rb") as f:
-            r = s.post(f"{UPLOAD}/{a.paquete}/edits/{edit}/apks/{codigo}/deobfuscationFiles/proguardMapping",
+            r = s.post(f"{UPLOAD}/{a.paquete}/edits/{edit}/apks/{codigo}/deobfuscationFiles/proguard",
                        params={"uploadType": "media"}, data=f,
                        headers={"Content-Type": "application/octet-stream"}, timeout=600)
         revisar(r, "subir el mapping de R8")
