@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:55 (México) · claude-code · Admin y Promotor Android ola 3b: arregla main (choque `correoValido`), neto y canales en Hoy, API de la ola 5, Promotor solo `promoter/*`, póster en eventos, tema vivo
+
+Pedidos del coordinador sobre mis archivos (`ui/admin`, `ui/promotor`, `data/Admin*`).
+- **main estaba roto para Android**: `fun correoValido` existía en `AdminOperacion.kt` (mío, `0313da4a`) y Taquilla ola 2b (`84cb5882`) agregó otra igual en `data/TaquillaEntrega.kt`; el mismo
+  paquete no compila («Conflicting overloads»). Renombré la mía a `correoDeInvitacionValido`. Quien toque `data/` debe compilar sobre HEAD antes de empujar.
+- **Hoy**: «Neto» en el mosaico (ventas − comisión − reembolsos; si el servidor no lo manda, vuelve «Ayer, todo el día») y sección «Por canal» con barra apilada (web, app, taquilla, otros;
+  un solo dorado en pasos de opacidad, números y orden dicen lo mismo; con un solo canal no se pinta; Web/App/Taquilla abren sus órdenes). Lee `today.net/commission/refunds/byChannel`.
+- **Cancelar orden**: el texto dice que se liberan los apartados y el resultado cuenta los lugares liberados (`holdsReleased`). **Invitar**: lee `emailed` y no promete un correo que no salió.
+- **Promotor solo `promoter/*`** (el 403 del PROMOTOR es a propósito): Ventas ya no ofrece Venta en vivo, Meta, Cupones, Lista de espera ni Avísame; queda «Reportes» (estado de cuenta y
+  exportar ventas/estado de cuenta, que usan `promoter/events/:id/statement[.csv]` y `sales.csv`), sin Analítica; el Perfil del Promotor ya no trae «Equipo». El Admin conserva todo.
+- **Póster del evento** (`ui/admin/PosterDeEvento.kt`): 3:4 con la fecha («13 DIC») como etiqueta, imagen con caché de Coil y fundido, respaldo con degradado, inicial y fecha si no hay arte o
+  no llega. Está en la lista de Eventos, en «Eventos en riesgo» y «Próximos» de Hoy, en la cabecera del detalle (con letra grande va arriba) y, en miniatura sin fecha, en el selector del Promotor.
+- **Tema**: Admin y Promotor ya pasan por `TemaDePerfil` (Noche, Marfil, Automático). Encontré dos colores del tema guardados en un `val` de archivo (`OroHoy`, `Marca_Dorado`) que se quedaban
+  con el tema del primer arranque: ahora se leen en cada recomposición. `AdminTemaTest` vigila que no vuelva a pasar (ningún `val` de archivo con `Marca/Pieles/Bt/LocalPiel` y ninguna piel fija).
+  **No es mío y queda anotado**: `res/values/themes.xml` fija `windowBackground` negro (arranque en frío en Marfil).
+- Pruebas: clon limpio de HEAD con mis archivos encima, `:app:testDebugUnitTest :app:assembleDebug`: **1,034 pruebas, 0 fallas** (49 en `AdminOperacionTest`, 4 en `AdminPosterTest`, 2 en `AdminTemaTest`); APK debug armado.
+  `lint-movil`: cero colores sueltos míos. Guion de capturas al día en `C:\dev\datos\capataz\boletera-app\2026-12-20-ola3-admin-android\GUION-CAPTURAS.md`; **sigue sin capturas**: el capataz no puede dar 10.
+- Pendiente: selector Hoy/7/30 días, selector de organización y campana, entradas por hora del Promotor, iOS (otro hilo), y revisar a ojo posters y temas con el emulador.
+
 ## 20-12-2026, 03:50 (México) · claude-code · iOS: «error» al entrar a Comprador (era el host del API, no el rol) y «Cambiar de modo» solo con lo que la cuenta puede abrir
 
 - **Reporte (coordinador, de Adam en TestFlight):** con el súper admin, «Cambiar de modo» ofrece Comprador y al entrar marca error; no deben salir modos que la cuenta no puede abrir. Los círculos de colores de las pestañas no son del sistema v2.

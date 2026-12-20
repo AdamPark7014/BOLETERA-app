@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.AlertaOperativa
+import mx.boletera.mobile.data.CanalDeVenta
 import mx.boletera.mobile.data.DestinoAtencion
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FiltroOrdenes
@@ -50,6 +51,7 @@ import mx.boletera.mobile.data.acumulado
 import mx.boletera.mobile.data.deltaDeHoy
 import mx.boletera.mobile.data.eventosEnAlerta
 import mx.boletera.mobile.data.itemsPorAtender
+import mx.boletera.mobile.data.porcionesDeCanales
 import mx.boletera.mobile.ui.BtLetra
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
@@ -61,7 +63,12 @@ import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 
-private val OroHoy = Marca.DoradoSuave
+/**
+ * El oro de la tarjeta negra. Se lee del tema vivo cada vez (nunca se guarda en un `val` de arriba: se quedaba con el tema
+ * del primer arranque). La tarjeta es oscura en Noche y en Marfil, así que va el oro de relleno, no el «gold-ink» de texto.
+ */
+private val OroHoy: Color
+    @Composable get() = Marca.Dorado
 
 /** Si una línea de comparación es buena noticia, mala o solo un dato. */
 internal enum class Tono { SUBE, BAJA, NEUTRO }
@@ -194,6 +201,7 @@ internal fun HoyPantalla(
                         salidas = salidas,
                     )
                     MosaicoDeCifras(t, salidas.onAbrirOrdenes)
+                    PorCanalHoy(t.canales, salidas.onAbrirOrdenes)
                 }
 
                 CargaVista(
@@ -461,21 +469,29 @@ private fun iconoDeAtencion(clave: String) = when (clave) {
 /** Cuatro cifras de a dos, cada una a su lista: boletos, órdenes, ticket promedio y lo de ayer completo. */
 @Composable
 private fun MosaicoDeCifras(t: TableroHoy, abrir: (FiltroOrdenes) -> Unit) {
-    if (t.sinVentas && t.ayerTodoElDia == null) return
+    if (t.sinVentas && t.ayerTodoElDia == null && t.neto == null) return
     val ahora = System.currentTimeMillis()
     val hoy0 = FormatoEquipo.inicioDelDiaMxMs(ahora)
     val ayer0 = FormatoEquipo.inicioDelDiaMxMs(ahora, 1)
+    val cobradasHoy = FiltroOrdenes(estado = "COMPLETED", desdeMs = hoy0)
     val cifras = buildList {
-        add(Triple("Boletos", FormatoEquipo.entero(t.boletosHoy), FiltroOrdenes(estado = "COMPLETED", desdeMs = hoy0)))
-        add(Triple("Órdenes", FormatoEquipo.entero(t.ordenesHoy), FiltroOrdenes(desdeMs = hoy0)))
-        add(Triple("Ticket promedio", if (t.ordenesHoy > 0) FormatoEquipo.pesos(t.ticketPromedio, 0) else "–", FiltroOrdenes(estado = "COMPLETED", desdeMs = hoy0)))
-        t.ayerTodoElDia?.let { add(Triple("Ayer, todo el día", FormatoEquipo.pesos(it, 0), FiltroOrdenes(estado = "COMPLETED", desdeMs = ayer0, hastaMs = hoy0 - 1))) }
+        add(CifraDelMosaico("Boletos", FormatoEquipo.entero(t.boletosHoy), cobradasHoy))
+        add(CifraDelMosaico("Órdenes", FormatoEquipo.entero(t.ordenesHoy), FiltroOrdenes(desdeMs = hoy0)))
+        add(CifraDelMosaico("Ticket promedio", if (t.ordenesHoy > 0) FormatoEquipo.pesos(t.ticketPromedio, 0) else "–", cobradasHoy))
+        // Neto = ventas − comisión − reembolsos de hoy. Con un servidor que aún no lo calcula, lo de ayer completo.
+        if (t.neto != null) {
+            add(CifraDelMosaico("Neto", FormatoEquipo.pesos(t.neto, 0), cobradasHoy, "Sin comisión ni reembolsos"))
+        } else {
+            t.ayerTodoElDia?.let {
+                add(CifraDelMosaico("Ayer, todo el día", FormatoEquipo.pesos(it, 0), FiltroOrdenes(estado = "COMPLETED", desdeMs = ayer0, hastaMs = hoy0 - 1)))
+            }
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
         cifras.chunked(2).forEach { par ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                par.forEach { (etiqueta, valor, filtro) ->
-                    CifraDeHoy(etiqueta, valor, { abrir(filtro) }, Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                par.forEach { c ->
+                    CifraDeHoy(c.etiqueta, c.valor, { abrir(c.filtro) }, Modifier.weight(1f).fillMaxHeight(), c.nota)
                 }
                 if (par.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -483,8 +499,10 @@ private fun MosaicoDeCifras(t: TableroHoy, abrir: (FiltroOrdenes) -> Unit) {
     }
 }
 
+private data class CifraDelMosaico(val etiqueta: String, val valor: String, val filtro: FiltroOrdenes, val nota: String? = null)
+
 @Composable
-private fun CifraDeHoy(etiqueta: String, valor: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun CifraDeHoy(etiqueta: String, valor: String, onClick: () -> Unit, modifier: Modifier = Modifier, nota: String? = null) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(Radio.Tarjeta)
     Column(
@@ -499,6 +517,82 @@ private fun CifraDeHoy(etiqueta: String, valor: String, onClick: () -> Unit, mod
     ) {
         Texto(etiqueta, tam = 14.sp, color = piel.tintaSuave, maxLineas = 2)
         TextoQueSeEncoge(valor, BtLetra.Figure.estilo, piel.tinta)
+        if (nota != null) Texto(nota, tam = 14.sp, color = piel.tintaSuave, maxLineas = 3)
+    }
+}
+
+// ───────────────────────── Por canal ─────────────────────────
+
+/** El canal de la orden que corresponde a cada grupo de la app; «otros» junta varios y no abre una lista sola. */
+private fun canalDeOrden(clave: String): String? = when (clave) {
+    "web" -> "WEB"
+    "app" -> "MOBILE"
+    "taquilla" -> "TAQUILLA"
+    else -> null
+}
+
+/**
+ * Cómo se reparte lo vendido hoy: una barra apilada y, debajo, una fila por canal con su importe y su porcentaje. El
+ * color nunca va solo: el orden (el que más deja, primero) y los números dicen lo mismo. Con un solo canal no hay nada
+ * que repartir y no se pinta.
+ */
+@Composable
+private fun PorCanalHoy(canales: List<CanalDeVenta>, abrir: (FiltroOrdenes) -> Unit) {
+    if (canales.size < 2) return
+    val piel = LocalPiel.current
+    val porciones = porcionesDeCanales(canales)
+    if (porciones.isEmpty()) return
+    val hoy0 = FormatoEquipo.inicioDelDiaMxMs(System.currentTimeMillis())
+    val tonos = listOf(1f, 0.7f, 0.45f, 0.25f).map { piel.acento.copy(alpha = it) }
+    val forma = RoundedCornerShape(Radio.Tarjeta)
+    val resumen = canales.indices.joinToString(", ") { i ->
+        "${canales[i].etiqueta} ${FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(porciones[i] * 100.0))}"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+        Cifra("Por canal", BtLetra.Headline.estilo.fontSize, piel.tinta, peso = FontWeight.SemiBold)
+        Column(
+            Modifier.fillMaxWidth().clip(forma).background(piel.superficie, forma).border(1.dp, piel.borde, forma).padding(Esp.M),
+            verticalArrangement = Arrangement.spacedBy(Esp.S),
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clearAndSetSemantics { contentDescription = "Ventas de hoy por canal: $resumen" },
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                porciones.forEachIndexed { i, p ->
+                    Box(Modifier.weight(p.coerceAtLeast(0.03f)).fillMaxHeight().background(tonos[i.coerceAtMost(tonos.lastIndex)]))
+                }
+            }
+            canales.forEachIndexed { i, c ->
+                val canal = canalDeOrden(c.clave)
+                val pct = FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(porciones[i] * 100.0))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Alto.Fila)
+                        .then(
+                            if (canal != null) Modifier.clickable(
+                                role = Role.Button,
+                                onClickLabel = "Ver las órdenes de ${c.etiqueta}",
+                                onClick = { abrir(FiltroOrdenes(estado = "COMPLETED", desdeMs = hoy0, canal = canal)) },
+                            ) else Modifier,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.foundation.layout.Box(Modifier.size(12.dp).background(tonos[i.coerceAtMost(tonos.lastIndex)], CircleShape))
+                    Spacer(Modifier.width(Esp.S + 4.dp))
+                    Column(Modifier.weight(1f)) {
+                        Texto(c.etiqueta, color = piel.tinta, maxLineas = 2)
+                        Texto("${FormatoEquipo.boletos(c.boletos)} · $pct", tam = 14.sp, color = piel.tintaSuave, tabular = true, maxLineas = 2)
+                    }
+                    Spacer(Modifier.width(Esp.S))
+                    Cifra(FormatoEquipo.pesos(c.importe, 0), 16.sp, piel.tinta, peso = FontWeight.SemiBold, maxLineas = 1)
+                }
+            }
+        }
     }
 }
 

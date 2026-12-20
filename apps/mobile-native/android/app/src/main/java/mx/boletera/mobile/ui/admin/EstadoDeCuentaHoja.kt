@@ -166,6 +166,8 @@ internal fun HojaExportar(
     eventoTitulo: String,
     alSinSesion: () -> Unit,
     onCerrar: () -> Unit,
+    /** La analítica es de «metrics» (Admin): al Promotor no se le ofrece. */
+    conAnalitica: Boolean = true,
 ) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
@@ -203,6 +205,7 @@ internal fun HojaExportar(
                     chevron = bajando != "cuenta",
                     onClick = { bajar("cuenta", nombreArchivoEstadoDeCuenta(eventoTitulo, ahora)) { ops.estadoDeCuentaCsv(eventoId) } },
                 ),
+            ) + if (conAnalitica) listOf(
                 DatosFila(
                     "Analítica",
                     icono = Ph.ChartLineUp,
@@ -211,7 +214,7 @@ internal fun HojaExportar(
                     chevron = bajando != "analitica",
                     onClick = { bajar("analitica", nombreArchivoAnalitica(eventoTitulo, ahora)) { ops.analiticaCsv(eventoId) } },
                 ),
-            ),
+            ) else emptyList(),
         )
         MensajesDeAccion(accion)
         nota?.let { Texto(it, tam = 14.sp, color = LocalPiel.current.aviso) }

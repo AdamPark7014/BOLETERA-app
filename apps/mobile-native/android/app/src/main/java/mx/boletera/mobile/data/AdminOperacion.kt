@@ -48,9 +48,36 @@ data class TableroHoy(
     val ayerALaHora: Double?,
     val ayerTodoElDia: Double?,
     val pendientes: PorAtender?,
+    /** Ventas menos comisión y reembolsos de hoy; null si el servidor es de antes de calcularlo. */
+    val neto: Double? = null,
+    val comision: Double? = null,
+    val reembolsos: Double? = null,
+    /** Hoy por canal (web, app, taquilla, otros), en ese orden; vacío si el servidor no lo manda. */
+    val canales: List<CanalDeVenta> = emptyList(),
 ) {
     val sinVentas: Boolean
         get() = ventasHoy <= 0.0 && ordenesHoy == 0 && hoyPorHora.none { it > 0.0 }
+}
+
+/** Lo vendido hoy por un canal: web, app, taquilla u otros (cortesías, API, corporativo…). */
+data class CanalDeVenta(val clave: String, val etiqueta: String, val importe: Double, val boletos: Int, val ordenes: Int)
+
+private val CANALES_DE_HOY = listOf("web" to "Web", "app" to "App", "taquilla" to "Taquilla", "other" to "Otros")
+
+/** Los canales con ventas, del que más deja al que menos; vacío si no hay ninguna (no se pinta una barra de ceros). */
+internal fun parseCanales(o: JSONObject?): List<CanalDeVenta> {
+    o ?: return emptyList()
+    return CANALES_DE_HOY.mapNotNull { (clave, etiqueta) ->
+        val c = o.optJSONObject(clave) ?: return@mapNotNull null
+        CanalDeVenta(clave, etiqueta, c.optDouble("amount", 0.0), c.optInt("tickets"), c.optInt("orders"))
+    }.filter { it.importe > 0.0 || it.ordenes > 0 }.sortedByDescending { it.importe }
+}
+
+/** Porción de cada canal en el total (0 a 1); suman 1. Sin ventas, lista vacía. */
+fun porcionesDeCanales(canales: List<CanalDeVenta>): List<Float> {
+    val total = canales.sumOf { it.importe.coerceAtLeast(0.0) }
+    if (total <= 0.0) return emptyList()
+    return canales.map { (it.importe.coerceAtLeast(0.0) / total).toFloat() }
 }
 
 private fun JSONObject.doubles24(nombre: String): List<Double> {
@@ -85,6 +112,10 @@ internal fun parseTableroHoy(raw: String): TableroHoy {
         ayerALaHora = ayer?.let { if (it.has("amountSoFar")) it.optDouble("amountSoFar", 0.0) else null },
         ayerTodoElDia = ayer?.let { if (it.has("amountFullDay")) it.optDouble("amountFullDay", 0.0) else null },
         pendientes = parsePorAtender(o.optJSONObject("pending")),
+        neto = if (hoy.has("net") && !hoy.isNull("net")) hoy.optDouble("net", 0.0) else null,
+        comision = if (hoy.has("commission") && !hoy.isNull("commission")) hoy.optDouble("commission", 0.0) else null,
+        reembolsos = if (hoy.has("refunds") && !hoy.isNull("refunds")) hoy.optDouble("refunds", 0.0) else null,
+        canales = parseCanales(hoy.optJSONObject("byChannel")),
     )
 }
 
@@ -619,8 +650,8 @@ internal fun cuerpoDeInvitacion(organizacion: String, correo: String, rol: Strin
     .put("email", correo.trim().lowercase())
     .put("role", rol)
 
-/** Un correo con forma de correo; el API valida el resto. */
-fun correoValido(texto: String): Boolean = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$").matches(texto.trim())
+/** Un correo con forma de correo para invitar al equipo; el API valida el resto. (Con nombre propio: `correoValido` ya existe en Taquilla.) */
+fun correoDeInvitacionValido(texto: String): Boolean = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$").matches(texto.trim())
 
 // ───────────────────────── Estado de cuenta (M5) ─────────────────────────
 
@@ -755,7 +786,32 @@ fun puedeCancelarOrden(rol: String?, estado: String): Boolean =
 fun confirmacionDeCancelarOrden(folio: String, estado: String): TextoDeConfirmacion = TextoDeConfirmacion(
     titulo = "¿Cancelar la orden $folio?",
     mensaje = (if (estado == "PENDING") "No se cobró: el comprador no pagó." else "El pago falló y no se cobró nada.") +
-        " La orden queda cancelada y no se puede reabrir. Si la persona quiere comprar, tendrá que hacer otra orden.",
+        " Los lugares que tenía apartados se liberan para otros compradores. La orden queda cancelada y no se puede reabrir: " +
+        "si la persona quiere comprar, tendrá que hacer otra orden.",
     boton = "Sí, cancelar la orden",
     peligro = true,
 )
+
+/** `{id, publicId, status, holdsReleased}` de `POST admin/orders/:id/cancel`: cuántos lugares apartados se liberaron. */
+internal fun parseCancelacion(raw: String): Int = JSONObject(raw).optInt("holdsReleased")
+
+/** Lo que se le dice a quien canceló: la orden y, si los hubo, cuántos lugares volvieron a venta. */
+fun mensajeDeOrdenCancelada(lugaresLiberados: Int): String = when {
+    lugaresLiberados <= 0 -> "Orden cancelada."
+    lugaresLiberados == 1 -> "Orden cancelada. Se liberó 1 lugar."
+    else -> "Orden cancelada. Se liberaron $lugaresLiberados lugares."
+}
+
+/** `emailed` de `POST auth/invitations`: true solo si el servidor mandó el correo (viene apagado por omisión). */
+internal fun parseInvitacionEnviada(raw: String): Boolean =
+    runCatching { JSONObject(raw).optBoolean("emailed", false) }.getOrDefault(false)
+
+/** El resultado de invitar, sin prometer un correo que no salió. */
+fun mensajeDeInvitacion(correo: String, rol: String, correoEnviado: Boolean): String {
+    val comoQue = etiquetaRolDeEquipo(rol).lowercase()
+    return if (correoEnviado) {
+        "Invitación enviada a $correo. Entra como $comoQue cuando cree su cuenta con ese correo."
+    } else {
+        "Invitación guardada para $correo, pero el correo no salió: avísale tú. Entra como $comoQue cuando cree su cuenta con ese correo."
+    }
+}

@@ -49,10 +49,9 @@ class AdminOperacionApi(private val api: ApiClient) {
 
     // ── Cancelar una orden (M7) ──
 
-    /** Cancela una orden sin cobro. El motivo queda en el registro del servidor. */
-    suspend fun cancelarOrden(id: String, motivo: String = "Cancelada desde la app") {
-        api.post("admin/orders/${enc(id)}/cancel", JSONObject().put("reason", motivo))
-    }
+    /** Cancela una orden sin cobro y devuelve cuántos lugares apartados se liberaron. El motivo queda en el registro del servidor. */
+    suspend fun cancelarOrden(id: String, motivo: String = "Cancelada desde la app"): Int =
+        parseCancelacion(api.post("admin/orders/${enc(id)}/cancel", JSONObject().put("reason", motivo)))
 
     // ── Meta de ventas (M6) ──
 
@@ -136,9 +135,9 @@ class AdminOperacionApi(private val api: ApiClient) {
         emptyList()
     }
 
-    suspend fun invitar(organizacion: String, correo: String, rol: String) {
-        api.post("auth/invitations", cuerpoDeInvitacion(organizacion, correo, rol))
-    }
+    /** Guarda la invitación; devuelve si el servidor además mandó el correo (apagado por omisión). */
+    suspend fun invitar(organizacion: String, correo: String, rol: String): Boolean =
+        parseInvitacionEnviada(api.post("auth/invitations", cuerpoDeInvitacion(organizacion, correo, rol)))
 
     suspend fun revocarInvitacion(id: String) {
         api.delete("auth/invitations/${enc(id)}")

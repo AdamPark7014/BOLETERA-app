@@ -165,10 +165,25 @@ internal fun EventoDetalle(
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             item(key = "cabecera") {
-                Column(Modifier.padding(horizontal = Esp.Margen), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
-                    Cifra(titulo, 28.sp, piel.tinta, maxLineas = 2, peso = FontWeight.SemiBold)
-                    if (cuando.isNotBlank()) Texto(cuando, tam = 14.sp, color = piel.tintaSuave)
-                    if (lugar.isNotBlank()) Texto(lugar, tam = 14.sp, color = piel.tintaSuave, maxLineas = 2)
+                val imagen = dato?.imagen ?: base?.imagen
+                val textos: @Composable (Modifier) -> Unit = { modificador ->
+                    Column(modificador, verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+                        Cifra(titulo, 28.sp, piel.tinta, maxLineas = if (letraGrande) 4 else 3, peso = FontWeight.SemiBold)
+                        if (cuando.isNotBlank()) Texto(cuando, tam = 14.sp, color = piel.tintaSuave, maxLineas = 3)
+                        if (lugar.isNotBlank()) Texto(lugar, tam = 14.sp, color = piel.tintaSuave, maxLineas = 3)
+                    }
+                }
+                // El póster del evento a la izquierda; con letra grande arriba, para que el título tenga todo el ancho.
+                if (letraGrande) {
+                    Column(Modifier.padding(horizontal = Esp.Margen), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+                        PosterDeEvento(imagen, titulo, empieza, ancho = 96.dp)
+                        textos(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(Modifier.padding(horizontal = Esp.Margen), horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
+                        PosterDeEvento(imagen, titulo, empieza, ancho = 96.dp)
+                        textos(Modifier.weight(1f))
+                    }
                 }
             }
             when (val e = resumen.estado) {
@@ -361,7 +376,9 @@ internal fun avisoZonasSinOrden(zonas: List<ZonaResumen>): String? {
     else "$n zonas con boletos vendidos no tienen orden ligada, por eso no muestran monto."
 }
 
-private val Marca_Dorado = mx.boletera.mobile.ui.Marca.DoradoSuave
+/** El oro de la tarjeta negra del resumen: del tema vivo, no de un `val` que se queda con el del primer arranque. */
+private val Marca_Dorado: Color
+    @Composable get() = mx.boletera.mobile.ui.Marca.Dorado
 
 @Composable
 private fun DatoOscuro(etiqueta: String, valor: String) {

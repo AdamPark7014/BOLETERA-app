@@ -207,7 +207,8 @@ private fun ContenidoVentas(
         SeccionTiposDeComprador(tipos, r.id)
 
         if (gestion != null) {
-            TituloSeccion("Gestionar")
+            // El Promotor solo tiene reportes (el grupo ya se titula «Reportes»): sin un título de más.
+            if (gestion.completo) TituloSeccion("Gestionar")
             AccionesDeEvento(gestion, r.id, r.titulo, t.vendidos, t.ingresoBoletos)
         }
 

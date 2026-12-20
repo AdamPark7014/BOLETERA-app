@@ -23,8 +23,9 @@ import mx.boletera.mobile.data.AdminOperacionApi
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.InvitacionEquipo
 import mx.boletera.mobile.data.MiembroEquipo
-import mx.boletera.mobile.data.correoValido
+import mx.boletera.mobile.data.correoDeInvitacionValido
 import mx.boletera.mobile.data.etiquetaRolDeEquipo
+import mx.boletera.mobile.data.mensajeDeInvitacion
 import mx.boletera.mobile.data.motivoSinCambiarMiembro
 import mx.boletera.mobile.data.rolesQueSePuedenInvitar
 import mx.boletera.mobile.ui.LocalPiel
@@ -89,10 +90,10 @@ internal fun HojaEquipo(
                     onVolver = { accion.limpiar(); vista = VistaDeEquipo.Lista },
                     onInvitar = { correo, rol ->
                         alcance.launch {
-                            val bien = accion.correr(
-                                "Invitación guardada para $correo. Cuando cree su cuenta con ese correo entra como ${etiquetaRolDeEquipo(rol).lowercase()}.",
-                            ) { ops.invitar(org, correo, rol) }
+                            var enviada = false
+                            val bien = accion.correr { enviada = ops.invitar(org, correo, rol) }
                             if (bien) {
+                                accion.aviso = mensajeDeInvitacion(correo, rol, enviada)
                                 carga.cargar()
                                 vista = VistaDeEquipo.Lista
                             }
@@ -232,7 +233,7 @@ private fun FormularioDeInvitacion(
     Cifra("Invitar a una persona", 24.sp, piel.tinta, peso = FontWeight.SemiBold)
     CampoBT(
         correo, { correo = it }, "Correo",
-        error = if (intentado && !correoValido(correo)) "Escribe un correo completo, como nombre@empresa.com." else null,
+        error = if (intentado && !correoDeInvitacionValido(correo)) "Escribe un correo completo, como nombre@empresa.com." else null,
         ayuda = "Sin contraseña: la persona crea la suya al registrarse con este correo.",
         teclado = KeyboardOptions(keyboardType = KeyboardType.Email),
         relleno = false,
@@ -246,7 +247,7 @@ private fun FormularioDeInvitacion(
         "Guardar invitación",
         {
             intentado = true
-            if (correoValido(correo) && rol.isNotBlank()) onInvitar(correo.trim().lowercase(), rol)
+            if (correoDeInvitacionValido(correo) && rol.isNotBlank()) onInvitar(correo.trim().lowercase(), rol)
         },
         habilitado = rol.isNotBlank() && !accion.trabajando,
         cargando = accion.trabajando,

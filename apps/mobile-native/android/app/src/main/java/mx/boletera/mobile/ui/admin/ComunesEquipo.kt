@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -54,19 +53,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import coil3.compose.AsyncImage
-import coil3.compose.AsyncImagePainter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
-import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.clasificarError
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
-import mx.boletera.mobile.ui.comprador.urlImagen
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.EstiloBoton
@@ -373,48 +368,6 @@ internal fun Verlo(texto: String, color: Color, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Texto(texto, tam = 14.sp, color = color, peso = FontWeight.SemiBold)
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-    }
-}
-
-// ───────────────────────── Miniaturas ─────────────────────────
-
-/** La foto del evento en cuadrito; si no hay o no carga, el cuadrito morado con su inicial. */
-@Composable
-internal fun MiniaturaEvento(
-    url: String?,
-    titulo: String,
-    modifier: Modifier = Modifier,
-    tam: Dp = 56.dp,
-    color: Color = MoradoEventos,
-) {
-    val final = remember(url) { urlImagen(url, BuildConfig.WEB_BASE_URL, 240) }
-    Box(
-        modifier
-            .size(tam)
-            .clip(RoundedCornerShape(12.dp))
-            .background(color.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Mientras la foto carga, el boleto de la marca (no una inicial que luego «salta» a foto); si no llega o no hay, la
-        // inicial del evento. Así el mismo evento se ve igual en teléfono y tableta (ADM-A4-10).
-        var estado by remember(final) { mutableStateOf<AsyncImagePainter.State?>(null) }
-        val tinta = colorDeTextoSobreTinte(color, LocalPiel.current.oscura)
-        if (estado !is AsyncImagePainter.State.Success) {
-            if (final != null && estado !is AsyncImagePainter.State.Error) {
-                Icon(Icons.Outlined.ConfirmationNumber, contentDescription = null, tint = tinta.copy(alpha = 0.55f), modifier = Modifier.size(tam / 2))
-            } else {
-                Cifra(titulo.trim().take(1).uppercase().ifBlank { "·" }, 24.sp, tinta)
-            }
-        }
-        if (final != null) {
-            AsyncImage(
-                model = final,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                onState = { estado = it },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
     }
 }
 

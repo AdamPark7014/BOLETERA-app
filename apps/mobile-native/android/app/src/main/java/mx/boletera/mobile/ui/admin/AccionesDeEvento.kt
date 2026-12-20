@@ -22,6 +22,11 @@ internal data class GestionDeEvento(
     val rol: String?,
     val organizacion: String?,
     val alSinSesion: () -> Unit,
+    /**
+     * false para el Promotor: su cuenta solo usa las rutas de «promoter» del API (su estado de cuenta y sus ventas en CSV).
+     * La venta en vivo, las metas, los cupones y la analítica son del Admin y el servidor se las niega: no se le enseñan.
+     */
+    val completo: Boolean = true,
 )
 
 private enum class HojaDeEvento { VENTA, META, ESPERA, AVISOS, CUPONES, CUENTA, EXPORTAR }
@@ -41,12 +46,12 @@ internal fun AccionesDeEvento(
 ) {
     var abierta by remember(eventoId) { mutableStateOf<HojaDeEvento?>(null) }
     // Cuántos esperan que abra la venta: una lectura barata que se enseña en la fila; si falla (servidor viejo) la fila va sin número.
-    val avisos = rememberCarga("avisos-$eventoId", 60_000L, gestion.alSinSesion) { gestion.ops.avisosDeVenta(eventoId) }
+    val avisos = rememberCarga("avisos-$eventoId", 60_000L, gestion.alSinSesion, activa = gestion.completo) { gestion.ops.avisosDeVenta(eventoId) }
     val esperan = (avisos.estado as? EstadoCarga.Listo)?.dato?.esperan
     val cerrar = { abierta = null }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
-        GrupoBT(
+        if (gestion.completo) GrupoBT(
             titulo = "Venta en vivo",
             filas = listOf(
                 DatosFila("Operación de venta", Ph.Lightning, "Pausar la fila o cerrar la venta", onClick = { abierta = HojaDeEvento.VENTA }),
@@ -58,7 +63,7 @@ internal fun AccionesDeEvento(
                 ),
             ),
         )
-        GrupoBT(
+        if (gestion.completo) GrupoBT(
             titulo = "Configurar",
             filas = listOf(
                 DatosFila("Meta de ventas", Ph.ChartLineUp, "Cuántos boletos y cuánto ingreso", onClick = { abierta = HojaDeEvento.META }),
@@ -68,8 +73,16 @@ internal fun AccionesDeEvento(
         GrupoBT(
             titulo = "Reportes",
             filas = listOf(
-                DatosFila("Estado de cuenta", Ph.Receipt, "Lo que le toca al promotor", onClick = { abierta = HojaDeEvento.CUENTA }),
-                DatosFila("Exportar", Ph.Export, "Ventas, estado de cuenta y analítica", onClick = { abierta = HojaDeEvento.EXPORTAR }),
+                DatosFila(
+                    "Estado de cuenta", Ph.Receipt,
+                    if (gestion.completo) "Lo que le toca al promotor" else "Lo que te toca de este evento",
+                    onClick = { abierta = HojaDeEvento.CUENTA },
+                ),
+                DatosFila(
+                    "Exportar", Ph.Export,
+                    if (gestion.completo) "Ventas, estado de cuenta y analítica" else "Ventas y estado de cuenta",
+                    onClick = { abierta = HojaDeEvento.EXPORTAR },
+                ),
             ),
         )
     }
@@ -83,7 +96,7 @@ internal fun AccionesDeEvento(
         HojaDeEvento.AVISOS -> HojaAvisosDeVenta(ops, eventoId, eventoTitulo, sinSesion, cerrar)
         HojaDeEvento.CUPONES -> HojaCupones(ops, gestion.organizacion, eventoId, eventoTitulo, sinSesion, cerrar)
         HojaDeEvento.CUENTA -> HojaEstadoDeCuenta(ops, eventoId, eventoTitulo, sinSesion, cerrar)
-        HojaDeEvento.EXPORTAR -> HojaExportar(ops, eventoId, eventoTitulo, sinSesion, cerrar)
+        HojaDeEvento.EXPORTAR -> HojaExportar(ops, eventoId, eventoTitulo, sinSesion, cerrar, conAnalitica = gestion.completo)
         null -> Unit
     }
 }

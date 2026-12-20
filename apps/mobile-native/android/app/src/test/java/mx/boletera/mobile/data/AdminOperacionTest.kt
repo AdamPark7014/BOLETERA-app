@@ -463,12 +463,12 @@ class AdminOperacionTest {
     }
 
     @Test
-    fun correoValidoPideArrobaYDominio() {
-        assertTrue(correoValido("ana@x.mx"))
-        assertTrue(correoValido(" ana@x.mx "))
-        assertFalse(correoValido("ana@x"))
-        assertFalse(correoValido("ana x@x.mx"))
-        assertFalse(correoValido(""))
+    fun correoDeInvitacionPideArrobaYDominio() {
+        assertTrue(correoDeInvitacionValido("ana@x.mx"))
+        assertTrue(correoDeInvitacionValido(" ana@x.mx "))
+        assertFalse(correoDeInvitacionValido("ana@x"))
+        assertFalse(correoDeInvitacionValido("ana x@x.mx"))
+        assertFalse(correoDeInvitacionValido(""))
     }
 
     // ── Estado de cuenta (M5) ──
@@ -515,5 +515,73 @@ class AdminOperacionTest {
     fun noSeMandaNadaDeMasEnElCuerpoDeLaMeta() {
         val c: JSONObject = cuerpoDeMeta(500, null)
         assertEquals(setOf("tickets", "revenue"), c.keys().asSequence().toSet())
+    }
+
+    // ── API de la ola 5: neto, canales, cancelar con apartados e invitación por correo ──
+
+    private val hoyConNeto = """{"currentHour":15,"today":{"amount":10000,"tickets":20,"orders":8,"avgOrder":1250,
+        "commission":800,"refunds":200,"net":9000,
+        "byChannel":{"web":{"amount":6000,"tickets":12,"orders":4},"app":{"amount":1000,"tickets":2,"orders":1},
+        "taquilla":{"amount":3000,"tickets":6,"orders":3},"other":{"amount":0,"tickets":0,"orders":0}},
+        "byHour":{"amount":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}},"pending":{"total":0}}"""
+
+    @Test
+    fun hoyLeeElNetoYLosCanalesDelServidor() {
+        val t = parseTableroHoy(hoyConNeto)
+        assertEquals(9000.0, t.neto!!, 0.001)
+        assertEquals(800.0, t.comision!!, 0.001)
+        assertEquals(200.0, t.reembolsos!!, 0.001)
+        // El que más deja, primero; el canal sin ventas no sale.
+        assertEquals(listOf("web", "taquilla", "app"), t.canales.map { it.clave })
+        assertEquals(listOf("Web", "Taquilla", "App"), t.canales.map { it.etiqueta })
+        assertEquals(6000.0, t.canales.first().importe, 0.001)
+        assertEquals(12, t.canales.first().boletos)
+    }
+
+    @Test
+    fun hoyDeUnServidorViejoNoInventaNetoNiCanales() {
+        val t = parseTableroHoy(hoyJson)
+        assertNull(t.neto)
+        assertNull(t.comision)
+        assertNull(t.reembolsos)
+        assertTrue(t.canales.isEmpty())
+        // El tablero de respaldo tampoco.
+        assertTrue(parseCanales(null).isEmpty())
+    }
+
+    @Test
+    fun lasPorcionesDeCanalesSumanUnoYSinVentasNoHay() {
+        val canales = parseTableroHoy(hoyConNeto).canales
+        val p = porcionesDeCanales(canales)
+        assertEquals(3, p.size)
+        assertEquals(0.6f, p[0], 0.0001f)
+        assertEquals(1.0f, p.sum(), 0.0001f)
+        assertTrue(porcionesDeCanales(emptyList()).isEmpty())
+        assertTrue(porcionesDeCanales(listOf(CanalDeVenta("web", "Web", 0.0, 0, 1))).isEmpty())
+    }
+
+    @Test
+    fun cancelarUnaOrdenDiceCuantosLugaresLiberoElServidor() {
+        assertEquals(3, parseCancelacion("""{"id":"o1","publicId":"BT-1","status":"CANCELLED","holdsReleased":3}"""))
+        assertEquals(0, parseCancelacion("""{"id":"o1","status":"CANCELLED"}"""))
+        assertEquals("Orden cancelada.", mensajeDeOrdenCancelada(0))
+        assertEquals("Orden cancelada. Se liberó 1 lugar.", mensajeDeOrdenCancelada(1))
+        assertEquals("Orden cancelada. Se liberaron 4 lugares.", mensajeDeOrdenCancelada(4))
+        assertTrue(confirmacionDeCancelarOrden("BT-1", "PENDING").mensaje.contains("se liberan"))
+    }
+
+    @Test
+    fun laInvitacionNoPrometeUnCorreoQueNoSalio() {
+        assertTrue(parseInvitacionEnviada("""{"id":"i1","email":"a@x.mx","role":"TAQUILLA","emailed":true}"""))
+        assertFalse(parseInvitacionEnviada("""{"id":"i1","email":"a@x.mx","role":"TAQUILLA","emailed":false}"""))
+        // Un servidor de antes no manda `emailed`: se asume que no salió.
+        assertFalse(parseInvitacionEnviada("""{"id":"i1","email":"a@x.mx","role":"TAQUILLA"}"""))
+        assertFalse(parseInvitacionEnviada("no es json"))
+        val enviada = mensajeDeInvitacion("ana@x.mx", "TAQUILLA", true)
+        assertTrue(enviada.startsWith("Invitación enviada a ana@x.mx"))
+        assertFalse(enviada.contains("avísale"))
+        val guardada = mensajeDeInvitacion("ana@x.mx", "TAQUILLA", false)
+        assertTrue(guardada.contains("el correo no salió"))
+        assertTrue(guardada.contains("avísale tú"))
     }
 }

@@ -199,7 +199,7 @@ internal fun tarjetaApilada(fontScale: Float, anchoTarjetaDp: Float): Boolean =
     fontScale > LETRA_GRANDE || anchoTarjetaDp < ANCHO_MINIMO_LADO_A_LADO_DP
 
 /**
- * La tarjeta de un evento: foto, título, cuándo y dónde, el porcentaje, la barra de avance con la marca del
+ * La tarjeta de un evento: póster (3:4, con la fecha), título, cuándo y dónde, el porcentaje, la barra de avance con la marca del
  * ritmo esperado, aforo y la etiqueta. Toda la tarjeta es tocable.
  *
  * Acomodo: el título y la sede mandan. Con espacio, el porcentaje va a la derecha del título y la etiqueta
@@ -245,7 +245,7 @@ internal fun TarjetaEvento(
                 .padding(Esp.M),
         ) {
             Row(verticalAlignment = Alignment.Top) {
-                MiniaturaEvento(e.imagen, e.titulo)
+                PosterDeEvento(e.imagen, e.titulo, e.empieza)
                 Spacer(Modifier.width(Esp.M))
                 Column(Modifier.weight(1f)) {
                     Texto(sinHuerfano(e.titulo), peso = FontWeight.SemiBold, maxLineas = if (apilada) 4 else 2)

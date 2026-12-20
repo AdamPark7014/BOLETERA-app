@@ -41,6 +41,7 @@ import mx.boletera.mobile.data.OrdenAdmin
 import mx.boletera.mobile.data.OrdenDetalle
 import mx.boletera.mobile.data.clasificarError
 import mx.boletera.mobile.data.confirmacionDeCancelarOrden
+import mx.boletera.mobile.data.mensajeDeOrdenCancelada
 import mx.boletera.mobile.data.puedeCancelarOrden
 import mx.boletera.mobile.data.etiquetaCanal
 import mx.boletera.mobile.data.etiquetaEstadoBoleto
@@ -326,7 +327,9 @@ internal fun DetalleOrden(
                             onConfirmar = {
                                 confirmarCancelar = false
                                 alcance.launch {
-                                    accion({ admin.operaciones.cancelarOrden(d.id) }, "Orden cancelada.", recargar = true)
+                                    var liberados = 0
+                                    accion({ liberados = admin.operaciones.cancelarOrden(d.id) }, "Orden cancelada.", recargar = true)
+                                    if (errorAccion == null) mensaje = mensajeDeOrdenCancelada(liberados)
                                 }
                             },
                             onCancelar = { confirmarCancelar = false },

@@ -56,7 +56,6 @@ import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
 import mx.boletera.mobile.ui.CifraPerfil
-import mx.boletera.mobile.ui.GrupoPerfil
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
@@ -70,16 +69,13 @@ import mx.boletera.mobile.ui.admin.Esqueleto
 import mx.boletera.mobile.ui.admin.EstadoCarga
 import mx.boletera.mobile.ui.admin.EstadoError
 import mx.boletera.mobile.ui.admin.GestionDeEvento
-import mx.boletera.mobile.ui.admin.HojaEquipo
-import mx.boletera.mobile.ui.admin.MiniaturaEvento
+import mx.boletera.mobile.ui.admin.PosterDeEvento
 import mx.boletera.mobile.ui.admin.ANCHO_MAXIMO_CONTENIDO_DP
 import mx.boletera.mobile.ui.admin.PullTodo
 import mx.boletera.mobile.ui.admin.RielEquipo
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.rememberCarga
 import mx.boletera.mobile.ui.comun.BotonBT
-import mx.boletera.mobile.ui.comun.DatosFila
-import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.comun.EstiloBoton
@@ -134,7 +130,7 @@ private fun PromotorRaiz(
 ) {
     val piel = LocalPiel.current
     val promotor = remember(api) { PromotorApi(api) }
-    // Venta en vivo, cupones, meta, estado de cuenta, exportar y equipo: las llamadas de la ola 3, las mismas del Admin.
+    // Estado de cuenta y exportar: las rutas de «promoter» de la ola 3 (el resto de la gestión es del Admin y el servidor se la niega).
     val operaciones = remember(api) { AdminOperacionApi(api) }
     val configuracion = LocalConfiguration.current
     // Tableta y teléfono acostado: riel a la izquierda (como el Admin) y contenido con tope de ancho, centrado (G1, G2).
@@ -148,7 +144,6 @@ private fun PromotorRaiz(
     var pestana by rememberSaveable { mutableIntStateOf(PESTANA_VENTAS) }
     var elegido by rememberSaveable { mutableStateOf<String?>(null) }
     var contenidoDesplazado by remember { mutableStateOf(false) }
-    var verEquipo by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     // Se vuelve a preguntar cada minuto: si el equipo le da acceso o cambia un evento, se entera solo.
     val eventos = rememberCarga("eventos", REFRESCO_EVENTOS_MS, alSinSesion) { promotor.eventos() }
@@ -211,12 +206,6 @@ private fun PromotorRaiz(
                             RotulosPerfilPromotor.aforo(lista.size),
                         ),
                     ),
-                    gruposExtra = listOf(
-                        GrupoPerfil(
-                            "Mi organización",
-                            listOf(DatosFila("Equipo", Ph.UsersThree, "Personas, invitaciones y bajas", onClick = { verEquipo = true })),
-                        ),
-                    ),
                     // Sin señal las cifras no quedan mudas en «–»: se dice por qué y, si hubo un dato antes, de cuándo es (A6-PROMOTOR-04).
                     avisoDeCifras = when (estadoEventos) {
                         is EstadoCarga.Fallo -> ({
@@ -229,16 +218,6 @@ private fun PromotorRaiz(
                         else -> null
                     },
                 )
-                if (verEquipo) {
-                    HojaEquipo(
-                        ops = operaciones,
-                        organizacion = session.organizationId(),
-                        rolActor = session.userRole(),
-                        idActor = session.userId(),
-                        alSinSesion = alSinSesion,
-                        onCerrar = { verEquipo = false },
-                    )
-                }
                 }
             } else {
                 // El contenido no pasa de 720 dp y va centrado: en tableta ya no son botones y tarjetas de 1,450 px.
@@ -282,7 +261,7 @@ private fun PromotorRaiz(
                                     alSinSesion = alSinSesion,
                                     saludo = saludo,
                                     alDesplazar = { contenidoDesplazado = it },
-                                    gestion = GestionDeEvento(operaciones, session.userRole(), session.organizationId(), alSinSesion),
+                                    gestion = GestionDeEvento(operaciones, session.userRole(), session.organizationId(), alSinSesion, completo = false),
                                 )
                             }
                         }
@@ -507,7 +486,7 @@ private fun ConEvento(
                             .padding(horizontal = Esp.Margen, vertical = Esp.S),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MiniaturaEvento(e.imagen, e.titulo, tam = 48.dp, color = VerdePromotor)
+                        PosterDeEvento(e.imagen, e.titulo, e.empieza, ancho = 48.dp, color = VerdePromotor, conFecha = false)
                         Spacer(Modifier.width(Esp.M))
                         Column(Modifier.weight(1f)) {
                             Texto(e.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
@@ -595,7 +574,7 @@ private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, margen:
             .padding(Esp.S + 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MiniaturaEvento(evento.imagen, evento.titulo, tam = 48.dp, color = VerdePromotor)
+        PosterDeEvento(evento.imagen, evento.titulo, evento.empieza, ancho = 54.dp, color = VerdePromotor, conFecha = false)
         Spacer(Modifier.width(Esp.M))
         Column(Modifier.weight(1f)) {
             Texto(evento.titulo, peso = FontWeight.Bold, maxLineas = 2)
