@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useState } from 'react';
 import { BrandLogo } from '@boletera/ui';
 import { getStoredUser, type AuthUser } from '@/lib/auth';
@@ -107,6 +107,8 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
         data-site-header=""
       >
         <div className={styles.inner}>
+          {/* Teléfono, pantallas de detalle (sin barra inferior): «‹» de app a la izquierda, como iOS. */}
+          {!compact && !tabBarShown(pathname) ? <BackButton /> : null}
           <Link href="/" className={styles.logo} aria-label="Black Ticket, inicio">
             <BrandLogo size={30} />
           </Link>
@@ -124,7 +126,11 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
           <div className={styles.actions}>
             {/* La lupa solo donde no está la barra inferior (que ya trae «Buscar»): revisor 19-12. */}
             {!compact && !tabBarShown(pathname) ? (
-              <Link href="/buscar" className={styles.searchLink} aria-label="Buscar eventos">
+              <Link
+                href="/buscar"
+                className={`${styles.searchLink} ${styles.detailHide}`}
+                aria-label="Buscar eventos"
+              >
                 <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                   <circle cx="11" cy="11" r="6.5" />
                   <path d="m16 16 4.5 4.5" />
@@ -147,7 +153,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
             ) : pathname.startsWith('/login') ? null : (
               <Link
                 href="/login"
-                className={`${styles.enter} ${tabBarShown(pathname) ? styles.withTabs : ''}`}
+                className={`${styles.enter} ${tabBarShown(pathname) ? styles.withTabs : styles.detailHide}`}
               >
                 Entrar
               </Link>
@@ -156,7 +162,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
               <button
                 type="button"
                 // Con la barra inferior en el teléfono, «Explorar» y «Cuenta» ya hacen este trabajo.
-                className={`${styles.menuToggle} ${tabBarShown(pathname) ? styles.withTabs : ''}`}
+                className={`${styles.menuToggle} ${tabBarShown(pathname) ? styles.withTabs : styles.detailHide}`}
                 aria-expanded={menuOpen}
                 aria-controls={menuId}
                 aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
@@ -235,5 +241,25 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
       ) : null}
       {!compact ? <TabBar /> : null}
     </>
+  );
+}
+
+/** «‹» de app: vuelve a la pantalla anterior o, si se entró directo, a la cartelera. */
+function BackButton() {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      className={styles.back}
+      aria-label="Atrás"
+      onClick={() => {
+        if (window.history.length > 1) router.back();
+        else router.push('/');
+      }}
+    >
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <path d="M15 5 8 12l7 7" />
+      </svg>
+    </button>
   );
 }

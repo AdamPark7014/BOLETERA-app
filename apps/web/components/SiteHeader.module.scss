@@ -474,3 +474,53 @@
     display: none;
   }
 }
+
+/* El «‹» solo existe en el teléfono; en las pantallas de detalle la cabecera queda «‹ + marca», sin lupa,
+   «Entrar» ni hamburguesa (revisor r6: «cabeceras de dos sistemas»). */
+.back {
+  display: none;
+}
+
+@include bt.phone {
+  .back {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text, #fff);
+    cursor: pointer;
+
+    svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    &:active {
+      opacity: 0.6;
+    }
+  }
+
+  .detailHide.detailHide {
+    display: none;
+  }
+
+  /* Con «‹» la fila es «atrás · marca · acciones». */
+  .inner:has(> .back) {
+    grid-template-columns: auto auto 1fr;
+    grid-template-areas:
+      'back logo actions'
+      'search search search';
+    column-gap: 4px;
+  }
+
+  .back {
+    grid-area: back;
+  }
+}
