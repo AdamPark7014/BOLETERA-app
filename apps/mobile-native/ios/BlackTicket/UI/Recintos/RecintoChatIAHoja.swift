@@ -183,7 +183,7 @@ struct RecintoChatIAHoja: View {
             }
             Spacer(minLength: 0)
             Button("Cancelar") { modelo.cancelarChat() }
-                .btRol(BtLetra.bodyStrong)
+                .font(BtLetra.bodyStrong.font)
                 .foregroundStyle(piel.bt.goldText)
                 .frame(minHeight: BtTamano.tactilMinimo)
         }
@@ -232,7 +232,7 @@ struct RecintoChatIAHoja: View {
             HStack(alignment: .bottom, spacing: Esp.s) {
                 TextField("Qué quieres cambiar", text: $texto, axis: .vertical)
                     .lineLimit(1...4)
-                    .btRol(BtLetra.body)
+                    .font(BtLetra.body.font)
                     .foregroundStyle(piel.bt.text1)
                     .focused($enfocado)
                     .submitLabel(.send)

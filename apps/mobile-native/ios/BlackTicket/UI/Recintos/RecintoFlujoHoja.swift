@@ -147,7 +147,7 @@ struct RecintoFlujoHoja: View {
                             versionPorRestaurar = v
                             confirmaRestaurar = true
                         }
-                        .btRol(BtLetra.bodyStrong)
+                        .font(BtLetra.bodyStrong.font)
                         .foregroundStyle(f.ventasBloqueadas || modelo.sucio ? piel.bt.textOff : piel.bt.goldText)
                         .frame(minWidth: BtTamano.tactilMinimo, minHeight: BtTamano.tactilMinimo)
                         .disabled(f.ventasBloqueadas || modelo.sucio || haciendo)

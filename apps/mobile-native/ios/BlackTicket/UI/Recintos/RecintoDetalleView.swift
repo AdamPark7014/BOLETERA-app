@@ -91,12 +91,21 @@ struct RecintoDetalleView: View {
     }
 
     private func elegirOpcion(_ clave: String) {
+        // La hoja de opciones se está cerrando: la siguiente espera a que termine para no perderse.
         switch clave {
-        case "estado": hoja = .flujo
-        case "crear": hoja = .crear(.plantilla)
+        case "estado": presentarDespues(.flujo)
+        case "crear": presentarDespues(.crear(.plantilla))
         default:
-            if modelo.sucio { confirmaRecargar = true } else { Task { await modelo.cargar() } }
+            if modelo.sucio {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { confirmaRecargar = true }
+            } else {
+                Task { await modelo.cargar() }
+            }
         }
+    }
+
+    private func presentarDespues(_ nueva: Hoja) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { hoja = nueva }
     }
 
     private func abrir3D() {

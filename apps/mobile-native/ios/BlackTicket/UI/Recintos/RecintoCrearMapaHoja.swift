@@ -309,7 +309,7 @@ struct RecintoCrearMapaHoja: View {
                             .lineLimit(1)
                         Spacer(minLength: 0)
                         Button("Cambiar") { self.plano = nil }
-                            .btRol(BtLetra.bodyStrong)
+                            .font(BtLetra.bodyStrong.font)
                             .foregroundStyle(piel.bt.goldText)
                             .frame(minHeight: BtTamano.tactilMinimo)
                     }

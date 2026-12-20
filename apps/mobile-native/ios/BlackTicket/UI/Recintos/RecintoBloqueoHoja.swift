@@ -143,7 +143,7 @@ struct RecintoBloqueoHoja: View {
                 Button(filasElegidas.count == filas.count ? "Ninguna" : "Todas") {
                     filasElegidas = filasElegidas.count == filas.count ? [] : Set(filas.map { (f: FilaDeLugares) -> String in f.nombre })
                 }
-                .btRol(BtLetra.bodyStrong)
+                .font(BtLetra.bodyStrong.font)
                 .foregroundStyle(piel.bt.goldText)
                 .frame(minHeight: BtTamano.tactilMinimo)
             }
@@ -226,7 +226,7 @@ struct RecintoBloqueoHoja: View {
                     Button(liberables.count == lista.count ? "Ninguno" : "Todos") {
                         liberables = liberables.count == lista.count ? [] : Set(lista.map { (b: BloqueoLugar) -> String in b.id })
                     }
-                    .btRol(BtLetra.bodyStrong)
+                    .font(BtLetra.bodyStrong.font)
                     .foregroundStyle(piel.bt.goldText)
                     .frame(minHeight: BtTamano.tactilMinimo)
                 }

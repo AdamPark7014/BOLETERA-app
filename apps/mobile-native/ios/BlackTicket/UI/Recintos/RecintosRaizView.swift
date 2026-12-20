@@ -44,13 +44,22 @@ extension View {
 // MARK: Raíz
 
 struct RecintosRaizView: View {
+    /// El visor 3D del recinto (lo conecta quien construye `UI/Visor3D`). `nil` = el botón avisa que llega pronto.
+    var vista3D: ConstructorVista3DRecinto? = nil
+
+    var body: some View {
+        RecintosListaContenido(vista3D: vista3D).pielRecintos()
+    }
+}
+
+/// El contenido va un nivel abajo para leer ya la piel de recintos (Noche o Marfil) y no la de quien lo presenta.
+private struct RecintosListaContenido: View {
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
 
-    /// El visor 3D del recinto (lo conecta quien construye `UI/Visor3D`). `nil` = el botón avisa que llega pronto.
-    var vista3D: ConstructorVista3DRecinto? = nil
+    let vista3D: ConstructorVista3DRecinto?
 
     @State private var servicio: RecintosServicio?
     @State private var modelo = RecintosListaModelo()
@@ -81,7 +90,6 @@ struct RecintosRaizView: View {
                 }
             }
         }
-        .pielRecintos()
         .task {
             if servicio == nil { servicio = RecintosServicio(red: RecintosRed.de(api)) }
         }
