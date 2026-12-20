@@ -182,7 +182,7 @@ fun AjustesScreen(onVolver: () -> Unit) {
                             "Recordatorios de mis eventos", Ph.CalendarDots,
                             subtitulo = when {
                                 !recordatorios -> "Apagados · no te avisamos antes de tus eventos"
-                                !puedeAvisar -> "Encendidos, pero el teléfono no nos deja avisarte: activa las notificaciones"
+                                !puedeAvisar -> "Encendidos, pero el teléfono tiene las notificaciones apagadas"
                                 else -> "Un día antes y dos horas antes de cada evento con boleto"
                             },
                             colorIcono = AcentoBT.Azul,

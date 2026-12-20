@@ -114,7 +114,7 @@ fun FilaBT(
             Column(Modifier.weight(1f)) {
                 Text(titulo, style = Tipo.Cuerpo, color = colorTexto, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitulo != null) {
-                    Text(subtitulo, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = if (LocalDensity.current.fontScale > 1.15f) 5 else 2, overflow = TextOverflow.Ellipsis)
+                    Text(subtitulo, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = if (LocalDensity.current.fontScale > 1.15f) 5 else 3, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (valor != null) {
