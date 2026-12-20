@@ -55,8 +55,8 @@
 
   /* Título del bloque más grande que las etiquetas de adentro (antes 16 px contra 18 px: jerarquía al revés). */
   h2 {
-    font-size: 20px;
-    line-height: 28px;
+    font-size: 24px;
+    line-height: 32px;
     font-weight: 600;
     color: var(--text, #fff);
   }
@@ -549,7 +549,8 @@
   }
 
   dd {
-    font-size: 20px;
+    font-size: 24px;
+    line-height: 32px;
     font-weight: 600;
   }
 }
