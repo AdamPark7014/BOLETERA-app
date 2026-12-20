@@ -274,7 +274,9 @@ export function EventStage({
                 Comprar boletos
               </button>
               {announced > 0 ? (
-                <span className={styles.heroFrom}>desde {priceLabel(announced)}</span>
+                <span className={styles.heroFrom}>
+                  desde {priceLabel(announced)} con cargos e IVA
+                </span>
               ) : null}
             </div>
           ) : null}
@@ -465,7 +467,8 @@ export function EventStage({
               </ul>
               {announced > 0 ? (
                 <p className={`${styles.muted} ${ficha.zonesTotal}`}>
-                  Total desde {priceLabel(announced)} · elige zona y cantidad en el siguiente paso
+                  {/* El precio que se ve es el final (revisión r15: la ficha no lo decía). */}
+                  Precios finales, con cargos e IVA. Tu lugar lo eliges en el siguiente paso.
                 </p>
               ) : null}
               {/* El botón dorado de la página es «Comprar boletos» de la portada; aquí, secundario. */}
