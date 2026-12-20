@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 00:30 (México) · claude-code · iOS comprador, Fase 1 del sistema v2 (en curso)
+
+- Encargo: jerarquía visual del comprador nativo (Adam la calificó 2/10, «Sistema v2» aprobado). Solo `apps/mobile-native/ios` (más este renglón y el flujo de capturas); Android lo trabaja otro agente.
+- **En main:** `04bc6d28` base (una sola marca Noche/Marfil con selector Automática/Clara/Oscura, íconos Phosphor, barra de pestañas con pastilla dorada, botón pastilla dorado, chips, logo real sin la «B» de prueba), `20d5b3e4` Inicio (héroe a sangre, carriles 3:4, cartel de reserva con monograma), `2e12168d` ficha con cartel a sangre y botón «Elegir boletos · desde $X» vivo (arregla COMP-R4-07: ya no hay título de una línea bajo la barra), pase de Wallet (talón dorado, QR de 300 pt), pago con el monto y la cuenta atrás primero, confirmación «¡Listo!», rampa dorada del mapa (`PaletaMapa.oro`, solo comprador) y las capturas de la Fase 1 (`-f perfiles=fase1`).
+- Otros perfiles (admin, promotor, taquilla, puerta) quedan con su piel actual hasta sus fases; `ColorModulo` sigue existiendo para ellos. La prueba `testLaFilaDeAparienciaSoloExisteDondeSePuedeCambiar` se actualizó: el comprador ahora sí tiene el selector.
+- Verificación: ios-build 50582881765 (`04bc6d28`) compiló y pasó 2362 de 2363 pruebas; la que falló era la de arriba (cambio pedido por el encargo). Sigue: compilar `2e12168d`, capturas y revisión a ojo contra la maqueta.
+- **Pendiente:** mapa a pantalla completa con letreros de precio y hoja de 3 alturas; esqueletos de carga en v2; capturas y nota de jerarquía por pantalla.
+
 ## 19-12-2026, 23:59 (México) · claude-code · teléfono, rondas 2 y 3: listas nativas, escáner en iPhone (sin desplegar)
 
 - Revisores de la ronda 2 (sin escribir código): tienda 3.5/10 y panel 3.5/10. Capturas en `C:\dev\datos\proyectos-claude\black-ticket\hiperpulida\movil\r2\`.
