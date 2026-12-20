@@ -337,6 +337,12 @@
   .railItem:nth-child(n + 5) {
     display: none;
   }
+
+  /* Con 3 tarjetas la tercera quedaba sola a media fila (revisor r6): la fila queda pareja y esa vive en
+     «Ver todos». */
+  .railItem:nth-child(3):last-child {
+    display: none;
+  }
 }
 
 @media (min-width: 641px) {
