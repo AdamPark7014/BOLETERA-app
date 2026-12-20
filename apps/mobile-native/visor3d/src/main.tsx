@@ -235,6 +235,20 @@ function useAlto(): number {
   );
 }
 
+/**
+ * En el WebView de Android, con el teléfono ya acostado, el primer lienzo a veces se queda en negro (la escena se dibuja bien
+ * por dentro, pero la pantalla sale vacía) hasta que el contenedor cambia de tamaño. Un ajuste de 1 px del contenedor, ya con
+ * el lienzo caliente, lo despierta; después vuelve a su medida. Es imperceptible y no hace nada si el lienzo ya pintaba bien.
+ */
+function despertarLienzo(): void {
+  const raiz = document.getElementById('raiz');
+  if (!raiz) return;
+  raiz.style.right = '1px';
+  window.setTimeout(() => {
+    raiz.style.right = '';
+  }, 250);
+}
+
 /** Avisa `listo` cuando el lienzo ya pintó sus primeros cuadros y cuida los cuadros por segundo. */
 function useVigilante(generacion: number, hayDatos: boolean): void {
   useEffect(() => {
@@ -256,6 +270,8 @@ function useVigilante(generacion: number, hayDatos: boolean): void {
       } else if (fase === 'calentando') {
         cuadros += 1;
         if (cuadros >= 3) {
+          despertarLienzo();
+          window.setTimeout(despertarLienzo, 1500);
           emitir({
             tipo: 'listo',
             asientos: estado.preparado?.asientos.length ?? 0,
