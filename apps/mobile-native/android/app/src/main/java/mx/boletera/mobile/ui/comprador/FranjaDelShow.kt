@@ -116,10 +116,12 @@ fun FranjaDelShow(evento: WalletEvent, boleto: WalletTicket, modifier: Modifier 
             horizontalArrangement = Arrangement.spacedBy(Esp.S),
             verticalArrangement = Arrangement.spacedBy(Esp.S),
         ) {
-            FichaDeAccion("Añadir al calendario", Ph.CalendarPlus) { abrirEnCalendario(contexto, evento.title, lugar, inicio) }
-            if (lugar != null) FichaDeAccion("Cómo llegar", Ph.NavigationArrow) { abrirEnMapa(contexto, lugar) }
+            // Etiquetas cortas para que las tres quepan en UN renglón y el QR se vea sin bajar; TalkBack lee la acción completa.
+            FichaDeAccion("Calendario", Ph.CalendarPlus, "Añadir al calendario") { abrirEnCalendario(contexto, evento.title, lugar, inicio) }
+            if (lugar != null) FichaDeAccion("Cómo llegar", Ph.NavigationArrow, "Cómo llegar al lugar") { abrirEnMapa(contexto, lugar) }
             if (onTitular != null) {
-                FichaDeAccion(if (boleto.holderName.isNullOrBlank()) "Poner nombre" else "Cambiar titular", Ph.IdentificationCard, onClick = onTitular)
+                val sinNombre = boleto.holderName.isNullOrBlank()
+                FichaDeAccion(if (sinNombre) "Nombre" else "Titular", Ph.IdentificationCard, if (sinNombre) "Poner nombre al boleto" else "Cambiar titular del boleto", onClick = onTitular)
             }
         }
     }
@@ -127,7 +129,7 @@ fun FranjaDelShow(evento: WalletEvent, boleto: WalletTicket, modifier: Modifier 
 
 /** Botón chico de vidrio con ícono dorado y letra del pase; 48 dp de alto táctil. */
 @Composable
-private fun FichaDeAccion(texto: String, icono: ImageVector, onClick: () -> Unit) {
+private fun FichaDeAccion(texto: String, icono: ImageVector, descripcion: String, onClick: () -> Unit) {
     val n = BtTemas.Noche
     Row(
         Modifier
@@ -136,7 +138,8 @@ private fun FichaDeAccion(texto: String, icono: ImageVector, onClick: () -> Unit
             .background(n.glass)
             .border(1.dp, n.hairline, RoundedCornerShape(50))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = Esp.M, vertical = Esp.S),
+            .semantics(mergeDescendants = true) { contentDescription = descripcion }
+            .padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icono, null, tint = n.gold, modifier = Modifier.size(20.dp))

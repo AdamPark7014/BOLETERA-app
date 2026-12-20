@@ -1,6 +1,7 @@
 package mx.boletera.mobile.ui.comprador
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -120,14 +121,16 @@ fun DatosYSeguridadScreen(
                     }
                 }
 
-                Text("TUS DATOS", style = Tipo.Etiqueta, color = piel.tintaSuave, modifier = Modifier.padding(start = Esp.Mini, top = Esp.S))
-                CampoBT(
-                    valor = nombre,
-                    onCambio = { nombre = it.take(160); errorNombre = null; aviso = null },
-                    etiqueta = "Nombre completo",
-                    error = errorNombre,
-                    teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, keyboardType = KeyboardType.Text),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                    Text("TUS DATOS", style = Tipo.Etiqueta, color = piel.tintaSuave, modifier = Modifier.padding(start = Esp.M, top = Esp.S))
+                    CampoBT(
+                        valor = nombre,
+                        onCambio = { nombre = it.take(160); errorNombre = null; aviso = null },
+                        etiqueta = "Nombre completo",
+                        error = errorNombre,
+                        teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, keyboardType = KeyboardType.Text),
+                    )
+                }
                 CampoBT(
                     valor = celular,
                     onCambio = { celular = it.filter { c -> c.isDigit() }.take(10); errorCelular = null; aviso = null },
@@ -139,16 +142,22 @@ fun DatosYSeguridadScreen(
                 )
                 GrupoBT(
                     filas = listOf(
-                        DatosFila(
-                            "Correo", Ph.EnvelopeSimple, valor = correo, chevron = false, colorIcono = AZUL,
-                            subtitulo = "Para cambiarlo, escríbenos",
-                            onClick = onEscribirASoporte,
-                        ),
+                        DatosFila("Correo", Ph.EnvelopeSimple, subtitulo = correo, chevron = false, colorIcono = AZUL),
                     ),
+                )
+                Text(
+                    "Para cambiar tu correo, escríbenos",
+                    style = Tipo.Secundario.seminegrita(),
+                    color = piel.acento,
+                    modifier = Modifier
+                        .padding(start = Esp.M)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onEscribirASoporte)
+                        .padding(vertical = Esp.S),
                 )
                 errorGuardado?.let { Text(it, style = Tipo.Secundario, color = piel.peligro) }
                 BotonBT(
                     "Guardar cambios",
+                    estilo = if (hayCambios) EstiloBoton.Primario else EstiloBoton.Secundario,
                     cargando = guardando,
                     onClick = {
                         if (guardando) return@BotonBT

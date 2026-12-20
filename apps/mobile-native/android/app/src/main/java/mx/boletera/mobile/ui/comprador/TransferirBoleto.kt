@@ -84,7 +84,7 @@ fun HojaDeTransferencia(
                 enviando = true
                 alcance.launch {
                     runCatching { cuenta.transferirUno(boleto.id, correo, mensaje) }
-                        .onSuccess { enviando = false; onEnviado("Mandamos el boleto a ${correo.trim()}. Le llegó un correo con el código.") }
+                        .onSuccess { enviando = false; onEnviado("Mandamos el boleto a ${correo.trim()}. Le mandamos un correo con el código.") }
                         .onFailure { enviando = false; error = textoDeFalla(it, "mandar el boleto") }
                 }
                 return@HojaDeFormulario

@@ -83,8 +83,8 @@ data class ResultadoDeReparto(val enviados: Int, val fallidos: Int, val resultad
     /** Lo que se le dice a la persona al terminar de repartir. */
     val resumen: String
         get() = when {
-            fallidos == 0 && enviados == 1 -> "Mandamos 1 boleto. Le llegó un correo con el código."
-            fallidos == 0 -> "Mandamos $enviados boletos. Cada quien recibió su correo con el código."
+            fallidos == 0 && enviados == 1 -> "Mandamos 1 boleto. Le mandamos un correo con el código."
+            fallidos == 0 -> "Mandamos $enviados boletos. A cada quien le mandamos su correo con el código."
             enviados == 0 -> "No pudimos mandar ningún boleto."
             else -> "Mandamos $enviados y $fallidos no salieron. Revisa los correos marcados."
         }

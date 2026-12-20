@@ -211,8 +211,8 @@ class CuentaTest {
         assertEquals(1, r.fallidos)
         assertEquals("Correo inválido", r.resultados[1].error)
         assertEquals("Mandamos 1 y 1 no salieron. Revisa los correos marcados.", r.resumen)
-        assertEquals("Mandamos 3 boletos. Cada quien recibió su correo con el código.", ResultadoDeReparto(3, 0, emptyList()).resumen)
-        assertEquals("Mandamos 1 boleto. Le llegó un correo con el código.", ResultadoDeReparto(1, 0, emptyList()).resumen)
+        assertEquals("Mandamos 3 boletos. A cada quien le mandamos su correo con el código.", ResultadoDeReparto(3, 0, emptyList()).resumen)
+        assertEquals("Mandamos 1 boleto. Le mandamos un correo con el código.", ResultadoDeReparto(1, 0, emptyList()).resumen)
         assertEquals("No pudimos mandar ningún boleto.", ResultadoDeReparto(0, 2, emptyList()).resumen)
         assertEquals(0, parseReparto("basura").enviados)
     }

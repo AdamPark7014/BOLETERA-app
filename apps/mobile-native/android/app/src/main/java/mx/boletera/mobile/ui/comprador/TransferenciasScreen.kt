@@ -104,7 +104,7 @@ fun TransferenciasScreen(
             BarraTitulo("Transferencias", onVolver = onVolver)
             val datos = carga.datos
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen).padding(bottom = Esp.XL),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.XL),
                 verticalArrangement = Arrangement.spacedBy(Esp.M),
             ) {
                 if (aviso != null) {
@@ -125,26 +125,28 @@ fun TransferenciasScreen(
                 }
                 errorDeAccion?.let { Text(it, style = Tipo.Secundario, color = piel.peligro) }
 
-                // «Tengo un código»: siempre a la mano, aunque no haya nada en la lista.
-                Row(
+                // «Tengo un código»: siempre a la mano, aunque no haya nada en la lista. Una sola tarjeta, un solo botón.
+                Column(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .background(piel.superficie)
                         .border(1.dp, piel.borde, RoundedCornerShape(20.dp))
                         .padding(Esp.M),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(Esp.M),
                 ) {
-                    Box(Modifier.size(44.dp).background(DORADO.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Ph.Gift, null, tint = DORADO, modifier = Modifier.size(24.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(44.dp).background(DORADO.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Ph.Gift, null, tint = DORADO, modifier = Modifier.size(24.dp))
+                        }
+                        Spacer(Modifier.size(Esp.M))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("¿Te mandaron un boleto?", style = Tipo.Cuerpo.seminegrita(), color = piel.tinta)
+                            Text("Escribe el código que llegó a tu correo.", style = Tipo.Secundario, color = piel.tintaSuave)
+                        }
                     }
-                    Spacer(Modifier.size(Esp.M))
-                    Column(Modifier.weight(1f)) {
-                        Text("¿Te mandaron un boleto?", style = Tipo.Cuerpo.seminegrita(), color = piel.tinta)
-                        Text("Escribe el código que llegó a tu correo.", style = Tipo.Secundario, color = piel.tintaSuave)
-                    }
+                    BotonBT("Tengo un código", onClick = { verCodigo = true }, estilo = EstiloBoton.Secundario, icono = Ph.Key)
                 }
-                BotonBT("Tengo un código", onClick = { verCodigo = true }, estilo = EstiloBoton.Secundario, icono = Ph.Key)
 
                 when {
                     datos == null && carga.cargando -> EsqueletoDeTransferencias()
@@ -199,13 +201,8 @@ fun TransferenciasScreen(
                                 recibidas.forEach { t -> FilaDeTransferencia(t = t, enviada = false, accion = null, accionando = false, onAccion = {}) }
                             }
                         }
-                        if (datos.enviadas.isEmpty() && datos.recibidas.isEmpty()) {
-                            Text(
-                                "Aún no mandas ni recibes boletos. Para regalar uno, abre el boleto y toca Transferir.",
-                                style = Tipo.Cuerpo,
-                                color = piel.tintaSuave,
-                                modifier = Modifier.padding(top = Esp.S),
-                            )
+                        if (datos.enviadas.isEmpty() && datos.recibidas.isEmpty() && datos.pendientesPorAceptar.isEmpty()) {
+                            VacioDeTransferencias(onVerBoletos = onVerBoletos)
                         }
                     }
                 }
@@ -247,6 +244,32 @@ fun TransferenciasScreen(
     }
 }
 
+/** Sin nada que mostrar: dice qué pasa aquí y manda a donde se empieza (el boleto), no un párrafo suelto. */
+@Composable
+private fun VacioDeTransferencias(onVerBoletos: () -> Unit) {
+    val piel = LocalPiel.current
+    Column(
+        Modifier.fillMaxWidth().padding(top = Esp.L),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Esp.S),
+    ) {
+        Box(Modifier.size(72.dp).background(AZUL.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Ph.PaperPlaneTilt, null, tint = AZUL, modifier = Modifier.size(36.dp))
+        }
+        Spacer(Modifier.height(Esp.S))
+        Text("Aún no hay transferencias", style = Tipo.Titulo, color = piel.tinta)
+        Text(
+            "Para regalar un boleto, ábrelo y toca Transferir. Aquí verás lo que mandas y lo que recibes.",
+            style = Tipo.Cuerpo,
+            color = piel.tintaSuave,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = Esp.M),
+        )
+        Spacer(Modifier.height(Esp.S))
+        BotonBT("Ver mis boletos", onClick = onVerBoletos, estilo = EstiloBoton.Secundario)
+    }
+}
+
 @Composable
 private fun Seccion(titulo: String, contenido: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
@@ -254,7 +277,7 @@ private fun Seccion(titulo: String, contenido: @Composable () -> Unit) {
             titulo.uppercase(),
             style = Tipo.Etiqueta,
             color = LocalPiel.current.tintaSuave,
-            modifier = Modifier.padding(start = Esp.Mini, top = Esp.S).semantics { contentDescription = titulo },
+            modifier = Modifier.padding(start = Esp.M, top = Esp.S).semantics { contentDescription = titulo },
         )
         contenido()
     }
