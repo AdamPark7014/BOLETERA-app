@@ -157,3 +157,11 @@
     z-index: 30;
   }
 }
+
+/* Pista de cómo se guarda, bajo el título (revisión r14). */
+.saveHint {
+  margin: 6px 0 0;
+  color: var(--bt-text-2, rgba(255, 255, 255, 0.72));
+  font-size: 14px;
+  line-height: 1.4;
+}

@@ -8,7 +8,7 @@ import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
 import styles from '../../events/_ticket/frame.module.scss';
-import { asRecord, readString, yesNo } from '../../events/_ticket/read';
+import { asRecord, readString } from '../../events/_ticket/read';
 import perfil from './perfil.module.scss';
 
 const ORG_TYPE: Record<string, string> = {
@@ -382,8 +382,10 @@ export function OrganizacionBody() {
   ];
   const verificacion: InfoItem[] = [
     {
-      label: 'Organización verificada',
-      value: yesNo(org.verified),
+      // «Verificada: Sí» junto a dos «Pendiente» se contradecía (revisión r14): es el alta de la cuenta, no la revisión
+      // de identidad ni la de lavado, que van abajo con su propio estado.
+      label: 'Alta de la organización',
+      value: org.verified ? 'Aprobada' : 'Pendiente',
       tone: org.verified ? 'ok' : 'warn',
     },
     { label: 'Identidad', value: word(CHECK, org.kycStatus), tone: checkTone(org.kycStatus) },
@@ -398,6 +400,10 @@ export function OrganizacionBody() {
     <section className={perfil.page}>
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>Organización</h1>
+        {/* Sin esta línea parecía que no había cómo guardar: el botón solo aparece al editar (revisión r14). */}
+        {canSave ? (
+          <p className={perfil.saveHint}>Edita un dato y aparece «Guardar cambios» abajo.</p>
+        ) : null}
       </header>
       <div>
         {canSave ? (
@@ -412,6 +418,7 @@ export function OrganizacionBody() {
             <Field
               className={perfil.full}
               label="Descripción"
+              placeholder="Qué eventos organizan, en una línea"
               value={draft.description}
               onChange={(event) => setField('description', event.target.value)}
             />
@@ -424,6 +431,7 @@ export function OrganizacionBody() {
             />
             <Field
               label="Teléfono"
+              placeholder="Ej. 222 123 4567"
               type="tel"
               autoComplete="tel"
               value={draft.phone}
@@ -432,6 +440,7 @@ export function OrganizacionBody() {
             <Field
               className={perfil.full}
               label="Sitio web"
+              placeholder="https://tuempresa.mx"
               type="url"
               autoComplete="url"
               value={draft.website}
