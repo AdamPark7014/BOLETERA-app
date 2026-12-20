@@ -15,6 +15,7 @@ import {
   describeDelta,
   eventDayLabel,
   formatCount,
+  formatKpiShort,
   formatKpiValue,
   formatMxn,
   formatPercentPoints,
@@ -103,7 +104,9 @@ function DeltaText({ delta, suffix }: { delta: DeltaView; suffix?: string }) {
   return (
     <>
       <span className={tone}>{delta.text}</span>
-      {suffix ? <span>{suffix}</span> : null}
+      {/* El espacio va fuera: si no cabe, «antes …» baja entero y sin sangría. */}
+      {suffix ? ' ' : null}
+      {suffix ? <span style={{ whiteSpace: 'nowrap', marginLeft: 0 }}>{suffix}</span> : null}
     </>
   );
 }
@@ -281,10 +284,16 @@ function Indicadores({
             >
               <p className={styles.kpiLabel}>{label}</p>
               <p className={styles.kpiValue}>{formatKpiValue(kpi)}</p>
-              <p className={styles.kpiNote}>
+              {/* El delta con la cifra de antes, no «vs. 7 días previos» cinco veces (revisión r14: se partía en dos
+                  renglones y un −99.9 % sin la base no decía nada). El periodo ya lo dice el subtítulo. */}
+              <p className={styles.kpiNote} title={range.comparisonLabel}>
                 <DeltaText
                   delta={delta}
-                  suffix={delta.kind === 'none' ? undefined : range.comparisonLabel}
+                  suffix={
+                    delta.kind === 'none'
+                      ? undefined
+                      : `antes\u00a0${formatKpiShort(kpi.unit, kpi.previousValue)}`
+                  }
                 />
               </p>
             </Link>

@@ -232,3 +232,13 @@ export function alertHref(entityType?: string, entityId?: string): string | null
       return null;
   }
 }
+
+const COMPACT = new Intl.NumberFormat('es-MX', { notation: 'compact', maximumFractionDigits: 1 });
+
+/** La cifra de antes en la tarjeta: corta a partir de 100 mil («$10.6 M») para que el delta quepa en un renglón. */
+export function formatKpiShort(unit: MetricsKpi['unit'], value: number): string {
+  if (Math.abs(value) < 100_000 || (unit !== 'mxn' && unit !== 'count'))
+    return formatKpiScalar(unit, value);
+  const short = COMPACT.format(value).replace(/ /g, '\u00a0');
+  return unit === 'mxn' ? `$${short}` : short;
+}
