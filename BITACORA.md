@@ -3,6 +3,20 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:10 (México) · claude-code · taquilla: enlace de la compra para mandarlo al cliente (sin publicar)
+
+Pedido del hilo de la app (vía el coordinador): el cobro de taquilla no traía con qué armar `/orders/{publicId}?t=…`.
+- `POST taquilla/checkout` ahora responde `shareUrl` (`{WEB_URL}/orders/{publicId}?t=…`). Es null si el cobro fue una
+  repetición idempotente (el texto del token ya no existe).
+- `POST taquilla/orders/:orderId/share-link` → `{ orderId, shareUrl }`: rota el token como el correo de confirmación
+  (el anterior vale 24 h más). Solo ventas COMPLETED de la misma organización. `taquilla/receipt/:id` no cambia: es GET
+  y rotar ahí mataría el enlace del correo en cada reimpresión.
+- Seguridad: solo sale el token de la orden, nunca el `deviceToken`; el QR sigue pidiendo el código de 6 dígitos.
+- **Ojo**: el código llega al `buyerEmail`. En una venta sin correo (`taquilla+…@pos.boletera.local`) el cliente abre la
+  orden pero no puede ver el QR. Para WhatsApp sin correo hace falta otra forma de confirmar (por ejemplo SMS): decisión
+  de Adam.
+- Pruebas: 117 suites, 1,051 pruebas en verde.
+
 ## 20-12-2026, 03:00 (México) · claude-code · Taquilla Android ola 2: boleto en la mano, comprador, anular, sin señal, apartados (sin capturas, sin desplegar)
 
 Encargo del coordinador (hilo A-TAQUILLA, FALTANTES §2 T1–T9). Solo `ui/taquilla/*`, `data/Taquilla*.kt` y su prueba; la API no se tocó.
