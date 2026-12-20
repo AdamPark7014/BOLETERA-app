@@ -3,6 +3,22 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 22:20 (México) · claude-code · apps nativas: Fase 0 del rediseño v2 (tokens, íconos y candados), sin migrar pantallas
+
+- **Pedido de Adam (cita):** «Aplica todo de la forma más profesional que tú consideres». Las 5 decisiones del rediseño (`C:\dev\datos\capataz\boletera-app\2026-12-20-jerarquia-movil\SISTEMA-V2.md` §7) ya estaban aprobadas: una marca con temas Noche (por omisión) y Marfil, rampa dorada en el mapa, boletos automáticos al cobrar, cuenta con 2 campos y código, Phosphor como familia de íconos.
+- **Qué quedó (todo nuevo, ninguna pantalla tocada):**
+  - `packages/ui/src/tokens/bt-mobile.tokens.json`: fuente única (Noche y Marfil, dorado #D6B27A y su degradado, veredictos de la puerta PASE/PIDE ID/RECHAZO/REPITE, rampa dorada del mapa, 14 roles de letra, espacio de 4 px, radios 8/12/16/24/28/píldora, tamaños tocables 48/52/64, movimiento).
+  - `scripts/tokens/gen-mobile-tokens.mjs` (`pnpm tokens:movil`, `--check`): escribe `BtTokens.kt` (Android, `ui/`) y `BtTokens.swift` (iOS, `UI/Comun/`) con encabezado «no editar a mano». Antes de escribir valida 25 pares de contraste (el más justo, 4.53:1), que los veredictos claros pasen de 0.30 de luminancia y los oscuros no pasen de 0.15, que Noche y Marfil tengan las mismas llaves y que cada letra/peso exista. Si algo falla no escribe nada.
+  - Íconos: `apps/mobile-native/iconos.json` (145 íconos Phosphor 2.1.1: los 87 de Material y los 140 símbolos SF que usan las apps hoy, más los de la maqueta; 24 con gemelo relleno para la pestaña activa) → `res/drawable/ph_*.xml` (169) y `Assets.xcassets/Phosphor/ph_*.imageset` (169, SVG vectorial, plantilla) con `scripts/tokens/gen-iconos-movil.mjs` (`pnpm iconos:movil -- --fuente <paquete>`, `--check` sin necesitar Phosphor). Tabla de equivalencias en `apps/mobile-native/ICONOS.md`. Phosphor se bajó con `npm pack` a `C:\dev\temporal\phosphor` (fuera del repo, no es dependencia).
+  - Letra: Archivo y Archivo Condensed ya estaban en Android (`res/font`) e iOS (`Resources/Fonts`, `UIAppFonts`); solo se agregaron las licencias en `apps/mobile-native/licencias/` (Archivo OFL y Phosphor MIT).
+  - Candado `scripts/tokens/lint-movil.mjs` (`pnpm lint:movil`) con línea base `scripts/tokens/lint-movil-baseline.json` por archivo: 230 `Color(0x…)` en Kotlin, 15 hex sueltos en Kotlin, 143 `Color(hex:)`/`Color(red:)` en Swift y 144 hex sueltos en Swift. Solo puede bajar (`--sellar` se niega a subirla). Probado con un color suelto de verdad: falla; sin él, pasa.
+  - `pnpm check-movil` junta los tres candados y entra al CI (`ci.yml`, paso nuevo sin Android ni Mac: solo Node).
+  - Prueba nueva `BtTokensTest.kt` (15 casos: temas, contrastes, veredictos, rampa, espacio, tamaños, letra, quiosco, movimiento).
+- **Verificado:** `./gradlew :app:testDebugUnitTest :app:assembleDebug -PAPI_BASE_URL=http://localhost:4000/api/v1 -PWEB_BASE_URL=http://localhost:3040` → BUILD SUCCESSFUL, 776 pruebas, 0 fallos (15 son las nuevas), APK de depuración generado. `pnpm check-movil` en verde. Prettier limpio. iOS no se compiló (no hay Mac): `BtTokens.swift` se revisó a mano y depende de `Color(hex:opacidad:)` de `Temas.swift`.
+- **No cambia nada que se vea:** las pantallas siguen con sus colores y sus íconos actuales; las migra la Fase 1 en adelante, bajando la línea base del lint.
+- **Notado, no tocado:** el CSS de la web no se genera todavía (Fase 10); no hay sombras como token (Fase 1); el reporte 06 usa otros verdes/rojos de veredicto que SISTEMA-V2 (se siguió SISTEMA-V2).
+- **Pendiente:** el agente de iOS debe compilar `BtTokens.swift` en CI (`ios-build.yml`, manual) y empezar a usarlo; mostrar «Licencias» (Archivo y Phosphor) en la pantalla Acerca de antes de publicar; Fase 1 (componentes base).
+
 ## 19-12-2026, 21:55 (México) · claude-code · API: entrar con código al correo y alta solo con nombre y correo (sin desplegar)
 
 Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» (decisiones de las apps, fase 2).

@@ -102,6 +102,21 @@ dos minutos se rechaza, y una clave inventada no abre el boleto.
 - **La `signingKey` vive en `EncryptedSharedPreferences`** (Keystore del
   dispositivo), nunca en preferencias en claro, y no se registra en logs.
 
+## Sistema visual v2: tokens, íconos y candados (Fase 0)
+
+Una sola fuente para las dos apps: `packages/ui/src/tokens/bt-mobile.tokens.json` (temas Noche y Marfil, dorado,
+veredictos de la puerta, rampa dorada del mapa, escala de letra, espacio, radios, tamaños tocables y movimiento).
+
+- **Tokens:** `pnpm tokens:movil` escribe `BtTokens.kt` (Android, `ui/`) y `BtTokens.swift` (iOS, `UI/Comun/`). No se editan a mano;
+  `pnpm tokens:movil:check` falla si lo generado no coincide con la fuente. El generador también valida contrastes, la regla de
+  luminancia de los veredictos y que cada familia de letra exista.
+- **Íconos:** Phosphor (MIT) en lugar de Material y SF Symbols. La tabla `iconos.json` manda; `pnpm iconos:movil -- --fuente <paquete>`
+  genera `res/drawable/ph_*.xml` y `Assets.xcassets/Phosphor`; la guía y las equivalencias están en `ICONOS.md`.
+- **Letra:** Archivo y Archivo Condensed ya viajan en las dos apps. Licencias de terceros en `licencias/`.
+- **Candado de colores:** `pnpm lint:movil` cuenta los colores escritos a mano contra `scripts/tokens/lint-movil-baseline.json`.
+  Solo puede bajar; al migrar una pantalla se baja el piso con `pnpm lint:movil -- --sellar`.
+- `pnpm check-movil` corre los tres candados (también en CI).
+
 ## Pendiente
 
 - **iOS.** El equivalente en Swift + SwiftUI, como en NEXARA.

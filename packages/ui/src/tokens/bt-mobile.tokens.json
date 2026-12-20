@@ -1,0 +1,418 @@
+{
+  "_nota": "FUENTE ÚNICA de diseño móvil de Black Ticket v2 (Android + iOS). Aprobado por Adam el 20-12-2026. Lo que diga SISTEMA-V2.md §3 y la maqueta (variables CSS) manda; aquí solo se copia. Se edita ESTE archivo y se corre `pnpm tokens:movil`: BtTokens.kt y BtTokens.swift son GENERADOS y nadie los toca a mano. Colores: '#RRGGBB' o { hex, alfa } con alfa de 0 a 1. Degradado: { degradado: [ { color, pos } ] } vertical (arriba a abajo). Los nombres siguen los de la web Pro (--bt-pro-*): canvas, surface1..4, text1..3, gold*.",
+  "version": "1.0.0",
+
+  "temas": {
+    "_nota": "Dos temas, mismas llaves. Noche (oscuro) es el de omisión; Marfil (claro). Una sola marca: ya no hay pieles por perfil.",
+    "noche": {
+      "canvas": "#050506",
+      "surface1": "#0E0E11",
+      "surface2": "#17171C",
+      "surface3": "#212128",
+      "surface4": "#2D2D36",
+      "line": "#2A2A32",
+      "hairline": { "hex": "#FFFFFF", "alfa": 0.08 },
+      "controlLine": "#6C6C74",
+      "text1": "#F5F5F7",
+      "text2": "#A1A1A8",
+      "text3": "#94949C",
+      "textOff": "#5A5A60",
+      "gold": "#D6B27A",
+      "goldSoft": "#E7C993",
+      "goldDeep": "#B08A52",
+      "goldText": "#E7C993",
+      "goldWash": { "hex": "#D6B27A", "alfa": 0.14 },
+      "goldFill": {
+        "degradado": [
+          { "color": "#ECD09C", "pos": 0 },
+          { "color": "#D2AB6F", "pos": 0.55 },
+          { "color": "#C09757", "pos": 1 }
+        ]
+      },
+      "onGold": "#120E08",
+      "primaryFill": {
+        "degradado": [
+          { "color": "#ECD09C", "pos": 0 },
+          { "color": "#D2AB6F", "pos": 0.55 },
+          { "color": "#C09757", "pos": 1 }
+        ]
+      },
+      "onPrimary": "#120E08",
+      "success": "#4CC38A",
+      "warn": "#F5A524",
+      "danger": "#FF6B70",
+      "info": "#6FA8DC",
+      "successWash": { "hex": "#4CC38A", "alfa": 0.14 },
+      "warnWash": { "hex": "#F5A524", "alfa": 0.14 },
+      "dangerWash": { "hex": "#FF6B70", "alfa": 0.14 },
+      "infoWash": { "hex": "#6FA8DC", "alfa": 0.14 },
+      "scrim": { "hex": "#000000", "alfa": 0.56 },
+      "glass": { "hex": "#0E0E11", "alfa": 0.76 },
+      "heroFill": {
+        "degradado": [
+          { "color": "#1E1E25", "pos": 0 },
+          { "color": "#14141A", "pos": 1 }
+        ]
+      },
+      "heroEdge": { "hex": "#D6B27A", "alfa": 0.32 }
+    },
+    "marfil": {
+      "canvas": "#F7F6F3",
+      "surface1": { "hex": "#FFFFFF", "alfa": 0.92 },
+      "surface2": "#FFFFFF",
+      "surface3": "#EFEDE8",
+      "surface4": "#E6E3DC",
+      "line": "#E3E0DA",
+      "hairline": { "hex": "#0A0A0C", "alfa": 0.08 },
+      "controlLine": "#8A8A92",
+      "text1": "#0A0A0C",
+      "text2": "#4A4A52",
+      "text3": "#6B6B73",
+      "textOff": "#A9A9AF",
+      "gold": "#D6B27A",
+      "goldSoft": "#E7C993",
+      "goldDeep": "#B08A52",
+      "goldText": "#7D5F33",
+      "goldWash": { "hex": "#D6B27A", "alfa": 0.14 },
+      "goldFill": {
+        "degradado": [
+          { "color": "#ECD09C", "pos": 0 },
+          { "color": "#D2AB6F", "pos": 0.55 },
+          { "color": "#C09757", "pos": 1 }
+        ]
+      },
+      "onGold": "#120E08",
+      "primaryFill": {
+        "degradado": [
+          { "color": "#0A0A0C", "pos": 0 },
+          { "color": "#0A0A0C", "pos": 1 }
+        ]
+      },
+      "onPrimary": "#E7C993",
+      "success": "#17724A",
+      "warn": "#8F5200",
+      "danger": "#C42B31",
+      "info": "#2B62A8",
+      "successWash": { "hex": "#17724A", "alfa": 0.1 },
+      "warnWash": { "hex": "#8F5200", "alfa": 0.1 },
+      "dangerWash": { "hex": "#C42B31", "alfa": 0.09 },
+      "infoWash": { "hex": "#2B62A8", "alfa": 0.1 },
+      "scrim": { "hex": "#000000", "alfa": 0.56 },
+      "glass": { "hex": "#FFFFFF", "alfa": 0.84 },
+      "heroFill": {
+        "degradado": [
+          { "color": "#16161C", "pos": 0 },
+          { "color": "#0A0A0C", "pos": 1 }
+        ]
+      },
+      "heroEdge": { "hex": "#D6B27A", "alfa": 0.32 }
+    }
+  },
+
+  "contrastes": {
+    "_nota": "El generador FALLA si alguno baja de su mínimo (WCAG, razón de contraste). texto/fondo son llaves de cada tema; '*' = ambos temas. Para degradados se prueba cada parada.",
+    "pares": [
+      { "tema": "*", "texto": "text1", "fondo": "canvas", "min": 7 },
+      { "tema": "*", "texto": "text1", "fondo": "surface2", "min": 7 },
+      { "tema": "*", "texto": "text2", "fondo": "surface2", "min": 4.5 },
+      { "tema": "*", "texto": "text2", "fondo": "canvas", "min": 4.5 },
+      { "tema": "*", "texto": "text3", "fondo": "canvas", "min": 4.5 },
+      { "tema": "noche", "texto": "text3", "fondo": "surface4", "min": 4.5 },
+      { "tema": "*", "texto": "goldText", "fondo": "canvas", "min": 4.5 },
+      { "tema": "*", "texto": "onPrimary", "fondo": "primaryFill", "min": 7 },
+      { "tema": "*", "texto": "onGold", "fondo": "goldFill", "min": 7 },
+      { "tema": "*", "texto": "success", "fondo": "surface2", "min": 4.5 },
+      { "tema": "*", "texto": "warn", "fondo": "surface2", "min": 4.5 },
+      { "tema": "*", "texto": "danger", "fondo": "surface2", "min": 4.5 },
+      { "tema": "*", "texto": "info", "fondo": "surface2", "min": 4.5 }
+    ]
+  },
+
+  "veredicto": {
+    "_nota": "Puerta: la LUMINANCIA manda, no solo el matiz. Claro = deja pasar (pase, pideId); oscuro = no pases (rechazo, repite). El generador comprueba claros >= 0.30 y oscuros <= 0.15, y letra/fondo >= 4.5:1.",
+    "pase": { "fondo": "#22C55E", "letra": "#000000" },
+    "pideId": { "fondo": "#FBBF24", "letra": "#000000" },
+    "rechazo": { "fondo": "#B91C1C", "letra": "#FFFFFF" },
+    "repite": { "fondo": "#334155", "letra": "#FFFFFF" },
+    "franja": { "fondo": "#000000", "letra": "#FBBF24" },
+    "claros": ["pase", "pideId"],
+    "oscuros": ["rechazo", "repite"]
+  },
+
+  "mapa": {
+    "_nota": "Rampa dorada: más claro = más caro (nivel1 Galería … nivel5 Platino). La zona elegida se levanta y lleva aro crema; el resto se atenúa.",
+    "rampa": {
+      "nivel1": "#3A3326",
+      "nivel2": "#5C4D31",
+      "nivel3": "#8E7344",
+      "nivel4": "#C6A56D",
+      "nivel5": "#E9D3A3"
+    },
+    "precioSobreOscuro": "#F5F5F7",
+    "precioSobreClaro": "#0B0B0C",
+    "zonaElegida": "#D9B97E",
+    "aroElegida": "#F5F2EB",
+    "aroAncho": 2.5,
+    "elegidaEscala": 1.09,
+    "zonaReposoAlfa": 0.42,
+    "escenario": {
+      "degradado": [
+        { "color": "#F0DDB0", "pos": 0 },
+        { "color": "#9A7B49", "pos": 1 }
+      ]
+    },
+    "escenarioTexto": "#1A1205"
+  },
+
+  "modulos": {
+    "_nota": "El color vive SOLO en los mosaicos de módulo (fondo = matiz al 'lavado', glifo = matiz al 100 %). Nunca en la barra de pestañas ni en el comprador. Cada matiz: [noche, marfil].",
+    "lavado": 0.14,
+    "oro": ["#D6B27A", "#8A6A3A"],
+    "azul": ["#7AA7FF", "#2B62A8"],
+    "verde": ["#4CC38A", "#17724A"],
+    "violeta": ["#A78BFA", "#6D4FD1"],
+    "coral": ["#FF7A70", "#C2402F"],
+    "turquesa": ["#3FC8B4", "#0E7C6F"]
+  },
+
+  "perfiles": {
+    "_nota": "Matiz de cada perfil: SOLO el anillo del avatar, el mosaico del cambiador y la serie 1 de las gráficas. Es una llave de 'modulos'.",
+    "comprador": "oro",
+    "admin": "azul",
+    "promotor": "turquesa",
+    "taquilla": "coral",
+    "puerta": "violeta"
+  },
+
+  "pase": {
+    "_nota": "Boleto: Noche con talón gold-fill; el QR siempre sobre placa blanca.",
+    "fondo": "#14141A",
+    "placaQr": "#FFFFFF",
+    "renovacionPista": "#E8E3DA",
+    "renovacionBarra": "#B08A52",
+    "enVivo": "#3DDC84"
+  },
+
+  "letra": {
+    "_nota": "Roles de letra (sp en Android = pt en iOS = px en web). familia: 'condensada' = Archivo Condensed (títulos), 'texto' = Archivo (texto y cifras). peso: 400 Regular, 500 Medium, 600 SemiBold, 700 Bold, 800 ExtraBold. interlinea en puntos (o interlineaRazon para el veredicto). tracking en em. Mayúsculas solo en veredicto, display, hero y overline; el código las aplica con uppercase(), no se escriben así. Cifras tabulares siempre. Archivos de fuente: Android res/font, iOS Resources/Fonts (ver licencias/).",
+    "roles": {
+      "veredicto": {
+        "familia": "condensada",
+        "peso": 800,
+        "tamanoMin": 88,
+        "tamanoMax": 160,
+        "interlineaRazon": 0.88,
+        "tracking": -0.005,
+        "mayusculas": true,
+        "tabular": false,
+        "iosEstilo": null
+      },
+      "moneyXL": {
+        "familia": "texto",
+        "peso": 700,
+        "tamano": 56,
+        "interlinea": 60,
+        "tracking": -0.015,
+        "mayusculas": false,
+        "tabular": true,
+        "iosEstilo": "largeTitle"
+      },
+      "display": {
+        "familia": "condensada",
+        "peso": 800,
+        "tamano": 48,
+        "interlinea": 48,
+        "tracking": -0.01,
+        "mayusculas": true,
+        "tabular": false,
+        "iosEstilo": "largeTitle"
+      },
+      "hero": {
+        "familia": "condensada",
+        "peso": 800,
+        "tamano": 40,
+        "interlinea": 42,
+        "tracking": 0,
+        "mayusculas": true,
+        "tabular": false,
+        "iosEstilo": "largeTitle"
+      },
+      "money": {
+        "familia": "texto",
+        "peso": 700,
+        "tamano": 40,
+        "interlinea": 44,
+        "tracking": -0.01,
+        "mayusculas": false,
+        "tabular": true,
+        "iosEstilo": "largeTitle"
+      },
+      "title": {
+        "familia": "condensada",
+        "peso": 800,
+        "tamano": 32,
+        "interlinea": 36,
+        "tracking": 0,
+        "mayusculas": false,
+        "tabular": false,
+        "iosEstilo": "title"
+      },
+      "figure": {
+        "familia": "texto",
+        "peso": 700,
+        "tamano": 28,
+        "interlinea": 32,
+        "tracking": 0,
+        "mayusculas": false,
+        "tabular": true,
+        "iosEstilo": "title"
+      },
+      "headline": {
+        "familia": "condensada",
+        "peso": 700,
+        "tamano": 22,
+        "interlinea": 28,
+        "tracking": 0,
+        "mayusculas": false,
+        "tabular": false,
+        "iosEstilo": "title2"
+      },
+      "subhead": {
+        "familia": "texto",
+        "peso": 600,
+        "tamano": 20,
+        "interlinea": 24,
+        "tracking": 0,
+        "mayusculas": false,
+        "tabular": false,
+        "iosEstilo": "title3"
+      },
+      "body": {
+        "familia": "texto",
+        "peso": 400,
+        "tamano": 16,
+        "interlinea": 24,
+        "tracking": 0,
+        "mayusculas": false,
+        "tabular": false,
+        "iosEstilo": "body"
+      },
+      "bodyStrong": {
+        "familia": "texto",
+        "peso": 600,
+        "tamano": 16,
+        "interlinea": 22,
+        "tracking": 0,
+        "mayusculas": false,
+        "tabular": false,
+        "iosEstilo": "body"
+      },
+      "callout": {
+        "familia": "texto",
+        "peso": 400,
+        "tamano": 14,
+        "interlinea": 20,
+        "tracking": 0,
+        "mayusculas": false,
+        "tabular": false,
+        "iosEstilo": "subheadline"
+      },
+      "caption": {
+        "familia": "texto",
+        "peso": 500,
+        "tamano": 12,
+        "interlinea": 16,
+        "tracking": 0.02,
+        "mayusculas": false,
+        "tabular": false,
+        "iosEstilo": "caption"
+      },
+      "overline": {
+        "familia": "texto",
+        "peso": 600,
+        "tamano": 12,
+        "interlinea": 16,
+        "tracking": 0.08,
+        "mayusculas": true,
+        "tabular": false,
+        "iosEstilo": "caption"
+      }
+    },
+    "quiosco": {
+      "_nota": "Taquilla y Puerta: +2 a estos roles y nada menor de 14. La excepción única de cifra: el cambio de la pantalla de éxito va a 72.",
+      "delta": 2,
+      "roles": ["body", "bodyStrong", "callout", "caption"],
+      "minimo": 14,
+      "cambioExito": 72
+    },
+    "escalaSistema": {
+      "_nota": "Las pantallas se prueban a estas escalas del tamaño de letra del sistema (hasta 200 %).",
+      "pruebas": [1, 1.3, 2]
+    }
+  },
+
+  "espacio": {
+    "_nota": "Rejilla de 4. Ritmo vertical: sección 32 > grupo 24 > elemento 12 > en línea 8. Margen lateral 16 (formularios 24).",
+    "escala": {
+      "s0": 0,
+      "s1": 4,
+      "s2": 8,
+      "s3": 12,
+      "s4": 16,
+      "s5": 20,
+      "s6": 24,
+      "s7": 32,
+      "s8": 40,
+      "s9": 48,
+      "s10": 64
+    },
+    "margen": 16,
+    "margenForma": 24,
+    "seccion": 32,
+    "grupo": 24,
+    "elemento": 12,
+    "enLinea": 8
+  },
+
+  "radio": {
+    "_nota": "8 insignia · 12 miniatura y campo · 16 tarjeta y cartel · 24 héroe y KPI · 28 hoja inferior y pase del boleto · pill (999) botones, chips, buscador. Los cinco primeros son los acordados; xl = 28 sale de SISTEMA-V2 §3.3.",
+    "xs": 8,
+    "sm": 12,
+    "md": 16,
+    "lg": 24,
+    "xl": 28,
+    "pill": 999
+  },
+
+  "tamano": {
+    "_nota": "Alturas y zonas táctiles. Nada tocable de menos de 48. Quiosco = Taquilla y Puerta.",
+    "tactilMinimo": 48,
+    "boton": 52,
+    "botonQuiosco": 64,
+    "chip": 40,
+    "campo": 56,
+    "fila": 56,
+    "buscador": 48,
+    "barraPestanas": 56,
+    "pildoraPestanaAncho": 56,
+    "pildoraPestanaAlto": 32,
+    "asaHojaAncho": 36,
+    "asaHojaAlto": 4,
+    "icono": { "meta": 16, "fila": 20, "accion": 24, "vacio": 48 }
+  },
+
+  "movimiento": {
+    "_nota": "Duraciones en ms; curvas cúbicas [x1, y1, x2, y2]; resorte para hojas y pulgares. Presionar = escala 0.97. 'Reducir movimiento' lo vuelve un fundido de 100 ms.",
+    "duracion": { "press": 80, "fast": 150, "base": 240, "slow": 360, "reducido": 100 },
+    "curva": {
+      "standard": [0.2, 0, 0, 1],
+      "enter": [0, 0, 0, 1],
+      "exit": [0.3, 0, 1, 1]
+    },
+    "resorte": {
+      "android": { "dampingRatio": 0.82, "stiffness": 380 },
+      "ios": { "response": 0.38, "dampingFraction": 0.82 }
+    },
+    "presionEscala": 0.97
+  }
+}

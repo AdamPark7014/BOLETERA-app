@@ -1,0 +1,211 @@
+{
+  "_nota": "Línea base del candado de colores sueltos (scripts/tokens/lint-movil.mjs): colores escritos a mano por archivo. SOLO puede bajar. Al migrar una pantalla a BtTokens, corre `pnpm lint:movil -- --sellar` para fijar el nuevo piso. No la edites a mano para subirla.",
+  "totales": {
+    "kotlinColor": 230,
+    "kotlinHex": 15,
+    "swiftColor": 143,
+    "swiftHex": 144
+  },
+  "archivos": {
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/admin/AdminApp.kt": {
+      "kotlinColor": 4
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/admin/PantallaEventos.kt": {
+      "kotlinColor": 1
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/admin/PantallaHoy.kt": {
+      "kotlinColor": 1
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/admin/PantallaOrdenes.kt": {
+      "kotlinColor": 1
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/CatalogScreens.kt": {
+      "kotlinColor": 2
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comprador/Cartelera.kt": {
+      "kotlinColor": 12
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comprador/Componentes.kt": {
+      "kotlinColor": 7
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comprador/InicioScreen.kt": {
+      "kotlinColor": 2
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comprador/Piezas.kt": {
+      "kotlinColor": 2
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comun/Avatar.kt": {
+      "kotlinColor": 1
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comun/BotonBT.kt": {
+      "kotlinColor": 1
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comun/Google.kt": {
+      "kotlinColor": 5
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/mapa/MapaPiezas.kt": {
+      "kotlinColor": 15
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/mapa/MapaPintura.kt": {
+      "kotlinColor": 20
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/mapa/MapaRecintoView.kt": {
+      "kotlinColor": 2
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/mapa/MapaZonas.kt": {
+      "kotlinHex": 15
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/PerfilEquipo.kt": {
+      "kotlinColor": 6
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/promotor/PromotorApp.kt": {
+      "kotlinColor": 2
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/puerta/PuertaApp.kt": {
+      "kotlinColor": 22
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/puerta/PuertaEscaner.kt": {
+      "kotlinColor": 16
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/puerta/PuertaPantallas.kt": {
+      "kotlinColor": 22
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/taquilla/MarcaBT.kt": {
+      "kotlinColor": 3
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/taquilla/TaquillaApp.kt": {
+      "kotlinColor": 3
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/Temas.kt": {
+      "kotlinColor": 55
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/Theme.kt": {
+      "kotlinColor": 12
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/TicketScreen.kt": {
+      "kotlinColor": 12
+    },
+    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/WalletScreen.kt": {
+      "kotlinColor": 1
+    },
+    "apps/mobile-native/ios/BlackTicket/App/BlackTicketApp.swift": {
+      "swiftColor": 5
+    },
+    "apps/mobile-native/ios/BlackTicket/Data/AdminRonda7.swift": {
+      "swiftHex": 1
+    },
+    "apps/mobile-native/ios/BlackTicket/Data/AdminRonda8.swift": {
+      "swiftHex": 6
+    },
+    "apps/mobile-native/ios/BlackTicket/Data/CompradorCompraLogica.swift": {
+      "swiftHex": 12
+    },
+    "apps/mobile-native/ios/BlackTicket/Data/CompradorRonda7.swift": {
+      "swiftHex": 7
+    },
+    "apps/mobile-native/ios/BlackTicket/Data/ComunRonda8.swift": {
+      "swiftColor": 2,
+      "swiftHex": 5
+    },
+    "apps/mobile-native/ios/BlackTicket/Data/MapaRonda7.swift": {
+      "swiftHex": 4
+    },
+    "apps/mobile-native/ios/BlackTicket/Data/MapaZonas.swift": {
+      "swiftHex": 14
+    },
+    "apps/mobile-native/ios/BlackTicket/Data/PromotorRonda8.swift": {
+      "swiftHex": 1
+    },
+    "apps/mobile-native/ios/BlackTicket/Data/PuertaRonda8.swift": {
+      "swiftHex": 5
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Admin/AdminComponentes.swift": {
+      "swiftColor": 5
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Admin/AdminEventosView.swift": {
+      "swiftColor": 2,
+      "swiftHex": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Admin/AdminHoyView.swift": {
+      "swiftColor": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Admin/AdminVentasPorDiaView.swift": {
+      "swiftColor": 3
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Auth/AuthDisposicion.swift": {
+      "swiftHex": 1
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Auth/AuthFlujoView.swift": {
+      "swiftColor": 3
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Auth/AuthMarco.swift": {
+      "swiftColor": 1
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Auth/BotonesSociales.swift": {
+      "swiftColor": 5
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comprador/BuscarCampoView.swift": {
+      "swiftColor": 1
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comprador/CarteleraComponentes.swift": {
+      "swiftColor": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comprador/EventoBarraAccion.swift": {
+      "swiftColor": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comprador/EventoZonasView.swift": {
+      "swiftColor": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comprador/InsigniaLegible.swift": {
+      "swiftColor": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comprador/Mapa/MapaPanel.swift": {
+      "swiftColor": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comprador/Mapa/MapaPiezas.swift": {
+      "swiftColor": 15
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comprador/Mapa/MapaPintura.swift": {
+      "swiftColor": 29
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comprador/Mapa/MapaRecintoView.swift": {
+      "swiftColor": 1
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comun/AdaptableEquipo.swift": {
+      "swiftHex": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comun/BarraInferior.swift": {
+      "swiftColor": 1,
+      "swiftHex": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comun/CerrarSesion.swift": {
+      "swiftColor": 2,
+      "swiftHex": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comun/ComponentesBT.swift": {
+      "swiftColor": 2,
+      "swiftHex": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Comun/Temas.swift": {
+      "swiftColor": 28,
+      "swiftHex": 72
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Promotor/PromotorComponentes.swift": {
+      "swiftColor": 1
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Promotor/PromotorVentasView.swift": {
+      "swiftColor": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Puerta/PuertaBuscarView.swift": {
+      "swiftColor": 2,
+      "swiftHex": 4
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Puerta/PuertaComunView.swift": {
+      "swiftColor": 18,
+      "swiftHex": 2
+    },
+    "apps/mobile-native/ios/BlackTicket/UI/Puerta/PuertaEscanerView.swift": {
+      "swiftColor": 3
+    }
+  }
+}

@@ -109,3 +109,9 @@ jobs:
       # arranca justo cuando hace falta medir un onsale.
       - name: Escenarios de carga (sintaxis)
         run: pnpm load:all --syntax
+
+      # Apps nativas (rediseño v2): los tokens y los íconos generados deben coincidir con su fuente
+      # (packages/ui/src/tokens/bt-mobile.tokens.json, apps/mobile-native/iconos.json) y no pueden
+      # subir los colores escritos a mano. Sin Android ni Mac: solo Node.
+      - name: Candados de diseño móvil (tokens, íconos y colores sueltos)
+        run: pnpm run check-movil

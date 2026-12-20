@@ -1,5 +1,6 @@
 # RELEVO
 
+> 19-12 22:20 · claude-code · apps nativas Fase 0 del rediseño v2 en main sin desplegar: `bt-mobile.tokens.json` → `BtTokens.kt`/`BtTokens.swift` (`pnpm tokens:movil`), 145 íconos Phosphor en Android e iOS (`pnpm iconos:movil`, `ICONOS.md`), candado `pnpm lint:movil` y `check-movil` en CI; gradle 776 pruebas verdes, ningún cambio visible; iOS sin compilar (falta CI); ver `BITACORA.md`.
 > 19-12 23:30 · claude-code · teléfono ronda 2 (`4e9906d4` órdenes como lista, `8ddbba11` escáner/cifras/filtros/barra): revisores tienda 3.5 y panel 3.5; siguen footer web, arte demo repetido, recintos/artistas/equipo como filas, hero a sangre, mapa de compra; ver `BITACORA.md` 22:30.
 > 19-12 22:30 · claude-code · web en el teléfono como app (2/10 de Adam): tienda con barra inferior y cabecera de un renglón, compra con zona más barata elegida, panel con lupa/chips/cifras 2×2 y escáner continuo arriba (`c46534f7`, `b73a8956`, `d97bfd72` sin desplegar); falta órdenes/equipo como filas, salto de pantalla intermedia, boleto sin contraseña y `jsqr` (sí de Adam); ver `BITACORA.md`.
 > 19-12 21:30 · claude-code · app Android ronda 7b en main sin desplegar (`963fbf2c`, `c9900ba6`): Entrar/Crear acostado, 2.0 y tableta, fecha arriba, Mis abonos, Notificaciones y ✓ en el mapa; 761 pruebas verdes; el resto es de estilo y espera el sistema visual v2; ver `BITACORA.md`.
