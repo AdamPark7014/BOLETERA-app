@@ -375,11 +375,10 @@ function OrdersList({
       {/* La suma es de las órdenes cargadas, no de todo el historial: se dice (revisión r11: el total no decía de
           qué periodo era y no cuadraba con Tablero ni Reportes). */}
       <p className={styles.phoneSummary}>
-        En las últimas {formatCount(orders.length)}:{' '}
+        Últimas {formatCount(orders.length)} órdenes: {formatCount(completedCount)} completadas,{' '}
         {totals.length > 0
-          ? `${totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')} cobrados`
-          : 'sin cobros'}{' '}
-        · {formatCount(completedCount)} completadas
+          ? `${totals.map(([cur, amount]) => formatMoney(amount, cur).replace(/\.\d{2}(?=\s|$)/, '')).join(' y ')} cobrados`
+          : 'sin cobros'}
       </p>
       <div
         className={`${styles.kpis} ${styles.kpisDesk}`}
@@ -546,7 +545,15 @@ function OrdersList({
                         {formatWhen(o.createdAt).replace(` ${new Date().getFullYear()},`, ',')}
                       </p>
                     </td>
-                    <td>{o.eventTitle}</td>
+                    <td>
+                      {/* Teléfono: la fila decía solo canal, evento y monto; ahora también la hora para
+                          distinguir siete «Taquilla · $450» seguidas (revisión r13). */}
+                      <span className={bt.phoneWhen}>
+                        {formatWhen(o.createdAt).replace(` ${new Date().getFullYear()},`, ',')}{' '}
+                        ·{' '}
+                      </span>
+                      {o.eventTitle}
+                    </td>
                     <td title={o.buyerEmail || undefined}>
                       <p className={styles.rowTitle}>
                         {o.buyerName || o.buyerEmail || 'Sin nombre'}

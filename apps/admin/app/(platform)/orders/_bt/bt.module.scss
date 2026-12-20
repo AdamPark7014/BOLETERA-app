@@ -155,3 +155,12 @@
     min-height: 48px;
   }
 }
+
+/* Hora y folio dentro del renglón de la orden: solo en teléfono, donde la columna del folio no se ve. */
+.phoneWhen {
+  display: none;
+
+  @media (max-width: 640px) {
+    display: inline;
+  }
+}
