@@ -431,3 +431,27 @@ final class RecintosPlanoYColorTests: XCTestCase {
         XCTAssertNotNil(p.escenario)
     }
 }
+
+// Quién entra a Recintos: ADMIN, SUPER_ADMIN y VENUE_MANAGER, igual que la fila del Admin y que Android. El promotor no.
+final class RecintosPermisosTests: XCTestCase {
+
+    func testSoloAdminSuperAdminYGerenteDeRecintoEntran() {
+        XCTAssertTrue(PermisosRecintos.puedeVer(rol: "ADMIN"))
+        XCTAssertTrue(PermisosRecintos.puedeVer(rol: "SUPER_ADMIN"))
+        XCTAssertTrue(PermisosRecintos.puedeVer(rol: "VENUE_MANAGER"))
+    }
+
+    func testElPromotorYLosDemasRolesNoEntran() {
+        XCTAssertFalse(PermisosRecintos.puedeVer(rol: "PROMOTER"))
+        XCTAssertFalse(PermisosRecintos.puedeVer(rol: "FINANCE"))
+        XCTAssertFalse(PermisosRecintos.puedeVer(rol: "CUSTOMER"))
+        XCTAssertFalse(PermisosRecintos.puedeVer(rol: nil))
+    }
+
+    func testQuienEntraTambienPuedeUsarLaIA() {
+        for rol in ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"] {
+            XCTAssertEqual(PermisosRecintos.puedeVer(rol: rol), PermisosRecintos.puedeUsarIA(rol: rol), rol)
+        }
+        XCTAssertFalse(PermisosRecintos.puedeUsarIA(rol: "PROMOTER"))
+    }
+}

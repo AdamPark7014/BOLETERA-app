@@ -49,7 +49,7 @@ struct MensajeChat: Identifiable, Equatable {
 final class RecintoEditorModelo {
     let recinto: RecintoResumen
     @ObservationIgnored let servicio: RecintosServicio
-    /// Los roles que pueden usar la IA y el flujo de publicación (el promotor solo ve y guarda).
+    /// Los roles que pueden usar la IA y el flujo de publicación (los mismos que pueden entrar a Recintos).
     let puedeUsarIA: Bool
 
     // Carga

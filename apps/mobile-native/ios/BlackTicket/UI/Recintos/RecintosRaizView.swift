@@ -1,16 +1,17 @@
 import Observation
 import SwiftUI
 
-// Recintos y mapas (admin y súper admin; el promotor solo ve y ajusta). Se abre desde el perfil del admin con
+// Recintos y mapas (admin, súper admin y gerente de recinto; el promotor no entra). Se abre desde el perfil del admin con
 // `RecintosRaizView()`: trae su propia navegación, así que se presenta en una hoja a pantalla completa (ver
 // `datos/capataz/boletera-app/2026-12-20-mapas-3d/INTEGRAR-RECINTOS-IOS.md`).
 //
 // Lista de recintos → un recinto: el mapa en 2D, edición directa de una zona, chat con la IA, flujo de publicación.
 
-/// Quién puede qué (igual que el API): ver y ajustar el mapa, o además usar la IA y el flujo de publicación.
+/// Quién puede qué: ADMIN, SUPER_ADMIN y VENUE_MANAGER (igual que la fila «Recintos y mapas» del Admin y que Android). El promotor
+/// no entra.
 enum PermisosRecintos {
     static func puedeVer(rol: String?) -> Bool {
-        ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "PROMOTER"].contains(rol ?? "")
+        ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"].contains(rol ?? "")
     }
 
     static func puedeUsarIA(rol: String?) -> Bool {
