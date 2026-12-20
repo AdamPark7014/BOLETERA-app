@@ -143,20 +143,29 @@ enum TaquillaApartados {
     static let segundosPorOmision = 300
 
     /// `POST taquilla/holds` con zona y cantidad: `offerId` + `quantity` (el cajero y la organización salen del token).
+    ///
+    /// T7: con `asientos` (ids de asiento elegidos en el plano) se aparta ESE lugar: `seatIds` y sin `quantity` (el servidor cuenta
+    /// los asientos).
     static func cuerpoApartar(
         terminalId: String,
         sessionId: String,
         eventId: String,
         offerId: String,
-        cantidad: Int
+        cantidad: Int,
+        asientos: [String] = []
     ) -> [String: Any] {
-        return [
+        var cuerpo: [String: Any] = [
             "terminalId": terminalId,
             "sessionId": sessionId,
             "eventId": eventId,
             "offerId": offerId,
-            "quantity": cantidad,
         ]
+        if asientos.isEmpty {
+            cuerpo["quantity"] = cantidad
+        } else {
+            cuerpo["seatIds"] = asientos
+        }
+        return cuerpo
     }
 
     /// `POST taquilla/holds/release`.
@@ -190,7 +199,12 @@ enum TaquillaApartados {
     static let apartando = "Apartando los asientos…"
 
     /// Otro aparato (o la web) ya se quedó con esos lugares.
-    static func textoOcupado(cantidad: Int) -> String {
+    static func textoOcupado(cantidad: Int, conAsientos: Bool = false) -> String {
+        if conAsientos {
+            return cantidad == 1
+                ? "Otro aparato ya tomó ese asiento. Vuelve al plano y elige otro."
+                : "Otro aparato ya tomó uno de esos asientos. Vuelve al plano y elige de nuevo."
+        }
         if cantidad == 1 {
             return "Otro aparato ya tomó ese asiento. Elige otro lugar o cambia la zona."
         }
@@ -221,10 +235,12 @@ extension TaquillaServicio {
         sessionId: String,
         eventId: String,
         offerId: String,
-        cantidad: Int
+        cantidad: Int,
+        asientos: [String] = []
     ) async throws -> TaquillaRespuestaApartado {
         let cuerpo: [String: Any] = TaquillaApartados.cuerpoApartar(
-            terminalId: terminalId, sessionId: sessionId, eventId: eventId, offerId: offerId, cantidad: cantidad
+            terminalId: terminalId, sessionId: sessionId, eventId: eventId, offerId: offerId, cantidad: cantidad,
+            asientos: asientos
         )
         return try await api.post("taquilla/holds", json: cuerpo, como: TaquillaRespuestaApartado.self)
     }

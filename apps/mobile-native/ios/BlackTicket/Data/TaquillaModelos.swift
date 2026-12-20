@@ -50,6 +50,8 @@ struct TaquillaOferta: Equatable, Identifiable {
     /// Boletos libres; `nil` = el servidor no lo dijo.
     let libres: Int?
     let disponible: Bool
+    /// La zona tal como la nombra el API (`zone`): con ella el plano de asientos une cada sección con su oferta (T7).
+    var zona: String? = nil
 
     var agotada: Bool {
         if !disponible { return true }
@@ -79,6 +81,7 @@ extension TaquillaOferta: Decodable {
         self.precio = c.numero(.basePrice) ?? 0
         self.libres = c.entero(.remainingQuantity)
         self.disponible = c.booleano(.isAvailable) ?? true
+        self.zona = c.texto(.zone)
     }
 }
 

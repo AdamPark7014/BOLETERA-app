@@ -27,6 +27,7 @@ struct TaquillaVenderView: View {
     @State private var mostrarFunciones = false
     @State private var mostrarComprador = false
     @State private var mostrarCobro = false
+    @State private var mostrarAsientos = false
     @State private var autorizar: TaquillaAutorizacion?
 
     var body: some View {
@@ -49,6 +50,7 @@ struct TaquillaVenderView: View {
         .sheet(isPresented: $mostrarComprador) { hojaComprador }
         .sheet(isPresented: $mostrarCobro, onDismiss: { modelo.alCerrarCobro() }) { hojaCobro }
         .sheet(item: $autorizar) { tipo in hojaAutorizar(tipo) }
+        .sheet(isPresented: $mostrarAsientos) { hojaAsientos }
     }
 
     /// Las funciones a la venta, solo si la caja está abierta y ya cargaron; si no, la pantalla muestra su estado.
@@ -464,8 +466,103 @@ struct TaquillaVenderView: View {
         }
     }
 
-    /// `[− N +]` con botones de 56 pt (72 pt en el mostrador de iPad): cuántos boletos lleva esta venta.
+    /// Cuántos boletos lleva la venta: el contador `[− N +]`, o los asientos exactos si se eligieron en el plano (T7), y debajo el
+    /// botón para elegirlos cuando el evento los tiene.
     private func filaBoletos(grande: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if modelo.conAsientos {
+                filaAsientosElegidos(grande: grande)
+            } else {
+                contadorDeBoletos(grande: grande)
+            }
+            if modelo.puedeElegirAsiento && !modelo.conAsientos {
+                botonElegirAsiento
+            }
+        }
+    }
+
+    // MARK: Asiento exacto (T7)
+
+    private var hojaAsientos: some View {
+        TaquillaAsientosHoja(modelo: modelo.plano) { (lista: [AsientoElegido], ofertaId: String?) in
+            modelo.aplicarAsientos(lista, ofertaId: ofertaId)
+        }
+    }
+
+    /// «Elegir asiento»: abre el plano del recinto para vender un lugar exacto.
+    private var botonElegirAsiento: some View {
+        Button {
+            modelo.abrirPlano()
+            mostrarAsientos = true
+        } label: {
+            HStack(spacing: 12) {
+                IconoBT("ph_map_trifold", tam: 26)
+                    .foregroundStyle(piel.acento)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Elegir asiento")
+                        .font(Tipografia.texto(19, .semibold))
+                        .foregroundStyle(piel.tinta)
+                    Text("Vende un lugar exacto en el plano")
+                        .font(Tipografia.texto(17))
+                        .foregroundStyle(piel.tintaSuave)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+            }
+            .frame(minHeight: 56)
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityIdentifier("taquilla.vender.elegir-asiento")
+    }
+
+    /// Los asientos elegidos («3 asientos · Fila A: 1–3») con «Cambiar» y «Quitar».
+    private func filaAsientosElegidos(grande: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Asientos")
+                .font(Tipografia.texto(17, .semibold))
+                .foregroundStyle(piel.tintaSuave)
+            Text(TaquillaAsientos.titulo(cantidad: modelo.asientos.count))
+                .font(Tipografia.texto(grande ? 30 : 24, .bold))
+                .foregroundStyle(piel.tinta)
+                .accessibilityIdentifier("taquilla.vender.asientos")
+            Text(TaquillaAsientos.resumen(modelo.asientos))
+                .font(Tipografia.texto(17))
+                .foregroundStyle(piel.tintaSuave)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    botonCambiarAsientos
+                    botonQuitarAsientos
+                }
+                VStack(spacing: 8) {
+                    botonCambiarAsientos
+                    botonQuitarAsientos
+                }
+            }
+        }
+    }
+
+    private var botonCambiarAsientos: some View {
+        BotonSecundario(titulo: "Cambiar asientos", icono: "pencil", alto: 56, tamano: 17) {
+            modelo.abrirPlano()
+            mostrarAsientos = true
+        }
+        .accessibilityIdentifier("taquilla.vender.cambiar-asientos")
+    }
+
+    private var botonQuitarAsientos: some View {
+        BotonTexto(titulo: "Quitar", color: piel.peligro, tamano: 17) {
+            modelo.quitarAsientos()
+        }
+        .accessibilityIdentifier("taquilla.vender.quitar-asientos")
+    }
+
+    /// `[− N +]` con botones de 56 pt (72 pt en el mostrador de iPad): cuántos boletos lleva esta venta.
+    private func contadorDeBoletos(grande: Bool = false) -> some View {
         renglonConControl("Boletos") {
             TaquillaContador(
                 valor: modelo.cantidad,

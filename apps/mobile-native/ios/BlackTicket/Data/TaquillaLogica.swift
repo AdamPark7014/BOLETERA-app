@@ -254,11 +254,14 @@ struct TaquillaVenta: Equatable {
     var efectivoMixto: Double? = nil
     /// Código de descuento que el gerente ya autorizó y que el servidor comprobó.
     var codigoPromo: String = ""
+    /// T7: los asientos exactos que se eligieron en el plano (ids de asiento). Vacío: se vende por zona y cantidad.
+    var asientos: [String] = []
 
-    /// Identifica la venta completa, con la forma de pago: de ella sale el `clientSaleId`.
+    /// Identifica la venta completa, con la forma de pago: de ella sale el `clientSaleId`. Otros asientos son otra venta.
     var firma: String {
         let mixto: String = efectivoMixto.map { TaquillaDinero.textoDeMonto($0) } ?? ""
-        return "\(firmaCotizacion)|\(metodo.rawValue)|mx=\(mixto)"
+        let lugares: String = asientos.sorted().joined(separator: ",")
+        return "\(firmaCotizacion)|\(metodo.rawValue)|mx=\(mixto)|as=\(lugares)"
     }
 
     /// La forma de pago con la que se cotiza, tal como la recibe la orden (`TaquillaMetodoPago.api`): efectivo y mixto
@@ -487,6 +490,8 @@ enum TaquillaCuerpos {
         if !tipos.isEmpty { datos["buyerTypes"] = tipos }
         // TQ6-02: los asientos que se apartaron al abrir el cobro; la orden los consume en vez de apartar otros.
         if let holdIds, !holdIds.isEmpty { datos["holdIds"] = holdIds }
+        // T7: los asientos exactos; el servidor los aparta si los `holdIds` ya no valen.
+        if !venta.asientos.isEmpty { datos["seatIds"] = venta.asientos }
 
         let nombre = comprador.nombre.trimmingCharacters(in: .whitespacesAndNewlines)
         let correo = comprador.correo.trimmingCharacters(in: .whitespacesAndNewlines)

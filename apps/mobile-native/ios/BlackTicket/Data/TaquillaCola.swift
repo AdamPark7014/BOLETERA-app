@@ -192,6 +192,7 @@ enum TaquillaSinSenal {
     /// `nil` si esta venta puede guardarse sin señal; si no, por qué no (en palabras de ventanilla).
     static func razonQueNoPuede(_ venta: TaquillaVenta) -> String? {
         if venta.metodo == .cortesia { return "Las cortesías piden el PIN del gerente y necesitan señal." }
+        if !venta.asientos.isEmpty { return TaquillaAsientos.sinSenal }
         if !venta.codigoPromo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return "Los códigos de descuento necesitan señal."
         }

@@ -131,6 +131,69 @@ extension CapturasUITests {
         }
     }
 
+    // MARK: - Asiento exacto (T7)
+
+    /// «Elegir asiento» en Vender: abre el plano, lo fotografía, prueba tocar un asiento, lo usa en la venta y lo quita. Nada se cobra
+    /// ni se aparta (los asientos solo se apartan al abrir la hoja de cobro, que aquí no se abre).
+    func capturarAsientosDeVender() {
+        let elegir = porId("taquilla.vender.elegir-asiento")
+        guard elegir.waitForExistence(timeout: 3) else {
+            omitir("asientos-plano: la zona elegida no ofrece «Elegir asiento» (sin plano, sin señal o no se vio el botón)")
+            return
+        }
+        desplazarHasta(elegir)
+        guard tocar(elegir) else {
+            omitir("asientos-plano: «Elegir asiento» no se pudo pulsar")
+            return
+        }
+        guard buscar([porId("taquilla.asientos.titulo")], timeout: 10) != nil else {
+            omitir("asientos-plano: no se abrió la hoja «Elegir asientos»")
+            volcar("sin-hoja-asientos")
+            cerrarHojasAbiertas()
+            return
+        }
+        // El plano se lee del servidor y se dibuja aparte (hasta varios MB); luego la cámara se acerca a los asientos de la zona.
+        pausa(4)
+        capturar("asientos-plano", nota: "plano del recinto con las zonas y la tarjeta de la zona")
+        pausa(2)
+        capturarSiCambio("asientos-plano-acercado", motivo: "el plano no se acercó solo a los asientos", nota: "acercado a los asientos de la zona")
+
+        // Un toque en el plano elige un asiento libre (si cae en un pasillo o en una zona sin asientos no pasa nada). Se prueban
+        // varios puntos hasta que «Usar» se enciende.
+        let usar = porId("taquilla.asientos.usar")
+        let puntos: [(CGFloat, CGFloat)] = [
+            (0.50, 0.42), (0.44, 0.40), (0.56, 0.44), (0.50, 0.36), (0.38, 0.46), (0.62, 0.38), (0.50, 0.50), (0.46, 0.34),
+        ]
+        var elegido = false
+        for (x, y) in puntos {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
+            pausa(0.9)
+            if usar.exists && usar.isEnabled { elegido = true; break }
+        }
+        if elegido {
+            capturar("asientos-elegidos", nota: "un asiento tocado en el plano: «Usar 1 asiento» y el resumen")
+            if tocar(usar) {
+                pausa(2.5)
+                capturar("vender-asientos", nota: "la venta con el asiento exacto, la cantidad ya no se cambia con el contador")
+                capturarAlFinal("vender-asientos-abajo", maximo: 6, avisar: false)
+                let quitar = porId("taquilla.vender.quitar-asientos")
+                if quitar.waitForExistence(timeout: 2) {
+                    desplazarHasta(quitar)
+                    if tocar(quitar) { pausa(1.5) }
+                }
+            } else {
+                omitir("vender-asientos: «Usar» no se pudo pulsar")
+                cerrarHojasAbiertas()
+            }
+        } else {
+            omitir("asientos-elegidos: ningún toque en el plano eligió un asiento (la zona puede no tener asientos numerados o libres)")
+            volcar("sin-asiento-tocado")
+            if !tocarIdOTexto("taquilla.asientos.cancelar", "Cancelar", exacto: true) { cerrarHoja() }
+            pausa(1)
+        }
+        cerrarHojasAbiertas()
+    }
+
     // MARK: - Venta sin señal
 
     /// T5: con la red caída a propósito se vende en efectivo una zona de las funciones guardadas, la venta queda GUARDADA en el teléfono

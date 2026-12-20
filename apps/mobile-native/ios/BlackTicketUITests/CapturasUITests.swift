@@ -791,6 +791,9 @@ final class CapturasUITests: XCTestCase {
                 }
             }
 
+            // Ola 2 (T7): asiento exacto en el plano del recinto (solo se abre, se prueba un toque y se quita).
+            capturarAsientosDeVender()
+
             // Efectivo: se mira, se prueba «Otro monto» (teclado) y se CANCELA. Nunca se confirma aquí.
             if abrirHojaDeCobro(metodo: "Efectivo") {
                 capturar("cobro-efectivo-hoja")

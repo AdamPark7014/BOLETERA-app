@@ -37,6 +37,9 @@ final class TaquillaVenderModelo {
     private(set) var funcionId: String?
     private(set) var ofertaId: String?
     private(set) var cantidad = 1
+    /// T7: los asientos exactos que se eligieron en el plano. Vacío: se vende por zona y cantidad. Con asientos, la cantidad es
+    /// la de asientos y no se cambia con el contador.
+    private(set) var asientos: [AsientoElegido] = []
     private(set) var tipos: [String: Int] = [:]
     /// Efectivo, tarjeta o mixto. La cortesía no se elige aquí: se autoriza aparte (`cortesia`).
     private(set) var metodo: TaquillaMetodoPago = .efectivo
@@ -105,6 +108,9 @@ final class TaquillaVenderModelo {
     @ObservationIgnored private var cobroAbierto = false
     @ObservationIgnored private var claveApartada: String?
 
+    /// T7: el plano de asientos de esta venta (el estado que dibuja el mapa del comprador).
+    let plano = TaquillaAsientosModelo()
+
     @ObservationIgnored private var caja: TaquillaCaja?
     @ObservationIgnored private var tareaCotizar: Task<Void, Never>?
     @ObservationIgnored private var serieCotizacion = 0
@@ -159,6 +165,7 @@ final class TaquillaVenderModelo {
         var armada = TaquillaVenta(eventId: f.id, offerId: o.id, cantidad: cantidad, metodo: metodoEfectivo, tipos: tipos)
         armada.efectivoMixto = efectivoMixto
         armada.codigoPromo = cortesia == nil ? codigoPromo : ""
+        armada.asientos = TaquillaAsientos.ids(asientos)
         return armada
     }
 
@@ -198,6 +205,7 @@ final class TaquillaVenderModelo {
     /// «2 boletos · General».
     var resumenVenta: String {
         guard let o = oferta else { return "" }
+        if !asientos.isEmpty { return "\(TaquillaAsientos.titulo(cantidad: asientos.count)) · \(o.nombre)" }
         let palabra = cantidad == 1 ? "boleto" : "boletos"
         return "\(cantidad) \(palabra) · \(o.nombre)"
     }
@@ -212,6 +220,8 @@ final class TaquillaVenderModelo {
             funcionId = nil
             ofertaId = nil
             cantidad = 1
+            asientos = []
+            plano.olvidar()
             tipos = [:]
             limpiarAutorizaciones()
             cotizacion = nil
@@ -297,7 +307,9 @@ final class TaquillaVenderModelo {
                 if !sigueLibre { ofertaId = nil }
             }
             autoElegirZona()
-            cantidad = TaquillaCantidad.acotar(cantidad, maximo: maxCantidad)
+            // T7: los asientos elegidos solo valen mientras sigan en la zona elegida.
+            asientos = TaquillaAsientos.deLaZona(asientos, ofertaId: ofertaId)
+            cantidad = asientos.isEmpty ? TaquillaCantidad.acotar(cantidad, maximo: maxCantidad) : asientos.count
             ajustarTipos()
             recotizar()
             return
@@ -305,6 +317,7 @@ final class TaquillaVenderModelo {
         funcionId = nil
         ofertaId = nil
         tipos = [:]
+        asientos = []
         cantidad = 1
         limpiarAutorizaciones()
         var elegida: String? = nil
@@ -326,6 +339,7 @@ final class TaquillaVenderModelo {
         funcionId = id
         ofertaId = nil
         cantidad = 1
+        asientos = []
         tipos = [:]
         limpiarAutorizaciones()
         if let uid = caja?.usuarioId {
@@ -348,12 +362,16 @@ final class TaquillaVenderModelo {
         ofertaId = id
         // Un código de descuento vale para la zona en que se aplicó: al cambiar de zona hay que volver a pedirlo.
         codigoPromo = ""
-        cantidad = TaquillaCantidad.acotar(cantidad, maximo: maxCantidad)
+        // T7: los asientos son de una zona; al cambiar de zona se sueltan.
+        asientos = TaquillaAsientos.deLaZona(asientos, ofertaId: id)
+        cantidad = asientos.isEmpty ? TaquillaCantidad.acotar(cantidad, maximo: maxCantidad) : asientos.count
         ajustarTipos()
         recotizar()
     }
 
     func cambiarCantidad(_ nueva: Int) {
+        // T7: con asientos elegidos la cantidad es la de asientos; para cambiarla se cambian los asientos.
+        if !asientos.isEmpty { return }
         let valor = TaquillaCantidad.acotar(nueva, maximo: maxCantidad)
         if valor == cantidad { return }
         cantidad = valor
@@ -394,6 +412,49 @@ final class TaquillaVenderModelo {
             if valor > 0 { nuevos[tipo.id] = valor }
         }
         tipos = nuevos
+    }
+
+    // MARK: Asiento exacto (T7)
+
+    /// Se eligieron asientos exactos en el plano.
+    var conAsientos: Bool { return !asientos.isEmpty }
+
+    /// «Elegir asiento» se ofrece con la caja abierta, con señal (el plano y el estado de los lugares vienen del servidor), sin un
+    /// cobro en curso y mientras no se sepa que el evento no tiene plano.
+    var puedeElegirAsiento: Bool {
+        guard let c = caja, c.abierta, let f = funcion, let o = oferta, !o.agotada else { return false }
+        if c.sinSenal || funcionesDeCopia || cotizacionEstimada { return false }
+        if cobrando || hayCobroSinConfirmar || cobrado != nil { return false }
+        if plano.sinPlano && plano.eventId == f.id { return false }
+        return true
+    }
+
+    /// Prepara el plano de la función con la zona elegida y los asientos que ya hay, antes de enseñar la hoja.
+    func abrirPlano() {
+        guard let f = funcion, let servicio = caja?.servicio else { return }
+        plano.abrir(eventId: f.id, ofertas: f.ofertas, ofertaId: ofertaId, elegidos: asientos, servicio: servicio)
+    }
+
+    /// «Usar N asientos» del plano: la zona de los asientos pasa a ser la de la venta y la cantidad es la de asientos.
+    func aplicarAsientos(_ lista: [AsientoElegido], ofertaId nueva: String?) {
+        guard !lista.isEmpty else { return }
+        if let nueva, nueva != ofertaId { elegirOferta(nueva) }
+        asientos = TaquillaAsientos.deLaZona(lista, ofertaId: ofertaId)
+        guard !asientos.isEmpty else { return }
+        cantidad = asientos.count
+        avisoCobro = nil
+        ajustarTipos()
+        recotizar()
+    }
+
+    /// «Quitar»: la venta vuelve a ser por zona y cantidad (con la misma cantidad que traía).
+    func quitarAsientos() {
+        if asientos.isEmpty { return }
+        asientos = []
+        cantidad = TaquillaCantidad.acotar(cantidad, maximo: maxCantidad)
+        avisoCobro = nil
+        ajustarTipos()
+        recotizar()
     }
 
     // MARK: Cortesía y código de descuento
@@ -936,7 +997,7 @@ final class TaquillaVenderModelo {
 
     private var claveDeApartado: String? {
         guard let v = venta else { return nil }
-        return v.eventId + "|" + v.offerId + "|" + String(v.cantidad)
+        return v.eventId + "|" + v.offerId + "|" + String(v.cantidad) + "|" + v.asientos.sorted().joined(separator: ",")
     }
 
     /// Aparta los asientos al abrir la hoja de cobro y los renueva (se libera y se aparta de nuevo: el servidor no tiene
@@ -970,7 +1031,8 @@ final class TaquillaVenderModelo {
                 sessionId: turno.sessionId,
                 eventId: venta.eventId,
                 offerId: venta.offerId,
-                cantidad: venta.cantidad
+                cantidad: venta.cantidad,
+                asientos: venta.asientos
             )
             guard let nuevo = TaquillaApartados.apartado(de: respuesta) else {
                 apartadoEstado = .sinApartar(TaquillaApartados.textoSinApartar)
@@ -989,7 +1051,9 @@ final class TaquillaVenderModelo {
             if esCancelacion(error) {
                 apartadoEstado = .ninguno
             } else if TaquillaApartados.esOcupado(error) {
-                apartadoEstado = .ocupado(TaquillaApartados.textoOcupado(cantidad: venta.cantidad))
+                apartadoEstado = .ocupado(
+                    TaquillaApartados.textoOcupado(cantidad: venta.cantidad, conAsientos: !venta.asientos.isEmpty)
+                )
             } else {
                 apartadoEstado = .sinApartar(TaquillaApartados.textoSinApartar)
             }
@@ -1172,6 +1236,7 @@ final class TaquillaVenderModelo {
         efectivoMixtoCobrado = nil
         referenciaCobrada = nil
         cantidad = 1
+        asientos = []
         tipos = [:]
         comprador = TaquillaComprador()
         metodo = .efectivo
