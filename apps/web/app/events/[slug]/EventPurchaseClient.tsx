@@ -732,6 +732,7 @@ export function EventPurchaseClient({
   void minPrice;
   void minPriceAllIn;
   const [moreOpen, setMoreOpen] = useState(false);
+  const zoneWord = focusedOffer ? focusedOffer.name || focusedOffer.zone : 'esta zona';
   const canPayMap = selected.length > 0 && buyMode === 'map';
   const canPayQty = (buyMode === 'best' || buyMode === 'ga') && qty > 0 && Boolean(focusedOffer);
   const canApart = buyMode === 'map' ? canPayMap : canPayQty;
@@ -876,7 +877,7 @@ export function EventPurchaseClient({
                 aria-pressed={buyMode === 'best'}
                 onClick={() => setBuyMode('best')}
               >
-                Mejor lugar disponible
+                Mejor lugar de la zona
               </button>
             </div>
           ) : null}
@@ -1099,8 +1100,10 @@ export function EventPurchaseClient({
                 </ul>
                 <p className={styles.muted}>
                   {proposal.together
-                    ? 'Los más cercanos al escenario que quedan juntos en esta zona.'
-                    : 'No quedan tantos juntos en esta zona: te damos los mejores sueltos.'}{' '}
+                    ? `Los más cercanos al escenario que quedan juntos en ${zoneWord}.`
+                    : `No quedan tantos juntos en ${zoneWord}: te damos los mejores sueltos.`}{' '}
+                  {/* Auditoría 20-12: «mejor lugar» se leía como el mejor de todo el recinto; es el mejor de la zona
+                      elegida, que entra por omisión en la más barata. */}
                   Están apartados para ti mientras decides.
                 </p>
                 <div className={styles.proposalActions}>
