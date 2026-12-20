@@ -113,6 +113,31 @@ Pedidos del coordinador sobre mis archivos (`ui/admin`, `ui/promotor`, `data/Adm
   en minúsculas; `share-link` después; el corte ya trae el correo; el recibo sigue dando boletos). Todo en verde por HTTP.
 - No verificado a ojo: sin emulador (es de otro agente) no hay capturas; el capataz no puede dar 10 sin ellas. T7 (lugar exacto) sigue pendiente.
 
+## 20-12-2026, 04:20 (México) · claude-code · iOS admin y promotor: cartel del evento, Neto y canales de hoy, cancelar con apartados, invitar por correo, el promotor solo con `promoter/*` (`72dc2b4b`, `c81b6af5`)
+
+Sigue de la entrada de las 03:20 (`6caa4f0e`). Mismo encargo (I-ADMIN/I-PROMOTOR iOS); solo mis rutas.
+- **Compila.** El 03:20 decía «sin compilar»: la corrida 50608642251 (`649bdddb`, que ya traía `6caa4f0e`) compiló la app y las pruebas de interfaz y
+  corrió **2,616 pruebas con 1 falla** (`AdminTests.testOrdenConCamposNulosSeLeeSinInventar`): mi cambio al título de la orden mostraba «Venta en taquilla»
+  aun sin correo. Arreglado en `c81b6af5` (la venta sin correo ni nombre vuelve a llevar su folio; «Venta en taquilla» solo si había un correo inventado).
+  Falta ver verde la corrida sobre `c81b6af5` (la de `48e83c55`, que tenía `72dc2b4b`, la canceló otro agente al lanzar la suya).
+- **Cartel del evento** (pedido de Adam por el TestFlight del super admin): cada fila de Eventos lleva el cartel 3:4 con la fecha encima (`AdminCartel.swift`:
+  carga perezosa con caché de 150 imágenes + 80 MB en disco, miniatura decodificada al tamaño, monograma si no hay imagen); el detalle del evento lleva el
+  cartel en la cabecera y «Eventos en riesgo» de Hoy usa miniaturas. `AdminEvento.imagen` sale de `image` de `admin/events`.
+- **Tema:** Admin respeta Automática/Clara/Oscura (la piel v2 sigue el esquema de la pantalla; no hay `preferredColorScheme` ni piel fija en `UI/Admin`).
+  **El Promotor sigue forzado a claro por `UI/Comun`** (`Pieles.tieneVariantes` solo incluye admin y comprador): para que respete Noche hace falta que el dueño de
+  `Temas.swift` lo incluya y dé una variante oscura v2 a `.promotor`; mi `.pielV2()` ya sigue el esquema en cuanto llegue.
+- **Hoy:** «Neto» (ventas − comisión − reembolsos de hoy) y la barra por canal de hoy salen de `metrics/today` (`net`, `byChannel`); 7 y 30 días siguen con el
+  resumen. «Otros» es un canal nuevo (`OTHER`).
+- **Cancelar orden (M7):** solo PENDIENTE o con el cobro FALLIDO (rol ADMIN, SUPER_ADMIN o supervisor de taquilla); el aviso dice cuántos apartados
+  volvieron a la venta (`holdsReleased`); si la orden ya estaba cobrada (400) se vuelve a leer y se explica que se reembolsa.
+- **Equipo (M9):** alta con contraseña provisional **o** invitación por correo (`auth/invitations`), y el aviso dice si el correo salió o si está apagado
+  (`emailed`) y hay que avisarle a la persona.
+- **Promotor solo con `promoter/*`:** fuera «Operación del evento» (onsale-ops, sale-alerts, waitlist, metrics, campaigns le dan 403); queda «Estado de cuenta»
+  (`promoter/events/:id/statement`). Operación, Cupones, Equipo y cancelar orden quedan solo para administración.
+- Pruebas nuevas: cartel, Hoy (neto, canales), cancelar, invitar, permisos del promotor (`AdminOperacionV2Tests.swift`). `lint-movil`: ningún color suelto mío.
+- **Sin capturas** de lo nuevo (los UITests de captura no son míos): no hay 10 del capataz. Pendiente: Hoy v2, Operación del evento, Cupones, Equipo, Estado de
+  cuenta, cancelar orden y Eventos con cartel capturados y revisados. `AdminHoyView` y `AdminCuadroFecha` quedan sin uso en el repo.
+
 ## 20-12-2026, 03:50 (México) · claude-code · taquilla: correo del comprador y API local al día (sin publicar)
 
 - Corte (`session/summary`): cada fila de `recentSales` trae `buyerEmail`. Es null si la venta se hizo sin correo.
