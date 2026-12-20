@@ -372,10 +372,13 @@ function OrdersList({
       ) : null}
 
       {/* En el teléfono las tres cifras caben en una línea y la lista sube (revisor r4: «0 órdenes al abrir»). */}
+      {/* La suma es de las órdenes cargadas, no de todo el historial: se dice (revisión r11: el total no decía de
+          qué periodo era y no cuadraba con Tablero ni Reportes). */}
       <p className={styles.phoneSummary}>
+        En las últimas {formatCount(orders.length)}:{' '}
         {totals.length > 0
-          ? totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')
-          : 'Sin cobros'}{' '}
+          ? `${totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')} cobrados`
+          : 'sin cobros'}{' '}
         · {formatCount(completedCount)} completadas
       </p>
       <div
