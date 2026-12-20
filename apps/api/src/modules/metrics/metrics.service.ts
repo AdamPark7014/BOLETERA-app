@@ -42,6 +42,22 @@ const COMPLETED: OrderStatus = 'COMPLETED';
 /** Un evento empezado hace más de esto ya no tiene «ritmo de venta»: coincide con «Pasados» de la lista de eventos. */
 const PACE_GRACE_MS = 6 * 60 * 60 * 1000;
 
+/**
+ * Momento con el que una orden cae en la gráfica. Se usa el cobro (`completedAt`) si cae dentro del periodo; si no,
+ * su creación, que es lo que filtra la consulta. Antes una orden creada en el periodo pero cobrada días antes caía
+ * fuera del eje: con «7 d» la gráfica pintaba 12 días y las cifras de arriba no cuadraban con ella (revisión r10).
+ */
+export function bucketAt(
+  order: { completedAt: Date | null; createdAt: Date },
+  range: { from: Date; to: Date }
+): Date {
+  const paid = order.completedAt;
+  if (paid && paid.getTime() >= range.from.getTime() && paid.getTime() <= range.to.getTime()) {
+    return paid;
+  }
+  return order.createdAt;
+}
+
 @Injectable()
 export class MetricsService {
   constructor(private prisma: PrismaService) {}
@@ -182,7 +198,7 @@ export class MetricsService {
 
     const revenueSeries = aggregateTimeSeries(
       current.map((o) => ({
-        at: o.completedAt ?? o.createdAt,
+        at: bucketAt(o, range),
         value: Number(o.totalAmount),
       })),
       range.daysInPeriod <= 2 ? 'hour' : range.daysInPeriod <= 31 ? 'day' : 'week',
@@ -1049,13 +1065,13 @@ export class MetricsService {
     const entries =
       params.metric === 'revenue'
         ? orders.map((o) => ({
-            at: o.completedAt ?? o.createdAt,
+            at: bucketAt(o, range),
             value: Number(o.totalAmount),
           }))
         : params.metric === 'tickets'
           ? orders.flatMap((o) =>
               Array.from({ length: o.items.reduce((s, i) => s + i.quantity, 0) }, () => ({
-                at: o.completedAt ?? o.createdAt,
+                at: bucketAt(o, range),
                 value: 1,
               }))
             )

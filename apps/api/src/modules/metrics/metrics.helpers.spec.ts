@@ -1,3 +1,4 @@
+import { bucketAt } from './metrics.service';
 import {
   aggregateTimeSeries,
   calendarDaysUntil,
@@ -110,5 +111,28 @@ describe('neto del organizador', () => {
 
   it('neto = bruto − comisión − reembolsos', () => {
     expect(netOfSales(12_000, 1_400, 300)).toBe(10_300);
+  });
+});
+
+describe('bucketAt (orden en la gráfica)', () => {
+  const range = { from: new Date('2026-12-13T00:00:00Z'), to: new Date('2026-12-20T00:00:00Z') };
+
+  it('usa el cobro si cae dentro del periodo', () => {
+    const paid = new Date('2026-12-15T10:00:00Z');
+    expect(
+      bucketAt({ completedAt: paid, createdAt: new Date('2026-12-15T09:00:00Z') }, range)
+    ).toBe(paid);
+  });
+
+  it('usa la creación si el cobro quedó fuera del periodo', () => {
+    const created = new Date('2026-12-14T10:00:00Z');
+    expect(
+      bucketAt({ completedAt: new Date('2026-12-09T10:00:00Z'), createdAt: created }, range)
+    ).toBe(created);
+  });
+
+  it('usa la creación si no hay cobro', () => {
+    const created = new Date('2026-12-16T10:00:00Z');
+    expect(bucketAt({ completedAt: null, createdAt: created }, range)).toBe(created);
   });
 });
