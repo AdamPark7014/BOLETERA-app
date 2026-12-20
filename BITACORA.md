@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:50 (México) · claude-code · taquilla: correo del comprador y API local al día (sin publicar)
+
+- Corte (`session/summary`): cada fila de `recentSales` trae `buyerEmail`. Es null si la venta se hizo sin correo.
+- `PATCH taquilla/orders/:orderId/buyer` con `{ email, name?, phone? }`: pone o corrige el correo, el nombre o el teléfono
+  (+52 y 10 dígitos) del comprador. Solo ventas TAQUILLA o COURTESY ya cobradas de la misma organización. Deja la
+  auditoría `pos.order_buyer_updated` con antes y después, y no toca boletos ni dinero. Con esto, una venta hecha sin
+  correo ya puede recibir el código de 6 dígitos para ver el QR.
+- API local en :4000: la recompilé (`nest build`) y la reinicié con `temporal/boletera-demo/sin-docker/api-directo.ps1`.
+  A la base local `blackticket_demo` le apliqué las 5 migraciones que le faltaban (payment_gateway_account,
+  past_buyers_and_promoters, push_devices, follows, sale_alerts). Solo es la base local; producción no se tocó.
+- Pruebas: 118 suites, 1,058 pruebas en verde. Commit 55bf558e.
+
 ## 20-12-2026, 03:40 (México) · claude-code · API para el admin y el promotor de la app (sin publicar)
 
 Pedidos del hilo de la app (vía el coordinador), a partir del admin y el promotor de Android (0313da4a):
