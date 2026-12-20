@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -59,7 +60,11 @@ import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.EsqueletoFilas
 import mx.boletera.mobile.ui.comprador.Insignia
 import mx.boletera.mobile.ui.comprador.MensajeEstado
-import mx.boletera.mobile.ui.comprador.Segmentado
+import mx.boletera.mobile.ui.comprador.CartelEvento
+import mx.boletera.mobile.ui.comprador.tintaDeEvento
+import mx.boletera.mobile.data.FaseDePase
+import mx.boletera.mobile.data.nombresDistinguidos
+import mx.boletera.mobile.data.progresoDePase
 import mx.boletera.mobile.ui.comprador.diaYHora
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comun.Alto
@@ -127,12 +132,7 @@ fun AbonosScreen(
                         compacto = this@BoxWithConstraints.maxHeight < 480.dp,
                     )
                     Spacer(Modifier.height(Esp.S))
-                    Segmentado(
-                        listOf("A la venta", "Mis abonos"),
-                        tab,
-                        { tab = it },
-                        Modifier.padding(horizontal = Adaptable.Margen),
-                    )
+                    PestanasDeTexto(listOf("A la venta", "Mis abonos"), tab) { tab = it }
                     Spacer(Modifier.height(Esp.S))
                     if (tab == 0) {
                         ContenidoDeCompra(
@@ -242,11 +242,12 @@ private fun ListaDeAbonos(abonos: List<Abono>, elegido: Abono?, onElegir: (Abono
     if (abonos.none { !it.agotado }) {
         Text("Todos los abonos están agotados por ahora.", style = Tipo.Cuerpo, color = piel.tintaSuave)
     }
-    abonos.forEach { a -> TarjetaDeAbono(a, elegido = a.id == elegido?.id, onClick = { onElegir(a) }) }
+    val nombres = remember(abonos) { nombresDistinguidos(abonos) }
+    abonos.forEach { a -> TarjetaDeAbono(a, nombres[a.id] ?: a.nombre, elegido = a.id == elegido?.id, onClick = { onElegir(a) }) }
 }
 
 @Composable
-private fun TarjetaDeAbono(a: Abono, elegido: Boolean, onClick: () -> Unit) {
+private fun TarjetaDeAbono(a: Abono, nombre: String, elegido: Boolean, onClick: () -> Unit) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(Radio.Tarjeta)
     Column(
@@ -261,9 +262,16 @@ private fun TarjetaDeAbono(a: Abono, elegido: Boolean, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Esp.S),
     ) {
         Row(verticalAlignment = Alignment.Top) {
+            // Cartel de 96: la imagen del primer evento del abono o, si no hay, el cartel tipográfico con su nombre.
+            CartelDeAbono(
+                a.eventos.firstOrNull { !it.imagen.isNullOrBlank() }?.imagen,
+                a.id,
+                Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)),
+            )
+            Spacer(Modifier.width(Esp.M))
             Column(Modifier.weight(1f)) {
-                Text(a.nombre, style = Tipo.Subtitulo, color = piel.tinta, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                a.temporada?.let { Text(it, style = Tipo.Secundario, color = piel.tintaSuave) }
+                Text(nombre, style = Tipo.Subtitulo, color = piel.tinta, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                a.temporada?.takeIf { !nombre.contains(it, ignoreCase = true) }?.let { Text(it, style = Tipo.Secundario, color = piel.tintaSuave) }
             }
             when {
                 a.agotado -> Insignia("Agotado", piel.peligro.copy(alpha = 0.18f), piel.peligro, Modifier.padding(start = Esp.S))
@@ -275,7 +283,7 @@ private fun TarjetaDeAbono(a: Abono, elegido: Boolean, onClick: () -> Unit) {
                 )
             }
         }
-        listOfNotNull(rangoDeTemporada(a.empieza, a.termina), a.sede).forEach {
+        listOfNotNull(rangoDeTemporada(a.empieza, a.termina), a.sede?.takeIf { !nombre.contains(it, ignoreCase = true) }).forEach {
             Text(it, style = Tipo.Secundario, color = piel.tintaSuave)
         }
         a.descripcion?.let { Text(it, style = Tipo.Secundario, color = piel.tinta, maxLines = 3, overflow = TextOverflow.Ellipsis) }
@@ -500,35 +508,69 @@ private fun ContenidoDeMisAbonos(ui: AbonosUi, dosPaneles: Boolean, onReintentar
     }
 }
 
+/** Cartel de un abono: la imagen de su primer evento o, si no hay, la tinta con un boleto dorado (nunca letras partidas). */
+@Composable
+private fun CartelDeAbono(imagen: String?, id: String, modifier: Modifier) {
+    val tinta = remember(id) { tintaDeEvento(null, id) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        CartelEvento(imagen, tinta, Modifier.fillMaxSize(), anchoPx = 360)
+        if (imagen.isNullOrBlank()) {
+            Icon(Ph.Ticket, contentDescription = null, tint = LocalPiel.current.acento, modifier = Modifier.size(36.dp))
+        }
+    }
+}
+
+/**
+ * Un abono comprado como pase: cartel a la izquierda, a la derecha el nombre en 20 Bold, cuántos abonos son, cómo va la
+ * temporada (barra de tiempo con sus fechas) y UN botón. El recibo va al final, chico: el pase manda, el dinero no.
+ */
 @Composable
 private fun TarjetaDeAbonoComprado(c: AbonoComprado, modifier: Modifier, onVerBoletos: () -> Unit) {
     val piel = LocalPiel.current
-    CartaAbono(modifier) {
-        // «Mis abonos» solo trae compras ya pagadas (`season/mine`): el estado se dice con palabra, ícono y color (A6-COMP-08).
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Estado: pagado" }) {
-            Icon(Ph.Check, contentDescription = null, tint = piel.exito, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(Esp.Mini + 2.dp))
-            Text("Pagado", style = Tipo.Etiqueta.seminegrita(), color = piel.exito)
+    val ahora = remember { System.currentTimeMillis() }
+    val progreso = remember(c.empieza, c.termina) { progresoDePase(c.empieza, c.termina, ahora) }
+    val forma = RoundedCornerShape(Radio.Tarjeta)
+    Column(modifier.fillMaxWidth().clip(forma).background(piel.superficie).border(1.dp, piel.borde, forma)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 160.dp).height(IntrinsicSize.Min)) {
+            CartelDeAbono(null, c.id, Modifier.width(112.dp).fillMaxHeight())
+            Column(Modifier.weight(1f).padding(Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+                // «Mis abonos» solo trae compras ya pagadas: el estado va con palabra, ícono y color (A6-COMP-08).
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Estado: pagado" }) {
+                    Icon(Ph.CheckCircleFill, contentDescription = null, tint = piel.exito, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(Esp.Mini + 2.dp))
+                    Text("Pagado", style = Tipo.Etiqueta.seminegrita(), color = piel.exito)
+                }
+                Text(c.nombre, style = Tipo.Subtitulo.copy(fontWeight = FontWeight.Bold), color = piel.tinta, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(textoCantidadAbonos(c.cantidad), c.temporada, c.sede).joinToString(" · "),
+                    style = Tipo.Secundario,
+                    color = piel.tintaSuave,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (progreso.fase != FaseDePase.SIN_FECHAS) {
+                    Spacer(Modifier.height(Esp.S))
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(piel.borde)) {
+                        Box(Modifier.fillMaxWidth(progreso.fraccion).height(4.dp).background(piel.acento))
+                    }
+                    Text(progreso.texto, style = Tipo.Etiqueta, color = piel.tintaSuave, modifier = Modifier.padding(top = Esp.Mini))
+                }
+                rangoDeTemporada(c.empieza, c.termina)?.let { Text(it, style = Tipo.Etiqueta, color = piel.tintaSuave) }
+            }
         }
-        Text(c.nombre, style = Tipo.Subtitulo, color = piel.tinta, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Text(
-            listOfNotNull(textoCantidadAbonos(c.cantidad), c.temporada).joinToString(" · "),
-            style = Tipo.Secundario,
-            color = piel.tintaSuave,
-        )
-        listOfNotNull(rangoDeTemporada(c.empieza, c.termina), c.sede).forEach {
-            Text(it, style = Tipo.Secundario, color = piel.tintaSuave)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(piel.borde))
+        Column(Modifier.padding(Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+            BotonBT("Ver mis boletos del abono", onClick = onVerBoletos, icono = Ph.Ticket)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    listOfNotNull("Recibo", fechaDeCompraAbono(c.comprado)?.let { "comprado el $it" }).joinToString(" · "),
+                    style = Tipo.Etiqueta,
+                    color = piel.tintaSuave,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(precio(c.total), style = Tipo.Secundario.seminegrita().tnum(), color = piel.tinta, maxLines = 1)
+            }
         }
-        Spacer(Modifier.height(Esp.S))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Total pagado", style = Tipo.Secundario, color = piel.tintaSuave, modifier = Modifier.weight(1f))
-            Text(precio(c.total), style = Tipo.Cuerpo.seminegrita().tnum(), color = piel.tinta, maxLines = 1)
-        }
-        fechaDeCompraAbono(c.comprado)?.let {
-            Text("Comprado el $it", style = Tipo.Etiqueta, color = piel.tintaSuave)
-        }
-        Spacer(Modifier.height(Esp.S))
-        BotonSecundario("Ver mis boletos del abono", onVerBoletos)
     }
 }
 
