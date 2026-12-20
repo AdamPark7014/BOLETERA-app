@@ -54,6 +54,7 @@ export function InviteMemberModal({ open, busy, onClose, onSubmit }: InviteMembe
       title="Invitar miembro"
       description="Crea la cuenta con contraseña temporal. El usuario podrá cambiarla al iniciar sesión."
       size="lg"
+      className={styles.inviteDialog}
       dismissible={!busy}
       footer={
         <div className={styles.modalFooter}>

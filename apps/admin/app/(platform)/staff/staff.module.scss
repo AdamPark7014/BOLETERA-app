@@ -533,3 +533,74 @@ td.roleCell {
     }
   }
 }
+
+/* «Invitar» (revisión r9): a la derecha del título, como «Crear evento» en el tablero. */
+.teamHead {
+  position: relative;
+}
+
+.inviteBtn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  cursor: pointer;
+}
+
+/* El diálogo de invitar con la piel del panel (antes blanco con botón rosa). */
+.inviteDialog.inviteDialog {
+  background: var(--bt-pro-elevated, #1b1b20);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--bt-pro-text, #f5f5f7);
+
+  h2,
+  label,
+  label span {
+    color: var(--bt-pro-text, #f5f5f7);
+  }
+
+  p {
+    color: var(--bt-pro-text-2, #a1a1a8);
+  }
+
+  input,
+  select {
+    background: var(--bt-pro-card, #111114);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: var(--bt-pro-text, #f5f5f7);
+  }
+
+  /* El campo de @boletera/ui pinta su marco en el contenedor del input. */
+  *:has(> input) {
+    background: var(--bt-pro-card, #111114);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  input {
+    background: transparent;
+  }
+
+  input::placeholder {
+    color: var(--bt-pro-text-3, #8b8b93);
+  }
+
+  footer {
+    background: transparent;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  footer button[type='submit'] {
+    background: var(--bt-pro-gold-fill, #d6b27a);
+    border-color: var(--bt-pro-gold-fill, #d6b27a);
+    color: #120e08;
+  }
+
+  footer button[type='button'],
+  header button {
+    color: var(--bt-pro-text-2, #a1a1a8);
+  }
+}

@@ -16,6 +16,7 @@ import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { SheetSelect } from '../events/_ticket/controls';
 import frame from '../events/_ticket/frame.module.scss';
 import { asRecord, readString } from '../events/_ticket/read';
+import { InviteMemberModal, type InvitePayload } from './_components/InviteMemberModal';
 import styles from './staff.module.scss';
 
 /** Nombres de `UserRole`. No añade roles. */
@@ -155,6 +156,9 @@ function EquipoBody() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  // «Invitar» es la acción principal de Equipo; el formulario existía pero no estaba conectado (revisión r9).
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const token = session.token;
   const orgId = session.orgId;
   const actorId = token ? (decodeToken(token)?.sub ?? null) : null;
@@ -230,16 +234,45 @@ function EquipoBody() {
     }
   }
 
+  async function invite(payload: InvitePayload) {
+    if (!token || !orgId) throw new Error('Tu sesión no tiene organización.');
+    setInviting(true);
+    try {
+      await adminApi(`/organization/${orgId}/team`, token, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setInviteOpen(false);
+      setNotice(`${payload.firstName} ${payload.lastName} ya es parte del equipo.`);
+      setNonce((current) => current + 1);
+    } catch (cause) {
+      throw new Error(
+        cause instanceof ApiError ? cause.userMessage : 'No se pudo invitar. Revisa la conexión.'
+      );
+    } finally {
+      setInviting(false);
+    }
+  }
+
   return (
     <section>
-      <header className={frame.sectionHead}>
+      <header className={`${frame.sectionHead} ${styles.teamHead}`}>
         <h1 className={frame.sectionTitle}>Equipo</h1>
+        {canAssign && orgId ? (
+          <button
+            type="button"
+            className={`${frame.goldLink} ${styles.inviteBtn}`}
+            onClick={() => setInviteOpen(true)}
+          >
+            Invitar
+          </button>
+        ) : null}
         {/* El renglón existe desde el inicio para que la página no brinque al llegar el conteo. */}
         <p className={frame.quiet} aria-live="polite">
           {people
             ? `${people.length} ${people.length === 1 ? 'persona' : 'personas'}${
                 customersHidden > 0
-                  ? ` · sin contar ${customersHidden} ${customersHidden === 1 ? 'cliente' : 'clientes'}`
+                  ? ` · ${customersHidden} ${customersHidden === 1 ? 'comprador no se muestra' : 'compradores no se muestran'}`
                   : ''
               }`
             : '\u00a0'}
@@ -415,6 +448,12 @@ function EquipoBody() {
           </TicketButton>
         </div>
       ) : null}
+      <InviteMemberModal
+        open={inviteOpen}
+        busy={inviting}
+        onClose={() => setInviteOpen(false)}
+        onSubmit={invite}
+      />
     </section>
   );
 }
