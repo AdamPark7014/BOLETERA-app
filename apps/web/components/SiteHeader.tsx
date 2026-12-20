@@ -24,6 +24,48 @@ export const NAV_CATEGORIES = [
 /** Raíces de las pestañas de abajo: ahí no hay «atrás». */
 const TAB_ROOTS = new Set(['/', '/buscar', '/cuenta', '/login']);
 
+/**
+ * Qué barra lleva el teléfono (revisión r16: «encabezado de página web dentro de una app»):
+ * - `marca`: Inicio y Entrar, con el logo.
+ * - `raiz`: Buscar y Boletos. El título grande abre la pantalla; la barra sale al desplazarse.
+ * - `portada`: ficha del evento. La foto llega hasta arriba y el «‹» flota encima.
+ * - `titulo`: lo demás. «‹» y, al pasar el título grande, su nombre en la barra, como iOS.
+ */
+function phoneBar(pathname: string): 'marca' | 'raiz' | 'portada' | 'titulo' {
+  if (pathname === '/' || pathname.startsWith('/login')) return 'marca';
+  if (TAB_ROOTS.has(pathname)) return 'raiz';
+  if (pathname.startsWith('/events/')) return 'portada';
+  return 'titulo';
+}
+
+/** Nombre de la pantalla para la barra del teléfono; vacío mientras el título grande se ve. */
+function useCollapsedTitle(pathname: string): { title: string; scrolled: boolean } {
+  const [state, setState] = useState({ title: '', scrolled: false });
+  useEffect(() => {
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const h1 = document.querySelector<HTMLElement>('#contenido h1');
+      const past = Boolean(h1 && h1.getBoundingClientRect().bottom < 52);
+      const title = past ? (h1?.textContent?.trim() ?? '') : '';
+      const scrolled = window.scrollY > 4;
+      setState((prev) =>
+        prev.title === title && prev.scrolled === scrolled ? prev : { title, scrolled }
+      );
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    read();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [pathname]);
+  return state;
+}
+
 type SiteHeaderProps = {
   /** Compacto (pago, fila): sin navegación ni buscador. */
   compact?: boolean;
@@ -70,6 +112,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const collapsed = useCollapsedTitle(pathname);
 
   useEffect(() => {
     setUser(getStoredUser());
@@ -106,7 +149,9 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
       <header
         className={styles.header}
         data-compact={compact || undefined}
-        data-phone-search={pathname === '/' ? 'show' : 'hide'}
+        data-phone-bar={compact ? undefined : phoneBar(pathname)}
+        data-scrolled={collapsed.scrolled || undefined}
+        data-titled={collapsed.title ? '' : undefined}
         data-site-header=""
       >
         <div className={styles.inner}>
@@ -116,6 +161,12 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
           <Link href="/" className={styles.logo} aria-label="Black Ticket, inicio">
             <BrandLogo size={30} />
           </Link>
+          {/* Repite el h1 de la pantalla solo para la vista; el lector de pantalla ya lo leyó. */}
+          {!compact ? (
+            <span className={styles.phoneTitle} aria-hidden="true">
+              {collapsed.title}
+            </span>
+          ) : null}
 
           {!compact ? (
             <div className={styles.searchSlot}>

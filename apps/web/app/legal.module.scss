@@ -187,3 +187,72 @@
     min-height: 44px;
   }
 }
+
+/* Teléfono: los temas de Ayuda y los enlaces del final son renglones de lista, no enlaces subrayados sueltos. */
+@include bt.phone {
+  .page {
+    padding-top: 8px;
+    padding-bottom: 32px;
+  }
+
+  .page .filas {
+    display: block;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    background: var(--card);
+
+    h2 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    ul {
+      display: block;
+    }
+
+    li {
+      margin: 0;
+    }
+
+    a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 52px;
+      padding: 0 16px;
+      font-size: 17px;
+      text-decoration: none;
+
+      &::after {
+        content: '';
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-top: 2px solid var(--text-secondary);
+        border-right: 2px solid var(--text-secondary);
+        transform: rotate(45deg);
+      }
+
+      &:active {
+        background: var(--elevated);
+      }
+    }
+
+    li + li,
+    > a + a {
+      border-top: 1px solid var(--line);
+    }
+  }
+}
+
+@include bt.phone {
+  .page h1 {
+    margin-bottom: 16px;
+  }
+}

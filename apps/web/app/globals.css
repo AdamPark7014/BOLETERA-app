@@ -209,3 +209,23 @@ main:focus-visible {
     --bt-container: 1752px;
   }
 }
+
+/* Teléfono: el alto mínimo descuenta la barra de pestañas (56 px + línea); si no, una pantalla corta se desplazaba en
+   vacío, cosa que una app no hace (revisión r17). */
+@media (max-width: 720px) {
+  .app-shell {
+    min-height: calc(100svh - 57px - env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-shell__content {
+    min-height: calc(100svh - 57px - env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Con barra de pestañas, la pantalla acaba a 24 px de ella: los 64–160 px de aire del sitio web eran scroll vacío. */
+@media (max-width: 720px) {
+  body:has([data-bt-tabbar]) #contenido,
+  body:has([data-bt-tabbar]) #contenido > [class*='wrap']:last-child {
+    padding-bottom: 24px;
+  }
+}

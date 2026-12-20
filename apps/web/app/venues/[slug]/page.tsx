@@ -113,18 +113,17 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
           )}
           {venue.boxOfficeHours ? (
             <p>
-              <strong>Taquilla:</strong> {venue.boxOfficeHours} ·{' '}
-              <Link href="/puntos-de-venta">Puntos de venta</Link>
+              <strong>Taquilla:</strong> {venue.boxOfficeHours}
             </p>
           ) : null}
-          <p>
+          <p className={styles.metaLinks}>
             <a href={mapsUrl} target="_blank" rel="noreferrer">
               Cómo llegar
               <span className="sr-only"> (se abre en una pestaña nueva)</span>
             </a>
             {venue.website ? (
               <>
-                {' · '}
+                <span aria-hidden="true"> · </span>
                 <a href={venue.website} target="_blank" rel="noreferrer">
                   Sitio del recinto
                   <span className="sr-only"> (se abre en una pestaña nueva)</span>

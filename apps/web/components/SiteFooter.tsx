@@ -12,7 +12,9 @@ import styles from './SiteFooter.module.scss';
  */
 // Cuenta y Entrar ya no: el pie dejaba ~560 px de scroll vacío bajo el formulario (revisión r14). «Eliminar mi
 // cuenta» sigue en Inicio y Ayuda, y con sesión dentro de la cuenta.
-const PHONE_FOOTER_ROUTES = new Set(['/', '/ayuda']);
+// Inicio tampoco (revisión r16: pie de sitio web en una app). Ayuda lista Términos, Privacidad y Eliminar mi cuenta como
+// renglones, y Recintos, Artistas, Puntos de venta y Reventa están en Buscar (revisión r17); con sesión, eliminar la cuenta está dentro de Cuenta.
+const PHONE_FOOTER_ROUTES = new Set<string>();
 
 export function SiteFooter() {
   const pathname = usePathname() ?? '/';

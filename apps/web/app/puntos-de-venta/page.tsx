@@ -88,64 +88,66 @@ export default async function PointsOfSalePage() {
             }
           />
         ) : (
-          data.cities.map((group) => (
-            <section key={group.city} aria-labelledby={`ciudad-${group.city}`}>
-              <h2 className={hub.sectionTitle} id={`ciudad-${group.city}`}>
-                {group.city}
-              </h2>
-              <ul className={styles.list}>
-                {group.points.map((p) => (
-                  <li key={p.slug} className={styles.point}>
-                    <div className={styles.head}>
-                      <strong>{p.name}</strong>
-                      <span>
-                        {[p.address, p.postalCode ? `C.P. ${p.postalCode}` : null]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </div>
-                    <p className={styles.hours}>
-                      <span className={styles.label}>Taquilla</span>
-                      {p.boxOfficeHours}
-                    </p>
-                    {p.nextEvents.length ? (
-                      <div className={styles.next}>
-                        <span className={styles.label}>
-                          {p.upcomingCount === 1
-                            ? 'Próximo evento'
-                            : `${p.upcomingCount} eventos próximos`}
+          <div className={styles.cities}>
+            {data.cities.map((group) => (
+              <section key={group.city} aria-labelledby={`ciudad-${group.city}`}>
+                <h2 className={hub.sectionTitle} id={`ciudad-${group.city}`}>
+                  {group.city}
+                </h2>
+                <ul className={styles.list}>
+                  {group.points.map((p) => (
+                    <li key={p.slug} className={styles.point}>
+                      <div className={styles.head}>
+                        <strong>{p.name}</strong>
+                        <span>
+                          {[p.address, p.postalCode ? `C.P. ${p.postalCode}` : null]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
-                        {/* Un renglón por evento: título y fecha ya no se enciman al partir la línea. */}
-                        <ul className={styles.events}>
-                          {p.nextEvents.slice(0, 2).map((e) => (
-                            <li key={e.slug}>
-                              <Link href={`/events/${e.slug}`}>
-                                <span className={styles.eventTitle}>{e.title}</span>
-                                <span className={styles.when}>{longWhen(e.startsAt)}</span>
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                        {/* La cifra de arriba y la lista cuadran: el resto se ve en el recinto. */}
-                        {p.upcomingCount > Math.min(2, p.nextEvents.length) ? (
-                          <Link href={`/venues/${p.slug}`} className={styles.more}>
-                            Ver los {p.upcomingCount} eventos
-                          </Link>
-                        ) : null}
                       </div>
-                    ) : null}
-                    <div className={styles.links}>
-                      <a href={mapsHref(p)} target="_blank" rel="noreferrer">
-                        Cómo llegar
-                      </a>
-                      {p.phone ? <a href={`tel:${p.phone.replace(/\s/g, '')}`}>Llamar</a> : null}
-                      <Link href={`/venues/${p.slug}`}>Ver recinto</Link>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))
+                      <p className={styles.hours}>
+                        <span className={styles.label}>Taquilla</span>
+                        {p.boxOfficeHours}
+                      </p>
+                      {p.nextEvents.length ? (
+                        <div className={styles.next}>
+                          <span className={styles.label}>
+                            {p.upcomingCount === 1
+                              ? 'Próximo evento'
+                              : `${p.upcomingCount} eventos próximos`}
+                          </span>
+                          {/* Un renglón por evento: título y fecha ya no se enciman al partir la línea. */}
+                          <ul className={styles.events}>
+                            {p.nextEvents.slice(0, 2).map((e) => (
+                              <li key={e.slug}>
+                                <Link href={`/events/${e.slug}`}>
+                                  <span className={styles.eventTitle}>{e.title}</span>
+                                  <span className={styles.when}>{longWhen(e.startsAt)}</span>
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                          {/* La cifra de arriba y la lista cuadran: el resto se ve en el recinto. */}
+                          {p.upcomingCount > Math.min(2, p.nextEvents.length) ? (
+                            <Link href={`/venues/${p.slug}`} className={styles.more}>
+                              Ver los {p.upcomingCount} eventos
+                            </Link>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      <div className={styles.links}>
+                        <a href={mapsHref(p)} target="_blank" rel="noreferrer">
+                          Cómo llegar
+                        </a>
+                        {p.phone ? <a href={`tel:${p.phone.replace(/\s/g, '')}`}>Llamar</a> : null}
+                        <Link href={`/venues/${p.slug}`}>Ver recinto</Link>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         )}
       </main>
     </>

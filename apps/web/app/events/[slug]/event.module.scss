@@ -2427,3 +2427,16 @@ button.textLink {
     box-shadow: inset 0 0 0 1px var(--bt-gold, #d9b07a);
   }
 }
+
+/* Teléfono: 24–32 px entre bloques; 96 px entre Zonas y «Acerca del evento» se leían como fin de la pantalla. */
+@include bt.phone {
+  .fichaGrid {
+    padding-top: 32px;
+    gap: 32px;
+  }
+
+  .fichaMain,
+  .fichaSide {
+    gap: 32px;
+  }
+}

@@ -46,3 +46,35 @@
   color: var(--text-secondary);
   font: var(--body-sm);
 }
+
+/* Teléfono: sin foto, el retrato son las iniciales en círculo junto al nombre, como un contacto. */
+.initials {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .profile {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .portrait {
+    width: 88px;
+    border-radius: 50%;
+  }
+
+  .portrait > div {
+    display: none;
+  }
+
+  .initials {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(150deg, #4a3a24, #231b11);
+    color: #ecd3a6;
+    font-size: 28px;
+    font-weight: 600;
+  }
+}

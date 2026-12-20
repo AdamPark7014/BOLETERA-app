@@ -418,3 +418,196 @@
     display: none;
   }
 }
+
+/* Listas del teléfono como las de una app (revisión r16): un solo grupo con renglones y línea fina entre ellos, en vez
+   de una pila de tarjetas con borde; el nombre en letra normal, que se lee de corrido. */
+.mono {
+  display: none;
+}
+
+@include bt.phone {
+  .page {
+    padding-top: 8px;
+    padding-bottom: 32px;
+    gap: 16px;
+  }
+
+  .venueGrid,
+  .cityGrid {
+    gap: 0;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--card);
+  }
+
+  .venueGrid > li + li,
+  .cityGrid > li + li {
+    position: relative;
+
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      right: 0;
+      left: 84px;
+      height: 1px;
+      background: var(--line);
+    }
+  }
+
+  .cityGrid > li + li::before {
+    left: 16px;
+  }
+
+  .venueGrid .venueTile,
+  .cityGrid .cityTile {
+    min-height: 72px;
+    padding: 10px 16px 10px 12px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+
+    &:active {
+      background: var(--elevated);
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+
+    strong {
+      font-family: inherit;
+      font-size: 17px;
+      font-stretch: normal;
+      font-weight: 600;
+      line-height: 1.25;
+      text-transform: none;
+      word-spacing: 0;
+    }
+  }
+
+  .cityGrid .cityTile {
+    padding-inline: 16px;
+  }
+
+  .venueGrid .venueTile {
+    gap: 14px;
+
+    &::after {
+      margin-right: 0;
+    }
+  }
+
+  .venueGrid .body {
+    flex: 1;
+    gap: 2px;
+  }
+
+  .venueGrid .art {
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+
+    > div {
+      display: none;
+    }
+  }
+
+  .mono {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(150deg, #4a3a24, #231b11);
+    color: #ecd3a6;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  /* El renglón entero ya abre los boletos. */
+  .tileCta {
+    display: none;
+  }
+}
+
+/* Un solo estilo de subtítulo en el teléfono, el mismo de Inicio y de la ficha del evento. */
+@include bt.phone {
+  .sectionTitle.sectionTitle {
+    font-family: inherit;
+    font-size: 20px;
+    font-stretch: normal;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0;
+    text-transform: none;
+    word-spacing: 0;
+  }
+}
+
+/* Sin foto, las iniciales distinguen a cada artista o recinto: las luces solas se veían iguales en todas las tarjetas. */
+@media (min-width: 721px) {
+  .art .mono {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #f3dfb9;
+    font-family: var(--font-display);
+    font-size: 72px;
+    font-stretch: var(--headline-stretch, 72%);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6);
+  }
+}
+
+@include bt.phone {
+  .metaBlock {
+    overflow: hidden;
+    padding: 4px 16px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--card);
+
+    p:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  .metaLinks {
+    display: flex;
+    gap: 8px;
+
+    > span {
+      display: none;
+    }
+
+    a {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+
+      &:active {
+        background: var(--elevated);
+      }
+    }
+  }
+}
+
+/* En la tarjeta de escritorio la flecha de renglón quedaba suelta en la esquina. */
+@media (min-width: 721px) {
+  .venueGrid .venueTile::after {
+    display: none;
+  }
+}

@@ -1029,3 +1029,68 @@
     aspect-ratio: 16 / 9;
   }
 }
+
+/* Inicio del teléfono (revisión r16: «listas largas de página web»): las categorías son accesos con ícono justo bajo
+   la portada, a un toque, y no un bloque de tarjetas al final de la pantalla. */
+@include bt.phone {
+  .cats.cats {
+    order: -1;
+    padding-top: 20px;
+
+    .sectionHead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  .cats .catGrid {
+    grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+    gap: 12px 4px;
+  }
+
+  .cats .catGrid > li:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  .cats .catCard {
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 12px;
+    background: none;
+    text-align: center;
+  }
+
+  .cats .catIcon {
+    position: static;
+    order: -1;
+    box-sizing: border-box;
+    width: 56px;
+    height: 56px;
+    padding: 15px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--cat, #d6b27a) 16%, #141414);
+  }
+
+  .cats .catName {
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .cats .catCount {
+    display: none;
+  }
+
+  .wrap > .section:not(.cats) {
+    padding-top: 36px;
+  }
+
+  .sectionHead {
+    margin-bottom: 12px;
+  }
+}

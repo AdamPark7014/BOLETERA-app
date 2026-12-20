@@ -158,3 +158,15 @@
   justify-content: center;
   gap: 4px 16px;
 }
+
+.helpLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 24px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

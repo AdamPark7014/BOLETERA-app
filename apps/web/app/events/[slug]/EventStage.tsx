@@ -221,7 +221,7 @@ export function EventStage({
 
   return (
     <div className={styles.page}>
-      <section className={styles.hero} aria-labelledby="evento-title">
+      <section className={styles.hero} aria-labelledby="evento-title" data-bt-portada="">
         <span className={styles.heroMedia}>
           {hero ? (
             <Image

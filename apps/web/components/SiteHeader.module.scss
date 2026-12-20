@@ -413,18 +413,9 @@
 }
 
 @include bt.phone {
+  /* En el teléfono se busca en su pestaña: la caja repetía «Buscar» (revisión r16). */
   .searchSlot {
-    display: block;
-    grid-area: search;
-    min-width: 0;
-  }
-
-  .header[data-phone-search='hide'] .searchSlot {
     display: none;
-  }
-
-  .header[data-phone-search='hide'] .inner {
-    padding-block: 6px;
   }
 
   .searchLink {
@@ -529,5 +520,120 @@
   .back {
     grid-area: back;
     justify-self: start;
+  }
+}
+
+/* Barra del teléfono como la de una app (revisión r16). Fija arriba, sin línea hasta que algo pasa por debajo. */
+.phoneTitle {
+  display: none;
+}
+
+@include bt.phone {
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding-top: env(safe-area-inset-top, 0px);
+    border-bottom-color: transparent;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .header[data-scrolled] {
+    /* Sólida: con transparencia el título de la página se leía como fantasma detrás de la barra. */
+    background: #0b0b0b;
+    border-bottom-color: var(--line);
+  }
+
+  .header[data-phone-bar] .inner {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-areas: 'back title actions';
+    align-items: center;
+    gap: 0 4px;
+    min-height: 52px;
+    padding-block: 4px;
+  }
+
+  .header[data-phone-bar] .logo {
+    grid-area: title;
+    justify-self: center;
+  }
+
+  .header[data-phone-bar]:not([data-phone-bar='marca']) .logo {
+    display: none;
+  }
+
+  .phoneTitle {
+    grid-area: title;
+    display: block;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .header[data-titled]:not([data-phone-bar='marca']) .phoneTitle {
+    opacity: 1;
+    transform: none;
+  }
+
+  .header[data-phone-bar='marca'] .phoneTitle {
+    display: none;
+  }
+
+  /* Buscar y Boletos: nada encima del título grande; la barra entra cuando ese título se va. */
+  .header[data-phone-bar='raiz'] {
+    position: fixed;
+    inset: 0 0 auto;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 0.2s ease,
+      visibility 0.2s;
+  }
+
+  .header[data-phone-bar='raiz'][data-titled] {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  /* Ficha: la foto llega hasta arriba. Solo si la pantalla trae portada (no en «no encontramos el evento»). */
+  :global(body:has([data-bt-portada])) .header[data-phone-bar='portada'] {
+    position: fixed;
+    inset: 0 0 auto;
+  }
+
+  :global(body:has([data-bt-portada])) .header[data-phone-bar='portada']:not([data-titled]) {
+    background: transparent;
+    border-bottom-color: transparent;
+
+    .back {
+      margin-left: 0;
+      background: rgba(0, 0, 0, 0.62);
+    }
+  }
+
+  .back {
+    border-radius: 999px;
+    transition: background-color 0.2s ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .phoneTitle,
+  .back {
+    transition: none !important;
   }
 }

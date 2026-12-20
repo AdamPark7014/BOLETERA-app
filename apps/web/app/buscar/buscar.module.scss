@@ -185,3 +185,50 @@
     aspect-ratio: 16 / 9;
   }
 }
+
+.atajos {
+  display: none;
+}
+
+@include bt.phone {
+  /* Tres ejemplos enseñan cómo se busca; cinco empujaban todo lo demás fuera de la pantalla. */
+  .examples li:nth-child(n + 4) {
+    display: none;
+  }
+
+  .atajos {
+    display: block;
+    margin: 8px 16px 0;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--card);
+
+    a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 52px;
+      padding: 0 16px;
+      color: var(--text);
+      font-size: 17px;
+      text-decoration: none;
+
+      &::after {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-top: 2px solid var(--text-secondary);
+        border-right: 2px solid var(--text-secondary);
+        transform: rotate(45deg);
+      }
+
+      &:active {
+        background: var(--elevated);
+      }
+    }
+
+    a + a {
+      border-top: 1px solid var(--line);
+    }
+  }
+}

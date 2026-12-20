@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { shortWhen } from '@/lib/event-display';
+import { initialsOf } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import { StageArt, TicketState } from '@boletera/ui';
@@ -86,7 +87,12 @@ export default async function ArtistsPage() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={a.image} alt="" loading="lazy" decoding="async" />
                     ) : (
-                      <StageArt seed={a.slug} fade={false} />
+                      <>
+                        <StageArt seed={a.slug} fade={false} />
+                        <span className={hub.mono} aria-hidden="true">
+                          {initialsOf(a.name)}
+                        </span>
+                      </>
                     )}
                   </div>
                   <div className={hub.body}>

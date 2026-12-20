@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
+import { initialsOf } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
 import { getSiteOrigin } from '@/lib/site-url';
 import { fetchTenantCurrent } from '@/lib/tenant';
@@ -104,7 +105,12 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
               // eslint-disable-next-line @next/next/no-img-element
               <img src={artist.image} alt="" decoding="async" />
             ) : (
-              <StageArt seed={artist.slug} fade={false} />
+              <>
+                <StageArt seed={artist.slug} fade={false} />
+                <span className={styles.initials} aria-hidden="true">
+                  {initialsOf(artist.name)}
+                </span>
+              </>
             )}
           </span>
           <div className={hub.hero}>

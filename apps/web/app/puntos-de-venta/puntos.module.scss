@@ -148,3 +148,83 @@
     text-align: center;
   }
 }
+
+/* Teléfono (revisión r16: 2,650 px de tarjetas para seis taquillas): cada taquilla dice dónde está, a qué hora abre y
+   cómo llegar; sus eventos se ven en «Ver recinto». */
+@include bt.phone {
+  .list {
+    gap: 0;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--card);
+  }
+
+  .point {
+    gap: 8px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+
+    & + & {
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  .head strong {
+    font-size: 17px;
+  }
+
+  .head span {
+    font-size: 15px;
+  }
+
+  .hours {
+    flex-direction: row;
+    gap: 8px;
+    font-size: 15px;
+
+    .label {
+      color: var(--text-secondary);
+      font-size: 15px;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+  }
+
+  .next {
+    display: none;
+  }
+
+  .links.links {
+    border-top: 0;
+    padding-top: 4px;
+  }
+}
+
+@include bt.phone {
+  .hours {
+    align-items: baseline;
+
+    .label {
+      font-family: inherit;
+      line-height: inherit;
+    }
+  }
+}
+
+/* Pantallas anchas: una ciudad por columna. Antes cada ciudad ocupaba su renglón con una sola tarjeta y dos tercios
+   de la pantalla quedaban vacíos. */
+.cities {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 40px 24px;
+  align-items: start;
+
+  .list {
+    grid-template-columns: 1fr;
+  }
+
+  @include bt.phone {
+    gap: 24px;
+  }
+}

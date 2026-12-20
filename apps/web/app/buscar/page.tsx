@@ -14,6 +14,15 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 type Hit = CardEvent & { score?: number; available?: boolean };
 
+const ATAJOS = [
+  { href: '/venues', label: 'Recintos' },
+  { href: '/artistas', label: 'Artistas' },
+  { href: '/ciudades', label: 'Ciudades' },
+  { href: '/puntos-de-venta', label: 'Puntos de venta' },
+  { href: '/resale', label: 'Reventa oficial' },
+  { href: '/ayuda', label: 'Ayuda' },
+];
+
 function BuscarInner() {
   const params = useSearchParams();
   const initialQ = params.get('q') ?? '';
@@ -167,9 +176,6 @@ function BuscarInner() {
             No se pudo buscar. Intenta de nuevo.
           </p>
         ) : null}
-        {state === 'empty' ? (
-          <p className={styles.meta}>No hay resultados para esa búsqueda.</p>
-        ) : null}
 
         {results.length > 0 ? (
           <section className={styles.section} aria-label="Resultados">
@@ -213,6 +219,17 @@ function BuscarInner() {
                 ))}
             </div>
           </section>
+        ) : null}
+
+        {/* Solo teléfono: lo que en la computadora vive en el pie (Inicio ya no lleva pie en el teléfono). */}
+        {!q ? (
+          <nav className={styles.atajos} aria-label="Explorar">
+            {ATAJOS.map((a) => (
+              <Link key={a.href} href={a.href}>
+                {a.label}
+              </Link>
+            ))}
+          </nav>
         ) : null}
 
         {/* «Recomendado» repetía las mismas sugerencias cuando no hubo resultados exactos (revisor r4). */}

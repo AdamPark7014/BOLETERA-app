@@ -19,9 +19,7 @@ export default function AyudaPage() {
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
         <h1>Ayuda</h1>
-        <p className={styles.updated}>Guía rápida del producto actual</p>
-
-        <nav className={styles.toc} aria-label="Temas de ayuda">
+        <nav className={`${styles.toc} ${styles.filas}`} aria-label="Temas de ayuda">
           <h2>En esta página</h2>
           <ul>
             <li>
@@ -95,7 +93,7 @@ export default function AyudaPage() {
           reembolsos. Taquilla está pensada para la venta presencial en el recinto.
         </p>
 
-        <div className={styles.footerLinks}>
+        <div className={`${styles.footerLinks} ${styles.filas}`}>
           <Link href="/terminos">Términos y condiciones</Link>
           <Link href="/terminos#reembolsos">Reembolsos y cambios</Link>
           <Link href="/privacidad">Aviso de privacidad</Link>

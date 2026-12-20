@@ -8,6 +8,9 @@ import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from './EventCard';
 import styles from './home.module.scss';
 
+/** Un acceso lleva a muchos eventos: en plural, como el menú («Conciertos»). */
+const PLURAL: Record<string, string> = { MUSIC: 'Conciertos', FESTIVAL: 'Festivales' };
+
 /** Ícono de línea por categoría para las teselas de «Explorar» (revisor r6: «teselas solo de texto»). */
 const CAT_ICON: Record<string, string> = {
   MUSIC: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm10-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
@@ -114,7 +117,7 @@ export function HomeRails({
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return Object.entries(CATEGORY_LABEL)
-      .map(([key, label]) => ({ key, label, count: counts.get(key) ?? 0 }))
+      .map(([key, label]) => ({ key, label: PLURAL[key] ?? label, count: counts.get(key) ?? 0 }))
       .filter((c) => c.count > 0);
   }, [events]);
 
@@ -151,7 +154,7 @@ export function HomeRails({
       {near ? <Rail id="cerca" title={`Cerca de ti · ${near.city}`} events={near.list} /> : null}
 
       {categories.length > 0 ? (
-        <section className={styles.section} aria-labelledby="cats-title">
+        <section className={`${styles.section} ${styles.cats}`} aria-labelledby="cats-title">
           <div className={styles.sectionHead}>
             <h2 className={styles.h2} id="cats-title">
               Explorar
