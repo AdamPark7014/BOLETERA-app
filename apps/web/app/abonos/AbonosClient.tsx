@@ -203,7 +203,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                   <Link href={`/events/${e.slug}`} className={purchase.link}>
                     {e.title}
                   </Link>
-                  <span className={purchase.mono}>{showFmt.format(new Date(e.startsAt))}</span>
+                  <span className={styles.showDate}>{showFmt.format(new Date(e.startsAt))}</span>
                 </li>
               ))}
             </ul>

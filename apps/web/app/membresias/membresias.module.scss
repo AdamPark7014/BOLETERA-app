@@ -228,3 +228,14 @@
 .dockCta {
   @include bt.pill-primary;
 }
+
+/* Fecha de cada función del abono (revisor r3: «monoespaciada, parte p. m.»): letra de la marca, números
+   tabulares, un renglón y a la derecha. */
+.showDate {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
