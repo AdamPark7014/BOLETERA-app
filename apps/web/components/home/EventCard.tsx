@@ -44,7 +44,13 @@ export function EventCard({ event, eager = false }: { event: CardEvent; eager?: 
   const city = cityIfNew(event.venue?.name, event.venue?.city);
 
   return (
-    <Link href={`/events/${event.slug}`} className={styles.card}>
+    <Link
+      href={`/events/${event.slug}`}
+      className={styles.card}
+      // Título muy largo: la tarjeta toma todo el renglón en el teléfono en vez de crecer a 7 renglones junto a una
+      // vecina vacía (revisión r15). No se corta: regla de Adam «que no quede nada cortado».
+      data-long={event.title.length > 56 ? 'si' : undefined}
+    >
       <span className={styles.cardMedia}>
         {img ? (
           <Image

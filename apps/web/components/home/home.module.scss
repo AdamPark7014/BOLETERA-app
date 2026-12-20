@@ -1005,3 +1005,18 @@
     padding-top: 24px;
   }
 }
+
+@include bt.phone {
+  /* La tarjeta ancha no deja media fila vacía: la siguiente sube a llenar el hueco. */
+  .grid {
+    grid-auto-flow: row dense;
+  }
+
+  li:has(> .card[data-long='si']) {
+    grid-column: 1 / -1;
+  }
+
+  .card[data-long='si'] .cardMedia {
+    aspect-ratio: 16 / 9;
+  }
+}
