@@ -61,7 +61,7 @@ struct ChipMiPuertaView: View {
                 .letraAcotada()
                 .foregroundStyle(pide ? piel.sobreAcento : Color.white)
                 .padding(.horizontal, 14)
-                .frame(minHeight: Alto.boton)
+                .frame(minHeight: Alto.toque)
                 .background(
                     pide ? piel.acento : Color.black.opacity(0.6),
                     in: Capsule()
@@ -382,16 +382,39 @@ final class VistaLectorExterno: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        if window != nil {
+            // Cuando el teclado de pantalla se va (un campo soltó el foco), esta vista vuelve a escuchar al lector.
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(elTecladoSeFue), name: UIResponder.keyboardDidHideNotification, object: nil
+            )
+        } else {
+            NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardDidHideNotification, object: nil)
+        }
         reclamarFoco()
     }
 
-    /// Pide ser quien recibe las teclas; si un campo de texto la tiene, se espera a que la suelte.
+    @objc private func elTecladoSeFue() {
+        reclamarFoco()
+    }
+
+    /// Pide ser quien recibe las teclas, pero NUNCA le quita el foco a un campo de texto: si alguno lo tiene (el campo de
+    /// demostración, el de una hoja), se espera a que lo suelte.
     func reclamarFoco() {
         guard activo, window != nil, !isFirstResponder else { return }
         DispatchQueue.main.async { [weak self] in
-            guard let yo = self, yo.activo, yo.window != nil, !yo.isFirstResponder else { return }
+            guard let yo = self, yo.activo, let ventana = yo.window, !yo.isFirstResponder else { return }
+            if VistaLectorExterno.hayCampoConElFoco(en: ventana) { return }
             _ = yo.becomeFirstResponder()
         }
+    }
+
+    /// ¿Algún campo de texto (UITextField, UITextView) de la ventana tiene el foco ahora?
+    static func hayCampoConElFoco(en vista: UIView) -> Bool {
+        if vista.isFirstResponder && vista is UITextInput { return true }
+        for hija in vista.subviews {
+            if hayCampoConElFoco(en: hija) { return true }
+        }
+        return false
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
@@ -445,7 +468,7 @@ struct BotonPildoraPuerta: View {
             .letraAcotada()
             .foregroundStyle(activo ? piel.sobreAcento : Color.white)
             .padding(.horizontal, 16)
-            .frame(minWidth: Alto.boton, minHeight: Alto.boton)
+            .frame(minWidth: Alto.toque, minHeight: Alto.toque)
             .background(activo ? piel.acento : Color.black.opacity(0.6), in: Capsule())
             .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 2))
             .contentShape(Capsule())

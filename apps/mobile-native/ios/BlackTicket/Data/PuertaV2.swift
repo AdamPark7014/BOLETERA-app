@@ -563,7 +563,7 @@ enum ConstructorDeAspecto {
 enum PuertasDeDemostracion {
     static let norte = PuertaDeAcceso(id: "demo-norte", nombre: "Puerta Norte", etiqueta: nil, capacidad: 1200)
     static let sur = PuertaDeAcceso(id: "demo-sur", nombre: "Puerta Sur", etiqueta: nil, capacidad: 800)
-    static let vip = PuertaDeAcceso(id: "demo-vip", nombre: "Puerta VIP", etiqueta: "Puerta VIP · Palcos", capacidad: 150)
+    static let vip = PuertaDeAcceso(id: "demo-vip", nombre: "Puerta VIP", etiqueta: "Solo palcos", capacidad: 150)
     static let lista: [PuertaDeAcceso] = [norte, sur, vip]
 }
 #endif

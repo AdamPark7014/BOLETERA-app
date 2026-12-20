@@ -549,7 +549,7 @@ struct PuertaEscanerView: View {
                 .padding(.horizontal, Esp.margen)
             ayudasDeEscaneo
                 .padding(.horizontal, Esp.margen)
-                .padding(.vertical, Esp.s)
+                .padding(.vertical, Esp.mini)
             selectorSinCamara
             HStack(spacing: Esp.m) { botonesRapidos }
                 .frame(maxWidth: .infinity)

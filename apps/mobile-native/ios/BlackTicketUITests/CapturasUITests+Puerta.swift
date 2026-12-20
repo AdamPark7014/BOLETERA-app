@@ -128,6 +128,18 @@ extension CapturasUITests {
         if irAPestana("Perfil") {
             pausa(1)
             capturar("perfil-puerta-v2\(sufijo)")
+            // «Mi puerta» y «Tema» están más abajo: se baja hasta verlos y se captura ese tramo.
+            let tema = porEtiqueta("Pantalla", exacto: true)
+            for _ in 0..<6 {
+                if tema.exists && tema.tocable { break }
+                deslizarAbajo(0.4)
+                pausa(0.5)
+            }
+            if tema.exists {
+                capturar("perfil-puerta-tema\(sufijo)")
+            } else {
+                omitir("perfil-puerta-tema\(sufijo): no apareció el grupo «Pantalla» (Tema) del Perfil")
+            }
         }
         _ = irAPestana("Escanear")
         pausa(0.8)
