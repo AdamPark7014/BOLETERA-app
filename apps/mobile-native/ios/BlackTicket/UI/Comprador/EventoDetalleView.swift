@@ -153,6 +153,9 @@ struct EventoContenido: View {
     @State private var pulsoElegirBoletos = 0
     /// El cartel ya salió de la pantalla: aparece la franja de arriba (con el título) tras los botones de vidrio.
     @State private var heroeFuera = false
+    /// Dónde termina el cartel en la pantalla (y global, en pt) mientras la franja ya está puesta pero el cartel todavía asoma bajo
+    /// ella: la franja baja hasta ahí para tapar ese resto (en Marfil quedaba una cinta negra de ~10 pt bajo la franja).
+    @State private var bajoDelHeroe: CGFloat = 0
 
     private var puedeElegir: Bool {
         if case .libre = modelo.fila { return true }
@@ -325,6 +328,8 @@ struct EventoContenido: View {
                     // El título del cartel mide ~130 pt y vive al pie: la franja tiene que estar ANTES de que llegue a los botones de vidrio.
                     let fuera: Bool = usaHeroe && bajo < superiorDelHeroe + 140
                     if fuera != heroeFuera { heroeFuera = fuera }
+                    // Solo mientras asoma (unos 80 pt de desplazamiento) y de punto en punto: no redibuja la pantalla en cada cuadro.
+                    if fuera, bajo.rounded() != bajoDelHeroe { bajoDelHeroe = bajo.rounded() }
                 }
         }
     }
@@ -333,9 +338,12 @@ struct EventoContenido: View {
     /// fecha y el título del cartel pasaba bajo el reloj): una franja del color de la pantalla, con el título del evento al centro.
     private var franjaSuperior: some View {
         let colores: BtColores = piel.bt
-        return ZStack(alignment: .bottom) {
+        let base: CGFloat = superiorDelHeroe + Esp.mini + 48 + Esp.s
+        // Hasta donde llega el cartel mientras todavía asoma bajo la franja (nunca menos que la franja, nunca más que donde empieza
+        // a mostrarse); el título y la línea no se mueven: el título va a su sitio de siempre y la línea cierra el conjunto.
+        let cubre: CGFloat = max(base, min(bajoDelHeroe, superiorDelHeroe + 140))
+        return ZStack(alignment: .top) {
             Rectangle().fill(colores.canvas)
-            Rectangle().fill(colores.hairline).frame(height: 1)
             Text(evento.title)
                 .btRol(BtLetra.headline)
                 .foregroundStyle(colores.text1)
@@ -343,9 +351,11 @@ struct EventoContenido: View {
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 72)
                 .frame(height: 48)
-                .padding(.bottom, Esp.s)
+                .padding(.top, superiorDelHeroe + Esp.mini)
+            Rectangle().fill(colores.hairline).frame(height: 1)
+                .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .frame(height: superiorDelHeroe + Esp.mini + 48 + Esp.s)
+        .frame(height: cubre)
         .padding(.top, -superiorDelHeroe)
         .opacity(heroeFuera ? 1 : 0)
         .animation(sinMovimiento ? nil : .easeOut(duration: 0.18), value: heroeFuera)
