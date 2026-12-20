@@ -172,3 +172,16 @@
     line-clamp: 2;
   }
 }
+
+/* Teléfono (revisión r11: «Programado0 de 22,300 vendidos»): los chips y el contador ya no comparten renglón;
+   el contador baja a la línea de la barra de avance. */
+@media (max-width: 640px) {
+  .foot {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .count {
+    flex-basis: 100%;
+  }
+}

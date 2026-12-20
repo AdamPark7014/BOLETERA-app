@@ -178,7 +178,8 @@ function EventsBody() {
                         </span>
                         {suitesOnly ? <span className={styles.chip}>Solo suites</span> : null}
                       </span>
-                      {cap > 0 ? (
+                      {/* Un borrador no vende: «0 de 250 vendidos» no decía nada (revisión r11). */}
+                      {event.status === 'DRAFT' ? null : cap > 0 ? (
                         <span className={own.count}>
                           {formatNumber(sold)} de {formatNumber(cap)} vendidos
                         </span>
@@ -186,7 +187,7 @@ function EventsBody() {
                         <span className={own.count}>{formatNumber(sold)} vendidos</span>
                       ) : null}
                     </span>
-                    {cap > 0 ? (
+                    {cap > 0 && event.status !== 'DRAFT' ? (
                       <span
                         className={own.meter}
                         role="meter"
