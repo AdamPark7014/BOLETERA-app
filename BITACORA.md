@@ -3,6 +3,29 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 06:40 (México) · claude-code · iOS Puerta v2 completa (paquete I-PUERTA): veredicto de pantalla completa, mi puerta, código a mano, deshacer, lector externo
+
+Adam (20-12): la app «es como un 4 de 10… ejecuta todo lo que falte para ser una boletera premium». Paquete I-PUERTA del coordinador.
+- **Commits** (todos en main): `3c243e0b` (Puerta v2, 17 archivos), `1e87befb` (choque de nombre `ReglasCamara` con el mapa → `ReglasCamaraPuerta`),
+  `52f6b7ae` (el lector externo ya no roba el foco al campo de demostración), `abf167de` (hojas acostadas), `f3753f32` (veredicto acostado a dos columnas),
+  `f8411ee7`/`d3ab814a` (aviso Deshacer visible en capturas; la prueba lo busca por etiqueta), `6e5e5e15` (aire del botón con letra grande),
+  `9ce374ee` (Marfil vuelve a entrar si el simulador pierde la sesión), `dc3d7fc8` (Marfil: lo que va sobre la cámara con piel Noche), `a88e89b4` (aviso Deshacer apilado con letra grande).
+  Un cambio mío (tarjeta «sin cámara» sin la frase repetida con letra grande) quedó dentro del commit `4e4832e4` de otro agente (índice compartido): está en main, mal rotulado.
+- **Qué hay**: veredicto de pantalla completa en cuatro familias (PASE verde / PIDE ID ámbar con borde rayado / RECHAZO rojo / REPITE pizarra; la palabra
+  ocupa ~88 % del ancho, nombre grande, háptico y sonido distintos), «YA ENTRÓ» con hora, hace cuánto y puerta, sin señal con sincronización, elegir mi puerta
+  (`GET access/events/:id/gates`, manda `zoneId`; `WRONG_GATE` y contadores por puerta), código a mano, lector externo (teclado/escáner Bluetooth),
+  deshacer entrada (`POST access/events/:id/undo-entry`, contador baja), cámara con linterna/zoom/enfoque, tema Noche (omisión) o Marfil. 44 pt+, letra hasta AX, acostado.
+- **Verificación**: `ios-build.yml` verde con 2692 pruebas, 0 fallas (corrida 50614618301 @52b5e073, incluye `PuertaV2Tests`; cubre hasta `9ce374ee`). Lo posterior
+  (`dc3d7fc8` Marfil, `4e4832e4`, `a88e89b4`) se compila en las corridas 50623421607 y siguientes: ver abajo si ya hay resultado. Capturas en
+  `C:\dev\datos\capataz\boletera-app\2026-12-20-ola1-puerta-ios\` (`INDICE.md`), revisadas a ojo en vertical, horizontal y letra grande (Noche y Marfil).
+- **Corregido tras verlo**: ver `INDICE.md` §«Lo que se vio a ojo» (foco del campo, veredicto acostado, hojas acostadas, aire del botón, tarjeta sin cámara, Marfil sobre la cámara, aviso Deshacer con letra grande).
+- **Compartido que toqué** (con permiso del encargo «agrégalo en el UI test de puerta»): `BlackTicketUITests/CapturasUITests.swift` (llamadas a `puertaV2Capturas`/`puertaV2EnMarfil` y `-BT_DEMO_PUERTAS 1` en `lanzar`).
+- **Falta / no verificado**: cámara real (linterna, zoom, enfoque con toque) y lector externo no se pueden ver en simulador; capturas de Puerta en letra MÁXIMA (el login del arnés falla en AX XXXL, no es de Puerta);
+  «Llamar a supervisión» y deshacer desde el detalle de Buscar no se hicieron; cola sin señal no lleva `zoneId`; el API no devuelve el id del boleto en el pase (se saca del QR o se busca por código): conviene `ticketId` en `buildTicketPayload`.
+  Pase y PIDE ID se parecen en luminancia (1.37:1): se distinguen por palabra, ícono y borde rayado, no solo por color.
+- Capataz: 8/10 (ronda 5; informe `C:\dev\datos\capataz\boletera-app\2026-12-20-ola1-puerta-ios\INDICE.md`): no es 10 porque falta la prueba en un teléfono real y la letra máxima.
+- Paridad: Web no aplica · API hecho por otro agente (contrato `2eb131b9`: `WRONG_GATE`, `byGate`) · Android hecho por otro agente (`326852a2`) · iOS hecho (este paquete) salvo lo de «Falta».
+
 ## 20-12-2026, 06:30 (México) · claude-code · cupones de campaña que no se apagaban (en main, SIN publicar)
 
 Commit 4052255e. El hilo de la app encontró que pausar o terminar una campaña no apagaba su código.
