@@ -917,6 +917,15 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+
+  /* Teléfono: el título completo, sin «…» (regla de Adam «que no quede nada cortado»; revisión r13:
+     «Gran Festival Internacional de…»). El precio se queda abajo con margin-top: auto. */
+  @include bt.phone {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    line-clamp: none;
+  }
 }
 
 .cardPrice {

@@ -7,6 +7,20 @@ import { fetchTenantCurrent } from '@/lib/tenant';
 import { StageArt, TicketState } from '@boletera/ui';
 import styles from '../hub.module.scss';
 
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+/** El estado repite la ciudad («Puebla, Puebla») o es su sigla («Ciudad de México, CDMX»). */
+function sameRegion(city: string, state: string): boolean {
+  const c = fold(city);
+  const s = fold(state);
+  return c === s || (s === 'cdmx' && c.includes('ciudad de mexico'));
+}
+
 type VenueHit = {
   id: string;
   slug: string;
@@ -89,8 +103,10 @@ export default async function VenuesPage() {
                   <div className={styles.body}>
                     <strong>{v.name}</strong>
                     <span>
+                      {/* «Puebla, Puebla» y «Ciudad de México, CDMX» repetían la ciudad (revisión r12). */}
                       {v.city}
-                      {v.state ? `, ${v.state}` : ''} · {v.eventCount} evento
+                      {v.state && !sameRegion(v.city, v.state) ? `, ${v.state}` : ''} ·{' '}
+                      {v.eventCount} evento
                       {v.eventCount === 1 ? '' : 's'}
                     </span>
                   </div>
