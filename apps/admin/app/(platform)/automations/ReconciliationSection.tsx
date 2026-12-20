@@ -59,12 +59,22 @@ export function ReconciliationSection({ data, now }: Props) {
                     · sin límite de fechas
                   </p>
                 </div>
-                <p
-                  className={styles.figure}
-                  data-tone={check.status === 'error' ? 'danger' : 'warn'}
+                {/* Cada hallazgo lleva a donde se resuelve (revisión r10: «errores de dinero sin salida»). */}
+                <Link
+                  href="/dinero/conciliacion"
+                  className={styles.figureLink}
+                  aria-label={`Revisar ${formatCount(check.count)}: ${checkTitle(check.id, check.label)}`}
                 >
-                  {formatCount(check.count)}
-                </p>
+                  <span
+                    className={styles.figure}
+                    data-tone={check.status === 'error' ? 'danger' : 'warn'}
+                  >
+                    {formatCount(check.count)}
+                  </span>
+                  <span className={styles.figureChevron} aria-hidden="true">
+                    ›
+                  </span>
+                </Link>
               </li>
             ))}
             {okCount > 0 ? (
