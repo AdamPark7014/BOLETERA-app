@@ -475,7 +475,7 @@ function ScannerBody() {
         <div>
           <h1 className={styles.gateTitle}>Escáner</h1>
           <p className={styles.gateSub}>
-            {currentEvent ? currentEvent.title : 'Elige la función de esta puerta'}
+            {currentEvent ? currentEvent.title : 'Control de acceso de esta puerta'}
             {zoneId.trim() ? ` · puerta ${zoneId.trim()}` : ''}
           </p>
         </div>
@@ -529,7 +529,7 @@ function ScannerBody() {
                   <path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10" />
                 </svg>
                 <p className={styles.idleTitle}>
-                  {eventId ? 'Listo para escanear' : 'Elige la función'}
+                  {eventId ? 'Listo para escanear' : 'Sin función elegida'}
                 </p>
                 <p className={styles.idleText}>
                   {eventId
@@ -673,13 +673,14 @@ function ScannerBody() {
               </div>
             </div>
           )}
-          <p className={styles.counterNote}>Contadores de esta sesión en este equipo.</p>
+          {okCount + rejectCount > 0 ? (
+            <p className={styles.counterNote}>Contadores de esta sesión en este equipo.</p>
+          ) : null}
 
-          <div className={styles.sideBlock}>
-            <h2 className={styles.label}>Últimos escaneos</h2>
-            {log.length === 0 ? (
-              <p className={styles.quiet}>Aún no hay escaneos en esta sesión.</p>
-            ) : (
+          {/* Sin escaneos el aviso de arriba ya lo dice: el bloque aparece con el primer boleto. */}
+          {log.length === 0 ? null : (
+            <div className={styles.sideBlock}>
+              <h2 className={styles.label}>Últimos escaneos</h2>
               <ul className={styles.recent}>
                 {log.slice(0, 6).map((row) => (
                   <li key={row.at}>
@@ -699,8 +700,8 @@ function ScannerBody() {
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className={`${styles.sideBlock} ${styles.doorBlock}`}>
             <h2 className={styles.label}>Puerta</h2>
