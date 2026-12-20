@@ -120,3 +120,18 @@
     gap: 12px;
   }
 }
+
+/* La pestaña ya dice «Buscar»: en el teléfono sobra la frase de abajo y el aire de arriba (revisión r11). */
+@include bt.phone {
+  .hero {
+    padding-top: 20px;
+  }
+
+  .sub {
+    display: none;
+  }
+
+  .title {
+    margin-bottom: 16px;
+  }
+}

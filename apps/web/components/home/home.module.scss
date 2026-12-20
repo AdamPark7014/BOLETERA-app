@@ -978,3 +978,21 @@
     font-weight: 600;
   }
 }
+
+@include bt.phone {
+  .cardSep {
+    display: none;
+  }
+
+  .cardCity {
+    display: block;
+  }
+}
+
+/* Pantalla de categoría en el teléfono (revisión r11: ~300 px antes del primer evento): el título de la página
+   arranca a 24 px de la cabecera, como un título grande de iOS, no con el aire entre secciones de Inicio. */
+@include bt.phone {
+  .section:has(> .sectionHead .pageTitle):first-child {
+    padding-top: 24px;
+  }
+}

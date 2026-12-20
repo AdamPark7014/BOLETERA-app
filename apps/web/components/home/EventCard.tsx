@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { venuePlace } from '@/lib/venue-place';
+import { cityIfNew } from '@/lib/venue-place';
 import Link from 'next/link';
 import { StageArt } from '@boletera/ui';
 import {
@@ -40,7 +40,8 @@ export function EventCard({ event, eager = false }: { event: CardEvent; eager?: 
   // Las fotos de Unsplash se piden grandes: la tarjeta es vertical y recorta una portada horizontal.
   const img = sizedImage(event.image || event.bannerImage, 1600);
   const when = dateBlock(event.startsAt);
-  const place = venuePlace(event.venue?.name, event.venue?.city);
+  const venueName = event.venue?.name?.trim() ?? '';
+  const city = cityIfNew(event.venue?.name, event.venue?.city);
 
   return (
     <Link href={`/events/${event.slug}`} className={styles.card}>
@@ -73,7 +74,15 @@ export function EventCard({ event, eager = false }: { event: CardEvent; eager?: 
       </span>
       <span className={styles.cardBody}>
         <span className={styles.cardTitle}>{event.title}</span>
-        {place ? <span className={styles.cardMeta}>{place}</span> : null}
+        {venueName || city ? (
+          // En el teléfono la ciudad baja a su renglón y el «·» se va: antes quedaba colgado al final de la línea
+          // («Teatro Degollado ·» / «Guadalajara», revisión r11).
+          <span className={styles.cardMeta}>
+            {venueName}
+            {venueName && city ? <span className={styles.cardSep}> · </span> : null}
+            {city ? <span className={styles.cardCity}>{city}</span> : null}
+          </span>
+        ) : null}
         {dates ? <span className={styles.cardMeta}>{dates} fechas</span> : null}
         {status.kind !== 'soldout' && price > 0 ? (
           <span className={styles.cardPrice}>desde {priceLabel(price)}</span>
