@@ -191,6 +191,15 @@ final class SessionStore {
     /// Rutas del comprador (cartelera, compra, reventa, cartera) ya atadas a esta sesión.
     var comprador: ApiComprador { ApiComprador(api: api, almacen: almacen) }
 
+    /// Rutas de «Mi cuenta» (compras, facturas, reembolsos, transferencias, perfil) ya atadas a esta sesión.
+    var cuenta: ApiCuenta { ApiCuenta(api: api) }
+
+    /// El servidor ya guardó el nombre o el celular nuevos (`PATCH auth/me`): la app muestra lo nuevo sin volver a Entrar.
+    func aplicarCuenta(_ u: Usuario) {
+        guard u.id == usuario?.id else { return }
+        asignar(u)
+    }
+
     // MARK: Acciones
 
     func entrar(correo: String, contrasena: String) async throws {
@@ -282,6 +291,8 @@ final class SessionStore {
         switch defaults.string(forKey: Clave.metodo) {
         case "google": return .google
         case "apple": return .apple
+        // Entró con el código del correo: si la cuenta no tiene contraseña, así confirma la baja.
+        case "codigo": return .codigo
         default: return .contrasena
         }
     }
