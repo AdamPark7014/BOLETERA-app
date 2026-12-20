@@ -127,11 +127,11 @@ struct EventoBarraAccion: View {
     @ViewBuilder
     private var accionApartar: some View {
         if CompraZonas.ventaAunNoAbre(evento) {
-            BotonPrincipal(titulo: "La venta aún no abre", icono: "clock.fill") {}
-                .disabled(true)
-            Text(CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: Date()) ?? "La venta abre el " + Formato.fechaHora(evento.salesStartAt))
-                .font(Tipo.secundario)
-                .foregroundStyle(piel.tintaSuave)
+            // Aún no se vende: en lugar de un botón apagado, «Avísame cuando abra la venta» (me/sale-alerts).
+            AvisoDeVentaAccion(
+                eventId: evento.id,
+                cuando: CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: Date()) ?? "La venta abre el " + Formato.fechaHora(evento.salesStartAt)
+            )
         } else if let oferta = modelo.ofertaElegida {
             barraDeCompra(oferta)
         } else if evento.offers.contains(where: { (o: Oferta) -> Bool in !o.agotada }) {
@@ -165,6 +165,45 @@ struct EventoBarraAccion: View {
             .accessibilityLabel("Elige una zona para comprar")
             .accessibilityHint("Toca una zona del mapa o de la lista")
             .accessibilityIdentifier("comprar-elige-zona")
+    }
+}
+
+/// «Avísame cuando abra la venta»: un botón que se enciende (campana rellena, «Te avisaremos») y se apaga con otro toque.
+/// Debajo, cuándo abre la venta. Gemelo de la lista de avisos de la cuenta.
+@MainActor
+struct AvisoDeVentaAccion: View {
+    @Environment(SessionStore.self) private var sesion
+    @Environment(\.piel) private var piel
+    let eventId: String
+    let cuando: String
+    @State private var modelo = AvisoDeVentaModelo()
+
+    var body: some View {
+        let activo: Bool = modelo.activo
+        VStack(spacing: 6) {
+            BotonBT(
+                titulo: ReglasDeAvisoDeVenta.titulo(activo: activo),
+                estilo: activo ? .secundario : .primario,
+                icono: activo ? "ph_bell_ringing" : "ph_bell",
+                cargando: modelo.trabajando
+            ) {
+                Task { await modelo.alternar(eventId: eventId, api: sesion.comprador) }
+            }
+            .accessibilityHint(ReglasDeAvisoDeVenta.detalle(activo: activo))
+            .accessibilityIdentifier("venta-avisame")
+            Text(cuando)
+                .font(Tipo.secundario)
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.center)
+            if let mensaje = modelo.mensaje {
+                Text(mensaje)
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.peligro)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        .task(id: eventId) { await modelo.cargar(eventId: eventId, api: sesion.comprador) }
     }
 }
 
