@@ -260,6 +260,226 @@ object ReglasVeredicto {
         fontScale >= 1.3f -> 0.86f
         else -> 0.80f
     }
+
+    // ───────────── Puerta v2: veredicto a pantalla completa (SISTEMA-V2 §5.6) ─────────────
+
+    /** Un pase limpio se cierra a 1.5 s, igual en todas las variantes (Android cerraba a 2.5 s, iOS a 1.5 s). */
+    const val CIERRE_PASE_LIMPIO_MS = 1500L
+
+    /** La palabra ocupa entre el 85 y el 90 % del ancho: el punto medio. */
+    const val FRACCION_ANCHO_PALABRA = 0.88f
+
+    /** Alto de renglón de la palabra, en múltiplos de su tamaño (mayúsculas apretadas). */
+    const val INTERLINEADO_PALABRA = 0.96f
+
+    /** Cuánto del alto puede ocupar la palabra: el resto es nombre, lugar y el botón del pulgar. */
+    const val FRACCION_ALTO_PALABRA = 0.40f
+
+    /**
+     * Cuánto se cierra solo el veredicto: SOLO un pase limpio (sin nada que revisar y comprobado). Todo lo demás espera un toque:
+     * una persona decide (PIDE ID, REVISA) o hay que enterarse de por qué no pasa (rechazo, REPITE).
+     */
+    fun duracionMs(r: ResultadoPuerta): Long? =
+        if (r is ResultadoPuerta.Pase && tipoDeVeredicto(r) == TipoVeredicto.PASE && r.boleto.nota.isNullOrBlank()) CIERRE_PASE_LIMPIO_MS else null
+
+    /** ¿Hay que tocar «Entendido» antes de seguir? Un rechazo, un PIDE ID y un pase con franja de revisión sí; un REPITE no. */
+    fun requiereEntendido(r: ResultadoPuerta): Boolean = when (r) {
+        is ResultadoPuerta.Rechazo -> true
+        is ResultadoPuerta.Pase -> duracionMs(r) == null
+        is ResultadoPuerta.Aviso -> false
+    }
+
+    /**
+     * Escáner continuo: mientras se ve un veredicto limpio (o un REPITE) la cámara sigue leyendo y el siguiente boleto lo reemplaza.
+     * Lo que pide un «entendido» NO se pisa: un rechazo o un PIDE ID nunca se pasa de largo por leer otro código.
+     */
+    fun permiteLeerOtro(r: ResultadoPuerta?): Boolean = r == null || !requiereEntendido(r)
+
+    /**
+     * Cómo se parte la palabra en renglones: una sola línea si es corta o de una palabra («PASE», «REPITE»); si no, los renglones
+     * se balancean por palabras («YA / ENTRÓ», «PUERTA / EQUIVOCADA», «QR VENCIDO / O FALSO») para que la letra no se achique.
+     */
+    fun lineasDePalabra(palabra: String): List<String> {
+        val limpia = palabra.trim().replace(Regex("\\s+"), " ")
+        val palabras = limpia.split(' ').filter { it.isNotEmpty() }
+        if (palabras.size <= 1 || limpia.length <= 7) return listOf(limpia)
+        if (palabras.size == 2) return palabras
+        // Tres o más palabras: dos renglones, cortando donde el primero alcanza la mitad del largo.
+        val mitad = limpia.length / 2.0
+        var acumulado = 0
+        var corte = 1
+        for ((i, p) in palabras.withIndex()) {
+            acumulado += p.length + (if (i > 0) 1 else 0)
+            if (acumulado >= mitad) {
+                corte = (i + 1).coerceIn(1, palabras.size - 1)
+                break
+            }
+        }
+        return listOf(palabras.take(corte).joinToString(" "), palabras.drop(corte).joinToString(" "))
+    }
+
+    /**
+     * Tamaño de la palabra (en dp, que el que dibuja pasa a sp sin la letra del teléfono): el renglón MÁS ANCHO llena
+     * `FRACCION_ANCHO_PALABRA` del ancho disponible, sin pasar de lo que cabe a lo alto.
+     * `anchoDe100` trae lo que mide cada renglón con letra de 100 (dp), medido con la fuente real.
+     */
+    fun tamanoDePalabraDp(anchoDe100: List<Float>, anchoDisponibleDp: Float, altoMaximoDp: Float): Float {
+        if (anchoDe100.isEmpty()) return 40f
+        val masAncho = anchoDe100.max().coerceAtLeast(1f)
+        val porAncho = 100f * (anchoDisponibleDp * FRACCION_ANCHO_PALABRA) / masAncho
+        val porAlto = altoMaximoDp / (anchoDe100.size * INTERLINEADO_PALABRA)
+        return minOf(porAncho, porAlto).coerceIn(32f, 320f)
+    }
+
+    /** Lo que ocupa de verdad la palabra del ancho disponible (para comprobar que queda entre 85 y 90 %). */
+    fun fraccionLograda(anchoDe100: List<Float>, tamanoDp: Float, anchoDisponibleDp: Float): Float =
+        if (anchoDisponibleDp <= 0f) 0f else (anchoDe100.maxOrNull() ?: 0f) * tamanoDp / 100f / anchoDisponibleDp
+}
+
+// ───────────────────────── Veredicto v2: las cuatro luminancias ─────────────────────────
+
+/**
+ * Los cuatro veredictos de la puerta. La LUMINANCIA manda, no solo el matiz: claro = deja pasar (PASE, PIDE_ID),
+ * oscuro = no pases (RECHAZO, REPITE). Así se distinguen en blanco y negro, al sol y con daltonismo.
+ */
+enum class TipoVeredicto { PASE, PIDE_ID, RECHAZO, REPITE }
+
+/** Un pase que salió ámbar (sin señal y sin poder comprobar el código) es PIDE ID: decide una persona. */
+fun tipoDeVeredicto(r: ResultadoPuerta): TipoVeredicto = when (r) {
+    is ResultadoPuerta.Pase -> if (presentacionDePase(r).tono == TonoVeredicto.AMBAR) TipoVeredicto.PIDE_ID else TipoVeredicto.PASE
+    is ResultadoPuerta.Rechazo -> TipoVeredicto.RECHAZO
+    is ResultadoPuerta.Aviso -> TipoVeredicto.REPITE
+}
+
+/** Luminancia relativa WCAG de un color ARGB: 0 negro, 1 blanco. */
+fun luminanciaRelativa(argb: Int): Double {
+    fun canal(c: Int): Double {
+        val s = c / 255.0
+        return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * canal((argb shr 16) and 0xFF) + 0.7152 * canal((argb shr 8) and 0xFF) + 0.0722 * canal(argb and 0xFF)
+}
+
+/** Contraste WCAG entre dos colores ARGB (1:1 … 21:1). */
+fun contrasteWcag(a: Int, b: Int): Double {
+    val la = luminanciaRelativa(a)
+    val lb = luminanciaRelativa(b)
+    return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+}
+
+/** Todo lo que dice la pantalla de un veredicto, ya armado en palabras: la pantalla solo lo dibuja. */
+data class DatosVeredicto(
+    val tipo: TipoVeredicto,
+    /** La palabra grande («PASE», «PIDE ID», «YA ENTRÓ», «REPITE»…). */
+    val palabra: String,
+    /** Una línea bajo la palabra («Pasa según la lista del teléfono (12:00 p. m.)»). */
+    val subtitulo: String? = null,
+    /** Pastilla sobre la palabra («sin señal»). */
+    val pastilla: String? = null,
+    val nombre: String? = null,
+    /** «Cielo 301» a 32. */
+    val seccion: String? = null,
+    /** «Fila C · Asiento 14» a 24. */
+    val filaAsiento: String? = null,
+    /** El tipo de boleto, en píldora («General»). */
+    val tipoDeBoleto: String? = null,
+    /** La franja de una línea: «REVISA: Credencial INAPAM». */
+    val franja: String? = null,
+    val detalle: String? = null,
+    val consejo: String? = null,
+    /** Código del boleto en el formato legible (BT-XXXXXX). */
+    val codigo: String? = null,
+    /** «Entró a las 5:15 p. m. · hace 4 min · Puerta Norte» (YA ENTRÓ). */
+    val primerEscaneo: String? = null,
+    /** La puerta a la que sí debe ir (PUERTA EQUIVOCADA). */
+    val puertaCorrecta: String? = null,
+    /** El botón de abajo: «Siguiente», «Ya revisé · siguiente», «Entendido · siguiente». */
+    val accion: String,
+    /** Rayas en el fondo: PIDE ID sin señal, «sin comprobar». */
+    val conRayas: Boolean = false,
+    /** «Llamar a supervisión» a un toque (solo cuando no pasa). */
+    val puedeLlamar: Boolean = false,
+    /** Un pase limpio se cierra a 1.5 s; el resto espera un toque. */
+    val cierraSolo: Boolean = false,
+)
+
+/** «Entró a las 5:15 p. m. · hace 4 min · Puerta Norte»; null si el servidor no dijo cuándo ni por dónde. */
+fun textoDeEntradaPrevia(primeroIso: String?, puerta: String?, ahoraMs: Long, zona: TimeZone = TimeZone.getDefault()): String? {
+    val ms = milisDeIso(primeroIso)
+    val partes = listOfNotNull(
+        ms?.let { "Entró a las ${Hora12.formato(it, zona)}" },
+        haceCuanto(primeroIso, ahoraMs),
+        puerta?.trim()?.takeIf { it.isNotEmpty() }?.let { if (ms == null) "Entró por $it" else it },
+    )
+    return partes.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+private fun partesDeLugar(b: PuertaBoleto): Pair<String?, String?> {
+    fun limpio(s: String?) = s?.trim()?.takeIf { it.isNotEmpty() }
+    val seccion = limpio(b.seccion)
+    val fila = limpio(b.fila)
+    val asiento = limpio(b.asiento)
+    val filaAsiento = listOfNotNull(fila?.let { "Fila\u00A0$it" }, asiento?.let { "Asiento\u00A0$it" }).joinToString(" · ").ifEmpty { null }
+    return when {
+        seccion != null -> seccion to filaAsiento
+        filaAsiento != null -> null to filaAsiento
+        else -> "Entrada general" to null
+    }
+}
+
+/** Arma lo que dice un veredicto (ver SISTEMA-V2 §5.6 y 04-taquilla-puerta §4.1 y §4.2). */
+fun datosDeVeredicto(r: ResultadoPuerta, ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = TimeZone.getDefault()): DatosVeredicto = when (r) {
+    is ResultadoPuerta.Pase -> {
+        val p = presentacionDePase(r, zona)
+        val tipo = tipoDeVeredicto(r)
+        val b = r.boleto
+        val (seccion, filaAsiento) = if (r.sinRed && b.seccion == null && b.fila == null && b.asiento == null) null to null else partesDeLugar(b)
+        val franja = b.nota?.trim()?.takeIf { it.isNotEmpty() }?.let { "REVISA: $it" }
+        val sinPoderComprobar = tipo == TipoVeredicto.PIDE_ID
+        DatosVeredicto(
+            tipo = tipo,
+            palabra = if (sinPoderComprobar) "PIDE ID" else p.palabra,
+            subtitulo = when {
+                sinPoderComprobar -> r.listaMs?.let { "Pasa según la lista del teléfono (${horaDelDia(it, zona)})" } ?: "Pasa según la lista del teléfono"
+                else -> p.explicacion
+            },
+            pastilla = if (r.sinRed && !sinPoderComprobar) "sin señal" else null,
+            nombre = b.titular?.trim()?.takeIf { it.isNotEmpty() }
+                ?: if (r.sinRed) codigoLegible(b.codigo).takeIf { it.isNotEmpty() }?.let { "Boleto $it" } else "Sin nombre en el boleto",
+            seccion = seccion,
+            filaAsiento = filaAsiento,
+            tipoDeBoleto = b.tipo?.trim()?.takeIf { it.isNotEmpty() },
+            franja = franja,
+            codigo = codigoLegible(b.codigo).takeIf { it.isNotEmpty() },
+            accion = if (franja != null || sinPoderComprobar) "Ya revisé · siguiente" else "Siguiente",
+            conRayas = sinPoderComprobar,
+            cierraSolo = ReglasVeredicto.duracionMs(r) != null,
+        )
+    }
+    is ResultadoPuerta.Rechazo -> DatosVeredicto(
+        tipo = TipoVeredicto.RECHAZO,
+        palabra = r.titulo,
+        detalle = r.detalle,
+        consejo = r.consejo,
+        codigo = codigoLegible(r.codigo).takeIf { it.isNotEmpty() },
+        primerEscaneo = if (r.yaEntro) textoDeEntradaPrevia(r.primerEscaneoIso, r.primeraPuerta, ahoraMs, zona) else null,
+        puertaCorrecta = r.puertaCorrecta,
+        accion = "Entendido · siguiente",
+        puedeLlamar = true,
+        pastilla = "sin señal".takeIf { r.sinRed },
+    )
+    is ResultadoPuerta.Aviso -> {
+        // Un fallo del sistema no se parece a ninguna decisión sobre la persona: pizarra y un verbo, «REPITE».
+        val delSistema = r.tipo == TipoErrorPersonal.SIN_SENAL || r.tipo == TipoErrorPersonal.OTRO
+        DatosVeredicto(
+            tipo = TipoVeredicto.REPITE,
+            palabra = if (delSistema) "REPITE" else r.titulo,
+            subtitulo = if (delSistema) "No se marcó nada. Vuelve a escanear." else accionDeAviso(r.tipo),
+            pastilla = r.titulo.takeIf { delSistema && !it.equals("REPITE", ignoreCase = true) },
+            detalle = r.detalle,
+            accion = "Siguiente",
+        )
+    }
 }
 
 /**
@@ -389,8 +609,20 @@ data class ConteoDeCola(val entradas: Int = 0, val salidas: Int = 0) {
 fun conteoDeCola(cola: List<EscaneoLocal>): ConteoDeCola =
     ConteoDeCola(entradas = cola.count { it.modo == ModoPuerta.ENTRADA }, salidas = cola.count { it.modo != ModoPuerta.ENTRADA })
 
-/** Una fila de «Por puerta»; la de «Este aparato» lleva lo que el servidor aún no cuenta. */
-data class FilaDePuertaEnVivo(val nombre: String, val entraron: Int, val salieron: Int, val dentro: Int, val esteAparato: Boolean = false)
+/**
+ * Una fila de «Por puerta»; la de «Este aparato» lleva lo que el servidor aún no cuenta. `id` es la zona de acceso, `esMia` marca la
+ * puerta que eligió esta persona y `rebotes` los boletos que llegaron a la puerta equivocada (el servidor los cuenta por puerta).
+ */
+data class FilaDePuertaEnVivo(
+    val nombre: String,
+    val entraron: Int,
+    val salieron: Int,
+    val dentro: Int,
+    val esteAparato: Boolean = false,
+    val id: String? = null,
+    val rebotes: Int = 0,
+    val esMia: Boolean = false,
+)
 
 /**
  * Todas las cifras de En vivo salen de aquí (iguales a las de iOS, `EnVivoPuerta.cifras`):
@@ -408,18 +640,27 @@ data class CifrasEnVivo(
     val avance: Float,
     val sinConfirmar: ConteoDeCola,
     val filas: List<FilaDePuertaEnVivo>,
+    /** Boletos que llegaron a la puerta equivocada en toda la función (`wrongGateTotal`). */
+    val rebotesTotal: Int = 0,
 ) {
     /** «Incluye 2 sin confirmar»; null si no hay nada sin confirmar. */
     val rotulo: String? get() = rotuloSinConfirmar(sinConfirmar.total)
+
+    /** La fila de la puerta de esta persona (con lo que este teléfono aún no manda ya sumado); null si no eligió o el servidor no la trae. */
+    val miPuerta: FilaDePuertaEnVivo? get() = filas.firstOrNull { it.esMia }
 }
 
-fun cifrasEnVivo(v: PuertaEnVivo, sinConfirmar: ConteoDeCola): CifrasEnVivo {
+fun cifrasEnVivo(v: PuertaEnVivo, sinConfirmar: ConteoDeCola, miPuertaId: String? = null): CifrasEnVivo {
     val entradasLocales = sinConfirmar.entradas.coerceAtLeast(0)
     val salidasLocales = sinConfirmar.salidas.coerceAtLeast(0)
     val entraron = v.entraron.coerceAtLeast(0) + entradasLocales
     val salieron = v.salieron.coerceAtLeast(0) + salidasLocales
     val esperados = v.esperados.coerceAtLeast(0)
-    val filas = v.porPuerta.map { FilaDePuertaEnVivo(it.nombre, it.entraron, it.salieron, it.dentro) }.toMutableList()
+    val filas = v.porPuerta
+        .map { FilaDePuertaEnVivo(it.nombre, it.entraron, it.salieron, it.dentro, id = it.id, rebotes = it.rebotes, esMia = miPuertaId != null && it.id == miPuertaId) }
+        // La puerta de esta persona va primero; el resto conserva el orden del servidor (las que más tienen dentro).
+        .sortedByDescending { it.esMia }
+        .toMutableList()
     if (entradasLocales + salidasLocales > 0) {
         filas += FilaDePuertaEnVivo("Este aparato · sin confirmar", entradasLocales, salidasLocales, entradasLocales - salidasLocales, esteAparato = true)
     }
@@ -432,6 +673,7 @@ fun cifrasEnVivo(v: PuertaEnVivo, sinConfirmar: ConteoDeCola): CifrasEnVivo {
         avance = if (esperados > 0) (entraron.toFloat() / esperados).coerceIn(0f, 1f) else 0f,
         sinConfirmar = ConteoDeCola(entradasLocales, salidasLocales),
         filas = filas,
+        rebotesTotal = v.rebotesTotal.coerceAtLeast(0),
     )
 }
 
@@ -446,4 +688,168 @@ fun conSigno(valor: Int): String = when {
 
 /** Lo que dice una fila de «Por puerta», todo con rótulo: «Entraron 5 · Salieron 1 · Dentro 4». */
 fun renglonDePuerta(f: FilaDePuertaEnVivo): String =
-    "Entraron ${miles(f.entraron)} · Salieron ${miles(f.salieron)} · Dentro ${if (f.esteAparato) conSigno(f.dentro) else miles(f.dentro)}"
+    "Entraron ${miles(f.entraron)} · Salieron ${miles(f.salieron)} · Dentro ${if (f.esteAparato) conSigno(f.dentro) else miles(f.dentro)}" +
+        if (f.rebotes > 0) " · Puerta equivocada ${miles(f.rebotes)}" else ""
+
+// ───────────────────────── Deshacer una entrada por error (P4) ─────────────────────────
+
+/**
+ * El API solo deja deshacer la ÚLTIMA acción del boleto, si fue entrada o reingreso, dentro de 10 minutos y por quien la marcó
+ * (o un administrador): `POST access/events/:id/undo-entry`. Aquí se decide cuándo enseñar el botón; el servidor manda.
+ */
+object ReglasDeshacer {
+    const val PLAZO_MS = 10 * 60_000L
+
+    /** ¿Se ofrece «Deshacer»? Solo una entrada o reingreso, que no se haya deshecho ya y dentro del plazo. */
+    fun sePuede(accion: AccionPuerta, cuandoMs: Long, ahoraMs: Long, yaDeshecha: Boolean = false): Boolean =
+        !yaDeshecha && accion != AccionPuerta.SALIDA && ahoraMs - cuandoMs in 0..PLAZO_MS
+
+    /** Minutos que quedan para deshacer (al alza), o 0 si ya pasó el plazo. */
+    fun minutosQueQuedan(cuandoMs: Long, ahoraMs: Long): Int {
+        val resta = PLAZO_MS - (ahoraMs - cuandoMs)
+        return if (resta <= 0) 0 else ((resta + 59_999L) / 60_000L).toInt()
+    }
+
+    /** Con el movimiento de un boleto buscado: ¿su última acción fue una entrada de hace menos de 10 min? */
+    fun sePuedeDelBuscado(b: PuertaBoletoBuscado, ahoraMs: Long): Boolean {
+        val ultimo = b.ultimoMovimiento ?: return false
+        if (!b.estado.equals("USED", ignoreCase = true) || ultimo.esSalida) return false
+        val ms = milisDeIso(ultimo.cuando) ?: return false
+        return ahoraMs - ms in 0..PLAZO_MS
+    }
+
+    /** La pregunta de la confirmación, con el nombre o el código de quien entró. */
+    fun pregunta(nombreOCodigo: String?): String =
+        if (nombreOCodigo.isNullOrBlank()) "¿Deshacer esta entrada?" else "¿Deshacer la entrada de $nombreOCodigo?"
+
+    const val EXPLICACION = "El boleto vuelve a quedar sin usar y el conteo de «dentro» baja en uno."
+
+    /** El conteo de este teléfono tras deshacer una entrada: baja una entrada, un boleto revisado y el aforo (sin pasar de 0). */
+    fun contadoresTras(c: ContadoresPuerta): ContadoresPuerta = c.copy(
+        escaneos = (c.escaneos - 1).coerceAtLeast(0),
+        entradas = (c.entradas - 1).coerceAtLeast(0),
+        dentro = c.dentro?.let { (it - 1).coerceAtLeast(0) },
+    )
+}
+
+// ───────────────────────── Escribir el código a mano (P3) ─────────────────────────
+
+/**
+ * El código escrito de un boleto (`BLT-` y 16 letras o números hexadecimales): quien lo teclea puede equivocarse con mayúsculas,
+ * espacios, guiones raros o dejar fuera el prefijo. El API lo compara exacto, así que aquí se deja como lo imprime el boleto.
+ */
+object CodigoEscrito {
+    const val LARGO_MINIMO = 4
+    const val LARGO_MAXIMO = LARGO_MAXIMO_CODIGO_ESCRITO
+    private val HEX16 = Regex("[0-9A-F]{16}")
+    private val BLT_SIN_GUION = Regex("BLT([0-9A-F]{16})")
+
+    /** Sin espacios (incluidos los de no separación), guiones largos como «-», mayúsculas y «BLT-» si faltaba el prefijo. */
+    fun normalizar(texto: String): String {
+        val limpio = texto
+            .replace(Regex("[\\s\\u00A0\\u200B-\\u200D\\uFEFF]+"), "")
+            .replace(Regex("[\\u2010-\\u2015\\u2212]"), "-")
+            .uppercase()
+        return when {
+            HEX16.matches(limpio) -> "BLT-$limpio"
+            BLT_SIN_GUION.matches(limpio) -> "BLT-" + limpio.removePrefix("BLT")
+            else -> limpio
+        }
+    }
+
+    /** Qué le falta al código para poder validarse; null = se puede mandar. */
+    fun motivoInvalido(texto: String): String? {
+        val c = normalizar(texto)
+        return when {
+            c.isEmpty() -> "Escribe el código del boleto."
+            c.startsWith("{") -> "Eso es un QR, no un código escrito. Apunta la cámara al QR."
+            c.length < LARGO_MINIMO -> "El código es muy corto. Revísalo en el boleto."
+            c.length > LARGO_MAXIMO -> "El código es muy largo (máximo $LARGO_MAXIMO caracteres)."
+            else -> null
+        }
+    }
+
+    fun esValido(texto: String): Boolean = motivoInvalido(texto) == null
+}
+
+// ───────────────────────── Lector externo / teclado (P2) ─────────────────────────
+
+/**
+ * Los lectores Bluetooth o USB «HID» escriben el código como si fuera un teclado y cierran con Enter (o Tab). Esta clase arma el
+ * código tecla por tecla y lo entrega completo. Una pausa larga entre teclas (alguien escribiendo a mano, o una tecla suelta)
+ * reinicia lo armado: un lector manda decenas de teclas por segundo, una persona no.
+ * Sin Enter final, `vaciarSiQuieto` entrega lo armado cuando el lector dejó de mandar teclas.
+ */
+class LectorDeTeclado(
+    private val pausaMaxMs: Long = 250L,
+    private val largoMinimo: Int = CodigoEscrito.LARGO_MINIMO,
+    private val largoMinimoSinFin: Int = 8,
+    private val largoMaximo: Int = 800,
+) {
+    private val armado = StringBuilder()
+    private var ultimoMs = 0L
+
+    /** Hay algo a medio armar. */
+    val enCurso: Boolean get() = armado.isNotEmpty()
+
+    /**
+     * Una tecla que bajó. `caracter` es el texto de la tecla (null para Shift, flechas…, que se ignoran); `fin` es Enter o Tab.
+     * Devuelve el código completo cuando llega el fin, y null mientras sigue armándose.
+     */
+    fun tecla(caracter: Char?, fin: Boolean, ahoraMs: Long): String? {
+        if (armado.isNotEmpty() && ahoraMs - ultimoMs > pausaMaxMs) armado.clear()
+        if (fin) {
+            val codigo = armado.toString().trim()
+            armado.clear()
+            return codigo.takeIf { it.length >= largoMinimo }
+        }
+        if (caracter == null || caracter.isISOControl()) return null
+        if (armado.length >= largoMaximo) armado.clear()
+        armado.append(caracter)
+        ultimoMs = ahoraMs
+        return null
+    }
+
+    /** Para lectores que no cierran con Enter: si pasó la pausa sin teclas, lo armado (de largo suficiente) es el código. */
+    fun vaciarSiQuieto(ahoraMs: Long, quietoMs: Long = 120L): String? {
+        if (armado.isEmpty() || ahoraMs - ultimoMs < quietoMs) return null
+        val codigo = armado.toString().trim()
+        armado.clear()
+        return codigo.takeIf { it.length >= largoMinimoSinFin }
+    }
+
+    fun reiniciar() {
+        armado.clear()
+    }
+}
+
+/** «Se enviaron 12 escaneos»: el aviso de que lo escaneado sin señal ya llegó al servidor. */
+fun textoDeEnvio(n: Int): String = if (n == 1) "Se envió 1 escaneo" else "Se enviaron ${miles(n)} escaneos"
+
+// ───────────────────────── Zoom de la cámara (P5) ─────────────────────────
+
+/**
+ * El zoom del escáner: un botón que da la vuelta 1× → 2× → 3× → 1× (lo que el teléfono alcance) y el pellizco, que acota al
+ * máximo de la cámara. Un QR chico o lejano (en la fila, en una pantalla) se lee con el zoom y sin acercar el teléfono.
+ */
+object ReglasZoom {
+    private val PASOS = listOf(1f, 2f, 3f)
+
+    /** El siguiente paso del botón; si la cámara no llega a 2×, el botón no se ofrece y esto devuelve 1×. */
+    fun siguiente(actual: Float, maximo: Float): Float {
+        val pasos = PASOS.filter { it <= maximo + 0.01f }
+        if (pasos.size < 2) return 1f
+        return pasos.firstOrNull { it > actual + 0.05f } ?: pasos.first()
+    }
+
+    /** ¿Vale la pena ofrecer el botón? Solo si la cámara llega por lo menos a 2×. */
+    fun seOfrece(maximo: Float): Boolean = maximo >= 1.99f
+
+    fun acotar(zoom: Float, maximo: Float): Float = zoom.coerceIn(1f, maxOf(1f, maximo))
+
+    /** «1×», «2×», «2.5×». */
+    fun rotulo(zoom: Float): String {
+        val entero = Math.round(zoom)
+        return if (Math.abs(zoom - entero) < 0.05f) "$entero×" else String.format(Locale.US, "%.1f×", zoom)
+    }
+}

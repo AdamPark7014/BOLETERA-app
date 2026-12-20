@@ -281,6 +281,7 @@ data class ValidacionLocal(val resultado: ResultadoPuerta, val escaneo: EscaneoL
 class ValidadorLocal(
     private val eventId: String,
     private val lista: Map<String, EntradaManifiesto>,
+    /** La puerta por omisión de los escaneos; `validar` puede pasar otra (la que la persona eligió después de abrir la función). */
     private val zoneId: String? = null,
     /** Cuándo se descargó esta lista (ms): el PASE sin señal dice «lista de las 18:42». */
     private val listaMs: Long? = null,
@@ -294,7 +295,16 @@ class ValidadorLocal(
 
     val tamano: Int get() = lista.size
 
-    fun validar(texto: String, modo: ModoPuerta, ahoraMs: Long): ValidacionLocal {
+    /**
+     * Deshacer una entrada que todavía no llegó al servidor: el boleto vuelve a lo que decía lo último que quedó anotado
+     * (`ultimoRestante`, o la lista si no queda nada). La cola y el registro del disco los arregla `AlmacenSinRed.quitarUltimaEntrada`.
+     */
+    fun restaurar(ticketId: String, ultimoRestante: EscaneoLocal?) {
+        if (ultimoRestante == null) ultimo.remove(ticketId) else ultimo[ticketId] = ultimoRestante
+    }
+
+    /** `puertaId` es la puerta elegida: queda anotada en el escaneo y viaja al servidor al sincronizar (`scans/sync` acepta `zoneId`). */
+    fun validar(texto: String, modo: ModoPuerta, ahoraMs: Long, puertaId: String? = zoneId): ValidacionLocal {
         val qr = leerQr(texto)
             ?: return ValidacionLocal(
                 ResultadoPuerta.Aviso(
@@ -368,11 +378,14 @@ class ValidadorLocal(
                             codigo = qr.ticketId,
                             yaEntro = true,
                             sinRed = true,
+                            // Cuándo y por dónde: solo se sabe si entró en este teléfono; lo que decía la lista no trae la hora.
+                            primerEscaneoIso = previo?.let { isoDeMs(it.ms) },
+                            primeraPuertaId = previo?.zoneId,
                         ),
                         null,
                     )
                 } else {
-                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.ENTRADA, zoneId)
+                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.ENTRADA, puertaId)
                     ultimo[qr.ticketId] = e
                     ValidacionLocal(
                         ResultadoPuerta.Pase(
@@ -381,6 +394,7 @@ class ValidadorLocal(
                             sinRed = true,
                             firmaVerificada = firmaVerificada,
                             listaMs = listaMs,
+                            ticketId = qr.ticketId,
                         ),
                         e,
                     )
@@ -398,7 +412,7 @@ class ValidadorLocal(
                         null,
                     )
                 } else {
-                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.SALIDA, zoneId)
+                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.SALIDA, puertaId)
                     ultimo[qr.ticketId] = e
                     ValidacionLocal(
                         ResultadoPuerta.Pase(
@@ -407,6 +421,7 @@ class ValidadorLocal(
                             sinRed = true,
                             firmaVerificada = firmaVerificada,
                             listaMs = listaMs,
+                            ticketId = qr.ticketId,
                         ),
                         e,
                     )
@@ -580,6 +595,26 @@ class AlmacenSinRed(private val carpeta: File) {
         val resto = cola().drop(n)
         val f = existente("cola.log")
         if (resto.isEmpty()) f.delete() else f.writeText(resto.joinToString("\n", postfix = "\n") { it.enLinea() })
+    }
+
+    /**
+     * Deshacer una entrada hecha sin señal que todavía no se envió: se quita de la cola y del registro la ÚLTIMA entrada de ese
+     * boleto. Devuelve true si estaba en la cola; si ya se envió (o no hay), hay que deshacerla en el servidor.
+     */
+    @Synchronized
+    fun quitarUltimaEntrada(ticketId: String): Boolean {
+        fun sinLaUltima(nombre: String): Boolean {
+            val todas = leerLineas(nombre)
+            val i = todas.indexOfLast { it.ticketId == ticketId && it.modo == ModoPuerta.ENTRADA }
+            if (i < 0) return false
+            val resto = todas.filterIndexed { j, _ -> j != i }
+            val f = existente(nombre)
+            if (resto.isEmpty()) f.delete() else f.writeText(resto.joinToString("\n", postfix = "\n") { it.enLinea() })
+            return true
+        }
+        val enCola = sinLaUltima("cola.log")
+        if (enCola) sinLaUltima("registro.log")
+        return enCola
     }
 
     /** Tras una lista nueva y una cola vacía, lo escaneado antes ya está en la lista. */

@@ -9,17 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.EventBusy
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.PersonSearch
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -50,6 +39,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.data.*
+import mx.boletera.mobile.ui.BtTemas
+import mx.boletera.mobile.ui.BtVeredicto
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
@@ -57,6 +48,7 @@ import mx.boletera.mobile.ui.colorDePerfil
 import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
+import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.taquilla.AlturaBoton
 import mx.boletera.mobile.ui.taquilla.BotonContorno
@@ -75,20 +67,29 @@ import mx.boletera.mobile.ui.taquilla.rememberDisposicion
 import mx.boletera.mobile.ui.taquilla.rememberEnLinea
 
 /** Colores de cada pestaña de la puerta: a color siempre, nunca grises. */
-private val ColorEscanear = Color(0xFF4ADE80)
-private val ColorEnVivo = Color(0xFF7FC4FF)
-private val ColorBuscar = Color(0xFFF2B54A)
-private val AmbarSinSenal = Color(0xFFFFB347)
+private val ColorEscanear = BtTemas.Noche.success
+private val ColorEnVivo = BtTemas.Noche.info
+private val ColorBuscar = BtTemas.Noche.warn
+private val AmbarSinSenal = BtTemas.Noche.warn
 
-private enum class PestanaPuerta(val etiqueta: String, val icono: ImageVector, val color: Color) {
-    ESCANEAR("Escanear", Icons.Outlined.QrCodeScanner, ColorEscanear),
-    EN_VIVO("En vivo", Icons.Outlined.Sensors, ColorEnVivo),
-    BUSCAR("Buscar", Icons.Outlined.PersonSearch, ColorBuscar),
+private enum class PestanaPuerta(val etiqueta: String, val color: Color) {
+    ESCANEAR("Escanear", ColorEscanear),
+    EN_VIVO("En vivo", ColorEnVivo),
+    BUSCAR("Buscar", ColorBuscar),
+}
+
+/** El ícono de cada pestaña (los `Ph.*` se leen dentro de una función @Composable). */
+@Composable
+private fun PestanaPuerta.icono(): ImageVector = when (this) {
+    PestanaPuerta.ESCANEAR -> Ph.Scan
+    PestanaPuerta.EN_VIVO -> Ph.Broadcast
+    PestanaPuerta.BUSCAR -> Ph.UserFocus
 }
 
 /**
- * Interfaz de la puerta: elige la función y escanea con la cámara; el veredicto es una hoja
- * grande verde o roja. La app solo muestra: el API decide si el boleto pasa (y, sin señal, la lista descargada).
+ * Interfaz de la puerta: elige la función, elige tu puerta y escanea con la cámara (o con un lector externo, o escribiendo
+ * el código); el veredicto ocupa toda la pantalla (PuertaVeredicto.kt). La app solo muestra: el API decide si el boleto pasa
+ * (y, sin señal, la lista descargada).
  */
 @Composable
 fun PuertaApp(
@@ -106,6 +107,8 @@ fun PuertaApp(
     val disp = rememberDisposicion()
     var verPerfil by rememberSaveable { mutableStateOf(false) }
     var verHistorial by rememberSaveable { mutableStateOf(false) }
+    var verCodigo by rememberSaveable { mutableStateOf(false) }
+    var verSupervision by rememberSaveable { mutableStateOf(false) }
     var confirmarCambio by rememberSaveable { mutableStateOf(false) }
     var pestanaNombre by rememberSaveable { mutableStateOf(PestanaPuerta.ESCANEAR.name) }
     val pestana = PestanaPuerta.valueOf(pestanaNombre)
@@ -145,6 +148,13 @@ fun PuertaApp(
     // Riel desde 600 dp o con el teléfono acostado (la misma regla del Admin y del Promotor).
     val usarRiel = usaRielEquipo(disp.anchoDp, disp.altoDp) || disp.apaisado
     val mostrarNavegacion = hayFuncion && !verPerfil
+    // El lector externo (teclado Bluetooth/USB) solo escucha con el escáner a la vista y ninguna hoja que necesite el teclado.
+    val lectorActivo = hayFuncion && !verPerfil && pestana == PestanaPuerta.ESCANEAR && !verHistorial && !verCodigo &&
+        !verSupervision && !confirmarCambio && !vm.hojaDePuerta && vm.porDeshacer == null
+    val alLlamar: () -> Unit = {
+        val telefono = vm.telefonoDeSupervision
+        if (telefono != null) marcarNumero(contexto, telefono) else verSupervision = true
+    }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -180,7 +190,7 @@ fun PuertaApp(
                                     ExtraDePerfilEquipo(
                                         "Esta sesión en la puerta",
                                         cifrasDeLaPuerta(vm, enLinea),
-                                        detalleDeSonido = "Un tono al escanear: pasa, rechazo o aviso",
+                                        detalleDeSonido = "Cada veredicto suena y vibra distinto: pasa, pide ID, rechazo y repite",
                                     )
                                 },
                             )
@@ -189,9 +199,16 @@ fun PuertaApp(
                         pestana == PestanaPuerta.ESCANEAR -> EscanerScreen(
                             vm = vm,
                             disp = disp,
+                            lectorActivo = lectorActivo,
                             onHistorial = { verHistorial = true },
+                            onEscribirCodigo = { verCodigo = true },
                         ) {
-                            CabeceraDeCamara(vm, enLinea, iniciales, onPerfil = { verPerfil = true }, onCambiarFuncion = { confirmarCambio = true })
+                            CabeceraDeCamara(
+                                vm, enLinea, iniciales,
+                                onPerfil = { verPerfil = true },
+                                onCambiarFuncion = { confirmarCambio = true },
+                                conChipDePuerta = !disp.apaisado,
+                            )
                         }
                         // Con riel (acostado o tableta) nadie más reparte el inset de abajo: la barra de gestos ya no tapa «Dejar pasar».
                         pestana == PestanaPuerta.EN_VIVO -> Column(Modifier.fillMaxSize().then(if (usarRiel) Modifier.navigationBarsPadding() else Modifier)) {
@@ -207,19 +224,22 @@ fun PuertaApp(
             }
         }
 
-        // El veredicto va encima de todo, también de la barra de abajo; el destello cubre la pantalla un instante.
+        // El veredicto va a PANTALLA COMPLETA, encima de todo (también de la barra de abajo).
         if (!verPerfil) {
-            DestelloDeVeredicto(vm.veredicto)
             VeredictoPuerta(
                 visible = vm.veredicto,
                 onCerrar = vm::descartarVeredicto,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                alturaFraccion = ReglasVeredicto.fraccionDeAlto(disp.apaisado, LocalDensity.current.fontScale),
+                onLlamar = alLlamar,
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
 
     if (verHistorial) HojaDeHistorial(vm) { verHistorial = false }
+    if (vm.hojaDePuerta) HojaElegirPuerta(vm)
+    if (verCodigo) HojaCodigoManual(vm) { verCodigo = false }
+    if (vm.porDeshacer != null) HojaDeshacer(vm)
+    if (verSupervision) HojaSupervision(vm) { verSupervision = false }
     if (confirmarCambio) {
         HojaConfirmarCambio(
             titulo = vm.funcionActual()?.titulo,
@@ -238,6 +258,7 @@ internal fun iniciales(nombre: String?): String =
 /** Cifras de la sesión para el Perfil: función, escaneos y lo que queda por sincronizar. */
 private fun cifrasDeLaPuerta(vm: PuertaViewModel, enLinea: Boolean): List<Pair<String, String>> = buildList {
     vm.funcionActual()?.let { add("Función" to it.titulo) }
+    vm.puertaElegida?.let { add("Tu puerta" to it.nombre) }
     // De ESTE teléfono: «Han entrado» de En vivo es el total del evento entre todas las puertas. «Dentro ahora» es el
     // mismo número que el encabezado y En vivo (un solo origen: `vm.dentro`), y los avisos van aparte de los rechazos.
     vm.dentro?.let { add("Dentro ahora" to miles(it)) }
@@ -258,7 +279,7 @@ private fun chipDe(vm: PuertaViewModel, enLinea: Boolean): ChipSenal? =
 private fun colorDeTono(tono: TonoVeredicto): Color = when (tono) {
     TonoVeredicto.VERDE -> ColorEscanear
     TonoVeredicto.AMBAR -> AmbarSinSenal
-    TonoVeredicto.ROJO -> Color(0xFFFF8A80)
+    TonoVeredicto.ROJO -> BtTemas.Noche.danger
 }
 
 // ───────────────────────── Cabeceras ─────────────────────────
@@ -277,7 +298,7 @@ private fun BotonAvatar(iniciales: String, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClickLabel = "Abrir perfil", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        AvatarBT(iniciales, Color(0xFF4ADE80), tamano = 48.dp, tamanoLetra = 18.sp)
+        AvatarBT(iniciales, ColorEscanear, tamano = 48.dp, tamanoLetra = 18.sp)
     }
 }
 
@@ -298,9 +319,9 @@ private fun BarraSuperior(
     ) {
         if (atras) {
             Box(
-                Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Volver", onClick = onPerfil),
+                Modifier.size(56.dp).clickable(role = Role.Button, onClickLabel = "Volver", onClick = onPerfil),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = piel.tinta) }
+            ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = piel.tinta, modifier = Modifier.size(28.dp)) }
             Spacer(Modifier.width(8.dp))
         } else {
             MarcaBT()
@@ -355,6 +376,11 @@ private fun CabeceraDeFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: 
                 Spacer(Modifier.width(10.dp))
                 BotonAvatar(iniciales, onPerfil)
             }
+            if (vm.hayQueElegirPuerta) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) {
+                    ChipDePuerta(vm, sobreCamara = false)
+                }
+            }
             BandaSinRed(vm, enLinea)
         }
     }
@@ -372,7 +398,7 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
     Row(
         modifier
             .heightIn(min = 56.dp)
-            .background(if (sobreCamara) Color(0x99000000) else piel.fondo, RoundedCornerShape(16.dp))
+            .background(if (sobreCamara) Color.Black.copy(alpha = 0.6f) else piel.fondo, RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClickLabel = "Cambiar de función", onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -387,12 +413,12 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
             )
             // Fecha y sede en renglones propios: unidos con «·» el punto quedaba solo al empezar el segundo renglón (PU-A4-04).
             if (ReglasFuncion.conDetalle(escala) && !acostado) {
-                fechaCorta(funcion?.inicio).takeIf { it.isNotBlank() }?.let { Texto(it, color = Color(0xFFD9DEE5), maxLineas = 1) }
-                funcion?.recinto?.takeIf { it.isNotBlank() }?.let { Texto(it, color = Color(0xFFD9DEE5), maxLineas = 1) }
+                fechaCorta(funcion?.inicio).takeIf { it.isNotBlank() }?.let { Texto(it, color = Color.White.copy(alpha = 0.85f), maxLineas = 1) }
+                funcion?.recinto?.takeIf { it.isNotBlank() }?.let { Texto(it, color = Color.White.copy(alpha = 0.85f), maxLineas = 1) }
             }
         }
         Spacer(Modifier.width(6.dp))
-        Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+        Icon(Ph.CaretDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
     }
 }
 
@@ -400,7 +426,8 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
  * Banda de estado de la lista sin señal:
  *  - sin señal y con lista: «Sin señal · validando en el teléfono» (ámbar);
  *  - sin señal y sin lista: lo dice en rojo (no hay con qué validar);
- *  - con señal y escaneos pendientes: «N por sincronizar» con botón;
+ *  - con señal y escaneos pendientes: «N por sincronizar» con botón (56 dp);
+ *  - recién enviados: «Se enviaron N escaneos» (verde, unos segundos);
  *  - descargando la lista: el avance.
  * Sin nada que decir no ocupa lugar.
  */
@@ -408,24 +435,26 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
 private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
     val lista = vm.lista
     val chip = chipDe(vm, enLinea)
+    val envio = vm.avisoDeEnvio
     val (texto, color, icono) = when {
         // Sin señal: el mismo texto del chip del encabezado («Sin señal · 3 por enviar»), no dos versiones.
         !enLinea && chip != null -> Triple(
             if (lista is EstadoLista.Lista) chip.texto else "${chip.texto}: no se puede validar",
             colorDeTono(chip.tono),
-            Icons.Outlined.CloudOff,
+            Ph.CloudSlash,
         )
         lista is EstadoLista.Descargando -> Triple(
             "Descargando la lista para trabajar sin señal… ${miles(lista.cargados)}",
-            Color(0xFF7FC4FF),
-            Icons.Outlined.CloudSync,
+            BtTemas.Noche.info,
+            Ph.ArrowsClockwise,
         )
-        vm.sincronizando && chip != null -> Triple(chip.texto, Color(0xFF7FC4FF), Icons.Outlined.CloudSync)
-        vm.pendientes > 0 && chip != null -> Triple(chip.texto, colorDeTono(chip.tono), Icons.Outlined.CloudSync)
+        vm.sincronizando && chip != null -> Triple(chip.texto, BtTemas.Noche.info, Ph.ArrowsClockwise)
+        envio != null && vm.pendientes == 0 -> Triple(envio, BtTemas.Noche.success, Ph.CloudCheck)
+        vm.pendientes > 0 && chip != null -> Triple(chip.texto, colorDeTono(chip.tono), Ph.CloudArrowUp)
         vm.conflictos.isNotEmpty() -> Triple(
             "${vm.conflictos.size} ${if (vm.conflictos.size == 1) "boleto escaneado" else "boletos escaneados"} también en otra puerta",
-            Color(0xFFFF8A80),
-            Icons.Outlined.CloudSync,
+            BtTemas.Noche.danger,
+            Ph.WarningFill,
         )
         else -> {
             // Sin nada urgente: si la lista bajó sin claves de firma, un aviso discreto dice por qué.
@@ -440,11 +469,11 @@ private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
         Modifier
             .fillMaxWidth()
             .background(color.copy(alpha = 0.18f))
-            .heightIn(min = 48.dp)
+            .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+        Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(26.dp))
         Spacer(Modifier.width(10.dp))
         Text(
             texto,
@@ -460,8 +489,8 @@ private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
             Spacer(Modifier.width(8.dp))
             Box(
                 Modifier
-                    .heightIn(min = 48.dp)
-                    .background(color, RoundedCornerShape(12.dp))
+                    .heightIn(min = 56.dp)
+                    .background(color, RoundedCornerShape(14.dp))
                     .clickable(
                         role = Role.Button,
                         onClickLabel = if (vm.pendientes > 0) "Sincronizar ahora" else "Entendido",
@@ -471,7 +500,7 @@ private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
             ) {
                 Text(
                     if (vm.pendientes > 0) "Sincronizar" else "Entendido",
-                    color = Color(0xFF1A1205),
+                    color = Color.Black,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = Fuentes.Texto,
@@ -492,11 +521,12 @@ private fun AvisoDeClaves(texto: String, onDescartar: () -> Unit) {
             .padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Info, contentDescription = null, tint = Color(0xFFB6BDC8), modifier = Modifier.size(18.dp))
+        val suave = LocalPiel.current.tintaSuave
+        Icon(Ph.Info, contentDescription = null, tint = suave, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text(
             texto,
-            color = Color(0xFFB6BDC8),
+            color = suave,
             fontSize = 14.sp,
             fontFamily = Fuentes.Texto,
             maxLines = 2,
@@ -504,17 +534,24 @@ private fun AvisoDeClaves(texto: String, onDescartar: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         Box(
-            Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Ocultar este aviso", onClick = onDescartar),
+            Modifier.size(56.dp).clickable(role = Role.Button, onClickLabel = "Ocultar este aviso", onClick = onDescartar),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.Close, contentDescription = "Ocultar este aviso", tint = Color(0xFFB6BDC8), modifier = Modifier.size(20.dp))
+            Icon(Ph.X, contentDescription = "Ocultar este aviso", tint = suave, modifier = Modifier.size(22.dp))
         }
     }
 }
 
 /** Encima de la cámara, UNA fila: función, aforo dentro y avatar. Entrada/Salida bajó junto al pulgar. */
 @Composable
-private fun CabeceraDeCamara(vm: PuertaViewModel, enLinea: Boolean, iniciales: String, onPerfil: () -> Unit, onCambiarFuncion: () -> Unit) {
+private fun CabeceraDeCamara(
+    vm: PuertaViewModel,
+    enLinea: Boolean,
+    iniciales: String,
+    onPerfil: () -> Unit,
+    onCambiarFuncion: () -> Unit,
+    conChipDePuerta: Boolean,
+) {
     ConLetraAcotada {
     Column(Modifier.fillMaxWidth().statusBarsPadding()) {
         Row(
@@ -526,15 +563,21 @@ private fun CabeceraDeCamara(vm: PuertaViewModel, enLinea: Boolean, iniciales: S
             Row(
                 Modifier
                     .heightIn(min = 56.dp)
-                    .background(Color(0x99000000), RoundedCornerShape(16.dp))
+                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Monto(vm.dentro?.let { miles(it) } ?: "—", tamano = 28.sp, color = Color(0xFF4ADE80))
+                Monto(vm.dentro?.let { miles(it) } ?: "—", tamano = 28.sp, color = ColorEscanear)
                 Spacer(Modifier.width(6.dp))
                 Texto("dentro", color = Color.White, tamano = 16.sp, maxLineas = 1)
             }
             BotonAvatar(iniciales, onPerfil)
+        }
+        // Tu puerta, siempre a la vista: con teléfono acostado pasa a la columna de controles (no le quita sitio al marco).
+        if (conChipDePuerta && vm.hayQueElegirPuerta) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) {
+                ChipDePuerta(vm, sobreCamara = true)
+            }
         }
         BandaSinRed(vm, enLinea)
     }
@@ -548,7 +591,7 @@ internal fun InterruptorDeModo(vm: PuertaViewModel, modifier: Modifier = Modifie
     Row(
         modifier
             .heightIn(min = 56.dp)
-            .background(if (sobreCamara) Color(0xB3000000) else piel.superficie, RoundedCornerShape(16.dp))
+            .background(if (sobreCamara) Color.Black.copy(alpha = 0.7f) else piel.superficie, RoundedCornerShape(16.dp))
             .padding(4.dp),
     ) {
         ModoPuerta.entries.forEach { m ->
@@ -588,7 +631,7 @@ private fun BarraPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit
             NavigationBarItem(
                 selected = activa,
                 onClick = { onElegir(p) },
-                icon = { Icon(p.icono, contentDescription = p.etiqueta, tint = p.color, modifier = Modifier.size(30.dp)) },
+                icon = { Icon(p.icono(), contentDescription = p.etiqueta, tint = p.color, modifier = Modifier.size(30.dp)) },
                 label = {
                     Text(
                         p.etiqueta,
@@ -627,7 +670,7 @@ private fun RielPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit)
             NavigationRailItem(
                 selected = activa,
                 onClick = { onElegir(p) },
-                icon = { Icon(p.icono, contentDescription = p.etiqueta, tint = p.color, modifier = Modifier.size(28.dp)) },
+                icon = { Icon(p.icono(), contentDescription = p.etiqueta, tint = p.color, modifier = Modifier.size(28.dp)) },
                 label = {
                     Text(
                         p.etiqueta,
@@ -665,7 +708,7 @@ private fun HojaConfirmarCambio(titulo: String?, onCambiar: () -> Unit, onSeguir
             color = piel.tintaSuave,
         )
         Spacer(Modifier.height(16.dp))
-        BotonGrande("Seguir en esta función", onClick = onSeguir, fondo = Color(0xFF4ADE80), tinta = Color(0xFF04210F))
+        BotonGrande("Seguir en esta función", onClick = onSeguir, fondo = BtVeredicto.Pase.fondo, tinta = BtVeredicto.Pase.letra)
         Spacer(Modifier.height(10.dp))
         BotonContorno("Sí, cambiar de función", onCambiar)
     }
@@ -685,7 +728,7 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
                 if (f.datos.isEmpty()) {
                     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
                         EstadoVacio(
-                            Icons.Outlined.EventBusy,
+                            Ph.CalendarX,
                             "No hay funciones para escanear",
                             "Cuando tu organización tenga una función a la venta, aparece aquí.",
                             piel.acento,
@@ -721,7 +764,7 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
                                         if (momento.etiqueta != null) {
                                             Pastilla(
                                                 momento.etiqueta,
-                                                if (momento == MomentoFuncion.EN_CURSO) piel.acento else Color(0xFFF2B54A),
+                                                if (momento == MomentoFuncion.EN_CURSO) piel.acento else piel.aviso,
                                                 conPunto = momento == MomentoFuncion.EN_CURSO,
                                             )
                                             Spacer(Modifier.height(6.dp))
@@ -735,7 +778,7 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
                                     }
                                     Spacer(Modifier.width(8.dp))
                                     Icon(
-                                        Icons.Outlined.ExpandMore,
+                                        Ph.CaretDown,
                                         contentDescription = "Elegir esta función",
                                         tint = piel.tintaSuave,
                                         modifier = Modifier.size(28.dp).then(Modifier),

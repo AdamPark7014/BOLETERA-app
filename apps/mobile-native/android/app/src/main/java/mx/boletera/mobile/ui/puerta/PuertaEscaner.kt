@@ -6,14 +6,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.LinearEasing
@@ -26,44 +30,78 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FlashOff
-import androidx.compose.material.icons.outlined.FlashOn
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.VolumeOff
-import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -78,22 +116,24 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import mx.boletera.mobile.data.*
-import mx.boletera.mobile.ui.Fuentes
+import kotlinx.coroutines.delay
+import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.data.ModoPuerta
+import mx.boletera.mobile.data.ReglasZoom
+import mx.boletera.mobile.data.TonoVeredicto
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
-import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.taquilla.AjustesDeEquipo
-import mx.boletera.mobile.ui.taquilla.AlturaBoton
 import mx.boletera.mobile.ui.taquilla.BotonContorno
 import mx.boletera.mobile.ui.taquilla.BotonGrande
-import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.taquilla.Disposicion
-import mx.boletera.mobile.ui.taquilla.Monto
 import mx.boletera.mobile.ui.taquilla.Pastilla
 import mx.boletera.mobile.ui.taquilla.Texto
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** ¿Ya hay permiso de cámara? Se vuelve a revisar al regresar de Ajustes. */
 @Composable
@@ -114,17 +154,23 @@ private fun rememberPermisoCamara(): State<Boolean> {
 private fun tienePermisoCamara(ctx: Context): Boolean =
     ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
+/** Un toque para enfocar: dónde (px dentro de la vista) y un número que cambia con cada toque para repetir el enfoque. */
+private data class PuntoDeEnfoque(val x: Float, val y: Float, val n: Int)
+
 /**
- * Pestaña Escanear: cámara a pantalla completa. El marco de lectura va CENTRADO en el espacio libre entre la franja de
- * arriba y los controles de abajo (no en la pantalla entera), con una línea que sube y baja para mostrar que está
- * leyendo, y el resto de la cámara oscurecido. Los controles (Entrada/Salida, linterna, historial, sonido) quedan junto
- * al pulgar. En teléfono acostado pasan a una columna a la derecha.
+ * Pestaña Escanear: cámara a pantalla completa y CONTINUA (el siguiente boleto se lee sin tocar nada). El marco de lectura va
+ * CENTRADO en el espacio libre entre la franja de arriba y los controles de abajo, con una línea que sube y baja, y el resto de
+ * la cámara oscurecido. Pellizcar acerca (zoom), tocar enfoca, y los controles (Entrada/Salida, linterna, zoom, escribir el
+ * código, historial, sonido) quedan junto al pulgar; con el teléfono acostado pasan a una columna a la derecha. Un lector
+ * externo (teclado Bluetooth o USB) también lee: sus teclas llegan como un código y cierran con Enter.
  */
 @Composable
 internal fun EscanerScreen(
     vm: PuertaViewModel,
     disp: Disposicion,
+    lectorActivo: Boolean,
     onHistorial: () -> Unit,
+    onEscribirCodigo: () -> Unit,
     cabecera: @Composable () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -132,6 +178,11 @@ internal fun EscanerScreen(
     var pidioPermiso by rememberSaveable { mutableStateOf(false) }
     var linterna by rememberSaveable { mutableStateOf(false) }
     var tieneLinterna by remember { mutableStateOf(false) }
+    var zoom by rememberSaveable { mutableFloatStateOf(1f) }
+    var zoomMaximo by remember { mutableFloatStateOf(1f) }
+    var enfoque by remember { mutableStateOf<PuntoDeEnfoque?>(null) }
+    var anilloDeEnfoque by remember { mutableStateOf<Offset?>(null) }
+    var cuentaDeToques by remember { mutableIntStateOf(0) }
     val lanzador = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     // La primera vez se pide el permiso solo; si lo niega, la pantalla explica y manda a Ajustes.
@@ -146,18 +197,14 @@ internal fun EscanerScreen(
         SinPermisoDeCamara(
             onPermitir = { lanzador.launch(Manifest.permission.CAMERA) },
             onAjustes = { abrirAjustesDeLaApp(ctx) },
+            onEscribirCodigo = onEscribirCodigo,
             cabecera = cabecera,
         )
         return
     }
 
-    // El marco usa el mismo tono que la hoja: un pase sin señal que no se pudo comprobar se ve ámbar, no verde.
-    val color = when (vm.veredicto?.resultado?.let(::tonoDeResultado)) {
-        TonoVeredicto.VERDE -> Color(0xFF4ADE80)
-        TonoVeredicto.ROJO -> Color(0xFFFF6B6B)
-        TonoVeredicto.AMBAR -> Color(0xFFFFB347)
-        null -> Color.White
-    }
+    // El marco usa el mismo tono que el veredicto: un pase sin señal que no se pudo comprobar se ve ámbar, no verde.
+    val color = vm.veredicto?.resultado?.let { colorDelTono(tonoDeResultado(it)) } ?: Color.White
     // Con riel (tableta, teléfono acostado) no hay barra de abajo que reparta los insets: la pila de controles y el aviso
     // los respetan ellos mismos, o la barra de tareas de una tableta los tapa (PU-B1) y la de gestos choca con el aviso.
     val conRiel = usaRielEquipo(disp.anchoDp, disp.altoDp) || disp.apaisado
@@ -167,26 +214,72 @@ internal fun EscanerScreen(
     // Alto real del aviso de abajo («Apunta al QR…», con letra 2.0 son dos renglones): el marco deja sitio a ESE alto y no a 56 dp
     // fijos, así el aviso nunca se monta sobre la esquina del marco (A6-PUERTA-07).
     var altoDelAviso by remember { mutableStateOf(0) }
-    var origen by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var origen by remember { mutableStateOf(Offset.Zero) }
+
+    // Lector externo (HID): la caja recibe el teclado mientras ninguna hoja ni campo lo necesite.
+    val foco = remember { FocusRequester() }
+    var cajaEnfocada by remember { mutableStateOf(false) }
+    LaunchedEffect(lectorActivo) {
+        if (lectorActivo) runCatching { foco.requestFocus() }
+    }
+    LaunchedEffect(enfoque) {
+        if (enfoque != null) {
+            delay(900)
+            anilloDeEnfoque = null
+        }
+    }
 
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .onGloballyPositioned { origen = it.positionInWindow() },
+            .onGloballyPositioned { origen = it.positionInWindow() }
+            .onPreviewKeyEvent { evento ->
+                // Solo si la caja misma tiene el teclado (no el campo de demostración ni una hoja) y con el lector activo.
+                if (!lectorActivo || !cajaEnfocada) return@onPreviewKeyEvent false
+                val nativo = evento.nativeKeyEvent
+                val esFin = evento.key == Key.Enter || evento.key == Key.NumPadEnter || evento.key == Key.Tab
+                val caracter = nativo.unicodeChar.takeIf { it > 0 && !nativo.isCtrlPressed && !nativo.isAltPressed }?.toChar()
+                if (caracter == null && !esFin) return@onPreviewKeyEvent false
+                if (evento.type == KeyEventType.KeyDown) vm.teclaDeLector(caracter, esFin)
+                true
+            }
+            .focusRequester(foco)
+            .onFocusChanged { cajaEnfocada = it.isFocused }
+            .focusable(),
     ) {
         CamaraQr(
             linterna = linterna,
+            zoom = zoom,
+            enfoqueEn = enfoque,
             onLectura = vm::leido,
             onLinternaDisponible = { tieneLinterna = it },
+            onZoomMaximo = { zoomMaximo = it },
             modifier = Modifier.fillMaxSize(),
             comoTextura = conRiel,
         )
+        // Pellizcar acerca; tocar enfoca ahí. Va ENTRE la cámara y los controles: lo que está encima sigue tocándose normal.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(zoomMaximo) {
+                    detectTransformGestures { _, _, cambio, _ -> zoom = ReglasZoom.acotar(zoom * cambio, zoomMaximo) }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures { punto ->
+                        cuentaDeToques += 1
+                        enfoque = PuntoDeEnfoque(punto.x, punto.y, cuentaDeToques)
+                        anilloDeEnfoque = punto
+                    }
+                },
+        )
         MarcoDeLectura(color = color, libre = libre.translate(-origen.x, -origen.y), reservaAbajoPx = altoDelAviso, modifier = Modifier.fillMaxSize())
+        anilloDeEnfoque?.let { AnilloDeEnfoque(it) }
 
         val centro: @Composable BoxScope.() -> Unit = {
-            if (vm.validando) {
-                Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) { Pastilla("Validando…", Color.White, conPunto = true) }
+            Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (vm.validando) Pastilla("Validando…", Color.White, conPunto = true)
+                if (zoom > 1.05f) Pastilla("Zoom ${ReglasZoom.rotulo(zoom)}", Color.White)
             }
             Texto(
                 if (vm.modo == ModoPuerta.ENTRADA) "Apunta al QR del boleto" else "Apunta al QR para registrar la salida",
@@ -199,7 +292,7 @@ internal fun EscanerScreen(
                     // Aire bajo el aviso: acostado quedaba a ~12 px de la barra de gestos (PU-A4-15).
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)
                     // Con fondo oscuro: sobre una cámara clara el texto blanco no se perdía.
-                    .background(Color(0x99000000), RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                     .then(
                         if (BuildConfig.DEBUG) {
                             Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { demo = !demo }) }
@@ -211,10 +304,11 @@ internal fun EscanerScreen(
             )
         }
 
+        val alZoom = { zoom = ReglasZoom.siguiente(zoom, zoomMaximo) }
         if (disp.apaisado) {
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))) { cabecera() }
+                    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.8f), Color.Transparent)))) { cabecera() }
                     Box(
                         Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().onGloballyPositioned { libre = it.boundsInWindow() },
                         content = centro,
@@ -224,19 +318,19 @@ internal fun EscanerScreen(
                     Modifier
                         .width(264.dp)
                         .fillMaxHeight()
-                        .background(Color(0x99000000))
+                        .background(Color.Black.copy(alpha = 0.6f))
                         .statusBarsPadding()
                         .navigationBarsPadding()
                         .padding(12.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
                 ) {
-                    ControlesDeEscaner(vm, disp, linterna, tieneLinterna, { linterna = !linterna }, onHistorial, lateral = true, demo = demo)
+                    ControlesDeEscaner(vm, disp, linterna, tieneLinterna, { linterna = !linterna }, zoom, zoomMaximo, alZoom, onHistorial, onEscribirCodigo, demo = demo)
                 }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))) { cabecera() }
+                Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.8f), Color.Transparent)))) { cabecera() }
                 Box(
                     Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { libre = it.boundsInWindow() },
                     content = centro,
@@ -244,7 +338,7 @@ internal fun EscanerScreen(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f))))
                         .then(if (conRiel) Modifier.navigationBarsPadding() else Modifier)
                         .padding(horizontal = 16.dp)
                         .padding(top = 8.dp, bottom = 10.dp),
@@ -255,7 +349,7 @@ internal fun EscanerScreen(
                         Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        ControlesDeEscaner(vm, disp, linterna, tieneLinterna, { linterna = !linterna }, onHistorial, lateral = false, demo = demo)
+                        ControlesDeEscaner(vm, disp, linterna, tieneLinterna, { linterna = !linterna }, zoom, zoomMaximo, alZoom, onHistorial, onEscribirCodigo, demo = demo)
                     }
                 }
             }
@@ -263,10 +357,20 @@ internal fun EscanerScreen(
     }
 }
 
+/** Un círculo que se ve un instante donde se tocó para enfocar. */
+@Composable
+private fun AnilloDeEnfoque(punto: Offset) {
+    Canvas(Modifier.fillMaxSize()) {
+        drawCircle(Color.White, radius = 34.dp.toPx(), center = punto, style = Stroke(width = 3.dp.toPx()))
+    }
+}
+
 /**
- * Entrada/Salida, linterna, historial y sonido: lo que se toca con el pulgar, abajo (o a la derecha si el teléfono
- * está acostado). En la versión de pruebas añade un campo para teclear códigos de demostración (nunca en release).
+ * Entrada/Salida grande abajo, y debajo los botones redondos de 56 dp: linterna, zoom, escribir el código, historial y sonido.
+ * Si no caben en una fila bajan a otra: nada se corta con letra grande ni en teléfonos angostos. En la versión de pruebas
+ * añade un campo para teclear códigos de demostración (nunca en release).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ControlesDeEscaner(
     vm: PuertaViewModel,
@@ -274,72 +378,91 @@ private fun ControlesDeEscaner(
     linterna: Boolean,
     tieneLinterna: Boolean,
     onLinterna: () -> Unit,
+    zoom: Float,
+    zoomMaximo: Float,
+    onZoom: () -> Unit,
     onHistorial: () -> Unit,
-    lateral: Boolean,
+    onEscribirCodigo: () -> Unit,
     demo: Boolean,
 ) {
     val ctx = LocalContext.current
     val sonido = AjustesDeEquipo.sonido
     LaunchedEffect(Unit) { AjustesDeEquipo.cargar(ctx) }
 
-    val botones: @Composable RowScope.() -> Unit = {
-        if (tieneLinterna) {
-            BotonCircular(
-                icono = if (linterna) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
-                descripcion = if (linterna) "Apagar linterna" else "Encender linterna",
-                activo = linterna,
-                onClick = onLinterna,
-            )
-        }
-        BotonCircular(Icons.Outlined.History, "Ver los últimos escaneos", activo = false, onClick = onHistorial)
-        BotonCircular(
-            icono = if (sonido) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
-            descripcion = if (sonido) "Silenciar los sonidos" else "Activar los sonidos",
-            activo = false,
-            onClick = { AjustesDeEquipo.cambiarSonido(ctx, !sonido) },
-        )
-    }
-
     ConLetraAcotada {
-        if (lateral || disp.letraGrande) {
-            InterruptorDeModo(vm, Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), content = botones)
-        } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InterruptorDeModo(vm, Modifier.weight(1f))
-                botones()
+        // Acostado, la puerta elegida vive aquí (la cabecera de arriba no le quita sitio al marco).
+        if (disp.apaisado && vm.hayQueElegirPuerta) ChipDePuerta(vm, sobreCamara = true, modifier = Modifier.fillMaxWidth())
+        InterruptorDeModo(vm, Modifier.fillMaxWidth())
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (tieneLinterna) {
+                BotonCircular(
+                    icono = Ph.Flashlight,
+                    descripcion = if (linterna) "Apagar linterna" else "Encender linterna",
+                    activo = linterna,
+                    onClick = onLinterna,
+                )
             }
+            if (ReglasZoom.seOfrece(zoomMaximo)) {
+                BotonCircular(
+                    icono = null,
+                    rotulo = ReglasZoom.rotulo(zoom),
+                    descripcion = "Acercar la cámara. Ahora ${ReglasZoom.rotulo(zoom)}",
+                    activo = zoom > 1.05f,
+                    onClick = onZoom,
+                )
+            }
+            BotonCircular(Ph.Key, "Escribir el código del boleto", activo = false, onClick = onEscribirCodigo)
+            BotonCircular(Ph.ClockCounterClockwise, "Ver los últimos escaneos", activo = false, onClick = onHistorial)
+            BotonCircular(
+                icono = if (sonido) Ph.SpeakerHigh else Ph.SpeakerSlash,
+                descripcion = if (sonido) "Silenciar los sonidos" else "Activar los sonidos",
+                activo = false,
+                onClick = { AjustesDeEquipo.cambiarSonido(ctx, !sonido) },
+            )
         }
         if (BuildConfig.DEBUG && demo) CampoDeDemostracion(vm)
     }
 }
 
+/** Botón redondo de 56 dp (el mínimo táctil de la puerta). Con `rotulo` lleva texto («2×») en lugar de ícono. */
 @Composable
-private fun BotonCircular(icono: androidx.compose.ui.graphics.vector.ImageVector, descripcion: String, activo: Boolean, onClick: () -> Unit) {
+private fun BotonCircular(icono: ImageVector?, descripcion: String, activo: Boolean, onClick: () -> Unit, rotulo: String? = null) {
+    val piel = LocalPiel.current
+    val tinta = if (activo) Color.Black else Color.White
     Box(
         Modifier
-            .size(AlturaBoton)
-            .background(if (activo) Color(0xFFFFD58A) else Color(0x99000000), CircleShape)
+            .size(56.dp)
+            .background(if (activo) piel.aviso else Color.Black.copy(alpha = 0.6f), CircleShape)
             .border(2.dp, Color.White.copy(alpha = 0.8f), CircleShape)
             .clickable(role = Role.Button, onClickLabel = descripcion, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icono, contentDescription = descripcion, tint = if (activo) Color(0xFF1A1205) else Color.White, modifier = Modifier.size(30.dp))
+        if (icono != null) {
+            Icon(icono, contentDescription = descripcion, tint = tinta, modifier = Modifier.size(28.dp))
+        } else if (rotulo != null) {
+            Text(rotulo, color = tinta, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }
 
 /**
- * SOLO EN DEBUG (una pulsación larga sobre «Apunta al QR…» lo muestra): teclear «demo:pase», «demo:rechazo», «demo:aviso» o «demo:sinred» enseña ese veredicto sin cámara;
- * cualquier otro texto entra por el mismo camino que un QR leído (el código escrito del boleto). En release este
- * composable no se compila al flujo: `BuildConfig.DEBUG` es falso y no se llama.
+ * SOLO EN DEBUG (una pulsación larga sobre «Apunta al QR…» lo muestra): teclear «demo:pase», «demo:franja», «demo:rechazo»,
+ * «demo:yaentro», «demo:equivocada», «demo:aviso» o «demo:sinred» enseña ese veredicto sin cámara; cualquier otro texto entra por
+ * el mismo camino que un QR leído (el código escrito del boleto). En release este composable no se compila al flujo:
+ * `BuildConfig.DEBUG` es falso y no se llama.
  */
 @Composable
 private fun CampoDeDemostracion(vm: PuertaViewModel) {
+    val piel = LocalPiel.current
     var texto by rememberSaveable { mutableStateOf("") }
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Color(0xCC000000), RoundedCornerShape(14.dp))
+            .background(Color.Black.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -347,38 +470,38 @@ private fun CampoDeDemostracion(vm: PuertaViewModel) {
             value = texto,
             onValueChange = { texto = it.take(60) },
             singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically),
+            textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+            cursorBrush = SolidColor(Color.White),
+            modifier = Modifier.weight(1f).heightIn(min = 56.dp).wrapContentHeight(Alignment.CenterVertically),
             decorationBox = { campo ->
-                if (texto.isEmpty()) Text("DEBUG · demo:pase / demo:rechazo / código", color = Color(0xFFD0D0D0), fontSize = 16.sp, maxLines = 1)
+                if (texto.isEmpty()) Text("DEBUG · demo:pase / demo:rechazo / código", color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp, maxLines = 1)
                 campo()
             },
         )
         Box(
             Modifier
-                .heightIn(min = 48.dp)
-                .background(Color(0xFF4ADE80), RoundedCornerShape(10.dp))
+                .heightIn(min = 56.dp)
+                .background(piel.exito, RoundedCornerShape(10.dp))
                 .clickable(role = Role.Button, onClickLabel = "Probar el código de demostración") {
                     if (!vm.leidoDeDemostracion(texto)) vm.leido(texto)
                 }
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
-        ) { Text("Probar", color = Color(0xFF052E16), fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+        ) { Text("Probar", color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
 @Composable
-private fun SinPermisoDeCamara(onPermitir: () -> Unit, onAjustes: () -> Unit, cabecera: @Composable () -> Unit) {
+private fun SinPermisoDeCamara(onPermitir: () -> Unit, onAjustes: () -> Unit, onEscribirCodigo: () -> Unit, cabecera: @Composable () -> Unit) {
     val piel = LocalPiel.current
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
         cabecera()
         Column(
-            Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = piel.acento, modifier = Modifier.size(72.dp))
+            Icon(Ph.VideoCameraSlash, contentDescription = null, tint = piel.acento, modifier = Modifier.size(72.dp))
             Spacer(Modifier.height(16.dp))
             Texto("Necesitamos la cámara", tamano = 24.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
@@ -392,6 +515,9 @@ private fun SinPermisoDeCamara(onPermitir: () -> Unit, onAjustes: () -> Unit, ca
             BotonGrande("Permitir la cámara", onPermitir)
             Spacer(Modifier.height(12.dp))
             BotonContorno("Abrir ajustes", onAjustes)
+            Spacer(Modifier.height(12.dp))
+            // Sin cámara la puerta no se detiene: el código del boleto se escribe (o llega de un lector externo).
+            BotonContorno("Escribir el código del boleto", onEscribirCodigo, icono = Ph.Key)
             Spacer(Modifier.height(8.dp))
             Texto(
                 "Si el permiso ya no se puede pedir, actívalo en Ajustes › Permisos › Cámara.",
@@ -442,7 +568,7 @@ private fun MarcoDeLectura(color: Color, libre: Rect, reservaAbajoPx: Int = 0, m
             addRoundRect(androidx.compose.ui.geometry.RoundRect(izquierda, arriba, izquierda + lado, arriba + lado, CornerRadius(radio)))
         }
         clipPath(hueco, clipOp = ClipOp.Difference) {
-            drawRect(Color(0x99000000))
+            drawRect(Color.Black.copy(alpha = 0.6f))
         }
 
         // Línea de lectura: un degradado horizontal que sube y baja dentro del marco.
@@ -466,7 +592,7 @@ private fun MarcoDeLectura(color: Color, libre: Rect, reservaAbajoPx: Int = 0, m
             val p = Path().apply {
                 moveTo(x, yy + dy * largo)
                 lineTo(x, yy + dy * radio)
-                quadraticBezierTo(x, yy, x + dx * radio, yy)
+                quadraticTo(x, yy, x + dx * radio, yy)
                 lineTo(x + dx * largo, yy)
             }
             drawPath(p, color, style = trazo)
@@ -478,12 +604,18 @@ private fun MarcoDeLectura(color: Color, libre: Rect, reservaAbajoPx: Int = 0, m
     }
 }
 
-/** Vista de la cámara trasera con lectura de QR (ML Kit, modelo dentro del APK). */
+/**
+ * Vista de la cámara trasera con lectura continua de QR (ML Kit, modelo dentro del APK). El análisis va a ~1280×720: con los
+ * 640×480 de omisión un QR chico o lejano no se leía. El enfoque es continuo; un toque enfoca y mide la luz ahí, y `zoom` acerca.
+ */
 @Composable
 private fun CamaraQr(
     linterna: Boolean,
+    zoom: Float,
+    enfoqueEn: PuntoDeEnfoque?,
     onLectura: (String) -> Unit,
     onLinternaDisponible: (Boolean) -> Unit,
+    onZoomMaximo: (Float) -> Unit,
     modifier: Modifier = Modifier,
     /**
      * Con riel lateral (tableta, teléfono acostado) la vista de la cámara va como textura y recortada a su caja: con
@@ -495,6 +627,7 @@ private fun CamaraQr(
     val dueno = LocalLifecycleOwner.current
     val alLeer by rememberUpdatedState(onLectura)
     val alSaberLinterna by rememberUpdatedState(onLinternaDisponible)
+    val alSaberZoom by rememberUpdatedState(onZoomMaximo)
     val vista = remember(comoTextura) {
         PreviewView(ctx).apply {
             if (comoTextura) implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -518,7 +651,11 @@ private fun CamaraQr(
             {
                 val proveedor = runCatching { futuro.get() }.getOrNull() ?: return@addListener
                 val previa = Preview.Builder().build().also { it.surfaceProvider = vista.surfaceProvider }
+                val resolucion = ResolutionSelector.Builder()
+                    .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                    .build()
                 val analisis = ImageAnalysis.Builder()
+                    .setResolutionSelector(resolucion)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                     .also { it.setAnalyzer(ejecutor, AnalizadorQr(lector) { texto -> alLeer(texto) }) }
@@ -527,6 +664,8 @@ private fun CamaraQr(
                     val c = proveedor.bindToLifecycle(dueno, CameraSelector.DEFAULT_BACK_CAMERA, previa, analisis)
                     camara = c
                     alSaberLinterna(c.cameraInfo.hasFlashUnit())
+                    // No se ofrece más zoom del que una lectura aguanta: arriba de 8× la imagen ya no mejora.
+                    alSaberZoom((c.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f).coerceAtMost(8f))
                 }
             },
             ContextCompat.getMainExecutor(ctx),
@@ -544,6 +683,21 @@ private fun CamaraQr(
     }
     LaunchedEffect(camara, linterna) {
         camara?.cameraControl?.enableTorch(linterna)
+    }
+    LaunchedEffect(camara, zoom) {
+        val maximo = camara?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+        camara?.cameraControl?.setZoomRatio(ReglasZoom.acotar(zoom, maximo))
+    }
+    LaunchedEffect(camara, enfoqueEn) {
+        val punto = enfoqueEn ?: return@LaunchedEffect
+        val control = camara?.cameraControl ?: return@LaunchedEffect
+        runCatching {
+            val medida = vista.meteringPointFactory.createPoint(punto.x, punto.y)
+            val accion = FocusMeteringAction.Builder(medida, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE)
+                .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                .build()
+            control.startFocusAndMetering(accion)
+        }
     }
 
     AndroidView(factory = { vista }, modifier = modifier.clipToBounds())

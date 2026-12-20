@@ -72,7 +72,7 @@ class PuertaApiTest {
     @Test
     fun puertaIncorrectaYNoEstaDentro() {
         val p = interpretarErrorEscaneo(error(400, """{"code":"WRONG_GATE","correctGateLabel":"Norte"}"""), ahora) as ResultadoPuerta.Rechazo
-        assertEquals("PUERTA INCORRECTA", p.titulo)
+        assertEquals("PUERTA EQUIVOCADA", p.titulo)
         assertTrue(p.detalle.contains("Norte"))
         val n = interpretarErrorEscaneo(error(400, """{"code":"NOT_INSIDE","message":"x"}"""), ahora) as ResultadoPuerta.Rechazo
         assertEquals("NO ESTÁ DENTRO", n.titulo)

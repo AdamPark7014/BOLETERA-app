@@ -33,6 +33,8 @@ data class PuertaBoleto(
     val tipoComprador: String?,
     /** Lo que la puerta debe revisar antes de dejar pasar («Credencial INAPAM vigente»). */
     val nota: String?,
+    /** Id del boleto, si el servidor lo manda con el escaneo: con él se puede deshacer la entrada sin buscarlo. */
+    val id: String? = null,
 ) {
     /** «Sección A · Fila 3 · Asiento 12», o «Entrada general». */
     val lugar: String
@@ -57,6 +59,8 @@ sealed class ResultadoPuerta {
         val firmaVerificada: Boolean = false,
         /** Sin señal: cuándo se descargó la lista con la que se validó (ms). Se enseña como «lista de las 18:42». */
         val listaMs: Long? = null,
+        /** Id del boleto (el QR sin señal lo trae; con señal, solo si el servidor lo manda): sirve para deshacer la entrada. */
+        val ticketId: String? = null,
     ) : ResultadoPuerta()
 
     /** El boleto NO pasa y se explica por qué, en palabras. */
@@ -67,6 +71,12 @@ sealed class ResultadoPuerta {
         val codigo: String? = null,
         val yaEntro: Boolean = false,
         val sinRed: Boolean = false,
+        /** YA ENTRÓ: cuándo fue el primer escaneo (ISO) y por qué puerta (id y, ya resuelto, nombre). */
+        val primerEscaneoIso: String? = null,
+        val primeraPuertaId: String? = null,
+        val primeraPuerta: String? = null,
+        /** PUERTA EQUIVOCADA: la puerta por la que sí entra este boleto. */
+        val puertaCorrecta: String? = null,
     ) : ResultadoPuerta()
 
     /** La falla no es del boleto (sin señal, sin permiso): se puede volver a intentar. */
@@ -83,6 +93,7 @@ private fun JSONObject.boletoDe(): PuertaBoleto = PuertaBoleto(
     tipo = optStringOrNull("ticketType"),
     tipoComprador = optStringOrNull("buyerType"),
     nota = optStringOrNull("doorNote"),
+    id = optStringOrNull("id") ?: optStringOrNull("ticketId"),
 )
 
 /** `POST access/scan` y `manual-admit` con éxito: `{ success, action, ticket }`. */
@@ -95,7 +106,8 @@ internal fun interpretarEscaneo(raw: String): ResultadoPuerta {
         else -> AccionPuerta.ENTRADA
     }
     val t = o.optJSONObject("ticket") ?: JSONObject()
-    return ResultadoPuerta.Pase(accion, t.boletoDe())
+    val boleto = t.boletoDe()
+    return ResultadoPuerta.Pase(accion, boleto, ticketId = boleto.id)
 }
 
 /**
@@ -130,6 +142,8 @@ fun interpretarErrorEscaneo(e: Throwable, ahoraMs: Long = System.currentTimeMill
                 consejo = "Posible reventa o copia. Habla con la persona o llama a supervisión.",
                 codigo = codigoBoleto,
                 yaEntro = true,
+                primerEscaneoIso = cuerpo?.optStringOrNull("firstScanAt"),
+                primeraPuertaId = cuerpo?.optStringOrNull("firstScanZoneId"),
             )
         }
         codigo == "WRONG_EVENT" -> {
@@ -142,12 +156,15 @@ fun interpretarErrorEscaneo(e: Throwable, ahoraMs: Long = System.currentTimeMill
             )
         }
         codigo == "WRONG_GATE" -> {
+            // El API responde esto cuando el escaneo manda `zoneId` (la puerta que eligió el portero): el boleto es bueno, pero esa
+            // puerta no es la suya. No se marcó nada: se manda a la correcta.
             val puerta = cuerpo?.optStringOrNull("correctGateLabel")
             ResultadoPuerta.Rechazo(
-                titulo = "PUERTA INCORRECTA",
+                titulo = "PUERTA EQUIVOCADA",
                 detalle = if (puerta != null) "Este boleto entra por la puerta $puerta." else "Este boleto entra por otra puerta.",
-                consejo = "No se marcó como usado.",
+                consejo = if (puerta != null) "Mándalo a la puerta $puerta. No se marcó como usado." else "No se marcó como usado. Mándalo a otra puerta.",
                 codigo = codigoBoleto,
+                puertaCorrecta = puerta,
             )
         }
         codigo == "NOT_INSIDE" -> ResultadoPuerta.Rechazo(
@@ -206,23 +223,34 @@ internal fun codigoEscritoInvalido(): ResultadoPuerta = ResultadoPuerta.Rechazo(
 fun esPayloadQr(texto: String): Boolean = texto.trim().startsWith("{")
 
 /** Cuerpo de `POST access/scan`. */
-internal fun cuerpoDeEscaneo(texto: String, eventId: String, modo: ModoPuerta): JSONObject {
+internal fun cuerpoDeEscaneo(texto: String, eventId: String, modo: ModoPuerta, zoneId: String? = null): JSONObject {
     val limpio = texto.trim()
     val o = JSONObject()
     if (esPayloadQr(limpio)) o.put("qrPayload", limpio) else o.put("ticketCode", limpio)
-    return o.put("eventId", eventId).put("mode", modo.api).put("channel", "MOBILE")
+    o.put("eventId", eventId).put("mode", modo.api).put("channel", "MOBILE")
+    // La puerta que eligió quien escanea: el API rechaza (WRONG_GATE) el boleto que no entra por ahí y cuenta por puerta.
+    if (!zoneId.isNullOrBlank()) o.put("zoneId", zoneId)
+    return o
 }
 
 /**
  * La cámara lee el mismo QR muchas veces por segundo: el mismo código no se manda de nuevo
  * durante la ventana (3 s por omisión). Uno distinto pasa de inmediato.
  */
-class AntirrebotePuerta(private val ventanaMs: Long = 3000) {
+class AntirrebotePuerta(private val ventanaMs: Long = 3000, private val renovarAlVerlo: Boolean = false) {
     private var codigo: String? = null
     private var desde = 0L
 
+    /**
+     * Con `renovarAlVerlo` (escáner continuo) un código que SIGUE a la vista no cuenta como lectura nueva: la ventana se renueva con
+     * cada cuadro, y solo cuando sale de la vista `ventanaMs` se puede leer otra vez. Sin esto, un QR que se queda 4 s frente a la
+     * cámara daba «PASE» y luego «YA ENTRÓ» al mismo boleto.
+     */
     fun permite(texto: String, ahoraMs: Long): Boolean {
-        if (texto == codigo && ahoraMs - desde < ventanaMs) return false
+        if (texto == codigo && ahoraMs - desde < ventanaMs) {
+            if (renovarAlVerlo) desde = ahoraMs
+            return false
+        }
         codigo = texto
         desde = ahoraMs
         return true
@@ -236,7 +264,15 @@ class AntirrebotePuerta(private val ventanaMs: Long = 3000) {
 
 // ───────────────────────── En vivo ─────────────────────────
 
-data class PuertaPorPuerta(val nombre: String, val entraron: Int, val salieron: Int, val dentro: Int)
+/** Una fila de `byGate`: `id` es la zona de acceso (null = «Sin puerta asignada») y `rebotes` los boletos de puerta equivocada. */
+data class PuertaPorPuerta(
+    val nombre: String,
+    val entraron: Int,
+    val salieron: Int,
+    val dentro: Int,
+    val id: String? = null,
+    val rebotes: Int = 0,
+)
 
 data class PuertaEnVivo(
     val entraron: Int,
@@ -249,6 +285,8 @@ data class PuertaEnVivo(
     /** Entradas por minuto en los últimos 10 min, del más viejo al más nuevo. */
     val porMinuto: List<Int>,
     val porPuerta: List<PuertaPorPuerta>,
+    /** `wrongGateTotal`: boletos que llegaron a la puerta equivocada en toda la función. */
+    val rebotesTotal: Int = 0,
 )
 
 /** `GET access/events/:id/live`. */
@@ -272,8 +310,11 @@ internal fun parsePuertaEnVivo(raw: String): PuertaEnVivo {
                 entraron = p.optInt("admitted", 0),
                 salieron = p.optInt("exited", 0),
                 dentro = p.optInt("inside", 0),
+                id = p.optStringOrNull("zoneId"),
+                rebotes = p.optInt("wrongGate", 0),
             )
         },
+        rebotesTotal = o.optInt("wrongGateTotal", 0),
     )
 }
 
@@ -400,15 +441,16 @@ class PuertaApi(private val api: ApiClient) {
     /** Mismas funciones que vende la taquilla de la organización (`GET taquilla/events`). */
     suspend fun funciones(): List<PosFuncion> = funcionesParaHoy(parsePosFunciones(api.get("taquilla/events")))
 
-    suspend fun escanear(texto: String, eventId: String, modo: ModoPuerta): ResultadoPuerta {
+    /** `zoneId` es la puerta que eligió quien escanea («mi puerta»): sin ella el API no puede decir PUERTA EQUIVOCADA. */
+    suspend fun escanear(texto: String, eventId: String, modo: ModoPuerta, zoneId: String? = null): ResultadoPuerta {
         // El API (19-12-2026) rechaza un `ticketCode` que no sea texto o pase de 64 caracteres: no se manda y se dice en la puerta.
         if (!esPayloadQr(texto) && texto.trim().length > LARGO_MAXIMO_CODIGO_ESCRITO) return codigoEscritoInvalido()
-        return escanearEnElServidor(texto, eventId, modo)
+        return escanearEnElServidor(texto, eventId, modo, zoneId)
     }
 
-    private suspend fun escanearEnElServidor(texto: String, eventId: String, modo: ModoPuerta): ResultadoPuerta =
+    private suspend fun escanearEnElServidor(texto: String, eventId: String, modo: ModoPuerta, zoneId: String?): ResultadoPuerta =
         try {
-            interpretarEscaneo(api.post("access/scan", cuerpoDeEscaneo(texto, eventId, modo)))
+            interpretarEscaneo(api.post("access/scan", cuerpoDeEscaneo(texto, eventId, modo, zoneId)))
         } catch (e: ApiException) {
             interpretarErrorEscaneo(e)
         } catch (e: java.io.IOException) {
@@ -442,11 +484,26 @@ class PuertaApi(private val api: ApiClient) {
     suspend fun buscar(eventId: String, q: String): List<PuertaBoletoBuscado> =
         parsePuertaBusqueda(api.get("access/events/${urlSegura(eventId)}/lookup?q=${urlSegura(q.trim())}"))
 
+    /** `GET access/events/:id/gates`: las puertas de la función para elegir «mi puerta». */
+    suspend fun puertas(eventId: String): PuertasDelEvento =
+        parsePuertas(api.get("access/events/${urlSegura(eventId)}/gates"))
+
+    /** `POST access/events/:id/undo-entry { ticketId }`: el boleto vuelve a quedar sin usar. Nunca lanza: devuelve qué pasó. */
+    suspend fun deshacerEntrada(eventId: String, ticketId: String, motivo: String? = null): ResultadoDeshacer =
+        try {
+            interpretarDeshacer(api.post("access/events/${urlSegura(eventId)}/undo-entry", cuerpoDeDeshacer(ticketId, motivo)))
+        } catch (e: ApiException) {
+            interpretarErrorDeshacer(e)
+        } catch (e: java.io.IOException) {
+            interpretarErrorDeshacer(e)
+        }
+
     suspend fun admitirManual(
         eventId: String,
         ticketId: String,
         nombreConfirmado: String,
         modo: ModoPuerta,
+        zoneId: String? = null,
     ): ResultadoPuerta =
         try {
             val cuerpo = JSONObject()
@@ -454,12 +511,167 @@ class PuertaApi(private val api: ApiClient) {
                 .put("confirmedName", nombreConfirmado.trim())
                 .put("mode", modo.api)
                 .put("channel", "MOBILE")
-            interpretarEscaneo(api.post("access/events/${urlSegura(eventId)}/manual-admit", cuerpo))
+            if (!zoneId.isNullOrBlank()) cuerpo.put("zoneId", zoneId)
+            // El API no devuelve el id del boleto en el pase, pero aquí ya se sabe: queda para deshacer la entrada.
+            interpretarEscaneo(api.post("access/events/${urlSegura(eventId)}/manual-admit", cuerpo)).conTicketId(ticketId)
         } catch (e: ApiException) {
             interpretarErrorEscaneo(e)
         } catch (e: java.io.IOException) {
             interpretarErrorEscaneo(e)
         }
+}
+
+/** Pone el id del boleto a un pase que no lo trae (la admisión a mano ya lo sabe). */
+internal fun ResultadoPuerta.conTicketId(id: String): ResultadoPuerta =
+    if (this is ResultadoPuerta.Pase && ticketId == null) copy(ticketId = id) else this
+
+// ───────────────────────── Mi puerta (P1) ─────────────────────────
+
+/** Una puerta de la función (`gates[]` de `GET access/events/:id/gates`). */
+data class PuertaDeEntrada(
+    val id: String,
+    val nombre: String,
+    /** El letrero que usa la regla del evento; sin regla, el nombre. */
+    val etiqueta: String,
+    val capacidad: Int? = null,
+    val zonas: List<String> = emptyList(),
+    val tiposDeBoleto: List<String> = emptyList(),
+    val secciones: List<String> = emptyList(),
+) {
+    val titulo: String get() = etiqueta.ifBlank { nombre }
+
+    /** Para quien elige: qué boletos entran por ahí («Oro · Platino»); null si la puerta no tiene regla. */
+    val reglaEnPalabras: String?
+        get() = (zonas + secciones + tiposDeBoleto).filter { it.isNotBlank() }.distinct().joinToString(" · ").ifEmpty { null }
+}
+
+data class PuertasDelEvento(
+    /** El evento tiene reglas por puerta: entonces mandar `zoneId` hace que el API rechace el boleto de otra puerta. */
+    val hayReglas: Boolean,
+    val puertas: List<PuertaDeEntrada>,
+) {
+    fun porId(id: String?): PuertaDeEntrada? = id?.let { i -> puertas.firstOrNull { it.id == i } }
+
+    /** El nombre que se enseña de una puerta por su id (YA ENTRÓ dice por cuál puerta entró). */
+    fun nombreDe(id: String?): String? = porId(id)?.titulo
+}
+
+private fun JSONObject.listaDeTextos(clave: String): List<String> {
+    val a = optJSONArray(clave) ?: return emptyList()
+    return (0 until a.length()).mapNotNull { a.optString(it).trim().takeIf { t -> t.isNotEmpty() } }
+}
+
+/** `{ eventId, gateRules, gates:[{id,name,slug,capacity,label,allowedZones,allowedTicketTypes,allowedSections}] }`. */
+internal fun parsePuertas(raw: String): PuertasDelEvento {
+    val o = runCatching { JSONObject(raw) }.getOrNull() ?: return PuertasDelEvento(false, emptyList())
+    val arr = o.optJSONArray("gates") ?: JSONArray()
+    val puertas = (0 until arr.length()).mapNotNull { i ->
+        val g = arr.optJSONObject(i) ?: return@mapNotNull null
+        val id = g.optStringOrNull("id") ?: return@mapNotNull null
+        val nombre = g.optStringOrNull("name") ?: g.optStringOrNull("label") ?: "Puerta"
+        PuertaDeEntrada(
+            id = id,
+            nombre = nombre,
+            etiqueta = g.optStringOrNull("label") ?: nombre,
+            capacidad = if (g.has("capacity") && !g.isNull("capacity")) g.optInt("capacity") else null,
+            zonas = g.listaDeTextos("allowedZones"),
+            tiposDeBoleto = g.listaDeTextos("allowedTicketTypes"),
+            secciones = g.listaDeTextos("allowedSections"),
+        )
+    }
+    return PuertasDelEvento(o.optBoolean("gateRules", false), puertas)
+}
+
+/** La puerta que eligió esta persona; `id` null = «sin puerta» (se mandó a escanear sin zoneId). */
+data class PuertaElegida(val id: String?, val nombre: String) {
+    fun enLinea(): String = "${id.orEmpty()}\u001F$nombre"
+
+    companion object {
+        fun deLinea(linea: String?): PuertaElegida? {
+            val p = linea?.split('\u001F') ?: return null
+            if (p.size < 2 || p[1].isBlank()) return null
+            return PuertaElegida(p[0].takeIf { it.isNotBlank() }, p[1])
+        }
+
+        val SinPuerta = PuertaElegida(null, "Sin puerta")
+    }
+}
+
+/** Cuándo se pregunta «¿por qué puerta entras?». */
+object ReglasMiPuerta {
+    /** Con una sola puerta no hay nada que elegir: es esa. */
+    fun automatica(p: PuertasDelEvento): PuertaElegida? =
+        p.puertas.singleOrNull()?.let { PuertaElegida(it.id, it.titulo) }
+
+    /** Con dos o más puertas y sin elegir, se pregunta una vez por función. */
+    fun debePreguntar(p: PuertasDelEvento, guardada: PuertaElegida?): Boolean = guardada == null && p.puertas.size >= 2
+
+    /**
+     * Si el evento tiene reglas por puerta, no elegir deja pasar boletos de otra puerta sin avisar: la hoja no se puede omitir.
+     * Sin reglas, elegir solo sirve para los conteos por puerta, y se puede dejar para después.
+     */
+    fun sePuedeOmitir(p: PuertasDelEvento): Boolean = !p.hayReglas
+
+    /** Si la puerta guardada ya no existe en la lista (se quitó o cambió el recinto), se vuelve a preguntar. */
+    fun vigente(p: PuertasDelEvento, guardada: PuertaElegida?): PuertaElegida? =
+        when {
+            guardada == null -> null
+            guardada.id == null -> guardada
+            p.puertas.isEmpty() -> guardada
+            p.porId(guardada.id) != null -> guardada.copy(nombre = p.nombreDe(guardada.id) ?: guardada.nombre)
+            else -> null
+        }
+}
+
+// ───────────────────────── Deshacer (P4) ─────────────────────────
+
+sealed class ResultadoDeshacer {
+    /** El API deshizo la entrada: el boleto quedó `estado` (SOLD si era la primera entrada; USED si era un reingreso). */
+    data class Hecho(val ticketId: String, val codigo: String?, val estado: String?, val eraReingreso: Boolean) : ResultadoDeshacer()
+
+    /** El API dijo que no se puede (pasaron los 10 min, otra persona la marcó, ya se había deshecho): se dice con sus palabras. */
+    data class NoSePuede(val mensaje: String) : ResultadoDeshacer()
+
+    /** La falla no es del boleto (sin señal, sesión): se puede volver a intentar. */
+    data class Aviso(val mensaje: String, val tipo: TipoErrorPersonal) : ResultadoDeshacer()
+}
+
+internal fun cuerpoDeDeshacer(ticketId: String, motivo: String? = null): JSONObject =
+    JSONObject().put("ticketId", ticketId).also { o -> motivo?.trim()?.takeIf { it.isNotEmpty() }?.let { o.put("reason", it.take(200)) } }
+
+/** `{ ok, ticketId, ticketCode, status, undone: 'ENTRY' | 'REENTRY' }`. */
+internal fun interpretarDeshacer(raw: String): ResultadoDeshacer {
+    val o = runCatching { JSONObject(raw) }.getOrNull()
+        ?: return ResultadoDeshacer.Aviso("El servidor respondió algo raro. Revisa el boleto antes de seguir.", TipoErrorPersonal.OTRO)
+    if (o.has("ok") && !o.optBoolean("ok", true)) {
+        return ResultadoDeshacer.NoSePuede("No se pudo deshacer la entrada.")
+    }
+    return ResultadoDeshacer.Hecho(
+        ticketId = o.optString("ticketId"),
+        codigo = o.optStringOrNull("ticketCode"),
+        estado = o.optStringOrNull("status"),
+        eraReingreso = o.optString("undone").equals("REENTRY", ignoreCase = true),
+    )
+}
+
+internal fun interpretarErrorDeshacer(e: Throwable): ResultadoDeshacer {
+    if (e !is ApiException) {
+        val err = errorParaPersonal(e)
+        return ResultadoDeshacer.Aviso(err.mensaje, err.tipo)
+    }
+    val cuerpo = runCatching { JSONObject(e.body.orEmpty()) }.getOrNull()
+    val mensaje = cuerpo?.optStringOrNull("message")?.takeIf { parecenEspanol(it) }
+    return when {
+        e.code == 401 -> ResultadoDeshacer.Aviso(MENSAJE_SESION_VENCIDA, TipoErrorPersonal.SESION_VENCIDA)
+        e.code == 403 -> ResultadoDeshacer.NoSePuede(mensaje ?: "Solo quien marcó la entrada, o un administrador, puede deshacerla.")
+        e.code == 404 -> ResultadoDeshacer.NoSePuede(mensaje ?: "No se encontró ese boleto en esta función.")
+        e.code == 409 -> ResultadoDeshacer.NoSePuede(mensaje ?: "Ya no se puede deshacer esta entrada. Pide a un supervisor que la revise.")
+        e.code == 0 || e.code == 429 || e.code >= 500 -> {
+            val err = errorParaPersonal(e)
+            ResultadoDeshacer.Aviso(err.mensaje + " No se deshizo nada.", err.tipo)
+        }
+        else -> ResultadoDeshacer.NoSePuede(mensaje ?: "No se pudo deshacer la entrada.")
+    }
 }
 
 /**
@@ -527,10 +739,44 @@ class PuertaLocal(context: Context) {
         prefs.edit().putString("cont:$userId:$eventId", c.enLinea()).apply()
     }
 
-    /** Eliminar la cuenta: la función, el modo y las cifras que tenía esta persona. */
+    /** «Mi puerta» de esta persona en esta función (se pregunta una vez). */
+    fun puertaElegida(userId: String, eventId: String): PuertaElegida? =
+        PuertaElegida.deLinea(prefs.getString("puerta:$userId:$eventId", null))
+
+    fun guardarPuertaElegida(userId: String, eventId: String, puerta: PuertaElegida?) {
+        prefs.edit().apply { if (puerta == null) remove("puerta:$userId:$eventId") else putString("puerta:$userId:$eventId", puerta.enLinea()) }.apply()
+    }
+
+    /** Las puertas de la función tal como las dijo el API la última vez: sin señal se sigue sabiendo cuáles son. */
+    fun puertasConocidas(userId: String, eventId: String): PuertasDelEvento? {
+        val lineas = prefs.getString("puertas:$userId:$eventId", null)?.split('\n')?.filter { it.isNotBlank() } ?: return null
+        if (lineas.isEmpty()) return null
+        val puertas = lineas.drop(1).mapNotNull { l ->
+            val p = l.split('\u001F')
+            if (p.size < 3 || p[0].isBlank()) null else PuertaDeEntrada(p[0], p[1], p[2], p.getOrNull(3)?.toIntOrNull())
+        }
+        return PuertasDelEvento(lineas.first() == "R1", puertas)
+    }
+
+    fun guardarPuertasConocidas(userId: String, eventId: String, p: PuertasDelEvento) {
+        val texto = (listOf(if (p.hayReglas) "R1" else "R0") + p.puertas.map { listOf(it.id, it.nombre, it.etiqueta, it.capacidad?.toString().orEmpty()).joinToString("\u001F") })
+            .joinToString("\n")
+        prefs.edit().putString("puertas:$userId:$eventId", texto).apply()
+    }
+
+    /** Teléfono de supervisión de este aparato (para «Llamar a supervisión»). Es de la persona que opera la puerta, no un secreto. */
+    fun telefonoDeSupervision(userId: String): String? = prefs.getString("supervision:$userId", null)?.takeIf { it.isNotBlank() }
+
+    fun guardarTelefonoDeSupervision(userId: String, telefono: String?) {
+        prefs.edit().apply { if (telefono.isNullOrBlank()) remove("supervision:$userId") else putString("supervision:$userId", telefono.trim()) }.apply()
+    }
+
+    /** Eliminar la cuenta: la función, el modo, las cifras y la puerta que tenía esta persona. */
     fun olvidar(userId: String) {
-        val editor = prefs.edit().remove("eventId:$userId").remove("modo:$userId").remove("funcion:$userId")
-        prefs.all.keys.filter { it.startsWith("cont:$userId:") }.forEach { editor.remove(it) }
+        val editor = prefs.edit().remove("eventId:$userId").remove("modo:$userId").remove("funcion:$userId").remove("supervision:$userId")
+        prefs.all.keys.filter {
+            it.startsWith("cont:$userId:") || it.startsWith("puerta:$userId:") || it.startsWith("puertas:$userId:")
+        }.forEach { editor.remove(it) }
         editor.apply()
     }
 }

@@ -3,6 +3,51 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 02:05 (México) · claude-code · Puerta Android v2 (A-PUERTA de la ola 1; sin desplegar)
+
+Adam: «la app de plano yo creo es como un 4 de 10… ejecuta todo lo que falte para ser una boletera premium». Paquete
+A-PUERTA del plan (`PLAN-PREMIUM.md`, `FALTANTES.md` §3 P1–P5; diseño `SISTEMA-V2.md` §5.6 y `04-taquilla-puerta.md`).
+
+- **Veredicto a pantalla completa** (`ui/puerta/PuertaVeredicto.kt`, nuevo): sin esquinas ni cromo; la palabra mide el 85–90 %
+  del ancho (se mide con la fuente real), nombre a 40, sección a 32, tipo de boleto en píldora, franja negra «REVISA: …».
+  Color por luminancia con `BtVeredicto` (claro = pasa: PASE y PIDE ID; oscuro = no pases: RECHAZO y REPITE), así se
+  distingue en blanco y negro. Un pase limpio se cierra solo a 1.5 s (anillo que se vacía) o con un toque; todo lo demás
+  espera su botón (64 dp). Rechazo: «Llamar a supervisión» (56 dp, marcador del teléfono; el número se guarda una vez en
+  el teléfono porque la API no tiene uno). Horizontal en dos columnas; lector de pantalla lee el veredicto al aparecer.
+- **Sonido y vibración distintos por veredicto** (`PuertaRetro.kt`): PASE dos notas agudas que suben y un toque seco;
+  PIDE ID una nota larga y un toque largo; RECHAZO dos notas graves ásperas y tres toques; REPITE dos pitidos. El tono grave
+  del rechazo nunca suena en un pase. Respeta los interruptores del Perfil.
+- **YA ENTRÓ con hora y puerta** («Entró a las 3:56 p. m. · hace 4 min · Puerta Norte»; el nombre sale de la lista de
+  puertas porque la API manda el id) y **PUERTA EQUIVOCADA** con la puerta correcta (`WRONG_GATE`, contrato `2eb131b9`).
+- **P1 elegir mi puerta:** `GET access/events/:id/gates`; una sola puerta se toma sola, dos o más se preguntan una vez
+  (con reglas no se puede dejar sin elegir; sin reglas hay «Sin puerta · solo contar»); se manda `zoneId` en el escaneo,
+  en la admisión a mano y en la cola sin señal; chip «Puerta Norte ▾» en la cabecera. En vivo: tarjeta «Tu puerta»,
+  pastilla en la fila y «Puerta equivocada: N» (`byGate[].wrongGate`, `wrongGateTotal`).
+- **P2 lector externo (teclado HID):** el escáner escucha teclas cuando ninguna hoja las necesita; arma el código y lo
+  manda con Enter/Tab (o solo, cuando el lector deja de mandar). Pasa por el mismo veredicto.
+- **P3 escribir el código a mano:** botón con ícono de llave; hoja con campo en mayúsculas, reglas (`BLT-…`, 4–64
+  caracteres, sin QR pegado) y botón «Validar» de 72 dp. También sale cuando no hay permiso de cámara.
+- **P4 deshacer una entrada por error:** `POST access/events/:id/undo-entry`; desde el historial y desde Buscar, solo
+  entradas de los últimos 10 minutos, siempre con confirmación («¿Deshacer la entrada de Ana?»); el conteo baja y, sin
+  señal, también se quita de la cola del teléfono.
+- **P5 escáner:** análisis a ~1280×720, pellizco y botón 1×/2×/3×, toque para enfocar y medir luz, linterna, escáner
+  continuo (el siguiente boleto reemplaza un pase limpio; un rechazo o PIDE ID nunca se pasa de largo).
+- **Sin señal:** banda con «Sincronizar» (56 dp) y aviso «Se enviaron N escaneos». Objetivos táctiles de 56 dp o más;
+  íconos `Ph.*`; colores sueltos de la puerta de 60 a 2 (`lint-movil-baseline.json` bajado; el resto del lint falla
+  por archivos de otros agentes, ver abajo).
+- **Verificación:** en un clon limpio fuera del repo (el árbol real tiene archivos a medias de otro agente: `MainActivity.kt`
+  `avisarEnBoleto`, `TicketScreen.kt`): `./gradlew :app:testDebugUnitTest :app:assembleDebug -PAPI_BASE_URL=… -PWEB_BASE_URL=…`
+  **BUILD SUCCESSFUL, 893 pruebas, 0 fallas** (nuevas: `PuertaV2Test` 42, `PuertaVeredictoUiTest` 10, `PuertaZoomYEnvioTest` 5;
+  `VeredictosPuertaTest` ajustada a 1.5 s / sin cierre solo). `tokens:movil:check` e `iconos:movil:check` ✓. `lint:movil` ✗ por
+  colores nuevos de otros archivos (Mis compras, Perfil, Ajustes, Transferencias, Entrada, Wallet y varios de iOS), ninguno de la puerta.
+- **Capataz:** no se calificó (sin emulador no hay capturas ni revisión a ojo): **no está en 10 y no se despliega**. Guion de
+  capturas en `C:\dev\datos\capataz\boletera-app\2026-12-20-ola1-puerta-android\GUION-CAPTURAS.md`.
+- **Paridad:** Web no aplica; API sin cambios (solo leída); iOS lo hizo otro hilo en `3c243e0b`; Android hecho en código.
+- **Pendiente:** capturas y revisión a ojo (11 tamaños, letra 2.0, horizontal), probar HID, zoom y enfoque en un teléfono
+  real. Límites que conviene saber: la ventana de 10 min de «deshacer» la decide la API; el escaneo de la API no devuelve
+  el `id` del boleto (se resuelve con `lookup` exacto); y sin señal no existe PUERTA EQUIVOCADA (la lista descargada no
+  trae la regla por puerta).
+
 ## 20-12-2026, 01:55 (México) · claude-code · espacio en el servidor: copias viejas de ExperienceBT borradas
 
 Adam: «si borra lss copias viejas». Borré las imágenes de respaldo `experiencebt-admin:rollback-20261220-ronda8` y

@@ -25,11 +25,28 @@ import mx.boletera.mobile.ui.taquilla.Retroalimentacion
 import mx.boletera.mobile.ui.taquilla.Tono
 import java.io.File
 
-/** Veredicto que se está enseñando en la hoja grande (el `id` distingue un escaneo de otro). */
-data class VeredictoVisible(val id: Long, val resultado: ResultadoPuerta)
+/**
+ * Veredicto que se está enseñando a pantalla completa (el `id` distingue un escaneo de otro). `codigoLeido` es lo que leyó la
+ * cámara: si SIGUE a la vista mientras el veredicto espera un toque, no cuenta como una lectura nueva.
+ */
+data class VeredictoVisible(val id: Long, val resultado: ResultadoPuerta, val codigoLeido: String? = null)
 
 /** Un renglón del historial de los últimos escaneos. */
 data class RegistroEscaneo(val id: Long, val ms: Long, val resultado: ResultadoPuerta)
+
+/** Una entrada que se quiere deshacer, esperando la confirmación de quien está en la puerta. */
+data class PorDeshacer(
+    /** Id del boleto si ya se sabe; si no, se busca por su código al confirmar. */
+    val ticketId: String?,
+    val codigo: String,
+    val nombre: String?,
+    /** El renglón del historial de este teléfono (para marcarlo «deshecha»), o null. */
+    val registroId: Long?,
+    /** Se validó en el teléfono sin señal: puede seguir en la cola y entonces basta quitarla de ahí. */
+    val sinRed: Boolean,
+    /** La marcó este teléfono: baja también sus cifras. Si la marcó otra puerta, solo baja el aforo. */
+    val propia: Boolean,
+)
 
 /** La lista de boletos del evento para trabajar sin señal. */
 sealed interface EstadoLista {
@@ -55,7 +72,10 @@ class PuertaViewModel(
     private val api = PuertaApi(apiClient)
     private val local = PuertaLocal(contexto)
     private val userId: String = session.userId().orEmpty()
-    private val antirrebote = AntirrebotePuerta()
+    // Escáner continuo: un código que sigue a la vista no se vuelve a leer hasta que sale de la cámara.
+    private val antirrebote = AntirrebotePuerta(renovarAlVerlo = true)
+    private val lectorTeclado = LectorDeTeclado()
+    private var vaciadoDelLector: Job? = null
     private var contadorVeredictos = 0L
 
     var sesionVencida by mutableStateOf(false)
@@ -75,6 +95,45 @@ class PuertaViewModel(
      * puerta sigue diciendo cuál es en vez de «Función». G8.
      */
     private var recordada by mutableStateOf(local.funcionRecordada(userId))
+
+    // ── Mi puerta (P1) ──
+
+    /** Las puertas de la función: las que dijo el API o, sin señal, las de la última vez. null = aún no se sabe. */
+    var puertas by mutableStateOf<PuertasDelEvento?>(null)
+        private set
+
+    /** La puerta que eligió esta persona en esta función: todo escaneo y toda admisión a mano la mandan como `zoneId`. */
+    var puertaElegida by mutableStateOf<PuertaElegida?>(null)
+        private set
+    var hojaDePuerta by mutableStateOf(false)
+        private set
+
+    /** El id que se manda como `zoneId`; null si no eligió puerta (o eligió «sin puerta»). */
+    val miPuertaId: String? get() = puertaElegida?.id
+
+    /** Con reglas por puerta no se puede dejar sin elegir; sin reglas sí (elegir solo sirve para contar por puerta). */
+    val puedeOmitirPuerta: Boolean get() = puertas?.let(ReglasMiPuerta::sePuedeOmitir) ?: true
+
+    /** ¿Vale la pena enseñar el chip de puerta? Con dos o más puertas, o si ya eligió una. */
+    val hayQueElegirPuerta: Boolean get() = (puertas?.puertas?.size ?: 0) >= 2 || puertaElegida?.id != null
+
+    // ── Teléfono de supervisión ──
+
+    var telefonoDeSupervision by mutableStateOf(local.telefonoDeSupervision(userId))
+        private set
+
+    // ── Deshacer (P4) ──
+
+    var porDeshacer by mutableStateOf<PorDeshacer?>(null)
+        private set
+    var deshaciendo by mutableStateOf(false)
+        private set
+    var errorDeshacer by mutableStateOf<String?>(null)
+        private set
+
+    /** Renglones del historial cuya entrada ya se deshizo. */
+    var deshechos by mutableStateOf<Set<Long>>(emptySet())
+        private set
 
     // ── Escaneo ──
 
@@ -130,6 +189,11 @@ class PuertaViewModel(
         private set
     var sincronizando by mutableStateOf(false)
         private set
+
+    /** «Se enviaron 12 escaneos»: sale unos segundos tras sincronizar y se va solo. */
+    var avisoDeEnvio by mutableStateOf<String?>(null)
+        private set
+    private var apagadoDelAviso: Job? = null
     private var validador: ValidadorLocal? = null
     private var trabajoDeLista: Job? = null
 
@@ -166,7 +230,10 @@ class PuertaViewModel(
         cargarFunciones()
         // Claves vencidas de cualquier función se van al abrir la puerta (y la carpeta de versiones viejas).
         viewModelScope.launch(Dispatchers.IO) { LimpiezaLocal.barrerPuerta(contexto) }
-        eventoId?.let { prepararSinRed(it) }
+        eventoId?.let {
+            prepararSinRed(it)
+            cargarPuertas(it)
+        }
     }
 
     private fun marcarSesion(r: ResultadoPuerta) {
@@ -259,6 +326,11 @@ class PuertaViewModel(
         pendientes = 0
         sinConfirmar = ConteoDeCola()
         conflictos = emptyList()
+        puertas = null
+        puertaElegida = null
+        hojaDePuerta = false
+        porDeshacer = null
+        deshechos = emptySet()
         if (previa != null && previa != id) {
             // Cerrar la función: primero sube lo escaneado sin señal y DESPUÉS se borran su lista y sus claves.
             val motivo = if (id == null) MotivoBorrado.CERRAR_FUNCION else MotivoBorrado.OTRA_FUNCION
@@ -269,7 +341,79 @@ class PuertaViewModel(
                 cerrarCarpetas(listOf(AlmacenSinRed(carpetaDe(previa))), motivo)
             }
         }
-        if (id != null) prepararSinRed(id)
+        if (id != null) {
+            prepararSinRed(id)
+            cargarPuertas(id)
+        }
+    }
+
+    // ───────────── Mi puerta ─────────────
+
+    /** Las puertas de la función (con señal, del API; sin ella, las de la última vez) y la que esta persona ya había elegido. */
+    private fun cargarPuertas(evento: String) {
+        puertaElegida = local.puertaElegida(userId, evento)
+        puertas = local.puertasConocidas(userId, evento)
+        ajustarPuerta()
+        viewModelScope.launch {
+            try {
+                val p = api.puertas(evento)
+                if (evento != eventoId) return@launch
+                puertas = p
+                local.guardarPuertasConocidas(userId, evento, p)
+                ajustarPuerta()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Sin señal o sin permiso para ver las puertas: se sigue con las que se sabían (o sin puertas).
+                avisoDe(e, "No se pudieron cargar las puertas.")
+            }
+        }
+    }
+
+    /** Con las puertas a la vista: una sola se toma sola; dos o más se preguntan una vez; la guardada que ya no existe se olvida. */
+    private fun ajustarPuerta() {
+        val p = puertas ?: return
+        val evento = eventoId ?: return
+        val vigente = ReglasMiPuerta.vigente(p, puertaElegida)
+        if (vigente != puertaElegida) {
+            puertaElegida = vigente
+            local.guardarPuertaElegida(userId, evento, vigente)
+        }
+        if (puertaElegida == null) {
+            val sola = ReglasMiPuerta.automatica(p)
+            if (sola != null) elegirPuerta(sola) else if (ReglasMiPuerta.debePreguntar(p, null)) hojaDePuerta = true
+        }
+    }
+
+    fun elegirPuerta(puerta: PuertaElegida) {
+        val evento = eventoId ?: return
+        puertaElegida = puerta
+        hojaDePuerta = false
+        local.guardarPuertaElegida(userId, evento, puerta)
+        // El conteo en vivo pone «tu puerta» primero.
+        refrescarEnVivo()
+    }
+
+    /** Dejar de elegir (solo si el evento no tiene reglas por puerta). */
+    fun omitirPuerta() {
+        if (puedeOmitirPuerta) elegirPuerta(PuertaElegida.SinPuerta)
+    }
+
+    fun abrirHojaDePuerta() {
+        if ((puertas?.puertas?.size ?: 0) >= 1) hojaDePuerta = true
+    }
+
+    /** Se cierra sin elegir solo si se puede omitir o ya hay una elegida. */
+    fun cerrarHojaDePuerta() {
+        if (puertaElegida != null || puedeOmitirPuerta) hojaDePuerta = false
+    }
+
+    // ───────────── Supervisión ─────────────
+
+    fun guardarTelefonoDeSupervision(telefono: String) {
+        val limpio = telefono.filter { it.isDigit() || it == '+' }.take(20)
+        local.guardarTelefonoDeSupervision(userId, limpio.ifBlank { null })
+        telefonoDeSupervision = limpio.ifBlank { null }
     }
 
     fun cambiarModo(nuevo: ModoPuerta) {
@@ -280,27 +424,75 @@ class PuertaViewModel(
 
     // ───────────── Escanear ─────────────
 
-    /** Lectura de la cámara. Lo ya leído hace menos de 3 s se ignora; uno distinto pasa. */
+    /** Lectura de la cámara. Lo ya leído (o que sigue a la vista) se ignora; uno distinto pasa. */
     fun leido(texto: String) {
+        leerCodigo(texto, escrito = false)
+    }
+
+    /**
+     * Un código escrito a mano o leído por un lector de teclado (P2 y P3). Devuelve por qué no se puede mandar (código muy corto,
+     * un QR pegado…) o null si salió a validar. Pasa por el mismo camino que el QR: mismo veredicto, misma puerta.
+     */
+    fun leidoEscrito(texto: String): String? {
+        CodigoEscrito.motivoInvalido(texto)?.let { return it }
+        leerCodigo(CodigoEscrito.normalizar(texto), escrito = true)
+        return null
+    }
+
+    /**
+     * Una tecla de un lector externo (HID): arma el código y, con Enter o Tab, lo manda a validar. Un lector que no cierra con
+     * Enter se entrega solo cuando deja de mandar teclas.
+     */
+    fun teclaDeLector(caracter: Char?, fin: Boolean) {
+        val completo = lectorTeclado.tecla(caracter, fin, SystemClock.elapsedRealtime())
+        if (completo != null) {
+            avisarSiNoSirve(leidoEscrito(completo))
+            return
+        }
+        if (!fin && caracter != null) {
+            vaciadoDelLector?.cancel()
+            vaciadoDelLector = viewModelScope.launch {
+                delay(160)
+                lectorTeclado.vaciarSiQuieto(SystemClock.elapsedRealtime())?.let { avisarSiNoSirve(leidoEscrito(it)) }
+            }
+        }
+    }
+
+    /** Un código del lector que no pasa la revisión se dice con un REPITE, no se traga en silencio. */
+    private fun avisarSiNoSirve(motivo: String?) {
+        if (motivo == null || !ReglasVeredicto.permiteLeerOtro(veredicto?.resultado)) return
+        mostrar(ResultadoPuerta.Aviso("CÓDIGO NO VÁLIDO", motivo, TipoErrorPersonal.OTRO), contar = false)
+    }
+
+    private fun leerCodigo(texto: String, escrito: Boolean) {
         val evento = eventoId ?: return
         val limpio = texto.trim()
         if (limpio.isEmpty() || validando) return
-        if (!antirrebote.permite(limpio, SystemClock.elapsedRealtime())) return
+        val ahora = SystemClock.elapsedRealtime()
+        // Un rechazo o un «pide ID» espera su toque: leer otro código no lo pasa de largo. Si el código que lo causó sigue
+        // frente a la cámara, solo se renueva la ventana para que no cuente como una lectura nueva al cerrarlo.
+        if (!ReglasVeredicto.permiteLeerOtro(veredicto?.resultado)) {
+            if (!escrito && limpio == veredicto?.codigoLeido) antirrebote.permite(limpio, ahora)
+            return
+        }
+        // Un código escrito a mano nunca se ignora por «repetido»: lo escribió una persona a propósito.
+        if (!escrito && !antirrebote.permite(limpio, ahora)) return
         validando = true
+        val zona = miPuertaId
         viewModelScope.launch {
             try {
                 var r: ResultadoPuerta
                 if (!hayRed && validador != null) {
                     // Sin señal y con la lista en el teléfono: se valida ahí mismo, sin esperar a que se acabe el tiempo.
-                    r = validarEnElTelefono(limpio)
+                    r = validarEnElTelefono(limpio, zona)
                 } else {
-                    r = api.escanear(limpio, evento, modo)
+                    r = api.escanear(limpio, evento, modo, zona)
                     if (r is ResultadoPuerta.Aviso && r.tipo == TipoErrorPersonal.SIN_SENAL && validador != null) {
                         // La señal cayó a medio escaneo: se sigue con la lista del teléfono.
-                        r = validarEnElTelefono(limpio)
+                        r = validarEnElTelefono(limpio, zona)
                     }
                 }
-                mostrar(r)
+                mostrar(conPuertaConocida(r), codigoLeido = limpio)
                 // Si falló la señal el boleto no se marcó: se puede volver a leer de inmediato.
                 if (r is ResultadoPuerta.Aviso) antirrebote.olvidar()
             } catch (e: CancellationException) {
@@ -320,6 +512,14 @@ class PuertaViewModel(
         }
     }
 
+    /** YA ENTRÓ dice el NOMBRE de la puerta por la que entró (el API manda su id): se resuelve con la lista de puertas. */
+    private fun conPuertaConocida(r: ResultadoPuerta): ResultadoPuerta =
+        if (r is ResultadoPuerta.Rechazo && r.yaEntro && r.primeraPuerta == null && r.primeraPuertaId != null) {
+            r.copy(primeraPuerta = puertas?.nombreDe(r.primeraPuertaId))
+        } else {
+            r
+        }
+
     /** Códigos que «demo:sinred» ya dejó pasar en esta sesión (solo versión de pruebas). */
     private val demoSinRed = HashSet<String>()
 
@@ -332,14 +532,27 @@ class PuertaViewModel(
         val r: ResultadoPuerta = when (t.removePrefix("demo:")) {
             "pase" -> ResultadoPuerta.Pase(
                 AccionPuerta.ENTRADA,
-                PuertaBoleto("BT-7K2M9", "Cielo 301", "C", "14", "Final Regional", "Ana López Pérez", "General", null, "Credencial INAPAM vigente"),
+                PuertaBoleto("BT-7K2M9", "Cielo 301", "C", "14", "Final Regional", "Ana López Pérez", "General", null, null),
             )
-            "rechazo" -> ResultadoPuerta.Rechazo(
+            "franja" -> ResultadoPuerta.Pase(
+                AccionPuerta.ENTRADA,
+                PuertaBoleto("BT-7K2M9", "Cielo 301", "C", "14", "Final Regional", "Ana López Pérez", "Preferente · INAPAM", null, "Credencial INAPAM vigente"),
+            )
+            "rechazo", "yaentro" -> ResultadoPuerta.Rechazo(
                 "YA ENTRÓ",
                 "Este boleto ya se usó hace 4 min.",
                 "Posible reventa o copia. Habla con la persona o llama a supervisión.",
                 "BT-7K2M9",
                 yaEntro = true,
+                primerEscaneoIso = isoDeMs(System.currentTimeMillis() - 4 * 60_000L),
+                primeraPuerta = puertaElegida?.nombre?.takeIf { puertaElegida?.id != null } ?: "Puerta Norte",
+            )
+            "equivocada" -> ResultadoPuerta.Rechazo(
+                "PUERTA EQUIVOCADA",
+                "Este boleto entra por la puerta Norte.",
+                "Mándalo a la puerta Norte. No se marcó como usado.",
+                "BT-7K2M9",
+                puertaCorrecta = "Norte",
             )
             "aviso" -> ResultadoPuerta.Aviso("SIN SEÑAL", "No se pudo validar el boleto. No se marcó. Vuelve a escanear.", TipoErrorPersonal.SIN_SENAL)
             "sinred" -> {
@@ -391,30 +604,135 @@ class PuertaViewModel(
         guardarCifras()
     }
 
-    private fun mostrar(r: ResultadoPuerta, contar: Boolean = true) {
+    private fun mostrar(r: ResultadoPuerta, contar: Boolean = true, codigoLeido: String? = null) {
         if (contar) contarSinMostrar(r)
         val id = ++contadorVeredictos
-        veredicto = VeredictoVisible(id, r)
+        veredicto = VeredictoVisible(id, r, codigoLeido)
         historial = (listOf(RegistroEscaneo(id, System.currentTimeMillis(), r)) + historial).take(ESCANEOS_EN_HISTORIAL)
-        // Sonido y vibración distintos por resultado: se reconocen sin mirar la pantalla.
-        when (r) {
-            is ResultadoPuerta.Pase -> {
-                Retroalimentacion.sonar(contexto, Tono.PASE)
-                Retroalimentacion.vibrar(contexto, longArrayOf(0, 90))
-            }
-            is ResultadoPuerta.Rechazo -> {
-                Retroalimentacion.sonar(contexto, Tono.RECHAZO)
-                Retroalimentacion.vibrar(contexto, longArrayOf(0, 260, 120, 260, 120, 420))
-            }
-            is ResultadoPuerta.Aviso -> {
-                Retroalimentacion.sonar(contexto, Tono.AVISO)
-                Retroalimentacion.vibrar(contexto, longArrayOf(0, 120, 100, 120))
-            }
-        }
+        // Sonido y vibración distintos por veredicto (PASE, PIDE ID, RECHAZO, REPITE): se reconocen sin mirar la pantalla.
+        RetroPuerta.dar(contexto, tipoDeVeredicto(r))
     }
 
     fun descartarVeredicto(id: Long) {
         if (veredicto?.id == id) veredicto = null
+    }
+
+    // ───────────── Deshacer una entrada por error (P4) ─────────────
+
+    /** Desde el historial: solo una entrada o reingreso de los últimos 10 minutos que no se haya deshecho ya. */
+    fun pedirDeshacerDelHistorial(r: RegistroEscaneo) {
+        val pase = r.resultado as? ResultadoPuerta.Pase ?: return
+        if (!ReglasDeshacer.sePuede(pase.accion, r.ms, System.currentTimeMillis(), yaDeshecha = r.id in deshechos)) return
+        errorDeshacer = null
+        porDeshacer = PorDeshacer(
+            ticketId = pase.ticketId ?: pase.boleto.id,
+            codigo = pase.boleto.codigo,
+            nombre = pase.boleto.titular,
+            registroId = r.id,
+            sinRed = pase.sinRed,
+            propia = true,
+        )
+    }
+
+    /** Desde Buscar: un boleto cuya última acción fue una entrada de hace menos de 10 minutos. */
+    fun pedirDeshacerDeLaBusqueda(b: PuertaBoletoBuscado) {
+        val ahora = System.currentTimeMillis()
+        if (!ReglasDeshacer.sePuedeDelBuscado(b, ahora)) return
+        // Si la marcó este teléfono, está en el historial: se marca ahí y baja también la cifra de esta puerta.
+        val propia = historial.firstOrNull { r ->
+            val p = r.resultado as? ResultadoPuerta.Pase
+            p != null && p.accion != AccionPuerta.SALIDA && p.boleto.codigo.equals(b.codigo, ignoreCase = true) && r.id !in deshechos
+        }
+        errorDeshacer = null
+        porDeshacer = PorDeshacer(
+            ticketId = b.id,
+            codigo = b.codigo,
+            nombre = b.titular,
+            registroId = propia?.id,
+            sinRed = false,
+            propia = propia != null,
+        )
+    }
+
+    fun cancelarDeshacer() {
+        if (deshaciendo) return
+        porDeshacer = null
+        errorDeshacer = null
+    }
+
+    /**
+     * Confirmado: si la entrada se hizo sin señal y todavía está en la cola, se quita de la cola (el servidor nunca la vio);
+     * si no, se deshace en el servidor (`undo-entry`). Al terminar el conteo baja en uno (aforo y, si la marcó este teléfono,
+     * sus cifras) y En vivo se refresca. Si no se puede, se dice por qué y no cambia nada.
+     */
+    fun confirmarDeshacer() {
+        val pd = porDeshacer ?: return
+        val evento = eventoId ?: return
+        if (deshaciendo) return
+        deshaciendo = true
+        errorDeshacer = null
+        viewModelScope.launch {
+            try {
+                val id = pd.ticketId
+                if (pd.sinRed && id != null && quitarDeLaColaLocal(evento, id)) {
+                    alDeshacer(pd)
+                    return@launch
+                }
+                val ticketId = id ?: resolverIdDelBoleto(evento, pd.codigo)
+                if (ticketId == null) {
+                    errorDeshacer = "No se encontró ese boleto. Búscalo en la pestaña Buscar."
+                    return@launch
+                }
+                when (val r = api.deshacerEntrada(evento, ticketId)) {
+                    is ResultadoDeshacer.Hecho -> alDeshacer(pd)
+                    is ResultadoDeshacer.NoSePuede -> errorDeshacer = r.mensaje
+                    is ResultadoDeshacer.Aviso -> {
+                        errorDeshacer = r.mensaje
+                        if (r.tipo == TipoErrorPersonal.SESION_VENCIDA) sesionVencida = true
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                errorDeshacer = avisoDe(e, "No se pudo deshacer. Inténtalo de nuevo.").mensaje
+            } finally {
+                deshaciendo = false
+            }
+        }
+    }
+
+    /** El API no manda el id del boleto en el escaneo: se busca por su código y se toma el que coincide exacto. */
+    private suspend fun resolverIdDelBoleto(evento: String, codigo: String): String? =
+        api.buscar(evento, codigo).firstOrNull { it.codigo.equals(codigo, ignoreCase = true) }?.id
+
+    /** Quita la última entrada de ese boleto de la cola sin enviar. true = estaba ahí (el servidor nunca la vio). */
+    private suspend fun quitarDeLaColaLocal(evento: String, ticketId: String): Boolean {
+        val resultado = withContext(Dispatchers.IO) {
+            val almacen = AlmacenSinRed(carpetaDe(evento))
+            if (!almacen.quitarUltimaEntrada(ticketId)) return@withContext null
+            validador?.restaurar(ticketId, almacen.registro().lastOrNull { it.ticketId == ticketId })
+            almacen.cola()
+        } ?: return false
+        pendientes = resultado.size
+        sinConfirmar = conteoDeCola(resultado)
+        return true
+    }
+
+    private fun alDeshacer(pd: PorDeshacer) {
+        val nuevas = ReglasDeshacer.contadoresTras(ContadoresPuerta(escaneos, entradas, salidas, rechazos, dentro, avisos))
+        if (pd.propia) {
+            escaneos = nuevas.escaneos
+            entradas = nuevas.entradas
+        }
+        // El aforo es de todas las puertas: baja siempre en uno; el servidor lo confirma en el siguiente refresco.
+        dentro = nuevas.dentro
+        pd.registroId?.let { deshechos = deshechos + it }
+        guardarCifras()
+        porDeshacer = null
+        errorDeshacer = null
+        Retroalimentacion.vibrar(contexto, longArrayOf(0, 40))
+        refrescarEnVivo()
+        if (busqueda is CargaPersonal.Listo) buscar()
     }
 
     // ───────────── En vivo ─────────────
@@ -428,7 +746,7 @@ class PuertaViewModel(
                 enVivo = CargaPersonal.Listo(v)
                 // Una sola base (PU6-02 de iOS): lo del servidor MÁS lo de este teléfono que aún no cuenta; así el encabezado,
                 // «Dentro ahora» y «Han entrado − Han salido» dicen lo mismo en teléfono y en tableta.
-                dentro = cifrasEnVivo(v, sinConfirmar).dentro
+                dentro = cifrasEnVivo(v, sinConfirmar, miPuertaId).dentro
                 guardarCifras()
             } catch (e: CancellationException) {
                 throw e
@@ -594,8 +912,10 @@ class PuertaViewModel(
             return
         }
         sincronizando = true
+        var enviadosEnTotal = 0
         try {
             enviarCola(almacen) { enviados, hayConflictos ->
+                enviadosEnTotal += enviados
                 pendientes = (pendientes - enviados).coerceAtLeast(0)
                 sinConfirmar = withContext(Dispatchers.IO) { conteoDeCola(almacen.cola()) }
                 if (hayConflictos) conflictos = withContext(Dispatchers.IO) { almacen.conflictos() }
@@ -609,6 +929,17 @@ class PuertaViewModel(
             val restante = withContext(Dispatchers.IO) { almacen.cola() }
             pendientes = restante.size
             sinConfirmar = conteoDeCola(restante)
+            if (enviadosEnTotal > 0) anunciarEnvio(enviadosEnTotal)
+        }
+    }
+
+    /** «Se enviaron 12 escaneos» unos segundos: quien está en la puerta ve que lo escaneado sin señal ya llegó. */
+    private fun anunciarEnvio(n: Int) {
+        avisoDeEnvio = textoDeEnvio(n)
+        apagadoDelAviso?.cancel()
+        apagadoDelAviso = viewModelScope.launch {
+            delay(5_000)
+            avisoDeEnvio = null
         }
     }
 
@@ -758,10 +1089,11 @@ class PuertaViewModel(
     }
 
     /** Valida con la lista del teléfono y, si el boleto pasó, lo deja en la cola para sincronizar. */
-    private suspend fun validarEnElTelefono(texto: String): ResultadoPuerta {
+    private suspend fun validarEnElTelefono(texto: String, zona: String?): ResultadoPuerta {
         val evento = eventoId ?: return ResultadoPuerta.Aviso("SIN SEÑAL", MENSAJE_SIN_SENAL, TipoErrorPersonal.SIN_SENAL)
         val v = validador ?: return ResultadoPuerta.Aviso("SIN SEÑAL", MENSAJE_SIN_SENAL, TipoErrorPersonal.SIN_SENAL)
-        val res = v.validar(texto, modo, System.currentTimeMillis())
+        // La puerta elegida viaja con el escaneo de la cola: al sincronizar el servidor lo cuenta en ESA puerta.
+        val res = v.validar(texto, modo, System.currentTimeMillis(), zona)
         res.escaneo?.let { e ->
             withContext(Dispatchers.IO) { AlmacenSinRed(carpetaDe(evento)).anotar(e) }
             pendientes += 1
@@ -825,7 +1157,7 @@ class PuertaViewModel(
                 var ultimo: ResultadoPuerta? = null
                 while (pendientes.isNotEmpty()) {
                     val boleto = pendientes.first()
-                    val r = api.admitirManual(evento, boleto.id, nombreConfirmado, modo)
+                    val r = api.admitirManual(evento, boleto.id, nombreConfirmado, modo, miPuertaId)
                     if (r is ResultadoPuerta.Aviso) {
                         marcarSesion(r)
                         errorAdmision = r.detalle
