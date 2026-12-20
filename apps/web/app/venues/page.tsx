@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const tenant = await fetchTenantCurrent();
   return buildHubMetadata({
     title: 'Recintos',
-    description: `Inmuebles y recintos con cartelera activa en ${tenant.name}.`,
+    description: `Recintos con cartelera activa en ${tenant.name}.`,
     path: '/venues',
   });
 }
@@ -46,7 +46,7 @@ export default async function VenuesPage() {
           <span aria-current="page">Recintos</span>
         </nav>
         <header className={styles.hero}>
-          <h1>Inmuebles</h1>
+          <h1>Recintos</h1>
           <p>Recintos con cartelera activa.</p>
         </header>
 

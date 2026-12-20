@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { SmartSearchService } from './smart-search.service';
+import { allInPrice, ratesFromSettings } from '../../common/pricing-rates';
 
 describe('SmartSearchService', () => {
   function build(overrides?: { incrementWithTtl?: jest.Mock; isConfigured?: boolean }) {
@@ -53,6 +54,26 @@ describe('SmartSearchService', () => {
       },
     ]);
     expect(artistFind.mock.calls[0][0].where.organizationId).toBe('org-1');
+  });
+
+  it('recommend enseña el precio final con cargos, el mismo que la cartelera', async () => {
+    const settings = { serviceFeeRate: 0.1, taxRate: 0.16 };
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce([{ id: 'ev-1', slug: 'uno', title: 'Uno', minPrice: 780 }])
+      .mockResolvedValueOnce([
+        {
+          id: 'ev-1',
+          organizationId: 'org-1',
+          ticketVatTreatment: 'EXEMPT',
+          organization: { settings },
+        },
+      ]);
+    const svc = new SmartSearchService({ event: { findMany } } as never, {} as never, {} as never);
+    const res = await svc.recommend({ orgId: 'org-1' });
+    const expected = allInPrice(780, ratesFromSettings(settings));
+    expect(expected).toBeGreaterThan(780);
+    expect(res.items[0]).toMatchObject({ minPrice: 780, minPriceAllIn: expected });
   });
 
   it('assistantAvailable refleja si Claude está configurado', () => {

@@ -1,7 +1,9 @@
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { EventStatus, Prisma } from '@prisma/client';
 import { publicCatalogEventWhere } from '../../common/event-visibility';
 import { RedisService } from '../../common/redis.service';
+import { ChargeRulesService } from '../../common/charges/charge-rules.service';
+import { allInPrice, ratesFromSettings } from '../../common/pricing-rates';
 import { PrismaService } from '../prisma/prisma.service';
 import { ClaudeClient } from './claude-client';
 import { normalizeQuery, type InterpretResult, type SmartSearchFilters } from './query-filters';
@@ -22,6 +24,8 @@ export type SmartSearchHit = {
   genre: string | null;
   image: string | null;
   minPrice: number;
+  /** Precio final con cargos e IVA, el mismo que enseñan la cartelera y la ficha. */
+  minPriceAllIn?: number;
   venue?: { name: string; city: string } | null;
   /** Evento con varias fechas: quien muestra los resultados las junta. */
   series?: { id: string } | null;
@@ -36,8 +40,39 @@ export class SmartSearchService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
-    private readonly claude: ClaudeClient
+    private readonly claude: ClaudeClient,
+    @Optional() private readonly chargeRules?: ChargeRulesService
   ) {}
+
+  /**
+   * Agrega el precio final (cargos e IVA) a cada resultado, con las mismas tarifas que la cartelera
+   * (`discovery.service`): el buscador enseñaba el precio sin cargos y el mismo evento salía con dos precios.
+   */
+  private async withAllIn<T extends { id: string; minPrice: unknown }>(
+    list: T[]
+  ): Promise<(T & { minPriceAllIn: number })[]> {
+    if (list.length === 0) return [];
+    const rows = await this.prisma.event.findMany({
+      where: { id: { in: list.map((e) => e.id) } },
+      select: {
+        id: true,
+        organizationId: true,
+        ticketVatTreatment: true,
+        organization: { select: { settings: true } },
+      },
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return Promise.all(
+      list.map(async (e) => {
+        const base = Number(e.minPrice) || 0;
+        const row = byId.get(e.id);
+        if (!row || base <= 0) return { ...e, minPriceAllIn: base };
+        let rates = ratesFromSettings(row.organization.settings);
+        if (this.chargeRules) rates = await this.chargeRules.enrich(rates, row);
+        return { ...e, minPriceAllIn: allInPrice(base, rates) };
+      })
+    );
+  }
 
   assistantAvailable(): boolean {
     return this.claude.isConfigured();
@@ -77,7 +112,7 @@ export class SmartSearchService {
     await this.rateLimit('ip', params.ip || 'unknown', RATE_IP);
     if (params.sessionId) await this.rateLimit('session', params.sessionId, RATE_SESSION);
 
-    const cacheKey = `smart-search:q:${params.orgId}:${normalizeQuery(q)}:${normalizeQuery(params.city || '')}`;
+    const cacheKey = `smart-search:q2:${params.orgId}:${normalizeQuery(q)}:${normalizeQuery(params.city || '')}`;
     const cached = await this.redis.getJson<{
       understood: string;
       chips: string[];
@@ -118,7 +153,11 @@ export class SmartSearchService {
       }
     }
 
-    const { results, alternatives } = await this.queryEvents(params.orgId, interpreted.filters, q);
+    const found = await this.queryEvents(params.orgId, interpreted.filters, q);
+    const [results, alternatives] = await Promise.all([
+      this.withAllIn(found.results),
+      this.withAllIn(found.alternatives),
+    ]);
     const body = {
       understood: explainChips(interpreted.chips) || q,
       chips: interpreted.chips,
@@ -334,7 +373,7 @@ export class SmartSearchService {
           series: { select: { id: true } },
         },
       });
-      return { items: trending, reason: 'cartelera' as const };
+      return { items: await this.withAllIn(trending), reason: 'cartelera' as const };
     }
 
     const seedEvents = await this.prisma.event.findMany({
@@ -377,7 +416,7 @@ export class SmartSearchService {
       },
     });
 
-    return { items, reason: 'similares' as const };
+    return { items: await this.withAllIn(items), reason: 'similares' as const };
   }
 
   async suggest(params: { orgId: string; q: string; limit?: number }) {

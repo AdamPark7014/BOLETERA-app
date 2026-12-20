@@ -50,6 +50,7 @@ export function RecommendedForYou() {
               category?: string;
               image?: string | null;
               minPrice: number | string;
+              minPriceAllIn?: number;
               venue?: { name: string; city: string };
               series?: { id: string } | null;
             }>;

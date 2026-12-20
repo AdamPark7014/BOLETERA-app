@@ -193,7 +193,7 @@ export function HomeModules({
         <section className={`${styles.band} ${styles.bandDark}`} aria-labelledby="home-venues">
           <div className={styles.bandInner}>
             <div className={styles.head}>
-              <h2 id="home-venues">Inmuebles</h2>
+              <h2 id="home-venues">Recintos</h2>
               <Link href="/venues">Ver recintos</Link>
             </div>
           </div>

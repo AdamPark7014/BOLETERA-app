@@ -90,6 +90,11 @@ function fmtDate(iso: string) {
   };
 }
 
+/** Precio que se enseña: el final con cargos cuando la API lo trae (así sale igual en toda la tienda). */
+function shownPrice(e: { minPrice: number | string; minPriceAllIn?: number }): number {
+  return Number(e.minPriceAllIn ?? e.minPrice);
+}
+
 function fmtPrice(n: number | string) {
   const v = Number(n);
   if (!Number.isFinite(v) || v <= 0) return 'Consultar';
@@ -228,7 +233,7 @@ export function EventDiscoveryPanel({
 
   const filtered = useMemo(() => {
     return [...events].sort((a, b) => {
-      if (sort === 'price') return Number(a.minPrice) - Number(b.minPrice);
+      if (sort === 'price') return shownPrice(a) - shownPrice(b);
       return new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime();
     });
   }, [events, sort]);
@@ -322,7 +327,7 @@ export function EventDiscoveryPanel({
             </p>
             <div className={styles.heroCta}>
               <span className={styles.cta}>Comprar boletos</span>
-              <span className={styles.heroPrice}>{fmtPrice(featured.minPrice)}</span>
+              <span className={styles.heroPrice}>{fmtPrice(shownPrice(featured))}</span>
             </div>
           </div>
         </Link>
@@ -589,7 +594,7 @@ export function EventDiscoveryPanel({
                           {d.weekday} {d.day} {d.month} · {d.time}
                           {e.venue?.city ? ` · ${e.venue.city}` : ''}
                         </p>
-                        <span className={styles.posterPrice}>{fmtPrice(e.minPrice)}</span>
+                        <span className={styles.posterPrice}>{fmtPrice(shownPrice(e))}</span>
                       </div>
                     </Link>
                   </li>
@@ -635,7 +640,7 @@ export function EventDiscoveryPanel({
                         </p>
                       </div>
                       <div className={styles.rowSide}>
-                        <span className={styles.rowPrice}>{fmtPrice(e.minPrice)}</span>
+                        <span className={styles.rowPrice}>{fmtPrice(shownPrice(e))}</span>
                         <span className={styles.rowCta}>Boletos</span>
                       </div>
                     </Link>

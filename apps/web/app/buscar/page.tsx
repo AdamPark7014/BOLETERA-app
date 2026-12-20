@@ -71,6 +71,8 @@ function BuscarInner() {
         category: h.category,
         image: h.image,
         minPrice: h.minPrice,
+        // Precio final con cargos, el mismo de la cartelera y la ficha.
+        minPriceAllIn: h.minPriceAllIn,
         venue: h.venue,
         score: h.score,
         available: h.available,
