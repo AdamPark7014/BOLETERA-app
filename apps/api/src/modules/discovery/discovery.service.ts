@@ -635,6 +635,7 @@ export class DiscoveryService {
 
   async listVenues(params: { orgId?: string; limit?: number; city?: string }) {
     const take = Math.min(Math.max(params.limit ?? 24, 1), 60);
+    const now = new Date();
     const venues = await this.prisma.venue.findMany({
       where: {
         ...(params.orgId ? { organizationId: params.orgId } : {}),
@@ -644,6 +645,9 @@ export class DiscoveryService {
             AND: [
               publicCatalogEventWhere(),
               { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] } },
+              // Solo funciones por venir, como la ficha del recinto: «3 eventos» en la lista y 2 al abrirlo no
+              // cuadraba (auditoría de procesos, 20-12-2026).
+              { startsAt: { gte: now } },
             ],
           },
         },
@@ -665,6 +669,9 @@ export class DiscoveryService {
                 AND: [
                   publicCatalogEventWhere(),
                   { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] } },
+                  // Solo funciones por venir, como la ficha del recinto: «3 eventos» en la lista y 2 al abrirlo no
+                  // cuadraba (auditoría de procesos, 20-12-2026).
+                  { startsAt: { gte: now } },
                 ],
               },
             },
