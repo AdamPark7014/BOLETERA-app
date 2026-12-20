@@ -6,10 +6,12 @@ import {
   Logger,
   NotFoundException,
   UnauthorizedException,
+  Optional,
 } from '@nestjs/common';
 import { OrderStatus, Prisma, ResaleStatus, TicketStatus, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuditService } from '../../common/audit.service';
+import { EmailCodeLoginService } from './email-code-login.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { invalidateUserAuthCache } from './jwt.strategy';
 import { SocialProofService } from './social-proof.service';
@@ -23,6 +25,11 @@ export interface DeleteAccountInput {
   idToken?: unknown;
   provider?: unknown;
   nonce?: unknown;
+  /**
+   * Código de 6 dígitos de `auth/code/request` (cuentas sin contraseña). Apple 5.1.1(v): una
+   * cuenta creada solo con código también tiene que poder borrarse desde la app (20-12-2026).
+   */
+  code?: unknown;
   /** `true` = «sí, pierdo mis boletos de eventos futuros». */
   confirmar?: boolean;
 }
@@ -88,7 +95,8 @@ export class AccountDeletionService {
   constructor(
     private prisma: PrismaService,
     private proof: SocialProofService,
-    private audit: AuditService
+    private audit: AuditService,
+    @Optional() private codeLogin?: EmailCodeLoginService
   ) {}
 
   async deleteAccount(userId: string, input: DeleteAccountInput = {}, now = new Date()) {
@@ -297,6 +305,7 @@ export class AccountDeletionService {
    */
   private async reauthenticate(
     user: {
+      email?: string | null;
       password: string | null;
       provider: string | null;
       providerId: string | null;
@@ -319,6 +328,13 @@ export class AccountDeletionService {
       return;
     }
 
+    // Sin contraseña: el código que llega al correo de la cuenta basta (es como entró).
+    if (input.code !== undefined && input.code !== null && input.code !== '') {
+      if (!this.codeLogin || !user.email) throw this.reauthFailed('No pudimos validar el código.');
+      await this.codeLogin.consumeCode(user.email, input.code);
+      return;
+    }
+
     const known = new Map<string, string>();
     for (const i of user.identities) known.set(`${i.provider}:${i.subject}`, i.provider);
     if (
@@ -328,8 +344,17 @@ export class AccountDeletionService {
     ) {
       known.set(`${user.provider}:${user.providerId}`, user.provider);
     }
-    const methods = [...new Set(known.values())];
-    if (methods.length === 0) {
+    const social = [...new Set(known.values())];
+    const methods = this.codeLogin && user.email && social.length ? [...social, 'code'] : social;
+    if (social.length === 0) {
+      if (this.codeLogin && user.email) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'REAUTH_REQUIRED',
+          message: 'Pide el código que llega a tu correo y escríbelo para eliminar tu cuenta.',
+          methods: ['code'],
+        });
+      }
       throw new ForbiddenException({
         statusCode: 403,
         code: 'NO_REAUTH_METHOD',

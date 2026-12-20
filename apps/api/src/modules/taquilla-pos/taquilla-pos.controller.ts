@@ -56,6 +56,7 @@ export function posOrgScope(user: JwtUser | undefined, requested?: string): stri
 export const GATE_ROLES = [
   'TAQUILLA',
   'TAQUILLA_SUPERVISOR',
+  'TAQUILLA_ADMIN',
   'VENUE_MANAGER',
   'PROMOTER',
   'ADMIN',
@@ -74,7 +75,16 @@ function actorOf(user: JwtUser): string | undefined {
 @UseGuards(JwtAuthGuard, RolesGuard)
 // SCANNER no va en la clase: con él aquí abría turno, veía cortes y podía
 // cobrar. Solo lee las funciones y escanea (métodos marcados abajo).
-@Roles('TAQUILLA', 'TAQUILLA_SUPERVISOR', 'VENUE_MANAGER', 'PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+// TAQUILLA_ADMIN (20-12-2026): mismo rango que el supervisor (team-role); las apps le enseñan Taquilla.
+@Roles(
+  'TAQUILLA',
+  'TAQUILLA_SUPERVISOR',
+  'TAQUILLA_ADMIN',
+  'VENUE_MANAGER',
+  'PROMOTER',
+  'ADMIN',
+  'SUPER_ADMIN'
+)
 export class TaquillaPosController {
   constructor(private posService: TaquillaPosService) {}
 
@@ -139,7 +149,15 @@ export class TaquillaPosController {
 
   @Post('terminal/init-org')
   @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
-  @Roles('TAQUILLA', 'TAQUILLA_SUPERVISOR', 'PROMOTER', 'ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
+  @Roles(
+    'TAQUILLA',
+    'TAQUILLA_SUPERVISOR',
+    'TAQUILLA_ADMIN',
+    'PROMOTER',
+    'ADMIN',
+    'SUPER_ADMIN',
+    'VENUE_MANAGER'
+  )
   @ApiOperation({ summary: 'Initialize POS terminal for organization' })
   async initTerminalOrg(
     @Body()
@@ -375,7 +393,14 @@ export class TaquillaPosController {
   }
 
   @Post('settings')
-  @Roles('TAQUILLA_SUPERVISOR', 'VENUE_MANAGER', 'PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @Roles(
+    'TAQUILLA_SUPERVISOR',
+    'TAQUILLA_ADMIN',
+    'VENUE_MANAGER',
+    'PROMOTER',
+    'ADMIN',
+    'SUPER_ADMIN'
+  )
   @ApiOperation({ summary: 'Update POS settings (manager)' })
   async updatePosSettings(
     @Request() req: { user: JwtUser },

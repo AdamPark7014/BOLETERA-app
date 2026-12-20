@@ -190,6 +190,25 @@ export class AuthController {
   }
 
   /**
+   * Lo mismo que `DELETE auth/me`, por POST: algunos clientes no mandan cuerpo en un DELETE.
+   * Cuerpo `{ code }` (cuenta sin contraseña, código de `auth/code/request`), `{ password }` o
+   * `{ provider, idToken }`, más `confirmar`.
+   */
+  @Post('me/delete')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete (anonymize) my own account (POST alias)' })
+  deleteMePost(
+    @Request() req: { user: { sub: string } },
+    @Body() body: DeleteAccountInput | undefined
+  ) {
+    const input = body ?? {};
+    const confirmar = isTrue((input as { confirmar?: unknown }).confirmar);
+    return this.accountDeletion.deleteAccount(req.user.sub, { ...input, confirmar });
+  }
+
+  /**
    * Nonce de un solo uso (10 min) para Entrar con Google/Apple. La app lo pide ANTES de
    * abrir el SDK del proveedor, se lo pasa como `nonce` (en iOS con Apple, su SHA-256 en
    * hexadecimal) y lo reenvía en claro al servidor junto con el ID token.

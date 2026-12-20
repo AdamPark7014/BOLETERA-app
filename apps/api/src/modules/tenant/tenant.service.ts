@@ -23,7 +23,8 @@ export class TenantService {
     return value;
   }
 
-  private async lookupByHost(hostname: string) {
+  private async lookupByHost(rawHostname: string) {
+    const hostname = apiHostAlias(rawHostname);
     const subdomain = hostname.split('.')[0];
     if (
       subdomain === 'localhost' ||
@@ -50,4 +51,19 @@ export class TenantService {
     if (bySlug) return bySlug;
     throw new NotFoundException('Tenant not found');
   }
+}
+
+/**
+ * El host del API (p. ej. api.blackticketapp.com) no es una tienda: las apps llaman ahí sin
+ * `X-Tenant-Host` y la cartelera respondía 404 «Tenant not found» (20-12-2026). Con
+ * `API_TENANT_HOSTS="api.blackticketapp.com=boletos.blackticketapp.com"` (pares separados por
+ * coma) ese host se resuelve como la tienda indicada. Sin la variable no cambia nada.
+ */
+export function apiHostAlias(hostname: string, raw = process.env.API_TENANT_HOSTS): string {
+  const host = hostname.toLowerCase();
+  for (const pair of String(raw ?? '').split(',')) {
+    const [from, to] = pair.split('=').map((x) => x?.trim().toLowerCase());
+    if (from && to && from === host) return to;
+  }
+  return hostname;
 }
