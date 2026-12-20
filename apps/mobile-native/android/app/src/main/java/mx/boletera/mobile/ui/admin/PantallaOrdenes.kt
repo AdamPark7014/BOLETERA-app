@@ -252,6 +252,8 @@ internal fun OrdenesPantalla(
     rol: String?,
     /** Tableta: la lista a la izquierda y la orden elegida como panel a la derecha (capataz r3, A3-G2). */
     enPanel: Boolean = false,
+    /** El encabezado de la pestaña (título y secciones Órdenes · Reembolsos · Compradores); null = solo el título «Órdenes». */
+    cabecera: (@Composable () -> Unit)? = null,
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
@@ -309,7 +311,7 @@ internal fun OrdenesPantalla(
             ) {
                 // El título se va con el desplazamiento; solo el buscador y los filtros se quedan fijos
                 // (antes el encabezado completo comía el 28 % de la pantalla).
-                item(key = "barra") { TopBarBT("Órdenes", margen = 0.dp) }
+                item(key = "barra") { if (cabecera != null) cabecera() else TopBarBT("Órdenes", margen = 0.dp) }
                 val buscador: @Composable () -> Unit = {
                     Column(Modifier.fillMaxWidth().background(piel.fondo)) {
                         Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {

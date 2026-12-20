@@ -61,7 +61,9 @@ class ApiClient(private val session: SessionStore) {
         reintentar503: Boolean = true,
         /** Para la IA (leer un cartel, armar un borrador, dibujar un póster): tarda más de los 12 s de siempre; hasta 90 s. */
         tiempoLargo: Boolean = false,
-    ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503, tiempoLargo)
+        /** Dinero: que OkHttp no reenvíe el POST solo tras una falla de conexión (el servidor puede haberlo recibido). */
+        sinReintentoDeRed: Boolean = false,
+    ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503, tiempoLargo, sinReintentoDeRed)
 
     suspend fun put(
         path: String,
@@ -135,10 +137,12 @@ class ApiClient(private val session: SessionStore) {
         idempotencyKey: String? = null,
         reintentar503: Boolean = true,
         tiempoLargo: Boolean = false,
+        sinReintentoDeRed: Boolean = false,
     ): String = withContext(Dispatchers.IO) {
         val url = if (path.startsWith("http")) path else "$base/${path.trimStart('/')}"
         // Comparte el pool de conexiones del cliente de siempre; solo cambian los plazos de lectura y escritura.
-        val cliente = if (tiempoLargo) http.newBuilder().readTimeout(90, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build() else http
+        val clienteBase = if (tiempoLargo) http.newBuilder().readTimeout(90, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build() else http
+        val cliente = if (sinReintentoDeRed) clienteBase.newBuilder().retryOnConnectionFailure(false).build() else clienteBase
         var last503: ApiException? = null
         var yaRenovo = false
         for (attempt in 1..4) {

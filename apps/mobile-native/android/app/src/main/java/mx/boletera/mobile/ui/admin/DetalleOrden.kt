@@ -100,6 +100,8 @@ internal fun DetalleOrden(
     var errorAccion by remember(orden.id) { mutableStateOf<String?>(null) }
     var trabajando by remember(orden.id) { mutableStateOf(false) }
     var confirmarReembolso by remember(orden.id) { mutableStateOf(false) }
+    // Hay un reembolso en vuelo (aunque la hoja ya se haya cerrado): no se ofrece pedir otro hasta que el servidor conteste.
+    var reembolsando by remember(orden.id) { mutableStateOf(false) }
     var confirmarCancelar by remember(orden.id) { mutableStateOf(false) }
 
     LaunchedEffect(orden.id, recarga) {
@@ -248,14 +250,15 @@ internal fun DetalleOrden(
                             icono = Icons.Outlined.Send,
                         )
                     }
-                    if (puedeReembolsar(rol, d.estado)) {
+                    if (puedeReembolsar(rol, d.estado) && d.porDevolver > 0.004) {
                         BotonBT(
-                            "Solicitar reembolso",
+                            "Reembolsar",
                             { confirmarReembolso = true },
                             estilo = EstiloBoton.Texto,
                             icono = Icons.Outlined.Replay,
                             peligro = true,
-                            habilitado = !trabajando,
+                            habilitado = !trabajando && !reembolsando,
+                            cargando = reembolsando,
                         )
                     }
                     if (puedeCancelarOrden(rol, d.estado)) {
@@ -291,6 +294,10 @@ internal fun DetalleOrden(
                         Divisor()
                         FilaDato("Total", FormatoEquipo.pesos(d.total), fuerte = true)
                         if (d.reembolsado > 0.0) FilaDato("Reembolsado", FormatoEquipo.pesos(d.reembolsado), colorValor = piel.aviso)
+                        // Pedidos y sin cerrar: el dinero todavía no sale del portal de pagos (se cierran en Órdenes › Reembolsos).
+                        d.reembolsosAbiertos.takeIf { it.isNotEmpty() }?.let { abiertos ->
+                            FilaDato("Reembolsos por cerrar", FormatoEquipo.pesos(abiertos.sumOf { it.importe }), colorValor = piel.aviso)
+                        }
                     }
                     if (d.boletos.isNotEmpty()) {
                         Carta {
@@ -336,18 +343,27 @@ internal fun DetalleOrden(
                         )
                     }
                     if (confirmarReembolso) {
-                        ConfirmacionBT(
-                            titulo = "¿Pedir el reembolso de ${FormatoEquipo.pesos(d.total)}?",
-                            mensaje = textoDeReembolso(d.folio, d.metodo, d.esDeTaquilla),
-                            textoAccion = "Sí, pedir reembolso",
-                            peligro = true,
-                            onConfirmar = {
-                                confirmarReembolso = false
-                                alcance.launch {
-                                    accion({ admin.solicitarReembolso(d.id) }, "Solicitud de reembolso registrada.", recargar = true)
+                        // Total o una parte, con el importe validado y una confirmación fuerte (M-ADMIN-2).
+                        HojaDeReembolso(
+                            d = d,
+                            negocio = admin.negocio,
+                            releer = { admin.orden(d.id) },
+                            alcance = alcance,
+                            alSinSesion = alSinSesion,
+                            onCerrar = { confirmarReembolso = false },
+                            alTerminar = { texto, bien ->
+                                if (bien) {
+                                    mensaje = texto
+                                    errorAccion = null
+                                } else {
+                                    errorAccion = texto
+                                    mensaje = null
                                 }
+                                recarga++
+                                alCambiar()
                             },
-                            onCancelar = { confirmarReembolso = false },
+                            alActualizar = { recarga++ },
+                            enCurso = { reembolsando = it },
                         )
                     }
                 }

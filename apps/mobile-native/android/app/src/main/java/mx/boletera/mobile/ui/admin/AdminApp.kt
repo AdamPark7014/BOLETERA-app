@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Person
@@ -36,11 +37,18 @@ import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FiltroOrdenes
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Perfil
+import mx.boletera.mobile.data.PestanaAdmin
+import mx.boletera.mobile.data.SeccionDeOrdenes
 import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.data.leerEstadoSimulado
 import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.puedeAdministrarEventos
+import mx.boletera.mobile.data.pestanasDeAdmin
+import mx.boletera.mobile.data.puedeElegirOrganizacion
+import mx.boletera.mobile.data.puedeVerCalendario
+import mx.boletera.mobile.data.puedeVerEventosAdmin
 import mx.boletera.mobile.data.puedeVerRecintos
+import mx.boletera.mobile.data.seccionesDeOrdenes
 import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
 import mx.boletera.mobile.ui.CifraPerfil
@@ -63,20 +71,23 @@ private const val REFRESCO_MS = 30_000L
  * Hoy es negro con ícono dorado cuando está abierta y un ícono negro cuando no. En la piel oscura el negro no se
  * distingue del fondo: ahí es dorado con ícono negro, y el ícono apagado también dorado.
  */
-private fun destinosAdmin(oscura: Boolean) = listOf(
-    if (oscura) {
+private fun destinoDe(pestana: Int, oscura: Boolean): DestinoEquipo = when (pestana) {
+    PESTANA_HOY -> if (oscura) {
         DestinoEquipo("Hoy", Icons.Outlined.Insights, Marca.DoradoSuave, sobreColor = Color(0xFF141414), iconoInactivo = Marca.DoradoSuave)
     } else {
         DestinoEquipo("Hoy", Icons.Outlined.Insights, Color(0xFF141414), sobreColor = Marca.DoradoSuave, iconoInactivo = Color(0xFF141414))
-    },
-    DestinoEquipo("Eventos", Icons.Outlined.Event, MoradoEventos),
-    DestinoEquipo("Órdenes", Icons.AutoMirrored.Outlined.ReceiptLong, AzulOrdenes),
-    DestinoEquipo("Perfil", Icons.Outlined.Person, Color(0xFFC4572E)),
-)
+    }
+    PESTANA_EVENTOS -> DestinoEquipo("Eventos", Icons.Outlined.Event, MoradoEventos)
+    PESTANA_ORDENES -> DestinoEquipo("Órdenes", Icons.AutoMirrored.Outlined.ReceiptLong, AzulOrdenes)
+    PESTANA_REPORTES -> DestinoEquipo("Reportes", Icons.Outlined.BarChart, Marca.Exito)
+    else -> DestinoEquipo("Perfil", Icons.Outlined.Person, Color(0xFFC4572E))
+}
 
-private const val PESTANA_HOY = 0
-private const val PESTANA_EVENTOS = 1
-private const val PESTANA_ORDENES = 2
+// Los números son los de `PestanaAdmin` (data): la barra solo enseña las pestañas que el rol puede abrir, en su orden.
+private const val PESTANA_HOY = PestanaAdmin.HOY
+private const val PESTANA_EVENTOS = PestanaAdmin.EVENTOS
+private const val PESTANA_ORDENES = PestanaAdmin.ORDENES
+private const val PESTANA_REPORTES = PestanaAdmin.REPORTES
 
 // ───────────────────────── Tamaños de pantalla ─────────────────────────
 
@@ -174,7 +185,10 @@ private fun AdminRaiz(
     val configuracion = LocalConfiguration.current
     val clase = claseDeAncho(configuracion.screenWidthDp)
 
-    var pestana by rememberSaveable { mutableIntStateOf(PESTANA_HOY) }
+    // Solo las pestañas que el API deja abrir a este rol (Reportes, por ejemplo, no le sale a Soporte).
+    val rol = session.userRole()
+    val pestanas = remember(rol) { pestanasDeAdmin(rol) }
+    var pestana by rememberSaveable { mutableIntStateOf(pestanasDeAdmin(rol).first()) }
     val alcance = rememberCoroutineScope()
 
     // Crear y editar un evento son flujos a pantalla completa (sin la barra de abajo) que se abren sobre cualquier pestaña.
@@ -182,8 +196,16 @@ private fun AdminRaiz(
     var editando by rememberSaveable { mutableStateOf<String?>(null) }
     var seccionDeEdicion by rememberSaveable { mutableStateOf<SeccionDeEdicion?>(null) }
     val enFlujo = creando || editando != null
-    val rol = session.userRole()
     val puedeEventos = puedeAdministrarEventos(rol)
+    val puedeCalendario = puedeVerCalendario(rol)
+    // Eventos › Calendario y Órdenes › Reembolsos/Compradores (M-ADMIN-2).
+    var verCalendario by rememberSaveable { mutableStateOf(false) }
+    var seccionDeOrdenes by rememberSaveable { mutableStateOf(SeccionDeOrdenes.ORDENES) }
+    val seccionesOrdenes = remember(rol) { seccionesDeOrdenes(rol) }
+    val seccionActualOrdenes = if (seccionDeOrdenes in seccionesOrdenes) seccionDeOrdenes else seccionesOrdenes.firstOrNull() ?: SeccionDeOrdenes.ORDENES
+    val cabeceraOrdenes: @Composable () -> Unit = {
+        CabeceraDeOrdenes(seccionesOrdenes, seccionActualOrdenes) { seccionDeOrdenes = it }
+    }
     // Recintos y mapas va encima de todo (tapa la barra de abajo); se abre desde el Perfil y desde crear o editar un evento.
     var verRecintos by rememberSaveable { mutableStateOf(false) }
     var vecesQueSeVolvioDeRecintos by rememberSaveable { mutableIntStateOf(0) }
@@ -205,7 +227,7 @@ private fun AdminRaiz(
     val alertas = rememberCarga("alertas", REFRESCO_MS * 2, alSinSesion, activa = verHoy) { admin.operaciones.alertas() }
     // El ritmo (semáforo) lo usan Hoy y Eventos; solo se refresca cada 30 s mientras se mira una de las dos.
     val ritmo = rememberCarga("ritmo", REFRESCO_MS, alSinSesion, activa = pestana == PESTANA_HOY || pestana == PESTANA_EVENTOS) { admin.ritmo() }
-    val eventos = rememberCarga("eventos", 0L, alSinSesion) { admin.eventos() }
+    val eventos = rememberCarga("eventos", 0L, alSinSesion, activa = rol.isNullOrBlank() || puedeVerEventosAdmin(rol)) { admin.eventos() }
     val ordenes = remember(admin) { ListaOrdenes(admin, alSinSesion) }
     val refrescarEventos: () -> Unit = { alcance.launch { eventos.cargar() } }
 
@@ -221,18 +243,20 @@ private fun AdminRaiz(
 
     // Atrás, de lo más general a lo más concreto (el último que se registra manda): fuera de Hoy vuelve a Hoy;
     // en Órdenes abiertas desde un evento vuelve a ese evento; con un evento abierto lo cierra.
-    BackHandler(enabled = pestana != PESTANA_HOY && detalle == null) { pestana = PESTANA_HOY }
+    BackHandler(enabled = pestana != pestanas.first() && detalle == null) { pestana = pestanas.first() }
     BackHandler(enabled = pestana == PESTANA_ORDENES && detalle == null && eventoDeOrigen != null) {
         detalle = eventoDeOrigen
         pestana = pestanaDeOrigen
         eventoDeOrigen = null
     }
+    BackHandler(enabled = verCalendario && pestana == PESTANA_EVENTOS && detalle == null) { verCalendario = false }
     BackHandler(enabled = detalle != null) { detalle = null }
     // El flujo de editar va al final: es el más concreto y el que manda. (Crear lleva su propio «atrás» dentro de sus pasos.)
     BackHandler(enabled = editando != null) { editando = null }
 
     fun abrirOrdenes(filtro: FiltroOrdenes, zona: String? = null) {
         ordenes.abrirCon(filtro, zona)
+        seccionDeOrdenes = SeccionDeOrdenes.ORDENES
         eventoDeOrigen = detalle
         pestanaDeOrigen = pestana
         detalle = null
@@ -240,18 +264,21 @@ private fun AdminRaiz(
     }
 
     fun buscar() {
+        seccionDeOrdenes = SeccionDeOrdenes.ORDENES
         eventoDeOrigen = null
         detalle = null
         pestana = PESTANA_ORDENES
         ordenes.pedirEnfoque()
     }
 
-    val destinos = remember(piel.oscura) { destinosAdmin(piel.oscura) }
+    val destinos = remember(piel.oscura, pestanas) { pestanas.map { destinoDe(it, piel.oscura) } }
+    val posicion = pestanas.indexOf(pestana).coerceAtLeast(0)
     val alElegir = { elegida: Int ->
         // Tocar cualquier pestaña cierra el detalle; tocar la que ya está abierta también.
         eventoDeOrigen = null
         detalle = null
-        pestana = elegida
+        verCalendario = false
+        pestana = pestanas.getOrElse(elegida) { pestanas.first() }
     }
     val conRiel = clase != ClaseDeAncho.COMPACTA
     val dosPaneles = usaDosPaneles(clase, pestana, configuracion.screenHeightDp)
@@ -293,11 +320,11 @@ private fun AdminRaiz(
         Scaffold(
             containerColor = piel.fondo,
             bottomBar = {
-                if (!conRiel && !enFlujo) BarraEquipo(destinos, pestana, alElegir)
+                if (!conRiel && !enFlujo) BarraEquipo(destinos, posicion, alElegir)
             },
         ) { pad ->
             Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
-                if (conRiel && !enFlujo) RielEquipo(destinos, pestana, alElegir, Modifier.fillMaxHeight())
+                if (conRiel && !enFlujo) RielEquipo(destinos, posicion, alElegir, Modifier.fillMaxHeight())
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     val abierto = detalle
                     if (creando) {
@@ -334,14 +361,24 @@ private fun AdminRaiz(
                         // Tableta: la lista a la izquierda y el evento elegido a la derecha.
                         Row(Modifier.fillMaxSize()) {
                             Box(Modifier.width(ANCHO_LISTA_DP.dp).fillMaxHeight()) {
-                                EventosPantalla(
-                                    eventos = eventos,
-                                    ritmo = listaRitmo,
-                                    lista = scrollEventos,
-                                    onAbrir = { detalle = it },
-                                    elegido = abierto,
-                                    onCrear = if (puedeEventos) ({ creando = true }) else null,
-                                )
+                                if (verCalendario && puedeCalendario) {
+                                    CalendarioPantalla(
+                                        negocio = admin.negocio,
+                                        alSinSesion = alSinSesion,
+                                        onAbrirEvento = { detalle = it },
+                                        onVolver = { verCalendario = false },
+                                    )
+                                } else {
+                                    EventosPantalla(
+                                        eventos = eventos,
+                                        ritmo = listaRitmo,
+                                        lista = scrollEventos,
+                                        onAbrir = { detalle = it },
+                                        elegido = abierto,
+                                        onCrear = if (puedeEventos) ({ creando = true }) else null,
+                                        onCalendario = if (puedeCalendario) ({ verCalendario = true }) else null,
+                                    )
+                                }
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(piel.borde))
                             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -361,13 +398,14 @@ private fun AdminRaiz(
                         }
                     } else if (abierto != null) {
                         Centrado { detalleDe(abierto, true) }
-                    } else if (pestana == PESTANA_ORDENES && conRiel && configuracion.screenWidthDp >= 780 && configuracion.screenHeightDp >= 600) {
+                    } else if (pestana == PESTANA_ORDENES && seccionActualOrdenes == SeccionDeOrdenes.ORDENES && conRiel && configuracion.screenWidthDp >= 780 && configuracion.screenHeightDp >= 600) {
                         // Tableta: la lista de órdenes y la orden elegida lado a lado, sin el tope de 720 dp.
                         OrdenesPantalla(
                             lista = ordenes,
                             eventos = listaEventos,
                             rol = session.userRole(),
                             enPanel = true,
+                            cabecera = cabeceraOrdenes,
                         )
                     } else {
                         Centrado {
@@ -391,19 +429,54 @@ private fun AdminRaiz(
                                         onBuscar = ::buscar,
                                     ),
                                 )
-                                PESTANA_EVENTOS -> EventosPantalla(
-                                    eventos = eventos,
-                                    ritmo = listaRitmo,
-                                    lista = scrollEventos,
-                                    onAbrir = { detalle = it },
-                                    soloAtrasados = soloAtrasados,
-                                    alMostrarAtrasados = { soloAtrasados = false },
-                                    onCrear = if (puedeEventos) ({ creando = true }) else null,
-                                )
-                                PESTANA_ORDENES -> OrdenesPantalla(
-                                    lista = ordenes,
-                                    eventos = listaEventos,
-                                    rol = session.userRole(),
+                                PESTANA_EVENTOS -> if (verCalendario && puedeCalendario) {
+                                    CalendarioPantalla(
+                                        negocio = admin.negocio,
+                                        alSinSesion = alSinSesion,
+                                        onAbrirEvento = { detalle = it },
+                                        onVolver = { verCalendario = false },
+                                    )
+                                } else {
+                                    EventosPantalla(
+                                        eventos = eventos,
+                                        ritmo = listaRitmo,
+                                        lista = scrollEventos,
+                                        onAbrir = { detalle = it },
+                                        soloAtrasados = soloAtrasados,
+                                        alMostrarAtrasados = { soloAtrasados = false },
+                                        onCrear = if (puedeEventos) ({ creando = true }) else null,
+                                        onCalendario = if (puedeCalendario) ({ verCalendario = true }) else null,
+                                    )
+                                }
+                                PESTANA_ORDENES -> when (seccionActualOrdenes) {
+                                    SeccionDeOrdenes.ORDENES -> OrdenesPantalla(
+                                        lista = ordenes,
+                                        eventos = listaEventos,
+                                        rol = session.userRole(),
+                                        cabecera = cabeceraOrdenes,
+                                    )
+                                    SeccionDeOrdenes.REEMBOLSOS -> ReembolsosPantalla(
+                                        negocio = admin.negocio,
+                                        admin = admin,
+                                        rol = rol,
+                                        alSinSesion = alSinSesion,
+                                        organizacionId = if (puedeElegirOrganizacion(rol)) session.organizationId() else null,
+                                        cabecera = cabeceraOrdenes,
+                                    )
+                                    SeccionDeOrdenes.COMPRADORES -> CompradoresPantalla(
+                                        admin = admin,
+                                        rol = rol,
+                                        alSinSesion = alSinSesion,
+                                        cabecera = cabeceraOrdenes,
+                                    )
+                                }
+                                PESTANA_REPORTES -> ReportesPantalla(
+                                    negocio = admin.negocio,
+                                    rol = rol,
+                                    organizacionPropiaId = session.organizationId(),
+                                    organizacionPropiaNombre = session.organizationName(),
+                                    alSinSesion = alSinSesion,
+                                    activa = true,
                                 )
                                 else -> {
                                     val ahora = System.currentTimeMillis()

@@ -83,6 +83,8 @@ internal fun EventosPantalla(
     alMostrarAtrasados: () -> Unit = {},
     /** «Crear» arriba a la derecha: abre crear evento (con IA o paso a paso). null = no se enseña (el Admin sí; otros perfiles no). */
     onCrear: (() -> Unit)? = null,
+    /** «Calendario» arriba: abre la vista de mes. null = no se enseña (solo quien el API deja ver el calendario). */
+    onCalendario: (() -> Unit)? = null,
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
@@ -98,6 +100,7 @@ internal fun EventosPantalla(
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
         TopBarBT("Eventos") {
+            if (onCalendario != null) BotonDeIcono(Ph.CalendarBlank, "Ver el calendario", onCalendario)
             if (onCrear != null) BotonBT("Crear", onCrear, icono = Ph.Plus, anchoCompleto = false)
         }
         Spacer(Modifier.height(Esp.S))

@@ -216,6 +216,9 @@ data class PaginaOrdenes(
     val aplicados: Set<String>,
 )
 
+/** Un reembolso dentro del detalle de una orden. */
+data class ReembolsoDeOrden(val id: String, val estado: String, val importe: Double, val solicitado: String?, val notas: String?)
+
 /** El detalle de una orden (`GET admin/orders/:id`). */
 data class OrdenDetalle(
     val id: String,
@@ -238,7 +241,18 @@ data class OrdenDetalle(
     val impuestosDeclarados: Double? = null,
     val total: Double,
     val reembolsado: Double,
+    /** Lo cobrado en la pasarela (`payment.amount`); null si la orden no tiene cobro. Sobre esto se calcula lo que falta por devolver. */
+    val cobrado: Double? = null,
+    /** Reembolsos pedidos que siguen abiertos (pendientes de cerrar o en disputa): ya están en camino, no se pueden volver a pedir. */
+    val reembolsosAbiertos: List<ReembolsoDeOrden> = emptyList(),
 ) {
+    /**
+     * Lo que todavía se puede devolver: lo cobrado menos lo ya devuelto y lo que está en camino. Una orden sin cobro registrado
+     * no se puede reembolsar (el API contesta «No payment found»): ahí no hay nada por devolver.
+     */
+    val porDevolver: Double
+        get() = if (cobrado == null) 0.0 else restanteParaReembolsar(cobrado, reembolsado, reembolsosAbiertos.sumOf { it.importe })
+
     val titulo: String
         get() = comprador?.takeIf { it.isNotBlank() } ?: correo ?: folio
 
@@ -283,6 +297,9 @@ class AdminApi(
 
     /** Crear, editar, publicar, duplicar y cancelar eventos (M-EVENTOS). */
     val eventosAdmin: AdminEventosApi by lazy { AdminEventosApi(api) }
+
+    /** Reportes, reembolsos, liquidaciones, conciliación y calendario (M-ADMIN-2). */
+    val negocio: AdminNegocioApi by lazy { AdminNegocioApi(api) }
 
     private var comparativosGuardados: Triple<Long, Corte?, Corte?>? = null
 
@@ -620,9 +637,14 @@ internal fun parseOrdenDetalle(raw: String): OrdenDetalle {
     }
     val reembolsos = o.optJSONArray("refunds") ?: JSONArray()
     var reembolsado = 0.0
+    val abiertos = mutableListOf<ReembolsoDeOrden>()
     for (i in 0 until reembolsos.length()) {
         val r = reembolsos.getJSONObject(i)
-        if (r.optString("status") == "COMPLETED") reembolsado += r.optString("amount").toDoubleOrNull() ?: 0.0
+        val importe = r.optString("amount").toDoubleOrNull() ?: 0.0
+        if (r.optString("status") == "COMPLETED") reembolsado += importe
+        if (reembolsoAbierto(r.optString("status"))) {
+            abiertos += ReembolsoDeOrden(r.optString("id"), r.optString("status"), importe, r.optStringOrNull("requestedAt"), r.optStringOrNull("notes"))
+        }
     }
     fun dinero(k: String) = o.optString(k).toDoubleOrNull() ?: 0.0
     return OrdenDetalle(
@@ -645,5 +667,7 @@ internal fun parseOrdenDetalle(raw: String): OrdenDetalle {
         impuestosDeclarados = o.optString("taxAmount").toDoubleOrNull(),
         total = dinero("totalAmount"),
         reembolsado = reembolsado,
+        cobrado = o.optJSONObject("payment")?.optString("amount")?.toDoubleOrNull(),
+        reembolsosAbiertos = abiertos,
     )
 }
