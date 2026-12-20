@@ -369,3 +369,32 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+/* En el teléfono la ruta se vuelve un «‹ Atrás» de app (revisor r4: «migas de web encogida»): queda solo el primer
+   enlace con su chevron y el título grande de abajo dice dónde estás. */
+@include bt.phone {
+  .crumb {
+    > :not(:first-child) {
+      display: none;
+    }
+
+    > a:first-child {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 44px;
+      color: var(--bt-pro-gold, #d6b27a);
+      font-size: 16px;
+      text-decoration: none;
+
+      &::before {
+        content: '';
+        width: 9px;
+        height: 9px;
+        border-left: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: rotate(45deg);
+      }
+    }
+  }
+}
