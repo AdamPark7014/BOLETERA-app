@@ -226,7 +226,7 @@ struct TaquillaDarBoletoHoja: View {
                 .foregroundStyle(colores.text1)
             HStack(spacing: BtEspacio.s2) {
                 TextField("correo@ejemplo.com", text: $correoEscrito)
-                    .btRol(BtLetra.body)
+                    .font(BtLetra.body.font)
                     .foregroundStyle(colores.text1)
                     .keyboardType(.emailAddress)
                     .textContentType(.emailAddress)
