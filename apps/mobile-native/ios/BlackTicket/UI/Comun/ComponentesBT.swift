@@ -126,6 +126,8 @@ struct BotonBT: View {
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.85)
         }
+        // Aire arriba y abajo para cuando el texto baja a dos renglones (letra grande): sin él la letra tocaba el borde de la pastilla.
+        .padding(.vertical, estilo == .texto ? 0 : Esp.s)
     }
 
     private var botonClasico: some View {

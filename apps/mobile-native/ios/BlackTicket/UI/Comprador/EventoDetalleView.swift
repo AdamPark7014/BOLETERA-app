@@ -151,6 +151,9 @@ struct EventoContenido: View {
     @State private var medida: CGSize = .zero
     /// «Elegir boletos» de la barra de abajo: cada toque lleva al mapa (o a la lista de zonas).
     @State private var pulsoElegirBoletos = 0
+    /// El cartel ya salió de la pantalla: aparece la franja de arriba (con el título) tras los botones de vidrio.
+    @State private var heroeFuera = false
+    @State private var yEnReposo: CGFloat? = nil
 
     private var puedeElegir: Bool {
         if case .libre = modelo.fila { return true }
@@ -306,10 +309,48 @@ struct EventoContenido: View {
                 min(ancho, Adaptable.anchoPanel)
             }
             .frame(maxWidth: .infinity, alignment: .top)
+            .background(
+                GeometryReader { (g: GeometryProxy) in
+                    Color.clear.preference(key: DesplazamientoFichaKey.self, value: g.frame(in: .named("ficha")).minY)
+                }
+            )
         }
+        .coordinateSpace(name: "ficha")
+        .onPreferenceChange(DesplazamientoFichaKey.self) { (y: CGFloat) in
+            // La primera lectura es la de la ficha en reposo (arriba del todo): lo demás se mide contra ella.
+            let reposo: CGFloat = yEnReposo ?? y
+            if yEnReposo == nil { yEnReposo = y }
+            let fuera: Bool = usaHeroe && (y - reposo) < -(altoHeroe - superiorDelHeroe - 64)
+            if fuera != heroeFuera { heroeFuera = fuera }
+        }
+        .overlay(alignment: .top) { if usaHeroe { franjaSuperior } }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             EventoBarraAccion(modelo: modelo, evento: evento, alElegirBoletos: { pulsoElegirBoletos += 1 })
         }
+    }
+
+    /// Con el cartel fuera de la pantalla, los botones de vidrio y la hora ya no flotan sobre el contenido (tapaban el ícono de la
+    /// fecha y el título del cartel pasaba bajo el reloj): una franja del color de la pantalla, con el título del evento al centro.
+    private var franjaSuperior: some View {
+        let colores: BtColores = piel.bt
+        return ZStack(alignment: .bottom) {
+            Rectangle().fill(colores.canvas)
+            Rectangle().fill(colores.hairline).frame(height: 1)
+            Text(evento.title)
+                .btRol(BtLetra.headline)
+                .foregroundStyle(colores.text1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 72)
+                .frame(height: 48)
+                .padding(.bottom, Esp.s)
+        }
+        .frame(height: superiorDelHeroe + Esp.mini + 48 + Esp.s)
+        .padding(.top, -superiorDelHeroe)
+        .opacity(heroeFuera ? 1 : 0)
+        .animation(sinMovimiento ? nil : .easeOut(duration: 0.18), value: heroeFuera)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     // MARK: Una columna con letra grande
@@ -924,4 +965,10 @@ struct EventoReventa: View {
             .buttonStyle(EstiloPresionado())
         }
     }
+}
+
+/// Cuánto se ha desplazado la ficha (y del contenido en el espacio «ficha»): decide cuándo sale el cartel de la pantalla.
+struct DesplazamientoFichaKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

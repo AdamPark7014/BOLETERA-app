@@ -4,6 +4,13 @@ import UIKit
 // Piezas del mapa del recinto: botones, leyenda, avisos y esqueleto. Port de Android: `ui/mapa/MapaPiezas.kt`.
 // Todas usan la piel del comprador (`\.piel`), la escala de `Escala.swift` y objetivos táctiles de 48 pt.
 
+/// Colores de los controles del mapa: en v2 siguen el tema (superficie y letra de Noche o de Marfil); antes eran SIEMPRE un velo
+/// negro con letra de la piel, y en Marfil «Ver todo» y «Escenario» quedaban en gris oscuro sobre negro (captura de CI 20-12).
+private extension Piel {
+    var controlMapaFondo: Color { v2 ? bt.surface2 : Color(hex: 0x0F0F0F, opacidad: 0.9) }
+    var controlMapaIcono: Color { v2 ? bt.goldText : Marca.doradoSuave }
+}
+
 /// Botón redondo del mapa: 48 pt táctiles, 44 pt visibles sobre un velo oscuro (MAPA-R4-08: medía 40 y la guía pide 44).
 struct BotonMapa: View {
     @Environment(\.piel) private var piel
@@ -17,10 +24,10 @@ struct BotonMapa: View {
         Button(action: accion) {
             IconoBT(icono, tam: 20)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Marca.doradoSuave)
+                .foregroundStyle(piel.controlMapaIcono)
                 .rotationEffect(.degrees(giro))
                 .frame(width: 44, height: 44)
-                .background(Color(hex: 0x0F0F0F, opacidad: 0.9), in: Circle())
+                .background(piel.controlMapaFondo, in: Circle())
                 .overlay(Circle().stroke(piel.borde, lineWidth: 1))
                 .frame(width: Alto.toque, height: Alto.toque)
                 .contentShape(Rectangle())
@@ -44,7 +51,7 @@ struct ChipVerTodo: View {
             HStack(spacing: Esp.mini + 2) {
                 IconoBT("arrow.up.left.and.arrow.down.right", tam: 15)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Marca.doradoSuave)
+                    .foregroundStyle(piel.controlMapaIcono)
                 if !soloIcono {
                     Text("Ver todo")
                         .font(Tipo.secundarioSemi)
@@ -55,7 +62,7 @@ struct ChipVerTodo: View {
             }
             .padding(.horizontal, Esp.s + Esp.mini)
             .frame(minWidth: 44, minHeight: 44)
-            .background(Color(hex: 0x0F0F0F, opacidad: 0.9), in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous))
+            .background(piel.controlMapaFondo, in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Radio.chip, style: .continuous).stroke(piel.borde, lineWidth: 1))
             .frame(minWidth: Alto.toque, minHeight: Alto.toque)
             .contentShape(Rectangle())
@@ -82,7 +89,7 @@ struct ChipEscenario: View {
             HStack(spacing: Esp.mini + 2) {
                 IconoBT("arrow.up", tam: 15)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Marca.doradoSuave)
+                    .foregroundStyle(piel.controlMapaIcono)
                     .rotationEffect(.degrees(giro))
                 if !soloIcono {
                     Text(nombre)
@@ -94,7 +101,7 @@ struct ChipEscenario: View {
             }
             .padding(.horizontal, Esp.s + Esp.mini)
             .frame(minWidth: 44, minHeight: 44)
-            .background(Color(hex: 0x0F0F0F, opacidad: 0.9), in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous))
+            .background(piel.controlMapaFondo, in: RoundedRectangle(cornerRadius: Radio.chip, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Radio.chip, style: .continuous).stroke(piel.borde, lineWidth: 1))
             .frame(minWidth: Alto.toque, minHeight: Alto.toque)
             .contentShape(Rectangle())

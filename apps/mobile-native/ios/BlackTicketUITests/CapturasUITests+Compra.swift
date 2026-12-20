@@ -72,6 +72,16 @@ extension CapturasUITests {
 
         // 3. «Comprar» (el botón principal del pie de la ficha; apagado mientras no hay zona).
         let comprar = botonComprarDelPie
+        // En un iPhone de 375 pt el primer toque a veces no elige la zona (la pantalla seguía asentándose tras el último deslizar):
+        // la barra sigue en «Elegir boletos». Elegir la misma zona dos veces es inocuo, así que se repite una vez con la pantalla quieta.
+        if !comprar.waitForExistence(timeout: 4) {
+            omitir("compra: la barra no pasó a «Comprar» tras el primer toque a la zona; se repite el toque")
+            volcar("zona-sin-elegir")
+            pausa(1.0)
+            _ = desplazarHasta(zona, maximo: 3)
+            _ = tocar(zona)
+            pausa(1.5)
+        }
         let limiteComprar = Date().addingTimeInterval(15)
         while !(comprar.exists && comprar.isEnabled) && Date() < limiteComprar { pausa(0.5) }
         guard comprar.exists, comprar.isEnabled, pulsarDeCompra(comprar) else {

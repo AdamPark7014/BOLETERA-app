@@ -94,7 +94,9 @@ struct CheckoutView: View {
                         alVencer()
                     }
                 } else {
-                    barraTotal
+                    // v2: el total ya es lo más grande de la pantalla (arriba) y el botón lo repite («Pagar $892.80»): la fila
+                    // «Total» de la barra era el tercer aviso del mismo número.
+                    if !piel.v2 { barraTotal }
                     BotonPrincipal(
                         titulo: CheckoutLogica.textoBoton(
                             bloqueo: modelo.bloqueo,
