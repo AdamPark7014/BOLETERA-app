@@ -18,7 +18,8 @@ const HIDDEN_PREFIXES = [
   '/espera',
   '/login',
   '/orders',
-  '/abonos/pago',
+  // Abonos lleva su propia barra de total y compra fija abajo.
+  '/abonos',
 ];
 
 type Tab = { id: string; label: string; href: string; icon: React.ReactNode };

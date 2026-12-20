@@ -791,6 +791,7 @@ $border: var(--bl-gray-300);
   .gateGrid {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 16px;
   }
 
@@ -824,7 +825,26 @@ $border: var(--bl-gray-300);
     min-height: 280px;
   }
 
+  .doorBlock,
+  .cameraBlock,
+  .camera,
+  .scanRow {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* La cámara es la acción principal de la puerta: dorado, a lo ancho, 56 px. */
   .camera :global(button) {
+    width: 100%;
     min-height: 56px;
+    border: 0;
+    background: var(--bt-pro-gold, #d6b27a);
+    color: var(--bt-pro-on-gold, #120e08);
+    font-size: 16px;
+  }
+
+  .nextBtn {
+    width: 100%;
+    min-height: 52px;
   }
 }

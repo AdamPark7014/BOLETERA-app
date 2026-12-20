@@ -41,8 +41,11 @@
     stroke-linejoin: round;
   }
 
+  font-weight: 500;
+
   &[aria-current='page'] {
-    color: var(--text);
+    color: var(--bt-pro-gold, #d6b27a);
+    font-weight: 700;
 
     svg {
       stroke-width: 2.2;

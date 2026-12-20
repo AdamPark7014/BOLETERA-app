@@ -2123,3 +2123,12 @@ button.textLink {
     }
   }
 }
+
+/* Compra en el teléfono: el resumen de la barra fija en un renglón (antes partía «c/u» y le comía alto al mapa). */
+@include bt.phone {
+  .summaryLine {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}

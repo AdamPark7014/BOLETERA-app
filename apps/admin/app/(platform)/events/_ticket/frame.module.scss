@@ -3824,3 +3824,42 @@ button.kpi:focus-visible {
     overflow: hidden;
   }
 }
+
+/* Teléfono, ronda 2 (revisor 19-12):
+   - lo elegido en gris oscuro, no blanco: el blanco pesaba más que el botón dorado;
+   - la barra inferior marca el módulo activo con una pastilla;
+   - cifras que no se salen de su tarjeta (texto como «Corporativo» y montos de 8 dígitos);
+   - el escáner no lleva las pestañas de Recintos. */
+@media (max-width: 640px) {
+  .root.root {
+    .subTabOn {
+      border-color: transparent;
+      background: #2a2a2e;
+      color: var(--text);
+    }
+
+    .tabItemOn .navIcon {
+      padding: 2px 12px;
+      border-radius: 999px;
+      background: rgba(214, 178, 122, 0.16);
+    }
+
+    .kpiValue {
+      font-size: clamp(20px, 6vw, 24px);
+      line-height: 1.1;
+      overflow-wrap: anywhere;
+    }
+
+    .kpis > :first-child .kpiValue {
+      font-size: clamp(24px, 7.5vw, 30px);
+    }
+
+    .kpiNote {
+      margin-top: 4px;
+    }
+  }
+
+  .root.root:has([class*='__gateGrid']) .subTabs {
+    display: none;
+  }
+}

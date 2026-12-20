@@ -98,6 +98,17 @@
   }
 }
 
+/* Teléfono: la búsqueda a lo ancho y los filtros de dos en dos (revisor 19-12: tres campos apilados empujaban la lista). */
+@media (max-width: 640px) {
+  .toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
 .rowButton {
   width: 100%;
   margin: 0;
