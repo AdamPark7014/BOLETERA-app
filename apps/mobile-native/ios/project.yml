@@ -59,6 +59,11 @@ targets:
       # Manifiesto de privacidad (Apple lo exige): declara el uso de UserDefaults y los datos que se piden.
       - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
+      # Visor 3D del recinto (la página web empaquetada: index.html + visor3d.js + visor3d.css; la genera `pnpm visor3d:movil`).
+      # Va como carpeta de recurso: llega a la app como `Visor3D/` y el WKWebView la abre con `loadFileURL`, sin red.
+      - path: Resources/Visor3D
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: mx.boletera.mobile

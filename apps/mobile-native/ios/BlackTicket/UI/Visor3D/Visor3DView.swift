@@ -1,0 +1,635 @@
+import SwiftUI
+import UIKit
+import WebKit
+
+// Visor 3D del recinto y «vista desde tu asiento» (la misma escena que la web, empaquetada DENTRO de la app).
+// Gemelo de `ui/visor3d/Visor3D.kt` de Android. Uso mínimo (ver INTEGRAR.md):
+//
+//     @StateObject private var control = ControlVisor3D()
+//     Visor3D(datos: datos, control: control, alVerPlano: { verPlano() }, alEvento: { … })
+//
+// La página (`Resources/Visor3D/index.html`, generada por `pnpm visor3d:movil`) se abre con `loadFileURL` desde el bundle:
+// sin red (además, una regla de contenido bloquea cualquier http/https) y sin salir de su carpeta. La escena es nocturna
+// en los dos temas (luces de sala sobre negro); los controles de encima son de la app y siguen el tema con los tokens v2.
+
+// MARK: Estado y control
+
+enum FaseVisor3D: Equatable {
+    case cargando
+    case listo
+    case fallo(codigo: String, mensaje: String)
+}
+
+enum GestosVisor3D {
+    /// El visor se queda con el arrastre y el pellizco (pantalla completa, hoja del mapa).
+    case siempre
+    /// Dentro de una página con scroll: no estorba hasta que la persona toca «Explorar en 3D».
+    case tocarParaExplorar
+}
+
+/// Manda órdenes al visor y enseña su estado. Se guarda con `@StateObject` y se pasa a `Visor3D`; todo se usa desde el hilo
+/// principal (la interfaz y los avisos de WebKit). Si una orden llega antes de que la página esté lista, se guarda y sale en orden.
+final class ControlVisor3D: ObservableObject {
+    @Published private(set) var fase: FaseVisor3D = .cargando
+    @Published private(set) var modo: ModoVisor3D = .orbit
+    @Published private(set) var asientoId: String?
+    @Published private(set) var calidad: CalidadVisor3D = .media
+    @Published private(set) var capa: CapaVisor3D = .zonas
+    /// Sube con cada «reintentar»: la vista web se arma de nuevo.
+    @Published private(set) var generacion = 0
+
+    fileprivate weak var vista: WKWebView?
+    fileprivate var jsonPendiente: String?
+    private var puenteListo = false
+    @Published private var cargaEnviada = false
+    private var cola: [String] = []
+
+    /// Mirar el recinto desde ese asiento (la «vista desde tu asiento»).
+    func verDesdeAsiento(_ asientoId: String) {
+        modo = .seat
+        self.asientoId = asientoId
+        ejecutar(PuenteVisor3D.jsModo(.seat, asientoId: asientoId))
+    }
+
+    /// Volver a la vista general del recinto.
+    func verRecinto() {
+        modo = .orbit
+        asientoId = nil
+        ejecutar(PuenteVisor3D.jsModo(.orbit, asientoId: nil))
+    }
+
+    func resaltarZona(_ id: String?) { ejecutar(PuenteVisor3D.jsResaltarZona(id)) }
+
+    func elegirCalidad(_ nueva: CalidadVisor3D) {
+        calidad = nueva
+        ejecutar(PuenteVisor3D.jsCalidad(nueva))
+    }
+
+    func elegirCapa(_ nueva: CapaVisor3D) {
+        capa = nueva
+        ejecutar(PuenteVisor3D.jsCapa(nueva))
+    }
+
+    func elegirTema(_ tema: TemaVisor3D) { ejecutar(PuenteVisor3D.jsTema(tema)) }
+
+    /// Los asientos que la compra ya tiene elegidos (se pintan como elegidos).
+    func fijarSeleccion(_ ids: [String]) { ejecutar(PuenteVisor3D.jsSeleccion(ids)) }
+
+    func recentrar() { ejecutar(PuenteVisor3D.jsRecentrar) }
+
+    /// En la vista desde el asiento: voltear hacia atrás.
+    func mirarAtras() { ejecutar(PuenteVisor3D.jsMirarAtras) }
+
+    /// Arma otra vez el visor (tras un fallo).
+    func reintentar() {
+        puenteListo = false
+        cargaEnviada = false
+        cola.removeAll()
+        vista = nil
+        fase = .cargando
+        generacion += 1
+    }
+
+    // MARK: Interno
+
+    fileprivate var haEnviadoCarga: Bool { cargaEnviada }
+
+    fileprivate func cargar(_ json: String) {
+        jsonPendiente = json
+        cargaEnviada = false
+        if puenteListo { enviarCarga() }
+    }
+
+    private func enviarCarga() {
+        guard let vista, let json = jsonPendiente else { return }
+        vista.callAsyncJavaScript(PuenteVisor3D.jsCargar, arguments: ["json": json], in: nil, in: .page) { _ in }
+        cargaEnviada = true
+        let pendientes = cola
+        cola.removeAll()
+        for js in pendientes { vista.evaluateJavaScript(js, completionHandler: nil) }
+    }
+
+    private func ejecutar(_ js: String) {
+        if let vista, puenteListo, cargaEnviada {
+            vista.evaluateJavaScript(js, completionHandler: nil)
+        } else {
+            cola.append(js)
+        }
+    }
+
+    fileprivate func recibir(_ evento: EventoVisor3D) {
+        switch evento {
+        case .puente:
+            puenteListo = true
+            if jsonPendiente != nil { enviarCarga() }
+        case let .listo(_, _, calidad, _):
+            self.calidad = calidad
+            fase = .listo
+        case let .modo(modo, asientoId):
+            self.modo = modo
+            self.asientoId = asientoId
+        case let .calidad(calidad, _):
+            self.calidad = calidad
+        case let .error(codigo, mensaje):
+            if PuenteVisor3D.tiraElVisor(codigo: codigo) { fase = .fallo(codigo: codigo, mensaje: mensaje) }
+        case let .sinWebGL(motivo):
+            fase = .fallo(codigo: "sin-webgl", mensaje: motivo)
+        case .asientoTocado, .zonaTocada:
+            break
+        }
+    }
+
+    fileprivate func fallo(_ codigo: String, _ mensaje: String) {
+        if fase != .listo || codigo == "proceso-perdido" { fase = .fallo(codigo: codigo, mensaje: mensaje) }
+    }
+
+    fileprivate func fijarCapaYCalidad(de datos: DatosVisor3D) {
+        modo = datos.modo
+        asientoId = datos.asientoId
+        capa = datos.capa
+        calidad = datos.calidad
+    }
+}
+
+// MARK: Vista
+
+struct Visor3D: View {
+    let datos: DatosVisor3D
+    @ObservedObject var control: ControlVisor3D
+    /// Se llama con cada aviso de la página (asiento tocado, pista tocada, listo…).
+    var alEvento: (EventoVisor3D) -> Void = { _ in }
+    /// Si no es `nil`, el visor enseña el segmentado «Plano · 3D»; este es el que se llama al tocar «Plano» (la pantalla dueña
+    /// cambia al mapa 2D). También es el camino del respaldo si el 3D no abre.
+    var alVerPlano: (() -> Void)? = nil
+    /// Enseña «Desde tu asiento» (con `true`, usa el último asiento tocado o el de `datos.seleccion`).
+    var puedeVerDesdeAsiento: Bool? = nil
+    var gestos: GestosVisor3D = .siempre
+    var mostrarControles = true
+    /// `true` cuando el visor no se ve (otra pestaña, otra pantalla encima): se frena la escena y no gasta batería.
+    var pausado = false
+
+    @Environment(\.piel) private var piel
+    @Environment(\.scenePhase) private var escena
+    @State private var ultimoAsiento: String?
+    @State private var explorando = true
+
+    private var colores: BtColores { piel.bt }
+
+    var body: some View {
+        ZStack {
+            BtFondoEscena.color
+            Visor3DWebView(
+                datos: datos,
+                control: control,
+                capturarGestos: explorando,
+                oculto: pausado || escena != .active,
+                alEvento: { evento in
+                    if case let .asientoTocado(id, _, _, _, _, _, seleccionado) = evento, seleccionado { ultimoAsiento = id }
+                    control.recibir(evento)
+                    alEvento(evento)
+                }
+            )
+            .id(control.generacion)
+            .allowsHitTesting(explorando)
+            .accessibilityLabel("Recinto en 3D. Arrastra para girar y pellizca para acercar.")
+
+            switch control.fase {
+            case .cargando:
+                EsqueletoVisor3D()
+            case .listo:
+                EmptyView()
+            case let .fallo(codigo, _):
+                RespaldoVisor3D(codigo: codigo, alVerPlano: alVerPlano, alReintentar: { control.reintentar() })
+            }
+
+            if control.fase == .listo {
+                if !explorando {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { explorando = true }
+                        .accessibilityElement()
+                        .accessibilityLabel("Explorar el recinto en 3D")
+                        .accessibilityAddTraits(.isButton)
+                    VStack {
+                        Spacer()
+                        PildoraVidrio(titulo: "Explorar en 3D", icono: "ph_arrows_out", colores: colores, activa: false)
+                            .padding(.bottom, Esp.m)
+                            .allowsHitTesting(false)
+                    }
+                } else if mostrarControles {
+                    ControlesVisor3D(
+                        control: control,
+                        colores: colores,
+                        alVerPlano: alVerPlano,
+                        puedeVerDesdeAsiento: (puedeVerDesdeAsiento ?? !datos.seleccion.isEmpty) || ultimoAsiento != nil || control.modo == .seat,
+                        alVerDesdeAsiento: {
+                            if let id = control.asientoId ?? ultimoAsiento ?? datos.seleccion.last { control.verDesdeAsiento(id) }
+                        },
+                        alSoltar: gestos == .tocarParaExplorar ? { explorando = false } : nil
+                    )
+                }
+            }
+        }
+        .clipped()
+        .onAppear { explorando = (gestos == .siempre) }
+        .onChange(of: gestos) { _, nuevo in explorando = (nuevo == .siempre) }
+        .task(id: TareaCarga(datos: datos.claveCarga, generacion: control.generacion)) {
+            control.fijarCapaYCalidad(de: datos)
+            let json: String? = await Task.detached(priority: .userInitiated) { [datos] in datos.aJson() }.value
+            guard !Task.isCancelled else { return }
+            if let json {
+                control.cargar(json)
+            } else {
+                control.fallo("datos", "El recinto no trae mapa.")
+            }
+        }
+        .task(id: control.generacion) {
+            // Si la página no contesta, o la escena no arranca, se cae al respaldo en vez de dejar un esqueleto eterno.
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            if control.fase == .cargando, !control.haEnviadoCarga { control.fallo("sin-puente", "La página del visor no respondió.") }
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            if control.fase == .cargando, control.haEnviadoCarga { control.fallo("tiempo", "El visor 3D tardó demasiado en abrir.") }
+        }
+        // Los asientos elegidos cambian a cada toque: se mandan aparte, sin reiniciar la escena.
+        .onChange(of: datos.seleccion) { _, ids in control.fijarSeleccion(ids) }
+        .onChange(of: piel.oscura) { _, oscura in
+            if control.haEnviadoCarga { control.elegirTema(oscura ? .noche : .marfil) }
+        }
+        .onChange(of: control.haEnviadoCarga) { _, enviada in
+            if enviada { control.elegirTema(piel.oscura ? .noche : .marfil) }
+        }
+    }
+}
+
+/// Para que `.task(id:)` se repita con datos nuevos o con «reintentar», sin comparar un recinto de varios MB.
+private struct TareaCarga: Equatable {
+    let datos: Int
+    let generacion: Int
+}
+
+/// Detrás de la escena (que es nocturna en los dos temas): el negro «Noche» del sistema.
+private enum BtFondoEscena {
+    static let color: Color = BtTemas.noche.canvas
+}
+
+// MARK: WKWebView
+
+private struct Visor3DWebView: UIViewRepresentable {
+    let datos: DatosVisor3D
+    let control: ControlVisor3D
+    let capturarGestos: Bool
+    let oculto: Bool
+    let alEvento: (EventoVisor3D) -> Void
+
+    func makeCoordinator() -> Coordinador { Coordinador(alEvento: alEvento, alFallo: { codigo, mensaje in control.fallo(codigo, mensaje) }) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = .all
+        config.suppressesIncrementalRendering = false
+        config.defaultWebpagePreferences.allowsContentJavaScript = true
+        config.userContentController.add(ManejadorDebil(context.coordinator), name: PuenteVisor3D.nombreNativo)
+
+        let vista = WKWebView(frame: .zero, configuration: config)
+        vista.isOpaque = false
+        vista.backgroundColor = .clear
+        vista.scrollView.backgroundColor = .clear
+        vista.scrollView.isScrollEnabled = false
+        vista.scrollView.bounces = false
+        vista.scrollView.bouncesZoom = false
+        vista.scrollView.contentInsetAdjustmentBehavior = .never
+        vista.scrollView.pinchGestureRecognizer?.isEnabled = false
+        vista.allowsBackForwardNavigationGestures = false
+        vista.allowsLinkPreview = false
+        vista.navigationDelegate = context.coordinator
+        vista.isInspectable = {
+            #if DEBUG
+            true
+            #else
+            false
+            #endif
+        }()
+        vista.accessibilityIgnoresInvertColors = true
+
+        context.coordinator.vista = vista
+        control.vista = vista
+        context.coordinator.abrir(vista)
+        return vista
+    }
+
+    func updateUIView(_ vista: WKWebView, context: Context) {
+        context.coordinator.alEvento = alEvento
+        vista.isHidden = oculto
+        vista.scrollView.panGestureRecognizer.isEnabled = false
+        vista.isUserInteractionEnabled = capturarGestos
+    }
+
+    static func dismantleUIView(_ vista: WKWebView, coordinator: Coordinador) {
+        vista.stopLoading()
+        vista.navigationDelegate = nil
+        vista.configuration.userContentController.removeScriptMessageHandler(forName: PuenteVisor3D.nombreNativo)
+        vista.configuration.userContentController.removeAllContentRuleLists()
+        vista.removeFromSuperview()
+    }
+
+    /// `WKUserContentController` retiene a su manejador: este envoltorio débil evita que la vista y el coordinador se queden vivos.
+    private final class ManejadorDebil: NSObject, WKScriptMessageHandler {
+        weak var destino: Coordinador?
+        init(_ destino: Coordinador) { self.destino = destino }
+        func userContentController(_ controlador: WKUserContentController, didReceive mensaje: WKScriptMessage) {
+            destino?.recibir(mensaje)
+        }
+    }
+
+    final class Coordinador: NSObject, WKNavigationDelegate {
+        var alEvento: (EventoVisor3D) -> Void
+        let alFallo: (String, String) -> Void
+        weak var vista: WKWebView?
+
+        init(alEvento: @escaping (EventoVisor3D) -> Void, alFallo: @escaping (String, String) -> Void) {
+            self.alEvento = alEvento
+            self.alFallo = alFallo
+        }
+
+        /// Regla de contenido: ningún http(s) sale de la página (no tiene por qué pedir nada fuera del bundle).
+        private static let reglas = #"[{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}}]"#
+
+        func abrir(_ vista: WKWebView) {
+            guard let indice = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: ArchivosVisor3D.carpeta) else {
+                alFallo("sin-puente", "Falta el visor en la app (Resources/Visor3D).")
+                return
+            }
+            let carpeta = indice.deletingLastPathComponent()
+            WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "visor3d-sin-red", encodedContentRuleList: Self.reglas) { [weak vista] lista, _ in
+                DispatchQueue.main.async {
+                    guard let vista else { return }
+                    if let lista { vista.configuration.userContentController.add(lista) }
+                    vista.loadFileURL(indice, allowingReadAccessTo: carpeta)
+                }
+            }
+        }
+
+        func recibir(_ mensaje: WKScriptMessage) {
+            guard mensaje.name == PuenteVisor3D.nombreNativo, let texto = mensaje.body as? String, texto.count <= 20_000,
+                  let evento = PuenteVisor3D.leerEvento(texto) else { return }
+            alEvento(evento)
+        }
+
+        // La página no navega a ningún lado: solo se abren sus tres archivos, dentro de su carpeta del bundle.
+        func webView(_ webView: WKWebView, decidePolicyFor accion: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = accion.request.url else { return decisionHandler(.cancel) }
+            if url.scheme == "about" { return decisionHandler(.allow) }
+            decisionHandler(url.isFileURL && ArchivosVisor3D.permite(ruta: url.path) ? .allow : .cancel)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            let mensaje = "El sistema cerró el visor para liberar memoria."
+            alFallo("proceso-perdido", mensaje)
+            alEvento(.error(codigo: "proceso-perdido", mensaje: mensaje))
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            alFallo("sin-puente", "La página del visor no abrió.")
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            alFallo("sin-puente", "La página del visor no abrió.")
+        }
+    }
+}
+
+// MARK: Controles nativos
+
+private struct ControlesVisor3D: View {
+    @ObservedObject var control: ControlVisor3D
+    let colores: BtColores
+    let alVerPlano: (() -> Void)?
+    let puedeVerDesdeAsiento: Bool
+    let alVerDesdeAsiento: () -> Void
+    let alSoltar: (() -> Void)?
+
+    var body: some View {
+        let enAsiento = control.modo == .seat
+        ZStack {
+            VStack(alignment: .leading, spacing: Esp.s) {
+                if let alVerPlano { SegmentadoPlano3D(colores: colores, alVerPlano: alVerPlano) }
+                if !enAsiento {
+                    HStack(spacing: Esp.s) {
+                        ChipCapa(titulo: "Precio", activo: control.capa == .precio, colores: colores) {
+                            control.elegirCapa(control.capa == .precio ? .zonas : .precio)
+                        }
+                        ChipCapa(titulo: "Ocupación", activo: control.capa == .ocupacion, colores: colores) {
+                            control.elegirCapa(control.capa == .ocupacion ? .zonas : .ocupacion)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+            if let alSoltar {
+                Button(action: alSoltar) { PildoraVidrio(titulo: "Listo", icono: "ph_check", colores: colores, activa: false) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Listo, dejar de explorar")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            }
+
+            HStack(alignment: .bottom) {
+                if enAsiento {
+                    Button { control.verRecinto() } label: { PildoraVidrio(titulo: "Vista general", icono: "ph_map_trifold", colores: colores, activa: true) }
+                        .buttonStyle(.plain)
+                } else if puedeVerDesdeAsiento {
+                    Button(action: alVerDesdeAsiento) { PildoraVidrio(titulo: "Desde tu asiento", icono: "ph_eye", colores: colores, activa: false) }
+                        .buttonStyle(.plain)
+                }
+                Spacer(minLength: Esp.s)
+                VStack(spacing: Esp.s) {
+                    if enAsiento { BotonRedondoVidrio(icono: "ph_arrow_u_up_left", descripcion: "Mirar atrás", colores: colores) { control.mirarAtras() } }
+                    BotonRedondoVidrio(icono: "ph_arrows_clockwise", descripcion: "Recentrar el recinto", colores: colores) { control.recentrar() }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        }
+        .padding(Esp.s + Esp.mini)
+    }
+}
+
+private struct SegmentadoPlano3D: View {
+    let colores: BtColores
+    let alVerPlano: () -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            segmento("Plano", activo: false, accion: alVerPlano)
+            segmento("3D", activo: true, accion: {})
+        }
+        .padding(3)
+        .background(colores.glass, in: Capsule())
+        .overlay(Capsule().strokeBorder(colores.line, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Vista del recinto")
+    }
+
+    private func segmento(_ titulo: String, activo: Bool, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Text(titulo)
+                .font(BtFuente.calloutSemibold)
+                .foregroundStyle(activo ? colores.goldText : colores.text2)
+                .padding(.horizontal, Esp.m)
+                .frame(minWidth: 56, minHeight: BtTamano.chip)
+                .background(activo ? colores.goldWash : Color.clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(activo ? colores.goldDeep : Color.clear, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(activo)
+        .accessibilityAddTraits(activo ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+private struct ChipCapa: View {
+    let titulo: String
+    let activo: Bool
+    let colores: BtColores
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            Text(titulo)
+                .font(BtFuente.calloutSemibold)
+                .foregroundStyle(activo ? colores.goldText : colores.text1)
+                .padding(.horizontal, Esp.m)
+                .frame(minHeight: BtTamano.chip)
+                .background(activo ? colores.goldWash : colores.glass, in: Capsule())
+                .overlay(Capsule().strokeBorder(activo ? colores.goldDeep : colores.line, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Capa \(titulo)")
+        .accessibilityAddTraits(activo ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+private struct PildoraVidrio: View {
+    let titulo: String
+    let icono: String
+    let colores: BtColores
+    let activa: Bool
+
+    var body: some View {
+        HStack(spacing: Esp.s) {
+            IconoBT(icono, tam: BtTamano.iconoFila)
+            Text(titulo).font(BtFuente.calloutSemibold)
+        }
+        .foregroundStyle(activa ? colores.goldText : colores.text1)
+        .padding(.horizontal, Esp.m)
+        .frame(minHeight: BtTamano.tactilMinimo)
+        .background(activa ? colores.goldWash : colores.glass, in: Capsule())
+        .overlay(Capsule().strokeBorder(activa ? colores.goldDeep : colores.line, lineWidth: 1))
+        .contentShape(Capsule())
+    }
+}
+
+private struct BotonRedondoVidrio: View {
+    let icono: String
+    let descripcion: String
+    let colores: BtColores
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            IconoBT(icono, tam: BtTamano.iconoAccion)
+                .foregroundStyle(colores.text1)
+                .frame(width: BtTamano.tactilMinimo, height: BtTamano.tactilMinimo)
+                .background(colores.glass, in: Circle())
+                .overlay(Circle().strokeBorder(colores.line, lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(descripcion)
+    }
+}
+
+// MARK: Carga y respaldo
+
+/// Mientras abre la escena: un teatro hecho de formas (escenario, tres filas de gradas) que respira.
+private struct EsqueletoVisor3D: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.accessibilityReduceMotion) private var sinMovimiento
+    @State private var claro = false
+
+    var body: some View {
+        let tono = piel.bt.surface3
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            ZStack {
+                BtFondoEscena.color
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(tono)
+                    .frame(width: w * 0.56, height: h * 0.09)
+                    .position(x: w / 2, y: h * 0.205)
+                ForEach(0..<3, id: \.self) { i in
+                    let ancho = w * (0.46 + CGFloat(i) * 0.16)
+                    Arco()
+                        .stroke(tono, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                        .frame(width: ancho, height: h * 0.20)
+                        .position(x: w / 2, y: h * (0.30 + CGFloat(i) * 0.07) + h * 0.10)
+                }
+            }
+            .opacity(claro ? 0.8 : 0.45)
+        }
+        .onAppear {
+            guard !sinMovimiento else { claro = true; return }
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { claro = true }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Cargando el recinto en 3D")
+    }
+
+    /// Un arco abierto hacia abajo (la forma de una grada vista desde el escenario).
+    private struct Arco: Shape {
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            p.addArc(center: CGPoint(x: r.midX, y: r.maxY), radius: r.width / 2, startAngle: .degrees(200), endAngle: .degrees(340), clockwise: false)
+            return p
+        }
+    }
+}
+
+/// Si el 3D no abre (sin WebGL, memoria, tiempo): lo dice sin culpar a la persona y deja el plano a un toque.
+private struct RespaldoVisor3D: View {
+    @Environment(\.piel) private var piel
+    let codigo: String
+    let alVerPlano: (() -> Void)?
+    let alReintentar: () -> Void
+
+    var body: some View {
+        let colores = piel.bt
+        let sinWebGL = codigo == "sin-webgl"
+        VStack(spacing: Esp.m) {
+            IconoBT("ph_warning_circle", tam: BtTamano.iconoVacio)
+                .foregroundStyle(colores.warn)
+            Text("No pudimos abrir el 3D")
+                .font(BtFuente.calloutSemibold)
+                .foregroundStyle(colores.text1)
+                .multilineTextAlignment(.center)
+            Text(sinWebGL
+                 ? "Este teléfono no puede dibujar el recinto en 3D. El plano funciona igual."
+                 : "Algo falló al abrir el recinto en 3D. El plano sigue disponible.")
+                .font(BtFuente.calloutMedium)
+                .foregroundStyle(colores.text2)
+                .multilineTextAlignment(.center)
+            if let alVerPlano {
+                BotonBT(titulo: "Ver el plano", estilo: .primario, accion: alVerPlano)
+                if !sinWebGL { BotonBT(titulo: "Reintentar", estilo: .secundario, accion: alReintentar) }
+            } else if !sinWebGL {
+                BotonBT(titulo: "Reintentar", estilo: .primario, accion: alReintentar)
+            }
+        }
+        .padding(Esp.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(colores.surface2)
+        .accessibilityElement(children: .contain)
+    }
+}
