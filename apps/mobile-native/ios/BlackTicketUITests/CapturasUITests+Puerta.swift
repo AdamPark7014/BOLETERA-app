@@ -117,12 +117,7 @@ extension CapturasUITests {
         // Otro pase: su fila del historial ofrece «Deshacer entrada» mientras pasan menos de 10 minutos.
         veredictoDeDemostracion("demo:pase", captura: "veredicto-pase-otro\(sufijo)")
         ocultarCampoDemo()
-        historialParaCaptura("historial-con-deshacer\(sufijo)")
-        let enHistorial = app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH %@", "puerta.historial.deshacer."))
-        if !enHistorial.firstMatch.exists {
-            omitir("historial-con-deshacer\(sufijo): la fila del pase no ofreció «Deshacer entrada»")
-        }
+        historialParaCaptura("historial-con-deshacer\(sufijo)", exigeDeshacer: true)
 
         // El Perfil trae «Mi puerta» y «Tema».
         if irAPestana("Perfil") {
@@ -146,13 +141,21 @@ extension CapturasUITests {
     }
 
     /// Abre el historial (hoja en teléfono; columna en iPad), lo captura y lo cierra.
-    func historialParaCaptura(_ nombre: String) {
+    func historialParaCaptura(_ nombre: String, exigeDeshacer: Bool = false) {
         cerrarHojasAbiertas()
         if botonPorEtiqueta("Ver los últimos escaneos").exists {
             if tocarTexto("Ver los últimos escaneos") {
                 if buscar([porEtiqueta("Últimos escaneos", exacto: true)], timeout: 8) != nil {
                     pausa(1)
                     capturar(nombre)
+                    if exigeDeshacer {
+                        // Se comprueba con la hoja abierta: «Deshacer entrada» vive en la fila del pase.
+                        let enHistorial = app.descendants(matching: .any).matching(
+                            NSPredicate(format: "identifier BEGINSWITH %@", "puerta.historial.deshacer."))
+                        if !enHistorial.firstMatch.exists {
+                            omitir("\(nombre): la fila del pase no ofreció «Deshacer entrada»")
+                        }
+                    }
                 } else {
                     omitir("\(nombre): no se abrió la hoja «Últimos escaneos»")
                 }

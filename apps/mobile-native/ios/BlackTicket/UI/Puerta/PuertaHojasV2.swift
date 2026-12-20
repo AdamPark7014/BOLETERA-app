@@ -389,6 +389,11 @@ struct BarraDeshacerPuertaView: View {
                 }
             }
             .task(id: entrada.id) {
+                #if DEBUG
+                // Solo en pruebas: con `-BT_VEREDICTO_FIJO 1` el aviso se queda hasta que se toque (la captura del capataz tarda
+                // más de 10 s en llegar a él).
+                if UserDefaults.standard.bool(forKey: "BT_VEREDICTO_FIJO") { return }
+                #endif
                 try? await Task.sleep(nanoseconds: UInt64(ReglasDeshacer.segundosDelAviso * 1_000_000_000))
                 if !Task.isCancelled { modelo.soltarDeshacer(entrada.id) }
             }
