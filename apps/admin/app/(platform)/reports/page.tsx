@@ -9,10 +9,14 @@ import { hasCapability } from '@/lib/permissions';
 import { getEgressOverview, type EgressOverviewVenue } from '@/lib/platform-api';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
+import { Segment } from '../events/_ticket/controls';
+import { buildDashboardRange, type DashboardRangeKey } from '../dashboard/range';
 import styles from '../events/_ticket/frame.module.scss';
 import rep from './reports.module.scss';
 import { channelLabel } from '../events/_ticket/holds';
 import { asRecord, formatCount, readNumber, readString } from '../events/_ticket/read';
+
+const PERIOD_WORD = { '7d': '7 días', '30d': '30 días', '90d': '90 días' } as const;
 
 type SalesRow = {
   channel: string;
@@ -68,6 +72,9 @@ export default function ReportsPage() {
 
 function ReportesBody() {
   const session = useSession();
+  // Periodo elegible y con el mismo corte que el Tablero (días de calendario de México): antes era un «30 días» fijo
+  // que no cuadraba con nada (revisión r13).
+  const [period, setPeriod] = useState<Exclude<DashboardRangeKey, 'today'>>('30d');
   const [sales, setSales] = useState<SalesRow[] | null>(null);
   const [salesNote, setSalesNote] = useState<string | null>(null);
   // El corte enseña los canales que más venden (5, o 4 en el teléfono); el resto, al pedirlo.
@@ -114,7 +121,13 @@ function ReportesBody() {
       let salesMessage: string | null = null;
       if (canSales) {
         try {
-          salesRows = readSales(await adminApi<unknown>('/admin/reports/sales', bearer));
+          const range = buildDashboardRange(period);
+          salesRows = readSales(
+            await adminApi<unknown>(
+              `/admin/reports/sales?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`,
+              bearer
+            )
+          );
         } catch (cause) {
           salesMessage = failMessage(cause);
         }
@@ -149,7 +162,7 @@ function ReportesBody() {
     return () => {
       alive = false;
     };
-  }, [token, canSee, canSales, session.status, nonce]);
+  }, [token, canSee, canSales, session.status, nonce, period]);
 
   async function exportSales() {
     if (!token || !orgId || exporting) return;
@@ -219,10 +232,22 @@ function ReportesBody() {
         </p>
       ) : null}
 
+      {canSales ? (
+        <Segment
+          label="Periodo"
+          value={period}
+          options={[
+            { value: '7d', label: '7 días' },
+            { value: '30d', label: '30 días' },
+            { value: '90d', label: '90 días' },
+          ]}
+          onChange={(next) => setPeriod(next as typeof period)}
+        />
+      ) : null}
       {sales ? (
         <div className={styles.kpis}>
           <Link href="/dashboard" className={styles.kpi}>
-            <p className={styles.kpiLabel}>Venta de 30 días</p>
+            <p className={styles.kpiLabel}>Venta de {PERIOD_WORD[period]}</p>
             <p className={styles.kpiValue}>{formatTicketAmount(total)}</p>
           </Link>
           <Link href="/orders" className={styles.kpi}>
@@ -250,7 +275,9 @@ function ReportesBody() {
           {salesNote ? <p className={styles.tertiary}>{salesNote}</p> : null}
         </div>
         {sales && rows.length === 0 ? (
-          <p className={styles.quiet}>No hubo órdenes cobradas en los últimos 30 días.</p>
+          <p className={styles.quiet}>
+            No hubo órdenes cobradas en los últimos {PERIOD_WORD[period]}.
+          </p>
         ) : null}
         {rows.length > 0 ? (
           <div
