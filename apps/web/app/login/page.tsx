@@ -21,6 +21,7 @@ function nextTarget(): string {
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -129,7 +130,18 @@ export default function LoginPage() {
           <Field
             id="login-password"
             label="Contraseña"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
+            trailing={
+              <button
+                type="button"
+                className={own.reveal}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                {showPassword ? 'Ocultar' : 'Ver'}
+              </button>
+            }
             value={password}
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             onChange={(e) => setPassword(e.target.value)}
