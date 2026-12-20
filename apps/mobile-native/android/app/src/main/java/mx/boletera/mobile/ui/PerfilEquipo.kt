@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PointOfSale
 import androidx.compose.material.icons.outlined.PrivacyTip
@@ -289,6 +290,15 @@ fun PerfilEquipoScreen(
                         )
                     }
                     if (esComprador) {
+                        // Avisos de tus boletos: el permiso vive en los ajustes del teléfono, un toque (A6-COMP-04).
+                        add(
+                            DatosFila(
+                                "Notificaciones", Icons.Outlined.Notifications,
+                                subtitulo = "Avisos de tus boletos y eventos",
+                                chevron = true,
+                                onClick = { abrirAjustesDeNotificaciones(contexto) },
+                            ),
+                        )
                         // Es de la cuenta, no de lo legal: va con ella y al final, aparte de lo que se usa a diario.
                         add(
                             DatosFila(
@@ -457,6 +467,22 @@ fun PerfilEquipoScreen(
  * Salida cuando la app no puede confirmar la identidad (la cuenta entra con algo que esta versión no tiene, por
  * ejemplo Apple, o Google no está configurado): un correo ya escrito a soporte, que elimina la cuenta a mano.
  */
+/** Abre los ajustes de notificaciones de esta app (o los de la app, si el teléfono no tiene la pantalla). */
+private fun abrirAjustesDeNotificaciones(contexto: android.content.Context) {
+    val intento = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, contexto.packageName)
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { contexto.startActivity(intento) }.onFailure {
+        runCatching {
+            contexto.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(android.net.Uri.parse("package:${contexto.packageName}"))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+}
+
 private fun pedirBajaPorCorreo(contexto: android.content.Context, nombre: String?, correo: String?) {
     escribirCorreo(
         contexto,

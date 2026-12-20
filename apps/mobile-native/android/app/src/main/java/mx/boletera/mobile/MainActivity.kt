@@ -709,6 +709,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onVolver = { nav.popBackStack() },
                     onReintentar = { vm.abonos.cargar(forzar = true) },
                     onReintentarMis = vm.abonos::cargarMisAbonos,
+                    onVerBoletos = { irATab(Tab.Boletos.route) },
                     onPagar = { abono, cantidad, metodo ->
                         vm.abonos.comprar(abono, cantidad, metodo) { compra ->
                             nav.navigate("abono-pago/${Uri.encode(compra.publicId)}")

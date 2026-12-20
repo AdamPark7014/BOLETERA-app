@@ -234,6 +234,14 @@ private fun MarcaDeAsiento(estado: EstadoDeMarca, palabra: String) {
                 EstadoDeMarca.ELEGIDO -> {
                     drawCircle(Color(PaletaMapa.ELEGIDA), r + 1.dp.toPx(), c, style = Stroke(width = 1.5.dp.toPx()))
                     drawCircle(Color(0xFFC4A882), r - 0.5.dp.toPx(), c)
+                    // ✓ dentro: el elegido se reconoce por la forma, no solo por el tono (A6-MAPA-07).
+                    val k = r * 0.5f
+                    val palomita = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(c.x - k, c.y + k * 0.05f)
+                        lineTo(c.x - k * 0.25f, c.y + k * 0.7f)
+                        lineTo(c.x + k, c.y - k * 0.55f)
+                    }
+                    drawPath(palomita, Color(PaletaMapa.TINTA_OSCURA), style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                 }
             }
         }

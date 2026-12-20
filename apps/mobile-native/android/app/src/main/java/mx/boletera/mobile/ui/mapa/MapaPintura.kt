@@ -470,7 +470,24 @@ internal class PinturaMapa(
                 val capa = medirCacheado(e.numero, estiloNumero)
                 drawText(capa, Color(PaletaMapa.TINTA_OSCURA), Offset(px - capa.size.width / 2f, py - capa.size.height / 2f))
             }
+            // Insignia ✓ en la esquina: «elegido» se distingue de «apartado» por la forma, no solo por el tono (A6-MAPA-07).
+            if (radio >= 9f * d) {
+                val rb = radio * 0.42f
+                val c = Offset(px + radio * 0.78f, py - radio * 0.78f)
+                drawCircle(oro, rb, c)
+                palomita(c, rb * 0.55f, Color(PaletaMapa.TINTA_OSCURA), 1.5f * d)
+            }
         }
+    }
+
+    /** Una palomita ✓ centrada en [c], de media anchura [k]. */
+    private fun DrawScope.palomita(c: Offset, k: Float, color: Color, grosor: Float) {
+        val p = Path().apply {
+            moveTo(c.x - k, c.y + k * 0.05f)
+            lineTo(c.x - k * 0.25f, c.y + k * 0.75f)
+            lineTo(c.x + k, c.y - k * 0.6f)
+        }
+        drawPath(p, color, style = Stroke(width = grosor, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 
     /** Letreros de zona y del escenario, más la flecha hacia el escenario cuando se salió del marco. */

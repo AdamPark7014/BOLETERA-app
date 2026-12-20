@@ -59,6 +59,7 @@ import mx.boletera.mobile.data.tituloEstadoAbono
 import mx.boletera.mobile.data.totalDeAbonos
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.BarraTitulo
+import mx.boletera.mobile.ui.comprador.BotonSecundario
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.EsqueletoFilas
 import mx.boletera.mobile.ui.comprador.Insignia
@@ -100,6 +101,8 @@ fun AbonosScreen(
     onReintentar: () -> Unit,
     onReintentarMis: () -> Unit,
     onPagar: (abono: Abono, cantidad: Int, metodo: String) -> Unit,
+    /** «Ver mis boletos del abono»: lleva a Boletos, donde viven los boletos para usar (A6-COMP-08). */
+    onVerBoletos: () -> Unit = {},
 ) {
     val piel = LocalPiel.current
     var tab by rememberSaveable { mutableIntStateOf(tabInicial) }
@@ -150,7 +153,7 @@ fun AbonosScreen(
                             onPagar = { a -> onPagar(a, cantidad, metodoEfectivo) },
                         )
                     } else {
-                        ContenidoDeMisAbonos(ui, dosPaneles, onReintentarMis, onVerVenta = { tab = 0 })
+                        ContenidoDeMisAbonos(ui, dosPaneles, onReintentarMis, onVerVenta = { tab = 0 }, onVerBoletos = onVerBoletos)
                     }
                 }
             }
@@ -454,7 +457,7 @@ private fun BarraDePago(
 // ───────────────────────── Mis abonos ─────────────────────────
 
 @Composable
-private fun ContenidoDeMisAbonos(ui: AbonosUi, dosPaneles: Boolean, onReintentar: () -> Unit, onVerVenta: () -> Unit) {
+private fun ContenidoDeMisAbonos(ui: AbonosUi, dosPaneles: Boolean, onReintentar: () -> Unit, onVerVenta: () -> Unit, onVerBoletos: () -> Unit) {
     val margen = Adaptable.Margen
     val lista = ui.misAbonos
     when {
@@ -490,21 +493,27 @@ private fun ContenidoDeMisAbonos(ui: AbonosUi, dosPaneles: Boolean, onReintentar
             if (dosPaneles) {
                 lista.chunked(2).forEach { fila ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
-                        fila.forEach { TarjetaDeAbonoComprado(it, Modifier.weight(1f)) }
+                        fila.forEach { TarjetaDeAbonoComprado(it, Modifier.weight(1f), onVerBoletos) }
                         if (fila.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             } else {
-                lista.forEach { TarjetaDeAbonoComprado(it, Modifier) }
+                lista.forEach { TarjetaDeAbonoComprado(it, Modifier, onVerBoletos) }
             }
         }
     }
 }
 
 @Composable
-private fun TarjetaDeAbonoComprado(c: AbonoComprado, modifier: Modifier) {
+private fun TarjetaDeAbonoComprado(c: AbonoComprado, modifier: Modifier, onVerBoletos: () -> Unit) {
     val piel = LocalPiel.current
     CartaAbono(modifier) {
+        // «Mis abonos» solo trae compras ya pagadas (`season/mine`): el estado se dice con palabra, ícono y color (A6-COMP-08).
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Estado: pagado" }) {
+            Icon(Icons.Outlined.Check, contentDescription = null, tint = piel.exito, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(Esp.Mini + 2.dp))
+            Text("Pagado", style = Tipo.Etiqueta.seminegrita(), color = piel.exito)
+        }
         Text(c.nombre, style = Tipo.Subtitulo, color = piel.tinta, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Text(
             listOfNotNull(textoCantidadAbonos(c.cantidad), c.temporada).joinToString(" · "),
@@ -522,6 +531,8 @@ private fun TarjetaDeAbonoComprado(c: AbonoComprado, modifier: Modifier) {
         fechaDeCompraAbono(c.comprado)?.let {
             Text("Comprado el $it", style = Tipo.Etiqueta, color = piel.tintaSuave)
         }
+        Spacer(Modifier.height(Esp.S))
+        BotonSecundario("Ver mis boletos del abono", onVerBoletos)
     }
 }
 
