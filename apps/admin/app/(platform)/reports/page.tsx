@@ -259,7 +259,7 @@ function ReportesBody() {
             <p className={styles.kpiLabel}>Órdenes</p>
             <p className={styles.kpiValue}>{formatCount(orders)}</p>
             <p className={styles.kpiNote}>
-              {orders > 0 ? `${pesos(total / orders)} en promedio` : 'sin órdenes'}
+              {orders > 0 ? `Promedio ${pesos(total / orders)}` : 'sin órdenes'}
             </p>
           </Link>
           <Link href="/channels" className={styles.kpi}>
