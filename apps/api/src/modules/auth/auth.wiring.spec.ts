@@ -6,6 +6,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AccountDeletionService } from './account-deletion.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { EmailCodeLoginService } from './email-code-login.service';
+import { RedisService } from '../../common/redis.service';
+import { MailService } from '../notification/mail.service';
 import { InvitationsService } from './invitations.service';
 import { PermissionsService } from './permissions.service';
 import { SocialAuthService } from './social-auth.service';
@@ -27,6 +30,9 @@ describe('AuthModule · cableado de Google, Apple y eliminar cuenta', () => {
         SocialProofService,
         SocialAuthService,
         AccountDeletionService,
+        EmailCodeLoginService,
+        { provide: RedisService, useValue: {} },
+        { provide: MailService, useValue: {} },
         { provide: PrismaService, useValue: {} },
         { provide: JwtService, useValue: {} },
         { provide: NotificationService, useValue: {} },
@@ -39,6 +45,7 @@ describe('AuthModule · cableado de Google, Apple y eliminar cuenta', () => {
     expect(controller).toBeInstanceOf(AuthController);
     expect(mod.get(SocialAuthService)).toBeInstanceOf(SocialAuthService);
     expect(mod.get(AccountDeletionService)).toBeInstanceOf(AccountDeletionService);
+    expect(mod.get(EmailCodeLoginService)).toBeInstanceOf(EmailCodeLoginService);
     expect(mod.get(SocialProofService)).toBeInstanceOf(SocialProofService);
     // Una sola instancia del verificador (comparte la caché de llaves de Google y Apple).
     expect(mod.get(SocialTokenVerifier)).toBe(mod.get(SocialTokenVerifier));

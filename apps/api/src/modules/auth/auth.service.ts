@@ -70,6 +70,48 @@ export function validateRegistration(data: {
   return { email, firstName, lastName, password, phone };
 }
 
+/**
+ * Alta sin contraseña (Adam, 20-12-2026): nombre completo y correo; el celular es
+ * opcional hasta el primer pago. La cuenta se abre con el código que llega al correo.
+ */
+export function validatePasswordlessRegistration(data: {
+  email?: string;
+  fullName?: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  acceptTerms?: boolean;
+}) {
+  const email = String(data.email ?? '')
+    .trim()
+    .toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 255) {
+    throw new BadRequestException('Escribe un correo válido.');
+  }
+  const full = String(data.fullName ?? [data.firstName, data.lastName].filter(Boolean).join(' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!full || full.length > 160) throw new BadRequestException('Escribe tu nombre completo.');
+  const [firstName, ...rest] = full.split(' ');
+  const lastName = rest.join(' ');
+  if (firstName.length > 80 || lastName.length > 80) {
+    throw new BadRequestException('Escribe tu nombre completo.');
+  }
+  if (data.acceptTerms === false) {
+    throw new BadRequestException(
+      'Para crear tu cuenta acepta los términos y el aviso de privacidad.'
+    );
+  }
+  let phone: string | null = null;
+  if (data.phone != null && String(data.phone).trim() !== '') {
+    const digits = String(data.phone).replace(/\D/g, '');
+    const national = digits.length === 12 && digits.startsWith('52') ? digits.slice(2) : digits;
+    if (national.length !== 10) throw new BadRequestException('El celular lleva 10 dígitos.');
+    phone = `+52${national}`;
+  }
+  return { email, firstName, lastName, phone };
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -176,6 +218,39 @@ export class AuthService {
       },
     });
     return this.login(input.email, input.password);
+  }
+
+  /**
+   * Alta sin contraseña: crea la cuenta si no existe. No inicia sesión: la sesión
+   * sale de `auth/code/verify` con el código que llega al correo. Si el correo ya
+   * tiene cuenta no se toca nada y la respuesta es la misma (no revela cuentas).
+   */
+  async registerPasswordless(data: Parameters<typeof validatePasswordlessRegistration>[0]) {
+    const input = validatePasswordlessRegistration(data);
+    const exists = await this.prisma.user.findFirst({
+      where: { email: { equals: input.email, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (!exists) {
+      try {
+        await this.prisma.user.create({
+          data: {
+            email: input.email,
+            password: null,
+            firstName: input.firstName,
+            lastName: input.lastName,
+            phone: input.phone,
+            role: UserRole.CUSTOMER,
+            provider: 'email',
+            active: true,
+          },
+        });
+      } catch (error) {
+        // Dos altas a la vez con el mismo correo: la segunda ya encuentra la cuenta.
+        if ((error as { code?: string })?.code !== 'P2002') throw error;
+      }
+    }
+    return { email: input.email };
   }
 
   /**

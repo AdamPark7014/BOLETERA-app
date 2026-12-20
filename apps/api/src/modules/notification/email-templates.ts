@@ -773,6 +773,43 @@ export function deviceCodeEmail(ctx: {
   };
 }
 
+/** Código para entrar sin contraseña (Adam, 20-12-2026). Sin el código en el asunto. */
+export function loginCodeEmail(ctx: {
+  firstName?: string | null;
+  code: string;
+  minutes: number;
+}): EmailDocument {
+  return {
+    subject: 'Tu código para entrar a Black Ticket',
+    preheader: `Vence en ${ctx.minutes} minutos. No lo compartas.`,
+    heading: 'Tu código para entrar',
+    blocks: [
+      {
+        kind: 'paragraph',
+        text: `${ctx.firstName ? `Hola ${ctx.firstName}. ` : ''}Escribe este código en la app o en la página para entrar a tu cuenta.`,
+      },
+      {
+        kind: 'code',
+        label: 'Código',
+        value: ctx.code,
+        helper: `Vence en ${ctx.minutes} minutos y sirve una sola vez.`,
+      },
+      {
+        kind: 'callout',
+        tone: 'warning',
+        title: 'No lo compartas',
+        text: 'Con este código alguien más podría entrar a tu cuenta y ver tus boletos. Black Ticket nunca te lo pide por teléfono ni por WhatsApp.',
+      },
+      {
+        kind: 'paragraph',
+        muted: true,
+        text: 'Si no fuiste tú, ignora este correo: sin el código nadie entra a tu cuenta.',
+      },
+    ],
+    footerNote: 'Correo de seguridad de tu cuenta.',
+  };
+}
+
 export function ticketTransferEmail(ctx: {
   eventTitle: string;
   transferCode: string;

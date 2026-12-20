@@ -3,6 +3,26 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 21:55 (México) · claude-code · API: entrar con código al correo y alta solo con nombre y correo (sin desplegar)
+
+Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» (decisiones de las apps, fase 2).
+
+- `POST /auth/code/request {email}`: código de 6 dígitos por Brevo (plantilla `loginCodeEmail`, sin el código en el
+  asunto). Vence en 10 min, 5 intentos, uno cada 45 s y 5 por hora por correo; 5/min por IP (`@Throttle`). Misma
+  respuesta exista o no la cuenta (y sin mandar nada si no existe). En Redis solo hash, llaves sin el correo en claro;
+  sin Redis responde 503.
+- `POST /auth/code/verify {email, code}`: devuelve la misma sesión que `/auth/login` (`issueSession`), marca el correo
+  como verificado y conserva `updatedAt` (no cierra otras sesiones). Uso único.
+- `POST /auth/register` sin `password`: acepta `fullName` (o `firstName`/`lastName`) y correo; celular opcional. Crea
+  la cuenta si falta y manda el código; responde `{ ok, message, expiresInSeconds, next: 'verify-code' }`. Con
+  contraseña sigue igual. Contraseña, Google y Apple siguen como opción.
+- Archivos: `apps/api/src/modules/auth/email-code-login.service.ts` (+ spec), `auth.service.ts`
+  (`validatePasswordlessRegistration`, `registerPasswordless`), `auth.controller.ts`, `auth.module.ts`,
+  `notification/email-templates.ts`.
+- Verificado: jest completo 996 pruebas (la de `shrinkPlanImage` solo vence el tiempo de 5 s en la laptop cargada; sola
+  pasa), tsc 0 errores, eslint 0 errores.
+- Pendiente: desplegar con el sí de Adam; las apps (Android/iOS) y la web deben usar estas rutas en su fase 2.
+
 ## 19-12-2026, 22:30 (México) · claude-code · web en el teléfono como app: tienda, compra, panel y escáner (sin desplegar)
 
 - **Pedido de Adam (cita):** «La uiux de teléfonos y jerarquía visual de un móvil nativo app tiene un 2 de 10 de calificación

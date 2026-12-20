@@ -16,6 +16,7 @@ import type { UserRole } from '@prisma/client';
 import type { Response } from 'express';
 import { AccountDeletionService, type DeleteAccountInput } from './account-deletion.service';
 import { AuthService } from './auth.service';
+import { EmailCodeLoginService } from './email-code-login.service';
 import { InvitationsService } from './invitations.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { OrgAccessGuard } from './org-access.guard';
@@ -47,7 +48,8 @@ export class AuthController {
     private invitations: InvitationsService,
     private social: SocialAuthService,
     private socialProof: SocialProofService,
-    private accountDeletion: AccountDeletionService
+    private accountDeletion: AccountDeletionService,
+    private codeLogin: EmailCodeLoginService
   ) {}
 
   @Post('login')
@@ -58,18 +60,42 @@ export class AuthController {
 
   @Post('register')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  register(
+  async register(
     @Body()
     body: {
       email: string;
-      password: string;
-      firstName: string;
-      lastName: string;
+      /** Opcional desde el 20-12-2026: sin contraseña la cuenta se abre con un código. */
+      password?: string;
+      /** Nombre completo en un solo campo (alta sin contraseña). */
+      fullName?: string;
+      firstName?: string;
+      lastName?: string;
       phone?: string;
       acceptTerms?: boolean;
     }
   ) {
-    return this.auth.register(body ?? ({} as never));
+    if (body?.password == null || body.password === '') {
+      // Alta sin contraseña: crea la cuenta (si falta) y manda el código. La sesión
+      // sale de `auth/code/verify`. Misma respuesta exista o no el correo.
+      const { email } = await this.auth.registerPasswordless(body ?? {});
+      const sent = await this.codeLogin.requestCode(email);
+      return { ...sent, next: 'verify-code' as const };
+    }
+    return this.auth.register(body as never);
+  }
+
+  /** Manda un código de 6 dígitos al correo para entrar sin contraseña. */
+  @Post('code/request')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  requestLoginCode(@Body() body: { email?: string }) {
+    return this.codeLogin.requestCode(body?.email);
+  }
+
+  /** Cambia el código por la misma sesión que devuelve `auth/login`. */
+  @Post('code/verify')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  verifyLoginCode(@Body() body: { email?: string; code?: string }) {
+    return this.codeLogin.verifyCode(body?.email, body?.code);
   }
 
   /**
