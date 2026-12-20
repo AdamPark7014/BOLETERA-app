@@ -4111,7 +4111,9 @@ button.kpi:focus-visible {
   }
 
   .pageHead.pageHead > :is(button, a),
-  .pageHead.pageHead > div > :is(button, a) {
+  .pageHead.pageHead > div > :is(button, a),
+  .panelHead.panelHead > :is(button, a),
+  .sectionHead.sectionHead > :is(button, a) {
     height: 44px;
     min-height: 44px;
     padding-block: 0;

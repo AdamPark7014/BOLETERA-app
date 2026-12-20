@@ -754,3 +754,15 @@
     padding: 0 16px;
   }
 }
+
+/* Teléfono: «Crear evento» mide 44 px como la acción de las demás pantallas (revisión r15: medía 40). */
+@media (max-width: 640px) {
+  .toolbar.toolbar > a {
+    min-height: 44px;
+    height: 44px;
+    padding-block: 0;
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+  }
+}
