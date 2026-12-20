@@ -1,5 +1,6 @@
 # RELEVO
 
+> 20-12 03:30 · claude-code · «avísame cuando abra la venta» en main sin publicar (migración `sale_alerts`, correo apagado); ver `BITACORA.md`.
 > 20-12 03:10 · claude-code · API ola 3 en main sin publicar (metrics/today, metrics/pending, syntheticEmail); ver `BITACORA.md`.
 > 20-12 02:40 · claude-code · API ola 2 en main sin publicar (mejor lugar como propuesta, accesible, seguir; migración `follows`); ver `BITACORA.md`.
 > 20-12 02:05 · claude-code · Puerta Android v2 en main sin desplegar: veredicto a pantalla completa, sonido/vibración por veredicto, elegir mi puerta (`zoneId`, PUERTA EQUIVOCADA, rebotes en vivo), lector HID, código a mano, deshacer entrada, zoom/enfoque, sin señal con «Sincronizar»; clon limpio: 893 pruebas verdes y assembleDebug ✓; capataz sin capturas (no 10); ver `BITACORA.md` 02:05.

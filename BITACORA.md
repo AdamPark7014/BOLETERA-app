@@ -3,6 +3,20 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:30 (México) · claude-code · API: «avísame cuando abra la venta» (sin publicar; migración `sale_alerts`)
+
+Pedido por el coordinador después de la ola 3: guardar el aviso en la tabla con el correo apagado y sin push.
+- Tabla `SaleAlert` (migración `20261220100000_sale_alerts`), única por cuenta y evento, con `notifiedAt`.
+- Comprador: `GET me/sale-alerts`, `POST|DELETE me/sale-alerts/:eventId`. Si la venta ya abrió no guarda nada y
+  responde `saleOpen: true`; borradores y eventos privados dan 404.
+- Promotor: `GET admin/events/:eventId/sale-alerts` (cuántos esperan) y `POST .../notify { send }`. Solo avisa con la
+  venta abierta, con `SALE_ALERT_EMAILS_ENABLED=true` y `send: true`; si no, regresa la vista previa. Cada persona
+  recibe un solo aviso (se marca `notifiedAt` antes de encolar) y se saltan los correos de relleno de taquilla.
+- `.env.example`: `SALE_ALERT_EMAILS_ENABLED=false`. Push queda para cuando Adam dé Firebase y APNs.
+- Al borrar una cuenta se borran sus avisos. Pruebas: 116 suites, 1,048 pruebas en verde.
+- Trampa: `prisma generate` falló al renombrar el DLL del motor (EPERM, otro proceso lo tiene abierto); los tipos y el
+  JS sí se generaron, y la copia `generated/client/schema.prisma` se escribió a mano con `prisma format`.
+
 ## 20-12-2026, 03:10 (México) · claude-code · API ola 3 de la app premium (sin publicar, sin migración)
 
 Lo que pedía SISTEMA-V2 §8 para administración y promotor y que no existía:
