@@ -3,6 +3,29 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 12:30 (México) · claude-code · Android Fase 2 (comprador) y visor 3D en la ficha y al elegir asientos (en main, SIN publicar)
+
+Encargo del coordinador (Android; solo `apps/mobile-native/android` y el visor). Adam: «Aplica todo de la forma más profesional que tú consideres»,
+«Continúa llevándolo a 10», «la app esta en un 2 de 10 en funcionalidad y diseño», «no puedes ver los mapas embebidos en la app o en 3 d».
+- **Cuenta y sesión** (`3196dbab`, `dea9d9c4`, `4840bf2a`, `a9b2f40f`): un 401 del candado del entorno ya no sale como «contraseña incorrecta»;
+  cualquier cuenta entra a Comprador y vuelve a su trabajo (los modos salen por rol); Marfil ya no arranca negro; la cartelera manda
+  `X-Tenant-Host`; las cuentas sin contraseña eliminan la cuenta con el código del correo. Boletos, Abonos, Perfil, Ajustes, Acerca y Licencias en
+  `9aad2f47`…`aac03fbc`, `41e68f35`, `12b1382e`.
+- **Visor 3D** (`4f7693b9`, `419b37cf`, `9ac83be5`): en el WebView el lienzo salía negro porque `html/body/#raiz` medían 0 de alto (arreglado con
+  `#raiz{position:fixed;inset:0}`); la sala llena el ancho del teléfono (`phoneFraming`) y el piso se desvanece en vez de acabar en franja negra; abrir el 3D
+  ya acostado y en frío dejaba el lienzo negro hasta cambiar de tamaño: un ajuste de 1 px lo despierta (parche, causa raíz sin aislar).
+  Se regeneraron los paquetes de Android **y de iOS** (`Resources/Visor3D/*`): el agente de iOS debe tomar esa versión y revisar el WKWebView.
+- **Integración** (`adf3c194`, `ui/Ficha3D.kt`, `ui/mapa/Seleccion3D.kt`, 12 pruebas): segmentado «Plano · 3D» en la ficha y en el mapa a pantalla completa (solo si el
+  evento trae mapa); estado vivo de asientos por `GET 3d/events/{id}/interactive` (opcional); tocar asiento o zona en 3D abre la misma hoja que el plano;
+  «Desde tu asiento». Teléfono acostado: el mapa empieza bajo la barra de estado y «Volver» queda a la derecha. La actividad atiende giro, tamaño y fuente (`configChanges`):
+  antes, al girar, la app volvía a la ficha y perdía mapa, 3D y asientos.
+- **Verificación.** Pruebas en clon limpio de `origin/main`: 1,257 pruebas, 0 fallas, `assembleDebug` verde; `lint-movil` sin hallazgos en Android (los de iOS son de otro hilo).
+  Emulador 5554 (WebGL2 sí hay): Arena de 17,599 asientos en Noche y Marfil, vertical y acostado; gestos, asiento elegido, «Desde tu asiento», giro con selección;
+  evento sin mapa sin errores. Capturas e índice con notas honestas en `C:\dev\datos\capataz\boletera-app\2026-12-20-mapas-3d\INDICE-ANDROID.md` y
+  `…\2026-12-20-fase2-android\INDICE.md`. Capataz: no es 10/10 todavía (9 en lo comprobado, 8 en 3D por los chips del visor sobre la sala; 6 en «Preparando el 3D…»); no se publica.
+- **Pendiente.** Tope de asientos en 3D en pantalla, vista previa en línea de tableta, rendimiento en un teléfono de gama baja, chips «Accesible» (el API no manda el dato),
+  indicador al «Preparando el 3D…», ocultar «Confirmar con Google» en cuentas con solo código, y revisar en iOS el fondo oscuro del lienzo en Marfil.
+
 ## 20-12-2026, 06:40 (México) · claude-code · iOS Puerta v2 completa (paquete I-PUERTA): veredicto de pantalla completa, mi puerta, código a mano, deshacer, lector externo
 
 Adam (20-12): la app «es como un 4 de 10… ejecuta todo lo que falte para ser una boletera premium». Paquete I-PUERTA del coordinador.
