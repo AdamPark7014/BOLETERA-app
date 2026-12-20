@@ -234,4 +234,4 @@ jobs:
           path: |
             ${{ env.AAB }}
             ${{ env.MAPPING }}
-          retention-days: 7
+          retention-days: 14
