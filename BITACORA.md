@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 18:40 (México) · claude-code · Brevo y main 22ef1d1e en producción
+
+- **Adam:** «si» a publicar los correos de Brevo con el boleto nuevo. Respaldo `respaldos/blackticket-20261219-antes-brevo.dump`
+  y `env-20261219-antes-brevo` en `/opt/blackticket`. En `C:\dev\secrets\boletera\servidor\.env`: `BREVO_API_KEY` (la de la
+  cuenta Nexara, la misma de Ágora) y `MAIL_FROM="Black Ticket <noreply@blackticketapp.com>"`; copia previa `.env.antes-brevo-20261219`.
+- **Desplegado `blackticket:22ef1d1e`** (main; lo de después solo toca Android) con los mismos pasos de `desplegar.sh` a mano:
+  el script pide 6 GB libres y había 4.3 (la capa nueva pesa 1.7 GB). Sin migraciones. `dc617046` queda para volver atrás.
+  Servidor con 2.3 GB libres al terminar: liberar antes del siguiente despliegue.
+- **Verificado:** `bt-api` sano y su log dice «Correo por la API de Brevo»; `SSR_FORWARD_SECRET` en `bt-web` (65 bytes);
+  portada, `/events`, ficha del evento, búsqueda y la orden responden 200 con el host real y la cartelera carga. Reenvío
+  de la cortesía `ORD-9VSZ-KMCJ-YANV` desde el código desplegado: confirmación y PDF entregados y abiertos (Brevo). El
+  reenvío renueva la credencial: el enlace del primer correo a mano ya no sirve, el del nuevo sí.
+
 ## 19-12-2026, 18:40 (México) · claude-code · app Android ronda 7 del capataz: taquilla, puerta, promotor, comprador, admin y mapa (sin desplegar)
 
 - **Pedido:** corregir lo que dejó la revisión de la ronda 6 (`C:\dev\datos\capataz\boletera-app\2026-12-19-r6\REVISION-promotor-taquilla-puerta.md` y

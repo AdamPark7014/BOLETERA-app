@@ -1,5 +1,7 @@
 # RELEVO
 
+> 19-12 18:40 · claude-code · `22ef1d1e` en producción con correo por Brevo (llave en el .env local y del servidor); respaldo `antes-brevo`; servidor con 2.3 GB libres; ver `BITACORA.md`.
+
 > 19-12 18:40 · claude-code · app Android ronda 7 del capataz en main sin desplegar (taquilla: dinero y 2.0/acostado; puerta; promotor; comprador/admin; mapa con asientos para lector): 754 pruebas verdes; falta vista desde el asiento (decide Adam), formularios de Común y tabletas; ver `BITACORA.md`.
 
 > 19-12 16:30 · claude-code · capataz 11 tamaños: tienda a 1640 px en 2K, un solo dorado, panel sin zoom y órdenes de 12 en 12 (`3c17399d` sin desplegar); tienda se audita compilada en 3041; ver `BITACORA.md`.
