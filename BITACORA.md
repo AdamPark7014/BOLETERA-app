@@ -3,6 +3,37 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 19:30 (México) · claude-code · app iOS ronda 7 del capataz: 10 perfiles, 286 IDs revisados contra capturas (sin desplegar)
+
+- **Pedido de Adam (vía el coordinador):** ronda 7 de arreglos del capataz en la app nativa iOS, meta 10/10 en todos los perfiles,
+  sin dejar BLOQUEO, GRAVE o MEDIO abierto ni nada sin ver. Sin vista desde el asiento ni Apple Wallet (los decide Adam).
+- **Commits (main, todos `Agente: claude-code`, solo `apps/mobile-native/ios/**`, ~38):** mapa `4f86b61`, entrar+promotor `1372abe`, puerta
+  `b22f10c`, taquilla `580bf7a`, admin+comunes `c9248c0`, comprador `f7bcd4d`, capturador `bc257fa`; tanda 7b `ec15090`, `e740ae8`, `7fec9b6`,
+  `c582d2f`, `0c85407`, `deb12a1`, `1187203`; tanda 7c `649f3af` (mapa), `7751f73` (comprador), `fdee040` (admin), `1650734` (taquilla),
+  `ca3d5ed` (puerta: el teclado ya no reacomoda Escanear), `424c394` (puerta: veredicto sin «…»); admin Hoy `eb18fff` (7d), `22ef1d1` (7e),
+  `4d39829` (7f); capturador `0c82ff1` (tope de 50 min por prueba).
+- **Decisión de diseño que cambia MAPA-R6-09:** la **franja de escenario de 32 pt reemplaza a la píldora flotante «Escenario»** (la píldora tapaba
+  filas al acercar); la franja solo aparece cuando el escenario está a la vista. Con letra de accesibilidad el plano ya no se fija (38 % del alto).
+- **Verificación:** `ios-build.yml` verde en el HEAD de iOS (`4d39829b`, corrida 50559958552: compila la app y las UITests y pasan todas las
+  XCTest, con pruebas nuevas por regla en `BlackTicketTests/*Ronda8*Tests.swift`). Capturas: 761 PNG en
+  `C:\dev\datos\capataz\boletera-app\2026-12-20-r7-ios` con `INDICE.md` (tabla de IDs de r6 → cerrado con su captura o abierto con su razón) y
+  `_procedencia.json` (corrida y commit de cada PNG). Resultado: **286 IDs: 203 cerrado, 11 verificado por prueba, 1 por prueba, 63 abierto,
+  8 pendiente; ningún BLOQUEO ni GRAVE abierto.**
+- **Hallazgos de proceso:** (1) `testPuerta` se colgaba 50 min en iPhone: tras teclear en el campo de pruebas de Escanear el simulador no
+  quedaba en reposo; arreglo `ca3d5ed`; con `424c394` volvió a colgar 1 de 2 veces en letra grande y accesibilidad pero las recapturas pasaron:
+  intermitente (arnés/DEBUG), abierto como PU8-02/PU8-03. (2) ADM-R7-02 (Admin Hoy iPhone vertical, selector «Hoy/7 días/30 días» bajo la
+  cabecera): tres intentos; el selector pasó de ≈22 pt a ≈6 pt recortado y solo cuando llega «vs. ayer a esta hora»; queda abierto MENOR con
+  causa sin confirmar. (3) Regresión mía de 7b (`EventoDetalleView` sin `disposicion:`, MAPA-R7-01) cazada y cerrada en 7c.
+- **Quedan abiertos (con razón en el INDICE):** decisión de Adam (Wallet, asiento, logo «B», «Ya entró» ámbar/rojo, campo de Buscar, cámara
+  negada, tope de letra, 12 h fijas, avatar); necesita API (`taquilla-pos.service.ts:1019-1026` venta mixta sale «Efectivo»; apartados
+  `POST taquilla/holds/extend` y validar `holdIds`; QR de abonos `season-checkout.service.ts:127-159`; neto y liquidación del promotor; `color`
+  por zona del promotor); siembra de CI (`seed-ci.ts:134`: zona agotada y lista de espera; asiento con puerta); 8 pendientes por límite del
+  capturador (Buscar sin señal/error/cargando y sesión vencida del comprador; Entregar y Corte de taquilla en horizontal); MENORES de la app
+  para la revisión en frío (COMP-R4-07 título cortado en la ficha de evento, ADM-R7-02, ADM-R8-06 jalar para refrescar bajo la cabecera).
+- **Paridad:** Android pendiente (iPad vertical a dos paneles, dinero de Hoy, colores de zona, `cashDue`, «Entró a las … por …», franja de
+  escenario, historial apilado, hoja de cerrar sesión con pie fijo); la lleva el otro agente. Web y API: no aplica (solo iOS).
+- **Máquina:** el disco C: de la laptop de Adam quedó con ~27 GB libres (umbral 150): conviene liberar espacio (skill `mantenimiento-laptop`).
+
 ## 19-12-2026, 19:00 (México) · claude-code · boletos con código de acceso y sin título encimado (`a430b241`, sin desplegar)
 
 - **Adam** (captura del iPhone): «Revisa que no se encimen… si no cualquiera con ese link puede entrar»; aprobó la propuesta:
