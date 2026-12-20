@@ -193,7 +193,7 @@ function Overview({ token }: { token: string }) {
                       : frame.goldLink
                   }
                 >
-                  Reintentar avisos
+                  Ver aviso sin entregar
                 </a>
               ) : (
                 <TicketButton variant="secondary" onClick={reload} disabled={loading}>

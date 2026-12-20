@@ -190,13 +190,13 @@ export function automationHealth(data: AutomationsOverview): AutomationHealth {
       `${plural(stillFailing.length, 'proceso con', 'procesos con')} ${plural(n, 'falla', 'fallas')} en 24 h`
     );
   }
-  if (recovered.length > 0) {
-    parts.push(
-      recovered.length === 1
-        ? '1 proceso falló hoy y ya se recuperó'
-        : `${recovered.length} procesos fallaron hoy y ya se recuperaron`
-    );
-  }
+  // Lo que se recuperó solo no pide nada: va como nota, no cuenta en «N cosas necesitan tu atención» (revisión r15).
+  const recoveredNote =
+    recovered.length === 0
+      ? ''
+      : recovered.length === 1
+        ? '1 proceso falló hoy y ya se recuperó solo.'
+        : `${recovered.length} procesos fallaron hoy y ya se recuperaron solos.`;
   if (erroredWithoutCount.length > 0) {
     parts.push(plural(erroredWithoutCount.length, 'proceso con error', 'procesos con error'));
   }
@@ -220,13 +220,14 @@ export function automationHealth(data: AutomationsOverview): AutomationHealth {
       title: 'Todo al día',
       detail:
         summary.never > 0
-          ? `${running}; ${summary.never} esperan su primera corrida.`
-          : `${running}.`,
+          ? `${running}; ${summary.never} esperan su primera corrida.${recoveredNote ? ` ${recoveredNote}` : ''}`
+          : `${running}.${recoveredNote ? ` ${recoveredNote}` : ''}`,
     };
   }
 
   const details: string[] = [];
-  if (withFailures.length > 0) details.push(`Con fallas: ${namesOf(withFailures)}.`);
+  if (stillFailing.length > 0) details.push(`Con fallas: ${namesOf(stillFailing)}.`);
+  if (recoveredNote) details.push(recoveredNote);
   if (late.length > 0) details.push(`Atrasados: ${namesOf(late)}.`);
   if (unsent > 0) details.push('Los avisos se reintentan en «Avisos a compradores».');
   if (rec.errors + rec.warns > 0) details.push('El cuadre de cuentas está en «Conciliación».');
@@ -241,7 +242,9 @@ export function automationHealth(data: AutomationsOverview): AutomationHealth {
     detail:
       parts.length === 1
         ? details.join(' ')
-        : parts.map((part) => `• ${capitalize(part)}`).join('\n'),
+        : [...parts.map((part) => `• ${capitalize(part)}`), recoveredNote]
+            .filter(Boolean)
+            .join('\n'),
   };
 }
 
