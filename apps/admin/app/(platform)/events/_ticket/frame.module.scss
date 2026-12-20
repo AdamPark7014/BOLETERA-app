@@ -4082,3 +4082,19 @@ button.kpi:focus-visible {
 .kpi > .kpiNote {
   flex-shrink: 0;
 }
+
+/* Teléfono: la acción del encabezado mide lo mismo en todas las pantallas, 44 px, y se alinea al centro del título
+   (revisión r14: «Crear evento» medía 40, 44, 48 o 56 px según la pantalla). */
+@media (max-width: 640px) {
+  .pageHead.pageHead {
+    align-items: center;
+  }
+
+  .pageHead.pageHead > :is(button, a),
+  .pageHead.pageHead > div > :is(button, a) {
+    height: 44px;
+    min-height: 44px;
+    padding-block: 0;
+    box-sizing: border-box;
+  }
+}

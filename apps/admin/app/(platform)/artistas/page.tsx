@@ -298,7 +298,7 @@ function ArtistasBody() {
           <Field
             kind="search"
             label="Buscar artista"
-            placeholder="Escribe su nombre"
+            placeholder="Buscar artista"
             value={search}
             autoComplete="off"
             onChange={(event) => setSearch(event.target.value)}
