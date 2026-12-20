@@ -15,7 +15,7 @@ import {
   getCheckoutIdempotencyKey,
 } from '@/lib/checkout-attempt';
 import { useCartStore } from '@/lib/cart-store';
-import { orderPath, saveOrderAccessToken } from '@/lib/order-access';
+import { orderPath, saveOrderAccessToken, saveOrderDeviceToken } from '@/lib/order-access';
 import {
   formatCountdown,
   isDeferredMethod,
@@ -57,6 +57,8 @@ type CreatedOrder = {
   publicId: string;
   /** Se entrega UNA sola vez, aquí. Es la credencial del comprador invitado. */
   accessToken?: string;
+  /** Pase de este navegador para ver el QR sin pedir código (orders/order-device.ts). */
+  deviceToken?: string;
   totalAmount?: string;
   currency?: string;
   expiresAt?: string;
@@ -526,6 +528,8 @@ function CheckoutForm() {
       // a la pasarela, que vuelve por una URL que el banco compone y en la que
       // no cabe el token).
       saveOrderAccessToken(order.publicId, order.accessToken);
+      // Este navegador compró: queda confirmado y no se le pide código para ver el QR.
+      saveOrderDeviceToken(order.publicId, order.deviceToken);
       clearCheckoutAttempt();
       clearAffiliateRef();
 

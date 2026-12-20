@@ -731,6 +731,47 @@ export function passwordResetEmail(ctx: {
   };
 }
 
+/**
+ * Código para confirmar el teléfono donde se verán los boletos (compra sin cuenta).
+ * Sin enlace: el código se teclea en la página que ya está abierta.
+ */
+export function deviceCodeEmail(ctx: {
+  firstName?: string | null;
+  code: string;
+  eventTitle?: string | null;
+  minutes: number;
+}): EmailDocument {
+  return {
+    subject: `Tu código para ver tus boletos: ${ctx.code}`,
+    preheader: `Vence en ${ctx.minutes} minutos. No lo compartas.`,
+    heading: 'Confirma que eres tú',
+    blocks: [
+      {
+        kind: 'paragraph',
+        text: `${ctx.firstName ? `Hola ${ctx.firstName}. ` : ''}Escribe este código en la página para ver tus boletos${ctx.eventTitle ? ` de ${ctx.eventTitle}` : ''} en este teléfono.`,
+      },
+      {
+        kind: 'code',
+        label: 'Código',
+        value: ctx.code,
+        helper: `Vence en ${ctx.minutes} minutos y sirve una sola vez.`,
+      },
+      {
+        kind: 'callout',
+        tone: 'warning',
+        title: 'No lo compartas',
+        text: 'Con este código alguien más podría ver tu QR y entrar con tu boleto. Black Ticket nunca te lo pide por teléfono ni por WhatsApp.',
+      },
+      {
+        kind: 'paragraph',
+        muted: true,
+        text: 'Si no fuiste tú, ignora este correo: sin el código nadie ve tus boletos.',
+      },
+    ],
+    footerNote: 'Correo de seguridad de tu compra.',
+  };
+}
+
 export function ticketTransferEmail(ctx: {
   eventTitle: string;
   transferCode: string;

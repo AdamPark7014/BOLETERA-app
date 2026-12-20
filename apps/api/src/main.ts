@@ -143,6 +143,8 @@ async function bootstrap() {
       'X-Cashier-Id',
       'Idempotency-Key',
       'X-Forwarded-For',
+      // Pase del teléfono confirmado para ver los boletos (orders/order-device.ts).
+      'X-Bt-Device',
     ],
   });
 

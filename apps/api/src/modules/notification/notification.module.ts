@@ -17,6 +17,6 @@ import { TicketPdfService } from './ticket-pdf.service';
     MailService,
     TicketPdfService,
   ],
-  exports: [NotificationService, NotificationOutboxService, TicketPdfService],
+  exports: [NotificationService, NotificationOutboxService, TicketPdfService, MailService],
 })
 export class NotificationModule {}

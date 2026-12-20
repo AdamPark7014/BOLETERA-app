@@ -29,7 +29,7 @@ describe('OrdersService · acceso de invitado tras rotar el token', () => {
   const assertAccess = (order: object, token: string) =>
     (
       service as unknown as {
-        assertOrderAccess: (o: object, r: { accessToken: string }) => Promise<void>;
+        assertOrderAccess: (o: object, r: { accessToken: string }) => Promise<string>;
       }
     ).assertOrderAccess(order, { accessToken: token });
 
@@ -42,8 +42,8 @@ describe('OrdersService · acceso de invitado tras rotar el token', () => {
       accessTokenPrevHash: hash('anterior'),
       accessTokenAt: new Date(Date.now() - 60_000),
     };
-    await expect(assertAccess(order, 'nuevo')).resolves.toBeUndefined();
-    await expect(assertAccess(order, 'anterior')).resolves.toBeUndefined();
+    await expect(assertAccess(order, 'nuevo')).resolves.toBe('link');
+    await expect(assertAccess(order, 'anterior')).resolves.toBe('link');
   });
 
   it('el token anterior deja de valer pasadas 24 h; uno inventado nunca vale', async () => {
@@ -53,7 +53,7 @@ describe('OrdersService · acceso de invitado tras rotar el token', () => {
       accessTokenPrevHash: hash('anterior'),
       accessTokenAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
     };
-    await expect(assertAccess(order, 'nuevo')).resolves.toBeUndefined();
+    await expect(assertAccess(order, 'nuevo')).resolves.toBe('link');
     await expect(assertAccess(order, 'anterior')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(assertAccess(order, 'inventado')).rejects.toBeInstanceOf(ForbiddenException);
   });

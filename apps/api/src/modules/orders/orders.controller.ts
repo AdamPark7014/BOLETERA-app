@@ -26,8 +26,14 @@ import { PaymentService } from '../payment/payment.service';
 import { BuyerSelfServiceService } from './buyer-self-service.service';
 import { CreateOrderDto, RefundPayoutClabeDto, type OrderRequester } from './orders.dto';
 import { OrdersService } from './orders.service';
+import { DEVICE_HEADER } from './order-device';
+import { OrderDeviceService } from './order-device.service';
 
-type OptionalAuthRequest = { user?: { sub: string; email?: string; role?: string } };
+type OptionalAuthRequest = {
+  user?: { sub: string; email?: string; role?: string };
+  headers?: Record<string, string | string[] | undefined>;
+  query?: Record<string, unknown>;
+};
 
 @ApiTags('Orders')
 @Controller('orders')
@@ -35,7 +41,8 @@ export class OrdersController {
   constructor(
     private orders: OrdersService,
     private selfService: BuyerSelfServiceService,
-    private payments: PaymentService
+    private payments: PaymentService,
+    private devices: OrderDeviceService
   ) {}
 
   @Post()
@@ -231,8 +238,46 @@ export class OrdersController {
     return this.orders.getForRequester(publicId, this.requester(req, accessToken));
   }
 
+  /**
+   * Confirmar este teléfono, paso 1: manda un código de 6 dígitos al correo del
+   * comprador. Pide la misma credencial que leer la orden (enlace o sesión).
+   */
+  @Post(':publicId/device-code')
+  @HttpCode(200)
+  @UseGuards(OptionalJwtAuthGuard)
+  sendDeviceCode(
+    @Param('publicId') publicId: string,
+    @Request() req: OptionalAuthRequest,
+    @Query('accessToken') accessToken?: string
+  ) {
+    return this.devices.sendDeviceCode(publicId, this.requester(req, accessToken));
+  }
+
+  /** Paso 2: con el código correcto devuelve el pase del teléfono (30 días). */
+  @Post(':publicId/device-verify')
+  @HttpCode(200)
+  @UseGuards(OptionalJwtAuthGuard)
+  verifyDeviceCode(
+    @Param('publicId') publicId: string,
+    @Body() body: { code?: unknown },
+    @Request() req: OptionalAuthRequest,
+    @Query('accessToken') accessToken?: string
+  ) {
+    return this.devices.verifyDeviceCode(
+      publicId,
+      this.requester(req, accessToken),
+      typeof body?.code === 'string' ? body.code : ''
+    );
+  }
+
   /** Identidad del solicitante: JWT verificado o token del enlace del correo. */
   private requester(req: OptionalAuthRequest, accessToken?: string): OrderRequester {
-    return { userId: req.user?.sub, email: req.user?.email, accessToken };
+    // El pase del teléfono llega en encabezado; el PDF se baja con <a href>, ahí va en `device`.
+    const fromHeader = req.headers?.[DEVICE_HEADER];
+    const fromQuery = req.query?.device;
+    const deviceToken =
+      (Array.isArray(fromHeader) ? fromHeader[0] : fromHeader) ||
+      (typeof fromQuery === 'string' ? fromQuery : undefined);
+    return { userId: req.user?.sub, email: req.user?.email, accessToken, deviceToken };
   }
 }

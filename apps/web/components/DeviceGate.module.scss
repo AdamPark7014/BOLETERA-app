@@ -1,0 +1,115 @@
+// «Confirma que eres tú»: mismo marco que el boleto, una sola acción dorada.
+@use '../styles/bt' as bt;
+
+.gate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 440px;
+  padding: 28px 24px;
+  border-radius: 24px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+
+  @include bt.phone {
+    padding: 24px 18px;
+  }
+}
+
+.lock {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--gold-wash);
+  color: var(--gold);
+}
+
+.title {
+  @include bt.headline(26px);
+  line-height: 1.05;
+}
+
+.text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+
+  strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.code {
+  width: 100%;
+  max-width: 260px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--bg, #000);
+  color: var(--text);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 28px;
+  letter-spacing: 0.35em;
+  text-align: left;
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px var(--gold-wash);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--danger, #e5484d);
+    box-shadow: none;
+  }
+}
+
+.primary {
+  @include bt.pill-primary;
+  width: 100%;
+  max-width: 320px;
+}
+
+.link {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    color: var(--text-secondary);
+    cursor: default;
+  }
+}
+
+.error {
+  margin: -4px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--danger, #ff6b6b);
+}

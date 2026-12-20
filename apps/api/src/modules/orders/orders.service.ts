@@ -68,6 +68,7 @@ import { ChannelQuotaService } from '../channel-management/channel-quota.service
 import { TicketPdfService } from '../notification/ticket-pdf.service';
 import { BillingService } from '../billing/billing.service';
 import type { OrderRequester } from './orders.dto';
+import { DEVICE_REQUIRED_CODE, issueDeviceToken, verifyDeviceToken } from './order-device';
 import { maskClabe } from './clabe';
 import { walletTicketFields } from './ticket-wallet-fields';
 
@@ -816,6 +817,8 @@ export class OrdersService {
       return {
         ...full,
         accessToken,
+        // El navegador que compra queda confirmado: no se le pide código.
+        deviceToken: issueDeviceToken(order.id).deviceToken,
         paymentAction: {
           gateway: 'CENTUMPAY',
           intentId: intent.intentId,
@@ -1065,7 +1068,8 @@ export class OrdersService {
       include: { items: { include: { tickets: true } }, payment: true, event: true },
     });
     if (!full) throw new NotFoundException('Order not found');
-    return { ...full, accessToken };
+    // El navegador que compra queda confirmado: no se le pide código.
+    return { ...full, accessToken, deviceToken: issueDeviceToken(order.id).deviceToken };
   }
 
   /**
@@ -1337,7 +1341,10 @@ export class OrdersService {
    */
   async getForRequester(publicId: string, requester: OrderRequester) {
     const order = await this.getByPublicId(publicId);
-    await this.assertOrderAccess(order, requester);
+    const via = await this.assertOrderAccess(order, requester);
+    // Con solo el enlace del correo se ve la compra, no los códigos de los boletos:
+    // esos piden el teléfono confirmado (código de 6 dígitos al correo).
+    const deviceVerified = via === 'account' || verifyDeviceToken(requester.deviceToken, order.id);
     // El token nunca vuelve en una lectura: solo se entregó al crear la orden.
     const {
       accessTokenHash: _hash,
@@ -1352,11 +1359,20 @@ export class OrdersService {
     const items = safe.items.map((item) => ({
       ...item,
       tickets: item.tickets.map((t) =>
-        held.has(t.id) ? t : { ...t, code: null, transferred: true }
+        held.has(t.id)
+          ? deviceVerified
+            ? t
+            : { ...t, code: null }
+          : { ...t, code: null, transferred: true }
       ),
     }));
     const policies = await this.deadlineDaysByOrg([order.organizationId]);
-    return { ...safe, items, ...this.buyerDeadlineDays(order.organizationId, policies) };
+    return {
+      ...safe,
+      items,
+      deviceVerified,
+      ...this.buyerDeadlineDays(order.organizationId, policies),
+    };
   }
 
   /**
@@ -1574,7 +1590,7 @@ export class OrdersService {
    * Concede acceso al dueño de la orden, al correo del comprador o a quien
    * presente el token de acceso vigente que se envió por correo.
    */
-  private async assertOrderAccess(
+  async assertOrderAccess(
     order: {
       userId: string | null;
       buyerEmail: string;
@@ -1583,8 +1599,8 @@ export class OrdersService {
       accessTokenPrevHash?: string | null;
     },
     requester: OrderRequester
-  ) {
-    if (requester.userId && order.userId === requester.userId) return;
+  ): Promise<'account' | 'link'> {
+    if (requester.userId && order.userId === requester.userId) return 'account';
 
     let email = requester.email;
     if (!email && requester.userId) {
@@ -1594,11 +1610,11 @@ export class OrdersService {
       });
       email = user?.email;
     }
-    if (email && email.toLowerCase() === order.buyerEmail.toLowerCase()) return;
+    if (email && email.toLowerCase() === order.buyerEmail.toLowerCase()) return 'account';
 
     if (requester.accessToken && order.accessTokenHash && order.accessTokenAt) {
       const fresh = Date.now() - order.accessTokenAt.getTime() < ACCESS_TOKEN_TTL_MS;
-      if (fresh && this.tokenMatches(requester.accessToken, order.accessTokenHash)) return;
+      if (fresh && this.tokenMatches(requester.accessToken, order.accessTokenHash)) return 'link';
       // El enlace anterior vale 24 h desde la rotación (correo de confirmación).
       const inGrace = Date.now() - order.accessTokenAt.getTime() < PREV_ACCESS_TOKEN_GRACE_MS;
       if (
@@ -1606,11 +1622,30 @@ export class OrdersService {
         order.accessTokenPrevHash &&
         this.tokenMatches(requester.accessToken, order.accessTokenPrevHash)
       ) {
-        return;
+        return 'link';
       }
     }
 
     throw new ForbiddenException('No tienes acceso a esta orden');
+  }
+
+  /**
+   * QR, cartera y PDF: la credencial de entrada. Con cuenta basta la sesión; con
+   * el enlace del correo hace falta además el teléfono confirmado (Adam, 19-12-2026:
+   * «si no cualquiera con ese link puede entrar»).
+   */
+  async assertTicketAccess(
+    order: Parameters<OrdersService['assertOrderAccess']>[0] & { id: string },
+    requester: OrderRequester
+  ) {
+    const via = await this.assertOrderAccess(order, requester);
+    if (via === 'account' || verifyDeviceToken(requester.deviceToken, order.id)) return;
+    throw new ForbiddenException({
+      statusCode: 403,
+      code: DEVICE_REQUIRED_CODE,
+      message:
+        'Confirma este teléfono con el código que te mandamos al correo para ver tus boletos.',
+    });
   }
 
   private tokenMatches(token: string, expectedHash: string) {
@@ -1761,7 +1796,7 @@ export class OrdersService {
   async getQrCodesForOrder(publicId: string, requester: OrderRequester) {
     const order = await this.getByPublicId(publicId);
     // Los QR son la credencial de entrada: mismo control que la orden.
-    await this.assertOrderAccess(order, requester);
+    await this.assertTicketAccess(order, requester);
     if (order.status !== OrderStatus.COMPLETED) {
       throw new BadRequestException('Order not completed');
     }
@@ -1799,7 +1834,7 @@ export class OrdersService {
    */
   async getWalletForOrder(publicId: string, requester: OrderRequester) {
     const order = await this.getByPublicId(publicId);
-    await this.assertOrderAccess(order, requester);
+    await this.assertTicketAccess(order, requester);
     if (order.status !== OrderStatus.COMPLETED) {
       throw new BadRequestException('Order not completed');
     }
@@ -1955,7 +1990,7 @@ export class OrdersService {
 
   async buildTicketsPdf(publicId: string, requester: OrderRequester): Promise<Buffer> {
     const order = await this.getByPublicId(publicId);
-    await this.assertOrderAccess(order, requester);
+    await this.assertTicketAccess(order, requester);
     if (order.status !== OrderStatus.COMPLETED) {
       throw new BadRequestException('Order not completed');
     }

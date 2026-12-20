@@ -8,7 +8,12 @@ import { NamedStatus, formatEventLong } from '@boletera/ui';
 import { useTenantBrand } from '@/components/TenantBrand';
 import { OrderQrCards } from '@/components/OrderQrCards';
 import { SimulateDemoPaymentButton } from '@/components/SimulateDemoPaymentButton';
-import { fetchOrderResource, orderPath, resolveOrderAccessToken } from '@/lib/order-access';
+import {
+  deviceHeaders,
+  fetchOrderResource,
+  orderPath,
+  resolveOrderAccessToken,
+} from '@/lib/order-access';
 import { isDeferredMethod } from '@/lib/payment-window';
 import { getStoredUser } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
@@ -42,6 +47,8 @@ type OrderTicket = {
 
 type OrderDetail = {
   id: string;
+  /** false = abierta solo con el enlace del correo, sin confirmar este teléfono. */
+  deviceVerified?: boolean;
   publicId: string;
   status: string;
   subtotal?: string;
@@ -226,6 +233,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
     const controller = new AbortController();
     const headers: HeadersInit = {};
     if (token) headers.Authorization = `Bearer ${token}`;
+    Object.assign(headers, deviceHeaders(publicId));
     fetch(`${API}/orders/${encodeURIComponent(publicId)}/wallet`, {
       headers,
       credentials: 'include',
@@ -346,6 +354,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
               <OrderQrCards
                 publicId={order.publicId}
                 accessToken={token}
+                onDeviceVerified={() => void load()}
                 expectedCount={tickets.length || 1}
                 seats={tickets}
                 holderName={order.buyerName ?? null}
@@ -458,7 +467,8 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                   </p>
                 )}
                 <div className={styles.actions}>
-                  {completed && (
+                  {/* Sin teléfono confirmado no hay PDF: lleva los códigos de los boletos. */}
+                  {completed && order.deviceVerified !== false && (
                     <TicketsPdfLink apiBase={API} publicId={order.publicId} accessToken={token} />
                   )}
                   <ResendTicketButton apiBase={API} publicId={order.publicId} accessToken={token} />

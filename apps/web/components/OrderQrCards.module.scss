@@ -60,7 +60,7 @@
 .mediaShade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 30%, #1a1a1a 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.35) 100%);
 }
 
 .count {
@@ -75,23 +75,23 @@
 }
 
 .mediaCopy {
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: 10px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
+  padding: 16px 18px 4px;
+  min-width: 0;
 
   span {
     font-size: 14px;
-    color: #e8e3dc;
+    line-height: 1.4;
+    color: var(--text-secondary);
   }
 }
 
 .eventTitle {
-  @include bt.headline(30px);
-  line-height: 0.95;
+  @include bt.headline(26px);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
 }
 
 .facts {
@@ -243,6 +243,10 @@
   @include bt.pill-secondary;
   flex: 1 1 calc(50% - 5px);
   min-height: 48px;
+  padding: 0 12px;
+  // Un renglón por botón: partido en dos se veía encimado en el teléfono.
+  white-space: nowrap;
+  text-align: center;
 }
 
 /* Pastilla «En vivo» con reloj: la pantalla real cambia cada segundo. */

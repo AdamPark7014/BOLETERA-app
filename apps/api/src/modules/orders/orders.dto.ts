@@ -134,6 +134,8 @@ export type OrderRequester = {
   userId?: string;
   email?: string;
   accessToken?: string;
+  /** Pase del teléfono confirmado (`x-bt-device`); ver `order-device.ts`. */
+  deviceToken?: string;
 };
 
 /**

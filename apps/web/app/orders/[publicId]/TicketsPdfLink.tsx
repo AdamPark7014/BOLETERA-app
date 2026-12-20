@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { TicketButton } from '@boletera/ui';
 import { authHeaders, getToken } from '@/lib/auth';
-import { orderApiUrl } from '@/lib/order-access';
+import { orderApiUrl, readOrderDeviceToken } from '@/lib/order-access';
 import styles from './order.module.scss';
 
 /**
@@ -31,8 +31,11 @@ export function TicketsPdfLink({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  if (accessToken) {
-    const href = orderApiUrl(apiBase, publicId, '/tickets.pdf', accessToken);
+  // Con el enlace del correo el PDF pide además el teléfono confirmado (`device`).
+  // Con sesión iniciada y sin pase, se baja con la sesión (camino de abajo).
+  const device = readOrderDeviceToken(publicId);
+  if (accessToken && (device || !getToken())) {
+    const href = orderApiUrl(apiBase, publicId, '/tickets.pdf', accessToken, device);
     return (
       <TicketButton
         type="button"

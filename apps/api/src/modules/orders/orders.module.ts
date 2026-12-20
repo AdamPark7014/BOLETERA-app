@@ -10,6 +10,7 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { BuyerSelfServiceService } from './buyer-self-service.service';
 import { OrdersController } from './orders.controller';
+import { OrderDeviceService } from './order-device.service';
 import { OrdersService } from './orders.service';
 
 @Module({
@@ -25,7 +26,7 @@ import { OrdersService } from './orders.service';
     InventoryModule,
   ],
   controllers: [OrdersController],
-  providers: [OrdersService, BuyerSelfServiceService],
+  providers: [OrdersService, BuyerSelfServiceService, OrderDeviceService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

@@ -35,7 +35,8 @@ describe('POST /orders/:publicId/demo-confirm', () => {
     const controller = new OrdersController(
       orders as unknown as OrdersService,
       {} as BuyerSelfServiceService,
-      payments as unknown as PaymentService
+      payments as unknown as PaymentService,
+      {} as never
     );
     return { controller, payments, orders };
   }

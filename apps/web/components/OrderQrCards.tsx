@@ -5,7 +5,15 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { StageArt } from '@boletera/ui';
 import { shortWhen } from '@/lib/event-display';
-import { fetchOrderResource, readStoredOrderAccessToken } from '@/lib/order-access';
+import { authHeaders } from '@/lib/auth';
+import {
+  DEVICE_REQUIRED_CODE,
+  deviceHeaders,
+  fetchOrderResource,
+  orderApiUrl,
+  readStoredOrderAccessToken,
+} from '@/lib/order-access';
+import { DeviceGate } from './DeviceGate';
 import { readLastTicketQr, saveLastTicketQr } from '@/lib/offline-ticket';
 import styles from './OrderQrCards.module.scss';
 import ring from './OrderQrCards-ring.module.scss';
@@ -60,6 +68,7 @@ export function OrderQrCards({
   allowTransfer = true,
   allowResale = true,
   holderName,
+  onDeviceVerified,
 }: {
   publicId: string;
   accessToken?: string | null;
@@ -70,9 +79,13 @@ export function OrderQrCards({
   allowTransfer?: boolean;
   allowResale?: boolean;
   holderName?: string | null;
+  /** Tras confirmar el teléfono: el padre vuelve a leer la orden (códigos, PDF). */
+  onDeviceVerified?: () => void;
 }) {
   const [data, setData] = useState<QrData | null>(null);
   const [denied, setDenied] = useState(false);
+  const [needsDevice, setNeedsDevice] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const [now, setNow] = useState<number>(0);
@@ -90,6 +103,7 @@ export function OrderQrCards({
         if (res.ok) {
           setData(res.data);
           setDenied(false);
+          setNeedsDevice(false);
           setLoadedAt(Date.now());
           saveLastTicketQr({
             publicId,
@@ -97,6 +111,10 @@ export function OrderQrCards({
             eventTitle: res.data.eventTitle,
             savedAt: Date.now(),
           });
+        } else if (res.forbidden && res.code === DEVICE_REQUIRED_CODE) {
+          // Solo el enlace del correo: falta confirmar este teléfono con el código.
+          setNeedsDevice(true);
+          if (timer) clearInterval(timer);
         } else if (res.forbidden) {
           const cached = readLastTicketQr(publicId);
           if (cached) {
@@ -128,7 +146,7 @@ export function OrderQrCards({
       cancelled = true;
       if (timer) clearInterval(timer);
     };
-  }, [publicId, accessToken]);
+  }, [publicId, accessToken, attempt]);
 
   // Reloj del anillo «cambia en N s»: solo visual, el sondeo manda.
   useEffect(() => {
@@ -136,6 +154,20 @@ export function OrderQrCards({
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  if (needsDevice) {
+    return (
+      <DeviceGate
+        publicId={publicId}
+        accessToken={accessToken ?? readStoredOrderAccessToken(publicId)}
+        onVerified={() => {
+          setNeedsDevice(false);
+          setAttempt((n) => n + 1);
+          onDeviceVerified?.();
+        }}
+      />
+    );
+  }
 
   if (denied) {
     return (
@@ -219,10 +251,10 @@ function calendarHref(event?: TicketEvent | null): string | null {
 
 async function downloadTicketsPdf(publicId: string, accessToken?: string | null) {
   const token = accessToken ?? readStoredOrderAccessToken(publicId);
-  const headers: HeadersInit = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${API}/orders/${encodeURIComponent(publicId)}/tickets.pdf`, {
-    headers,
+  // El token del enlace va en `accessToken`, no como Bearer (ese es para la sesión),
+  // y el pase del teléfono confirmado en su encabezado.
+  const res = await fetch(orderApiUrl(API, publicId, '/tickets.pdf', token), {
+    headers: { ...authHeaders(), ...deviceHeaders(publicId) },
     credentials: 'include',
   });
   if (!res.ok) throw new Error('pdf');
@@ -306,14 +338,16 @@ function Stub({
         <span className={styles.count}>
           Boleto {index + 1} de {total}
         </span>
-        <div className={styles.mediaCopy}>
-          <strong className={styles.eventTitle}>{event?.title ?? 'Tu evento'}</strong>
-          <span>
-            {[event?.startsAt ? shortWhen(event.startsAt) : null, event?.venueName]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        </div>
+      </div>
+
+      {/* El título va debajo del arte, no encima: muchos pósters ya traen su propio texto y se enciman. */}
+      <div className={styles.mediaCopy}>
+        <strong className={styles.eventTitle}>{event?.title ?? 'Tu evento'}</strong>
+        <span>
+          {[event?.startsAt ? shortWhen(event.startsAt) : null, event?.venueName]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
       </div>
 
       <dl className={styles.facts}>
@@ -390,7 +424,7 @@ function Stub({
           ) : null}
           {allowResale ? (
             <Link href="/resale/vender" className={styles.stubButton}>
-              Vender en reventa
+              Revender
             </Link>
           ) : null}
           {publicId ? (

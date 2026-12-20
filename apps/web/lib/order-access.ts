@@ -75,6 +75,40 @@ export function resolveOrderAccessToken(publicId: string, urlToken?: string | nu
   return readStoredOrderAccessToken(publicId);
 }
 
+/**
+ * Pase del teléfono confirmado (Adam, 19-12-2026: «si no cualquiera con ese link
+ * puede entrar»). El enlace del correo abre la compra; el QR, la cartera y el PDF
+ * piden además este pase, que se gana con el código de 6 dígitos que llega al
+ * correo o que el API entrega al navegador que compró. Vive solo en este navegador.
+ */
+const DEVICE_PREFIX = 'boletera_order_device:';
+export const DEVICE_HEADER = 'x-bt-device';
+/** Código del 403 cuando falta confirmar el teléfono. */
+export const DEVICE_REQUIRED_CODE = 'DEVICE_VERIFICATION_REQUIRED';
+
+export function saveOrderDeviceToken(publicId: string, token: string | null | undefined): void {
+  if (typeof window === 'undefined' || !publicId || !token) return;
+  try {
+    window.localStorage.setItem(`${DEVICE_PREFIX}${publicId}`, token);
+  } catch {
+    /* almacenamiento bloqueado: se pedirá el código en cada visita */
+  }
+}
+
+export function readOrderDeviceToken(publicId: string): string | null {
+  if (typeof window === 'undefined' || !publicId) return null;
+  try {
+    return window.localStorage.getItem(`${DEVICE_PREFIX}${publicId}`);
+  } catch {
+    return null;
+  }
+}
+
+export function deviceHeaders(publicId: string): Record<string, string> {
+  const device = readOrderDeviceToken(publicId);
+  return device ? { [DEVICE_HEADER]: device } : {};
+}
+
 /** ¿Hay ALGO con lo que autenticarse? Token de invitado o sesión iniciada. */
 export function hasOrderCredential(token: string | null | undefined): boolean {
   return Boolean(token?.trim()) || Boolean(getToken());
@@ -106,16 +140,30 @@ export function orderApiUrl(
   apiBase: string,
   publicId: string,
   suffix = '',
-  token?: string | null
+  token?: string | null,
+  device?: string | null
 ): string {
   const url = `${apiBase}/orders/${publicId}${suffix}`;
+  const params = new URLSearchParams();
   const trimmed = token?.trim();
-  return trimmed ? `${url}?${API_ORDER_TOKEN_PARAM}=${encodeURIComponent(trimmed)}` : url;
+  if (trimmed) params.set(API_ORDER_TOKEN_PARAM, trimmed);
+  // Solo para descargas con <a href> (PDF), que no mandan encabezados.
+  if (device?.trim()) params.set('device', device.trim());
+  const query = params.toString();
+  return query ? `${url}?${query}` : url;
 }
 
 export type OrderFetchResult<T> =
   | { ok: true; data: T }
-  | { ok: false; status: number; forbidden: boolean; notFound: boolean; message: string };
+  | {
+      ok: false;
+      status: number;
+      forbidden: boolean;
+      notFound: boolean;
+      message: string;
+      /** `DEVICE_VERIFICATION_REQUIRED` cuando falta confirmar el teléfono. */
+      code?: string;
+    };
 
 /**
  * Lectura autenticada de un recurso de la orden. Manda el token si lo hay y
@@ -132,11 +180,14 @@ export async function fetchOrderResource<T>(
   try {
     const res = await fetch(orderApiUrl(apiBase, publicId, suffix, token), {
       ...init,
-      headers: { ...authHeaders(), ...init?.headers },
+      headers: { ...authHeaders(), ...deviceHeaders(publicId), ...init?.headers },
       cache: 'no-store',
     });
     if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { message?: string | string[] };
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string | string[];
+        code?: string;
+      };
       const message = Array.isArray(body.message)
         ? body.message.join('. ')
         : body.message || 'No se pudo leer la orden';
@@ -146,6 +197,7 @@ export async function fetchOrderResource<T>(
         forbidden: res.status === 401 || res.status === 403,
         notFound: res.status === 404,
         message,
+        code: body.code,
       };
     }
     return { ok: true, data: (await res.json()) as T };
