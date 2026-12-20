@@ -1,0 +1,119 @@
+package mx.boletera.mobile.data
+
+import org.json.JSONObject
+import java.net.URLEncoder
+
+/**
+ * Las llamadas de M-EVENTOS: crear, editar, publicar, duplicar y cancelar eventos. El API decide qué roles pasan
+ * (el Promotor no entra por aquí: su cuenta solo usa las rutas de «promoter»); un 403 se explica en pantalla.
+ * Las tres rutas de IA tardan más que el resto (leer un cartel, redactar, dibujar un póster): llevan plazo largo.
+ */
+class AdminEventosApi(private val api: ApiClient) {
+
+    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+    // ── Recintos ──
+
+    suspend fun recintos(): List<RecintoOpcion> = parseRecintosParaElegir(api.get("admin/venues"))
+
+    // ── Crear ──
+
+    /** La IA lee el texto (y el cartel) y arma el borrador. No guarda nada. */
+    suspend fun borradorConIa(texto: String, cartel: ImagenEnBase64?): BorradorDeEvento =
+        parseBorrador(api.post("events/ai/draft", cuerpoDeBorradorIa(texto, cartel), tiempoLargo = true))
+
+    /** Crea el evento en BORRADOR con todas sus zonas (nunca a la venta). Con `cartel`, ese cartel es el arte. */
+    suspend fun crear(borrador: BorradorDeEvento, cartel: ImagenEnBase64? = null): EventoCreado =
+        parseCreacion(api.post("events/ai/create", cuerpoParaCrear(borrador, cartel), tiempoLargo = true))
+
+    /** Rehace el arte (póster 3:4 y portada). Sin imagen lo dibuja con la tipografía de la marca. */
+    suspend fun rehacerPoster(eventoId: String, cartel: ImagenEnBase64? = null, foto: ImagenEnBase64? = null): ResultadoDePoster =
+        parseResultadoDePoster(api.post("events/ai/${enc(eventoId)}/poster", cuerpoDePoster(cartel, foto), tiempoLargo = true))
+
+    // ── Editar ──
+
+    suspend fun evento(id: String): EventoEditable = parseEventoEditable(api.get("events/manage/${enc(id)}/hub"))
+
+    /** Guarda solo lo que viene en `cuerpo` (una sección). */
+    suspend fun guardar(id: String, cuerpo: JSONObject) {
+        api.patch("events/manage/${enc(id)}", cuerpo)
+    }
+
+    suspend fun guardarZona(eventoId: String, zonaId: String, cuerpo: JSONObject) {
+        api.put("events/manage/${enc(eventoId)}/offers/${enc(zonaId)}", cuerpo)
+    }
+
+    // ── Fases de venta ──
+
+    suspend fun fases(eventoId: String): FasesDeVenta = parseFases(api.get("events/manage/${enc(eventoId)}/sale-phases"))
+
+    suspend fun crearFase(eventoId: String, cuerpo: JSONObject) {
+        api.post("events/manage/${enc(eventoId)}/sale-phases", cuerpo)
+    }
+
+    suspend fun cambiarFase(eventoId: String, faseId: String, cuerpo: JSONObject) {
+        api.put("events/manage/${enc(eventoId)}/sale-phases/${enc(faseId)}", cuerpo)
+    }
+
+    suspend fun quitarFase(eventoId: String, faseId: String) {
+        api.delete("events/manage/${enc(eventoId)}/sale-phases/${enc(faseId)}")
+    }
+
+    // ── Publicar ──
+
+    suspend fun listaDePublicacion(eventoId: String): ListaDePublicacion =
+        parseListaDePublicacion(api.get("events/manage/${enc(eventoId)}/publish-validation"))
+
+    /** Iguala el cupo del evento a las butacas del mapa. */
+    suspend fun igualarAforo(eventoId: String) {
+        api.post("events/manage/${enc(eventoId)}/sync-capacity", JSONObject())
+    }
+
+    suspend fun guardarCanales(eventoId: String, canales: CanalesDeVenta) {
+        api.put("events/manage/${enc(eventoId)}/channels", cuerpoDeCanales(canales))
+    }
+
+    /** Publica el evento. Si falta algo el servidor responde 400 y su cuerpo trae `blockers` (ver [bloqueosDeUnRechazo]). */
+    suspend fun publicar(eventoId: String): EventoPublicado = parseEventoPublicado(api.post("events/${enc(eventoId)}/publish"))
+
+    // ── Duplicar y cancelar ──
+
+    /** Copia el evento a un borrador con fecha nueva; devuelve el id de la copia. */
+    suspend fun duplicar(eventoId: String, cuerpo: JSONObject): String =
+        parseIdDeRespuesta(api.post("events/manage/${enc(eventoId)}/duplicate", cuerpo))
+
+    /** Calcula el impacto de cancelar (`dryRun`): no mueve dinero. */
+    suspend fun proyectarCancelacion(eventoId: String, motivo: String, imputable: Boolean, justificacion: String): ProyeccionDeCancelacion =
+        parseProyeccionDeCancelacion(api.post("payments/events/${enc(eventoId)}/cancel", cuerpoDeCancelacion(motivo, imputable, justificacion, dryRun = true)))
+
+    /** Cancela de verdad y reembolsa cada orden pagada. Irreversible: solo después de la confirmación fuerte. */
+    suspend fun cancelar(eventoId: String, motivo: String, imputable: Boolean, justificacion: String): ResultadoDeCancelacion =
+        parseResultadoDeCancelacion(api.post("payments/events/${enc(eventoId)}/cancel", cuerpoDeCancelacion(motivo, imputable, justificacion, dryRun = false)))
+
+    // ── Artistas ──
+
+    suspend fun catalogoDeArtistas(): List<ArtistaDeCatalogo> = parseArtistas(api.get("artists"))
+
+    suspend fun artistasDelEvento(eventoId: String): List<ArtistaDelEvento> =
+        parseArtistasDelEvento(api.get("events/manage/${enc(eventoId)}/artists"))
+
+    suspend fun fijarArtistas(eventoId: String, lista: List<ArtistaDelEvento>): List<ArtistaDelEvento> =
+        parseArtistasDelEvento(api.put("events/manage/${enc(eventoId)}/artists", cuerpoDeArtistas(lista)))
+
+    // ── Tipos de comprador ──
+
+    suspend fun tiposDeComprador(eventoId: String): List<TipoDeComprador> =
+        parseTiposDeComprador(api.get("events/manage/${enc(eventoId)}/buyer-types"))
+
+    suspend fun crearTipo(eventoId: String, t: TipoParaGuardar) {
+        api.post("events/manage/${enc(eventoId)}/buyer-types", cuerpoDeTipo(t))
+    }
+
+    suspend fun cambiarTipo(eventoId: String, tipoId: String, t: TipoParaGuardar) {
+        api.patch("events/manage/${enc(eventoId)}/buyer-types/${enc(tipoId)}", cuerpoDeTipo(t))
+    }
+
+    suspend fun borrarTipo(eventoId: String, tipoId: String) {
+        api.delete("events/manage/${enc(eventoId)}/buyer-types/${enc(tipoId)}")
+    }
+}

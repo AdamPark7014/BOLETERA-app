@@ -34,8 +34,10 @@ import mx.boletera.mobile.data.RitmoEvento
 import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.separarPorFecha
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.TopBarBT
 import java.text.Normalizer
@@ -79,6 +81,8 @@ internal fun EventosPantalla(
     /** Llegaron desde «Por atender» de Hoy: se abre con el filtro «Atrasados» ya puesto (una sola vez). */
     soloAtrasados: Boolean = false,
     alMostrarAtrasados: () -> Unit = {},
+    /** «Crear» arriba a la derecha: abre crear evento (con IA o paso a paso). null = no se enseña (el Admin sí; otros perfiles no). */
+    onCrear: (() -> Unit)? = null,
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
@@ -93,7 +97,9 @@ internal fun EventosPantalla(
     val vista = VistaEventos.entries[vistaIdx]
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        TopBarBT("Eventos")
+        TopBarBT("Eventos") {
+            if (onCrear != null) BotonBT("Crear", onCrear, icono = Ph.Plus, anchoCompleto = false)
+        }
         Spacer(Modifier.height(Esp.S))
         PullTodo(
             refrescando = eventos.refrescando,

@@ -14,6 +14,7 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.admin.eventos.SeccionDeEdicion
 import mx.boletera.mobile.ui.comun.Ph
 
 /** Lo que hace falta para gestionar un evento desde la app: el API, quién es la persona y a dónde ir si la sesión venció. */
@@ -27,6 +28,11 @@ internal data class GestionDeEvento(
      * La venta en vivo, las metas, los cupones y la analítica son del Admin y el servidor se las niega: no se le enseñan.
      */
     val completo: Boolean = true,
+    /**
+     * Abre la pantalla de edición del evento (a pantalla completa, la hospeda AdminRaiz) y, si se pide, directo en una sección:
+     * publicar, duplicar, cancelar. null = el grupo «Evento» no sale (no hay dónde hospedarla).
+     */
+    val alEditar: ((String, SeccionDeEdicion?) -> Unit)? = null,
 )
 
 private enum class HojaDeEvento { VENTA, META, ESPERA, AVISOS, CUPONES, CUENTA, EXPORTAR }
@@ -51,6 +57,16 @@ internal fun AccionesDeEvento(
     val cerrar = { abierta = null }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+        val editar = gestion.alEditar
+        if (gestion.completo && editar != null) GrupoBT(
+            titulo = "Evento",
+            filas = listOf(
+                DatosFila("Editar evento", Ph.Gear, "Datos, horarios, zonas, fases y artistas", onClick = { editar(eventoId, null) }),
+                DatosFila("Revisar y publicar", Ph.Broadcast, "Lo que falta antes de que se venda", onClick = { editar(eventoId, SeccionDeEdicion.PUBLICAR) }),
+                DatosFila("Duplicar", Ph.Copy, "Una copia en otra fecha", onClick = { editar(eventoId, SeccionDeEdicion.DUPLICAR) }),
+                DatosFila("Cancelar evento", Ph.CalendarX, "Devuelve el dinero de todas las órdenes", peligro = true, onClick = { editar(eventoId, SeccionDeEdicion.CANCELAR) }),
+            ),
+        )
         if (gestion.completo) GrupoBT(
             titulo = "Venta en vivo",
             filas = listOf(

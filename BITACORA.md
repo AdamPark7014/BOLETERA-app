@@ -3,6 +3,39 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 04:50 (México) · claude-code · Android Admin: crear, editar, publicar, duplicar y cancelar eventos + Recintos y mapas dentro del Admin (M-EVENTOS; en main, SIN capturar ni publicar)
+
+Encargo del coordinador: que en la app se pueda hacer lo que hace el panel web con los eventos, y conectar Recintos (`INTEGRAR-RECINTOS-ANDROID.md`).
+Commit «Android Admin: crear con IA…» (el hash va en el reporte y en `git log`).
+- **Crear con IA**: una frase escrita o dictada («Cuéntame el evento») y, si se quiere, el cartel (foto reducida a ≤ 600 KB) → `events/ai/draft` (~10 s) → tarjetas
+  editables (datos, fecha y recinto, zonas y precios, extras) con de dónde salió cada dato (cartel/texto/deducido/falta) → `events/ai/create`.
+  Queda siempre como BORRADOR. Arte con `events/ai/:id/poster`: es el servidor quien lo compone (tipografía sobre el fondo del recinto, o tu
+  cartel tal cual); NO es una IA que dibuje, y la pantalla lo dice («Armar el arte», no «generar»).
+- **Crear paso a paso** (4 pasos: datos, fecha y recinto, zonas y precios, revisar). Usa el mismo `events/ai/create` (con origen «reglas»): no existe
+  un endpoint de «agregar zona» y por eso las zonas se capturan al crear.
+- **Editar por secciones** (pantalla completa, hojas con «Guardar» fijo): datos, horarios, políticas, arte, zonas y precios, fases de venta, tipos de
+  comprador, canales (suma 100), artistas, y el mapa del recinto. Con compras el día de inicio y el recinto quedan bloqueados (409 del servidor);
+  cancelado o terminado = solo consulta.
+- **Publicar**: lista de `publish-validation` con el botón que arregla cada punto (incluye igualar el cupo al mapa), confirmación y `events/:id/publish`;
+  si el servidor rechaza, se muestran sus `blockers`. **Duplicar** (`events/manage/:id/duplicate`) abre la copia en el editor. **Cancelar**: motivo +
+  causa → proyección `dryRun` (órdenes, dinero a devolver, bonificación 20 %) → escribir el nombre del evento → cancelar y devolver; muestra las órdenes que fallen.
+- **Quién ve qué** (Adam: «no deberían salir módulos a una cuenta si no puede acceder a ellos»): «Crear» y el grupo «Evento» solo para ADMIN y SUPER_ADMIN
+  (`puedeAdministrarEventos`); la fila «Recintos y mapas» del Perfil para ADMIN, SUPER_ADMIN y VENUE_MANAGER (`puedeVerRecintos`); el Promotor no ve ninguna.
+- **Recintos dentro del Admin**: `RecintosEnAdmin` (ui/admin) pone `RecintosRaiz` encima de todo (tapa la barra), con «Ver en 3D» conectado al visor
+  `Visor3D` con el mapa que se ve (incluye lo no guardado). Se abre desde el Perfil y desde el campo de recinto al crear/editar (y desde el punto «mapa» de
+  Publicar); al volver, el evento y la lista de recintos se leen otra vez. «Atrás»: visor → editor de Recintos → lista → evento.
+- Archivos: `data/AdminEventos{,Edicion,Api}.kt`, `ui/admin/eventos/*`, `ui/admin/RecintosEnAdmin.kt`; ganchos en `PantallaEventos` (`onCrear`),
+  `AccionesDeEvento` (`alEditar`, grupo «Evento»), `AdminApp` (flujos a pantalla completa, fila de Recintos), `AdminApi` (`eventosAdmin`) y
+  `ApiClient` (`post(..., tiempoLargo)`: 90 s de lectura para la IA; archivo compartido, cambio aditivo de ~9 líneas). Choques de nombre con Recintos
+  resueltos (`parseRecintosParaElegir`, `parseRepartoDeCanales`).
+- **Verificación**: clon limpio de `main` + solo mis archivos: `:app:testDebugUnitTest :app:assembleDebug` verdes, 1,222 pruebas, 0 fallas (las de este encargo:
+  AdminEventosTest 37, AdminEventosEdicionTest 41); `tokens:movil:check` y `iconos:movil:check` limpios; `lint:movil` sin colores sueltos nuevos
+  de Android (los únicos avisos son de iOS, de otro agente). Proyección real `dryRun:true` de cancelar contra el API local :4000: la forma coincide con
+  el lector. No se creó, publicó ni canceló nada de verdad.
+- **Pendiente**: capturas a ojo de todo (guion en `C:\dev\datos\capataz\boletera-app\2026-12-20-ola3-admin-android\GUION-CAPTURAS.md`, pasos 35–50) — **sin ellas el capataz no
+  puede dar 10**; reprogramar un evento con ventas y agregar zonas a un evento ya creado se hacen en el panel web (no hay endpoint). Notado, no tocado: con la cuenta
+  SUPER_ADMIN la lista `promoter/events` trae eventos de otras organizaciones y sobre ellos `hub` responde 400 y cancelar 404 (el API acota por organización).
+
 ## 20-12-2026, 05:00 (México) · claude-code · recintos y mapas desde la app (en main, SIN publicar)
 
 Commit ca77faee:

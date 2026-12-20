@@ -281,6 +281,9 @@ class AdminApi(
     /** Las llamadas de la ola 3 (operación de venta, cupones, equipo, estado de cuenta…): el mismo cliente, otra clase. */
     val operaciones: AdminOperacionApi by lazy { AdminOperacionApi(api) }
 
+    /** Crear, editar, publicar, duplicar y cancelar eventos (M-EVENTOS). */
+    val eventosAdmin: AdminEventosApi by lazy { AdminEventosApi(api) }
+
     private var comparativosGuardados: Triple<Long, Corte?, Corte?>? = null
 
     /** Si se pidió simular un estado, lo provoca como lo haría la red real; si no, no hace nada. */

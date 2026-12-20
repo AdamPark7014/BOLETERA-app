@@ -39,6 +39,8 @@ import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.data.leerEstadoSimulado
 import mx.boletera.mobile.data.nombreDeRol
+import mx.boletera.mobile.data.puedeAdministrarEventos
+import mx.boletera.mobile.data.puedeVerRecintos
 import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
 import mx.boletera.mobile.ui.CifraPerfil
@@ -47,8 +49,12 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
+import mx.boletera.mobile.ui.admin.eventos.CrearEventoPantalla
+import mx.boletera.mobile.ui.admin.eventos.EditarEventoPantalla
+import mx.boletera.mobile.ui.admin.eventos.SeccionDeEdicion
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Ph
+import kotlinx.coroutines.launch
 import java.io.File
 
 private const val REFRESCO_MS = 30_000L
@@ -169,6 +175,18 @@ private fun AdminRaiz(
     val clase = claseDeAncho(configuracion.screenWidthDp)
 
     var pestana by rememberSaveable { mutableIntStateOf(PESTANA_HOY) }
+    val alcance = rememberCoroutineScope()
+
+    // Crear y editar un evento son flujos a pantalla completa (sin la barra de abajo) que se abren sobre cualquier pestaña.
+    var creando by rememberSaveable { mutableStateOf(false) }
+    var editando by rememberSaveable { mutableStateOf<String?>(null) }
+    var seccionDeEdicion by rememberSaveable { mutableStateOf<SeccionDeEdicion?>(null) }
+    val enFlujo = creando || editando != null
+    val rol = session.userRole()
+    val puedeEventos = puedeAdministrarEventos(rol)
+    // Recintos y mapas va encima de todo (tapa la barra de abajo); se abre desde el Perfil y desde crear o editar un evento.
+    var verRecintos by rememberSaveable { mutableStateOf(false) }
+    var vecesQueSeVolvioDeRecintos by rememberSaveable { mutableIntStateOf(0) }
 
     /** El evento que se está viendo por encima de la pestaña. Cerrarlo vuelve a la pestaña de donde se abrió. */
     var detalle by rememberSaveable { mutableStateOf<String?>(null) }
@@ -189,6 +207,7 @@ private fun AdminRaiz(
     val ritmo = rememberCarga("ritmo", REFRESCO_MS, alSinSesion, activa = pestana == PESTANA_HOY || pestana == PESTANA_EVENTOS) { admin.ritmo() }
     val eventos = rememberCarga("eventos", 0L, alSinSesion) { admin.eventos() }
     val ordenes = remember(admin) { ListaOrdenes(admin, alSinSesion) }
+    val refrescarEventos: () -> Unit = { alcance.launch { eventos.cargar() } }
 
     val listaEventos = (eventos.estado as? EstadoCarga.Listo)?.dato.orEmpty()
     val listaRitmo = (ritmo.estado as? EstadoCarga.Listo)?.dato.orEmpty()
@@ -209,6 +228,8 @@ private fun AdminRaiz(
         eventoDeOrigen = null
     }
     BackHandler(enabled = detalle != null) { detalle = null }
+    // El flujo de editar va al final: es el más concreto y el que manda. (Crear lleva su propio «atrás» dentro de sus pasos.)
+    BackHandler(enabled = editando != null) { editando = null }
 
     fun abrirOrdenes(filtro: FiltroOrdenes, zona: String? = null) {
         ordenes.abrirCon(filtro, zona)
@@ -258,136 +279,189 @@ private fun AdminRaiz(
                 abrirOrdenes(FiltroOrdenes(eventoId = r.id, zonaId = zona.id), zona = zona.nombre)
             },
             mostrarVolver = mostrarVolver,
-            gestion = GestionDeEvento(admin.operaciones, session.userRole(), session.organizationId(), alSinSesion),
+            gestion = GestionDeEvento(
+                admin.operaciones, session.userRole(), session.organizationId(), alSinSesion,
+                alEditar = if (puedeEventos) { id, seccion ->
+                    seccionDeEdicion = seccion
+                    editando = id
+                } else null,
+            ),
         )
     }
 
-    Scaffold(
-        containerColor = piel.fondo,
-        bottomBar = {
-            if (!conRiel) BarraEquipo(destinos, pestana, alElegir)
-        },
-    ) { pad ->
-        Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
-            if (conRiel) RielEquipo(destinos, pestana, alElegir, Modifier.fillMaxHeight())
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                val abierto = detalle
-                if (dosPaneles) {
-                    // Tableta: la lista a la izquierda y el evento elegido a la derecha.
-                    Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.width(ANCHO_LISTA_DP.dp).fillMaxHeight()) {
-                            EventosPantalla(
-                                eventos = eventos,
-                                ritmo = listaRitmo,
-                                lista = scrollEventos,
-                                onAbrir = { detalle = it },
-                                elegido = abierto,
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = piel.fondo,
+            bottomBar = {
+                if (!conRiel && !enFlujo) BarraEquipo(destinos, pestana, alElegir)
+            },
+        ) { pad ->
+            Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+                if (conRiel && !enFlujo) RielEquipo(destinos, pestana, alElegir, Modifier.fillMaxHeight())
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    val abierto = detalle
+                    if (creando) {
+                        Centrado {
+                            CrearEventoPantalla(
+                                api = admin.eventosAdmin,
+                                alSinSesion = alSinSesion,
+                                alCerrar = { creando = false; refrescarEventos() },
+                                alCambiar = refrescarEventos,
+                                alVerEvento = { id -> creando = false; pestana = PESTANA_EVENTOS; detalle = id; refrescarEventos() },
+                                alEditarEvento = { id, seccion -> creando = false; seccionDeEdicion = seccion; editando = id },
+                                onAbrirRecintos = if (puedeVerRecintos(rol)) ({ verRecintos = true }) else null,
+                                refrescoDeRecintos = vecesQueSeVolvioDeRecintos,
                             )
                         }
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(piel.borde))
-                        Box(Modifier.weight(1f).fillMaxHeight()) {
-                            if (abierto != null) {
-                                Centrado { detalleDe(abierto, false) }
-                            } else {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    EstadoVacio(
-                                        icono = Icons.Outlined.TouchApp,
-                                        titulo = "Elige un evento",
-                                        frase = "Toca uno de la lista para ver su venta, sus zonas y su dinero.",
-                                        color = MoradoEventos,
-                                    )
+                    } else if (editando != null) {
+                        val id = editando!!
+                        Centrado {
+                            key(id) {
+                                EditarEventoPantalla(
+                                    api = admin.eventosAdmin,
+                                    eventoId = id,
+                                    abrirAlInicio = seccionDeEdicion,
+                                    alSinSesion = alSinSesion,
+                                    alCerrar = { editando = null; seccionDeEdicion = null; refrescarEventos() },
+                                    alCambiar = refrescarEventos,
+                                    alAbrirCopia = { copia -> seccionDeEdicion = null; editando = copia },
+                                    onAbrirRecintos = if (puedeVerRecintos(rol)) ({ verRecintos = true }) else null,
+                                    refrescoDeRecintos = vecesQueSeVolvioDeRecintos,
+                                )
+                            }
+                        }
+                    } else if (dosPaneles) {
+                        // Tableta: la lista a la izquierda y el evento elegido a la derecha.
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.width(ANCHO_LISTA_DP.dp).fillMaxHeight()) {
+                                EventosPantalla(
+                                    eventos = eventos,
+                                    ritmo = listaRitmo,
+                                    lista = scrollEventos,
+                                    onAbrir = { detalle = it },
+                                    elegido = abierto,
+                                    onCrear = if (puedeEventos) ({ creando = true }) else null,
+                                )
+                            }
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(piel.borde))
+                            Box(Modifier.weight(1f).fillMaxHeight()) {
+                                if (abierto != null) {
+                                    Centrado { detalleDe(abierto, false) }
+                                } else {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        EstadoVacio(
+                                            icono = Icons.Outlined.TouchApp,
+                                            titulo = "Elige un evento",
+                                            frase = "Toca uno de la lista para ver su venta, sus zonas y su dinero.",
+                                            color = MoradoEventos,
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                } else if (abierto != null) {
-                    Centrado { detalleDe(abierto, true) }
-                } else if (pestana == PESTANA_ORDENES && conRiel && configuracion.screenWidthDp >= 780 && configuracion.screenHeightDp >= 600) {
-                    // Tableta: la lista de órdenes y la orden elegida lado a lado, sin el tope de 720 dp.
-                    OrdenesPantalla(
-                        lista = ordenes,
-                        eventos = listaEventos,
-                        rol = session.userRole(),
-                        enPanel = true,
-                    )
-                } else {
-                    Centrado {
-                        when (pestana) {
-                            PESTANA_HOY -> HoyPantalla(
-                                tablero = tablero,
-                                alertas = (alertas.estado as? EstadoCarga.Listo)?.dato.orEmpty(),
-                                ritmo = ritmo,
-                                eventos = listaEventos,
-                                scroll = scrollHoy,
-                                nombre = session.userName(),
-                                organizacion = session.organizationName(),
-                                salidas = SalidasDeHoy(
-                                    onAbrirEvento = { detalle = it },
-                                    onVerEventos = { pestana = PESTANA_EVENTOS },
-                                    onVerAtrasados = {
-                                        soloAtrasados = true
-                                        pestana = PESTANA_EVENTOS
-                                    },
-                                    onAbrirOrdenes = { filtro -> abrirOrdenes(filtro) },
-                                    onBuscar = ::buscar,
-                                ),
-                            )
-                            PESTANA_EVENTOS -> EventosPantalla(
-                                eventos = eventos,
-                                ritmo = listaRitmo,
-                                lista = scrollEventos,
-                                onAbrir = { detalle = it },
-                                soloAtrasados = soloAtrasados,
-                                alMostrarAtrasados = { soloAtrasados = false },
-                            )
-                            PESTANA_ORDENES -> OrdenesPantalla(
-                                lista = ordenes,
-                                eventos = listaEventos,
-                                rol = session.userRole(),
-                            )
-                            else -> {
-                                val ahora = System.currentTimeMillis()
-                                val proximos = separarProximos(listaEventos, ahora).first
-                                val atrasados = listaRitmo.count { it.enAlerta && !it.terminado }
-                                val agotados = eventosDeLista(listaEventos, listaRitmo).count { it.agotado && !it.terminado }
-                                PerfilEquipoScreen(
+                    } else if (abierto != null) {
+                        Centrado { detalleDe(abierto, true) }
+                    } else if (pestana == PESTANA_ORDENES && conRiel && configuracion.screenWidthDp >= 780 && configuracion.screenHeightDp >= 600) {
+                        // Tableta: la lista de órdenes y la orden elegida lado a lado, sin el tope de 720 dp.
+                        OrdenesPantalla(
+                            lista = ordenes,
+                            eventos = listaEventos,
+                            rol = session.userRole(),
+                            enPanel = true,
+                        )
+                    } else {
+                        Centrado {
+                            when (pestana) {
+                                PESTANA_HOY -> HoyPantalla(
+                                    tablero = tablero,
+                                    alertas = (alertas.estado as? EstadoCarga.Listo)?.dato.orEmpty(),
+                                    ritmo = ritmo,
+                                    eventos = listaEventos,
+                                    scroll = scrollHoy,
                                     nombre = session.userName(),
-                                    correo = session.userEmail(),
-                                    rol = nombreDeRol(session.userRole()),
                                     organizacion = session.organizationName(),
-                                    perfilActual = Perfil.ADMIN,
-                                    disponibles = perfilesDisponibles(session.userRole()),
-                                    onCambiar = onCambiarPerfil,
-                                    onSalir = onSalir,
-                                    // Lo que le sirve a quien administra, no lo mismo que Hoy: cuántos eventos vienen,
-                                    // cuántos van atrasados y cuántos ya se agotaron.
-                                    cifras = listOf(
-                                        CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(proximos.size), "Eventos próximos"),
-                                        CifraPerfil(if (listaRitmo.isEmpty() && ritmo.estado !is EstadoCarga.Listo) "–" else FormatoEquipo.entero(atrasados), "Atrasados"),
-                                        CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(agotados), "Agotados"),
-                                    ),
-                                    gruposExtra = listOf(
-                                        GrupoPerfil(
-                                            "Mi organización",
-                                            listOf(DatosFila("Equipo", Ph.UsersThree, "Personas, invitaciones y bajas", onClick = { verEquipo = true })),
-                                        ),
+                                    salidas = SalidasDeHoy(
+                                        onAbrirEvento = { detalle = it },
+                                        onVerEventos = { pestana = PESTANA_EVENTOS },
+                                        onVerAtrasados = {
+                                            soloAtrasados = true
+                                            pestana = PESTANA_EVENTOS
+                                        },
+                                        onAbrirOrdenes = { filtro -> abrirOrdenes(filtro) },
+                                        onBuscar = ::buscar,
                                     ),
                                 )
-                                if (verEquipo) {
-                                    HojaEquipo(
-                                        ops = admin.operaciones,
-                                        organizacion = session.organizationId(),
-                                        rolActor = session.userRole(),
-                                        idActor = session.userId(),
-                                        alSinSesion = alSinSesion,
-                                        onCerrar = { verEquipo = false },
+                                PESTANA_EVENTOS -> EventosPantalla(
+                                    eventos = eventos,
+                                    ritmo = listaRitmo,
+                                    lista = scrollEventos,
+                                    onAbrir = { detalle = it },
+                                    soloAtrasados = soloAtrasados,
+                                    alMostrarAtrasados = { soloAtrasados = false },
+                                    onCrear = if (puedeEventos) ({ creando = true }) else null,
+                                )
+                                PESTANA_ORDENES -> OrdenesPantalla(
+                                    lista = ordenes,
+                                    eventos = listaEventos,
+                                    rol = session.userRole(),
+                                )
+                                else -> {
+                                    val ahora = System.currentTimeMillis()
+                                    val proximos = separarProximos(listaEventos, ahora).first
+                                    val atrasados = listaRitmo.count { it.enAlerta && !it.terminado }
+                                    val agotados = eventosDeLista(listaEventos, listaRitmo).count { it.agotado && !it.terminado }
+                                    PerfilEquipoScreen(
+                                        nombre = session.userName(),
+                                        correo = session.userEmail(),
+                                        rol = nombreDeRol(session.userRole()),
+                                        organizacion = session.organizationName(),
+                                        perfilActual = Perfil.ADMIN,
+                                        disponibles = perfilesDisponibles(session.userRole()),
+                                        onCambiar = onCambiarPerfil,
+                                        onSalir = onSalir,
+                                        // Lo que le sirve a quien administra, no lo mismo que Hoy: cuántos eventos vienen,
+                                        // cuántos van atrasados y cuántos ya se agotaron.
+                                        cifras = listOf(
+                                            CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(proximos.size), "Eventos próximos"),
+                                            CifraPerfil(if (listaRitmo.isEmpty() && ritmo.estado !is EstadoCarga.Listo) "–" else FormatoEquipo.entero(atrasados), "Atrasados"),
+                                            CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(agotados), "Agotados"),
+                                        ),
+                                        gruposExtra = listOf(
+                                            GrupoPerfil(
+                                                "Mi organización",
+                                                listOfNotNull(
+                                                    DatosFila("Equipo", Ph.UsersThree, "Personas, invitaciones y bajas", onClick = { verEquipo = true }),
+                                                    if (puedeVerRecintos(rol)) {
+                                                        DatosFila("Recintos y mapas", Ph.MapTrifold, "Crea y edita los mapas con IA, voz o la foto de un plano", onClick = { verRecintos = true })
+                                                    } else null,
+                                                ),
+                                            ),
+                                        ),
                                     )
+                                    if (verEquipo) {
+                                        HojaEquipo(
+                                            ops = admin.operaciones,
+                                            organizacion = session.organizationId(),
+                                            rolActor = session.userRole(),
+                                            idActor = session.userId(),
+                                            alSinSesion = alSinSesion,
+                                            onCerrar = { verEquipo = false },
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+        if (verRecintos) {
+            RecintosEnAdmin(
+                api = api,
+                session = session,
+                alSinSesion = alSinSesion,
+                onCerrar = { verRecintos = false; vecesQueSeVolvioDeRecintos += 1 },
+            )
         }
     }
 }

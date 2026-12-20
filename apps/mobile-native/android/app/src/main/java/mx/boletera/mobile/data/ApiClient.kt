@@ -59,7 +59,9 @@ class ApiClient(private val session: SessionStore) {
         auth: Boolean = true,
         idempotencyKey: String? = null,
         reintentar503: Boolean = true,
-    ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503)
+        /** Para la IA (leer un cartel, armar un borrador, dibujar un póster): tarda más de los 12 s de siempre; hasta 90 s. */
+        tiempoLargo: Boolean = false,
+    ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503, tiempoLargo)
 
     suspend fun put(
         path: String,
@@ -132,8 +134,11 @@ class ApiClient(private val session: SessionStore) {
         auth: Boolean,
         idempotencyKey: String? = null,
         reintentar503: Boolean = true,
+        tiempoLargo: Boolean = false,
     ): String = withContext(Dispatchers.IO) {
         val url = if (path.startsWith("http")) path else "$base/${path.trimStart('/')}"
+        // Comparte el pool de conexiones del cliente de siempre; solo cambian los plazos de lectura y escritura.
+        val cliente = if (tiempoLargo) http.newBuilder().readTimeout(90, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build() else http
         var last503: ApiException? = null
         var yaRenovo = false
         for (attempt in 1..4) {
@@ -156,7 +161,7 @@ class ApiClient(private val session: SessionStore) {
             idempotencyKey?.takeIf { it.isNotBlank() }?.let {
                 builder.header("Idempotency-Key", it)
             }
-            http.newCall(builder.build()).execute().use { res ->
+            cliente.newCall(builder.build()).execute().use { res ->
                 val raw = res.body?.string().orEmpty()
                 if (res.code == 503 && reintentar503) {
                     val wait = res.header("Retry-After")?.toIntOrNull()?.coerceAtLeast(1) ?: 2
