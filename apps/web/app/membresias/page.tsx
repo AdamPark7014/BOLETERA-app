@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
 import { API_BASE as API, getTenantHostHeaders } from '@/lib/api';
 import { fetchTenantCurrent } from '@/lib/tenant';
@@ -52,7 +53,17 @@ export default async function MembresiasPage() {
             <span>{state.message}</span>
           </div>
         ) : state.plans.length === 0 ? (
-          <p className={purchase.lead}>Por ahora no hay planes a la venta.</p>
+          <div className={styles.emptyPlans}>
+            <p className={styles.emptyTitle}>Por ahora no hay planes a la venta</p>
+            <ul className={styles.emptyPerks}>
+              <li>Preventa antes que el público general</li>
+              <li>Beneficios en eventos seleccionados</li>
+              <li>Tus boletos y tu membresía en la misma cuenta</li>
+            </ul>
+            <Link href="/" className={styles.emptyAction}>
+              Ver la cartelera
+            </Link>
+          </div>
         ) : (
           <PlanesClient plans={state.plans} />
         )}

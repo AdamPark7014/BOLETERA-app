@@ -239,3 +239,80 @@
   text-align: right;
   white-space: nowrap;
 }
+
+/* Sin planes a la venta (revisor r3: «héroe de 360 pt para decir que no hay planes»): tarjeta corta con lo que trae
+   la membresía y un camino de salida. En el teléfono el héroe baja a 160 px. */
+.emptyPlans {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.emptyPerks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: 15px;
+
+  li {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
+
+  li::before {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--bt-pro-gold, #d6b27a);
+    transform: translateY(-2px);
+  }
+}
+
+.emptyAction {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--bt-pro-gold-fill, #d6b27a);
+  color: #120e08;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@include bt.phone {
+  .page {
+    gap: 16px;
+  }
+
+  .hero {
+    min-height: 160px;
+    border-radius: 16px;
+  }
+
+  .heroCopy {
+    padding: 16px;
+  }
+
+  .heroTitle {
+    font-size: 40px;
+  }
+}
