@@ -153,7 +153,6 @@ struct EventoContenido: View {
     @State private var pulsoElegirBoletos = 0
     /// El cartel ya salió de la pantalla: aparece la franja de arriba (con el título) tras los botones de vidrio.
     @State private var heroeFuera = false
-    @State private var yEnReposo: CGFloat? = nil
 
     private var puedeElegir: Bool {
         if case .libre = modelo.fila { return true }
@@ -287,6 +286,7 @@ struct EventoContenido: View {
                 if usaHeroe {
                     // v2: el cartel a sangre con el título; cuándo y dónde justo debajo, ANTES del mapa.
                     EventoHeroeV2(evento: evento, alto: altoHeroe, superior: superiorDelHeroe)
+                        .background { vigiaDelCartel }
                     if mapaALaVista {
                         cuerpoConMapa(altoMapa: CGFloat(disposicion.altoPlano ?? Double(altoMapaFicha)))
                     } else {
@@ -309,23 +309,22 @@ struct EventoContenido: View {
                 min(ancho, Adaptable.anchoPanel)
             }
             .frame(maxWidth: .infinity, alignment: .top)
-            .background(
-                GeometryReader { (g: GeometryProxy) in
-                    Color.clear.preference(key: DesplazamientoFichaKey.self, value: g.frame(in: .named("ficha")).minY)
-                }
-            )
-        }
-        .coordinateSpace(name: "ficha")
-        .onPreferenceChange(DesplazamientoFichaKey.self) { (y: CGFloat) in
-            // La primera lectura es la de la ficha en reposo (arriba del todo): lo demás se mide contra ella.
-            let reposo: CGFloat = yEnReposo ?? y
-            if yEnReposo == nil { yEnReposo = y }
-            let fuera: Bool = usaHeroe && (y - reposo) < -(altoHeroe - superiorDelHeroe - 64)
-            if fuera != heroeFuera { heroeFuera = fuera }
         }
         .overlay(alignment: .top) { if usaHeroe { franjaSuperior } }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             EventoBarraAccion(modelo: modelo, evento: evento, alElegirBoletos: { pulsoElegirBoletos += 1 })
+        }
+    }
+
+    /// Mide dónde termina el cartel en la pantalla (espacio global, sin línea base que recordar): cuando su borde de abajo ya
+    /// quedó bajo la barra de estado, el cartel salió y aparece la franja. `initial` lee la posición de reposo al montarse.
+    private var vigiaDelCartel: some View {
+        GeometryReader { (g: GeometryProxy) in
+            Color.clear
+                .onChange(of: g.frame(in: .global).maxY, initial: true) { _, bajo in
+                    let fuera: Bool = usaHeroe && bajo < superiorDelHeroe + 64
+                    if fuera != heroeFuera { heroeFuera = fuera }
+                }
         }
     }
 
@@ -965,10 +964,4 @@ struct EventoReventa: View {
             .buttonStyle(EstiloPresionado())
         }
     }
-}
-
-/// Cuánto se ha desplazado la ficha (y del contenido en el espacio «ficha»): decide cuándo sale el cartel de la pantalla.
-struct DesplazamientoFichaKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

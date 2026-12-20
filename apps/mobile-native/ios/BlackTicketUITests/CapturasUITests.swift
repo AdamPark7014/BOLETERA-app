@@ -484,6 +484,8 @@ final class CapturasUITests: XCTestCase {
 
     func testComprador() throws {
         guard iniciar(rol: "comprador") else { return }
+        // Tras entrar, el Inicio carga la cartelera: sin esta pausa la captura a veces sale con los esqueletos (Noche, AX 402).
+        pausa(2.5)
         capturar("inicio")
         desplazar(1)
         capturarSiCambio("inicio-desplazado", motivo: "Inicio cabe entero en esta pantalla: bajar no cambió nada")
