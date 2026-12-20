@@ -3,6 +3,20 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 16:45 (México) · claude-code · prueba de carga real pasada; tienda en 9.1/10; subido a main (sin publicar)
+
+Adam: «continúa con Docker y con todo… son datos de prueba» y «continúa porfa».
+- **Subido a main** (`36156df9..db72a86d`): `a30f0d2e` tienda en teléfono, `d91d293c` Android M-ADMIN-3, `cefe82af` taquilla,
+  `db72a86d` prueba de carga. **Nada publicado** en producción después del lote `4052255e`.
+- **Prueba de carga** (API aparte en :4010, Postgres 17 nativo, Redis `bt-redis-demo`): 5,000/15,000 → 5,000 compraron, 0 5xx,
+  sin sobreventa, 7.3 min; 20,000/15,000 → 15,000 vendidos exactos y 5,000 «agotado» (409), 0 5xx, sin sobreventa, 28 min.
+  Detalle y trampas en `docs/OPERACION-ONSALE.md` (límites por variable, `NODE_ENV=development` + `PAYMENTS_DEMO=1`, pago con tarjeta).
+- **Docker** volvió sin reiniciar Windows; las bases de demo de Docker se perdieron (datos de prueba); la demo usa Postgres nativo.
+- **Capataz tienda:** 0 → 8.4 → 8.4 → (r21 inválida: la tienda se cayó por memoria durante la carga) → **9.1** (r22). Corregido tras r22:
+  portada borrosa en tableta vertical (`sizes`), renglones de zona de 64 a ~56 px, espacios de recintos en rejilla de 4 px.
+  Ronda 23 en curso. Cambios web de las rondas 18–22 **sin commitear** hasta pasar lint/tipos completos.
+- Pendiente: 10/10 + revisión a ojo; «Accesible» en el 3D de Android/iOS; capturas de la app por tipo de cuenta; 3D de iOS.
+
 ## 20-12-2026, 13:10 (México) · claude-code · publicada la API del lote aprobado; resumen de turno sin 500 y asiento accesible en el 3D
 
 Retomo desde la otra cuenta (se detuvo a las 06:37 por límite semanal). Adam: «continua exactamente desde ahi». Leídos en su Chrome los 8 hilos
